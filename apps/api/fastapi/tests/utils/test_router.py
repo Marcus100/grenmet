@@ -67,19 +67,72 @@ async def test_ready_schema_ahead_stays_ready(async_client: httpx.AsyncClient) -
     from src.utils import router
 
     router._warned_schema_ahead = False
+    router._newest_head_date.cache_clear()
     with (
-        patch("src.utils.router._migration_heads", return_value=frozenset({"old"})),
-        patch("src.utils.router._known_revisions", return_value=frozenset({"old"})),
+        patch(
+            "src.utils.router._migration_heads", return_value=frozenset({"old20261101"})
+        ),
+        patch(
+            "src.utils.router._known_revisions", return_value=frozenset({"old20261101"})
+        ),
         patch("src.utils.router.logger") as log,
     ):
         first = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
         second = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    router._newest_head_date.cache_clear()
     assert first.status_code == 200
     assert first.json() == {"status": "ready"}
     assert second.status_code == 200
     # Logged once per process, not on every 15-second probe.
     log.warning.assert_called_once_with("Database schema is ahead of this release")
     router._warned_schema_ahead = False
+
+
+@pytest.mark.parametrize(
+    ("current", "heads", "known", "ahead"),
+    [
+        # Fully migrated by a newer release.
+        ({"new20261205"}, {"old20261101"}, {"old20261101", "base20261001"}, True),
+        # Two heads: one branch newer, the other still at our head.
+        (
+            {"new20261205", "b20261101"},
+            {"a20261101", "b20261101"},
+            {"a20261101", "b20261101"},
+            True,
+        ),
+        # Two heads: one branch newer, the other behind (known non-head).
+        (
+            {"new20261205", "base20261001"},
+            {"a20261101", "b20261101"},
+            {"a20261101", "b20261101", "base20261001"},
+            False,
+        ),
+        # Unknown id with no date: a wrong or foreign stamp.
+        ({"wrong-revision"}, {"old20261101"}, {"old20261101"}, False),
+        # Unknown id dated before our newest head: not from a newer release.
+        ({"other20261001"}, {"old20261101"}, {"old20261101"}, False),
+        # Everything known but behind.
+        ({"base20261001"}, {"old20261101"}, {"old20261101", "base20261001"}, False),
+    ],
+    ids=[
+        "newer",
+        "multi-head-newer",
+        "multi-head-one-behind",
+        "undated",
+        "older-unknown",
+        "behind",
+    ],
+)
+def test_schema_ahead_rules(current, heads, known, ahead) -> None:
+    from src.utils import router
+
+    router._newest_head_date.cache_clear()
+    with (
+        patch("src.utils.router._migration_heads", return_value=frozenset(heads)),
+        patch("src.utils.router._known_revisions", return_value=frozenset(known)),
+    ):
+        assert router._schema_ahead(frozenset(current)) is ahead
+    router._newest_head_date.cache_clear()
 
 
 async def test_known_revisions_include_the_heads() -> None:

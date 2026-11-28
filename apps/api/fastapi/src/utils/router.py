@@ -1,4 +1,5 @@
 import logging
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -31,6 +32,41 @@ def _migration_heads() -> frozenset[str]:
 def _known_revisions() -> frozenset[str]:
     """Every revision this release ships, heads and ancestors."""
     return frozenset(rev.revision for rev in _script_directory().walk_revisions())
+
+
+#: Revision ids end in their date (``bookingpricevaries20261128``); enforced for
+#: every head by tests/test_migration_revision_ids.py.
+_REVISION_DATE = re.compile(r"(20\d{6})$")
+
+
+def _revision_date(revision: str) -> str | None:
+    match = _REVISION_DATE.search(revision)
+    return match.group(1) if match else None
+
+
+@lru_cache(maxsize=1)
+def _newest_head_date() -> str | None:
+    dates = [d for d in (_revision_date(h) for h in _migration_heads()) if d]
+    return max(dates) if dates else None
+
+
+def _schema_ahead(current: frozenset[str]) -> bool:
+    """The database is at a newer release's migrations, which this image can run on.
+
+    True only when every revision in ``alembic_version`` is either one of this
+    release's heads or unknown to it with a date no earlier than its newest
+    head. A known non-head revision (a branch still behind) or an unknown id
+    with no newer date (a wrong or foreign stamp) is not ahead. Old code keeps
+    working on a newer schema because migrations are additive
+    (tests/test_migration_safety.py)."""
+    heads = _migration_heads()
+    unknown = current - _known_revisions()
+    if not unknown or (current - unknown) - heads:
+        return False
+    newest = _newest_head_date()
+    if newest is None:
+        return False
+    return all((_revision_date(r) or "") >= newest for r in unknown)
 
 
 #: Logged once per process: a probe runs every 15 s.
@@ -110,7 +146,7 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         )
         current = frozenset(versions.scalars())
         if current != _migration_heads():
-            if current - _known_revisions():
+            if _schema_ahead(current):
                 # A newer release migrated the database: this image is the old
                 # one during a deploy, or the target of a rollback. Additive
                 # migrations keep it working, so stay in rotation (break-test

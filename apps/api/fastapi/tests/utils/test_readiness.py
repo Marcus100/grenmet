@@ -22,7 +22,21 @@ async def test_wrong_revision_is_unavailable(db_async: AsyncSession) -> None:
         response = Response()
         body = await ready(db_async, response)
         assert response.status_code == 503
-        assert body == {"detail": "Database unreachable"}
+        assert body == {"detail": "Database schema is behind this release"}
+    finally:
+        await db_async.rollback()
+
+
+@pytest.mark.asyncio
+async def test_newer_dated_revision_is_ready(db_async: AsyncSession) -> None:
+    """A newer release's revision (unknown here, dated later) keeps an old image ready."""
+    try:
+        await db_async.execute(
+            text("UPDATE alembic_version SET version_num = 'futurerelease20991231'")
+        )
+        response = Response()
+        assert await ready(db_async, response) == {"status": "ready"}
+        assert response.status_code == 200
     finally:
         await db_async.rollback()
 
