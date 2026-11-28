@@ -369,6 +369,36 @@ async def test_dispatch_failure_backs_off(db_async: AsyncSession) -> None:
     assert await dispatch.process_due_deliveries(session=db_async, sender=boom) == 0
 
 
+@pytest.mark.usefixtures("email_on")
+async def test_a_retried_notification_email_keeps_its_key_and_no_address(
+    db_async: AsyncSession,
+) -> None:
+    """A send that timed out after Resend accepted it is retried with the same
+    idempotency key, so the person gets one email; the stored error is the class
+    only, because a provider message can quote the address (audit 28 Nov 2026)."""
+    user = await make_user(db_async)
+    delivery = await _queued(db_async, user)
+    keys: list[object] = []
+
+    def flaky(**kwargs: object) -> None:
+        if kwargs["email_to"] != user.email:
+            return
+        keys.append(kwargs["idempotency_key"])
+        if len(keys) == 1:
+            raise RuntimeError(f"read timed out sending to {kwargs['email_to']}")
+
+    await dispatch.process_due_deliveries(session=db_async, sender=flaky)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.FAILED.value
+    assert delivery.last_error == "Delivery failed: RuntimeError"
+    delivery.next_retry_at = utc_now() - timedelta(seconds=1)
+    await db_async.commit()
+    await dispatch.process_due_deliveries(session=db_async, sender=flaky)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.SENT.value
+    assert keys == [f"notification-delivery/{delivery.id}"] * 2
+
+
 @pytest.mark.parametrize(
     ("attempts", "seconds"),
     [(1, 10), (2, 20), (3, 40), (4, 80), (9, 2560), (10, 3600), (20, 3600)],
