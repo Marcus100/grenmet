@@ -171,7 +171,7 @@ export function PaymentPanel({
   invoice,
   today,
 }: {
-  /** One per page view: a double click or retry replays the first payment. */
+  /** From `paymentKeyForView`: kept across failed submits, new after success. */
   idempotencyKey: string;
   invoice: InvoiceDetailPublic;
   today: string;
