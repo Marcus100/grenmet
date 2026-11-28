@@ -782,7 +782,10 @@ async def delete_exception(
     "/org/bookings",
     response_model=list[BookingAgendaItem],
     summary="List bookings in a period",
-    description="The agenda: bookings overlapping the range, earliest first.",
+    description=(
+        "The agenda: bookings overlapping the range, earliest first. The range "
+        f"may span at most {studio.MAX_AGENDA_DAYS} days (422 beyond that)."
+    ),
     operation_id="bookingsListStudioBookings",
     responses=READ_ERRORS,
 )

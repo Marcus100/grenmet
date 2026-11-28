@@ -12941,7 +12941,7 @@
           "bookings"
         ],
         "summary": "List bookings in a period",
-        "description": "The agenda: bookings overlapping the range, earliest first.",
+        "description": "The agenda: bookings overlapping the range, earliest first. The range may span at most 62 days (422 beyond that).",
         "operationId": "bookingsListStudioBookings",
         "security": [
           {
@@ -87711,7 +87711,7 @@
           "deposit_refunded_minor": {
             "type": "integer",
             "title": "Deposit Refunded Minor",
-            "description": "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means a refund is owed.",
+            "description": "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit.",
             "default": 0
           },
           "expires_at": {

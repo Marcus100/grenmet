@@ -241,7 +241,17 @@ async def list_overlapping(
 
     The profile is read only when there are bookings to describe. An organisation
     that has not set up Bookings has no profile, and must still get ``[]`` rather than
-    the profile's 404, as it always did (``test_key_with_scope_reads_bookings``)."""
+    the profile's 404, as it always did (``test_key_with_scope_reads_bookings``).
+
+    The window is capped at ``MAX_AGENDA_DAYS``, like ``agenda``: the batched lookups
+    bind every booking id in it, and an unbounded window can pass the driver's
+    bind-parameter limit (#2045)."""
+    first = service.as_naive_utc(starts_from)
+    last = service.as_naive_utc(ends_before)
+    if last - first > timedelta(days=MAX_AGENDA_DAYS):
+        raise BookingValidationError(
+            f"Ask for at most {MAX_AGENDA_DAYS} days at a time"
+        )
     rows = (
         await session.execute(
             select(
@@ -254,8 +264,8 @@ async def list_overlapping(
             .join(Contact, Contact.id == Customer.contact_id)
             .where(
                 Booking.organisation_id == organisation_id,
-                Booking.starts_at < service.as_naive_utc(ends_before),
-                Booking.ends_at > service.as_naive_utc(starts_from),
+                Booking.starts_at < last,
+                Booking.ends_at > first,
             )
             .order_by(Booking.starts_at, Booking.id)
         )
