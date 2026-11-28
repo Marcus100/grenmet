@@ -1236,6 +1236,7 @@ export { bookingAgendaItemSchema } from "./bookingAgendaItemSchema.js";
 export { bookingAgendaSchema } from "./bookingAgendaSchema.js";
 export { bookingAvailabilitySchema } from "./bookingAvailabilitySchema.js";
 export { bookingBusinessContactSchema } from "./bookingBusinessContactSchema.js";
+export { bookingBusinessSignupStatusSchema } from "./bookingBusinessSignupStatusSchema.js";
 export { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 export { bookingCalendarFeedLinkSchema } from "./bookingCalendarFeedLinkSchema.js";
 export { bookingCalendarFeedStatusSchema } from "./bookingCalendarFeedStatusSchema.js";
@@ -1611,6 +1612,13 @@ export {
   bookingsGetAvailabilityStatus409Schema,
   bookingsGetAvailabilityStatus422Schema,
 } from "./bookingsGetAvailabilitySchema.js";
+export {
+  bookingsGetBusinessSignupStatusErrorSchema,
+  bookingsGetBusinessSignupStatusResponseSchema,
+  bookingsGetBusinessSignupStatusStatus200Schema,
+  bookingsGetBusinessSignupStatusStatus422Schema,
+  bookingsGetBusinessSignupStatusStatus429Schema,
+} from "./bookingsGetBusinessSignupStatusSchema.js";
 export {
   bookingsGetCalendarFeedStatusErrorSchema,
   bookingsGetCalendarFeedStatusHeadersSchema,
@@ -7786,6 +7794,7 @@ export {
   janitorialUpdateZoneStatus503Schema,
 } from "./janitorialUpdateZoneSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
+export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";
 export { leavePublicSchema } from "./leavePublicSchema.js";
 export { leaveRequestActionSchema } from "./leaveRequestActionSchema.js";

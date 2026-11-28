@@ -30,6 +30,9 @@ import {
   type BookingServicePublic,
   type BookingServiceUpdate,
   type BookingSettings,
+  type BookingSignupCreate,
+  type BookingSignupReceipt,
+  type BookingStarterTemplate,
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
@@ -44,6 +47,7 @@ import {
   bookingsCreateCalendarFeed,
   bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
   bookingsCreateStudioBooking,
@@ -55,6 +59,7 @@ import {
   bookingsGetProfile,
   bookingsGetSettings,
   bookingsGetStudioBooking,
+  bookingsListBusinessTemplates,
   bookingsListClosures,
   bookingsListCustomers,
   bookingsListExceptions,
@@ -126,6 +131,33 @@ export const listMyOrganisations = cache(
       .unwrap()
       .catch(redactRequest)
 );
+
+/** The fixed starter templates a new business can begin from (ADR-0066). */
+export function listBusinessTemplates(
+  accessToken: string
+): Promise<BookingStarterTemplate[]> {
+  return bookingsListBusinessTemplates({ client: studioClient(accessToken) })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The person signs their own business up (ADR-0066). The key makes a retry
+ * safe: the same key and body replay the first answer.
+ */
+export function createMyBusiness(
+  accessToken: string,
+  idempotencyKey: string,
+  body: BookingSignupCreate
+): Promise<BookingSignupReceipt> {
+  return bookingsCreateMyOrganisation({
+    client: studioClient(accessToken),
+    headers: { "Idempotency-Key": idempotencyKey },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
 
 /**
  * The organisation behind a URL slug, taken from the person's own list. The id

@@ -366,6 +366,31 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   (`lib/phone.ts`): a leading `+` is kept, a 7-digit number is taken as Grenada
   (`1473`), a 10-digit number starting 473 gets `1`; anything else gets no
   WhatsApp button.
+- **Start your business** (`/studio/signup`, #2048). Plain frame. `PageHeader`
+  "Start your business" with "Free for 30 days. Nothing is public until you
+  open your booking page." On laptops the form is on the left (three fifths)
+  and a sticky right column holds the preview and the submit card; phones stack
+  them in that order. The form has three cards:
+  - "Your business": the name, and an optional town.
+  - "What kind of business is it?": eleven radio tiles with the home page's
+    type icons, two columns on phones and three from `sm`. The chosen tile gets
+    a navy border and a 5% navy tint.
+  - "Services to start with": the starter lists for that kind, each listing its
+    services with length and EC$ price, plus "Start with no services". The first
+    list is chosen when the kind changes; "Blank" is never offered.
+  The memorable element is "Your booking page", a preview of the public page.
+  It shows the typed name in the business-name style, then the kind and town,
+  then the chosen services as 56 px rows ("45 min with <owner>", price on the
+  right), and "Booking by Barrels". A "Not open yet" note sits beside its
+  heading. The submit card holds Turnstile, then a `role="alert"` refusal that
+  takes focus, then "Create my business" ("Creating your business…" while
+  pending), then the trial line. Success opens the new agenda, where "Complete
+  your setup" takes over.
+  An empty `/studio` reads "Start taking bookings online" with the same button
+  while sign-up is on. While it is off it reads "You are not part of a business
+  yet" with "Want online bookings for your business?" (Barrels support's
+  address as a link and as text). Both states end with a "Joining a business
+  that is already here?" card.
 - **Install.** A web app manifest (`/studio-manifest.webmanifest`, linked from
   the studio layout) names the app "Barrels Bookings Studio" ("Studio"), opens
   `/studio` standalone, theme `#15006b`, background `#f4f5f8`, with navy

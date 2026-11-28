@@ -7,10 +7,11 @@ This router handles all authentication-related operations including:
 - Password reset
 """
 
+import logging
 from datetime import datetime
 from typing import Annotated, Any, overload
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -67,6 +68,8 @@ from src.rate_limit import limiter, request_ip
 from src.utils.datetime import utc_now
 
 from ..utils import create_access_token
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["login"])
 
@@ -439,7 +442,10 @@ async def read_staff_me(current_user: CurrentUser) -> Any:
 )
 @limiter.limit("5/minute")
 async def recover_password(
-    request: Request, body: EmailRequest, session: SessionDep
+    request: Request,
+    body: EmailRequest,
+    session: SessionDep,
+    background_tasks: BackgroundTasks,
 ) -> Message:
     """
     Password Recovery.
@@ -461,17 +467,37 @@ async def recover_password(
             data={"email": user.email},
             minutes=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS * 60,
         )
+        await session.commit()
+        # Send after the reply: a mail provider refusal or outage must not turn
+        # into a 500, which only registered addresses could get and so would
+        # tell anyone which addresses have accounts (break-test 28 Nov 2026).
+        background_tasks.add_task(
+            _deliver_reset_email,
+            email_to=user.email,
+            email=email,
+            token=password_reset_token,
+        )
+    return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
+
+
+async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None:
+    try:
         email_data = await generate_reset_password_email(
-            email_to=user.email, email=email, token=password_reset_token
+            email_to=email_to, email=email, token=token
         )
         await run_in_threadpool(
             send_email,
-            email_to=user.email,
+            email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
-        await session.commit()
-    return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
+    except Exception as exc:
+        # The reply has already gone out. Only the class: the message or
+        # traceback could carry the address.
+        logger.warning(
+            "Password reset email could not be sent",
+            extra={"error_type": type(exc).__name__},
+        )
 
 
 @router.post(

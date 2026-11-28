@@ -67,7 +67,7 @@ export function bookingsListStudioBookingsQueryOptions(
 }
 
 /**
- * @description The agenda: bookings overlapping the range, earliest first.
+ * @description The agenda: bookings overlapping the range, earliest first. The range may span at most 62 days (422 beyond that).
  * @summary List bookings in a period
  * {@link /api/v1/bookings/org/bookings}
  */

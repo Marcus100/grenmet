@@ -99,6 +99,20 @@ class BookingSignupReceipt(BaseModel):
     name_flagged: bool
 
 
+class BookingBusinessSignupStatus(BaseModel):
+    """Whether a business can sign itself up right now (ADR-0066). Public, so the home
+    page and the Studio can offer the sign-up only while it works."""
+
+    enabled: bool = Field(
+        description=(
+            "True while self sign-up is switched on "
+            "(`POST /bookings/me/organisations` answers). False: Barrels staff set "
+            "businesses up."
+        )
+    )
+    trial_days: int = Field(description="Length of the free trial a new business gets.")
+
+
 class BookingStarterTemplateService(BaseModel):
     name: str
     duration_min: int
@@ -905,6 +919,25 @@ class BookingAgendaItem(BaseModel):
         default=False,
         description=(
             "Staff only: a returning client requested a new-clients-only service."
+        ),
+    )
+    deposit_captured_minor: int = Field(
+        default=0,
+        description=(
+            "Money actually taken online for the deposit, in minor units; the same "
+            "meaning as on the booking detail. 0 for a booking with no online deposit "
+            "(none due, or paid to the business by hand). With "
+            "`deposit_refunded_minor` it tells staff, without opening the booking, "
+            "whether a cancelled booking still holds a customer's money."
+        ),
+    )
+    deposit_refunded_minor: int = Field(
+        default=0,
+        description=(
+            "Money already returned to the customer, in minor units. Captured and "
+            "not fully refunded on a cancelled booking means the business still "
+            "holds the money; that is not always a refund owed, since a cancellation "
+            "inside the cutoff or a no-show may keep the deposit."
         ),
     )
     expires_at: UtcDateTime | None = Field(

@@ -678,6 +678,11 @@ Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
 app's tokens. `/auth/sessions/access-token` and `/auth/sessions/refresh` keep the
 claim for app sessions. The cookie-authenticated routes (`/auth/browser/session` and
 the `BrowserUser` routes) refuse app-scoped sessions, matching the token rule.
+An access token minted from a session carries its id (`sid`) and dies with that
+session: after logout, logout-all, a refresh (which replaces the session), a password
+change or reset, or any other revocation, it gets 401 "Your session has ended. Sign in
+again." on every bearer route, without waiting for `exp`. Tokens from
+`POST /auth/token` carry no `sid` and live until they expire.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered
@@ -1276,23 +1281,42 @@ check is proposed in a GitHub issue.
   `model_guidance`, `wis2box_publications`. Each has `status` (`fresh`, `stale`, `never`,
   `unknown` when telemetry is off or Redis is unreachable, `disabled` when its flag is
   off), `last_success_at` and `max_age_minutes`.
+- `jobs[]` (28 Nov 2026): every scheduled worker job in `operational_metrics.JOBS`, with
+  the same `status` values, `last_success_at`, `max_age_minutes` (about twice the job's
+  schedule, so an hourly job can be down for a little over two hours, and a job that
+  runs every five minutes for twenty minutes, before the probe goes red) and `alerts`. `alerts: true` means staleness turns `healthy` false; the rest
+  are shown but never alert, so a daily cleanup going quiet does not page anyone. The
+  alerting set is the jobs a customer would notice stopping: `enqueue_booking_reminders`,
+  `expire_unpaid_bookings`, `expire_pending_bookings`, `complete_finished_bookings`,
+  `sweep_booking_uploads`, `process_cap_jobs`, `send_notification_emails` and
+  `expire_cap_alerts`. `never` and `unknown` are not failures: a fresh environment or a
+  Redis flush leaves no time, which is not the same as a broken job. A failed run does not
+  refresh the time, so a job that keeps failing still goes stale.
 - `email_outbox`: `pending`, `stale_pending` (due more than `OUTBOX_STALE_MINUTES` ago),
   and `dead_last_window` (dead in `OUTBOX_DEAD_WINDOW_HOURS`) for `email.send` and
   `email.deliver` rows.
-- `healthy` is true only when every enabled feed is `fresh` and the email backlog is at or
-  under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available: false` means the success times could
-  not be read, so `healthy` is false.
+- `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
+  and the email backlog is at or under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available:
+  false` means the success times could not be read, so `healthy` is false.
 
 `GET /api/v1/monitoring/admin/freshness/probe` is the token-free uptime check for
 Better Stack. It takes `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a header, never a
 query string) and answers 200 `{healthy: true, checked_at, failing_checks: []}` when
 `healthy` above is true, or 503 with the same shape and failing check names such as
-`feed:cap_feeds`, `telemetry`, `email_outbox.stale_pending` or
-`email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
+`feed:cap_feeds`, `job:enqueue_booking_reminders`, `telemetry`,
+`email_outbox.stale_pending` or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
 and more than 60 calls a minute from one address 429. It carries no counts or recipients.
 
-Success times are written to Redis (`telemetry:v1:<env>:feed-success`) only when
+Success times are written to Redis (`telemetry:v1:<env>:feed-success` for feeds,
+`telemetry:v1:<env>:job-success` for jobs, the latter from inside `record_job`) only when
 `TELEMETRY_ENABLED=true`. Counts and times only: no recipients, payloads or error text.
+
+The job checks sit alongside Sentry Crons, which alerts on a missed run of its own
+(`SENTRY_CRONS_ENABLED=true` in production, and the worker gets a DSN). They exist so job
+health is in the platform's own report, visible to staff without a Sentry login and
+covered by the Better Stack monitor already pointed at this probe, and so the check
+survives a change to the Sentry plan. The Better Stack worker heartbeat is a different
+thing again: it notices the worker being down, not one job failing.
 
 ## Rewards (Barrels ID)
 
@@ -1338,13 +1362,14 @@ settings. Domain rules: `apps/api/fastapi/src/bookings/AGENTS.md`.
 | `GET /api/v1/bookings/org/closures?page&size&ends_on_from` | Member or API key `bookings.read` | Whole-business closures (BK-20): local days closed for every provider, both ends inclusive, earliest first. Optional `ends_on_from` (date) keeps only closures ending on or after that day, filtered in SQL |
 | `POST /api/v1/bookings/org/closures` | Admin member only (no API key) | Close local days (at most 366, end not before start, reason up to 200 characters). Removes every provider's slots for those days; a customer's create into them answers the plain 409. The 201 body lists the active bookings inside the closure as `affected_bookings` (`id`, `starts_at`, `customer_first_name` only); none is cancelled |
 | `DELETE /api/v1/bookings/org/closures/{id}` | Admin member only (no API key) | Reopen by removing one closure; deleting one already gone answers 204 again; another business's closure 404 |
-| `GET /api/v1/bookings/org/bookings?starts_from&ends_before` | `X-Barrels-Organisation`, any member | Agenda of bookings overlapping the range; items carry `deposit_to_business_minor` (due only while `status` is `pending` or `confirmed`), `hold_expires_at` and `hold_expires_soon` as the agenda does |
+| `GET /api/v1/bookings/org/bookings?starts_from&ends_before` | `X-Barrels-Organisation`, any member | Bookings overlapping the range, earliest first, as a flat list (not grouped by day, not paged). Each item is the same `BookingAgendaItem` `GET /org/agenda` returns and is built by the same code (`studio.agenda_items`), so both carry `payment_kind`, `deposit_to_business_minor`, `hold_expires_at`, `hold_expires_soon`, `deposit_captured_minor` and `deposit_refunded_minor`. The range may span at most 62 days, the agenda's cap (`MAX_AGENDA_DAYS`); wider is a 422, because every booking id in the window is bound into the batched lookups (#2045) |
 | `GET /api/v1/bookings/public/{slug}` | None (60/minute) | Storefront: active services (each with `due_at_booking_minor`: the deposit, the full price, or 0; above 0 the emailed-code step comes first) and providers, `add_ons` (`BookingPublicAddOn`: `id`, `name`, `description`, `duration_min`, `price_minor`, `service_ids`; empty unless the business switched add-ons on, `add_ons_enabled`), and `contact` (`BookingBusinessContact`: `phone`, `whatsapp`, `instagram`, `email`, each null when unset); `brand_color` (`#rrggbb` or null) and `logo_url` (the https public address of the business logo, null unless it is still a complete `booking-logo` upload of this business), `cover_url` (the same rule for the `booking-cover` photo) and `business_type` (or null); unknown or disabled 404. The manage detail (`/bookings/public/bookings/{token}`) and the create receipt's `booking` carry the same `contact` for the booking's own business, plus `payment` (`BookingPaymentSummary`, null when nothing was due at booking: `status` `due`/`paid`/`refunded`/`unpaid`, `amount_minor`, `paid_minor`, `refunded_minor`, `currency`, and `checkout_url` only while an online payment is due), and `hold_ends_at` (while `pending_payment`: when the unpaid hold is released), and `deposit_non_refundable` and `booking_policy` (plain text, or null). The storefront carries the same two fields. The storefront also carries `about` (the business's plain text, or null; render it as text with its line breaks, never as HTML) and `gallery` (`BookingGalleryImage`: `id` and the https `url` of each photograph, at most 12, in the business's own order; empty when it has none or while it is paused). Stripe Checkout returns the customer to `<BOOKINGS_APP_URL>/checkout/return?booking=<id>&result=paid\|cancelled`; `deposit_collection`, `deposit_instructions`, `late_fee` (`{amount_minor, grace_min}` or null) and, per service, `deposit_to_business_minor` (the planned amount in `business` mode, else 0). `BookingPublicDetail` and `BookingStudioDetail` add `deposit_to_business_minor`; the public detail also `deposit_instructions` (only while that is above 0) and `late_fee` |
 | `GET /api/v1/bookings/public/businesses?q&category&type&page` | None (60/minute, 429) | Barrels Bookings home page (ADR-0024; owner decision 22 Nov 2026). Only businesses that opted in (`listed`, off by default) and are open for booking: enabled, entitled to `bookings`, in an active organisation, with an active service. 24 to a page, `page` 1 to 1000 (other values 422); `q` (up to 80 characters) matches name, category, short description or city, case-insensitively with `%`, `_` and `\` literal; `category` is an exact match ignoring case; `type` keeps one business type (the fixed list above, 422 for anything else). Response: `items` (`BookingPublicBusiness`: `slug`, `name`, `category`, `short_description`, `city`, `brand_color`, `logo_url` (a complete booking-logo upload only, https), `cover_url` (a complete booking-cover upload only, https) and `business_type` (or null)), `page`, `has_more`, `categories` (distinct categories of every listed business, for the filter chips, not narrowed by `q`), and `types_available` (the distinct business types of the listed businesses, in the fixed list's order; the same visibility rules, not narrowed by `q`, `category` or `type`). Never returns contact details, notification or contact emails, owner data, the organisation id or the manage URL template. Enabled through the `listed` switch on `PUT /bookings/org/profile`; `businesses` is a reserved slug (422) because the listing takes that path word Each card also carries `featured_services` (`BookingFeaturedService`: `id`, `name`, `price_minor`, `currency`, `duration_min`): up to three active services that are not add-ons, in the booking page's order (sort order, then name), loaded in one query for the page; empty when none. |
+| `GET /api/v1/bookings/public/businesses/sign-up` | None (60/minute, 429) | Whether a business can sign itself up now (`BookingBusinessSignupStatus`): `enabled` follows `BOOKINGS_SELF_SIGNUP_ENABLED` (so `POST /bookings/me/organisations` answers), and `trial_days` is the free trial's length (30). The home page and the Studio offer "Start your business" only while it is on; otherwise they say Barrels staff set businesses up (#2048) |
 | `GET/POST /api/v1/bookings/org/gallery`, `PUT /api/v1/bookings/org/gallery/order`, `DELETE /api/v1/bookings/org/gallery/{photo_id}` | `X-Barrels-Organisation`; read for members, write for admin/owner | The business's photographs of its work, in the order it arranged (`BookingGalleryPhotoPublic`: `id`, `file_id`, `sort_order`, `created_at`). POST takes `file_id`, a completed `booking-gallery` upload of this business (5 MB, 8 megapixels, metadata stripped), and appends it: not a finished upload of this business, or a thirteenth photograph, is 409; a file already in the gallery answers the row that is there. The order route takes `ids` and sets each `sort_order` to its position (another business's id 404). DELETE answers 204 and renumbers what is left, so the order never has a hole. The file is deleted within 25 hours by the hourly `sweep_booking_uploads` job (`src/storage/sweep.py`), once no reference is left; until then its address still opens it. Public on the storefront as `gallery` |
 | `GET /api/v1/bookings/public/{slug}/availability?service_id&first_day&last_day[&provider_id&add_on_ids]` | None (60/minute) | Open slots (UTC) with free provider ids; at most 14 local days. `add_on_ids` (up to 5) lengthen the slot by the add-ons' minutes and are refused (422) while the business has add-ons off. `due_at_booking_minor` is what booking with those add-ons charges now (0 = nothing), priced by the same path as create; `email_code_required` is true when an anonymous visitor must pass the emailed-code step (a signed-in verified booker may skip it) |
 
-| `GET /api/v1/bookings/org/agenda?from_date&to_date[&provider_id&status&limit&offset]` | Member or API key `bookings.read` | Bookings grouped by local day; at most 62 days (422), paged with `limit` and `offset`. Each item has `expires_at`: for a `pending` request, when it cancels itself if not confirmed (the earlier of `pending_expiry_hours` after it was made and its start, the expiry job's own rule); null otherwise.; `hold_expires_at` (a `pending_payment` booking: when its unpaid deposit hold releases) and `hold_expires_soon` (true within two hours of it), and `deposit_to_business_minor` (a business-collected deposit still unpaid; due only while `status` is `pending` or `confirmed`) |
+| `GET /api/v1/bookings/org/agenda?from_date&to_date[&provider_id&status&limit&offset]` | Member or API key `bookings.read` | Bookings grouped by local day; at most 62 days (422), paged with `limit` and `offset`. Each item has `expires_at`: for a `pending` request, when it cancels itself if not confirmed (the earlier of `pending_expiry_hours` after it was made and its start, the expiry job's own rule); null otherwise; `hold_expires_at` (a `pending_payment` booking: when its unpaid deposit hold releases) and `hold_expires_soon` (true within two hours of it), and `deposit_to_business_minor` (a business-collected deposit still unpaid; due only while `status` is `pending` or `confirmed`), and `deposit_captured_minor` and `deposit_refunded_minor` (28 Nov 2026, #1939): what was taken online for the deposit and what has gone back, the same meaning as on the booking detail, 0 when there is no online deposit. A `cancelled` booking with captured money and nothing refunded still holds the customer's money. Read in one batched lookup for the page's bookings that have a deposit, not one query each |
 | `GET /api/v1/bookings/org/bookings/{id}` | Same | Studio view with customer contact details, history and deposit state (`payment_kind`: `deposit` or `payment`, the latter when the booking asked for the full price; the agenda items carry it too; history notes follow it: "Payment paid", "Payment refunded"; each history row has a `reason` from a fixed list, or null); another organisation's id 404 |
 | `GET /api/v1/bookings/org/customers[?q&limit&offset]` | Signed-in member only (`BookingsOrgMember`), never an API key (decision 26 Nov 2026: a leaked `bookings.read` key must not pull every customer's email and phone); 30/minute (429) | `BookingCustomerList` (`total`, `limit`, `offset`, `customers`): one row per customer of the organisation with at least one booking that was not cancelled. Each row has `id`, `name`, `email`, `phone` (from the contact, ADR-0028; the phone as typed), `bookings_count` (cancelled bookings left out), `last_visit_at` (latest past `confirmed` or `completed` booking), `next_booking_at` (next `pending_payment`, `pending` or `confirmed` booking) and `returning` (more than one counted booking). `q` (at most 100 characters) matches name, email or phone in any case, and a phone on its digits alone. Whoever has a booking coming up is first (soonest first), then the most recent visit. `limit` 1 to 200 (default 50). A search of three or more digits (no letter or `@`) also matches phone numbers on their digits alone. An erased contact is left out. Every join repeats `organisation_id`. Read only; tests `tests/bookings/test_studio_customers.py` |
 | `POST /api/v1/bookings/org/bookings` | Admin member or API key `bookings.write`; `Idempotency-Key` required | Staff entry (phone, walk-in, re-entered appointment): `confirmed`, source `studio`, no deposit; ignores lead time, horizon and weekly hours, but an overlap is 409; provider must offer the service (422); optional customer email, emailed only with `send_confirmation` |
@@ -3333,7 +3358,7 @@ account token or an app-scoped token for the same app.
 | --- | --- |
 | `POST /storage/uploads` | `{app, purpose, content_type, size_bytes}`; purposes `organiser-logo` (2 MB) and `listing-image` (5 MB), JPEG/PNG/WebP only (422 otherwise); returns `{id, method: "PUT", url, headers, expires_at, max_bytes}`. The presigned PUT expires in 15 minutes and signs the content type and exact size. 503 `Uploads are not configured` without storage settings |
 | `POST /storage/uploads/{id}/complete` | Checks the object (HEAD) matches the declared type and size, then marks it complete. 409 until the object exists or after the link expires; 422 (object deleted) on a mismatch; repeatable |
-| `GET /storage/files/{id}` | `{url, expires_in}`: a 5-minute presigned GET for a completed file of the caller's organisation. Other organisations, pending files and unknown ids are all 404 |
+| `GET /storage/files/{id}` | `{url, expires_in}`: a 5-minute presigned GET for a completed file of the caller's organisation. Other organisations, pending files and unknown ids are all 404. A purpose a platform product owns carries a read key (`Purpose.read_key`: `opslog-photo` needs `opslog.entries.read`, `incident-photo` needs `incidents.incidents.read`), and a member without it gets the same 404, so a member who lost the key cannot fetch a photo whose id they saw earlier. Events and Bookings purposes have no read key and behave as before |
 | `GET /storage/public/{id}` | No sign-in. 307 to a 5-minute presigned GET with `Cache-Control: public, max-age=120`, only for completed files of public purposes (logo, listing image); 404 otherwise |
 
 Events stores the resulting file ids: `ListingUpsert.image_file_id`,
@@ -3641,9 +3666,12 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   it on first use and needs the case in `investigating` and a draft. Fields:
   `what_happened`, `unsafe_acts`, `unsafe_conditions`, `root_cause`, `why_steps` (up
   to 5 `{question, answer}`, a blank question is 422, replaced whole) and
-  `contributing_factor_ids` (factors of this programme, replaced whole; a newly added one
+  `contributing_factor_ids` (at most 50, each `cfa_` and 16 hex characters, otherwise 422
+  before any lookup; the field stays a plain list of strings in the schema; factors of this programme, replaced whole; a newly added one
   must be active, another organisation's or programme's factor is 422). The first write
-  also seeds the starting factor list.
+  also seeds the starting factor list. Two first writes at the same moment seed it once:
+  the one that loses the race backs out and carries on with its own write, it does not
+  fail.
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
   `.../return` (`reason`) need `cases.approve`. Neither may be done by anyone who
