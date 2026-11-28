@@ -71,7 +71,7 @@ export const bookingAgendaItemSchema = z.object({
     .optional()
     .default(0)
     .describe(
-      "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means a refund is owed."
+      "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit."
     ),
   expires_at: z
     .union([z.iso.datetime(), z.null()])
