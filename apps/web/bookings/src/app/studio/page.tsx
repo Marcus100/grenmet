@@ -2,9 +2,11 @@ import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BarrelsSetsYouUp } from "@/components/studio/barrels-sets-you-up";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { StudioPlainFrame } from "@/components/studio/studio-shell";
-import { CARD, CARD_LINK } from "@/components/studio/studio-ui";
+import { CARD, CARD_LINK, PRIMARY_ACTION } from "@/components/studio/studio-ui";
+import { getSignupStatus } from "@/lib/business-signup";
 import { requireSession } from "@/lib/session";
 import { listMyOrganisations } from "@/lib/studio-api";
 import { guarded } from "@/lib/studio-page";
@@ -20,8 +22,10 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /**
- * Organisation picker. One business goes straight to its agenda; none explains
- * how to get access. The id comes from the person's own list, never the URL.
+ * Organisation picker. One business goes straight to its agenda. None offers
+ * Start your business while self sign-up is on (#2048), or says how Barrels
+ * sets a business up while it is off, and how to join one that exists. The id
+ * comes from the person's own list, never the URL.
  */
 export default async function StudioPage() {
   const session = await requireSession("/studio");
@@ -44,21 +48,52 @@ export default async function StudioPage() {
   }
 
   if (organisations.length === 0) {
+    const signup = await getSignupStatus();
     return (
       <StudioPlainFrame userName={session.name}>
-        <section className={`${CARD} space-y-3`}>
-          <h1 className="text-foreground text-2xl font-bold">
-            You are not part of a business yet
-          </h1>
-          <p className="text-foreground/80">
-            {session.name} is signed in, but no business has added this account.
-            Ask the business owner to invite <span>{session.email}</span> to
-            their Barrels organisation, then refresh this page.
-          </p>
-          <Link className={CARD_LINK} href="/">
-            See how Barrels Bookings works
-          </Link>
-        </section>
+        <div className="space-y-6">
+          {signup.enabled ? (
+            <section className={`${CARD} space-y-4`}>
+              <h1 className="text-foreground text-2xl font-bold text-balance">
+                Start taking bookings online
+              </h1>
+              <p className="text-foreground/80">
+                Set up your business in a few minutes: your own booking page,
+                your services and prices, and your hours. Free for{" "}
+                {signup.trialDays} days, and nothing is public until you open
+                it.
+              </p>
+              <Link className={PRIMARY_ACTION} href="/studio/signup">
+                Start your business
+              </Link>
+            </section>
+          ) : (
+            <>
+              <h1 className="text-foreground text-2xl font-bold">
+                You are not part of a business yet
+              </h1>
+              <BarrelsSetsYouUp />
+            </>
+          )}
+          <section
+            aria-labelledby="joining-heading"
+            className={`${CARD} space-y-3`}
+          >
+            <h2
+              className="text-foreground text-lg font-semibold"
+              id="joining-heading"
+            >
+              Joining a business that is already here?
+            </h2>
+            <p className="text-foreground/80">
+              Ask its owner to invite <span>{session.email}</span>, then refresh
+              this page.
+            </p>
+            <Link className={CARD_LINK} href="/">
+              See how Barrels Bookings works
+            </Link>
+          </section>
+        </div>
       </StudioPlainFrame>
     );
   }

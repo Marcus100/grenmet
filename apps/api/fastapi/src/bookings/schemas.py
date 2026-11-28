@@ -99,6 +99,20 @@ class BookingSignupReceipt(BaseModel):
     name_flagged: bool
 
 
+class BookingBusinessSignupStatus(BaseModel):
+    """Whether a business can sign itself up right now (ADR-0066). Public, so the home
+    page and the Studio can offer the sign-up only while it works."""
+
+    enabled: bool = Field(
+        description=(
+            "True while self sign-up is switched on "
+            "(`POST /bookings/me/organisations` answers). False: Barrels staff set "
+            "businesses up."
+        )
+    )
+    trial_days: int = Field(description="Length of the free trial a new business gets.")
+
+
 class BookingStarterTemplateService(BaseModel):
     name: str
     duration_min: int

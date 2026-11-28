@@ -8,6 +8,7 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(() => Promise.resolve(session)),
 }));
 vi.mock("@/lib/studio-api", () => ({ listMyOrganisations: vi.fn() }));
+vi.mock("@/lib/business-signup", () => ({ getSignupStatus: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/studio",
   redirect: vi.fn((to: string) => {
@@ -15,11 +16,14 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+import { getSignupStatus } from "@/lib/business-signup";
 import { listMyOrganisations } from "@/lib/studio-api";
 import StudioPage from "./page";
 
 const EMAIL = /maya@example.com/u;
 const PALM = /Palm Studio/u;
+const FREE_30 = /Free for 30 days/u;
+
 const org = (slug: string, name: string) => ({
   id: ORG_ID,
   name,
@@ -29,6 +33,10 @@ const org = (slug: string, name: string) => ({
 
 beforeEach(() => {
   vi.mocked(listMyOrganisations).mockReset();
+  vi.mocked(getSignupStatus).mockResolvedValue({
+    enabled: false,
+    trialDays: 30,
+  });
   reportError.mockReset();
 });
 
@@ -43,20 +51,49 @@ describe("studio organisation picker", () => {
     );
   });
 
-  it("explains how to get access when there are none", async () => {
+  it("says Barrels sets businesses up while sign-up is off, and how to join one", async () => {
     vi.mocked(listMyOrganisations).mockResolvedValue([]);
     render(await StudioPage());
     expect(
-      screen.getByText("You are not part of a business yet")
+      screen.getByRole("heading", {
+        level: 1,
+        name: "You are not part of a business yet",
+      })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "support@barrels.gd" })
+    ).toHaveAttribute("href", "mailto:support@barrels.gd");
+    expect(
+      screen.queryByRole("link", { name: "Start your business" })
+    ).not.toBeInTheDocument();
     const address = screen.getByText(EMAIL);
     expect(address.tagName).toBe("SPAN");
     expect(address.parentElement?.textContent).toContain(
-      "Ask the business owner to invite maya@example.com to their Barrels"
+      "Ask its owner to invite maya@example.com, then refresh this page."
     );
     expect(
       screen.getByRole("link", { name: "See how Barrels Bookings works" })
     ).toHaveAttribute("href", "/");
+  });
+
+  it("offers Start your business while sign-up is on (#2048)", async () => {
+    vi.mocked(listMyOrganisations).mockResolvedValue([]);
+    vi.mocked(getSignupStatus).mockResolvedValue({
+      enabled: true,
+      trialDays: 30,
+    });
+    render(await StudioPage());
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Start taking bookings online",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Start your business" })
+    ).toHaveAttribute("href", "/studio/signup");
+    expect(screen.getByText(FREE_30)).toBeInTheDocument();
+    expect(screen.getByText(EMAIL)).toBeInTheDocument();
   });
 
   it("lists each business with its role when there are several", async () => {
