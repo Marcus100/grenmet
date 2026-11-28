@@ -128,9 +128,10 @@ async def test_enrolment_does_not_upgrade_password_session_and_recovery_is_once(
     _, codes = await enrol(db_async, user)
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     old_headers = {"Authorization": f"Bearer {original['access_token']}"}
+    # Enrolment signs out the password session, so its token is refused (401).
     assert (
         await async_client.get("/api/v1/auth/staff/me", headers=old_headers)
-    ).status_code == 403
+    ).status_code == 401
     recovered = await login(async_client, user, codes[0])
     assert recovered.status_code == 200
     data = recovered.json()
@@ -154,12 +155,13 @@ async def test_enrolment_does_not_upgrade_password_session_and_recovery_is_once(
         refreshed.json()["session"]["mfa_verified_at"]
         == data["session"]["mfa_verified_at"]
     )
+    # Refresh replaced the session, so the old session's token is refused (401).
     assert (
         await async_client.get(
             "/api/v1/auth/staff/me",
             headers={"Authorization": f"Bearer {data['access_token']}"},
         )
-    ).status_code == 403
+    ).status_code == 401
     assert (
         await async_client.get(
             "/api/v1/auth/staff/me",
