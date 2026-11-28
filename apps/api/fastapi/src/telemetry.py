@@ -79,8 +79,23 @@ def _fixed_message_error(hint: dict[str, Any]) -> bool:
     return list(parameters) == ["self"]
 
 
-def scrub_sentry_event(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any]:
-    """Retain error types/stacks, never request payloads, locals or draft content."""
+def _expected_refusal(hint: dict[str, Any]) -> bool:
+    """A deliberate refusal marked ``report_to_sentry = False`` (src.exceptions)."""
+    exc_info = hint.get("exc_info") if isinstance(hint, dict) else None
+    if not exc_info or len(exc_info) < 2:
+        return False
+    return getattr(exc_info[1], "report_to_sentry", True) is False
+
+
+def scrub_sentry_event(
+    event: dict[str, Any], hint: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Retain error types/stacks, never request payloads, locals or draft content.
+
+    Drops deliberate refusals marked ``report_to_sentry = False`` (break-test
+    28 Nov 2026: 22 refused sign-ins fired the critical staging alert)."""
+    if _expected_refusal(hint):
+        return None
     had_logentry = bool(event.get("logentry"))
     tags = event.get("tags")
     safe_tags = (

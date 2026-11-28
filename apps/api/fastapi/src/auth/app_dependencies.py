@@ -22,7 +22,7 @@ from src.auth.apps import authenticator_required_error, find_app
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import ALGORITHM
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, require_live_token_session
 from src.exceptions import AuthenticationError
 from src.models import TokenPayload
 
@@ -61,6 +61,7 @@ async def user_for_app(
         session=session, user=user, app_key=app_key
     ):
         raise _unauthorized()
+    await require_live_token_session(session, credentials.credentials)
     # ADR-0061: an app that requires an authenticator refuses a person who has lost it.
     app = find_app(app_key)
     if app is not None and app.require_authenticator and not user.totp_enabled:

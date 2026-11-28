@@ -19,6 +19,11 @@ logger = logging.getLogger(__name__)
 class AppException(Exception):
     """Base application exception."""
 
+    #: False for a deliberate refusal that answers 5xx by design (for example a
+    #: sign-in method an app does not offer). Sentry drops those, so anyone can
+    #: no longer fill the error alerts by repeating a refused request.
+    report_to_sentry: bool = True
+
     def __init__(
         self,
         message: str,

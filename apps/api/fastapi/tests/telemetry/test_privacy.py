@@ -139,3 +139,23 @@ class SafeErrorTextTests(unittest.TestCase):
 
     def test_long_messages_are_cut(self):
         self.assertEqual(len(safe_error_text("word " * 100)), 200)
+
+
+class ExpectedRefusalTests(unittest.TestCase):
+    def test_drops_refusals_marked_not_reportable(self):
+        from src.auth.apps import SignInMethodUnavailableError
+
+        error = SignInMethodUnavailableError()
+        event = {"exception": {"values": [{"type": type(error).__name__}]}}
+        self.assertIsNone(
+            scrub_sentry_event(event, {"exc_info": (type(error), error, None)})
+        )
+
+    def test_keeps_other_service_unavailable_errors(self):
+        from src.exceptions import AppException
+
+        error = AppException("Provider down", 503)
+        event = {"exception": {"values": [{"type": "AppException"}]}}
+        self.assertIsNotNone(
+            scrub_sentry_event(event, {"exc_info": (type(error), error, None)})
+        )

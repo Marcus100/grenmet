@@ -46,6 +46,7 @@ from src.dependencies import (
     SessionDep,
     TokenDep,
     get_authenticated_user,
+    require_live_token_session,
 )
 from src.exceptions import AppException
 from src.models import TokenPayload
@@ -158,6 +159,7 @@ async def resolve_org_caller(
         user = await get_authenticated_user(
             session, uuid.UUID(payload.sub or ""), allow_unapproved=True
         )
+        await require_live_token_session(session, credentials.credentials)
         return user, None
     if allowed_app is None or payload.app != allowed_app:
         raise unauthorized("This sign-in is limited to another app")

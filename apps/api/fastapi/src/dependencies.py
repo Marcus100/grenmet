@@ -42,6 +42,7 @@ from src.auth.constants import (
     ERROR_INVALID_CREDENTIALS,
 )
 from src.auth.models import Role, User
+from src.auth.models import Session as LoginSession
 from src.auth.utils import ALGORITHM
 from src.config import Settings, get_settings
 from src.database import async_session_factory
@@ -95,6 +96,44 @@ def _token_user_id(token: str, *, app: str | None = None) -> uuid.UUID:
         raise _unauthorized(ERROR_INVALID_CREDENTIALS)
 
 
+ERROR_SESSION_ENDED = "Your session has ended. Sign in again."
+
+
+def _token_session_id(token: str) -> uuid.UUID | None:
+    """The ``sid`` claim of an already validated token, or None (legacy tokens)."""
+    try:
+        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+    except InvalidTokenError:
+        return None
+    sid = payload.get("sid")
+    if sid is None:
+        return None
+    try:
+        return uuid.UUID(str(sid))
+    except ValueError:
+        raise _unauthorized(ERROR_INVALID_CREDENTIALS) from None
+
+
+async def require_live_token_session(session: AsyncSession, token: str) -> None:
+    """Refuse an access token whose session was signed out, revoked or deleted.
+
+    Access tokens minted from a session carry its id (``sid``). Without this
+    check a token kept working for its whole lifetime after logout, "sign out
+    everywhere" or a password reset (break-test 28 Nov 2026, ASVS 7.4.1). Tokens
+    without a ``sid`` (``POST /auth/token``) are not tied to a session and are
+    unaffected."""
+    session_id = _token_session_id(token)
+    if session_id is None:
+        return
+    login_session = await session.get(LoginSession, session_id)
+    if login_session is None or login_session.revoked_at is not None:
+        raise _unauthorized(ERROR_SESSION_ENDED)
+    from src.auth.sessions import is_session_active
+
+    if not is_session_active(login_session):
+        raise _unauthorized(ERROR_SESSION_ENDED)
+
+
 def _token_app(token: str) -> str | None:
     """The ``app`` claim of a token already validated by ``_token_user_id``."""
     try:
@@ -118,6 +157,7 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     This dependency is cached, so you can use it multiple times in
     chained dependencies without additional database queries."""
     user = await get_authenticated_user(session, _token_user_id(token))
+    await require_live_token_session(session, token)
     from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, token=token)
@@ -133,9 +173,11 @@ async def get_account_user(session: SessionDep, token: TokenDep) -> User:
     password, two-factor, sessions, access). Everything else uses CurrentUser,
     which keeps refusing accounts without staff approval.
     """
-    return await get_authenticated_user(
+    user = await get_authenticated_user(
         session, _token_user_id(token), allow_unapproved=True
     )
+    await require_live_token_session(session, token)
+    return user
 
 
 #: Self-service apps whose own sessions may call the caller's-own-account routes
@@ -162,6 +204,7 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
+    await require_live_token_session(session, token)
     if app is None:
         from src.auth.privileged_mfa import require_privileged_mfa
 
@@ -195,6 +238,7 @@ async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User
         allow_unapproved=True,
         session_app=app,
     )
+    await require_live_token_session(session, token)
     if app is None:
         return user
     from src.auth.eligibility import is_eligible_for_app
@@ -390,6 +434,7 @@ async def optional_account(
             allow_unapproved=True,
             session_app=token_app,
         )
+        await require_live_token_session(session, token.strip())
         if app is not None and token_app == app:
             # An app session counts only while the account still holds that
             # app's access (the check user_for_app makes).

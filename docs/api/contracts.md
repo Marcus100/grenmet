@@ -678,6 +678,11 @@ Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
 app's tokens. `/auth/sessions/access-token` and `/auth/sessions/refresh` keep the
 claim for app sessions. The cookie-authenticated routes (`/auth/browser/session` and
 the `BrowserUser` routes) refuse app-scoped sessions, matching the token rule.
+An access token minted from a session carries its id (`sid`) and dies with that
+session: after logout, logout-all, a refresh (which replaces the session), a password
+change or reset, or any other revocation, it gets 401 "Your session has ended. Sign in
+again." on every bearer route, without waiting for `exp`. Tokens from
+`POST /auth/token` carry no `sid` and live until they expire.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered

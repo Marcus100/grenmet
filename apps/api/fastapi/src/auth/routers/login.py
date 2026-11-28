@@ -7,6 +7,8 @@ This router handles all authentication-related operations including:
 - Password reset
 """
 
+import asyncio
+import logging
 from datetime import datetime
 from typing import Annotated, Any, overload
 
@@ -67,6 +69,8 @@ from src.rate_limit import limiter, request_ip
 from src.utils.datetime import utc_now
 
 from ..utils import create_access_token
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["login"])
 
@@ -461,17 +465,49 @@ async def recover_password(
             data={"email": user.email},
             minutes=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS * 60,
         )
-        email_data = await generate_reset_password_email(
+        await session.commit()
+        # Send after the reply: a mail provider refusal or outage must not turn
+        # into a 500, which only registered addresses could get and so would
+        # tell anyone which addresses have accounts (break-test 28 Nov 2026).
+        _schedule_reset_email(
             email_to=user.email, email=email, token=password_reset_token
+        )
+    return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
+
+
+_pending_reset_emails: set[asyncio.Task[None]] = set()
+
+
+async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None:
+    try:
+        email_data = await generate_reset_password_email(
+            email_to=email_to, email=email, token=token
         )
         await run_in_threadpool(
             send_email,
-            email_to=user.email,
+            email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
-        await session.commit()
-    return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
+    except Exception as exc:  # noqa: BLE001 - the reply has already gone out
+        # Only the class: the message or traceback could carry the address.
+        logger.warning(
+            "Password reset email could not be sent (%s)", type(exc).__name__
+        )
+
+
+def _schedule_reset_email(*, email_to: str, email: str, token: str) -> None:
+    task = asyncio.get_running_loop().create_task(
+        _deliver_reset_email(email_to=email_to, email=email, token=token)
+    )
+    _pending_reset_emails.add(task)
+    task.add_done_callback(_pending_reset_emails.discard)
+
+
+async def drain_reset_emails() -> None:
+    """Wait for queued reset mail (tests and shutdown)."""
+    if _pending_reset_emails:
+        await asyncio.gather(*list(_pending_reset_emails), return_exceptions=True)
 
 
 @router.post(
