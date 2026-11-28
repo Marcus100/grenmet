@@ -1228,6 +1228,7 @@ export async function saveServiceAction(
     buffer_before_min: input.bufferBeforeMin,
     buffer_after_min: input.bufferAfterMin,
     price_minor: price,
+    price_varies: formData.get("priceVaries") === "on",
     deposit_minor: deposit,
     active: formData.get("active") === "on",
     ...addOn,

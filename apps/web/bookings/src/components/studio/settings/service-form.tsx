@@ -207,6 +207,11 @@ export function ServiceForm({
           )}
         </SettingsField>
       </div>
+      <SettingsCheck
+        defaultChecked={service?.price_varies ?? false}
+        label="Starting price: customers see “From” before it, because length, size or style can make it higher"
+        name="priceVaries"
+      />
       <NewClientsFields
         categories={serviceCategories}
         disabled={isAddOn || alsoAddOn}

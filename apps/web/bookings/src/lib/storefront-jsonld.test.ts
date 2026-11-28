@@ -43,6 +43,25 @@ describe("storefrontJsonLd", () => {
     });
   });
 
+  it("publishes a starting price as a minimum, never as the price (#2054)", () => {
+    const fromPrice = {
+      ...storefront,
+      services: [{ ...storefront.services[0], price_varies: true }],
+    } as Parameters<typeof storefrontJsonLd>[1];
+    const [offer] = storefrontJsonLd(SITE, fromPrice).makesOffer as Record<
+      string,
+      unknown
+    >[];
+    expect(offer).not.toHaveProperty("price");
+    expect(offer).toMatchObject({
+      priceSpecification: {
+        "@type": "PriceSpecification",
+        minPrice: "120.00",
+        priceCurrency: "XCD",
+      },
+    });
+  });
+
   it("leaves out contact fields the business has not set", () => {
     const data = storefrontJsonLd(SITE, {
       ...storefront,
