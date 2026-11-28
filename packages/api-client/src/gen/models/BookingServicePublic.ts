@@ -20,4 +20,22 @@ export type BookingServicePublic = {
   deposit_minor: number;
   active: boolean;
   sort_order: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  is_add_on?: boolean;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  also_add_on?: boolean;
+  add_on_categories?: string[] | null;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  new_clients_only?: boolean;
+  first_visit_lead_days?: number | null;
+  first_visit_categories?: string[] | null;
 };

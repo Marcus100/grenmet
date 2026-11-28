@@ -1,5 +1,9 @@
+import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
+import type { BookingCalendarFeedStatus } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { CalendarFeedSection } from "@/components/studio/settings/calendar-feed-section";
 import {
+  ClosedDaysSection,
   ContactSection,
   HoursSection,
   PaymentsSection,
@@ -9,10 +13,22 @@ import {
   SettingsJumpMenu,
 } from "@/components/studio/settings/settings-sections";
 import { StudioAlert } from "@/components/studio/studio-alert";
+import { CARD } from "@/components/studio/studio-ui";
 import { exampleServiceFor } from "@/lib/deposit-rule";
+import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { loadSettings, loadTimeOffByProvider } from "@/lib/settings-load";
-import { canManageBookings, DEFAULT_TIMEZONE } from "@/lib/studio-view";
+import {
+  loadClosures,
+  loadGallery,
+  loadSettings,
+  loadTimeOffByProvider,
+} from "@/lib/settings-load";
+import { getCalendarFeedStatus } from "@/lib/studio-api";
+import {
+  canManageBookings,
+  DEFAULT_TIMEZONE,
+  todayIn,
+} from "@/lib/studio-view";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -20,6 +36,19 @@ export const metadata: Metadata = {
 
 interface SettingsPageProps {
   params: Promise<{ orgSlug: string }>;
+}
+
+/** Null when the status cannot be read; the section then says to reload. */
+async function loadCalendarStatus(
+  accessToken: string,
+  organisationId: string
+): Promise<BookingCalendarFeedStatus | null> {
+  try {
+    return await getCalendarFeedStatus(accessToken, organisationId);
+  } catch (error) {
+    reportError(error, "studio");
+    return null;
+  }
 }
 
 /**
@@ -51,62 +80,85 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
     data.providers,
     here
   );
+  const closures = await loadClosures(session, org.id, here, todayIn(zone));
+  const gallery = await loadGallery(session, org.id, here);
+  // Only owners and admins may read the feed status; members never call it.
+  const calendarStatus = editable
+    ? await loadCalendarStatus(session.accessToken, org.id)
+    : null;
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-muted-foreground text-sm">{org.name}</p>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-muted-foreground">
-          {editable
+    <div className="space-y-6">
+      <PageHeader
+        description={
+          editable
             ? "How customers book: your page, services, people and hours. Each section has its own Save button."
-            : "You can see these settings. Ask an owner or admin to change them."}
-        </p>
-      </header>
+            : "You can see these settings. Ask an owner or admin to change them."
+        }
+        title="Settings"
+      />
 
-      <SettingsJumpMenu />
+      <div className={`${CARD} space-y-8`}>
+        <SettingsJumpMenu />
 
-      <ProfileSection
-        editable={editable}
-        orgSlug={orgSlug}
-        profile={data.profile}
-        suggestedName={org.name}
-        zone={zone}
-      />
-      <HoursSection
-        editable={editable}
-        orgSlug={orgSlug}
-        providers={data.providers}
-        timeOff={timeOff}
-        zone={zone}
-      />
-      <ServicesSection
-        currency={data.profile?.currency ?? "XCD"}
-        depositsAvailable={data.deposits_available}
-        editable={editable}
-        orgSlug={orgSlug}
-        services={data.services}
-      />
-      <PeopleSection
-        editable={editable}
-        orgSlug={orgSlug}
-        providers={data.providers}
-        services={data.services}
-      />
-      <PaymentsSection
-        cardPaymentsAvailable={data.card_payments_available ?? false}
-        currency={data.profile?.currency ?? "XCD"}
-        depositsAvailable={data.deposits_available}
-        editable={editable}
-        example={exampleServiceFor(data.services)}
-        orgSlug={orgSlug}
-        profile={data.profile}
-      />
-      <ContactSection
-        editable={editable}
-        orgSlug={orgSlug}
-        profile={data.profile}
-      />
+        <ProfileSection
+          editable={editable}
+          gallery={gallery}
+          orgSlug={orgSlug}
+          profile={data.profile}
+          suggestedName={org.name}
+          zone={zone}
+        />
+        <HoursSection
+          editable={editable}
+          orgSlug={orgSlug}
+          providers={data.providers}
+          timeOff={timeOff}
+          zone={zone}
+        />
+        <ClosedDaysSection
+          closures={closures}
+          editable={editable}
+          orgSlug={orgSlug}
+          today={todayIn(zone)}
+          zone={zone}
+        />
+        <ServicesSection
+          currency={data.profile?.currency ?? "XCD"}
+          depositsAvailable={data.deposits_available}
+          editable={editable}
+          orgSlug={orgSlug}
+          profile={data.profile}
+          providers={data.providers}
+          services={data.services}
+        />
+        <PeopleSection
+          editable={editable}
+          orgSlug={orgSlug}
+          providers={data.providers}
+          services={data.services}
+        />
+        <PaymentsSection
+          cardPaymentsAvailable={data.card_payments_available ?? false}
+          currency={data.profile?.currency ?? "XCD"}
+          depositsAvailable={data.deposits_available}
+          editable={editable}
+          example={exampleServiceFor(data.services)}
+          orgSlug={orgSlug}
+          profile={data.profile}
+          services={data.services}
+        />
+        <ContactSection
+          editable={editable}
+          orgSlug={orgSlug}
+          profile={data.profile}
+        />
+        <CalendarFeedSection
+          editable={editable}
+          orgSlug={orgSlug}
+          status={calendarStatus}
+        />
+      </div>
     </div>
   );
 }

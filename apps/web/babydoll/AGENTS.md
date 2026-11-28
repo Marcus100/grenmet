@@ -1,7 +1,7 @@
 # Babydoll Beauty Bar
 
 Port **3014**. Package: `@barrelsgd/web-babydoll`. Lane spec: `docs/design/babydoll.md`.
-Static site at `babydoll.barrels.gd` (production only, no staging), on Cloudflare Pages since the cutover of 15 to 16 Nov 2026.
+Static site at `babydollbeautybar.com` (the client's domain, `SITE_URL`; DNS on Barrels' Cloudflare since 25 Nov 2026, email stays on Google) and `babydoll.barrels.gd` (same Pages project, kept for previews; canonical links point to the client's domain). Production only, no staging, on Cloudflare Pages since the cutover of 15 to 16 Nov 2026.
 
 ## Client boundary
 
@@ -11,8 +11,8 @@ Static site at `babydoll.barrels.gd` (production only, no staging), on Cloudflar
 - Keep the "Website by Barrels Grenada" footer credit. Never add Barrels or GMS
   branding elsewhere, and never use `--gm-*` tokens: this site uses the client's
   own brand tokens in `src/app/globals.css` (plain CSS, no Tailwind).
-- The client's later domain is `babydollbeautybar.com`; update `SITE_URL` in
-  `src/data/site.ts` when it moves.
+- `SITE_URL` in `src/data/site.ts` is `https://babydollbeautybar.com`; every page sets a
+  relative canonical, so both hostnames name the client's domain.
 
 ## Content rules
 
@@ -24,8 +24,9 @@ Static site at `babydoll.barrels.gd` (production only, no staging), on Cloudflar
   until the client confirms it.
 - Booking happens off this site, on the studio's page on the Barrels bookings
   site (`ONLINE_BOOKING_URL`, see "Booking"); the Acuity link (`BOOKING_URL`)
-  is only the fallback. Contact and training interest go to Instagram DM. The pages
-  make no API calls and use no analytics.
+  is only the fallback. The Contact page offers WhatsApp, phone, email and
+  Instagram DM, and so does Training. The pages make no API calls and use no
+  analytics.
 - Every Book call-to-action uses `siteBookingLink()` (Server Components) or a
   `CtaLink` prop (client components) from `src/lib/book-link.ts`. Never link
   `BOOKING_URL` directly.

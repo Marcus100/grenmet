@@ -12,7 +12,7 @@ from enum import Enum
 from typing import cast
 
 import sqlalchemy as sa
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ARRAY, ForeignKey, String
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -26,6 +26,19 @@ from src.utils.timezones import DEFAULT_TIMEZONE
 class BookingExceptionKind(str, Enum):
     TIME_OFF = "time_off"
     EXTRA_HOURS = "extra_hours"
+
+
+class BookingEventReason(str, Enum):
+    """Why staff declined or cancelled a booking, recorded on its history row
+    (``booking_event.reason``). Set by the Studio decline and cancel actions; a
+    row written by anything else keeps it null. The free-text reason typed for the
+    customer's email is not stored here."""
+
+    CUSTOMER_REQUEST = "customer_request"
+    BUSINESS_CLOSED = "business_closed"
+    STAFF_UNAVAILABLE = "staff_unavailable"
+    WEATHER = "weather"
+    OTHER = "other"
 
 
 class BookingStatus(str, Enum):
@@ -49,6 +62,16 @@ class BookingPaymentMode(str, Enum):
     FULL_PRICE = "full_price"
 
 
+class BookingDepositCollection(str, Enum):
+    """Who collects the deposit. ``online``: Barrels does, through payments (today's
+    behaviour). ``business``: the customer pays the business by hand (PayPal, bank
+    transfer, cash), outside Barrels; the booking only shows the amount and the
+    business's instructions."""
+
+    ONLINE = "online"
+    BUSINESS = "business"
+
+
 class BookingDepositMode(str, Enum):
     """The business-wide deposit rule (owner request 23 Nov 2026), used for a
     service only when its own ``deposit_minor`` is 0.
@@ -62,9 +85,37 @@ class BookingDepositMode(str, Enum):
     FIXED = "fixed"
 
 
+class BookingDepositReceivedMethod(str, Enum):
+    """How a deposit paid to the business by hand arrived (staff record it; no money
+    moves through Barrels)."""
+
+    CASH = "cash"
+    BANK_TRANSFER = "bank_transfer"
+    PAYPAL = "paypal"
+    OTHER = "other"
+
+
 class BookingSource(str, Enum):
     ONLINE = "online"
     STUDIO = "studio"
+
+
+class BookingBusinessType(str, Enum):
+    """The fixed business types a home page visitor filters by (owner request
+    24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
+    separate and unchanged."""
+
+    BEAUTY = "beauty"
+    HAIR = "hair"
+    HEALTH = "health"
+    FITNESS = "fitness"
+    AUTO = "auto"
+    HOME_SERVICES = "home_services"
+    LESSONS = "lessons"
+    PROFESSIONAL = "professional"
+    TOURS = "tours"
+    EVENTS = "events"
+    OTHER = "other"
 
 
 #: Statuses that hold a provider's time.
@@ -108,8 +159,52 @@ class BookingProfile(Base):
             name="deposit_rule",
         ),
         sa.CheckConstraint(
+            "deposit_min_price_minor IS NULL OR deposit_min_price_minor > 0",
+            name="deposit_min_price",
+        ),
+        sa.CheckConstraint(
+            "booking_policy IS NULL OR char_length(booking_policy) BETWEEN 1 AND 1000",
+            name="booking_policy",
+        ),
+        sa.CheckConstraint(
+            "about IS NULL OR char_length(about) BETWEEN 1 AND 1000",
+            name="about",
+        ),
+        sa.CheckConstraint(
+            f"deposit_collection IN ({_values(BookingDepositCollection)})",
+            name="deposit_collection",
+        ),
+        sa.CheckConstraint(
+            "deposit_instructions IS NULL"
+            " OR char_length(deposit_instructions) BETWEEN 1 AND 500",
+            name="deposit_instructions",
+        ),
+        sa.CheckConstraint(
+            "late_fee_minor IS NULL OR late_fee_minor > 0", name="late_fee"
+        ),
+        sa.CheckConstraint(
+            "late_grace_min IS NULL OR late_grace_min BETWEEN 0 AND 240",
+            name="late_grace",
+        ),
+        sa.CheckConstraint(
+            "deposit_hold_minutes IS NULL OR deposit_hold_minutes BETWEEN 1 AND 10080",
+            name="deposit_hold_minutes",
+        ),
+        sa.CheckConstraint(
             "brand_color IS NULL OR brand_color ~ '^#[0-9a-f]{6}$'",
             name="brand_color",
+        ),
+        sa.CheckConstraint(
+            f"business_type IS NULL OR business_type IN ({_values(BookingBusinessType)})",
+            name="business_type",
+        ),
+        sa.CheckConstraint(
+            "pending_expiry_hours IS NULL OR pending_expiry_hours BETWEEN 1 AND 168",
+            name="pending_expiry_hours",
+        ),
+        sa.CheckConstraint(
+            "max_open_per_customer BETWEEN 1 AND 20",
+            name="max_open_per_customer",
         ),
         SCHEMA,
     )
@@ -144,9 +239,41 @@ class BookingProfile(Base):
     brand_color: Mapped[str | None] = mapped_column(String(7))
     #: A completed ``booking-logo`` upload (``src/storage``); no cross-database FK.
     logo_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    #: A completed ``booking-cover`` upload: the wide photo of the home page card and
+    #: storefront. No cross-database FK, same as the logo.
+    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    #: ``BookingBusinessType``, the home page filter; null until chosen.
+    business_type: Mapped[str | None] = mapped_column(String(20), default=None)
+    #: Add-ons (owner request 23 Nov 2026): off by default. While off, add-on
+    #: services are never offered or accepted, so nothing changes for the business.
+    add_ons_enabled: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     #: Opt-in to the Barrels Bookings home page listing (off by default). The
     #: listing shows only enabled, entitled, active businesses with a service.
     listed: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: Listing approval (ADR-0066): Barrels staff approve a listed business under
+    #: ``bookings.listing.approve`` before it shows on the home page. Null means not
+    #: approved. The migration approved every profile that existed before it.
+    listing_approved_at: Mapped[datetime | None] = mapped_column(default=None)
+    listing_approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), default=None
+    )
+    #: Set when the last owner of a self-created business deleted their account. Staff
+    #: review the business; nothing is deleted (ADR-0066 item 7).
+    owner_left_at: Mapped[datetime | None] = mapped_column(default=None)
+    #: Set when a self sign-up's name is refused by the sender-name guard: the business
+    #: exists, its mail falls back to the default sender, and staff review it (ADR-0066).
+    sender_name_flagged_at: Mapped[datetime | None] = mapped_column(default=None)
+    #: Paused (ADR-0066 item 6): set by ``paused.py`` while the subscription switch is on
+    #: and a trial or subscription business has no trial, no active or past-due
+    #: subscription and an expired grace. Public booking is refused; nothing is deleted.
+    paused_at: Mapped[datetime | None] = mapped_column(default=None)
+    #: The provider named after the owner when a self-created business signs up; renamed
+    #: "Staff" when that owner leaves. Null for every other business.
+    owner_provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookings.provider.id", ondelete="SET NULL"), default=None
+    )
     #: Listing text: a short category (chips on the home page), a one-line
     #: description and a city. Blank means not shown.
     category: Mapped[str | None] = mapped_column(String(80))
@@ -169,8 +296,71 @@ class BookingProfile(Base):
     deposit_percent: Mapped[int | None] = mapped_column(default=None)
     #: Minor units per booking, used when ``deposit_mode`` is ``fixed``.
     deposit_fixed_minor: Mapped[int | None] = mapped_column(default=None)
+    #: The business-wide rule skips services priced below this (minor units); null
+    #: means no minimum. A service's own deposit is never affected.
+    deposit_min_price_minor: Mapped[int | None] = mapped_column(default=None)
+    #: When true a paid deposit is kept on cancellation (owner request 23 Nov 2026).
+    #: Off by default, so every business keeps today's refund policy.
+    deposit_non_refundable: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
+    #: Plain-text booking policy (late fees and so on), shown before booking and in
+    #: the confirmation. Never HTML: every surface renders it as text.
+    booking_policy: Mapped[str | None] = mapped_column(String(1000), default=None)
+    #: What the business says about itself, shown above the services on its public
+    #: booking page. Plain text, never HTML, rendered as text like the policy.
+    about: Mapped[str | None] = mapped_column(String(1000), default=None)
+    #: ``BookingDepositCollection``: ``online`` (default) or ``business`` (display only).
+    deposit_collection: Mapped[str] = mapped_column(
+        String(20),
+        default=BookingDepositCollection.ONLINE.value,
+        server_default=BookingDepositCollection.ONLINE.value,
+    )
+    #: Plain text: how to pay the deposit to the business. Never HTML.
+    deposit_instructions: Mapped[str | None] = mapped_column(String(500), default=None)
+    #: The late-arrival fee (minor units) and the minutes of grace before it applies.
+    late_fee_minor: Mapped[int | None] = mapped_column(default=None)
+    late_grace_min: Mapped[int | None] = mapped_column(default=None)
+    #: Minutes an unpaid deposit holds the slot before the sweeper cancels it (1 to
+    #: 10080 = 7 days). Null means ``DEPOSIT_HOLD_MINUTES`` (30). An online checkout
+    #: is capped at 120 whatever is stored (``deposit_payments.hold_minutes_for``). Business
+    #: collected deposits are never held, so it has no effect there.
+    deposit_hold_minutes: Mapped[int | None] = mapped_column(default=None)
+    #: Hours a booking request waits for the business to confirm it before it
+    #: expires (1 to 168). Null: it expires only at its start time. A request whose
+    #: start has passed always expires (``lifecycle.expire_stale_requests``).
+    #: No Python-side default (``service.upsert_profile`` writes a null window as SQL
+    #: NULL); the server default covers writers that leave the column out.
+    pending_expiry_hours: Mapped[int | None] = mapped_column(server_default="24")
+    #: How many future bookings (pending, pending payment or confirmed) one customer
+    #: may hold with the business before a public booking is refused (1 to 20).
+    max_open_per_customer: Mapped[int] = mapped_column(default=3, server_default="3")
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class GalleryPhoto(Base):
+    """One photograph of a business's work, shown in the strip on its booking page.
+
+    ``file_id`` names a completed ``booking-gallery`` upload of the same organisation
+    (no cross-database FK, the same as the logo and the cover photo). ``sort_order``
+    is the position the business arranged, always 0..n-1 with no hole: adding appends,
+    removing and reordering renumber what is left (``gallery.py``).
+    """
+
+    __tablename__ = "gallery_photo"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "file_id", name="gallery_photo_file"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id"), index=True
+    )
+    file_id: Mapped[uuid.UUID] = mapped_column()
+    sort_order: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class Service(Base):
@@ -183,6 +373,10 @@ class Service(Base):
         sa.CheckConstraint(
             "price_minor >= 0 AND deposit_minor >= 0 AND deposit_minor <= price_minor",
             name="money",
+        ),
+        sa.CheckConstraint(
+            "first_visit_lead_days IS NULL OR first_visit_lead_days BETWEEN 0 AND 60",
+            name="first_visit_lead_days",
         ),
         SCHEMA,
     )
@@ -201,8 +395,56 @@ class Service(Base):
     deposit_minor: Mapped[int] = mapped_column(default=0)
     active: Mapped[bool] = mapped_column(default=True)
     sort_order: Mapped[int] = mapped_column(default=0)
+    #: An add-on is booked with a main service, never alone (``add_ons.py``).
+    is_add_on: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: A main service that is also offered as an add-on (booked alone it is a main
+    #: service; attached it is an add-on). Always false when ``is_add_on`` is true.
+    also_add_on: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: For an add-on (``is_add_on`` or ``also_add_on``): the main-service categories
+    #: it is offered with. Null or empty means any main service.
+    add_on_categories: Mapped[list[str] | None] = mapped_column(
+        ARRAY(String(80)), default=None
+    )
+    #: Public bookings of this service are always requests staff confirm, and one
+    #: from a returning client (a confirmed or completed booking) is flagged for
+    #: staff. Never refused, so nothing reveals a client's history.
+    new_clients_only: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
+    #: Informational: this service is ideally booked at least this many days before
+    #: the client's first appointment in ``first_visit_categories``. Not enforced.
+    first_visit_lead_days: Mapped[int | None] = mapped_column(default=None)
+    first_visit_categories: Mapped[list[str] | None] = mapped_column(
+        ARRAY(String(80)), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class BookingAddOn(Base):
+    """An add-on line of a booking, with its name, length and price copied at
+    booking time, so later edits to the service never change the booking."""
+
+    __tablename__ = "booking_add_on"
+    __table_args__ = (
+        sa.UniqueConstraint("booking_id", "service_id", name="booking_add_on_key"),
+        sa.CheckConstraint("duration_min > 0", name="duration"),
+        sa.CheckConstraint("price_minor >= 0", name="price"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.booking.id", ondelete="CASCADE"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.service.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    duration_min: Mapped[int]
+    price_minor: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class Provider(Base):
@@ -305,6 +547,30 @@ class BusinessClosure(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class CalendarFeed(Base):
+    """The organisation's private calendar feed: one row per organisation.
+
+    Only the SHA-256 of the URL token is stored (the token is shown once, when
+    created or rotated). Rotating replaces ``token_hash``, so the old URL stops
+    matching.
+    """
+
+    __tablename__ = "calendar_feed"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", name="calendar_feed_organisation_key"),
+        sa.UniqueConstraint("token_hash", name="calendar_feed_token_hash_key"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    rotated_at: Mapped[datetime | None]
+
+
 class Customer(Base):
     """A business's customer: the booking-side role of one contact (ADR-0028)."""
 
@@ -320,9 +586,10 @@ class Customer(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.organisation.id"), index=True
     )
-    #: The person, in the organisation's contact book (ADR-0028). Name, email,
-    #: phone and consent live only there; this row keeps booking facts. A merge
-    #: re-points it (``contacts.references``); erasure blanks the contact in place.
+    #: The person, in the organisation's contact book (ADR-0028). Email, phone
+    #: and consent live only there; this row keeps booking facts. A merge
+    #: re-points it and an erasure clears ``booked_name``, both through
+    #: ``contacts.references`` hooks registered at the bottom of this module.
     contact_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.contact.id"), index=True
     )
@@ -336,6 +603,27 @@ class Booking(Base):
         sa.CheckConstraint(f"status IN ({_values(BookingStatus)})", name="status"),
         sa.CheckConstraint(f"source IN ({_values(BookingSource)})", name="source"),
         sa.CheckConstraint("ends_at > starts_at", name="period"),
+        sa.CheckConstraint(
+            "deposit_to_business_minor >= 0", name="deposit_to_business"
+        ),
+        sa.CheckConstraint(
+            f"deposit_received_method IS NULL OR deposit_received_method IN "
+            f"({_values(BookingDepositReceivedMethod)})",
+            name="deposit_received_method",
+        ),
+        sa.CheckConstraint(
+            "(deposit_received_at IS NULL) = (deposit_received_method IS NULL)",
+            name="deposit_received_pair",
+        ),
+        sa.CheckConstraint(
+            "deposit_received_reference IS NULL"
+            " OR char_length(deposit_received_reference) BETWEEN 1 AND 100",
+            name="deposit_received_reference",
+        ),
+        sa.CheckConstraint(
+            "hold_minutes IS NULL OR hold_minutes BETWEEN 1 AND 10080",
+            name="hold_minutes",
+        ),
         sa.CheckConstraint(
             "blocked_from <= starts_at AND blocked_until >= ends_at", name="blocked"
         ),
@@ -362,6 +650,14 @@ class Booking(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.customer.id"), index=True
     )
+    #: The name typed on this booking. It is what this booking shows everywhere
+    #: (mail, manage page, agenda, studio detail); the contact keeps its own name
+    #: for matching and the customer list, so a second booking under one email
+    #: never shows the first booking's name. Null for rows made before the
+    #: column existed and for a staff entry with no name: the contact's name
+    #: then shows, as it always did. An erasure nulls it, because every view
+    #: prefers it and an erased contact must show no name.
+    booked_name: Mapped[str | None] = mapped_column(String(120), default=None)
     starts_at: Mapped[datetime]
     ends_at: Mapped[datetime]
     blocked_from: Mapped[datetime]
@@ -370,12 +666,48 @@ class Booking(Base):
     source: Mapped[str] = mapped_column(String(20), default=BookingSource.ONLINE.value)
     price_minor: Mapped[int] = mapped_column(default=0)
     deposit_minor: Mapped[int] = mapped_column(default=0)
+    #: Display only: the deposit the customer was told to pay the business by hand
+    #: (profile ``deposit_collection`` ``business``). Nothing moves through Barrels.
+    deposit_to_business_minor: Mapped[int] = mapped_column(
+        default=0, server_default="0"
+    )
+    #: The deposit terms this booking was made on, copied from the profile at
+    #: creation. A later profile change never changes a booking already made.
+    deposit_non_refundable: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
+    #: Staff marked the business-held deposit (``deposit_to_business_minor``) as
+    #: received. Null until then; the method and reference are staff only.
+    deposit_received_at: Mapped[datetime | None] = mapped_column(default=None)
+    deposit_received_method: Mapped[str | None] = mapped_column(
+        String(20), default=None
+    )
+    deposit_received_reference: Mapped[str | None] = mapped_column(
+        String(100), default=None
+    )
+    #: The unpaid-deposit hold (minutes) fixed when the booking entered
+    #: ``pending_payment``: the business's value, capped for an online checkout. Null
+    #: for a booking made before the snapshot existed (the sweeper then computes it).
+    hold_minutes: Mapped[int | None] = mapped_column(default=None)
+    #: A request paid by card only after the business accepts it (the business
+    #: confirms by hand, or the service is new clients only, with online collection).
+    #: While ``pending`` nothing has been asked or paid; ``deposit_minor`` is what
+    #: becomes due on acceptance.
+    pay_after_acceptance: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
+    #: When the business accepted the request. For a ``pay_after_acceptance`` booking
+    #: the payment hold runs from here, not from ``created_at``.
+    accepted_at: Mapped[datetime | None] = mapped_column(default=None)
     currency: Mapped[str] = mapped_column(String(3))
     notes: Mapped[str | None] = mapped_column(sa.Text)
     manage_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(100))
     cancel_reason: Mapped[str | None] = mapped_column(String(300))
     cancelled_at: Mapped[datetime | None]
+    #: Staff only, never public: set when a returning client requested a
+    #: new-clients-only service (so the request is held for staff to decide).
+    returning_client_flagged_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -394,7 +726,15 @@ class BookingEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(20))
     to_status: Mapped[str] = mapped_column(String(20))
     actor_user_id: Mapped[uuid.UUID | None]
+    #: System text only: no API accepts a staff-typed note here. Erasure clears it
+    #: (``_erase_booking_copies``).
     note: Mapped[str | None] = mapped_column(String(300))
+    #: Reason code from ``BookingEventReason``; null for rows written before it existed
+    #: and for rows no decline or cancel action gave one. Not personal data: kept on erasure.
+    reason: Mapped[str | None] = mapped_column(String(40))
+    #: A staff-only note that changes no status. Customer calendar feeds count
+    #: only the other rows (their ICS SEQUENCE), so this never sends an update.
+    staff_note: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
@@ -430,4 +770,38 @@ async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> N
         await session.execute(sa.delete(Customer).where(Customer.id.in_(dropped)))
 
 
-contact_references.register(cast(sa.Table, Customer.__table__), merge=_merge_customers)
+async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
+    """A contact erasure: drop the personal text typed on that person's bookings.
+
+    ``booking.booked_name`` is the name typed on each booking, and every view prefers
+    it (``public.booked_name``), so the copy has to go with the contact's own name.
+    ``booking.notes`` is free text the customer typed, which can hold anything, so it
+    goes too (#1963). ``booking_event.note`` is the staff timeline, which can hold
+    the same kind of detail, so its text goes (the timeline's rows, kinds, times and
+    reason codes stay). ``booking.cancel_reason`` is free text too: the reason staff
+    gave for a decline or cancellation, or the one the customer gave when cancelling
+    themselves. It goes as well. Each booking row survives, and reads as the blanked
+    contact does: no name, no notes and no reason text.
+    """
+    customer_bookings = sa.select(Booking.id).where(
+        Booking.customer_id.in_(
+            sa.select(Customer.id).where(Customer.contact_id == contact_id)
+        )
+    )
+    await session.execute(
+        sa.update(Booking)
+        .where(Booking.id.in_(customer_bookings))
+        .values(booked_name=None, notes=None, cancel_reason=None)
+    )
+    await session.execute(
+        sa.update(BookingEvent)
+        .where(BookingEvent.booking_id.in_(customer_bookings))
+        .values(note=None)
+    )
+
+
+contact_references.register(
+    cast(sa.Table, Customer.__table__),
+    merge=_merge_customers,
+    erase=_erase_booking_copies,
+)

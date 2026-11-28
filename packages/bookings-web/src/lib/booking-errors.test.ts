@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { classifyFailure, detailOf, tellsToContact } from "./booking-errors";
+import {
+  classifyFailure,
+  codeOf,
+  detailOf,
+  PAUSED_MESSAGE,
+  tellsToContact,
+} from "./booking-errors";
 
 const SLOT = "That time is no longer available. Please choose another.";
 const CUTOFF =
   "Bookings can be changed online up to 24 hours before they start. Please contact the studio.";
 
 describe("booking-errors", () => {
+  it("shows the API's open-bookings limit as written, with contact links", () => {
+    const cap =
+      "This email address already has as many upcoming bookings with this business as we can hold online. To book another time, change or cancel one from the link in your booking email, or contact the business.";
+    const failed = classifyFailure(409, cap, "create");
+    expect(failed.code).toBe("conflict");
+    expect(failed.message).toBe(cap);
+    expect(tellsToContact(failed.message)).toBe(true);
+  });
+
   it("tells a taken slot from the cutoff", () => {
     expect(classifyFailure(409, SLOT, "create").code).toBe("slot_taken");
     expect(classifyFailure(409, SLOT, "reschedule").code).toBe("slot_taken");
@@ -82,7 +97,7 @@ describe("booking-errors", () => {
       "create"
     );
     expect(missing.code).toBe("email_unverified");
-    expect(missing.message).toContain("new code");
+    expect(missing.message).toContain("next step");
     expect(classifyFailure(403, "Turnstile failed", "create").code).toBe(
       "verification"
     );
@@ -92,5 +107,64 @@ describe("booking-errors", () => {
     expect(detailOf({ detail: "x" })).toBe("x");
     expect(detailOf({ detail: [{ msg: "x" }] })).toBeUndefined();
     expect(detailOf(null)).toBeUndefined();
+  });
+});
+
+describe("add-on refusals (422)", () => {
+  it.each([
+    "This business does not offer add-ons",
+    "One of the add-ons is not available",
+    "Lash tint is not offered with this service",
+  ])("tells the customer add-ons were removed: %s", (detail) => {
+    for (const action of ["create", "read"] as const) {
+      const failure = classifyFailure(422, detail, action);
+      expect(failure.code).toBe("add_ons_unavailable");
+      expect(failure.message).toContain("we removed them");
+    }
+  });
+
+  it("keeps the general message for any other 422", () => {
+    expect(classifyFailure(422, "Something else", "create").code).toBe(
+      "invalid"
+    );
+  });
+
+  it("reads the API's code marker", () => {
+    expect(codeOf({ code: "BUSINESS_PAUSED", detail: "x" })).toBe(
+      "BUSINESS_PAUSED"
+    );
+    expect(codeOf({ detail: "x" })).toBeUndefined();
+    expect(codeOf(null)).toBeUndefined();
+    expect(codeOf({ code: 4 })).toBeUndefined();
+  });
+
+  it("classifies BUSINESS_PAUSED from every action, whatever the wording", () => {
+    const actions = [
+      "read",
+      "create",
+      "email-code",
+      "email-confirm",
+      "reschedule",
+    ] as const;
+    for (const action of actions) {
+      const failed = classifyFailure(
+        409,
+        "This business is not taking online bookings right now",
+        action,
+        "BUSINESS_PAUSED"
+      );
+      expect(failed.code).toBe("paused");
+      expect(failed.message).toBe(PAUSED_MESSAGE);
+      expect(tellsToContact(failed.message)).toBe(true);
+    }
+  });
+
+  it("does not treat another 409, or another status, as paused", () => {
+    expect(classifyFailure(409, SLOT, "create", "OTHER").code).toBe(
+      "slot_taken"
+    );
+    expect(
+      classifyFailure(500, undefined, "create", "BUSINESS_PAUSED").code
+    ).toBe("unavailable");
   });
 });

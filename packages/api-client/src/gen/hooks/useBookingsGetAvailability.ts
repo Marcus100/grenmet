@@ -17,6 +17,7 @@ import type {
   BookingsGetAvailabilityStatus200,
   BookingsGetAvailabilityStatus400,
   BookingsGetAvailabilityStatus404,
+  BookingsGetAvailabilityStatus409,
   BookingsGetAvailabilityStatus422,
 } from "../models/BookingsGetAvailability.js";
 
@@ -45,6 +46,7 @@ export function bookingsGetAvailabilityQueryOptions(
     ResponseErrorConfig<
       | BookingsGetAvailabilityStatus400
       | BookingsGetAvailabilityStatus404
+      | BookingsGetAvailabilityStatus409
       | BookingsGetAvailabilityStatus422
     >,
     BookingsGetAvailabilityStatus200,
@@ -64,7 +66,7 @@ export function bookingsGetAvailabilityQueryOptions(
 }
 
 /**
- * @description Open start times for a service between two local dates (at most 14 days), optionally for one provider. Times are UTC; `timezone` is the business's local zone for display.
+ * @description Open start times for a service between two local dates (at most 14 days), optionally for one provider and with `add_on_ids`, which make the slot longer. Times are UTC; `timezone` is the business's local zone for display. `due_at_booking_minor` is what booking this service with those add-ons charges now, so the storefront can show the real amount.
  * @summary List open booking slots
  * {@link /api/v1/bookings/public/:slug/availability}
  */
@@ -91,6 +93,7 @@ export function useBookingsGetAvailability<
         ResponseErrorConfig<
           | BookingsGetAvailabilityStatus400
           | BookingsGetAvailabilityStatus404
+          | BookingsGetAvailabilityStatus409
           | BookingsGetAvailabilityStatus422
         >,
         TData,
@@ -125,6 +128,7 @@ export function useBookingsGetAvailability<
     ResponseErrorConfig<
       | BookingsGetAvailabilityStatus400
       | BookingsGetAvailabilityStatus404
+      | BookingsGetAvailabilityStatus409
       | BookingsGetAvailabilityStatus422
     >
   > & { queryKey: TQueryKey };

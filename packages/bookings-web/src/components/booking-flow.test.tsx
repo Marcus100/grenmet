@@ -36,7 +36,7 @@ const HONEYPOT_LABEL = /Leave this field empty/u;
 const SERVICE_ID = "5d6c0a52-7c12-4c53-9e0f-9d8f2b2f6c10";
 const TUE = "2027-01-05T13:30:00Z";
 const SLOT_TAKEN = "That time has just been taken. Please choose another.";
-const ONE_HOUR_CUTOFF = /until 1 hour before your visit\./u;
+const ONE_HOUR_CUTOFF = /Change or cancel online up to 1 hour before/u;
 const CONTACT_DIRECTLY = /Please contact the business directly\./u;
 const CONTACT_COLON = /Please contact the business:/u;
 const CONTACT_LIST = /contact/iu;
@@ -49,7 +49,8 @@ const DATE_RANGE = /^\w{3} \d{1,2} \w{3} to \w{3} \d{1,2} \w{3}$/u;
 const EMAIL_ERROR = /Enter a valid email address/u;
 const HELD_WHILE_PAYING = /Your time is held while you pay/u;
 const NO_PAYMENT = /No payment online\. You pay when you visit\./u;
-const CANCEL_RULE = /until 24 hours before your visit\./u;
+const CANCEL_RULE =
+  /No deposit for this service\. Change or cancel online up to 24 hours before; after that, contact Test Studio\./u;
 const CONSULTATION = /Note for Hybrid: Consultation required/u;
 const NOTE_PREFIX = /^Note for /u;
 
@@ -88,6 +89,8 @@ const slots = {
   },
 };
 
+const PAID_AFTER = /EC\$10 deposit, paid after your request is accepted/u;
+const HELD = /Your time is held/u;
 const booking = {
   id: "b1",
   status: "pending" as const,
@@ -914,7 +917,7 @@ describe("BookingFlow confirm step wording", () => {
     expect(screen.queryByText(NO_PAYMENT)).not.toBeInTheDocument();
     await chooseSlot(user);
     expect(screen.getByText(NO_PAYMENT)).toBeVisible();
-    expect(screen.getByText(CANCEL_RULE)).toBeVisible();
+    expect(screen.getAllByText(CANCEL_RULE).at(-1)).toBeVisible();
   });
 
   it("does not say there is no payment online when a deposit is due", async () => {
@@ -949,5 +952,146 @@ describe("BookingFlow confirm step wording", () => {
     renderFlow();
     await chooseSlot(user);
     expect(screen.queryByText(NOTE_PREFIX)).not.toBeInTheDocument();
+  });
+});
+
+describe("BookingFlow rules line and full policy", () => {
+  // The details panel repeats the rules sentence for the chosen service, so the
+  // step-3 copy (the last one in the page) is the one checked.
+  const RULES_LINE = (text: string) => screen.getAllByText(text).at(-1);
+
+  it("says only the change rule until a service is chosen", () => {
+    renderFlow();
+    expect(
+      RULES_LINE(
+        "Change or cancel online up to 24 hours before; after that, contact Test Studio."
+      )
+    ).toBeVisible();
+  });
+
+  it("states a non-refundable deposit beside the Book button", async () => {
+    const user = userEvent.setup();
+    renderFlow("", {
+      ...storefront,
+      deposit_non_refundable: true,
+      services: storefront.services.map((service) => ({
+        ...service,
+        deposit_minor: 4000,
+        due_at_booking_minor: 4000,
+      })),
+    });
+    await chooseSlot(user);
+    expect(
+      RULES_LINE(
+        "EC$40 deposit, not refundable once your booking is confirmed. Change or cancel online up to 24 hours before; after that, contact Test Studio."
+      )
+    ).toBeVisible();
+  });
+
+  it("says a refundable deposit is refundable", async () => {
+    const user = userEvent.setup();
+    renderFlow("", {
+      ...storefront,
+      services: storefront.services.map((service) => ({
+        ...service,
+        due_at_booking_minor: 3600,
+      })),
+    });
+    await chooseSlot(user);
+    expect(
+      RULES_LINE(
+        "EC$36 deposit, refunded if you cancel at least 24 hours before it starts. Change or cancel online up to 24 hours before; after that, contact Test Studio."
+      )
+    ).toBeVisible();
+  });
+
+  it("says a deposit with no payment route is paid at the salon", async () => {
+    const user = userEvent.setup();
+    renderFlow("", {
+      ...storefront,
+      services: storefront.services.map((service) => ({
+        ...service,
+        deposit_minor: 3000,
+        due_at_booking_minor: 0,
+      })),
+    });
+    await chooseSlot(user);
+    expect(
+      RULES_LINE(
+        "EC$30 deposit, paid at the salon. Change or cancel online up to 24 hours before; after that, contact Test Studio."
+      )
+    ).toBeVisible();
+  });
+
+  it("opens the full policy on tap and hides it when there is none", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderFlow("", {
+      ...storefront,
+      booking_policy: "Late by 15 minutes and we may need to move you.",
+    });
+    const policy = "Late by 15 minutes and we may need to move you.";
+    expect(screen.getByText(policy)).not.toBeVisible();
+    await user.click(screen.getByText("Full policy"));
+    expect(screen.getByText(policy)).toBeVisible();
+    unmount();
+    renderFlow("", { ...storefront, booking_policy: null });
+    expect(screen.queryByText("Full policy")).toBeNull();
+  });
+});
+
+describe("BookingFlow for a request paid after the business accepts", () => {
+  const PAY_LATER =
+    "Nothing to pay now. This is a request: if Test Studio accepts it, we will email you to pay a deposit of EC$10 (the rest is paid at the business).";
+  const REQUEST_IN =
+    "Your request is in. Nothing to pay yet. We will email you when Test Studio accepts. You pay then (EC$50).";
+  const request: BookingStorefront = {
+    ...storefront,
+    services: storefront.services.map((service) => ({
+      ...service,
+      due_at_booking_minor: 1000,
+      pay_after_acceptance: true,
+    })),
+  };
+
+  it("says before submitting that payment follows acceptance, never You pay now", async () => {
+    const user = userEvent.setup();
+    renderFlow("", request);
+    expect(
+      screen.getByText("Deposit EC$10, paid after your request is accepted")
+    ).toBeVisible();
+    await chooseSlot(user);
+    expect(screen.getByText(PAY_LATER)).toBeVisible();
+    expect(screen.getByText(PAID_AFTER)).toBeVisible();
+    expect(screen.queryByText(ANY_PAY_NOW)).not.toBeInTheDocument();
+  });
+
+  it("confirms the request with nothing to pay: no Pay now and no hold", async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitBooking).mockResolvedValue({
+      ok: true,
+      data: {
+        manageToken: "secret-token-value-123",
+        booking: {
+          ...booking,
+          status: "pending",
+          deposit_minor: 5000,
+          pay_after_acceptance: true,
+          payment: null,
+        },
+      },
+    });
+    renderFlow();
+    await chooseSlot(user);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Request my booking" })
+    );
+    expect(await screen.findByText(REQUEST_IN)).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Payment" })).toBeNull();
+    expect(screen.queryByText(HELD)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Manage my booking" })
+    ).toHaveAttribute("href", "/booking/secret-token-value-123");
   });
 });

@@ -1,37 +1,29 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { session } from "@/test/studio";
+import { describe, expect, it, vi } from "vitest";
+import { preferencesMock } from "@/test/admin-shell";
 
-vi.mock("@/lib/session", () => ({
-  getSession: vi.fn(),
-  requireSession: vi.fn(() => {
-    throw new Error("layout must not redirect");
-  }),
-}));
+vi.mock("@barrelsgd/theme/components/preferences-provider", () =>
+  preferencesMock()
+);
 
-import { getSession } from "@/lib/session";
-import StudioLayout from "./layout";
-
-beforeEach(() => {
-  vi.mocked(getSession).mockReset();
-});
+import StudioLayout, { metadata, viewport } from "./layout";
 
 describe("studio layout", () => {
-  it("shows the name and Sign out for a signed-in person", async () => {
-    vi.mocked(getSession).mockResolvedValue(session);
-    render(await StudioLayout({ children: <p>Page</p> }));
-    expect(screen.getByText("Maya")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Sign out" })
-    ).toBeInTheDocument();
+  it("passes the page through: each area draws its own frame", () => {
+    render(StudioLayout({ children: <p>Page</p> }));
     expect(screen.getByText("Page")).toBeInTheDocument();
   });
 
-  it("leaves the header out, and does not redirect, without a session", async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
-    render(await StudioLayout({ children: <p>Page</p> }));
-    expect(screen.queryByRole("banner")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
-    expect(screen.getByText("Page")).toBeInTheDocument();
+  it("boots the studio light, with the sticky top bar", () => {
+    render(StudioLayout({ children: <p>Page</p> }));
+    const script = document.querySelector("script");
+    expect(script?.innerHTML).toContain('"theme_mode":"light"');
+    expect(script?.innerHTML).toContain('"navbar_style":"sticky"');
+  });
+
+  it("is never indexed and links the install manifest and theme colour", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(metadata.manifest).toBe("/studio-manifest.webmanifest");
+    expect(viewport.themeColor).toBe("#15006b");
   });
 });

@@ -16,6 +16,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   transition:
+    transform 140ms var(--ease-out),
     background-color 120ms ease-out,
     border-color 120ms ease-out,
     opacity 120ms ease-out;
@@ -87,6 +88,48 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
+/* The one-line rules beside the Book button, and the full policy under it. */
+.booking-rules {
+  display: grid;
+  gap: 0.25rem;
+}
+.booking-rules-line {
+  margin: 0;
+  font-weight: 500;
+}
+.full-policy-summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.full-policy-summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.full-policy[open] > .full-policy-summary {
+  margin-bottom: 0.25rem;
+}
+/* Add-ons: one 44 px row per add-on; the price sits in the text, not in colour. */
+.add-on {
+  align-items: flex-start;
+  min-height: 44px;
+  font-size: 1rem;
+}
+.add-on-description {
+  display: block;
+  font-size: 0.875rem;
+}
+.add-on-total {
+  font-weight: 600;
+}
+.add-on-lines {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
 .service-group + .service-group {
   margin-top: 1rem;
 }
@@ -96,23 +139,79 @@
   font-weight: 500;
   color: var(--muted-foreground);
 }
+/* Service categories (two or more): native disclosures with no animation, so
+   reduced motion needs nothing more. */
+.service-category + .service-category {
+  margin-top: 0.5rem;
+}
+.service-category-summary {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+}
+.service-category-summary::-webkit-details-marker {
+  display: none;
+}
+.service-category-summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.service-category-summary::after {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.service-category[open] > .service-category-summary {
+  border-color: var(--primary);
+}
+.service-category[open] > .service-category-summary::after {
+  transform: rotate(-135deg);
+}
+.service-category-head {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.service-category-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.service-category-chosen {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+}
+.service-category-body {
+  padding-top: 0.5rem;
+}
+/* One card per service: the radio row, then (for the chosen one) its details. */
 .service-option {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.75rem;
-  align-items: start;
   min-height: 44px;
-  padding: 0.75rem;
   cursor: pointer;
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) + 4px);
   transition:
+    transform 140ms var(--ease-out),
     background-color 120ms ease-out,
     border-color 120ms ease-out,
     opacity 120ms ease-out;
 }
 .service-option:active {
   border-color: var(--primary);
+  transform: scale(var(--press-scale));
 }
 @media (hover: hover) and (pointer: fine) {
   .service-option:hover {
@@ -132,6 +231,87 @@
   margin: 0;
   accent-color: var(--primary);
 }
+.service-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.75rem;
+  align-items: start;
+  min-height: 44px;
+  padding: 0.75rem;
+  cursor: pointer;
+}
+/* The chosen service's details sit under its name, lined up with it. */
+.service-details {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 0.75rem 0.75rem 3.25rem;
+  font-size: 0.875rem;
+}
+.service-description-block {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+/* Line breaks the business typed are kept; plain text only. */
+.service-description {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.service-description[data-clamped="true"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+}
+.service-read-more {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  font-weight: 600;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+}
+.service-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+}
+.service-facts > div {
+  display: flex;
+  gap: 0.375rem;
+}
+.service-facts dt {
+  color: var(--muted-foreground);
+}
+.service-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.service-payment,
+.service-new-clients,
+.service-add-ons p,
+.service-add-ons ul {
+  margin: 0;
+}
+.service-add-ons ul {
+  padding-left: 1.25rem;
+}
+/* Says which service is chosen in words too, not colour alone. */
+.service-chosen-mark {
+  display: inline-block;
+  padding: 0 0.5rem;
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+  color: var(--primary);
+  white-space: nowrap;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+}
 .service-text {
   display: grid;
   gap: 2px;
@@ -143,6 +323,55 @@
   overflow-wrap: break-word;
 }
 .service-price {
+  font-weight: 600;
+}
+/* "New clients" tag: words and an outline, never colour alone. */
+.service-badge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+}
+/* A deposit paid to the business by hand: the business's own text, line breaks kept. */
+.deposit-business {
+  display: grid;
+  gap: 0.5rem;
+}
+.deposit-business > * + * {
+  margin-top: 0;
+}
+.deposit-amount {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.deposit-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.deposit-instructions {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.deposit-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.deposit-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.paused-notice h2,
+.paused-notice h3 {
+  margin: 0;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 .slots {
@@ -159,6 +388,15 @@
 }
 .slots-status {
   min-height: 1.5em;
+}
+/* Nothing to announce: keep the live region, drop its row and both grid gaps around it. */
+.slots-status:empty {
+  height: 0;
+  min-height: 0;
+  margin-block: -0.875rem;
+}
+.slots-nav-arrow {
+  display: none;
 }
 .chips {
   display: flex;
@@ -178,6 +416,15 @@
 .chip {
   position: relative;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+/*
+  Pressed feedback scales the label, never the span inside it: a transformed
+  span would paint above the invisible radio input that covers the chip, and a
+  tap would no longer land on the input (browser tests then retry forever).
+*/
+.chip:active {
+  transform: scale(var(--press-scale));
 }
 /* The focus ring is drawn on the label: give it the chip's rounded corners. */
 .chip:has(input:focus-visible) {
@@ -468,6 +715,7 @@ fieldset.notice {
 */
 .btn:active:not(:disabled) {
   background: var(--secondary);
+  transform: scale(var(--press-scale));
 }
 .btn-solid:active:not(:disabled) {
   background: var(--booking-accent, var(--primary));
@@ -481,4 +729,302 @@ fieldset.notice {
     background: var(--booking-accent, var(--primary));
     opacity: 0.9;
   }
+}
+
+/*
+  Step-by-step booking on phones (below md, 768px). The flow wraps its three
+  parts in `.book-pane`. Everywhere else, and before JavaScript has run
+  (`data-steps` is set only by the script), a pane is `display: contents` so the
+  form lays out as one page; on a phone only the current pane shows, the rest
+  are `display: none` (out of the tab order). The step header, the recap and the
+  Continue bar are rendered only after the script runs, and only show on phones.
+*/
+.book-pane {
+  display: contents;
+}
+.book-phone-only {
+  display: none;
+}
+/* Cancels the form's grid gap while the widget is empty (it was inside the fieldset before); not once a challenge shows. */
+.book-turnstile:has(> div:empty) {
+  margin-top: -1.5rem;
+}
+.book-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+@media (max-width: 767px) {
+  .book-form[data-steps="on"] .book-pane {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .book-form[data-steps="on"] .book-pane[data-active="false"] {
+    display: none;
+  }
+  .book-form[data-steps="on"] .book-phone-only {
+    display: grid;
+  }
+  .book-progress {
+    gap: 0.5rem;
+  }
+  .book-back {
+    justify-self: start;
+  }
+  .book-step-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .book-step-title:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .book-dots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.375rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  /* The track; its fill grows with transform only, so a quick Back/Continue retargets. */
+  .book-dot {
+    height: 6px;
+    overflow: hidden;
+    background: var(--border);
+    border-radius: 3px;
+  }
+  .book-dot::after {
+    display: block;
+    height: 100%;
+    content: "";
+    background: var(--booking-accent, var(--primary));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 250ms var(--ease-in-out);
+  }
+  .book-dot[data-done="true"]::after,
+  .book-dot[aria-current="step"]::after {
+    transform: scaleX(1);
+  }
+  /* One entrance per step, from the side the person is moving toward. */
+  .book-form[data-direction="forward"] .book-pane[data-active="true"] {
+    animation: book-step-in-forward 220ms var(--ease-out) both;
+  }
+  .book-form[data-direction="back"] .book-pane[data-active="true"] {
+    animation: book-step-in-back 220ms var(--ease-out) both;
+  }
+  /* The summary line is one line tall always, so its change cannot make anything jump. */
+  .book-continue[aria-disabled="true"]:active {
+    transform: none;
+  }
+  /* Chosen so far, one line each: the name, then length and price. */
+  .book-bar-text {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .book-recap-title,
+  .book-recap-detail {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The trail wraps rather than cut off: the time is the part a customer checks. */
+  .book-recap-trail {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .book-recap-detail {
+    font-size: 0.875rem;
+  }
+  /* The line above steps 2 and 3 with its Edit link; the link is a 44 px target. */
+  .book-trail {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-width: 0;
+    margin-bottom: 0.75rem;
+  }
+  .book-edit {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.5rem;
+    font-weight: 600;
+    text-decoration: underline;
+    background: transparent;
+    border: 0;
+  }
+  /*
+    Turnstile must never sit in a display: none box (it may not solve there).
+    On steps 1 and 2 it keeps a layout box but is invisible and out of the way;
+    on step 3 it is in normal flow, so a challenge can be answered. Its negative
+    top margin cancels the grid gap while it is empty, as before.
+  */
+  .book-form[data-steps="on"] .book-turnstile[data-hidden="true"] {
+    position: absolute;
+    visibility: hidden;
+    width: min(300px, 100%);
+    height: 65px;
+    pointer-events: none;
+  }
+  .book-recap {
+    margin: 0;
+    font-weight: 500;
+  }
+  /* Sticks to the foot of the screen on steps 1 and 2 (step 3 has no bar, so
+     the keyboard never covers a field). */
+  .book-hint {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+  .book-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.125rem;
+    column-gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    background: var(--background);
+    border-top: 1px solid var(--border);
+  }
+  /* The summary (and the hint, when Continue is off) on the left; Continue
+     on the right, centred against it, so a long name never pushes it away. */
+  .book-bar .book-continue {
+    grid-column: 2;
+    align-self: center;
+  }
+  /* A control scrolled into view (a tap target, or a test) is never left under the bar. */
+  .book-form[data-steps="on"] .chip,
+  .book-form[data-steps="on"] .service-option,
+  .book-form[data-steps="on"] .btn {
+    scroll-margin-bottom: 6rem;
+  }
+  /* One row: Earlier, the date range, Later. The short labels keep it inside 375 px. */
+  .slots-nav {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.375rem;
+  }
+  .slots-nav > span {
+    line-height: 1.25;
+    text-align: center;
+  }
+  .slots-nav-button {
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+  }
+  .slots-nav-arrow {
+    display: inline;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+  .slots-nav-long {
+    display: none;
+  }
+  .book-continue[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+/* Motion. Curves are tokens; only transform and opacity animate. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --press-scale: 0.97;
+}
+@keyframes book-step-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes book-step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes book-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes book-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes book-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* The confirmation: the tick is revealed and the heading rises in together. */
+.book-tick {
+  display: block;
+  margin-bottom: 0.5rem;
+  clip-path: inset(0 100% 0 0);
+  stroke: var(--success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: book-reveal 400ms var(--ease-out) both;
+}
+.book-done .notice-ok h2 {
+  animation: book-rise-in 350ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-form[data-direction] .book-pane[data-active="true"] {
+    animation: book-fade-in 150ms linear both;
+  }
+  .book-dot::after {
+    transition: none;
+  }
+  :root {
+    --press-scale: 1;
+  }
+  .book-tick {
+    clip-path: none;
+    animation: book-fade-in 150ms linear both;
+  }
+  .book-done .notice-ok h2 {
+    animation: book-fade-in 150ms linear both;
+  }
+}
+/* The late-fee line sits above the summary list, which has no top margin of its own. */
+.book-late-fee {
+  margin-bottom: 0.75rem;
 }

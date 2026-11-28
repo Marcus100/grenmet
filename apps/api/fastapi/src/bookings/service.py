@@ -7,12 +7,14 @@ Service functions flush; routers commit. Every query is filtered by
 import logging
 import uuid
 from collections import defaultdict
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy import ColumnElement, delete, func, null, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth.models import User
 from src.contacts.models import Contact
@@ -32,16 +34,20 @@ from src.storage.public_url import public_file_url
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, zone
 
-from . import availability, deposit_payments
+from . import add_ons, availability, deposit_payments, gallery, go_live
 from .exceptions import (
     BookingConflictError,
     BookingNotFoundError,
     BookingValidationError,
+    BusinessPausedError,
 )
 from .models import (
     ACTIVE_STATUSES,
     AvailabilityException,
     Booking,
+    BookingAddOn,
+    BookingBusinessType,
+    BookingDepositCollection,
     BookingDepositMode,
     BookingProfile,
     BookingStatus,
@@ -55,6 +61,7 @@ from .models import (
 from .schemas import (
     BookingClosureCreate,
     BookingExceptionCreate,
+    BookingLateFee,
     BookingProfileUpdate,
     BookingProviderCreate,
     BookingProviderUpdate,
@@ -91,17 +98,32 @@ CONTACT_FIELDS = frozenset(
 )
 logger = logging.getLogger(__name__)
 
-#: The logo's upload purpose (``src/storage/uploads.py``).
+#: The logo's and the cover photo's upload purposes (``src/storage/uploads.py``).
 LOGO_PURPOSE = "booking-logo"
+COVER_PURPOSE = "booking-cover"
 #: Profile fields an older client (or the seed) may not send; a PUT that leaves
 #: one out keeps the stored value.
 KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
+    "add_ons_enabled",
     "payment_at_booking",
+    "pending_expiry_hours",
+    "max_open_per_customer",
     "deposit_mode",
     "deposit_percent",
     "deposit_fixed_minor",
+    "deposit_min_price_minor",
+    "deposit_non_refundable",
+    "booking_policy",
+    "about",
+    "deposit_collection",
+    "deposit_instructions",
+    "deposit_hold_minutes",
+    "late_fee_minor",
+    "late_grace_min",
     "brand_color",
     "logo_file_id",
+    "cover_file_id",
+    "business_type",
     "listed",
     "category",
     "short_description",
@@ -135,16 +157,30 @@ async def upsert_profile(
         },
     )
     _require_deposit_rule(profile, values)
+    was_enabled = profile is not None and profile.enabled
     if "logo_file_id" in values:
         # JSON gives a string; the column takes the UUID the request validated.
         values["logo_file_id"] = payload.logo_file_id
-        await _require_logo(organisation_id, payload.logo_file_id, profile)
+        await _require_logo(session, organisation_id, payload.logo_file_id, profile)
+    if "cover_file_id" in values:
+        values["cover_file_id"] = payload.cover_file_id
+        await _require_cover(session, organisation_id, payload.cover_file_id, profile)
     if profile is None:
+        if "pending_expiry_hours" in values and values["pending_expiry_hours"] is None:
+            # The ORM leaves a None out of an INSERT, so the column's server default
+            # (24) would win. A null window is written as SQL NULL here.
+            values["pending_expiry_hours"] = null()
         profile = BookingProfile(organisation_id=organisation_id, **values)
         session.add(profile)
     else:
         for key, value in values.items():
             setattr(profile, key, value)
+    await go_live.require_ready_to_open(
+        session,
+        organisation_id=organisation_id,
+        profile=profile,
+        was_enabled=was_enabled,
+    )
     await session.flush()
     return profile
 
@@ -175,17 +211,58 @@ def _require_deposit_rule(
 
 
 async def _require_logo(
-    organisation_id: str, file_id: uuid.UUID | None, profile: BookingProfile | None
+    session: AsyncSession,
+    organisation_id: str,
+    file_id: uuid.UUID | None,
+    profile: BookingProfile | None,
 ) -> None:
-    """A new logo must be a finished upload of this business. An unchanged one is
-    not checked again, so a logo stored before a later rule stays valid."""
-    if file_id is None or (profile is not None and profile.logo_file_id == file_id):
+    """A new logo must be a finished upload of this business."""
+    await _require_image(
+        session,
+        organisation_id,
+        file_id,
+        current=profile.logo_file_id if profile is not None else None,
+        purpose=LOGO_PURPOSE,
+        noun="logo",
+    )
+
+
+async def _require_cover(
+    session: AsyncSession,
+    organisation_id: str,
+    file_id: uuid.UUID | None,
+    profile: BookingProfile | None,
+) -> None:
+    """A new cover photo must be a finished upload of this business."""
+    await _require_image(
+        session,
+        organisation_id,
+        file_id,
+        current=profile.cover_file_id if profile is not None else None,
+        purpose=COVER_PURPOSE,
+        noun="cover photo",
+    )
+
+
+async def _require_image(
+    session: AsyncSession,
+    organisation_id: str,
+    file_id: uuid.UUID | None,
+    *,
+    current: uuid.UUID | None,
+    purpose: str,
+    noun: str,
+) -> None:
+    """An unchanged image is not checked again, so one stored before a later rule
+    stays valid. The upload is locked until this request's transaction ends, so the
+    sweep cannot delete it before the reference is saved (src/storage/sweep.py)."""
+    if file_id is None or current == file_id:
         return
-    if not await uploads.file_is_usable(
-        file_id, organisation_id=organisation_id, purpose=LOGO_PURPOSE
+    if not await uploads.lock_usable(
+        session, file_id, organisation_id=organisation_id, purpose=purpose
     ):
         raise BookingConflictError(
-            "That logo is not a finished upload for this business"
+            f"That {noun} is not a finished upload for this business"
         )
 
 
@@ -217,21 +294,148 @@ async def get_service(
 async def create_service(
     session: AsyncSession, *, organisation_id: str, payload: BookingServiceCreate
 ) -> Service:
-    service = Service(organisation_id=organisation_id, **payload.model_dump())
+    values = payload.model_dump()
+    values["also_add_on"] = values["also_add_on"] and not values["is_add_on"]
+    values["add_on_categories"] = _add_on_restriction(
+        values["is_add_on"] or values["also_add_on"], values["add_on_categories"]
+    )
+    service = Service(organisation_id=organisation_id, **values)
+    _require_main_service_for_new_clients(service)
+    _first_visit_rule(service)
     session.add(service)
     await session.flush()
     return service
 
 
+def _add_on_restriction(
+    is_add_on: bool, categories: Sequence[str] | None
+) -> list[str] | None:
+    """Categories restrict add-ons (add-on only, or also offered) only: any other
+    main service keeps none."""
+    return add_ons.normalised_categories(categories) if is_add_on else None
+
+
+def _require_main_service_for_new_clients(service: Service) -> None:
+    """A new-clients-only service is held for staff when booked alone; as an add-on
+    it would ride along on another booking unchecked, so the two do not combine."""
+    if service.new_clients_only and (service.is_add_on or service.also_add_on):
+        raise BookingValidationError(
+            "A new-clients-only service cannot also be an add-on"
+        )
+
+
+def _first_visit_rule(service: Service) -> None:
+    """The lead time and its categories only mean something on a new-clients-only
+    service; any other service keeps none."""
+    if not service.new_clients_only:
+        service.first_visit_lead_days = None
+        service.first_visit_categories = None
+    else:
+        service.first_visit_categories = add_ons.normalised_categories(
+            service.first_visit_categories
+        )
+
+
 async def update_service(
     session: AsyncSession, service: Service, payload: BookingServiceUpdate
 ) -> Service:
+    if payload.is_add_on and not service.is_add_on:
+        # Customers reschedule through the main-service availability check, which
+        # refuses add-ons; a service with upcoming bookings must stay a main service.
+        upcoming = await session.scalar(
+            select(func.count())
+            .select_from(Booking)
+            .where(
+                Booking.service_id == service.id,
+                Booking.status.in_([s.value for s in ACTIVE_STATUSES]),
+                Booking.starts_at > as_naive_utc(utc_now()),
+            )
+        )
+        if upcoming:
+            raise BookingConflictError(
+                "This service has upcoming bookings, so it cannot become an add-on yet"
+            )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(service, key, value)
     if service.deposit_minor > service.price_minor:
         raise BookingValidationError("The deposit cannot exceed the price")
+    _require_main_service_for_new_clients(service)
+    if service.is_add_on:
+        service.also_add_on = False
+    service.add_on_categories = _add_on_restriction(
+        service.is_add_on or service.also_add_on, service.add_on_categories
+    )
+    _first_visit_rule(service)
     await session.flush()
     return service
+
+
+async def resolve_add_ons(
+    session: AsyncSession,
+    profile: BookingProfile,
+    main: Service,
+    add_on_ids: Sequence[uuid.UUID],
+) -> list[Service]:
+    """The add-ons a customer picked, checked on the server: switched on for the
+    business, each once, at most ``add_ons.MAX_PER_BOOKING``, active add-ons of
+    this organisation, offered with ``main``. Foreign, inactive and unknown ids
+    give the same answer, so nothing about another business leaks."""
+    if not add_on_ids:
+        return []
+    if not profile.add_ons_enabled:
+        raise BookingValidationError("This business does not offer add-ons")
+    if len(set(add_on_ids)) != len(add_on_ids):
+        raise BookingValidationError("Choose each add-on once")
+    if len(add_on_ids) > add_ons.MAX_PER_BOOKING:
+        raise BookingValidationError(
+            f"A booking takes at most {add_ons.MAX_PER_BOOKING} add-ons"
+        )
+    if main.id in add_on_ids:
+        raise BookingValidationError("A service cannot be its own add-on")
+    rows = await session.scalars(
+        select(Service).where(
+            Service.id.in_(add_on_ids),
+            Service.organisation_id == profile.organisation_id,
+            or_(Service.is_add_on.is_(True), Service.also_add_on.is_(True)),
+            Service.active.is_(True),
+        )
+    )
+    by_id = {row.id: row for row in rows}
+    if len(by_id) != len(add_on_ids):
+        raise BookingValidationError("One of the add-ons is not available")
+    chosen = [by_id[add_on_id] for add_on_id in add_on_ids]
+    for add_on_service in chosen:
+        if not add_ons.offered_with(add_on_service.add_on_categories, main.category):
+            raise BookingValidationError(
+                f"{add_on_service.name} is not offered with this service"
+            )
+    return chosen
+
+
+async def booking_add_on_minutes(session: AsyncSession, booking_id: uuid.UUID) -> int:
+    """Total length of a booking's stored add-on lines (SQL sum)."""
+    total = await session.scalar(
+        select(func.coalesce(func.sum(BookingAddOn.duration_min), 0)).where(
+            BookingAddOn.booking_id == booking_id
+        )
+    )
+    return int(total or 0)
+
+
+async def booking_add_on_lines(
+    session: AsyncSession, booking_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, list[BookingAddOn]]:
+    """The add-on lines of several bookings, one query, in name order."""
+    if not booking_ids:
+        return {}
+    lines: dict[uuid.UUID, list[BookingAddOn]] = defaultdict(list)
+    for line in await session.scalars(
+        select(BookingAddOn)
+        .where(BookingAddOn.booking_id.in_(booking_ids))
+        .order_by(BookingAddOn.name, BookingAddOn.id)
+    ):
+        lines[line.booking_id].append(line)
+    return lines
 
 
 # --- providers ---------------------------------------------------------------------
@@ -442,7 +646,11 @@ async def _bookings_inside(
     """Active bookings overlapping ``[window_start, window_end)``: id, start and
     the customer's first name only. Filtered and ordered in SQL."""
     rows = await session.execute(
-        select(Booking.id, Booking.starts_at, Contact.name)
+        select(
+            Booking.id,
+            Booking.starts_at,
+            func.coalesce(Booking.booked_name, Contact.name),
+        )
         .join(Customer, Customer.id == Booking.customer_id)
         .join(Contact, Contact.id == Customer.contact_id)
         .where(
@@ -498,12 +706,20 @@ async def create_closure(
 
 
 async def list_closures(
-    session: AsyncSession, organisation_id: str, *, skip: int, limit: int
+    session: AsyncSession,
+    organisation_id: str,
+    *,
+    skip: int,
+    limit: int,
+    ends_on_from: date | None = None,
 ) -> list[BusinessClosure]:
+    query = select(BusinessClosure).where(
+        BusinessClosure.organisation_id == organisation_id
+    )
+    if ends_on_from is not None:
+        query = query.where(BusinessClosure.ends_on >= ends_on_from)
     query = (
-        select(BusinessClosure)
-        .where(BusinessClosure.organisation_id == organisation_id)
-        .order_by(BusinessClosure.starts_on, BusinessClosure.id)
+        query.order_by(BusinessClosure.starts_on, BusinessClosure.id)
         .offset(skip)
         .limit(limit)
     )
@@ -543,7 +759,11 @@ async def list_bookings(
     ends_before: datetime,
 ) -> list[dict[str, Any]]:
     rows = await session.execute(
-        select(Booking, Service.name, func.coalesce(Contact.name, ""))
+        select(
+            Booking,
+            Service.name,
+            func.coalesce(Booking.booked_name, Contact.name, ""),
+        )
         .join(Service, Service.id == Booking.service_id)
         .join(Customer, Customer.id == Booking.customer_id)
         .join(Contact, Contact.id == Customer.contact_id)
@@ -569,6 +789,8 @@ async def list_bookings(
             "price_minor": booking.price_minor,
             "deposit_minor": booking.deposit_minor,
             "currency": booking.currency,
+            "pay_after_acceptance": booking.pay_after_acceptance,
+            "accepted_at": booking.accepted_at,
         }
         for booking, service_name, customer_name in rows
     ]
@@ -590,6 +812,13 @@ async def get_public_profile(session: AsyncSession, slug: str) -> BookingProfile
     return profile
 
 
+def require_taking_bookings(profile: BookingProfile) -> None:
+    """409 while the business is paused (ADR-0066 item 6). Public availability, email
+    code and create call it; manage routes by token do not."""
+    if profile.paused_at is not None:
+        raise BusinessPausedError()
+
+
 async def require_bookings_entitlement(
     session: AsyncSession, profile: BookingProfile, *, what: str = "Booking page"
 ) -> None:
@@ -603,6 +832,15 @@ async def require_bookings_entitlement(
         raise BookingNotFoundError(what) from error
 
 
+def late_fee_of(profile: BookingProfile) -> BookingLateFee | None:
+    """The profile's late-arrival rule; grace is 0 when only the fee is set."""
+    if not profile.late_fee_minor:
+        return None
+    return BookingLateFee(
+        amount_minor=profile.late_fee_minor, grace_min=profile.late_grace_min or 0
+    )
+
+
 def business_contact(profile: BookingProfile) -> dict[str, str | None]:
     """The profile's contact options as the public pages show them."""
     return {
@@ -613,51 +851,101 @@ def business_contact(profile: BookingProfile) -> dict[str, str | None]:
     }
 
 
-async def _logo_is_complete(session: AsyncSession, profile: BookingProfile) -> bool:
-    """The same rule as ``uploads.file_is_usable``, read on the request session:
-    a complete booking-logo upload of this business."""
+async def _upload_is_complete(
+    session: AsyncSession,
+    profile: BookingProfile,
+    file_id: uuid.UUID | None,
+    purpose: str,
+) -> bool:
+    """The same rule as ``uploads.file_is_usable``, read on the request session: a
+    complete upload of ``purpose`` for this business."""
     found = await session.scalar(
         select(OrgUpload.id).where(
-            OrgUpload.id == profile.logo_file_id,
+            OrgUpload.id == file_id,
             OrgUpload.organisation_id == profile.organisation_id,
-            OrgUpload.purpose == LOGO_PURPOSE,
+            OrgUpload.purpose == purpose,
             OrgUpload.status == UploadStatus.COMPLETE.value,
         )
     )
     return found is not None
 
 
-async def _public_logo_url(
-    session: AsyncSession, profile: BookingProfile
-) -> str | None:
-    """The business logo's public address, shown only while the file is still a
-    complete booking-logo upload of this business and the API address is https.
-    The mail builds its image from the same address (``public_file_url``).
+async def _logo_is_complete(session: AsyncSession, profile: BookingProfile) -> bool:
+    return await _upload_is_complete(
+        session, profile, profile.logo_file_id, LOGO_PURPOSE
+    )
 
-    Fails closed: any error reading the logo answers None, so the public page
-    still loads with its colour. A savepoint keeps a database error from aborting
-    the storefront's own transaction."""
-    if profile.logo_file_id is None:
+
+async def _cover_is_complete(session: AsyncSession, profile: BookingProfile) -> bool:
+    return await _upload_is_complete(
+        session, profile, profile.cover_file_id, COVER_PURPOSE
+    )
+
+
+async def _public_image_url(
+    session: AsyncSession,
+    profile: BookingProfile,
+    file_id: uuid.UUID | None,
+    is_complete: Callable[[AsyncSession, BookingProfile], Awaitable[bool]],
+) -> str | None:
+    """A public image's address, shown only while the file is still a complete upload
+    of this business and the API address is https. The mail builds its image from the
+    same address (``public_file_url``).
+
+    Fails closed: any error reading the file answers None, so the public page still
+    loads. A savepoint keeps a database error from aborting the storefront's own
+    transaction."""
+    if file_id is None:
         return None
     try:
         async with session.begin_nested():
-            complete = await _logo_is_complete(session, profile)
+            complete = await is_complete(session, profile)
     except Exception as error:  # fail closed: a public page must still load
         logger.warning(
-            "Storefront logo check failed for %s; showing no logo",
+            "Storefront image check failed for %s; showing no image",
             profile.public_slug,
             extra={"error_type": type(error).__name__},
         )
         return None
     if not complete:
         return None
-    url = public_file_url(profile.logo_file_id)
+    url = public_file_url(file_id)
     return url if url is not None and url.startswith("https://") else None
 
 
+async def _public_logo_url(
+    session: AsyncSession, profile: BookingProfile
+) -> str | None:
+    return await _public_image_url(
+        session, profile, profile.logo_file_id, _logo_is_complete
+    )
+
+
+async def _public_cover_url(
+    session: AsyncSession, profile: BookingProfile
+) -> str | None:
+    return await _public_image_url(
+        session, profile, profile.cover_file_id, _cover_is_complete
+    )
+
+
 async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str, Any]:
-    services = await list_services(session, profile.organisation_id, active_only=True)
-    providers = await list_providers(session, profile.organisation_id, active_only=True)
+    # Paused (ADR-0066): the page still answers with how to reach the business and
+    # nothing to book.
+    paused = profile.paused_at is not None
+    all_services = (
+        []
+        if paused
+        else await list_services(session, profile.organisation_id, active_only=True)
+    )
+    # Add-ons are never bookable alone: they leave the main list, and reach the
+    # page only while the business has switched them on.
+    services = [s for s in all_services if not s.is_add_on]
+    providers = (
+        []
+        if paused
+        else await list_providers(session, profile.organisation_id, active_only=True)
+    )
     active_service_ids = {s.id for s in services}
     public_providers = [
         {
@@ -669,31 +957,88 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
     ]
     due = await deposit_payments.due_by_service(session, profile, services)
     return {
+        "accepting_bookings": not paused,
         "slug": profile.public_slug,
         "display_name": profile.display_name,
         "timezone": profile.timezone,
         "currency": profile.currency,
         "cancel_cutoff_hours": profile.cancel_cutoff_hours,
+        "deposit_non_refundable": profile.deposit_non_refundable,
+        "booking_policy": profile.booking_policy,
+        "about": profile.about,
+        # Photographs of the business's work. Paused: nothing to book, so nothing
+        # to show off either.
+        "gallery": [] if paused else await gallery.public_gallery(session, profile),
+        "deposit_collection": profile.deposit_collection,
+        # Only while the business takes deposits itself: old bank details must not
+        # stay public after it switches back to online collection.
+        "deposit_instructions": (
+            profile.deposit_instructions
+            if profile.deposit_collection == BookingDepositCollection.BUSINESS.value
+            else None
+        ),
+        "late_fee": late_fee_of(profile),
         "contact": business_contact(profile),
         "brand_color": profile.brand_color,
         "logo_url": await _public_logo_url(session, profile),
+        "cover_url": await _public_cover_url(session, profile),
+        "business_type": profile.business_type,
         "services": [
             {
                 **BookingPublicService.model_validate(
                     svc, from_attributes=True
                 ).model_dump(),
                 "due_at_booking_minor": due[svc.id],
+                "pay_after_acceptance": deposit_payments.needs_acceptance(profile, svc),
+                "deposit_to_business_minor": deposit_payments.deposit_to_business(
+                    profile, svc
+                ),
             }
             for svc in services
         ],
         "providers": [p for p in public_providers if p["service_ids"]],
+        "add_ons": _public_add_ons(profile, all_services, services),
     }
+
+
+def _public_add_ons(
+    profile: BookingProfile, all_services: list[Service], mains: list[Service]
+) -> list[dict[str, Any]]:
+    """The active add-ons offered on the page, each with the main services it
+    can follow. Empty while the business has the switch off."""
+    if not profile.add_ons_enabled:
+        return []
+    offered = []
+    for add_on_service in all_services:
+        if not (add_on_service.is_add_on or add_on_service.also_add_on):
+            continue
+        service_ids = [
+            main.id
+            for main in mains
+            if main.id != add_on_service.id
+            and add_ons.offered_with(add_on_service.add_on_categories, main.category)
+        ]
+        if not service_ids:
+            continue
+        offered.append(
+            {
+                "id": add_on_service.id,
+                "name": add_on_service.name,
+                "description": add_on_service.description,
+                "duration_min": add_on_service.duration_min,
+                "price_minor": add_on_service.price_minor,
+                "service_ids": service_ids,
+            }
+        )
+    return offered
 
 
 # --- public home-page listing ----------------------------------------------------------
 
 #: Businesses on one page of the home page listing.
 PUBLIC_LISTING_PAGE_SIZE = 24
+#: Services shown on each home page card, in the business's own order.
+PUBLIC_LISTING_FEATURED_SERVICES = 3
 #: Categories offered as filter chips; more stay reachable through search.
 PUBLIC_LISTING_CATEGORY_LIMIT = 50
 
@@ -705,16 +1050,20 @@ def _contains_pattern(text: str) -> str:
     return f"%{escaped}%"
 
 
-def _open_for_listing() -> list[ColumnElement[bool]]:
-    """Filters for a business that may appear on the home page: it opted in, is
-    enabled, holds the bookings entitlement, sits in an active organisation and
-    has at least one active service. Evaluated in SQL."""
+def listing_conditions() -> dict[str, ColumnElement[bool]]:
+    """What a business needs to appear on the home page, each condition under the
+    name staff see when it is not met (``BookingListingNotShownReason``): it opted
+    in, Barrels approved the listing (ADR-0066), it is enabled and not paused, holds
+    the bookings entitlement, sits in an active organisation and has at least one
+    active service. Evaluated in SQL. Each subquery correlates to the profile
+    only, so it also works as a selected column beside a joined organisation."""
     has_service = (
         select(Service.id)
         .where(
             Service.organisation_id == BookingProfile.organisation_id,
             Service.active.is_(True),
         )
+        .correlate(BookingProfile)
         .exists()
     )
     entitled = (
@@ -724,6 +1073,7 @@ def _open_for_listing() -> list[ColumnElement[bool]]:
             OrganisationApp.app_key == "bookings",
             OrganisationApp.enabled.is_(True),
         )
+        .correlate(BookingProfile)
         .exists()
     )
     active_organisation = (
@@ -732,21 +1082,84 @@ def _open_for_listing() -> list[ColumnElement[bool]]:
             PlatformOrganisation.id == BookingProfile.organisation_id,
             PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
         )
+        .correlate(BookingProfile)
         .exists()
     )
-    return [
-        BookingProfile.listed.is_(True),
-        BookingProfile.enabled.is_(True),
-        has_service,
-        entitled,
-        active_organisation,
-    ]
+    return {
+        "not_listed": BookingProfile.listed.is_(True),
+        "not_approved": BookingProfile.listing_approved_at.is_not(None),
+        "booking_closed": BookingProfile.enabled.is_(True),
+        "paused": BookingProfile.paused_at.is_(None),
+        "no_active_service": has_service,
+        "not_entitled": entitled,
+        "organisation_inactive": active_organisation,
+    }
 
 
-def _listing_card(profile: BookingProfile, logo_id: uuid.UUID | None) -> dict[str, Any]:
-    """A home page card. ``logo_id`` is set only for a finished booking-logo upload
-    of this business (joined in SQL); the address must be https."""
-    logo_url = public_file_url(logo_id) if logo_id is not None else None
+def _open_for_listing() -> list[ColumnElement[bool]]:
+    """Filters for a business that may appear on the home page: every one of
+    ``listing_conditions``."""
+    return list(listing_conditions().values())
+
+
+def _https_or_none(file_id: uuid.UUID | None) -> str | None:
+    url = public_file_url(file_id) if file_id is not None else None
+    return url if url is not None and url.startswith("https://") else None
+
+
+async def _featured_services(
+    session: AsyncSession, profiles: list[BookingProfile]
+) -> dict[str, list[dict[str, Any]]]:
+    """The first few bookable services of each business on the page, in one query:
+    active, not add-ons, in the order the booking page lists them."""
+    if not profiles:
+        return {}
+    rank = (
+        func.row_number()
+        .over(
+            partition_by=Service.organisation_id,
+            order_by=(Service.sort_order, Service.name, Service.id),
+        )
+        .label("rank")
+    )
+    ranked = (
+        select(Service, rank)
+        .where(
+            Service.organisation_id.in_([p.organisation_id for p in profiles]),
+            Service.active.is_(True),
+            Service.is_add_on.is_(False),
+        )
+        .subquery()
+    )
+    featured = aliased(Service, ranked)
+    rows = await session.execute(
+        select(featured)
+        .where(ranked.c.rank <= PUBLIC_LISTING_FEATURED_SERVICES)
+        .order_by(featured.organisation_id, ranked.c.rank)
+    )
+    currency = {p.organisation_id: p.currency for p in profiles}
+    result: dict[str, list[dict[str, Any]]] = {}
+    for service in rows.scalars():
+        result.setdefault(service.organisation_id, []).append(
+            {
+                "id": service.id,
+                "name": service.name,
+                "price_minor": service.price_minor,
+                "currency": currency[service.organisation_id],
+                "duration_min": service.duration_min,
+            }
+        )
+    return result
+
+
+def _listing_card(
+    profile: BookingProfile,
+    logo_id: uuid.UUID | None,
+    cover_id: uuid.UUID | None,
+    featured: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """A home page card. ``logo_id`` and ``cover_id`` are set only for a finished
+    upload of that purpose for this business (joined in SQL); addresses must be https."""
     return {
         "slug": profile.public_slug,
         "name": profile.display_name,
@@ -754,21 +1167,26 @@ def _listing_card(profile: BookingProfile, logo_id: uuid.UUID | None) -> dict[st
         "short_description": profile.short_description,
         "city": profile.city,
         "brand_color": profile.brand_color,
-        "logo_url": (
-            logo_url
-            if logo_url is not None and logo_url.startswith("https://")
-            else None
-        ),
+        "logo_url": _https_or_none(logo_id),
+        "cover_url": _https_or_none(cover_id),
+        "business_type": profile.business_type,
+        "featured_services": featured or [],
     }
 
 
 async def list_public_businesses(
-    session: AsyncSession, *, q: str | None, category: str | None, page: int
+    session: AsyncSession,
+    *,
+    q: str | None,
+    category: str | None,
+    page: int,
+    business_type: BookingBusinessType | None = None,
 ) -> dict[str, Any]:
     """One page of the businesses that opted in to the home page, the search
-    (name, category, description or city) and the category filter, plus the
-    categories for the filter chips. Everything is filtered, joined and paged in
-    SQL; the page holds one row more than it shows, to learn whether more follow."""
+    (name, category, description or city), the category filter and the business type
+    filter, plus the categories and the business types on offer. Everything is
+    filtered, joined and paged in SQL; the page holds one row more than it shows, to
+    learn whether more follow."""
     conditions: list[ColumnElement[bool]] = _open_for_listing()
     needle = (q or "").strip()
     if needle:
@@ -784,15 +1202,26 @@ async def list_public_businesses(
     chosen = (category or "").strip()
     if chosen:
         conditions.append(func.lower(BookingProfile.category) == chosen.lower())
+    if business_type is not None:
+        conditions.append(BookingProfile.business_type == business_type.value)
 
+    logo = aliased(OrgUpload)
+    cover = aliased(OrgUpload)
     rows = await session.execute(
-        select(BookingProfile, OrgUpload.id)
+        select(BookingProfile, logo.id, cover.id)
         .outerjoin(
-            OrgUpload,
-            (OrgUpload.id == BookingProfile.logo_file_id)
-            & (OrgUpload.organisation_id == BookingProfile.organisation_id)
-            & (OrgUpload.purpose == LOGO_PURPOSE)
-            & (OrgUpload.status == UploadStatus.COMPLETE.value),
+            logo,
+            (logo.id == BookingProfile.logo_file_id)
+            & (logo.organisation_id == BookingProfile.organisation_id)
+            & (logo.purpose == LOGO_PURPOSE)
+            & (logo.status == UploadStatus.COMPLETE.value),
+        )
+        .outerjoin(
+            cover,
+            (cover.id == BookingProfile.cover_file_id)
+            & (cover.organisation_id == BookingProfile.organisation_id)
+            & (cover.purpose == COVER_PURPOSE)
+            & (cover.status == UploadStatus.COMPLETE.value),
         )
         .where(*conditions)
         .order_by(func.lower(BookingProfile.display_name), BookingProfile.id)
@@ -810,14 +1239,33 @@ async def list_public_businesses(
         .order_by(func.min(BookingProfile.category))
         .limit(PUBLIC_LISTING_CATEGORY_LIMIT)
     )
+    # Every type a visible listed business has, in the fixed list's order. The set is
+    # at most eleven values, so ordering it here costs nothing.
+    present = set(
+        await session.scalars(
+            select(BookingProfile.business_type)
+            .where(
+                *_open_for_listing(),
+                BookingProfile.business_type.is_not(None),
+            )
+            .distinct()
+        )
+    )
+    shown = found[:PUBLIC_LISTING_PAGE_SIZE]
+    featured = await _featured_services(session, [row[0] for row in shown])
     return {
         "items": [
-            _listing_card(profile, logo_id)
-            for profile, logo_id in found[:PUBLIC_LISTING_PAGE_SIZE]
+            _listing_card(
+                profile, logo_id, cover_id, featured.get(profile.organisation_id)
+            )
+            for profile, logo_id, cover_id in shown
         ],
         "page": page,
         "has_more": len(found) > PUBLIC_LISTING_PAGE_SIZE,
         "categories": list(categories),
+        "types_available": [
+            member for member in BookingBusinessType if member.value in present
+        ],
     }
 
 
@@ -831,9 +1279,13 @@ async def available_slots(
     last_day: date,
     now: datetime | None = None,
     exclude_booking_id: uuid.UUID | None = None,
+    add_on_ids: Sequence[uuid.UUID] = (),
+    extra_minutes: int = 0,
 ) -> list[availability.Slot]:
     """Open slots. ``exclude_booking_id`` ignores one booking's own blocked range
-    (used when that booking is being rescheduled)."""
+    (used when that booking is being rescheduled). The slot length is the main
+    service's plus the chosen ``add_on_ids`` (checked here) plus ``extra_minutes``
+    (a booking's stored add-on lines, used when it is moved)."""
     if last_day < first_day:
         raise BookingValidationError("last_day must not be before first_day")
     if (last_day - first_day).days >= MAX_AVAILABILITY_DAYS:
@@ -843,8 +1295,14 @@ async def available_slots(
     service = await get_service(
         session, service_id, organisation_id=profile.organisation_id
     )
-    if not service.active:
+    if not service.active or service.is_add_on:
         raise BookingNotFoundError("Service")
+    chosen = await resolve_add_ons(session, profile, service, add_on_ids)
+    length_min = (
+        service.duration_min
+        + extra_minutes
+        + sum(add_on_service.duration_min for add_on_service in chosen)
+    )
 
     query = (
         select(Provider)
@@ -924,7 +1382,7 @@ async def available_slots(
         busy[blocked.provider_id].append((blocked.blocked_from, blocked.blocked_until))
 
     rules = availability.SlotRules(
-        duration=timedelta(minutes=service.duration_min),
+        duration=timedelta(minutes=length_min),
         step=timedelta(minutes=profile.slot_step_min),
         buffer_before=timedelta(minutes=service.buffer_before_min),
         buffer_after=timedelta(minutes=service.buffer_after_min),
@@ -1057,7 +1515,9 @@ async def my_choices(
     picked in SQL. Only pending, confirmed and completed bookings count
     (``SUGGESTED_STATUSES``). ``phone`` is the number of the person's most
     recently booked contact in that business that has one (ties by id), else the
-    account's. An unknown or switched-off slug is the public 404.
+    account's own: the number typed into the profile (``contact_phone``) before
+    the sign-in number (``phone_e164``), which only phone sign-in ever sets.
+    An unknown or switched-off slug is the public 404.
     """
     profile = await get_public_profile(session, slug)
     linked = (
@@ -1072,7 +1532,8 @@ async def my_choices(
         .order_by(Customer.last_booked_at.desc().nulls_last(), Customer.id)
     )
     customers = (await session.execute(linked)).all()
-    phone = next((phone for _, phone in customers if phone), None) or user.phone_e164
+    account_phone = user.contact_phone or user.phone_e164
+    phone = next((phone for _, phone in customers if phone), None) or account_phone
     if not customers:
         return phone, []
     # The latest booking of each service (DISTINCT ON), then the newest three.
@@ -1097,12 +1558,16 @@ async def my_choices(
 
 async def list_my_organisations(
     session: AsyncSession, user_id: uuid.UUID
-) -> list[tuple[PlatformOrganisation, str]]:
+) -> list[tuple[PlatformOrganisation, str, datetime | None]]:
     """Active organisations the user belongs to that hold the bookings entitlement,
-    with the user's role: ``(organisation, role)`` rows, filtered in SQL."""
+    with the user's role and the business's ``paused_at``: ``(organisation, role,
+    paused_at)`` rows, filtered in SQL."""
     rows = await session.execute(
-        select(PlatformOrganisation, Membership.role)
+        select(PlatformOrganisation, Membership.role, BookingProfile.paused_at)
         .join(Membership, Membership.organisation_id == PlatformOrganisation.id)
+        .outerjoin(
+            BookingProfile, BookingProfile.organisation_id == PlatformOrganisation.id
+        )
         .join(
             OrganisationApp,
             (OrganisationApp.organisation_id == PlatformOrganisation.id)
@@ -1116,4 +1581,4 @@ async def list_my_organisations(
         )
         .order_by(PlatformOrganisation.name, PlatformOrganisation.id)
     )
-    return [(o, role) for o, role in rows.all()]
+    return [(o, role, paused_at) for o, role, paused_at in rows.all()]

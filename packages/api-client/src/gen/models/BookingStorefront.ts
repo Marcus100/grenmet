@@ -4,6 +4,11 @@
  */
 
 import type { BookingBusinessContact } from "./BookingBusinessContact.js";
+import type { BookingBusinessType } from "./BookingBusinessType.js";
+import type { BookingDepositCollection } from "./BookingDepositCollection.js";
+import type { BookingGalleryImage } from "./BookingGalleryImage.js";
+import type { BookingLateFee } from "./BookingLateFee.js";
+import type { BookingPublicAddOn } from "./BookingPublicAddOn.js";
 import type { BookingPublicProvider } from "./BookingPublicProvider.js";
 import type { BookingPublicService } from "./BookingPublicService.js";
 
@@ -12,11 +17,50 @@ import type { BookingPublicService } from "./BookingPublicService.js";
  * @type object
  */
 export type BookingStorefront = {
+  /**
+   * @description False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`.
+   * @default true
+   * @type boolean | undefined
+   */
+  accepting_bookings?: boolean;
   slug: string;
   display_name: string;
   timezone: string;
   currency: string;
   cancel_cutoff_hours: number;
+  /**
+   * @description True when a paid deposit is never refunded on cancellation.
+   * @default false
+   * @type boolean | undefined
+   */
+  deposit_non_refundable?: boolean;
+  /**
+   * @description The business's plain-text booking policy, or null when it has none.
+   */
+  booking_policy?: string | null;
+  /**
+   * @description What the business says about itself, as plain text, or null when it has written nothing. Show it above the services, with its line breaks kept and escaped as text; it is never HTML.
+   */
+  about?: string | null;
+  /**
+   * @description The business's photographs of its work, at most 12, in its own order. Empty when it has uploaded none: show no gallery at all then.
+   * @type array | undefined
+   */
+  gallery?: BookingGalleryImage[];
+  /**
+   * @description `business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it.
+   * @default 'online'
+   * @type string | undefined
+   */
+  deposit_collection?: BookingDepositCollection;
+  /**
+   * @description Plain text: how to pay the deposit to the business, or null.
+   */
+  deposit_instructions?: string | null;
+  /**
+   * @description The late-arrival fee rule, or null when none.
+   */
+  late_fee?: BookingLateFee | null;
   /**
    * @description How a customer reaches the business by hand. Each is null when the
    * business has not set it; show only the ones that are set.
@@ -31,6 +75,19 @@ export type BookingStorefront = {
    * @description Public https address of the business logo, or null when there is no logo or no public API address is configured. Load it as an image.
    */
   logo_url: string | null;
+  /**
+   * @description Public https address of the cover photo, or null when there is no complete booking-cover upload or no public API address is configured.
+   */
+  cover_url?: string | null;
+  /**
+   * @description The business's type for the home page filter, or null.
+   */
+  business_type?: BookingBusinessType | null;
   services: BookingPublicService[];
   providers: BookingPublicProvider[];
+  /**
+   * @description Empty unless the business offers add-ons.
+   * @type array | undefined
+   */
+  add_ons?: BookingPublicAddOn[];
 };

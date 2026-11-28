@@ -152,27 +152,29 @@ pushes and deployment runs always run every suite. The gate jobs (`CI Success`,
 `Run Tests`, `Build Web Apps`) accept a skip only when the selection says the
 suite was not needed.
 
-- **API (`ci-api.yml`).** `test-shard` is a matrix of four jobs, each with its own
-  Postgres service: `shard 1/3`, `2/3`, `3/3` and `fuzz`. Shards use
+- **API (`ci-api.yml`).** `test-shard` is a matrix of five jobs, each with its own
+  Postgres service: `shard 1/4` to `4/4` and `fuzz`. Shards use
   `pytest --shard i/n` (`tests/conftest.py`, `tests/sharding.py`), which keeps
-  whole files together and balances by test count (577 / 577 / 576 tests). The
+  whole files together and balances by measured seconds per file
+  (`tests/shard_durations.json`; refresh it from a green dev run's JUnit reports
+  with `python -m tests.sharding <pytest.xml>...`). The
   Schemathesis suite (`tests/test_api_fuzz.py`, marked `fuzz`) is deselected by
   `addopts = "-m 'not fuzz'"` in `pyproject.toml`; the fuzz job passes `-m fuzz`
   and the shards pass `-m 'not fuzz'`. The migration smoke steps (database
-  isolation contract, `alembic upgrade head`, CMS rollback) run in shard 1 only.
+  isolation contract, `alembic upgrade head`, CMS rollback) run in the fuzz job only, the lightest, so no slice waits on them.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
   package (`--filter='!@barrelsgd/web-gaa-admin'`).
 - **Required checks.** The names `Run Tests` (an aggregate job with id `test`),
   `TypeScript Tests`, `Build Web Apps` and `CI Success` are unchanged. `Run Tests`
-  now only passes when all four `test-shard` jobs and `coverage` pass, so
+  now only passes when all five `test-shard` jobs and `coverage` pass, so
   `ci-success` and any branch-protection rule that names `Run Tests` keep
-  resolving. The new per-shard names (`API Tests (shard 1/3)` ..., `API Tests (fuzz)`,
+  resolving. The new per-shard names (`API Tests (shard 1/4)` ..., `API Tests (fuzz)`,
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/3` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** `pytest --shard 2/4` reproduces a CI slice. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 
@@ -280,3 +282,18 @@ approved synthetic event without introducing real user data.
 - [Testing Library principles](https://testing-library.com/docs/guiding-principles/)
 - [Vitest network mocking](https://vitest.dev/guide/mocking/requests)
 - [Playwright best practices](https://playwright.dev/docs/best-practices)
+
+## Flaky tests
+
+A test that fails at random blocks every agent's merge and invites re-run
+loops. Do not re-run until it passes. Instead:
+
+1. File an issue with the test's name, the run link and what you saw.
+2. Add one line to `apps/api/fastapi/tests/quarantine.txt`:
+   `tests/<path>.py::<test name> #<issue number>`.
+3. Fix the cause in its own PR and remove the line there.
+
+A quarantined test still runs and is reported, but its failure no longer fails
+the run. `tests/test_quarantine.py` refuses an entry without an issue number
+and a list longer than 10, so quarantine cannot become a place to park
+failures. A test that fails every time is a bug, not a flaky test: fix it.

@@ -13,8 +13,11 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from src import idempotency
+from src.auth.email_verification import require_verified_email
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.dependencies import (
+    CurrentUser,
     OwnAccountAnyUser,
     SessionDep,
     TokenDep,
@@ -32,6 +35,7 @@ from src.organisations.api_key_auth import OrgAccess, org_or_key
 from src.organisations.dependencies import (
     OrgContext,
     require_org_app,
+    require_org_permission,
     resolve_org_caller,
 )
 from src.organisations.models import MembershipRole
@@ -40,27 +44,48 @@ from src.rate_limit import limiter
 from src.turnstile import require_turnstile
 from src.utils.datetime import utc_now
 
-from . import deposit_payments, public, service, studio
-from .models import BookingStatus
+from . import (
+    calendar_feed,
+    customers,
+    deposit_payments,
+    gallery,
+    go_live,
+    listing_review,
+    public,
+    service,
+    signup,
+    studio,
+)
+from .models import BookingBusinessType, BookingStatus
 from .schemas import (
     BookingAgenda,
     BookingAgendaItem,
     BookingAvailability,
+    BookingCalendarFeedLink,
+    BookingCalendarFeedStatus,
     BookingClosureCreate,
     BookingClosureCreated,
     BookingClosurePublic,
+    BookingCustomerList,
+    BookingDepositReceivedCreate,
     BookingEmailCodeConfirm,
     BookingEmailCodeRequest,
     BookingEmailCodeSent,
     BookingEmailProof,
     BookingExceptionCreate,
     BookingExceptionPublic,
+    BookingGalleryPhotoCreate,
+    BookingGalleryPhotoPublic,
+    BookingListingQueue,
+    BookingListingReview,
+    BookingListingReviewList,
     BookingManualDepositCreate,
     BookingMyBooking,
     BookingMyBookingList,
     BookingMyChoice,
     BookingMyChoices,
     BookingMyOrganisation,
+    BookingOrder,
     BookingProfilePublic,
     BookingProfileUpdate,
     BookingProviderCreate,
@@ -75,7 +100,11 @@ from .schemas import (
     BookingServiceCreate,
     BookingServicePublic,
     BookingServiceUpdate,
+    BookingSetupChecklist,
+    BookingSignupCreate,
+    BookingSignupReceipt,
     BookingSlot,
+    BookingStarterTemplate,
     BookingStorefront,
     BookingStudioCancel,
     BookingStudioCreate,
@@ -85,6 +114,7 @@ from .schemas import (
     BookingWorkingHoursUpdate,
     BookingWorkingPeriodPublic,
 )
+from .templates import STARTER_TEMPLATES
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -115,10 +145,106 @@ async def list_my_organisations(*, session: SessionDep, user: StudioCaller) -> A
     rows = await service.list_my_organisations(session, user.id)
     return [
         BookingMyOrganisation(
-            id=o.id, name=o.name, slug=o.slug, role=MembershipRole(role)
+            id=o.id,
+            name=o.name,
+            slug=o.slug,
+            role=MembershipRole(role),
+            paused_at=paused_at,
         )
-        for o, role in rows
+        for o, role, paused_at in rows
     ]
+
+
+#: Answers 404 while business self sign-up is off (ADR-0066). It runs first, before the
+#: caller is read, the body is checked or the rate limit counts.
+SelfSignupOpen = Annotated[None, Depends(signup.require_self_signup_enabled)]
+
+
+@router.post(
+    "/me/organisations",
+    response_model=BookingSignupReceipt,
+    status_code=status.HTTP_201_CREATED,
+    summary="Sign a business up to Barrels Bookings",
+    description=(
+        "A signed-in account with a verified email creates its own business: closed "
+        "for online booking and unlisted until it is set up, on a 30-day trial, with "
+        "the owner, a provider named after the owner with weekday hours and the "
+        "chosen starter services. One self-created business per account. Requires an "
+        "`Idempotency-Key` (the same key and body replays the first answer with "
+        "`Idempotency-Replayed: true`). Turnstile is required outside local "
+        "development whatever the global switch says. Answers 404 while self sign-up "
+        "is switched off."
+    ),
+    operation_id="bookingsCreateMyOrganisation",
+    responses={
+        **BAD_REQUEST,
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        **CONFLICT,
+        429: {
+            "model": RateLimitedBody,
+            "description": "Three sign-ups an hour per address",
+        },
+    },
+)
+@limiter.limit("3/hour")
+async def create_my_organisation(
+    *,
+    _enabled: SelfSignupOpen,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    user: StudioCaller,
+    payload: BookingSignupCreate,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
+) -> Any:
+    require_permission(current_user=user, permission_key=signup.BOOKINGS_ACCESS_KEY)
+    require_verified_email(user, "create a business")
+    organisation = await signup.prepare_organisation(
+        session, user=user, key=idempotency_key, name=payload.name
+    )
+
+    async def create_once() -> tuple[int, dict[str, Any]]:
+        # Turnstile tokens are single-use: the check runs only for a key the server has
+        # not seen. A failed check is not stored and releases the key.
+        await require_turnstile(
+            request, payload.turnstile_token, signup.signup_turnstile_policy()
+        )
+        body = await signup.create_business(
+            session, user=user, organisation=organisation, payload=payload
+        )
+        return status.HTTP_201_CREATED, body
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope=signup.SIGNUP_SCOPE,
+        organisation_id=organisation.id,
+        key=idempotency_key,
+        request_body=payload.model_dump(mode="json", exclude={"turnstile_token"}),
+        handler=create_once,
+    )
+    await session.commit()
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
+
+
+@router.get(
+    "/me/business-templates",
+    response_model=list[BookingStarterTemplate],
+    summary="Starter templates for a new business",
+    description=(
+        "The fixed starter templates a sign-up can name: a short list of services with "
+        "a suggested price in XCD minor units for each business type. Never a deposit "
+        "or a policy. Needs a signed-in account."
+    ),
+    operation_id="bookingsListBusinessTemplates",
+    responses=AUTHENTICATED,
+)
+async def list_business_templates(*, user: StudioCaller) -> Any:
+    require_permission(current_user=user, permission_key=signup.BOOKINGS_ACCESS_KEY)
+    return [signup.template_view(t) for t in STARTER_TEMPLATES.values()]
 
 
 @router.get(
@@ -274,6 +400,18 @@ READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
+# Recording a business-held deposit is an organisation-bound key (owners and admins
+# hold it; a plain member needs a grant). Session only, no API key.
+OrgDepositManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.deposits.manage", session_app="bookings")),
+]
+DEPOSIT_RECEIVED_ERRORS = {
+    **WRITE_ERRORS,
+    422: {"model": ApiError, "description": "The arrival time is in the future"},
+}
+
+
 # --- organisation: profile -----------------------------------------------------------------
 
 
@@ -289,13 +427,34 @@ async def get_profile(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     return await service.get_profile(session, org.organisation_id)
 
 
+@router.get(
+    "/org/setup-checklist",
+    response_model=BookingSetupChecklist,
+    summary="Get my setup checklist",
+    description=(
+        "What the business still needs before it can open online booking (ADR-0066): "
+        "`services` (an active service), `hours` (an active provider with working "
+        "hours who offers an active service) and `contact` (a phone, WhatsApp, "
+        "Instagram or email) are required; `branding` (a logo or colour) is optional. "
+        "A business that signed itself up cannot set `enabled` until `missing` is "
+        "empty: `PUT /org/profile` answers 409 `SETUP_INCOMPLETE` with `missing`."
+    ),
+    operation_id="bookingsGetSetupChecklist",
+    responses=READ_ERRORS,
+)
+async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> Any:
+    return await go_live.checklist(session, org.organisation_id)
+
+
 @router.put(
     "/org/profile",
     response_model=BookingProfilePublic,
     summary="Create or update my booking profile",
     description=(
         "Set the public booking address, timezone, currency and booking rules. "
-        "Online booking stays off until `enabled` is true. `brand_color` and "
+        "Online booking stays off until `enabled` is true; a business that signed "
+        "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
+        "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
     ),
     operation_id="bookingsUpsertProfile",
@@ -309,6 +468,90 @@ async def upsert_profile(
     )
     await session.commit()
     return profile
+
+
+# --- organisation: gallery -----------------------------------------------------------------
+
+
+@router.get(
+    "/org/gallery",
+    response_model=list[BookingGalleryPhotoPublic],
+    summary="List my gallery photographs",
+    description="The photographs of the business's work, in the order it arranged them.",
+    operation_id="bookingsListGallery",
+    responses=READ_ERRORS,
+)
+async def list_gallery(*, session: SessionDep, org: BookingsOrgRead) -> Any:
+    return await gallery.list_photos(session, org.organisation_id)
+
+
+@router.post(
+    "/org/gallery",
+    response_model=BookingGalleryPhotoPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a gallery photograph",
+    description=(
+        "Add a completed `booking-gallery` upload of this business to the end of its "
+        f"gallery. At most {gallery.MAX_PHOTOS} photographs; a further one, or a file "
+        "that is not a finished upload of this business, is refused with 409. Adding "
+        "a file that is already there answers the photograph that is there."
+    ),
+    operation_id="bookingsAddGalleryPhoto",
+    responses=WRITE_ERRORS,
+)
+async def add_gallery_photo(
+    *,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    payload: BookingGalleryPhotoCreate,
+) -> Any:
+    photo = await gallery.add_photo(
+        session, organisation_id=org.organisation_id, file_id=payload.file_id
+    )
+    await session.commit()
+    return photo
+
+
+@router.put(
+    "/org/gallery/order",
+    response_model=list[BookingGalleryPhotoPublic],
+    summary="Reorder gallery photographs",
+    description=(
+        "Set the gallery order: each photograph's `sort_order` becomes its position. "
+        "Every id must be one of this business's photographs, else 404."
+    ),
+    operation_id="bookingsReorderGallery",
+    responses=WRITE_ERRORS,
+)
+async def reorder_gallery(
+    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingOrder
+) -> Any:
+    photos = await gallery.reorder(
+        session, organisation_id=org.organisation_id, ids=payload.ids
+    )
+    await session.commit()
+    return photos
+
+
+@router.delete(
+    "/org/gallery/{photo_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove a gallery photograph",
+    description=(
+        "Take one photograph out of the gallery. The photographs that are left keep "
+        "their order with no gap in it. The file is permanently deleted within 25 "
+        "hours; until then its address still opens it."
+    ),
+    operation_id="bookingsRemoveGalleryPhoto",
+    responses=WRITE_ERRORS,
+)
+async def remove_gallery_photo(
+    *, session: SessionDep, org: BookingsOrgAdmin, photo_id: uuid.UUID
+) -> None:
+    await gallery.remove_photo(
+        session, organisation_id=org.organisation_id, photo_id=photo_id
+    )
+    await session.commit()
 
 
 # --- organisation: services ----------------------------------------------------------------
@@ -568,18 +811,34 @@ BookingId = Annotated[uuid.UUID, Path(description="The booking's id.")]
     "/org/closures",
     response_model=list[BookingClosurePublic],
     summary="List whole-business closures",
-    description="Days the business is closed for every provider, earliest first.",
+    description=(
+        "Days the business is closed for every provider, earliest first. Pass "
+        "`ends_on_from` to list only closures that have not yet ended."
+    ),
     operation_id="bookingsListClosures",
     responses=READ_ERRORS,
 )
 async def list_closures(
-    *, session: SessionDep, org: BookingsOrgRead, pagination: PaginationDep
+    *,
+    session: SessionDep,
+    org: BookingsOrgRead,
+    pagination: PaginationDep,
+    ends_on_from: Annotated[
+        date | None,
+        Query(
+            description=(
+                "Only closures that end on or after this date (the business's today "
+                "for upcoming closures). Omit: every closure."
+            )
+        ),
+    ] = None,
 ) -> Any:
     return await service.list_closures(
         session,
         org.organisation_id,
         skip=pagination.skip,
         limit=pagination.limit,
+        ends_on_from=ends_on_from,
     )
 
 
@@ -624,6 +883,67 @@ async def delete_closure(
     await session.commit()
 
 
+# --- organisation: calendar feed (subscribed calendar, owners and admins) ----------------------
+
+
+@router.get(
+    "/org/calendar-feed",
+    response_model=BookingCalendarFeedStatus,
+    summary="Show my calendar feed status",
+    description=(
+        "Whether the business has a calendar feed, and when it was made or last rotated. "
+        "The address is never shown again after it is created; rotate for a new one."
+    ),
+    operation_id="bookingsGetCalendarFeedStatus",
+    responses=READ_ERRORS,
+)
+async def get_calendar_feed_status(
+    *, session: SessionDep, org: BookingsOrgAdmin
+) -> Any:
+    row = await calendar_feed.get_feed(session, org.organisation_id)
+    if row is None:
+        return {"enabled": False}
+    return {"enabled": True, "created_at": row.created_at, "rotated_at": row.rotated_at}
+
+
+@router.post(
+    "/org/calendar-feed",
+    response_model=BookingCalendarFeedLink,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create my calendar feed",
+    description=(
+        "Creates the business's private calendar feed and returns its https address once. "
+        "Subscribing to it shows every booking (first names only) in Apple Calendar or "
+        "Google Calendar. One feed per business: 409 if it exists, rotate it instead."
+    ),
+    operation_id="bookingsCreateCalendarFeed",
+    responses=WRITE_ERRORS,
+)
+async def create_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+    token, row = await calendar_feed.create_feed(session, org.organisation_id)
+    payload = calendar_feed.link_payload(token, row)
+    await session.commit()
+    return payload
+
+
+@router.post(
+    "/org/calendar-feed/rotate",
+    response_model=BookingCalendarFeedLink,
+    summary="Rotate my calendar feed address",
+    description=(
+        "Replaces the feed's address and returns the new one once. The old address stops "
+        "working at once; subscribers must add the new one."
+    ),
+    operation_id="bookingsRotateCalendarFeed",
+    responses=WRITE_ERRORS,
+)
+async def rotate_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+    token, row = await calendar_feed.rotate_feed(session, org.organisation_id)
+    payload = calendar_feed.link_payload(token, row)
+    await session.commit()
+    return payload
+
+
 @router.get(
     "/org/agenda",
     response_model=BookingAgenda,
@@ -656,6 +976,44 @@ async def get_agenda(
         statuses=status_filter,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get(
+    "/org/customers",
+    response_model=BookingCustomerList,
+    summary="List the business's customers",
+    description=(
+        "One row per customer with a booking that was not cancelled: name, email, "
+        "phone, how many bookings, the last visit and the next booking. `q` "
+        "matches name, email or phone, any case. Whoever has a booking coming up "
+        "is first (soonest first), then the most recent visit. Page with `limit` "
+        "and `offset`. For a signed-in member of the organisation only: an API "
+        "key is refused. At most 30 requests a minute."
+    ),
+    operation_id="bookingsListCustomers",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute")
+async def list_customers(
+    *,
+    request: Request,
+    session: SessionDep,
+    # A signed-in member only: an API key never reads the customer list.
+    org: BookingsOrgMember,
+    q: Annotated[
+        str | None,
+        Query(max_length=100, description="Part of a name, email or phone."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.list_customers(
+        session, org.organisation_id, q=q, limit=limit, offset=offset
     )
 
 
@@ -727,8 +1085,11 @@ async def create_studio_booking(
     response_model=BookingStudioDetail,
     summary="Confirm a booking request",
     description=(
-        "Moves a `pending` booking to `confirmed` and emails the customer. 409 "
-        "for any other status, including one still waiting for its deposit."
+        "Accepts a `pending` request and emails the customer. It becomes "
+        "`confirmed`, or, when a card payment is due only after acceptance "
+        "(`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: "
+        "the payment hold starts now and paying confirms it. 409 for any other "
+        "status, including one still waiting for its payment."
     ),
     operation_id="bookingsConfirmStudioBooking",
     responses=WRITE_ERRORS,
@@ -824,6 +1185,65 @@ async def record_manual_deposit(
 
 
 @router.post(
+    "/org/bookings/{booking_id}/deposit-received",
+    response_model=BookingStudioDetail,
+    summary="Mark a deposit paid to the business as received",
+    description=(
+        "For a booking whose deposit the customer pays the business by hand "
+        "(`deposit_to_business_minor` above 0). Records the method (cash, bank "
+        "transfer, PayPal or other), an optional reference and when it arrived "
+        "(default now, never in the future). No money moves through Barrels. Audited, "
+        "with a staff-only history note that sends no calendar update. Sends no mail; "
+        "later mails say the deposit was received. 409 with a `code` when the booking "
+        "has no such deposit, is cancelled, declined or no-show, or is already marked. "
+        "Owners, admins and members granted `bookings.deposits.manage`; API keys are "
+        "not accepted."
+    ),
+    operation_id="bookingsMarkDepositReceived",
+    responses=DEPOSIT_RECEIVED_ERRORS,
+)
+async def mark_deposit_received(
+    *,
+    session: SessionDep,
+    org: OrgDepositManager,
+    booking_id: BookingId,
+    payload: BookingDepositReceivedCreate,
+) -> Any:
+    result = await studio.mark_deposit_received(
+        session, org.organisation_id, booking_id, payload, actor=org.user
+    )
+    await session.commit()
+    return result
+
+
+@router.delete(
+    "/org/bookings/{booking_id}/deposit-received",
+    response_model=BookingStudioDetail,
+    summary="Undo a deposit marked as received",
+    description=(
+        "Takes back a deposit receipt recorded in error, so the booking shows the "
+        "deposit as due again. Audited, with a staff-only history note. 409 with a "
+        "`code` when the booking has no such deposit, is cancelled, declined or no-show, or "
+        "is not marked received. Owners, admins and members granted "
+        "`bookings.deposits.manage`; API keys are not accepted."
+    ),
+    operation_id="bookingsUndoDepositReceived",
+    responses=WRITE_ERRORS,
+)
+async def undo_deposit_received(
+    *,
+    session: SessionDep,
+    org: OrgDepositManager,
+    booking_id: BookingId,
+) -> Any:
+    result = await studio.undo_deposit_received(
+        session, org.organisation_id, booking_id, actor=org.user
+    )
+    await session.commit()
+    return result
+
+
+@router.post(
     "/org/bookings/{booking_id}/decline",
     response_model=BookingStudioDetail,
     summary="Decline a booking request",
@@ -847,6 +1267,7 @@ async def decline_studio_booking(
         booking_id,
         actor_user_id=org.actor_id,
         reason=payload.reason,
+        reason_code=payload.reason_code,
     )
     await session.commit()
     return result
@@ -879,6 +1300,7 @@ async def cancel_studio_booking(
         actor_user_id=org.actor_id,
         reason=payload.reason,
         refund_deposit=payload.refund_deposit,
+        reason_code=payload.reason_code,
     )
     await session.commit()
     return result
@@ -933,8 +1355,10 @@ async def complete_studio_booking(
     description=(
         "Businesses that opted in to the home page and are open for booking, 24 to a "
         "page. `q` searches the name, category, description and city; `category` "
-        "keeps one category. Each card has public fields only. `categories` lists "
-        "the filter chips. Needs no sign-in."
+        "keeps one category; `type` keeps one business type (a fixed list, 422 for "
+        "anything else). Each card has public fields only. `categories` lists the "
+        "filter chips and `types_available` the business types on offer. Needs no "
+        "sign-in."
     ),
     operation_id="bookingsListPublicBusinesses",
     responses={429: {"model": RateLimitedBody, "description": "Too many requests"}},
@@ -946,11 +1370,19 @@ async def list_public_businesses(
     session: SessionDep,
     q: Annotated[str | None, Query(max_length=80)] = None,
     category: Annotated[str | None, Query(max_length=80)] = None,
+    business_type: Annotated[
+        BookingBusinessType | None,
+        Query(alias="type", description="Keep one business type."),
+    ] = None,
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
 ) -> Any:
     _ = request  # the rate limiter reads it
     return await service.list_public_businesses(
-        session, q=q, category=category, page=page
+        session,
+        q=q,
+        category=category,
+        page=page,
+        business_type=business_type,
     )
 
 
@@ -960,7 +1392,8 @@ async def list_public_businesses(
     summary="Get a business's booking page",
     description=(
         "Active services and providers for a public booking page. Unknown and "
-        "disabled pages both answer 404."
+        "disabled pages both answer 404. A paused business answers 200 with "
+        "`accepting_bookings: false`, its contact details and nothing to book."
     ),
     operation_id="bookingsGetStorefront",
     responses={**NOT_FOUND},
@@ -978,11 +1411,13 @@ async def get_storefront(*, request: Request, session: SessionDep, slug: str) ->
     summary="List open booking slots",
     description=(
         "Open start times for a service between two local dates (at most 14 "
-        "days), optionally for one provider. Times are UTC; `timezone` is the "
-        "business's local zone for display."
+        "days), optionally for one provider and with `add_on_ids`, which make "
+        "the slot longer. Times are UTC; `timezone` is the business's local zone "
+        "for display. `due_at_booking_minor` is what booking this service with "
+        "those add-ons charges now, so the storefront can show the real amount."
     ),
     operation_id="bookingsGetAvailability",
-    responses={**BAD_REQUEST, **NOT_FOUND},
+    responses={**BAD_REQUEST, **NOT_FOUND, **CONFLICT},
 )
 @limiter.limit("60/minute")
 async def get_availability(
@@ -994,9 +1429,11 @@ async def get_availability(
     first_day: date,
     last_day: date,
     provider_id: Annotated[uuid.UUID | None, Query()] = None,
+    add_on_ids: Annotated[list[uuid.UUID] | None, Query(max_length=5)] = None,
 ) -> Any:
     _ = request
     profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
     slots = await service.available_slots(
         session,
         profile,
@@ -1004,10 +1441,19 @@ async def get_availability(
         provider_id=provider_id,
         first_day=first_day,
         last_day=last_day,
+        add_on_ids=add_on_ids or [],
+    )
+    priced = await public.price_booking(
+        session,
+        profile,
+        service_id=service_id,
+        add_on_ids=add_on_ids or [],
     )
     return BookingAvailability(
         timezone=profile.timezone,
         service_id=service_id,
+        due_at_booking_minor=priced.due_minor,
+        email_code_required=priced.email_code_required,
         slots=[
             BookingSlot(
                 starts_at=slot.starts_at,
@@ -1074,6 +1520,7 @@ async def create_public_booking(
     idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
     policy = await public.turnstile_policy(session, profile)
     if payload.website:
         # Honeypot: look successful, store nothing.
@@ -1122,6 +1569,7 @@ async def create_public_booking(
     responses={
         **BAD_REQUEST,
         **NOT_FOUND,
+        **CONFLICT,
         429: {
             "model": RateLimitedBody,
             "description": "Too many codes requested or attempts made",
@@ -1138,6 +1586,7 @@ async def request_email_code(
     payload: BookingEmailCodeRequest,
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
     await require_turnstile(
         request,
         payload.turnstile_token,
@@ -1183,6 +1632,16 @@ async def confirm_email_code(
     return await public.confirm_email_code(profile, payload)
 
 
+# The manage routes carry the booking's secret token in the path. slowapi keys a
+# limit by the request path unless it has a scope, which would put the token in
+# Redis and the in-memory fallback. Each route names a constant scope instead; a
+# shared scope means every token shares one bucket per client address per route.
+MANAGE_VIEW_SCOPE = "bookings-public-manage-view"
+MANAGE_CANCEL_SCOPE = "bookings-public-manage-cancel"
+MANAGE_RESCHEDULE_SCOPE = "bookings-public-manage-reschedule"
+MANAGE_ICS_SCOPE = "bookings-public-manage-ics"
+
+
 @router.get(
     "/public/bookings/{token}",
     response_model=BookingPublicDetail,
@@ -1194,7 +1653,7 @@ async def confirm_email_code(
     operation_id="bookingsGetPublicBooking",
     responses={**NOT_FOUND},
 )
-@limiter.limit("60/minute")
+@limiter.limit("60/minute", scope=MANAGE_VIEW_SCOPE)
 async def get_public_booking(
     *, request: Request, session: SessionDep, token: ManageToken
 ) -> Any:
@@ -1214,7 +1673,7 @@ async def get_public_booking(
     operation_id="bookingsCancelPublicBooking",
     responses={**NOT_FOUND, **CONFLICT},
 )
-@limiter.limit("20/minute")
+@limiter.limit("20/minute", scope=MANAGE_CANCEL_SCOPE)
 async def cancel_public_booking(
     *,
     request: Request,
@@ -1242,7 +1701,7 @@ async def cancel_public_booking(
     operation_id="bookingsReschedulePublicBooking",
     responses={**NOT_FOUND, **CONFLICT},
 )
-@limiter.limit("20/minute")
+@limiter.limit("20/minute", scope=MANAGE_RESCHEDULE_SCOPE)
 async def reschedule_public_booking(
     *,
     request: Request,
@@ -1270,7 +1729,7 @@ async def reschedule_public_booking(
         **NOT_FOUND,
     },
 )
-@limiter.limit("60/minute")
+@limiter.limit("60/minute", scope=MANAGE_ICS_SCOPE)
 async def get_public_booking_ics(
     *, request: Request, session: SessionDep, token: ManageToken
 ) -> Response:
@@ -1281,3 +1740,144 @@ async def get_public_booking_ics(
         media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": 'inline; filename="booking.ics"'},
     )
+
+
+@router.get(
+    "/public/calendar/{token}.ics",
+    response_class=Response,
+    summary="Subscribe to a business's bookings calendar",
+    description=(
+        "The business's private calendar feed (text/calendar): its bookings from a week "
+        "ago to the booking horizon, first names only. Unknown, rotated, disabled and "
+        "unentitled feeds answer one 404. Calendar apps poll it; the response may be "
+        "cached privately for five minutes."
+    ),
+    operation_id="bookingsGetPublicCalendarFeed",
+    responses={
+        200: {
+            "description": "iCalendar feed",
+            "content": {"text/calendar": {"schema": {"type": "string"}}},
+        },
+        **NOT_FOUND,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute", scope=calendar_feed.RATE_LIMIT_SCOPE)
+async def get_public_calendar_feed(
+    *, request: Request, session: SessionDep, token: str
+) -> Response:
+    _ = request  # the rate limiter reads it
+    text = await calendar_feed.feed_ics(session, token)
+    return Response(
+        content=text,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
+
+
+# --- Barrels staff: listing review (ADR-0066) ----------------------------------------
+# Admin zone: a Barrels staff account with ``bookings.listing.approve`` (superusers hold
+# it). The permission is checked in ``listing_review``; these routes take no organisation.
+
+_REVIEW_ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
+
+
+@router.get(
+    "/admin/listing-reviews",
+    response_model=BookingListingReviewList,
+    summary="List business listings for review (Barrels staff)",
+    description=(
+        "Businesses by review state, oldest business first. `queue=pending` (the "
+        "default) lists businesses that asked for the home page listing and wait for "
+        "approval; `approved` lists approved ones; `flagged` lists businesses whose "
+        "owner left or whose sign-up name was refused for email; `all` lists every "
+        "business. Page with `page` and `size`."
+    ),
+    operation_id="bookingsListListingReviews",
+    responses=AUTHENTICATED,
+)
+async def list_listing_reviews(
+    *,
+    session: SessionDep,
+    user: CurrentUser,
+    pagination: PaginationDep,
+    queue: Annotated[
+        BookingListingQueue, Query(description="Which listings to show.")
+    ] = BookingListingQueue.PENDING,
+) -> Any:
+    reviews, total = await listing_review.list_reviews(
+        session, actor=user, queue=queue, pagination=pagination
+    )
+    return BookingListingReviewList(
+        data=reviews, count=total, page=pagination.page, size=pagination.size
+    )
+
+
+@router.get(
+    "/admin/businesses/{organisation_id}/listing",
+    response_model=BookingListingReview,
+    summary="Get a business's listing review (Barrels staff)",
+    description=(
+        "Whether the business asked for the home page listing, whether staff approved "
+        "it, and the flags staff review (a self-created business, an owner who left)."
+    ),
+    operation_id="bookingsGetListingReview",
+    responses=_REVIEW_ERRORS,
+)
+async def get_listing_review(
+    *,
+    session: SessionDep,
+    user: CurrentUser,
+    organisation_id: Annotated[str, Path(min_length=1, max_length=100)],
+) -> Any:
+    return await listing_review.get_review(
+        session, actor=user, organisation_id=organisation_id
+    )
+
+
+@router.post(
+    "/admin/businesses/{organisation_id}/listing/approve",
+    response_model=BookingListingReview,
+    summary="Approve a business's home page listing (Barrels staff)",
+    description=(
+        "Lets a listed business appear on the home page. Audited. 409 when it is "
+        "already approved."
+    ),
+    operation_id="bookingsApproveListing",
+    responses=_REVIEW_ERRORS,
+)
+async def approve_listing(
+    *,
+    session: SessionDep,
+    user: CurrentUser,
+    organisation_id: Annotated[str, Path(min_length=1, max_length=100)],
+) -> Any:
+    review = await listing_review.approve(
+        session, actor=user, organisation_id=organisation_id
+    )
+    await session.commit()
+    return review
+
+
+@router.post(
+    "/admin/businesses/{organisation_id}/listing/withdraw",
+    response_model=BookingListingReview,
+    summary="Withdraw a business's home page listing approval (Barrels staff)",
+    description=(
+        "Takes a business off the home page. Its booking page still works by its link. "
+        "Audited. 409 when it is not approved."
+    ),
+    operation_id="bookingsWithdrawListing",
+    responses=_REVIEW_ERRORS,
+)
+async def withdraw_listing(
+    *,
+    session: SessionDep,
+    user: CurrentUser,
+    organisation_id: Annotated[str, Path(min_length=1, max_length=100)],
+) -> Any:
+    review = await listing_review.withdraw(
+        session, actor=user, organisation_id=organisation_id
+    )
+    await session.commit()
+    return review

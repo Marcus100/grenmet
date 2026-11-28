@@ -10,6 +10,7 @@ import {
   manualMethod,
   ResponseError,
 } from "@barrelsgd/api-client";
+import { codeOf } from "@barrelsgd/bookings-web/lib/booking-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,20 +24,25 @@ import {
   findOrganisation,
   getBusinessTimezone,
   markCompleted,
+  markDepositReceived,
   markNoShow,
   recordManualDeposit,
   rescheduleBooking,
+  undoDepositReceived,
 } from "@/lib/studio-api";
 import {
   ADMIN_REQUIRED,
   actionFailure,
+  detailText,
   type StudioFailure,
 } from "@/lib/studio-errors";
 import {
   canManageBookings,
+  DEPOSIT_METHODS,
   isDay,
   isTime,
   isUuid,
+  parseLocalWhen,
   zonedToUtcIso,
 } from "@/lib/studio-view";
 
@@ -89,6 +95,8 @@ async function run(
   done: string,
   call: Call,
   options: {
+    /** Says something else when the result is not the usual one; null keeps `done`. */
+    doneFor?: (detail: BookingStudioDetail) => string | null;
     /** Words the API's refusal; null leaves it to the shared wording. */
     failure?: (error: unknown) => StudioFailure | null;
     warnOnFailedRefund?: boolean;
@@ -142,7 +150,64 @@ async function run(
       message: `${done} The deposit refund failed; refund it by hand.`,
     };
   }
-  return { status: "success", message: done };
+  return { status: "success", message: options.doneFor?.(detail) ?? done };
+}
+
+/**
+ * Accepting a request that is paid afterwards does not confirm it yet: say what
+ * happens next and how to back out.
+ */
+const ACCEPTED_AWAITING_PAYMENT =
+  "Request accepted. The customer was emailed to pay; the booking is confirmed when the payment arrives and released if it does not. To take the acceptance back, use Cancel booking.";
+
+/** Accepted, but no online pay link exists (the provider could not make one). */
+const ACCEPTED_NO_PAY_LINK =
+  "Accepted, but the online payment link could not be created. Tell the customer how to pay.";
+
+/** Accepted and confirmed, but online payment was off by then: nothing was asked. */
+const ACCEPTED_WITHOUT_PAYMENT =
+  "Confirmed. Online payment is not on for this business any more, so the customer was not asked to pay. Agree how the deposit is paid, then use Mark deposit received once it is.";
+
+/** What accepting did, when it did not simply confirm the booking. */
+function acceptedMessage(detail: BookingStudioDetail): string | null {
+  if (detail.accepted_without_payment) {
+    return ACCEPTED_WITHOUT_PAYMENT;
+  }
+  if (detail.status !== "pending_payment") {
+    return null;
+  }
+  return detail.deposit_payment_link
+    ? ACCEPTED_AWAITING_PAYMENT
+    : ACCEPTED_NO_PAY_LINK;
+}
+
+/** The two refusals of an accept that staff can act on, in the API's own words. */
+const ACCEPT_REFUSALS: readonly { nextStep: string; start: string }[] = [
+  {
+    start: "This request is already accepted",
+    nextStep:
+      "The customer has been emailed to pay. To take the acceptance back, use Cancel booking.",
+  },
+  {
+    start: "Too close to the start",
+    nextStep: "Cancel the request, or let the customer book a later time.",
+  },
+  {
+    start: "The payment could not be started",
+    nextStep:
+      "The request is still pending. Press Confirm again; if it keeps failing, cancel the request.",
+  },
+];
+
+function acceptFailure(error: unknown): StudioFailure | null {
+  if (!(ResponseError.is(error) && error.status === 409)) {
+    return null;
+  }
+  const detail = detailText(error.data);
+  const known = ACCEPT_REFUSALS.find((item) => detail.startsWith(item.start));
+  return known
+    ? { kind: "conflict", message: detail, nextStep: known.nextStep }
+    : null;
 }
 
 /** The API records a failed refund as a timeline note on the cancelled booking. */
@@ -153,6 +218,8 @@ function refundFailed(detail: BookingStudioDetail): boolean {
 }
 
 function refresh(orgSlug: string, bookingId: string) {
+  // The shell's "waiting to be confirmed" count lives in the business layout.
+  revalidatePath(`/studio/${orgSlug}`, "layout");
   revalidatePath(`/studio/${orgSlug}/agenda`);
   revalidatePath(`/studio/${orgSlug}/bookings/${bookingId}`);
 }
@@ -161,7 +228,10 @@ export async function confirmBookingAction(
   orgSlug: string,
   bookingId: string
 ): Promise<ActionState> {
-  return await run(orgSlug, bookingId, "Booking confirmed.", confirmBooking);
+  return await run(orgSlug, bookingId, "Booking confirmed.", confirmBooking, {
+    doneFor: acceptedMessage,
+    failure: acceptFailure,
+  });
 }
 
 export async function noShowBookingAction(
@@ -305,14 +375,6 @@ const IDEMPOTENCY_409 = /idempotency|still being processed/iu;
 const IN_PROGRESS_409 = /still being processed/iu;
 const ENTITLEMENT_403 = /entitle/iu;
 
-function detailText(data: unknown): string {
-  try {
-    return typeof data === "string" ? data : (JSON.stringify(data) ?? "");
-  } catch {
-    return "";
-  }
-}
-
 const DEPOSIT_409: { match: RegExp; message: string; nextStep: string }[] = [
   {
     match: /different request/iu,
@@ -344,7 +406,7 @@ const DEPOSIT_409: { match: RegExp; message: string; nextStep: string }[] = [
     match: /paid online|expire or fail/iu,
     message: "The customer's card payment is still open.",
     nextStep:
-      "Wait for it to expire or fail (up to 30 minutes), then record the deposit by hand.",
+      "Wait for it to expire or fail (up to 2 hours), then record the deposit by hand.",
   },
 ];
 
@@ -461,4 +523,116 @@ export async function recordDepositAction(
   }
   refresh(orgSlug, bookingId);
   return { status: "success", message: "Deposit recorded." };
+}
+
+// --- a deposit paid to the business, marked received (#1869) ---------------------
+// No money moves through Barrels: the form says how and when it arrived. The
+// amount is the booking's own and is never read from the browser.
+
+const depositReceivedSchema = z.object({
+  method: z.enum(DEPOSIT_METHODS, {
+    error: "Choose how the deposit was paid.",
+  }),
+  reference: z
+    .string()
+    .trim()
+    .max(100, "Keep the reference to 100 characters or fewer."),
+  // A datetime-local value on the business's clock, or empty for now.
+  receivedAt: z.string(),
+});
+
+const DEPOSIT_RECEIVED_FAILURE: Record<string, StudioFailure> = {
+  NO_BUSINESS_DEPOSIT: {
+    kind: "conflict",
+    message: "This booking has no deposit paid to the business.",
+    nextStep: "Check the booking's price and deposit settings.",
+  },
+  BOOKING_NOT_OPEN: {
+    kind: "conflict",
+    message:
+      "This booking is cancelled, declined or marked no-show, so its deposit cannot be marked received.",
+    nextStep: "The page has refreshed; check the booking's status.",
+  },
+  DEPOSIT_ALREADY_RECEIVED: {
+    kind: "conflict",
+    message: "This deposit is already marked received.",
+    nextStep: "The page has refreshed and shows when it arrived.",
+  },
+  DEPOSIT_NOT_RECEIVED: {
+    kind: "conflict",
+    message:
+      "This deposit is not marked received, so there is nothing to undo.",
+    nextStep: "The page has refreshed and shows the deposit as due.",
+  },
+  DEPOSIT_RECEIVED_IN_FUTURE: {
+    kind: "invalid",
+    message: "The time the deposit arrived cannot be in the future.",
+    nextStep: "Choose an earlier time, or leave it empty to use now.",
+  },
+};
+
+/** The API's stable `code` for a deposit refusal; anything else falls back to the shared wording. */
+function depositReceivedFailure(error: unknown): StudioFailure | null {
+  const code = ResponseError.is(error) ? codeOf(error.data) : undefined;
+  return code ? (DEPOSIT_RECEIVED_FAILURE[code] ?? null) : null;
+}
+
+export async function markDepositReceivedAction(
+  orgSlug: string,
+  bookingId: string,
+  _previous: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const text = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const parsed = depositReceivedSchema.safeParse({
+    method: text("method"),
+    reference: text("reference"),
+    receivedAt: text("receivedAt"),
+  });
+  if (!parsed.success) {
+    return invalid(parsed.error.issues[0]?.message ?? "Check the form.");
+  }
+  const { method, reference, receivedAt } = parsed.data;
+  const when = receivedAt === "" ? null : parseLocalWhen(receivedAt);
+  if (receivedAt !== "" && !when) {
+    return invalid("Choose a valid time, or leave it empty to use now.");
+  }
+  return await run(
+    orgSlug,
+    bookingId,
+    "Deposit received.",
+    async (token, org, id) =>
+      markDepositReceived(token, org, id, {
+        method,
+        ...(reference ? { reference } : {}),
+        // The wall-clock time is read on the business's own clock.
+        ...(when
+          ? {
+              receivedAt: zonedToUtcIso(
+                when.day,
+                when.time,
+                await getBusinessTimezone(token, org)
+              ),
+            }
+          : {}),
+      }),
+    { failure: depositReceivedFailure }
+  );
+}
+
+export async function undoDepositReceivedAction(
+  orgSlug: string,
+  bookingId: string,
+  _previous: ActionState
+): Promise<ActionState> {
+  return await run(
+    orgSlug,
+    bookingId,
+    "Deposit receipt undone. The deposit is due again.",
+    undoDepositReceived,
+    { failure: depositReceivedFailure }
+  );
 }

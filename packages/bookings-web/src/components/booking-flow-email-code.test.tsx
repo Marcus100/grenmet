@@ -13,7 +13,7 @@ import { BookingFlow, type SignedInVisitor } from "./booking-flow";
 
 const DEPOSIT_LASHES = /Deposit lashes/u;
 const HOLD_LINE =
-  /Your time is held until .* It is released if the payment has not arrived by then\./u;
+  /Your time is held until .* while we wait for your deposit\./u;
 
 const loadSlots = vi.fn<BookingFlowActions["loadSlots"]>();
 const submitBooking = vi.fn<BookingFlowActions["submitBooking"]>();
@@ -40,7 +40,10 @@ const NO_CODE = /No email code is needed/u;
 const RESEND_IN = /Resend code in \d+s/u;
 const RESEND_NOW = /^Resend code$/u;
 const NEW_CODE = /We sent you a new code/u;
-const CONFIRM_AGAIN = /confirm your email again/u;
+// Asking for a code is a normal step, so the ask is neutral and sits above
+// the button; nothing red is shown (issue #1951, item 4).
+const CODE_ASK = /One more step: we email a 6-digit code/u;
+const RED_SUMMARY = /We couldn't book that/u;
 const FREE_BROWS = /Free brows/u;
 const NO_CONTACT = {
   phone: null,
@@ -181,6 +184,28 @@ afterEach(() => {
 });
 
 describe("BookingFlow emailed code", () => {
+  it("says a code is coming before the first press, not after a refusal", async () => {
+    // The ask is up front for every booking that needs a code, guests included,
+    // so nobody meets the step for the first time as a failed submit.
+    const user = userEvent.setup();
+    renderFlow();
+    await fill(user);
+
+    expect(await screen.findByText(CODE_ASK)).toBeVisible();
+    expect(screen.queryByText(RED_SUMMARY)).toBeNull();
+    expect(submitBooking).not.toHaveBeenCalled();
+    expect(requestEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for a code when none is needed", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    await fill(user, "Free brows");
+
+    expect(screen.queryByText(CODE_ASK)).toBeNull();
+    expect(screen.getByRole("button", { name: BOOK })).toBeVisible();
+  });
+
   it("asks for a code, not a booking, when a deposit is due", async () => {
     const user = userEvent.setup();
     renderFlow();
@@ -424,6 +449,33 @@ describe("BookingFlow emailed code", () => {
     expect(confirmEmailCode).not.toHaveBeenCalled();
   });
 
+  it("requests the code by itself when a booking is refused for want of a proof", async () => {
+    // #1969: a free booking from an address the business already has is refused
+    // with email_verification_required. The flow asks for the code at once.
+    const user = userEvent.setup();
+    submitBooking.mockResolvedValueOnce({
+      ok: false,
+      code: "email_unverified",
+      message: "We need to confirm your email again.",
+    });
+    renderFlow();
+    await fill(user, "Free brows");
+    await user.click(screen.getByRole("button", { name: BOOK }));
+
+    expect(await screen.findByLabelText("Verification code")).toBeVisible();
+    expect(requestEmailCode).toHaveBeenCalledTimes(1);
+    expect(requestEmailCode).toHaveBeenCalledWith({
+      serviceId: FREE_ID,
+      startsAt: TUE,
+      email: EMAIL,
+      turnstileToken: "",
+    });
+    expect(submitBooking).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SENT_TO)).toHaveTextContent(EMAIL);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(RED_SUMMARY)).toBeNull();
+  });
+
   it("forces the code step when a stale page shows no deposit but the API wants a code", async () => {
     const user = userEvent.setup();
     submitBooking.mockResolvedValueOnce({
@@ -434,12 +486,10 @@ describe("BookingFlow emailed code", () => {
     renderFlow();
     await fill(user, "Free brows");
     await user.click(screen.getByRole("button", { name: BOOK }));
-    expect(await screen.findByText(CONFIRM_AGAIN)).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: SEND }));
+    expect(await screen.findByLabelText("Verification code")).toBeVisible();
     expect(requestEmailCode).toHaveBeenCalledTimes(1);
     expect(submitBooking).toHaveBeenCalledTimes(1);
-    expect(await screen.findByLabelText("Verification code")).toBeVisible();
   });
 
   it("sends the visitor back to the code step when the proof is refused", async () => {
@@ -453,9 +503,8 @@ describe("BookingFlow emailed code", () => {
     await verify(user);
     await user.click(await screen.findByRole("button", { name: BOOK }));
 
-    expect(await screen.findByText(CONFIRM_AGAIN)).toBeVisible();
+    expect(await screen.findByLabelText("Verification code")).toBeVisible();
     expect(screen.queryByText(VERIFIED)).toBeNull();
-    await user.click(screen.getByRole("button", { name: SEND }));
     expect(requestEmailCode).toHaveBeenCalledTimes(2);
   });
 });
@@ -506,6 +555,24 @@ describe("BookingFlow emailed code and Turnstile", () => {
     await user.click(await screen.findByRole("button", { name: BOOK }));
     await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1));
     expect(submitBooking.mock.calls[0]?.[0].turnstileToken).toBe("token-2");
+  });
+
+  it("requests the code after a refusal with a fresh Turnstile token, not the spent one", async () => {
+    const user = clock();
+    submitBooking.mockResolvedValueOnce({
+      ok: false,
+      code: "email_unverified",
+      message: "We need to confirm your email again.",
+    });
+    renderFlow("site-key");
+    await waitFor(() => expect(widget.callback).not.toBeNull());
+    await fill(user, "Free brows");
+    await user.click(screen.getByRole("button", { name: BOOK }));
+
+    await screen.findByLabelText("Verification code");
+    expect(submitBooking.mock.calls[0]?.[0].turnstileToken).toBe("token-0");
+    expect(requestEmailCode).toHaveBeenCalledTimes(1);
+    expect(requestEmailCode.mock.calls[0]?.[0].turnstileToken).toBe("token-1");
   });
 
   it("waits for the widget instead of sending an empty token", async () => {
@@ -602,8 +669,28 @@ describe("BookingFlow signed-in visitor on a deposit service", () => {
     renderSignedInFlow(SIGNED_IN_ADA);
     await chooseDepositTime(user);
     await user.click(screen.getByRole("button", { name: BOOK }));
-    expect(await screen.findByText(CONFIRM_AGAIN)).toBeVisible();
-    expect(await screen.findByRole("button", { name: SEND })).toBeVisible();
+    expect(await screen.findByLabelText("Verification code")).toBeVisible();
+    expect(requestEmailCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves to the code step in neutral wording, never as a booking failure", async () => {
+    // Issue #1951, item 4: a signed-in person whose address still needs
+    // confirming was told "We couldn't book that" in red. Confirming an address
+    // is a normal step, so the ask sits above the button and nothing is red.
+    const user = userEvent.setup();
+    submitBooking.mockResolvedValueOnce({
+      ok: false,
+      code: "email_unverified",
+      message: "We need to confirm your email again.",
+    });
+    renderSignedInFlow(SIGNED_IN_ADA);
+    await chooseDepositTime(user);
+    await user.click(screen.getByRole("button", { name: BOOK }));
+
+    expect(await screen.findByLabelText("Verification code")).toBeVisible();
+    expect(screen.getByText(SENT_TO)).toHaveTextContent(EMAIL);
+    expect(screen.queryByText(RED_SUMMARY)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

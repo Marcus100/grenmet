@@ -4,6 +4,8 @@
  */
 
 import * as z from "zod";
+import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
+import { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
 import { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 import { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
 
@@ -28,6 +30,22 @@ export const bookingProfileUpdateSchema = z
     horizon_days: z.int().min(1).max(365).optional().default(60),
     cancel_cutoff_hours: z.int().min(0).max(720).optional().default(24),
     requires_confirmation: z.boolean().optional().default(false),
+    pending_expiry_hours: z
+      .union([z.int().min(1).max(168), z.null()])
+      .optional()
+      .default(24)
+      .describe(
+        "Hours a booking request waits for the business to confirm it before it expires (the customer is told and the slot is released). Null means it expires only at its start time. A request whose start has passed always expires. Left out, the stored value is kept."
+      ),
+    max_open_per_customer: z
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .default(3)
+      .describe(
+        "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept."
+      ),
     notify_email: z.union([z.email(), z.null()]).optional(),
     manage_url_template: z
       .union([
@@ -60,6 +78,13 @@ export const bookingProfileUpdateSchema = z
       .union([z.email().max(254), z.null()])
       .optional()
       .describe("Email address customers can write to; blank clears it."),
+    add_ons_enabled: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "Offer add-on services (for example a brow wax with a lash set) on the booking page. Off by default; while off, add-ons are neither shown nor accepted. Left out, the stored value is kept."
+      ),
     payment_at_booking: bookingPaymentModeSchema
       .optional()
       .default("deposit")
@@ -80,6 +105,61 @@ export const bookingProfileUpdateSchema = z
       .union([z.int().min(1).max(100000000), z.null()])
       .optional()
       .describe("The amount in minor units for `deposit_mode` `fixed`."),
+    deposit_min_price_minor: z
+      .union([z.int().min(1).max(100000000), z.null()])
+      .optional()
+      .describe(
+        "The lowest service price (minor units) that takes the business-wide deposit rule. Cheaper services take no deposit from it. Null means no minimum. A service's own deposit is never affected. Left out, the stored value is kept."
+      ),
+    deposit_non_refundable: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "When true, a paid deposit is kept when the booking is cancelled, by the customer or by the business without a refund choice. A move keeps it with the booking. Declines still refund. Left out, the stored value is kept."
+      ),
+    booking_policy: z
+      .union([z.string().max(1000), z.null()])
+      .optional()
+      .describe(
+        "Plain-text booking policy, such as a late fee, up to 1000 characters. Shown on the booking page before the customer confirms and in the confirmation. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
+      ),
+    about: z
+      .union([z.string().max(1000), z.null()])
+      .optional()
+      .describe(
+        "What the business says about itself, up to 1000 characters of plain text. Shown above the services on its public booking page. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
+      ),
+    deposit_collection: bookingDepositCollectionSchema
+      .optional()
+      .default("online")
+      .describe(
+        "Who collects the deposit. `online` (the default): Barrels, through payments, as before. `business`: the customer pays the business by hand (PayPal, bank transfer, cash), outside Barrels. Booking then shows the amount and `deposit_instructions`, takes no online payment and needs no payments entitlement. The amount follows the usual deposit rules. Left out, the stored value is kept."
+      ),
+    deposit_hold_minutes: z
+      .union([z.int().min(1).max(10080), z.null()])
+      .optional()
+      .describe(
+        "How long an unpaid deposit holds the slot, in minutes (1 to 10080, seven days), for payment-link and manual deposits such as a bank transfer. An online card checkout is held at most 120 minutes whatever is set. Null means 30 minutes. Business-collected deposits are never held, so it has no effect there. Left out, the stored value is kept."
+      ),
+    deposit_instructions: z
+      .union([z.string().max(500), z.null()])
+      .optional()
+      .describe(
+        "Plain text, up to 500 characters: how the customer pays the deposit to the business (a payment link, bank details, cash). Shown on the booking page, the confirmation and the request and confirmation emails when a deposit is due to the business. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
+      ),
+    late_fee_minor: z
+      .union([z.int().min(1).max(100000000), z.null()])
+      .optional()
+      .describe(
+        "The fee in minor units for arriving late, paid at the appointment. Null means no late fee. Left out, the stored value is kept."
+      ),
+    late_grace_min: z
+      .union([z.int().min(0).max(240), z.null()])
+      .optional()
+      .describe(
+        "Minutes of lateness allowed before `late_fee_minor` applies (0 to 240). Null counts as 0. Left out, the stored value is kept."
+      ),
     brand_color: z
       .union([z.string().max(7), z.null()])
       .optional()
@@ -90,7 +170,19 @@ export const bookingProfileUpdateSchema = z
       .union([z.uuid(), z.null()])
       .optional()
       .describe(
-        "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it. Left out, the stored logo is kept."
+        "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored logo is kept."
+      ),
+    cover_file_id: z
+      .union([z.uuid(), z.null()])
+      .optional()
+      .describe(
+        "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored photo is kept."
+      ),
+    business_type: z
+      .union([bookingBusinessTypeSchema, z.null()])
+      .optional()
+      .describe(
+        "The business's type for the home page filter: one of a fixed list (beauty, hair, health, fitness, auto, home_services, lessons, professional, tours, events, other). Null clears it. Left out, the stored value is kept."
       ),
     listed: z
       .boolean()

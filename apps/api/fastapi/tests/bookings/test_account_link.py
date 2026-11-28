@@ -30,6 +30,7 @@ from src.rewards.schemas import ProgramCreate
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 from tests.bookings.booking_day import MONDAY, utc_at
+from tests.bookings.email_code_helpers import book_known
 from tests.bookings.test_public_bookings import API, Studio, _body, _slots, _studio
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -903,10 +904,14 @@ async def test_a_guest_booking_keeps_the_stored_name(
     )
     await db_async.commit()
     slots = await _slots(async_client, studio)
-    resp = await async_client.post(
-        f"{API}/public/{studio.slug}/bookings",
-        headers={"Idempotency-Key": uuid.uuid4().hex},
-        json=_body(studio, slots[0], customer_email=email, customer_name="Typed Name"),
+    # The address is already a contact, so the booking needs its emailed code (#1969).
+    resp = await book_known(
+        db_async,
+        async_client,
+        studio,
+        slots[0],
+        customer_email=email,
+        customer_name="Typed Name",
     )
     assert resp.status_code == 201, resp.text
     contact = await _contact_for(db_async, studio.org_id, email)
@@ -975,8 +980,8 @@ async def test_my_bookings_row_manage_url_opens_the_booking(
 def test_hold_ends_at_is_the_sweeper_clock_for_unpaid_holds() -> None:
     created = datetime(2026, 11, 22, 12, 0, 0)
     held = Booking(status=BookingStatus.PENDING_PAYMENT.value, created_at=created)
-    assert public.hold_ends_at(held) == created + timedelta(
-        minutes=bookings_settings.DEPOSIT_HOLD_MINUTES
-    )
+    assert public.hold_ends_at(
+        held, bookings_settings.DEPOSIT_HOLD_MINUTES
+    ) == created + timedelta(minutes=bookings_settings.DEPOSIT_HOLD_MINUTES)
     paid = Booking(status=BookingStatus.CONFIRMED.value, created_at=created)
-    assert public.hold_ends_at(paid) is None
+    assert public.hold_ends_at(paid, 30) is None

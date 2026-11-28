@@ -183,6 +183,18 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "cases",
+        "description": "Case engine (safety management first): cases, the ICAO Doc 9859 risk grid, risk assessments and corrective actions for an organisation, one programme per path and product (ADR-0069).",
+    },
+    {
+        "name": "incidents",
+        "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys).",
+    },
+    {
+        "name": "opslog",
+        "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
+    },
+    {
         "name": "printix-me",
         "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session).",
     },
@@ -630,12 +642,15 @@ if settings.ENVIRONMENT == "local":
         pass
 
 
-@app.get("/scalar", include_in_schema=False)
-def get_scalar_docs() -> Any:
-    return get_scalar_api_reference(
-        openapi_url=openapi_url,
-        title=settings.PROJECT_NAME,
-    )
+if settings.ENVIRONMENT in SHOW_DOCS_ENVIRONMENTS:
+    # Scalar renders the OpenAPI schema, which is only served in these
+    # environments; registering it elsewhere serves a page that cannot load.
+    @app.get("/scalar", include_in_schema=False)
+    def get_scalar_docs() -> Any:
+        return get_scalar_api_reference(
+            openapi_url=openapi_url,
+            title=settings.PROJECT_NAME,
+        )
 
 
 def _lift_inline_enums(schema: dict[str, Any]) -> None:

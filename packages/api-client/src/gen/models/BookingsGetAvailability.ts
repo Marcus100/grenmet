@@ -31,6 +31,7 @@ export type BookingsGetAvailabilityQuery = {
    */
   last_day: string;
   provider_id?: string | null;
+  add_on_ids?: string[] | null;
 };
 
 export type BookingsGetAvailabilityStatus200 = BookingAvailability;
@@ -46,6 +47,12 @@ export type BookingsGetAvailabilityStatus400 = ApiError;
  * @type object
  */
 export type BookingsGetAvailabilityStatus404 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type BookingsGetAvailabilityStatus409 = ApiError;
 
 /**
  * @description Validation error envelope returned for malformed requests.
@@ -64,6 +71,7 @@ export type BookingsGetAvailabilityResponses = {
   "200": BookingsGetAvailabilityStatus200;
   "400": BookingsGetAvailabilityStatus400;
   "404": BookingsGetAvailabilityStatus404;
+  "409": BookingsGetAvailabilityStatus409;
   "422": BookingsGetAvailabilityStatus422;
 };
 

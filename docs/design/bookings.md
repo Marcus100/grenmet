@@ -101,25 +101,283 @@ checks each value against the shared globals.
   4.16, below AA for small text). `positive` and `negative` only with a word
   next to them ("Confirmed", "Cancelled"), never colour alone.
 - **Phone first on public pages.** 375 px is the reference width. Targets are
-  44 px or more. `/studio` is desktop-first with a usable phone layout for the
-  day's agenda.
+  44 px or more. `/studio` is built for the phone first (a salon owner runs her
+  day from it) with a persistent navigation on laptops.
 
 ## Layout
 
 - Public pages: one column up to `max-w-2xl`, the business header on top, the
   step content, then the footer with the credit and a link to the business's
   own contact details.
-- Studio: a left navigation (Agenda, New booking, Settings) on desktop; a top
-  tab row on phones. Services and weekly hours live inside Settings, not in
-  the navigation. The signed-in name sits in the header with Sign out.
+- Studio: laid out like the staff portal (`apps/web/gaa-admin`) but in the
+  Bookings lane colours (navy primary, white cards, the grey `bg-ground`).
+  See "Studio" below.
 - Spacing follows the shared scale (`spacing.unit` 4 px). Section gaps are
   `section-y` (40 px) on public pages.
+- Business page, above the services: "About <name>" (h2, the business's own
+  plain text with its line breaks kept, rendered through the package's
+  `PlainText`) then "Our work", a strip of its photographs that scrolls inside
+  itself (`aspect-[4/5]` frames, 160 px wide on phones and 192 px from `sm` up,
+  corners `rounded.lg` 12 px, 16 px gutter, scroll snap, each photograph lazy
+  and decorative). Neither section renders when the business has nothing there,
+  and neither shows while it is paused.
+
+## Booking page on phones (below `md`, 768 px)
+
+The booking form is one page from `md` up and exactly as before. Below `md`
+it shows one step at a time, because a business with many services made the
+service list three screens long.
+
+- **Steps:** 1 Service (and add-ons, when the chosen service has them), 2 Time
+  (the day and time picker), 3 Details (the form, emailed-code step, rules and
+  the Book button). Choosing a service, a day or a time never moves the step:
+  only Continue and Back do. Continue is `aria-disabled` with the reason until
+  the step's choice is made.
+- **Service details:** the chosen service's row expands in place (one at a
+  time) with its description (three lines, then a "Read more" button that says
+  `aria-expanded`), duration, price, the payment line (`bookingRulesLine`), the
+  new-clients note, its add-ons (names and prices, read only) and a "Full
+  policy" disclosure when the business wrote one. The radio is described by the
+  panel (`aria-describedby`). The panel sits beside the radio's label, never in
+  it.
+- **Remembered choices:** the service, day and time live in the page's own link
+  (`?service=`, `?day=`, `?time=`, written with `replaceState`, so a reload or a
+  shared link keeps them). Typed details (name, email, phone, notes, marketing)
+  live in sessionStorage per business, for this tab only; the emailed code never
+  does. A remembered time the business no longer offers is cleared and the
+  step says so.
+- **Header:** "Step 2 of 3: Time" as a heading (focus moves to it on each step
+  change, and the page scrolls to it), three bars below it with
+  `aria-current="step"` on the current one (the finished ones and the current
+  one use the business accent), and a Back button of 44 px on steps 2 and 3.
+  Back keeps every choice and everything typed.
+- **Foot bar (steps 1 and 2):** sticks to the bottom of the screen with the
+  chosen service on two lines (its name, truncated; then "45 min · EC$100",
+  plus "due now" when known) and Continue beside them. Continue stays
+  `aria-disabled` with a line saying what to choose first. Step 3 has no bar
+  (the keyboard would cover a field): the form's own Book button is the only
+  Book button.
+- **Chosen-so-far line (steps 2 and 3):** one line above the step's content,
+  "service · day and time", with an "Edit" link. On step 2 it goes back to
+  step 1; on step 3 it goes back to step 2. On a phone the link walks the
+  history this flow pushed, so the phone's Back stays in step.
+- **Errors:** a taken time or removed add-ons return the person to step 2 with
+  the message shown at the top as before.
+- **No script:** before JavaScript runs, every section shows (the steps apply
+  only once the script has run). Hidden steps are `display: none`.
+- **Deep link:** `/{business}?service=<service id>` preselects that service,
+  expands its details and starts on step 1 (nothing moves on by itself). A
+  `day` and `time` in the link are restored with it. An id that is malformed, or
+  that the business does not offer, is ignored.
+- **Motion** (CSS only; transform and opacity; curves `--ease-out` and
+  `--ease-in-out` in `booking.css`): the new step fades in and slides 24 px over
+  220 ms from the right going forward and from the left going Back (also after an
+  error return); the old step is simply removed. The bars fill with `scaleX`
+  over 250 ms. The foot bar's summary line cross-fades 150 ms. Presses scale to
+  0.97 over 140 ms (all widths). The confirmation draws a tick (400 ms) and the
+  heading rises in at 300 ms. Reduced motion: 150 ms fades only, no slide, bars
+  instant, no press scale.
+- Styles live in `apps/web/bookings/src/app/booking.css` (`.book-pane`,
+  `.book-bar`, `.book-dots`). No new colour token: the bars and button use the
+  business accent and the shared `--border` and `--background`.
+
+## Home page (`/`), version 2 (shop.app feel)
+
+Calm, large and rounded, in the manner of shop.app (structure and feel only,
+never its name, marks, purple or images). The page sits on a near-white ground
+(token `--color-ground`, `#fbfbfc`, class `bg-ground`, declared in the app's
+`globals.css`). Content is big rounded cards: radius 36 px on phones and 44 px
+(hero) or 40 px (rail cards) from md up; 26 to 28 px for tiles and inner
+panels; pills for search, buttons and navigation. Ink is `foreground`
+(`#111827`). Only new token: `--color-ground`; the per-type fills are a
+documented map (below).
+
+- Search: one floating pill (60 px phones, 64 px md up, `shadow-lg`), sticky at
+  the top (`top-4`; `scroll-padding-top` keeps focused content clear), full
+  width on phones, about 512 px centred from md up. A plain GET form (`q`,
+  hidden `category` and `type`) with a real submit button (arrow, named
+  "Search"). Placeholder "What do you want to book today?".
+- Compact type row (md up only, nav "Business types"): a 30 px colour dot and a
+  word per type, "All" first; the chosen one is bold and underlined.
+- Hero: one navy (`bg-primary`) card, content bottom-left: h1 "Book any
+  appointment in Grenada" (38 px phones, 64 px md up, weight 800), a line, and
+  a white "Find a business" pill to `#businesses`. Two soft blurred shapes drift
+  inside it (aria-hidden). The sentence "Pick a business below, or open the
+  booking page the business sent you." sits under the card. Exactly one h1,
+  first.
+- "Businesses to book" (h2): a horizontal scroll-snap rail of tall cards
+  (316 x 470 px phones, 330 x 500 md up), one link each. The fill is the
+  business's brand colour when `pageAccent` accepts it (4.5:1 against white, so
+  white text is safe), else neutral ink. Inside: logo in a small white circle
+  if there is one, the name (30 to 32 px, 800, white), "category or type, city"
+  in plain white. When `cover_url` is a safe https address (no username or
+  password) the photo fills the top area behind the logo, name and line, under a
+  `foreground` scrim at 70% (white text clears 4.5:1 on any photo; the photo is
+  decorative, 26 px corners, 12 px above the bottom area, and a failed load falls
+  back to the brand fill). The bottom area is the business's featured services
+  (`featured_services`; the first two show as white 26 px tiles with a dark price
+  pill, the name in two lines at most, and "N min"; one service fills the width)
+  or, with none, a white panel with the short description and a "Book" pill
+  (decoration). Tiles and panel are plain text inside the card's one link.
+  Pagination links sit under the rail. The storefront page shows the same cover
+  as a banner above the name: `aspect-[2/1]`, max 220 px phones and 280 px md up,
+  rounded 16 px, no banner without a safe cover.
+- "Types of business" (h2, nav "Browse by type"): solid tiles, a white label
+  top-left (19 px bold) and the type's white stroke icon bottom-right, 2 columns
+  phones (118 px, radius 26) and 6 columns md up (140 px, radius 28). Only
+  types from the API's `types_available`, "All" first (ink). The chosen tile has
+  a white inner ring and `aria-current="page"`. A tile keeps `q` and clears
+  category and page. With no types the whole block (heading included) and the nav link to it are left out. The free-text
+  category chips are gone from the page; `category` still works in the address,
+  the search form and the page links.
+- Type fills (white text; contrast against white): beauty `#c2185b` 5.87, hair
+  `#5e35b1` 8.02, health `#0d4a8f` 8.77, fitness `#b23c00` 5.93, auto `#37474f`
+  9.65, home services `#00695c` 6.61, lessons `#1b5e20` 7.87, professional
+  `#283593` 10.39, tours `#006064` 7.35, events `#8d6e00` 4.81, other `#4e342e`
+  11.32, All / ink `#111827` 17.74. One source: `lib/business-type-colours.ts`,
+  checked by its test.
+- "Run a business?": ink card, radius 36, white "Open the studio" pill.
+- Navigation: phones get a floating bottom pill with icons only (Home, Types of
+  business, For businesses; 48 px targets, the current one on a grey pill, each
+  with an `aria-label`) and a text "Sign in" at its end. From md up a fixed
+  left rail (vertically centred pill of the same icons) with a navy "B" home
+  mark above and a small "Sign in" pill below; the page keeps left padding for
+  it. "Sign in" links to `/signin?returnTo=/` (the page does not read the
+  session, so it always shows Sign in). "My bookings" and "Account" are added
+  once the account app's address is a typed setting here.
+- Motion (CSS only, transform and opacity only, all inside
+  `prefers-reduced-motion: no-preference`): the hero fades and rises 12 px over
+  400 ms, then rail cards and type tiles follow 50 ms apart (first six); two
+  blurred shapes drift 26 to 30 s inside the hero; the rail scrolls smooth;
+  press feedback scales to 0.97 over 120 ms on cards, tiles and pills; a 2 px
+  hover lift only under `(hover: hover)`; pages cross-fade with
+  `@view-transition { navigation: auto }` (no named elements). Focus rings use a
+  2 px offset so they show on white and on saturated fills.
+- Studio, Settings > Profile > Home page: "Type of business" (a select with
+  Not set) and "Cover photo" (upload, preview, remove; JPEG, PNG or WebP, up
+  to 5 MB), saved with the profile.
+
+## Studio (`/studio`)
+
+The business side, run from a phone as much as a laptop. The layout pattern
+follows the Met Service admin portal: persistent navigation, a page header
+with the title and the page's actions, content in cards. The colours do
+not: the Studio uses the Bookings tokens only, never `--gm-*`.
+
+- **Shell** (`components/studio/studio-shell.tsx`, drawn by
+  `studio/[orgSlug]/layout.tsx`). The studio is on the shared admin kit
+  (`@barrelsgd/admin-kit`, ADR-0068, `docs/web/admin-kit.md`): the Met Service
+  portal layout in the Bookings colours. Laptops: an inset collapsible sidebar
+  with the business name and a navy "B" mark on top, grouped navigation
+  (Bookings: Agenda, New booking; Business: Services, People, Customers, Settings, Plan &
+  billing; Your page: View my page, which opens in a new tab), and the signed-in person with Sign out at
+  the bottom; a slim top bar with the sidebar toggle, search (command palette
+  fed by the same navigation) and, for owners and admins, New booking. Phones:
+  the same top bar (sticky, with the business name, which links to the agenda) and a bottom tab bar of Agenda, Services, People
+  and More, which opens the sidebar as a sheet. The waiting count is Agenda's
+  badge. Targets are 44 px or more, the current item carries
+  `aria-current="page"`, and the page keeps bottom padding so the bar covers
+  nothing. New booking and Plan & billing are for owners and admins only.
+  Light only: there is no theme switcher and no layout controls, because the
+  studio's surfaces have no dark values. The organisation picker (`/studio`)
+  uses a plain frame (name, Sign out).
+- **Page pattern** (the kit's `PageHeader`, `studio-ui.tsx`). Each page: one
+  h1, a one-line description where there is one, and the page's actions on
+  the right (they wrap under the title on phones), then cards (radius 12 px,
+  ringed with a hairline) on the white content surface. New booking is not a
+  page action: it lives in the shell's top bar. Lists are rows with a 56 px tap area
+  inside a card. Press feedback is a 120 ms colour change
+  and nothing else; no animation.
+- **Booking requests** (Settings > Profile area, its own Save): "Unconfirmed
+  requests expire after" (1 to 168 hours, or "Only at the start time", saved as
+  null; default 24) and "Most upcoming bookings one customer can hold online"
+  (1 to 20; default 3), with two plain help lines (the request cancels itself
+  and the customer is emailed; customers at the limit are asked to contact the
+  business). Needs confirming adds one plain line under its heading when the
+  list has rows, and each row shows "Expires in N h" or "Expires in N min"
+  ("Expiring now" once past) only when it is certain: agenda items carry no
+  request time, so a set window shows nothing and only "Only at the start
+  time" counts down to the start.
+- **Agenda** opens with "Needs confirming (n)": bookings with status `pending`
+  (the business has to answer) from two weeks back to 47 days ahead, each row
+  customer, service, day and time, linking to the booking where Confirm,
+  Change time and Decline are. With none it reads "Nothing waiting." The block
+  says what it covers ("Covers the last 11 weeks and the next 6 weeks"): two
+  agenda reads of 62 days each (the API's limit), so a request older than 11
+  weeks, or later than 6 weeks ahead, is not listed or counted. When more than
+  100 per window exist it says "Showing n of m". The same
+  count sits on the Agenda navigation item. The count is read on a full page
+  load and again after Confirm, Decline or Change time; it does not update
+  while browsing between pages, and there is no polling for now. "Awaiting deposit" is not listed:
+  that waits for the customer.
+- **Requests paid after acceptance** (a business that confirms by hand, or a
+  new-clients-only service). The customer pays only once the business accepts.
+  - Studio, request waiting: neutral chip "Deposit EC$50 after you accept" (card)
+    or "Deposit EC$50 to you after you accept" (paid to the business), and on the
+    booking a plain line "Nothing has been paid yet. When you confirm this
+    request, the customer is emailed to pay ...".
+  - Studio, after Confirm with a card payment due: warning badge and chip
+    "Accepted, awaiting payment" (the status badge stays "Awaiting deposit"),
+    with "Expires soon" first when the payment window is closing. The result
+    line reads "Request accepted. The customer was emailed to pay; the booking
+    is confirmed when the payment arrives and released if it does not. To take
+    the acceptance back, use Cancel booking." With no online pay link it reads
+    "Accepted, but the online payment link could not be created. Tell the
+    customer how to pay." A second Confirm, or one inside 30 minutes of the
+    start, shows the API's own sentence, never the generic conflict text.
+    If online payment went off after the request was made (the payments
+    entitlement or the collection changed), Confirm turns the deposit into one paid
+    directly to the business, so the booking follows the direct-payment path: no
+    card payment, nothing shown as paid. The studio says: "Confirmed. Online payment
+    is not on for this business any more, so the customer was not asked to pay by
+    card. Agree how the deposit is paid, then use Mark deposit received once it is."
+    The confirmation shows "Deposit to pay" with the business's instructions, or
+    "will tell you how to pay this deposit directly" when there are none; the manage
+    page shows the amount to pay the business and no payment summary. If the payment cannot start, the request
+    stays pending: "The payment could not be started ... Press Confirm again; if it
+    keeps failing, cancel the request." 
+  - Customer, before acceptance: service row "Deposit EC$50, paid after your
+    request is accepted"; form "Nothing to pay now. This is a request: if
+    <business> accepts it, we will email you to pay a deposit of EC$50 (the rest
+    is paid at the business)."; confirmation and manage page "Nothing to pay
+    yet. We will email you when <business> accepts. You pay then (EC$50)." No
+    Pay now button and no hold line. A deposit paid to the business reads the
+    same way and shows no payment instructions yet.
+  - Customer, after acceptance: status "Accepted, waiting for your payment",
+    "<business> accepted your request. Pay EC$50 to confirm your booking.", the
+    Pay now button and "Pay by <day, time>. Your time is held until then; after
+    that it is released and the booking is cancelled." Change time is replaced
+    by "Pay first, then you can change the time."; Cancel booking stays.
+  - "The business confirms this booking, so it stays a request until they do"
+    shows only while the booking is still a request.
+- **Customers** is a search box (name, email or phone; a GET form, so it works
+  without scripts) above one card of rows. Each row: the name, the phone as a
+  `tel:` link (44 px), the email, then Bookings, Last visit and Next booking
+  with their labels. Rows stack on a phone and sit in three columns from `md`.
+  Empty: "No customers yet. They appear here after their first booking."
+  Fifty a page, with "Previous customers" and "More customers".
+  Every member sees it. The search is personal data: it is never part of a
+  sign-in return address, and a failed read is reported without its query
+  string. The API allows 30 reads a minute per person (the page forwards the
+  visitor headers), and an `offset` outside 0 to 100000 starts from the first
+  page. No detail page, export or editing yet.
+- **Booking detail** has Call (`tel:`) and WhatsApp (`https://wa.me/<digits>`,
+  new tab). WhatsApp appears only when the number normalises
+  (`lib/phone.ts`): a leading `+` is kept, a 7-digit number is taken as Grenada
+  (`1473`), a 10-digit number starting 473 gets `1`; anything else gets no
+  WhatsApp button.
+- **Install.** A web app manifest (`/studio-manifest.webmanifest`, linked from
+  the studio layout) names the app "Barrels Bookings Studio" ("Studio"), opens
+  `/studio` standalone, theme `#15006b`, background `#f4f5f8`, with navy
+  rounded-square "B" icons in `public/studio-icons/`. No service worker.
 
 ## Contrast (WCAG 2.1)
 
 ink/paper 17.74, secondary/paper 7.56, muted/paper 4.83, muted/surface 4.52,
 primary/paper 16.88, paper/primary 16.88, negative/paper 5.81, positive/paper
-4.81. Small text uses ink, secondary or muted only. `focus` (4.16 on paper) is
+4.81. On the home page ground (`#fbfbfc`): ink 17.2, primary 17.9; muted
+is 4.7 there, so muted text never sits directly on the ground (use ink, or a
+white card). Small text uses ink, secondary or muted only. `focus` (4.16 on paper) is
 for rings and text of 18 px or more. `sky` is decorative and never carries
 text on paper.
 

@@ -79,6 +79,17 @@ export function formatDateTime(
 }
 
 /**
+ * The same moment with a short date ("Thu 26 Nov, 2:00 pm"): for a line that
+ * must keep the time on a phone, where the long date would push it out.
+ */
+export function formatDateTimeShort(
+  instant: Date | string,
+  timeZone: string
+): string {
+  return `${formatDay(localDay(instant, timeZone))}, ${formatTime(instant, timeZone)}`;
+}
+
+/**
  * Short prefixes for the currencies these bookings use, so a bare "$" never
  * reads as the wrong dollar. Other codes print as the code.
  */
@@ -106,6 +117,16 @@ const CENTS_AMOUNT = new Intl.NumberFormat("en-US", {
  * separators ("EC$1,250"); a negative amount reads "-EC$210". The currency is required so no caller can fall
  * back to a hidden default.
  */
+/**
+ * The short prefix a money figure starts with, for a label or sentence:
+ * "EC$" for XCD, otherwise the code itself ("GBP"). Use it where an amount is
+ * named without a figure, so the studio says EC$ everywhere a symbol is meant.
+ */
+export function currencyPrefix(currency: string): string {
+  const code = currency.trim().toUpperCase();
+  return CURRENCY_PREFIX[code] ?? code;
+}
+
 export function formatMoney(minor: number, currency: string): string {
   const code = currency.trim().toUpperCase();
   // The sign goes before the currency: "-EC$210", never "EC$-210".

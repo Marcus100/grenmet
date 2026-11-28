@@ -132,6 +132,10 @@ INVENTORY: dict[str, Decision] = {
     "src/events/models.py:Ticket.status": _EVENTS,
     "src/printix/models.py:PrintixEvent.status": _table("src/printix/transitions.py"),
     "src/printix/models.py:PrintixTicket.status": _table("src/printix/transitions.py"),
+    "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
+    "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
+    "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
+    "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),
     "src/hr/absentee/models.py:AbsenteeReport.status": _HR_REQUEST,
     "src/hr/attendance/models.py:ClockPunch.status": _table(
         "src/hr/attendance/transitions.py"
@@ -246,7 +250,6 @@ STATUS_WRITERS: dict[str, str] = {
     "src/eregister/daily_import.py": "an import report object, not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
-    "src/events/order_refunds.py": "requeues an outbox row it owns",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
     "src/hr/employment_status.py": "changes employment status and ends roles (SWITCH)",
     "src/hr/leave/service.py": (

@@ -20,11 +20,14 @@ from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
 from typing import Any
 
+from src.cases.register import DOMAIN as CASES
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contacts.register import DOMAIN as CONTACTS
 from src.domain_manifest import Domain, Mount, WorkerJob, resolve_function
 from src.flights.register import DOMAIN as FLIGHTS
+from src.incidents.register import DOMAIN as INCIDENTS
 from src.monitoring.register import DOMAIN as MONITORING
+from src.opslog.register import DOMAIN as OPSLOG
 from src.printix.register import DOMAIN as PRINTIX
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
@@ -37,6 +40,9 @@ DOMAINS: tuple[Domain, ...] = (
     PROFILE_IMAGES,
     PRINTIX,
     MONITORING,
+    OPSLOG,
+    INCIDENTS,
+    CASES,
     COMMERCE,
 )
 
@@ -119,6 +125,9 @@ MOUNT_ORDER: tuple[str, ...] = (
     "printix.org",
     "printix.me",
     "monitoring.admin",
+    "opslog.org",
+    "incidents.org",
+    "cases.org",
     "commerce.org",
 )
 

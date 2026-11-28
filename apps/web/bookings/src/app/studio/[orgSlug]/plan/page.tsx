@@ -1,3 +1,5 @@
+import { EmptyState } from "@barrelsgd/admin-kit/components/empty-state";
+import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { AppSubscriptionPublic } from "@barrelsgd/api-client";
 import {
   BARRELS_SUPPORT_EMAIL,
@@ -6,16 +8,19 @@ import {
 import type { Metadata } from "next";
 import { StartSubscriptionButton } from "@/components/studio/plan/start-subscription-button";
 import { StudioAlert } from "@/components/studio/studio-alert";
+import { CARD } from "@/components/studio/studio-ui";
 import {
   billingFailure,
   billingFailureNeedsReport,
   PLAN_ADMIN_REQUIRED,
 } from "@/lib/billing-errors";
 import {
+  BOOKINGS_PLAN_KEY,
   bookingsSubscription,
   checkoutAction,
   checkoutReturn,
   checkoutReturnCopy,
+  PLAN_CURRENCY,
   planCopy,
   planPriceLabel,
   planState,
@@ -27,13 +32,18 @@ import { listAppSubscriptions } from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { loadOrganisation } from "@/lib/studio-page";
 import { canManageBookings } from "@/lib/studio-view";
+import { isPurchasable } from "./purchasable";
 
 export const metadata: Metadata = {
   title: "Plan & billing",
 };
 
 type SubscriptionRead =
-  | { ok: true; subscriptions: AppSubscriptionPublic[] }
+  | {
+      ok: true;
+      subscriptions: AppSubscriptionPublic[];
+      purchasable: string[] | undefined;
+    }
   | { ok: false; failure: StudioFailure };
 
 /** The person's subscription rows. A failed read is shown as a failure, never as "none". */
@@ -42,11 +52,15 @@ async function readSubscriptions(
   organisationId: string
 ): Promise<SubscriptionRead> {
   try {
-    const subscriptions = await listAppSubscriptions(
+    const list = await listAppSubscriptions(
       session.accessToken,
       organisationId
     );
-    return { ok: true, subscriptions };
+    return {
+      ok: true,
+      subscriptions: list.data,
+      purchasable: list.purchasable,
+    };
   } catch (error) {
     const failure = billingFailure(error);
     if (billingFailureNeedsReport(error)) {
@@ -93,44 +107,52 @@ export default async function PlanPage({
     ? bookingsSubscription(read.subscriptions)
     : undefined;
   const state = planState(subscription);
-  const action = read.ok ? checkoutAction(state) : null;
+  // Subscribe is offered only when the API says this plan can be bought now. The
+  // checkout answers 503 until Stripe is configured, so a plan that is not listed
+  // as purchasable shows the "open soon" note instead of any checkout button.
+  const wanted = read.ok ? checkoutAction(state) : null;
+  const purchasable =
+    read.ok &&
+    isPurchasable(read.purchasable, BOOKINGS_PLAN_KEY, PLAN_CURRENCY);
+  const action = purchasable ? wanted : null;
+  const comingSoon = wanted !== null && !purchasable;
   const copy = planCopy(state);
+  // An open checkout cannot be continued while paid plans are closed, so its
+  // heading must not ask for an action.
+  const heading =
+    comingSoon && state.kind === "pending" ? "Checkout on hold" : copy.heading;
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <p className="text-muted-foreground text-sm">{org.value.name}</p>
-        <h1 className="text-2xl font-semibold">Plan & billing</h1>
-      </header>
+      <PageHeader title="Plan & billing" />
 
       {returned ? (
-        <p
-          className="border-border bg-muted rounded-lg border p-4"
-          role="status"
-        >
+        <p className={`${CARD} text-foreground`} role="status">
           {checkoutReturnCopy(returned)}
         </p>
       ) : null}
 
-      <section aria-labelledby="plan-price" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="plan-price">
+      <section aria-labelledby="plan-price" className={`${CARD} space-y-2`}>
+        <h2 className="text-foreground text-lg font-semibold" id="plan-price">
           Bookings plan
         </h2>
         <p className="text-xl font-semibold">{planPriceLabel()}</p>
-        <p className="text-muted-foreground text-sm">{planUsdNote()}</p>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-foreground/80 text-sm">{planUsdNote()}</p>
+        <p className="text-foreground/80 text-sm">
           You pay on a secure Stripe checkout page.
         </p>
       </section>
 
-      <section aria-labelledby="plan-status" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="plan-status">
+      <section aria-labelledby="plan-status" className={`${CARD} space-y-3`}>
+        <h2 className="text-foreground text-lg font-semibold" id="plan-status">
           Status
         </h2>
         {read.ok ? (
           <div className="space-y-1">
-            <p className="font-semibold">{copy.heading}</p>
-            <p className="text-muted-foreground">{copy.detail}</p>
+            <p className="font-semibold">{heading}</p>
+            {comingSoon ? null : (
+              <p className="text-foreground/80">{copy.detail}</p>
+            )}
             {copy.supportLink ? (
               <p>
                 <a
@@ -144,15 +166,21 @@ export default async function PlanPage({
           </div>
         ) : (
           <div
-            className="border-destructive/40 bg-destructive/10 space-y-1 rounded-lg border p-4"
+            className="border-destructive/40 bg-destructive/10 space-y-1 rounded-2xl border p-4"
             role="alert"
           >
             <p className="font-semibold">{read.failure.message}</p>
-            <p className="text-muted-foreground">{read.failure.nextStep}</p>
+            <p className="text-foreground/80">{read.failure.nextStep}</p>
           </div>
         )}
         {action ? (
           <StartSubscriptionButton label={action.label} orgSlug={orgSlug} />
+        ) : null}
+        {comingSoon ? (
+          <EmptyState
+            description="You can start the Bookings plan here once paid plans open. Nothing is charged until then."
+            title="Paid plans open soon"
+          />
         ) : null}
       </section>
     </div>
