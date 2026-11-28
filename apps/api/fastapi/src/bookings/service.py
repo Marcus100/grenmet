@@ -1100,6 +1100,7 @@ async def _featured_services(
                 "id": service.id,
                 "name": service.name,
                 "price_minor": service.price_minor,
+                "price_varies": service.price_varies,
                 "currency": currency[service.organisation_id],
                 "duration_min": service.duration_min,
             }

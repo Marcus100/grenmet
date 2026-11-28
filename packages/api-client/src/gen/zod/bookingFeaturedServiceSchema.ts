@@ -10,6 +10,13 @@ export const bookingFeaturedServiceSchema = z
     id: z.uuid(),
     name: z.string(),
     price_minor: z.int().describe("The service price in minor units."),
+    price_varies: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+      ),
     currency: z.string().describe("The business's currency, such as `XCD`."),
     duration_min: z.int(),
   })

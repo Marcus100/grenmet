@@ -12,6 +12,13 @@ export const bookingPublicServiceSchema = z.object({
   description: z.union([z.string(), z.null()]),
   duration_min: z.int(),
   price_minor: z.int(),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+    ),
   deposit_minor: z.int(),
   deposit_to_business_minor: z
     .int()

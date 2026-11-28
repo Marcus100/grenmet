@@ -11,6 +11,7 @@ export type BookingServiceUpdate = {
   buffer_before_min?: number | null;
   buffer_after_min?: number | null;
   price_minor?: number | null;
+  price_varies?: boolean | null;
   deposit_minor?: number | null;
   active?: boolean | null;
   sort_order?: number | null;

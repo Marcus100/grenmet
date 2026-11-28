@@ -392,6 +392,9 @@ class Service(Base):
     buffer_before_min: Mapped[int] = mapped_column(default=0)
     buffer_after_min: Mapped[int] = mapped_column(default=0)
     price_minor: Mapped[int] = mapped_column(default=0)
+    #: The price is a starting price ("From EC$150"): length, size or style can
+    #: make it higher. Display only; deposits still use ``price_minor``.
+    price_varies: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     deposit_minor: Mapped[int] = mapped_column(default=0)
     active: Mapped[bool] = mapped_column(default=True)
     sort_order: Mapped[int] = mapped_column(default=0)
@@ -665,6 +668,9 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default=BookingStatus.PENDING.value)
     source: Mapped[str] = mapped_column(String(20), default=BookingSource.ONLINE.value)
     price_minor: Mapped[int] = mapped_column(default=0)
+    #: Copied from the service at booking time: the price was a "from" price, so
+    #: the final amount can be higher (agreed at the business, never charged here).
+    price_varies: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     deposit_minor: Mapped[int] = mapped_column(default=0)
     #: Display only: the deposit the customer was told to pay the business by hand
     #: (profile ``deposit_collection`` ``business``). Nothing moves through Barrels.

@@ -30,6 +30,13 @@ export const bookingPublicDetailSchema = z
     timezone: z.string(),
     customer_name: z.string(),
     price_minor: z.int(),
+    price_varies: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+      ),
     deposit_minor: z.int(),
     currency: z.string(),
     cancel_cutoff_hours: z.int(),
