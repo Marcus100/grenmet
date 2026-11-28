@@ -1063,8 +1063,9 @@ async def get_customer_notes(
     description=(
         "Any signed-in member may write them (a stylist records a formula). Plain "
         "text up to 2000 characters; blank clears them. Erasing the contact clears "
-        "them too, and merging two contacts keeps both customers' notes. An API key "
-        "is refused. At most 30 requests a minute."
+        "them too, and merging two contacts keeps both customers' notes. An erased "
+        "customer takes no new notes (409). An API key is refused. At most 30 "
+        "requests a minute."
     ),
     operation_id="bookingsSetCustomerNotes",
     responses={

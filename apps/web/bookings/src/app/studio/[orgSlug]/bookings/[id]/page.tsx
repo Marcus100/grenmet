@@ -1,7 +1,8 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type {
-  BookingCustomerNotes,
-  BookingStudioDetail,
+import {
+  type BookingCustomerNotes,
+  type BookingStudioDetail,
+  ResponseError,
 } from "@barrelsgd/api-client";
 import {
   formatDateTime,
@@ -419,7 +420,10 @@ async function loadCustomerNotes(
   try {
     return await getCustomerNotes(accessToken, organisationId, customerId);
   } catch (error) {
-    reportError(error, "studio-customer-notes");
+    // A 404 or 403 is expected (the customer went, or the role changed).
+    if (!ResponseError.is(error) || error.status >= 500) {
+      reportError(error, "studio-customer-notes");
+    }
     return null;
   }
 }

@@ -97,6 +97,9 @@ describe("CustomerNotes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Notes saved.");
     expect(screen.queryByLabelText("Notes about Ada Lovelace")).toBeNull();
+    // Reopening the editor hides the old notice.
+    fireEvent.click(screen.getByRole("button", { name: "Edit notes" }));
+    expect(screen.queryByRole("status")).toBeNull();
     const sent = vi.mocked(saveCustomerNotesAction).mock.calls[1]?.[4];
     expect(sent?.get("staffNotes")).toBe("Formula 7N");
   });

@@ -1,7 +1,7 @@
 import type { BookingStudioDetail } from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOKING_ID, ORG_ID, session } from "@/test/studio";
+import { apiError, BOOKING_ID, ORG_ID, session } from "@/test/studio";
 
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
@@ -209,6 +209,16 @@ describe("studio booking detail", () => {
       expect.anything(),
       "studio-customer-notes"
     );
+  });
+
+  it("does not report an expected 404 on the notes", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getCustomerNotes).mockRejectedValue(apiError(404));
+    render(await StudioBookingPage(props()));
+    expect(
+      screen.getByText("Client notes card: could not load")
+    ).toBeInTheDocument();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("titles a deposit event by what happened, not as a status change", async () => {

@@ -80,6 +80,26 @@ describe("saveCustomerNotesAction", () => {
     expect(setCustomerNotes).not.toHaveBeenCalled();
   });
 
+  it("counts a line break once, as the API does, not as CRLF", async () => {
+    vi.mocked(setCustomerNotes).mockResolvedValue({} as never);
+    const lines = Array.from({ length: 100 }, () => "x".repeat(19)).join(
+      "\r\n"
+    );
+
+    await expect(save(lines)).resolves.toMatchObject({ status: "success" });
+    expect(vi.mocked(setCustomerNotes).mock.calls[0]?.[3]).not.toContain("\r");
+  });
+
+  it("says an erased customer takes no notes (409)", async () => {
+    vi.mocked(setCustomerNotes).mockRejectedValue(apiError(409));
+
+    await expect(save("Latex")).resolves.toMatchObject({
+      status: "error",
+      message: "This customer's details were erased.",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("refuses an id that is not a customer id", async () => {
     const result = await save("Formula", "../x");
 

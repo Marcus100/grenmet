@@ -54,6 +54,8 @@ export function CustomerNotes({
   const updatedAt = record?.updated_at ?? null;
   const hydrated = useHydrated();
   const [editing, setEditing] = useState(false);
+  // Hidden when the editor reopens, so an old "Notes saved." does not linger.
+  const [showNotice, setShowNotice] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const titleId = useId();
 
@@ -69,6 +71,7 @@ export function CustomerNotes({
       if (result.status === "success") {
         setEditing(false);
       }
+      setShowNotice(true);
       return result;
     },
     [bookingId, customerId, orgSlug]
@@ -98,7 +101,10 @@ export function CustomerNotes({
           <button
             className={SECONDARY_ACTION}
             disabled={!hydrated}
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              setShowNotice(false);
+              setEditing(true);
+            }}
             type="button"
           >
             {notes ? "Edit notes" : "Add notes"}
@@ -124,7 +130,8 @@ export function CustomerNotes({
         />
       )}
 
-      {state.status === "success" || state.status === "error" ? (
+      {showNotice &&
+      (state.status === "success" || state.status === "error") ? (
         <p
           className="text-foreground text-sm"
           ref={noticeRef}

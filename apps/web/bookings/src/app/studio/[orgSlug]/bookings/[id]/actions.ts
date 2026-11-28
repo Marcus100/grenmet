@@ -658,6 +658,13 @@ function notesFailure(error: unknown): StudioFailure {
       nextStep: "Reload the page.",
     };
   }
+  if (error.status === 409) {
+    return {
+      kind: "conflict",
+      message: "This customer's details were erased.",
+      nextStep: "No notes can be kept about them.",
+    };
+  }
   if (error.status === 422) {
     return {
       kind: "invalid",
@@ -689,7 +696,8 @@ export async function saveCustomerNotesAction(
     });
   }
   const raw = formData.get("staffNotes");
-  const notes = typeof raw === "string" ? raw : "";
+  // Browsers send textarea line breaks as CRLF; the API counts each as one.
+  const notes = (typeof raw === "string" ? raw : "").replace(/\r\n?/gu, "\n");
   if (notes.length > NOTES_MAX) {
     return invalid(`Keep the notes to ${NOTES_MAX} characters or fewer.`);
   }

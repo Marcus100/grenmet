@@ -401,7 +401,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   ("Notes about <customer>", five rows, a live "n of 2000" count, "Leave it empty
   to remove the notes."), then Save notes (primary) and Cancel. A refusal is a
   focused `role="alert"` line and keeps what was typed; a save says "Notes
-  saved." If the notes cannot be read the card says so and offers no editing.
+  saved." If the notes cannot be read the card says so and offers no editing. Notes merged from two contacts can run past 2000 characters: they read in full, and saving asks to shorten them. An erased customer's card refuses new notes with "This customer's details were erased."
 - **Starting prices** (#2054). A service marked "Starting price" in its
   Studio form (one checkbox under the money fields) shows "From EC$250"
   wherever its price appears: the booking page's rows and details, the sticky

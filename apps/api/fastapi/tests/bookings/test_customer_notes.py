@@ -215,3 +215,58 @@ async def test_merging_two_contacts_keeps_both_customers_notes(
     assert notes.json()["staff_notes"] == "Formula 6N\n\nLatex allergy"
     gone = await async_client.get(_url(dropped), headers=studio.headers)
     assert gone.status_code == 404
+
+
+async def test_an_erased_customer_takes_no_new_notes(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Erasure has already run, and nothing would clear notes written afterwards."""
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    contact_id = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == uuid.UUID(customer_id))
+    )
+    erased = await async_client.post(
+        f"{CONTACTS}/org/contacts/{contact_id}/erase", headers=studio.headers
+    )
+    assert erased.status_code == 200, erased.text
+
+    response = await async_client.put(
+        _url(customer_id), headers=studio.headers, json={"staff_notes": "Latex"}
+    )
+
+    assert response.status_code == 409, response.text
+    notes = await async_client.get(_url(customer_id), headers=studio.headers)
+    assert notes.json()["staff_notes"] is None
+
+
+async def test_merging_into_a_contact_with_no_customer_keeps_the_notes(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The kept contact has never booked: the dropped customer is re-pointed to it
+    and keeps its notes, once."""
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    await async_client.put(
+        _url(customer_id), headers=studio.headers, json={"staff_notes": "Formula 6N"}
+    )
+    dropped_contact = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == uuid.UUID(customer_id))
+    )
+    created = await async_client.post(
+        f"{CONTACTS}/org/contacts",
+        headers=studio.headers,
+        json={"email": f"k-{uuid.uuid4().hex[:6]}@ex.com", "name": "Ada"},
+    )
+    assert created.status_code in {200, 201}, created.text
+    kept_contact = created.json()["id"]
+
+    merged = await async_client.post(
+        f"{CONTACTS}/org/contacts/{kept_contact}/merge",
+        headers=studio.headers,
+        json={"drop_contact_id": dropped_contact},
+    )
+
+    assert merged.status_code == 200, merged.text
+    notes = await async_client.get(_url(customer_id), headers=studio.headers)
+    assert notes.json()["staff_notes"] == "Formula 6N"
