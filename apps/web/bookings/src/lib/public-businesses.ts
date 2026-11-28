@@ -62,14 +62,21 @@ export async function getPublicBusinesses(
  */
 export const DIRECTORY_MAX_PAGES = 10;
 
+export interface PublicDirectory {
+  /** What was read; null when not even the first page could be read. */
+  readonly businesses: BookingPublicBusiness[] | null;
+  /** True only when every page was read, so the answer may be cached. */
+  readonly complete: boolean;
+}
+
 /**
  * Every business that opted in to the public list, page by page, for the
- * sitemap and llms.txt. Null when the list cannot be read right now; the
- * failure is reported and the caller falls back to the static pages.
+ * sitemap and llms.txt. A failure is reported; the pages read before it are
+ * kept but the result is marked incomplete so no cache keeps it.
  */
 export async function getAllPublicBusinesses(
   area: string
-): Promise<BookingPublicBusiness[] | null> {
+): Promise<PublicDirectory> {
   const businesses: BookingPublicBusiness[] = [];
   try {
     const client = await publicClient();
@@ -82,7 +89,7 @@ export async function getAllPublicBusinesses(
         .catch(redactRequest);
       businesses.push(...result.items);
       if (!result.has_more) {
-        return businesses;
+        return { businesses, complete: true };
       }
     }
     reportError(
@@ -91,10 +98,13 @@ export async function getAllPublicBusinesses(
       ),
       area
     );
-    return businesses;
+    return { businesses, complete: false };
   } catch (error) {
     reportError(error, area);
     // Keep what was read: a later page failing still lists the earlier ones.
-    return businesses.length > 0 ? businesses : null;
+    return {
+      businesses: businesses.length > 0 ? businesses : null,
+      complete: false,
+    };
   }
 }
