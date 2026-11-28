@@ -644,6 +644,11 @@ export {
   useBookingsGetCalendarFeedStatus,
 } from "./useBookingsGetCalendarFeedStatus.js";
 export {
+  bookingsGetCustomerNotesQueryKey,
+  bookingsGetCustomerNotesQueryOptions,
+  useBookingsGetCustomerNotes,
+} from "./useBookingsGetCustomerNotes.js";
+export {
   bookingsGetListingReviewQueryKey,
   bookingsGetListingReviewQueryOptions,
   useBookingsGetListingReview,
@@ -818,6 +823,11 @@ export {
   bookingsRotateCalendarFeedMutationOptions,
   useBookingsRotateCalendarFeed,
 } from "./useBookingsRotateCalendarFeed.js";
+export {
+  bookingsSetCustomerNotesMutationKey,
+  bookingsSetCustomerNotesMutationOptions,
+  useBookingsSetCustomerNotes,
+} from "./useBookingsSetCustomerNotes.js";
 export {
   bookingsUndoDepositReceivedMutationKey,
   bookingsUndoDepositReceivedMutationOptions,

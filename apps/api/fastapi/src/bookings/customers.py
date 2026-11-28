@@ -5,6 +5,7 @@ facts are grouped, searched, ordered and paged in SQL.
 """
 
 import re
+import uuid
 
 from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.contacts.models import Contact
 from src.utils.datetime import utc_now
 
+from .exceptions import BookingConflictError, BookingNotFoundError
 from .models import ACTIVE_STATUSES, Booking, BookingStatus, Customer
-from .schemas import BookingCustomerList, BookingCustomerListItem
+from .schemas import (
+    BookingCustomerList,
+    BookingCustomerListItem,
+    BookingCustomerNotes,
+)
 
 #: A booking that was cancelled never counts towards a customer's bookings.
 _COUNTED = [
@@ -134,3 +140,58 @@ async def list_customers(
             for row in rows
         ],
     )
+
+
+# --- private notes (#2054) -------------------------------------------------------------
+
+
+async def _own_customer(
+    session: AsyncSession, organisation_id: str, customer_id: uuid.UUID
+) -> Customer:
+    """This business's customer, or 404: another business's id reads as unknown."""
+    customer = await session.scalar(
+        select(Customer).where(
+            Customer.id == customer_id, Customer.organisation_id == organisation_id
+        )
+    )
+    if customer is None:
+        raise BookingNotFoundError("Customer")
+    return customer
+
+
+def _notes(customer: Customer) -> BookingCustomerNotes:
+    return BookingCustomerNotes(
+        customer_id=customer.id,
+        staff_notes=customer.staff_notes,
+        updated_at=customer.staff_notes_updated_at,
+    )
+
+
+async def get_notes(
+    session: AsyncSession, organisation_id: str, customer_id: uuid.UUID
+) -> BookingCustomerNotes:
+    return _notes(await _own_customer(session, organisation_id, customer_id))
+
+
+async def set_notes(
+    session: AsyncSession,
+    organisation_id: str,
+    customer_id: uuid.UUID,
+    staff_notes: str | None,
+) -> BookingCustomerNotes:
+    """Replace the notes. Flushes; the router commits. The text is never logged.
+
+    An erased person's customer takes no new notes: erasure already ran, and nothing
+    would clear health detail written afterwards (409)."""
+    customer = await _own_customer(session, organisation_id, customer_id)
+    erased = await session.scalar(
+        select(Contact.erased_at).where(Contact.id == customer.contact_id)
+    )
+    if erased is not None:
+        raise BookingConflictError(
+            "This customer's details were erased, so no notes can be kept about them."
+        )
+    customer.staff_notes = staff_notes
+    customer.staff_notes_updated_at = utc_now() if staff_notes else None
+    await session.flush()
+    return _notes(customer)
