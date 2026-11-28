@@ -19,6 +19,7 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 ## Boundary
 
 - `/` is public: businesses that opted in.
+- `/sitemap.xml` and `/llms.txt` (llmstxt.org) list the home page and each opted-in business's booking page, read page by page from `GET /bookings/public/businesses` (`getAllPublicBusinesses`, at most `DIRECTORY_MAX_PAGES` pages); a failed read keeps the home page and is reported. Public card fields only.
 - `/[slug]` is the public booking page for one business (any tenant). It shows the business name from the API, never a name typed into this app. A business with no services says online booking is not open.
 - `/studio` is staff only, behind a Barrels sign-in. The agenda, booking detail, New booking, Record deposit and Settings live here.
 - Backend logic stays in FastAPI (`/bookings/public/*`, `/bookings/org/*`). Route handlers may only validate, proxy or render. Never add database access or booking rules here.
