@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsCreateRefund.js";
 
 /**
- * @description Hand money back. The total refunded cannot exceed what was collected (422 when it would).
+ * @description Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key.
  * @summary Refund a payment
  * {@link /api/v1/payments/org/intents/:intent_id/refunds}
  */

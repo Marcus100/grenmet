@@ -11,7 +11,18 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const billingRecordPaymentPathInvoiceIdSchema = z.uuid();
 
+export const billingRecordPaymentHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null()])
+  .optional()
+  .describe(
+    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
+  );
+
 export const billingRecordPaymentStatus201Schema = invoiceDetailPublicSchema;
+
+export const billingRecordPaymentStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
 
 export const billingRecordPaymentStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
@@ -38,6 +49,7 @@ export const billingRecordPaymentResponseSchema =
   billingRecordPaymentStatus201Schema;
 
 export const billingRecordPaymentErrorSchema = z.union([
+  billingRecordPaymentStatus400Schema,
   billingRecordPaymentStatus401Schema,
   billingRecordPaymentStatus403Schema,
   billingRecordPaymentStatus404Schema,
@@ -49,4 +61,13 @@ export const billingRecordPaymentBodySchema = paymentCreateSchema;
 
 export const billingRecordPaymentPathSchema = z.object({
   invoice_id: z.uuid(),
+});
+
+export const billingRecordPaymentHeadersSchema = z.object({
+  "Idempotency-Key": z
+    .union([z.string().max(255), z.null()])
+    .optional()
+    .describe(
+      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
+    ),
 });

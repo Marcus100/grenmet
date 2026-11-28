@@ -1176,10 +1176,13 @@ export {
 export {
   billingRecordPaymentBodySchema,
   billingRecordPaymentErrorSchema,
+  billingRecordPaymentHeaderIdempotencyKeySchema,
+  billingRecordPaymentHeadersSchema,
   billingRecordPaymentPathInvoiceIdSchema,
   billingRecordPaymentPathSchema,
   billingRecordPaymentResponseSchema,
   billingRecordPaymentStatus201Schema,
+  billingRecordPaymentStatus400Schema,
   billingRecordPaymentStatus401Schema,
   billingRecordPaymentStatus403Schema,
   billingRecordPaymentStatus404Schema,
@@ -9091,6 +9094,7 @@ export {
 export {
   paymentsCreateRefundBodySchema,
   paymentsCreateRefundErrorSchema,
+  paymentsCreateRefundHeaderIdempotencyKeySchema,
   paymentsCreateRefundHeadersSchema,
   paymentsCreateRefundHeaderXBarrelsOrganisationSchema,
   paymentsCreateRefundPathIntentIdSchema,

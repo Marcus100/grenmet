@@ -3967,7 +3967,7 @@
           "billing"
         ],
         "summary": "Record a manual payment",
-        "description": "Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422).",
+        "description": "Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true` instead of recording the payment twice; the same key with another body is 409.",
         "operationId": "billingRecordPayment",
         "security": [
           {
@@ -3984,6 +3984,25 @@
               "format": "uuid",
               "title": "Invoice Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -4049,6 +4068,16 @@
           },
           "409": {
             "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
             "content": {
               "application/json": {
                 "schema": {
@@ -9270,7 +9299,7 @@
           "payments"
         ],
         "summary": "Refund a payment",
-        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would).",
+        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key.",
         "operationId": "paymentsCreateRefund",
         "security": [
           {
@@ -9305,6 +9334,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
           }
         ],
         "requestBody": {

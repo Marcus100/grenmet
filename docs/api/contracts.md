@@ -1210,7 +1210,12 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
 - **Payments core** (PF4, ADR-0027, Stripe test mode only): organisation routes under
   `/payments/org/...` (intents, manual payments, refunds, balance; `payments`
   entitlement and organisation admin; `POST /payments/org/intents` refuses `source_type`
-  values owned by another domain, `bookings.deposit` and `events.order`, with 422);
+  values owned by another domain, `bookings.deposit` and `events.order`, with 422;
+  `POST /payments/org/intents/{intent_id}/refunds` requires an `Idempotency-Key` (400
+  without): the same key and body replays the first answer with
+  `Idempotency-Replayed: true`, the same key with another body or another payment is
+  409, and the refund id is derived from the organisation and key, so the provider
+  gets the same `refund-<id>` key and a retry after a lost answer never refunds twice);
   signed provider callbacks at
   `POST /payments/public/webhooks/{provider}` (idempotent through the ledger, hidden
   from OpenAPI). Stripe Connect for New Zealand businesses (ADR-0027, test mode; the
@@ -1503,7 +1508,7 @@ or trust a total.
 | `GET/PUT/DELETE /api/v1/billing/invoices/{invoice_id}` | Read; replace a draft; delete a draft (409 once issued) |
 | `POST /api/v1/billing/invoices/{invoice_id}/issue` | Draft only. Assigns the gapless `<prefix>-YYYY-NNNN` number, issue date (optional body) and due date (net 30), stores the PDF privately when storage is configured and queues the customer email |
 | `POST /api/v1/billing/invoices/{invoice_id}/void` | Issued and unpaid only; `reason` required and audited |
-| `POST /api/v1/billing/invoices/{invoice_id}/payments` | Manual `bank_transfer`, `cash` or `cheque`; 422 when above the outstanding balance or dated in the future; 409 on a non-open invoice |
+| `POST /api/v1/billing/invoices/{invoice_id}/payments` | Manual `bank_transfer`, `cash` or `cheque`; 422 when above the outstanding balance or dated in the future; 409 on a non-open invoice. `Idempotency-Key` required (400 without; keyed per the invoice's organisation): the same key and body replays the first answer with `Idempotency-Replayed: true`, so a retry never records the payment twice; the same key with another body is 409 |
 | `GET /api/v1/billing/invoices/{invoice_id}/pdf` | `application/pdf`, rendered on demand |
 | `GET /api/v1/billing/receivables` | Open invoices with ageing buckets `current`, `days_1_30`, `days_31_60`, `days_61_90`, `over_90` and a paginated list |
 
