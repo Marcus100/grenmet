@@ -31,6 +31,8 @@ const NOT_FOUND_TITLE = /<h1>Page not found<\/h1>/u;
 const COMING_SOON_LIST =
   /<h[23][^>]*id="(?:soon-products|soon-title)"[^>]*>Coming soon<\/h[23]>[\s\S]*?<\/ul>/u;
 const HREF_ATTRIBUTE = /href=/u;
+const COMING_SOON_LINE =
+  /Coming soon \(no public site yet\): Barrels Business/u;
 const BABYDOLL_NAME = /babydoll/iu;
 const CONTACT_FIELD = /"(telephone|email|address)"/u;
 const TITLE_TAG = /<title>([^<]+)<\/title>/u;
@@ -718,6 +720,34 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
     read("robots.txt").includes("Sitemap: https://barrels.gd/sitemap.xml"),
     true
   );
+});
+
+test("llms.txt maps the indexable pages, live products and services from the pages themselves", () => {
+  const llms = read("llms.txt");
+  assert.ok(llms.startsWith("# Barrels Grenada\n\n> "), "llmstxt.org header");
+  const links = [...llms.matchAll(/\]\((https:\/\/[^)]+)\)/gu)].map(
+    ([, url]) => url
+  );
+  const sitemap = [
+    ...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/gu),
+  ].map(([, url]) => url);
+  for (const url of sitemap) assert.ok(links.includes(url), `${url} listed`);
+  for (const host of ["events", "bookings", "signal", "elections"])
+    assert.ok(links.includes(`https://${host}.barrels.gd/`), `${host} listed`);
+  assert.ok(!llms.includes("subscribe"), "noindex pages stay out");
+  const services = [
+    ...read("services/index.html").matchAll(
+      /"@type": "Service", "name": "([^"]+)"/gu
+    ),
+  ].map(([, name]) => name);
+  assert.ok(services.length > 0);
+  for (const name of services) assert.ok(llms.includes(`- ${name}: `), name);
+  assert.ok(
+    COMING_SOON_LINE.test(llms),
+    "coming-soon products are named without links"
+  );
+  assert.doesNotMatch(llms, OVERCLAIM);
+  assert.doesNotMatch(llms, BABYDOLL_NAME, "llms.txt names no client");
 });
 
 test("every indexable page has a title, description and its own barrels.gd canonical", () => {
