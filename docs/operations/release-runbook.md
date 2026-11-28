@@ -202,7 +202,7 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - `/runtime-env.js` on each web app carries that environment's public settings (site and API address, Sentry, Turnstile key). It is cached up to 60 seconds, including at Cloudflare, so a settings change reaches browsers within a minute.
 
-- API health: `curl -fsS https://api.barrels.gd/api/v1/utils/health-check/`
+- API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
 
 ## Irreversible data migrations need a verified backup first

@@ -49,12 +49,43 @@ async def test_ready_ok(async_client: httpx.AsyncClient) -> None:
     assert response.json() == {"status": "ready"}
 
 
-async def test_ready_schema_mismatch_is_503(async_client: httpx.AsyncClient) -> None:
-    """Expected not-ready: same 503 body, returned (not raised) so Sentry is quiet."""
+async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> None:
+    """A database this release can still migrate forward is not ready (503).
+
+    Returned, not raised, so Sentry is quiet."""
     with patch("src.utils.router._migration_heads", return_value=frozenset({"x"})):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
-    assert response.json() == {"detail": "Database unreachable"}
+    assert response.json() == {"detail": "Database schema is behind this release"}
+
+
+async def test_ready_schema_ahead_stays_ready(async_client: httpx.AsyncClient) -> None:
+    """An older image against a newer schema stays in rotation (deploy, rollback).
+
+    Before 28 Nov 2026 an exact match was required, so the old container left
+    rotation as soon as a deploy migrated, and a rollback never became ready."""
+    from src.utils import router
+
+    router._warned_schema_ahead = False
+    with (
+        patch("src.utils.router._migration_heads", return_value=frozenset({"old"})),
+        patch("src.utils.router._known_revisions", return_value=frozenset({"old"})),
+        patch("src.utils.router.logger") as log,
+    ):
+        first = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+        second = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert first.status_code == 200
+    assert first.json() == {"status": "ready"}
+    assert second.status_code == 200
+    # Logged once per process, not on every 15-second probe.
+    log.warning.assert_called_once_with("Database schema is ahead of this release")
+    router._warned_schema_ahead = False
+
+
+async def test_known_revisions_include_the_heads() -> None:
+    from src.utils.router import _known_revisions, _migration_heads
+
+    assert _migration_heads() <= _known_revisions()
 
 
 @pytest.mark.parametrize(
