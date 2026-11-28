@@ -82,15 +82,25 @@ const CARD_NAME = /<h3>([\s\S]*?)<\/h3>/u;
 const CARD_SUMMARY = /<\/h3>\s*<p>([\s\S]*?)<\/p>/u;
 const CARD_LINK = /<a href="(https:\/\/[^"]+)"/u;
 const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u;
-const decode = (text) =>
-  text
-    .replace(TAG, "")
-    .replace(AMP, "&")
+const ANGLE = /[<>]/gu;
+// Plain text for llms.txt: tags removed until none are left and any stray
+// angle bracket dropped, then entities decoded with &amp; last so an encoded
+// entity is never decoded twice.
+const decode = (text) => {
+  let plain = text;
+  for (let previous = ""; previous !== plain; ) {
+    previous = plain;
+    plain = plain.replace(TAG, "");
+  }
+  return plain
+    .replace(ANGLE, "")
     .replace(MDASH, "—")
     .replace(QUOTE, '"')
     .replace(APOSTROPHE, "'")
+    .replace(AMP, "&")
     .replace(SPACES, " ")
     .trim();
+};
 const metaDescription = (html, page) => {
   const description = html.match(DESCRIPTION)?.[1];
   if (!description)
