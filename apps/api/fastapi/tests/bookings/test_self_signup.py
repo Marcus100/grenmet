@@ -438,6 +438,10 @@ def test_a_template_is_a_fixed_list_with_no_deposit_or_policy() -> None:
         "nails",
         "lashes-brows",
         "massage-spa",
+        "braids-locs",
+        "makeup-artist",
+        "waxing-threading",
+        "skincare",
         "fitness-coach",
         "tutor",
         "tour-operator",
@@ -452,6 +456,26 @@ def test_a_template_is_a_fixed_list_with_no_deposit_or_policy() -> None:
             assert service.price_ec > 0 or template.key == "blank"
     assert STARTER_TEMPLATES["blank"].services == ()
     assert set(get_args(BookingSignupTemplate)) == set(STARTER_TEMPLATES)
+
+
+def test_hair_and_beauty_have_a_starter_list_for_each_common_trade() -> None:
+    """#2054: braids and locs, make-up, waxing and skincare start with their own menu,
+    under the type the home page filters by."""
+    expected = {
+        "hair-salon": "hair",
+        "barber": "hair",
+        "braids-locs": "hair",
+        "nails": "beauty",
+        "lashes-brows": "beauty",
+        "massage-spa": "beauty",
+        "makeup-artist": "beauty",
+        "waxing-threading": "beauty",
+        "skincare": "beauty",
+    }
+    for key, business_type in expected.items():
+        template = STARTER_TEMPLATES[key]
+        assert template.business_type.value == business_type
+        assert template.services
 
 
 async def test_two_accounts_racing_with_one_name_get_different_addresses(
