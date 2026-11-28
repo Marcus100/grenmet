@@ -109,18 +109,14 @@ async def test_token_naming_another_users_session_is_refused(
     owner = await _account(db_async)
     other = await _account(db_async)
     tokens = await _sign_in(async_client, owner.email)
-    me = await async_client.get(
-        f"{BASE}/users/me", headers={"Authorization": f"Bearer {tokens['access']}"}
+    exchanged = await async_client.post(
+        f"{BASE}/sessions/access-token", json={"session_token": tokens["session"]}
     )
-    session_id = (
-        me.status_code == 200
-        and (
-            await async_client.post(
-                f"{BASE}/sessions/access-token",
-                json={"session_token": tokens["session"]},
-            )
-        ).json()["session"]["id"]
-    )
+    assert exchanged.status_code == 200, exchanged.text
+    session_id = exchanged.json()["session"]["id"]
+    # The owner's own token for that session works, so the refusal below is
+    # the ownership check, not a malformed claim.
+    assert await _me(async_client, tokens["access"]) == 200
     forged = create_access_token(
         other.id, timedelta(minutes=5), session_id=str(session_id)
     )

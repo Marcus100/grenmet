@@ -25,7 +25,6 @@
 - Authorization matches on `Permission.key` only; `action`/`entity`/`access` columns are derived metadata.
 - Keys with `binding="organisation"` (ADR-0044, e.g. `events.door.scan`) are held inside one organisation and are denied by `has_permission`/`require_permission`; product keys resolve only through `organisations.grants` (`require_org_permission`). API-key scope aliases (`bookings.read`, `payments.write`, ...) also carry `binding="organisation"` but resolve through API-key scopes (ADR-0029); `grants` excludes them.
 - JWT via PyJWT (`import jwt`) only. Never `python-jose`.
-- **Access tokens die with their session:** every bearer path (`get_current_user`, `get_account_user`, the own-account users, `optional_account`, `user_for_app`, `organisations.resolve_org_caller`, `storage.resolve_caller`) calls `src.dependencies.require_live_token_session`, which refuses a token whose `sid` session is missing, revoked or expired (401). A new bearer dependency must call it too. Tests: `tests/auth/test_token_session_revocation.py`.
 - Superuser-only actions (granting superuser, editing role/permission definitions) are enforced in routes, not by a permission key.
 - App-scoped tokens carry an `app` claim; `get_current_user` must keep refusing them, and app routes must use `app_user(key)`/`optional_app_user(key)`. Self-service accounts keep `registration_pending=True`.
 - Only a non-app-scoped account session may start a handoff; redeem requires the app's `client_secret`. Cookie routes (`browser.get_cookie_user`) refuse app-scoped sessions.
