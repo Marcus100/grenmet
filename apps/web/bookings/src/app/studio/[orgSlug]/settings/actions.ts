@@ -1228,7 +1228,8 @@ export async function saveServiceAction(
     buffer_before_min: input.bufferBeforeMin,
     buffer_after_min: input.bufferAfterMin,
     price_minor: price,
-    price_varies: formData.get("priceVaries") === "on",
+    // An add-on's price is shown as exact, so it never carries a "From" price.
+    price_varies: !addOn.is_add_on && formData.get("priceVaries") === "on",
     deposit_minor: deposit,
     active: formData.get("active") === "on",
     ...addOn,

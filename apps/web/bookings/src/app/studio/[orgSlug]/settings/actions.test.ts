@@ -798,6 +798,20 @@ describe("services", () => {
     );
   });
 
+  it("never saves a starting price on an add-on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", priceVaries: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, price_varies: false })
+    );
+  });
+
   it("saves an add-on with the categories it follows", async () => {
     vi.mocked(createService).mockResolvedValue({} as never);
     await saveServiceAction(
