@@ -164,3 +164,38 @@ async def test_an_organisation_with_no_booking_profile_gets_an_empty_list(
 
     assert response.status_code == 200, response.text
     assert response.json() == []
+
+
+async def test_a_window_of_exactly_the_cap_is_allowed(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """62 days, the agenda's cap, still answers (#2045)."""
+    studio = await _studio(db_async, async_client)
+    booking_id = await _book_one(async_client, studio)
+
+    response = await _window(async_client, studio, before_days=31, after_days=31)
+
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()] == [booking_id]
+
+
+async def test_a_window_wider_than_the_cap_is_refused_with_422(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Every booking id in the window is bound into the batched lookups, so an
+    unbounded window could pass the driver's bind-parameter limit and fail as a 500.
+    One second past 62 days is a 422 with a message the caller can act on (#2045)."""
+    studio = await _studio(db_async, async_client)
+    await _book_one(async_client, studio)
+
+    response = await async_client.get(
+        f"{API}/org/bookings",
+        headers=studio.headers,
+        params={
+            "starts_from": "2031-01-01T00:00:00Z",
+            "ends_before": "2031-03-04T00:00:01Z",
+        },
+    )
+
+    assert response.status_code == 422, response.text
+    assert "62 days" in response.text

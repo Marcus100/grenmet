@@ -921,7 +921,9 @@ class BookingAgendaItem(BaseModel):
         default=0,
         description=(
             "Money already returned to the customer, in minor units. Captured and "
-            "not fully refunded on a cancelled booking means a refund is owed."
+            "not fully refunded on a cancelled booking means the business still "
+            "holds the money; that is not always a refund owed, since a cancellation "
+            "inside the cutoff or a no-show may keep the deposit."
         ),
     )
     expires_at: UtcDateTime | None = Field(
