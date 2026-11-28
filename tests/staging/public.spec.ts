@@ -8,8 +8,11 @@ const NOT_FOUND = /page not found/iu;
 const EMAIL = /email/iu;
 const AUTH_HOST = /auth\./u;
 
-const EMAIL_CODE = /email me a code/iu;
-const USE_PASSWORD = /use password instead/iu;
+// One screen for sign-in and sign-up (since 24 Nov 2026): the email, then
+// Continue sends a code; a password sits behind "More ways to sign in".
+const CONTINUE = /^continue$/iu;
+const MORE_WAYS = /more ways to sign in/iu;
+const WITH_PASSWORD = /sign in with a password/iu;
 
 test.describe("public weather site", () => {
   test("the homepage shows the current weather with no errors or broken pictures", async ({
@@ -72,15 +75,16 @@ test.describe("public weather site", () => {
 });
 
 test.describe("sign-in", () => {
-  test("the sign-in page offers an emailed code and a password", async ({
+  test("the sign-in page offers an emailed code, and a password behind More ways", async ({
     page,
     stagingDomain,
   }) => {
     const errors = watchPageErrors(page);
     await page.goto(host(stagingDomain, "auth"));
     await expect(page.getByLabel(EMAIL).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: EMAIL_CODE })).toBeVisible();
-    await expect(page.getByRole("link", { name: USE_PASSWORD })).toBeVisible();
+    await expect(page.getByRole("button", { name: CONTINUE })).toBeVisible();
+    await page.getByText(MORE_WAYS).click();
+    await expect(page.getByRole("link", { name: WITH_PASSWORD })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -90,6 +94,6 @@ test.describe("sign-in", () => {
   }) => {
     await page.goto(host(stagingDomain, "gms"));
     await expect(page).toHaveURL(AUTH_HOST);
-    await expect(page.getByRole("button", { name: EMAIL_CODE })).toBeVisible();
+    await expect(page.getByRole("button", { name: CONTINUE })).toBeVisible();
   });
 });
