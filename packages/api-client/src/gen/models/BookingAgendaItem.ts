@@ -90,7 +90,7 @@ export type BookingAgendaItem = {
    */
   deposit_captured_minor?: number;
   /**
-   * @description Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means a refund is owed.
+   * @description Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit.
    * @default 0
    * @type integer | undefined
    */
