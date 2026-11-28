@@ -19,6 +19,7 @@ from .models import (
     BookingDepositCollection,
     BookingDepositMode,
     BookingDepositReceivedMethod,
+    BookingEventReason,
     BookingExceptionKind,
     BookingPaymentMode,
     BookingSource,
@@ -62,6 +63,10 @@ BookingSignupTemplate = Literal[
     "nails",
     "lashes-brows",
     "massage-spa",
+    "braids-locs",
+    "makeup-artist",
+    "waxing-threading",
+    "skincare",
     "fitness-coach",
     "tutor",
     "tour-operator",
@@ -96,6 +101,20 @@ class BookingSignupReceipt(BaseModel):
     template: BookingSignupTemplate | None
     trial_ends_at: UtcDateTime
     name_flagged: bool
+
+
+class BookingBusinessSignupStatus(BaseModel):
+    """Whether a business can sign itself up right now (ADR-0066). Public, so the home
+    page and the Studio can offer the sign-up only while it works."""
+
+    enabled: bool = Field(
+        description=(
+            "True while self sign-up is switched on "
+            "(`POST /bookings/me/organisations` answers). False: Barrels staff set "
+            "businesses up."
+        )
+    )
+    trial_days: int = Field(description="Length of the free trial a new business gets.")
 
 
 class BookingStarterTemplateService(BaseModel):
@@ -412,7 +431,8 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-logo` upload of this business (see "
             "`POST /storage/uploads`), shown at the top of its emails. Null clears "
-            "it. Left out, the stored logo is kept."
+            "it, and the old file is permanently deleted within 25 hours; until then "
+            "its address still opens it. Left out, the stored logo is kept."
         ),
     )
     cover_file_id: uuid.UUID | None = Field(
@@ -420,7 +440,9 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-cover` upload of this business (see "
             "`POST /storage/uploads`): the wide photo on its home page card and "
-            "storefront. Null clears it. Left out, the stored photo is kept."
+            "storefront. Null clears it, and the old file is permanently deleted "
+            "within 25 hours; until then its address still opens it. Left out, the "
+            "stored photo is kept."
         ),
     )
     business_type: BookingBusinessType | None = Field(
@@ -586,6 +608,13 @@ class BookingServiceCreate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] = 0
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] = 0
     price_minor: Minor = 0
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price ("From EC$150"): length, size or style can '
+            "make it higher. Display only: deposits and rules still use `price_minor`."
+        ),
+    )
     deposit_minor: Minor = 0
     active: bool = True
     sort_order: Annotated[int, Field(ge=0, le=10_000)] = 0
@@ -647,6 +676,7 @@ class BookingServiceUpdate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] | None = None
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] | None = None
     price_minor: Minor | None = None
+    price_varies: bool | None = None
     deposit_minor: Minor | None = None
     active: bool | None = None
     sort_order: Annotated[int, Field(ge=0, le=10_000)] | None = None
@@ -657,7 +687,9 @@ class BookingServiceUpdate(BaseModel):
     first_visit_lead_days: FirstVisitLeadDays = None
     first_visit_categories: AddOnCategories = None
 
-    @field_validator("active", "is_add_on", "also_add_on", "new_clients_only")
+    @field_validator(
+        "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
+    )
     @classmethod
     def _not_null(cls, value: bool | None) -> bool | None:
         # Leaving a flag out keeps it; an explicit null would write NULL to a
@@ -676,6 +708,7 @@ class BookingServicePublic(BaseModel):
     buffer_before_min: int
     buffer_after_min: int
     price_minor: int
+    price_varies: bool = False
     deposit_minor: int
     active: bool
     sort_order: int
@@ -865,6 +898,13 @@ class BookingAgendaItem(BaseModel):
     status: BookingStatus
     source: BookingSource
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -901,6 +941,25 @@ class BookingAgendaItem(BaseModel):
         default=False,
         description=(
             "Staff only: a returning client requested a new-clients-only service."
+        ),
+    )
+    deposit_captured_minor: int = Field(
+        default=0,
+        description=(
+            "Money actually taken online for the deposit, in minor units; the same "
+            "meaning as on the booking detail. 0 for a booking with no online deposit "
+            "(none due, or paid to the business by hand). With "
+            "`deposit_refunded_minor` it tells staff, without opening the booking, "
+            "whether a cancelled booking still holds a customer's money."
+        ),
+    )
+    deposit_refunded_minor: int = Field(
+        default=0,
+        description=(
+            "Money already returned to the customer, in minor units. Captured and "
+            "not fully refunded on a cancelled booking means the business still "
+            "holds the money; that is not always a refund owed, since a cancellation "
+            "inside the cutoff or a no-show may keep the deposit."
         ),
     )
     expires_at: UtcDateTime | None = Field(
@@ -1020,6 +1079,13 @@ class BookingStudioDecline(BaseModel):
         max_length=300,
         description="Why the request is declined. Shown to the customer in the email.",
     )
+    reason_code: BookingEventReason | None = Field(
+        default=None,
+        description=(
+            "The reason for the business's history, from a fixed list. Staff only; "
+            "the customer does not see it. Left out, the history has no reason."
+        ),
+    )
 
 
 class BookingStudioReschedule(BaseModel):
@@ -1037,6 +1103,13 @@ class BookingStudioCancel(BaseModel):
         min_length=1,
         max_length=300,
         description="Why the booking is cancelled. Shown to the customer in the email.",
+    )
+    reason_code: BookingEventReason | None = Field(
+        default=None,
+        description=(
+            "The reason for the business's history, from a fixed list. Staff only; "
+            "the customer does not see it. Left out, the history has no reason."
+        ),
     )
     refund_deposit: bool | None = Field(
         default=None,
@@ -1062,6 +1135,10 @@ class BookingStudioEvent(BaseModel):
         description="The member who acted; null for the customer, an API key or the system."
     )
     note: str | None
+    reason: BookingEventReason | None = Field(
+        default=None,
+        description="Why staff declined or cancelled, from a fixed list; null when not given.",
+    )
     created_at: UtcDateTime
 
 
@@ -1080,6 +1157,13 @@ class BookingStudioDetail(BaseModel):
     ends_at: UtcDateTime
     timezone: str
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1170,6 +1254,13 @@ class BookingPublicService(BaseModel):
     description: str | None
     duration_min: int
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1359,6 +1450,13 @@ class BookingFeaturedService(BaseModel):
     id: uuid.UUID
     name: str
     price_minor: int = Field(description="The service price in minor units.")
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     currency: str = Field(description="The business's currency, such as `XCD`.")
     duration_min: int
 
@@ -1621,6 +1719,13 @@ class BookingPublicDetail(BaseModel):
     timezone: str
     customer_name: str
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     currency: str
     cancel_cutoff_hours: int

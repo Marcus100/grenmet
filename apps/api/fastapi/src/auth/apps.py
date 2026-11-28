@@ -330,6 +330,15 @@ def get_app(key: str) -> AppDefinition:
     return app
 
 
+class SignInMethodUnavailableError(AppException):
+    """503: the app does not offer this sign-in method (a setting, not an outage)."""
+
+    report_to_sentry = False
+
+    def __init__(self) -> None:
+        super().__init__("This sign-in method is not available", 503)
+
+
 def require_method(app: AppDefinition, method: SignInMethod) -> None:
     if method not in app.methods:
-        raise AppException("This sign-in method is not available", 503)
+        raise SignInMethodUnavailableError()

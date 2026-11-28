@@ -11513,7 +11513,7 @@
           "bookings"
         ],
         "summary": "Remove a gallery photograph",
-        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it.",
+        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. The file is permanently deleted within 25 hours; until then its address still opens it.",
         "operationId": "bookingsRemoveGalleryPhoto",
         "security": [
           {
@@ -12941,7 +12941,7 @@
           "bookings"
         ],
         "summary": "List bookings in a period",
-        "description": "The agenda: bookings overlapping the range, earliest first.",
+        "description": "The agenda: bookings overlapping the range, earliest first. The range may span at most 62 days (422 beyond that).",
         "operationId": "bookingsListStudioBookings",
         "security": [
           {
@@ -15480,6 +15480,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/businesses/sign-up": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Whether businesses can sign themselves up",
+        "description": "Says whether self sign-up (`POST /bookings/me/organisations`) is switched on, and the free trial's length, so a page offers sign-up only while it works. Needs no sign-in.",
+        "operationId": "bookingsGetBusinessSignupStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingBusinessSignupStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsgetbusinesssignupstatus"
                 }
               }
             }
@@ -45147,7 +45197,7 @@
           "storage"
         ],
         "summary": "Get a short-lived link to a file",
-        "description": "Presigned GET for a completed file of the caller's organisation.",
+        "description": "Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist.",
         "operationId": "storageGetFile",
         "security": [
           {
@@ -87589,6 +87639,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -87651,6 +87707,18 @@
             "title": "Returning Client",
             "description": "Staff only: a returning client requested a new-clients-only service.",
             "default": false
+          },
+          "deposit_captured_minor": {
+            "type": "integer",
+            "title": "Deposit Captured Minor",
+            "description": "Money actually taken online for the deposit, in minor units; the same meaning as on the booking detail. 0 for a booking with no online deposit (none due, or paid to the business by hand). With `deposit_refunded_minor` it tells staff, without opening the booking, whether a cancelled booking still holds a customer's money.",
+            "default": 0
+          },
+          "deposit_refunded_minor": {
+            "type": "integer",
+            "title": "Deposit Refunded Minor",
+            "description": "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit.",
+            "default": 0
           },
           "expires_at": {
             "anyOf": [
@@ -87803,6 +87871,27 @@
         ],
         "title": "BookingBusinessContact",
         "description": "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
+      },
+      "BookingBusinessSignupStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "True while self sign-up is switched on (`POST /bookings/me/organisations` answers). False: Barrels staff set businesses up."
+          },
+          "trial_days": {
+            "type": "integer",
+            "title": "Trial Days",
+            "description": "Length of the free trial a new business gets."
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "trial_days"
+        ],
+        "title": "BookingBusinessSignupStatus",
+        "description": "Whether a business can sign itself up right now (ADR-0066). Public, so the home\npage and the Studio can offer the sign-up only while it works."
       },
       "BookingBusinessType": {
         "type": "string",
@@ -88363,6 +88452,18 @@
         ],
         "title": "BookingEmailProof"
       },
+      "BookingEventReason": {
+        "type": "string",
+        "enum": [
+          "customer_request",
+          "business_closed",
+          "staff_unavailable",
+          "weather",
+          "other"
+        ],
+        "title": "BookingEventReason",
+        "description": "Why staff declined or cancelled a booking, recorded on its history row\n(``booking_event.reason``). Set by the Studio decline and cancel actions; a\nrow written by anything else keeps it null. The free-text reason typed for the\ncustomer's email is not stored here."
+      },
       "BookingExceptionCreate": {
         "properties": {
           "kind": {
@@ -88470,6 +88571,12 @@
             "type": "integer",
             "title": "Price Minor",
             "description": "The service price in minor units."
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
           },
           "currency": {
             "type": "string",
@@ -89403,7 +89510,7 @@
               }
             ],
             "title": "Logo File Id",
-            "description": "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it. Left out, the stored logo is kept."
+            "description": "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored logo is kept."
           },
           "cover_file_id": {
             "anyOf": [
@@ -89416,7 +89523,7 @@
               }
             ],
             "title": "Cover File Id",
-            "description": "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it. Left out, the stored photo is kept."
+            "description": "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored photo is kept."
           },
           "business_type": {
             "anyOf": [
@@ -89857,7 +89964,7 @@
               }
             ],
             "title": "Logo File Id",
-            "description": "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it. Left out, the stored logo is kept."
+            "description": "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored logo is kept."
           },
           "cover_file_id": {
             "anyOf": [
@@ -89870,7 +89977,7 @@
               }
             ],
             "title": "Cover File Id",
-            "description": "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it. Left out, the stored photo is kept."
+            "description": "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored photo is kept."
           },
           "business_type": {
             "anyOf": [
@@ -90577,6 +90684,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -90902,6 +91015,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -91027,6 +91146,12 @@
             "minimum": 0.0,
             "title": "Price Minor",
             "default": 0
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price (\"From EC$150\"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",
@@ -91171,6 +91296,11 @@
           "price_minor": {
             "type": "integer",
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",
@@ -91345,6 +91475,17 @@
               }
             ],
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Varies"
           },
           "deposit_minor": {
             "anyOf": [
@@ -91993,6 +92134,17 @@
             "title": "Reason",
             "description": "Why the booking is cancelled. Shown to the customer in the email."
           },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingEventReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason."
+          },
           "refund_deposit": {
             "anyOf": [
               {
@@ -92140,6 +92292,17 @@
             "minLength": 1,
             "title": "Reason",
             "description": "Why the request is declined. Shown to the customer in the email."
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingEventReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason."
           }
         },
         "type": "object",
@@ -92199,6 +92362,12 @@
           "price_minor": {
             "type": "integer",
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",
@@ -92443,6 +92612,17 @@
               }
             ],
             "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingEventReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why staff declined or cancelled, from a fixed list; null when not given."
           },
           "created_at": {
             "type": "string",
@@ -103234,7 +103414,7 @@
           "disabled"
         ],
         "title": "FeedStatus",
-        "description": "fresh: last success within its window. stale: older than the window.\nnever: no success recorded yet. unknown: telemetry off or Redis unreachable.\ndisabled: the feed's flag is off, so it is not expected to run."
+        "description": "fresh: last success within its window. stale: older than the window.\nnever: no success recorded yet. unknown: telemetry off or Redis unreachable.\ndisabled: the feed's flag is off, so it is not expected to run.\n\nShared with ``JobFreshness``. A job is never ``disabled``: every tracked job is\nscheduled, and whether it alerts is a separate field."
       },
       "FileAccess": {
         "properties": {
@@ -103686,6 +103866,13 @@
             "type": "array",
             "title": "Feeds"
           },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobFreshness"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
           "email_outbox": {
             "$ref": "#/components/schemas/EmailOutboxBacklog"
           }
@@ -103696,6 +103883,7 @@
           "checked_at",
           "telemetry_available",
           "feeds",
+          "jobs",
           "email_outbox"
         ],
         "title": "FreshnessReport"
@@ -109291,6 +109479,47 @@
           "revision"
         ],
         "title": "JanitorialZone"
+      },
+      "JobFreshness": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FeedStatus"
+          },
+          "alerts": {
+            "type": "boolean",
+            "title": "Alerts"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "max_age_minutes": {
+            "type": "integer",
+            "title": "Max Age Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "alerts",
+          "last_success_at",
+          "max_age_minutes"
+        ],
+        "title": "JobFreshness",
+        "description": "A scheduled worker job's last success, against the window its schedule allows.\n\nShares ``FeedStatus`` with the feeds above: the five states mean the same thing\nfor a job, and renaming that enum would break the generated client."
       },
       "JsonValue": {},
       "LeavePublic": {
@@ -122622,7 +122851,7 @@
           "failing_checks"
         ],
         "title": "ProbeReport",
-        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``telemetry``,\n``email_outbox.stale_pending`` or ``email_outbox.dead_last_window``."
+        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
       },
       "ProductAccessCurrent": {
         "properties": {
@@ -144597,6 +144826,10 @@
           "nails",
           "lashes-brows",
           "massage-spa",
+          "braids-locs",
+          "makeup-artist",
+          "waxing-threading",
+          "skincare",
           "fitness-coach",
           "tutor",
           "tour-operator",

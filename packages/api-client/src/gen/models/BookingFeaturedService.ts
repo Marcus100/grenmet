@@ -21,6 +21,12 @@ export type BookingFeaturedService = {
    */
   price_minor: number;
   /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
+  /**
    * @description The business's currency, such as `XCD`.
    * @type string
    */

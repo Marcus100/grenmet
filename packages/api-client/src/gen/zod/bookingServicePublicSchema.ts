@@ -14,6 +14,7 @@ export const bookingServicePublicSchema = z.object({
   buffer_before_min: z.int(),
   buffer_after_min: z.int(),
   price_minor: z.int(),
+  price_varies: z.boolean().optional().default(false),
   deposit_minor: z.int(),
   active: z.boolean(),
   sort_order: z.int(),

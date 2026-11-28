@@ -1,4 +1,5 @@
 import httpx
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.modern_service import issue
@@ -299,3 +300,53 @@ async def test_reset_password(
     assert r.status_code == 200
     await db_async.refresh(user)
     assert verify_password("newpassword123", user.hashed_password)
+
+
+async def test_recovery_reply_is_the_same_when_mail_fails(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A mail provider refusal must not turn a registered address into a 500.
+
+    The break-test of 28 Nov 2026 saw 500 for registered and 200 for unknown
+    addresses whenever Resend refused, which told anyone who had an account.
+    """
+    from sqlalchemy import select
+
+    from src.auth.modern_models import AuthChallenge
+    from src.auth.routers import login
+
+    user = await create_user(
+        session=db_async,
+        user_create=UserCreate(
+            email=random_email(),
+            username=f"recover_{random_lower_string()}",
+            password="oldpassword1",
+            first_name="Recover",
+            last_name="Test",
+        ),
+    )
+    sent: list[str] = []
+
+    def refuse(**kwargs: object) -> None:
+        sent.append(str(kwargs["email_to"]))
+        raise RuntimeError("provider refused")
+
+    monkeypatch.setattr(login, "send_email", refuse)
+    replies = []
+    for address in (user.email, random_email()):
+        response = await async_client.post(
+            f"{settings.API_V1_STR}/auth/password/recovery", json={"email": address}
+        )
+        replies.append((response.status_code, response.json()))
+    assert replies[0] == replies[1]
+    assert replies[0][0] == 200
+    assert sent == [user.email]
+    challenge = await db_async.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.user_id == user.id,
+            AuthChallenge.purpose == "password-reset",
+        )
+    )
+    assert challenge is not None

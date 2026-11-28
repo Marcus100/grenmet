@@ -63,4 +63,9 @@ describe("ServiceTiles", () => {
     );
     expect(container.querySelector("a, button, input, select")).toBeNull();
   });
+
+  it("says From on a starting price (#2054)", () => {
+    render(<ServiceTiles services={[{ ...SERVICE, price_varies: true }]} />);
+    expect(screen.getByText("From EC$120")).toBeTruthy();
+  });
 });

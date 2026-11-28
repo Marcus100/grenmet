@@ -56,6 +56,12 @@ export type BookingPublicDetail = {
   timezone: string;
   customer_name: string;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   currency: string;
   cancel_cutoff_hours: number;

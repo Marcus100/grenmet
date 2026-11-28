@@ -3,6 +3,7 @@ import type { BookingStudioDetail } from "@barrelsgd/api-client";
 import {
   formatDateTime,
   formatMoney,
+  formatPrice,
 } from "@barrelsgd/bookings-web/lib/booking-format";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -349,7 +350,11 @@ function PriceRows({
     <dl className="space-y-1">
       <Row
         label="Price"
-        value={formatMoney(booking.price_minor, booking.currency)}
+        value={formatPrice(
+          booking.price_minor,
+          booking.currency,
+          booking.price_varies
+        )}
       />
       {toBusiness > 0 ? (
         <Row

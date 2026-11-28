@@ -2,7 +2,7 @@ import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { BookingAgendaItem } from "@barrelsgd/api-client";
 import {
   formatDay,
-  formatMoney,
+  formatPrice,
   formatTime,
 } from "@barrelsgd/bookings-web/lib/booking-format";
 import { cn } from "@barrelsgd/ui/lib/utils";
@@ -483,7 +483,7 @@ function BookingRow({
         <span className="text-foreground/80 block text-sm">
           {booking.service_name}
           {providerName ? ` with ${providerName}` : ""}
-          {`, ${formatMoney(booking.price_minor, booking.currency)}`}
+          {`, ${formatPrice(booking.price_minor, booking.currency, booking.price_varies)}`}
         </span>
       </span>
       <span className="flex flex-wrap gap-2">

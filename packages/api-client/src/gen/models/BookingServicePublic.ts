@@ -17,6 +17,11 @@ export type BookingServicePublic = {
   buffer_before_min: number;
   buffer_after_min: number;
   price_minor: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   active: boolean;
   sort_order: number;

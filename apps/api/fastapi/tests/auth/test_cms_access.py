@@ -83,14 +83,16 @@ async def test_cms_grant_downgrade_revoke_and_staff_isolation(
             json={"session_token": old["session_token"]},
         )
     ).status_code == 401
-    # Already-issued JWTs also see the new reduced permissions immediately.
+    # Already-issued JWTs die with their revoked session.
+    assert (await async_client.get(f"{BASE}/me", headers=headers)).status_code == 401
+    # A new sign-in sees the reduced permissions.
+    _, headers = await login()
     identity = await async_client.get(f"{BASE}/me", headers=headers)
     assert set(identity.json()["permission_keys"]) == {
         "cms.article.create",
         "cms.article.edit.own",
         "cms.article.submit",
     }
-    _, headers = await login()
     await grant("none")
     assert (await start()).status_code == 403
     assert (await async_client.get(f"{BASE}/me", headers=headers)).status_code == 401
