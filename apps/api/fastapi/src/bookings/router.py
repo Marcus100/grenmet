@@ -56,11 +56,13 @@ from . import (
     signup,
     studio,
 )
+from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
 from .schemas import (
     BookingAgenda,
     BookingAgendaItem,
     BookingAvailability,
+    BookingBusinessSignupStatus,
     BookingCalendarFeedLink,
     BookingCalendarFeedStatus,
     BookingClosureCreate,
@@ -1346,6 +1348,26 @@ async def complete_studio_booking(
 
 
 # --- public ----------------------------------------------------------------------------
+
+
+@router.get(
+    "/public/businesses/sign-up",
+    response_model=BookingBusinessSignupStatus,
+    summary="Whether businesses can sign themselves up",
+    description=(
+        "Says whether self sign-up (`POST /bookings/me/organisations`) is switched "
+        "on, and the free trial's length, so a page offers sign-up only while it "
+        "works. Needs no sign-in."
+    ),
+    operation_id="bookingsGetBusinessSignupStatus",
+    responses={429: {"model": RateLimitedBody, "description": "Too many requests"}},
+)
+@limiter.limit("60/minute")
+async def get_business_signup_status(*, request: Request) -> Any:
+    _ = request  # the rate limiter reads it
+    return BookingBusinessSignupStatus(
+        enabled=bookings_settings.SELF_SIGNUP_ENABLED, trial_days=signup.TRIAL_DAYS
+    )
 
 
 @router.get(

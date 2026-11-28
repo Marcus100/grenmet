@@ -125,6 +125,7 @@ export { bookingsDeleteClosure } from "./bookingsDeleteClosure.js";
 export { bookingsDeleteException } from "./bookingsDeleteException.js";
 export { bookingsGetAgenda } from "./bookingsGetAgenda.js";
 export { bookingsGetAvailability } from "./bookingsGetAvailability.js";
+export { bookingsGetBusinessSignupStatus } from "./bookingsGetBusinessSignupStatus.js";
 export { bookingsGetCalendarFeedStatus } from "./bookingsGetCalendarFeedStatus.js";
 export { bookingsGetListingReview } from "./bookingsGetListingReview.js";
 export { bookingsGetMyChoices } from "./bookingsGetMyChoices.js";

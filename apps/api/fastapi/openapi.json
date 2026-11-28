@@ -15487,6 +15487,56 @@
         }
       }
     },
+    "/api/v1/bookings/public/businesses/sign-up": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Whether businesses can sign themselves up",
+        "description": "Says whether self sign-up (`POST /bookings/me/organisations`) is switched on, and the free trial's length, so a page offers sign-up only while it works. Needs no sign-in.",
+        "operationId": "bookingsGetBusinessSignupStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingBusinessSignupStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsgetbusinesssignupstatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/public/businesses": {
       "get": {
         "tags": [
@@ -87815,6 +87865,27 @@
         ],
         "title": "BookingBusinessContact",
         "description": "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
+      },
+      "BookingBusinessSignupStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "True while self sign-up is switched on (`POST /bookings/me/organisations` answers). False: Barrels staff set businesses up."
+          },
+          "trial_days": {
+            "type": "integer",
+            "title": "Trial Days",
+            "description": "Length of the free trial a new business gets."
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "trial_days"
+        ],
+        "title": "BookingBusinessSignupStatus",
+        "description": "Whether a business can sign itself up right now (ADR-0066). Public, so the home\npage and the Studio can offer the sign-up only while it works."
       },
       "BookingBusinessType": {
         "type": "string",

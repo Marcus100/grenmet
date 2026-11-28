@@ -1275,6 +1275,7 @@ export type { BookingAgendaDay } from "./BookingAgendaDay.js";
 export type { BookingAgendaItem } from "./BookingAgendaItem.js";
 export type { BookingAvailability } from "./BookingAvailability.js";
 export type { BookingBusinessContact } from "./BookingBusinessContact.js";
+export type { BookingBusinessSignupStatus } from "./BookingBusinessSignupStatus.js";
 export type { BookingBusinessType } from "./BookingBusinessType.js";
 export { bookingBusinessType } from "./BookingBusinessType.js";
 export type { BookingCalendarFeedLink } from "./BookingCalendarFeedLink.js";
@@ -1645,6 +1646,14 @@ export type {
   BookingsGetAvailabilityStatus409,
   BookingsGetAvailabilityStatus422,
 } from "./BookingsGetAvailability.js";
+export type {
+  BookingsGetBusinessSignupStatusOptions,
+  BookingsGetBusinessSignupStatusResponse,
+  BookingsGetBusinessSignupStatusResponses,
+  BookingsGetBusinessSignupStatusStatus200,
+  BookingsGetBusinessSignupStatusStatus422,
+  BookingsGetBusinessSignupStatusStatus429,
+} from "./BookingsGetBusinessSignupStatus.js";
 export type {
   BookingsGetCalendarFeedStatusHeaders,
   BookingsGetCalendarFeedStatusOptions,
