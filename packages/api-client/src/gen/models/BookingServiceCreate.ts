@@ -40,6 +40,12 @@ export type BookingServiceCreate = {
    */
   price_minor?: number;
   /**
+   * @description The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
+  /**
    * @minimum 0
    * @maximum 100000000
    * @default 0

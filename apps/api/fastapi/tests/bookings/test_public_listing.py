@@ -123,6 +123,7 @@ async def test_a_listed_card_carries_only_the_public_fields(
                 "id": studio.service_id,
                 "name": "Classic full set",
                 "price_minor": 21000,
+                "price_varies": False,
                 "currency": "XCD",
                 "duration_min": 120,
             }

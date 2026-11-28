@@ -663,6 +663,7 @@ class _Importer:
                     status=BookingStatus.CONFIRMED.value,
                     source=BookingSource.STUDIO.value,
                     price_minor=svc.price_minor,
+                    price_varies=svc.price_varies,
                     deposit_minor=0,
                     currency=self.profile.currency,
                     notes=clip_notes(values.get("notes", "")),

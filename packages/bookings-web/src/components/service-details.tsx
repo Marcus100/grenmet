@@ -7,7 +7,11 @@ import type {
 import { useState } from "react";
 import { addOnsFor } from "../lib/add-ons";
 import { businessDepositOf, newClientsNote } from "../lib/booking-extras";
-import { formatDuration, formatMoney } from "../lib/booking-format";
+import {
+  formatDuration,
+  formatMoney,
+  formatPrice,
+} from "../lib/booking-format";
 import { isLongDescription } from "../lib/booking-link";
 import { dueAtBooking } from "../lib/booking-payment";
 import { bookingRulesLine } from "../lib/booking-policy";
@@ -111,7 +115,13 @@ export function ServiceDetails({
           </div>
           <div>
             <dt>Price</dt>
-            <dd>{formatMoney(service.price_minor, storefront.currency)}</dd>
+            <dd>
+              {formatPrice(
+                service.price_minor,
+                storefront.currency,
+                service.price_varies
+              )}
+            </dd>
           </div>
         </dl>
         {payment && !addOnsChosen ? (

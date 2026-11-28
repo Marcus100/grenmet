@@ -15,6 +15,12 @@ export type BookingPublicService = {
   description: string | null;
   duration_min: number;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise.

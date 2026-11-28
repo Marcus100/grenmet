@@ -63,6 +63,10 @@ BookingSignupTemplate = Literal[
     "nails",
     "lashes-brows",
     "massage-spa",
+    "braids-locs",
+    "makeup-artist",
+    "waxing-threading",
+    "skincare",
     "fitness-coach",
     "tutor",
     "tour-operator",
@@ -604,6 +608,13 @@ class BookingServiceCreate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] = 0
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] = 0
     price_minor: Minor = 0
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price ("From EC$150"): length, size or style can '
+            "make it higher. Display only: deposits and rules still use `price_minor`."
+        ),
+    )
     deposit_minor: Minor = 0
     active: bool = True
     sort_order: Annotated[int, Field(ge=0, le=10_000)] = 0
@@ -665,6 +676,7 @@ class BookingServiceUpdate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] | None = None
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] | None = None
     price_minor: Minor | None = None
+    price_varies: bool | None = None
     deposit_minor: Minor | None = None
     active: bool | None = None
     sort_order: Annotated[int, Field(ge=0, le=10_000)] | None = None
@@ -675,7 +687,9 @@ class BookingServiceUpdate(BaseModel):
     first_visit_lead_days: FirstVisitLeadDays = None
     first_visit_categories: AddOnCategories = None
 
-    @field_validator("active", "is_add_on", "also_add_on", "new_clients_only")
+    @field_validator(
+        "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
+    )
     @classmethod
     def _not_null(cls, value: bool | None) -> bool | None:
         # Leaving a flag out keeps it; an explicit null would write NULL to a
@@ -694,6 +708,7 @@ class BookingServicePublic(BaseModel):
     buffer_before_min: int
     buffer_after_min: int
     price_minor: int
+    price_varies: bool = False
     deposit_minor: int
     active: bool
     sort_order: int
@@ -883,6 +898,13 @@ class BookingAgendaItem(BaseModel):
     status: BookingStatus
     source: BookingSource
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1135,6 +1157,13 @@ class BookingStudioDetail(BaseModel):
     ends_at: UtcDateTime
     timezone: str
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1225,6 +1254,13 @@ class BookingPublicService(BaseModel):
     description: str | None
     duration_min: int
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1414,6 +1450,13 @@ class BookingFeaturedService(BaseModel):
     id: uuid.UUID
     name: str
     price_minor: int = Field(description="The service price in minor units.")
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     currency: str = Field(description="The business's currency, such as `XCD`.")
     duration_min: int
 
@@ -1676,6 +1719,13 @@ class BookingPublicDetail(BaseModel):
     timezone: str
     customer_name: str
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     currency: str
     cancel_cutoff_hours: int

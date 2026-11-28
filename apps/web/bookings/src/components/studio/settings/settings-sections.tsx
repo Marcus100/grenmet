@@ -14,6 +14,7 @@ import {
   formatDuration,
   formatHours,
   formatMoney,
+  formatPrice,
 } from "@barrelsgd/bookings-web/lib/booking-format";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import {
@@ -608,7 +609,7 @@ export function ContactSection({
 function serviceLine(item: BookingServicePublic, currency: string): string {
   const parts = [
     formatDuration(item.duration_min),
-    formatMoney(item.price_minor, currency),
+    formatPrice(item.price_minor, currency, item.price_varies),
   ];
   if (item.deposit_minor > 0) {
     parts.push(`${formatMoney(item.deposit_minor, currency)} deposit`);
