@@ -287,3 +287,19 @@ it("sends a live access token in the header without caching or leaking it into f
   expect(init?.cache).toBe("no-store");
   expect(init).not.toHaveProperty("accessToken");
 });
+
+it("sends an idempotency key as a header and keeps it out of fetch options", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(jsonResponse({ ok: true }));
+  await authApiFetch(config, "/billing/invoices/1/payments", unknownParser, {
+    method: "POST",
+    body: { amount_minor: 1 },
+    idempotencyKey: "key-1",
+  });
+  const init = fetchMock.mock.calls[0]?.[1];
+  const headers = new Headers(init?.headers);
+  expect(headers.get("idempotency-key")).toBe("key-1");
+  expect(headers.get("content-type")).toBe("application/json");
+  expect(init).not.toHaveProperty("idempotencyKey");
+});

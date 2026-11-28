@@ -167,9 +167,12 @@ export function IssuePanel({ invoice }: { invoice: InvoiceDetailPublic }) {
 }
 
 export function PaymentPanel({
+  idempotencyKey,
   invoice,
   today,
 }: {
+  /** One per page view: a double click or retry replays the first payment. */
+  idempotencyKey: string;
   invoice: InvoiceDetailPublic;
   today: string;
 }) {
@@ -182,6 +185,7 @@ export function PaymentPanel({
       </p>
       <form action={recordPaymentAction} className="grid max-w-md gap-3">
         <HiddenId id={invoice.id} />
+        <input name="idempotency_key" type="hidden" value={idempotencyKey} />
         <label className="grid gap-1 text-sm">
           Method
           <select className={FIELD} defaultValue="bank_transfer" name="method">

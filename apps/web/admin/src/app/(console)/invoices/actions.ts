@@ -27,6 +27,9 @@ import { requireGate } from "@/lib/staff-gate";
 // Server actions only validate and proxy to FastAPI, which re-checks the
 // caller and owns totals, tax, numbering and every state rule.
 
+const IDEMPOTENCY_KEY =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 async function staffToken(returnTo: string): Promise<string> {
   const gate = await requireGate(returnTo);
   if (gate.status !== "staff") redirect("/");
@@ -125,8 +128,12 @@ export async function recordPaymentAction(formData: FormData): Promise<never> {
   const token = await staffToken(invoicePath(id));
   const payment = parsePayment(formData);
   if (!payment.ok) redirect(`${invoicePath(id)}?notice=invalid`);
+  // One key per rendered form, so a double click or a retry cannot record the
+  // payment twice: FastAPI replays the first answer for a repeated key.
+  const key = String(formData.get("idempotency_key") ?? "");
+  if (!IDEMPOTENCY_KEY.test(key)) redirect(`${invoicePath(id)}?notice=invalid`);
   return await perform(id, "paid", () =>
-    recordPayment(token, id, payment.value)
+    recordPayment(token, id, key, payment.value)
   );
 }
 

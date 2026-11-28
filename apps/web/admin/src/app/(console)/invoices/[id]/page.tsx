@@ -113,7 +113,11 @@ export default async function InvoicePage({
 
       {isDraft ? <IssuePanel invoice={invoice} /> : null}
       {isOpen ? (
-        <PaymentPanel invoice={invoice} today={todayInGrenada()} />
+        <PaymentPanel
+          idempotencyKey={crypto.randomUUID()}
+          invoice={invoice}
+          today={todayInGrenada()}
+        />
       ) : null}
       {invoice.status === "issued" ? <VoidPanel invoice={invoice} /> : null}
     </>
