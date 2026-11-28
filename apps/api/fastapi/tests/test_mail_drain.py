@@ -5,8 +5,10 @@ request does not wait for; a redeploy used to drop the ones still sending.
 """
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -81,3 +83,23 @@ async def test_lifespan_drains_mail_before_closing_the_databases(
     async with main.lifespan(main.app):
         assert order == []
     assert order == ["drain", *["close"] * 6]
+
+
+def test_the_drain_fits_the_container_stop_budget() -> None:
+    """uvicorn's graceful shutdown, then the drain, then closing the engines must end
+    before the deploy stop_grace_period, or Docker kills the engine close."""
+    root = Path(__file__).resolve().parents[4]
+    dockerfile = root / "apps/api/fastapi/Dockerfile.prod"
+    compose = root / "infra/docker/docker-compose.deploy.yml"
+    if not (dockerfile.exists() and compose.exists()):
+        pytest.skip("deploy files are not in this checkout")
+    graceful = re.search(
+        r'"--timeout-graceful-shutdown",\s*"(\d+)"', dockerfile.read_text()
+    )
+    api_service = compose.read_text().split("\n  api:", 1)[1]
+    grace = re.search(r"stop_grace_period:\s*(\d+)s", api_service)
+    assert graceful and grace
+    engine_close_margin = 2
+    assert int(
+        graceful.group(1)
+    ) + main.MAIL_DRAIN_SECONDS + engine_close_margin <= int(grace.group(1))

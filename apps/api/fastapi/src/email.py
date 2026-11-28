@@ -45,6 +45,8 @@ SEND_SLOT_WAIT_SECONDS = 5.0
 # grouped notification whose text changed). Failed sends are not stored, so the
 # mail was accepted the first time.
 RESEND_IDEMPOTENCY_REUSED = "invalid_idempotent_request"
+# Prefixes callers use for idempotency keys (src/notifications); logged as key_kind.
+IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "outbox"})
 
 resend.default_http_client = resend.RequestsClient(timeout=RESEND_TIMEOUT_SECONDS)
 # Other React Email renders; the card path passes a shorter timeout (email_layout).
@@ -302,6 +304,13 @@ def safe_reply_to(value: str | None) -> str | None:
 # ── Sending ───────────────────────────────────────────────────────────────────
 
 
+def _key_kind(idempotency_key: str | None) -> str:
+    """The key's prefix (``notification-delivery``, ``outbound-email``, ``outbox``),
+    never its id, so it is safe to log."""
+    kind = (idempotency_key or "").partition("/")[0]
+    return kind if kind in IDEMPOTENCY_KEY_KINDS else "other"
+
+
 def _resend_send(
     params: resend.Emails.SendParams, idempotency_key: str | None
 ) -> str | None:
@@ -372,7 +381,16 @@ def send_email(
         ):
             email_id = _resend_send(params, idempotency_key)
         if email_id is None:
-            logger.info("Email already accepted by Resend for this idempotency key")
+            # Treated as sent on the reading that Resend keeps keys only for
+            # accepted sends; WARNING so a wrong reading shows up in Sentry Logs.
+            logger.warning(
+                "Resend refused a reused idempotency key; treating the email as sent",
+                extra={
+                    "area": "email.resend_idempotent_replay",
+                    "event": "resend_idempotent_replay",
+                    "key_kind": _key_kind(idempotency_key),
+                },
+            )
         else:
             logger.info("Email sent via Resend (id=%s)", email_id)
         return

@@ -359,8 +359,10 @@ OPENAPI_TAGS = [
 
 
 # Fire-and-forget mail still sending at shutdown (sign-in codes, password setup,
-# security alerts) gets this long, inside the API container's 25 s stop grace period.
-MAIL_DRAIN_SECONDS = 10.0
+# security alerts) gets this long. Budget: uvicorn's 15 s graceful shutdown, then
+# this drain, then closing the engines, all inside the deploy stop_grace_period of
+# 25 s (Dockerfile.prod, docker-compose.deploy.yml; tests/test_mail_drain.py).
+MAIL_DRAIN_SECONDS = 7.0
 
 
 async def drain_background_mail(wait_seconds: float = MAIL_DRAIN_SECONDS) -> int:

@@ -77,19 +77,33 @@ def test_the_idempotency_key_reaches_resend(
     assert "Idempotency-Key" not in resend_http.calls[1]["headers"]
 
 
-def test_a_reused_key_counts_as_sent(resend_http: _FakeHttp) -> None:
-    """Resend stores only successful sends, so a 409 for a changed body means the
-    first attempt was accepted: the retry must not fail and send again later."""
+def test_a_reused_key_counts_as_sent(
+    resend_http: _FakeHttp, caplog: pytest.LogCaptureFixture
+) -> None:
+    """On the reading that Resend stores only successful sends, a 409 for a changed
+    body means the first attempt was accepted: the retry must not fail and send
+    again later. That reading is not in Resend's docs, so it logs a WARNING with a
+    structured field that makes each case visible."""
     resend_http.reply(
         409, {"name": "invalid_idempotent_request", "message": "Same key, new body"}
     )
-    _real_send_email(
-        email_to="reader@example.com",
-        subject="Hi",
-        html_content="re-rendered",
-        idempotency_key="notification-delivery/1",
-    )
+    with caplog.at_level(logging.WARNING, logger="src.email"):
+        _real_send_email(
+            email_to="reader@example.com",
+            subject="Hi",
+            html_content="re-rendered",
+            idempotency_key="notification-delivery/1",
+        )
     assert len(resend_http.calls) == 1
+    [record] = [
+        r
+        for r in caplog.records
+        if getattr(r, "event", None) == "resend_idempotent_replay"
+    ]
+    assert record.levelno == logging.WARNING
+    assert record.__dict__["key_kind"] == "notification-delivery"
+    assert record.__dict__["area"] == "email.resend_idempotent_replay"
+    assert "reader@example.com" not in record.getMessage()
 
 
 def test_other_resend_errors_still_raise(resend_http: _FakeHttp) -> None:
