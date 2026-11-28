@@ -8,9 +8,22 @@ import { SECTIONS } from "@/lib/nav";
 /** Daily editions listed; older ones stay reachable from the archive page. */
 export const LLMS_BRIEF_LIMIT = 30;
 
+type ReviewStatus = "sample" | "editorial-preview";
+
+/** The same label the reader page shows above a story that is not final. */
+function reviewLabel(status: ReviewStatus | undefined): string | undefined {
+  if (status === "editorial-preview") {
+    return "Editorial preview";
+  }
+  return status === "sample"
+    ? "Sample story (demonstration content)"
+    : undefined;
+}
+
 export interface LlmsArticle {
   readonly dek: string;
   readonly publishedAt: string;
+  readonly reviewStatus?: ReviewStatus;
   readonly section: string;
   readonly slug: string;
   readonly title: string;
@@ -19,6 +32,7 @@ export interface LlmsArticle {
 export interface LlmsBrief {
   readonly date: string;
   readonly dek: string;
+  readonly reviewStatus?: ReviewStatus;
   readonly title: string;
 }
 
@@ -56,7 +70,11 @@ export function buildLlmsText(
         links: input.articles.map((article) => ({
           title: article.title,
           url: absoluteUrl(siteUrl, `/${article.section}/${article.slug}`),
-          description: [article.publishedAt, article.dek]
+          description: [
+            article.publishedAt,
+            reviewLabel(article.reviewStatus),
+            article.dek,
+          ]
             .filter(Boolean)
             .join(". "),
         })),
@@ -75,7 +93,9 @@ export function buildLlmsText(
         links: input.briefs.slice(0, LLMS_BRIEF_LIMIT).map((brief) => ({
           title: brief.title,
           url: absoluteUrl(siteUrl, `/today/${brief.date}`),
-          description: [brief.date, brief.dek].filter(Boolean).join(". "),
+          description: [brief.date, reviewLabel(brief.reviewStatus), brief.dek]
+            .filter(Boolean)
+            .join(". "),
         })),
       },
       {

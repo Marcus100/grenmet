@@ -39,7 +39,11 @@ export async function GET(): Promise<Response> {
   // Cached (briefly) only when both feeds answered fresh.
   const fresh = active?.status === "ok" && past?.status === "ok";
   return llmsTxtResponse(
-    buildLlmsText(env.NEXT_PUBLIC_SITE_URL, { active: current, past: earlier }),
+    buildLlmsText(env.NEXT_PUBLIC_SITE_URL, {
+      active: current,
+      activeStale: active?.status === "stale",
+      past: earlier,
+    }),
     fresh,
     ALERTS_MAX_AGE
   );

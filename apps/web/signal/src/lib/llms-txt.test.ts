@@ -51,6 +51,24 @@ describe("signal llms.txt", () => {
     );
   });
 
+  it("labels sample stories and editorial previews as the reader page does", () => {
+    const labelled = buildLlmsText(SITE, {
+      articles: [
+        { ...article, reviewStatus: "sample" },
+        { ...article, slug: "preview", reviewStatus: "editorial-preview" },
+      ],
+      briefs: [{ ...brief, reviewStatus: "sample" }],
+      collections: [],
+    });
+    expect(labelled).toContain(
+      "2026-06-13. Sample story (demonstration content). Hazy skies"
+    );
+    expect(labelled).toContain("2026-06-13. Editorial preview. Hazy skies");
+    expect(labelled).toContain(
+      "2026-11-28. Sample story (demonstration content). Five things."
+    );
+  });
+
   it("never links the newsletter status page", () => {
     expect(text).not.toContain("subscribe/status");
   });

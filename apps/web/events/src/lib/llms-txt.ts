@@ -46,6 +46,11 @@ export function buildLlmsText(
         heading: "Pages",
         links: [
           {
+            title: "Home",
+            url: absoluteUrl(siteUrl, "/"),
+            description: "featured events and what's on this weekend.",
+          },
+          {
             title: "What's on",
             url: absoluteUrl(siteUrl, "/events"),
             description:

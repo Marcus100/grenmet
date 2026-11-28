@@ -24,14 +24,28 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   }));
 }
 
+function activeEmpty(input: {
+  readonly active: readonly unknown[] | null;
+  readonly activeStale?: boolean;
+}): string {
+  if (input.active === null) {
+    return "The alert feed could not be read just now; check the home page before relying on this list.";
+  }
+  return input.activeStale
+    ? "None in the last copy of the feed, which may be out of date."
+    : "No alert is in force right now.";
+}
+
 /**
- * The llms.txt body. A list is null when the feed could not be read; the file
- * then says so instead of claiming there is no alert in force.
+ * The llms.txt body. A list is null when the feed could not be read, and
+ * `activeStale` is true when the current-alerts list is an old copy; in both
+ * cases the file says so and never claims there is no alert in force.
  */
 export function buildLlmsText(
   siteUrl: string,
   input: {
     readonly active: readonly ListedAlert[] | null;
+    readonly activeStale?: boolean;
     readonly past: readonly ListedAlert[] | null;
   }
 ): string {
@@ -50,6 +64,8 @@ export function buildLlmsText(
   const past = capped(input.past);
   const unreadable =
     "The alert feed could not be read just now; check the home page before relying on this list.";
+  const outOfDate =
+    "The alert feed could not be refreshed, so this list may be out of date; check the home page before relying on it.";
   return llmsText({
     name: "Grenada weather alerts",
     summary:
@@ -75,13 +91,19 @@ export function buildLlmsText(
           { title: "About these alerts", url: absoluteUrl(siteUrl, "/about") },
         ],
       },
+      ...(input.activeStale && input.active !== null
+        ? [
+            {
+              heading: "Feed status",
+              links: [],
+              empty: outOfDate,
+            },
+          ]
+        : []),
       {
         heading: "Alerts in force",
         links: alertLinks(siteUrl, active),
-        empty:
-          input.active === null
-            ? unreadable
-            : "No alert is in force right now.",
+        empty: activeEmpty(input),
       },
       {
         heading: "Past alerts",

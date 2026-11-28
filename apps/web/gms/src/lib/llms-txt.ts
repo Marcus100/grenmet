@@ -19,6 +19,16 @@ export function buildLlmsText(siteUrl: string): string {
     details:
       "The Grenada Meteorological Service is the national weather service of Grenada, Carriacou and Petite Martinique. Forecasts, warnings and bulletins on this site are the official ones; times are Grenada time (UTC-4).",
     sections: [
+      {
+        heading: "Home",
+        links: [
+          {
+            title: "Home",
+            url: url("/"),
+            description: SITE_DESCRIPTION,
+          },
+        ],
+      },
       ...NAV_SECTIONS.map((section) => ({
         heading: section.label,
         links: [

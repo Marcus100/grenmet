@@ -63,11 +63,14 @@ export function buildLlmsText(
     sections: [
       {
         heading: "Pages",
-        links: FIXED_PAGES.map((page) => ({
-          title: page.title,
-          url: `${base}${page.path}`,
-          description: page.description,
-        })),
+        links: [
+          { title: "Home", url: `${base}/` },
+          ...FIXED_PAGES.map((page) => ({
+            title: page.title,
+            url: `${base}${page.path}`,
+            description: page.description,
+          })),
+        ],
       },
       ...SECTIONS.map((section) => ({
         heading: SECTION_LABELS[section],

@@ -35,6 +35,16 @@ describe("cap llms.txt", () => {
     expect(failed).not.toContain("No alert is in force");
   });
 
+  it("never says no alert is in force from an out-of-date feed copy", () => {
+    const text = buildLlmsText(SITE, {
+      active: [],
+      activeStale: true,
+      past: [],
+    });
+    expect(text).not.toContain("No alert is in force");
+    expect(text).toContain("may be out of date");
+  });
+
   it("lists an alert once even when it is in both feeds, like the sitemap", () => {
     const text = buildLlmsText(SITE, { active: [alert], past: [alert] });
     expect(text.split(alert.identifier).length - 1).toBe(1);
