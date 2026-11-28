@@ -13,6 +13,13 @@ export const bookingServiceCreateSchema = z.object({
   buffer_before_min: z.int().min(0).max(240).optional().default(0),
   buffer_after_min: z.int().min(0).max(240).optional().default(0),
   price_minor: z.int().min(0).max(100000000).optional().default(0),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.'
+    ),
   deposit_minor: z.int().min(0).max(100000000).optional().default(0),
   active: z.boolean().optional().default(true),
   sort_order: z.int().min(0).max(10000).optional().default(0),

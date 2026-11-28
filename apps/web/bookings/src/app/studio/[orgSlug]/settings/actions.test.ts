@@ -772,6 +772,7 @@ describe("services", () => {
       buffer_before_min: 0,
       buffer_after_min: 10,
       price_minor: 15_000,
+      price_varies: false,
       deposit_minor: 2550,
       active: true,
       is_add_on: false,
@@ -781,6 +782,34 @@ describe("services", () => {
       first_visit_lead_days: null,
       first_visit_categories: null,
     });
+  });
+
+  it("saves a starting price when the box is ticked (#2054)", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, priceVaries: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ price_minor: 15_000, price_varies: true })
+    );
+  });
+
+  it("never saves a starting price on an add-on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", priceVaries: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, price_varies: false })
+    );
   });
 
   it("saves an add-on with the categories it follows", async () => {

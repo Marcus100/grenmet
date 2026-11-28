@@ -48,7 +48,7 @@ import {
 import {
   formatDateTime,
   formatDuration,
-  formatMoney,
+  formatPrice,
   localDay,
   timeZonePlace,
 } from "../lib/booking-format";
@@ -339,7 +339,9 @@ function BookingDone({
           <BookedAddOns currency={currency} lines={booking.add_ons} />
           <div>
             <dt>{booking.add_ons?.length ? "Total" : "Price"}</dt>
-            <dd>{formatMoney(booking.price_minor, currency)}</dd>
+            <dd>
+              {formatPrice(booking.price_minor, currency, booking.price_varies)}
+            </dd>
           </div>
         </dl>
         {booking.payment && (
@@ -447,7 +449,11 @@ function BookAgain({
               <span className="service-name">{service.name}</span>
               <span className="muted">
                 {formatDuration(service.duration_min)} ·{" "}
-                {formatMoney(service.price_minor, storefront.currency)}
+                {formatPrice(
+                  service.price_minor,
+                  storefront.currency,
+                  service.price_varies
+                )}
                 {namesProvider && provider
                   ? ` · last time with ${provider.name}`
                   : ""}
@@ -1501,6 +1507,7 @@ function BookingFlowBody({
     dueMinor: knownDue,
     durationMin: service?.duration_min,
     priceMinor: totals?.priceMinor,
+    priceVaries: service?.price_varies,
     serviceName: service?.name,
     startsAt,
     timeZone: storefront.timezone,

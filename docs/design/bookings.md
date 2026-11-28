@@ -391,6 +391,14 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   yet" with "Want online bookings for your business?" (Barrels support's
   address as a link and as text). Both states end with a "Joining a business
   that is already here?" card.
+- **Starting prices** (#2054). A service marked "Starting price" in its
+  Studio form (one checkbox under the money fields) shows "From EC$250"
+  wherever its price appears: the booking page's rows and details, the sticky
+  summary, the add-on total, the confirmation and manage pages, the home page
+  card tiles, the Studio's agenda, its booking detail, its New booking search and
+  its Services list. The word is plain text before the figure, never a badge or
+  a colour. A booking keeps the label it was made with. Search engines get a
+  minimum price (`priceSpecification.minPrice`), never a price.
 - **Install.** A web app manifest (`/studio-manifest.webmanifest`, linked from
   the studio layout) names the app "Barrels Bookings Studio" ("Studio"), opens
   `/studio` standalone, theme `#15006b`, background `#f4f5f8`, with navy

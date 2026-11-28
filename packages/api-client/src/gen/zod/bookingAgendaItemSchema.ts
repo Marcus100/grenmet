@@ -20,6 +20,13 @@ export const bookingAgendaItemSchema = z.object({
   status: bookingStatusSchema,
   source: bookingSourceSchema,
   price_minor: z.int(),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+    ),
   deposit_minor: z.int(),
   deposit_to_business_minor: z
     .int()

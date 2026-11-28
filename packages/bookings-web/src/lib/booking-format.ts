@@ -127,6 +127,19 @@ export function currencyPrefix(currency: string): string {
   return CURRENCY_PREFIX[code] ?? code;
 }
 
+/**
+ * A price as shown to a customer: "EC$150", or "From EC$150" when the business marked
+ * it as a starting price that length, size or style can raise (#2054).
+ */
+export function formatPrice(
+  minor: number,
+  currency: string,
+  varies = false
+): string {
+  const amount = formatMoney(minor, currency);
+  return varies ? `From ${amount}` : amount;
+}
+
 export function formatMoney(minor: number, currency: string): string {
   const code = currency.trim().toUpperCase();
   // The sign goes before the currency: "-EC$210", never "EC$-210".

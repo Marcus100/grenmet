@@ -87639,6 +87639,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -88565,6 +88571,12 @@
             "type": "integer",
             "title": "Price Minor",
             "description": "The service price in minor units."
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
           },
           "currency": {
             "type": "string",
@@ -90672,6 +90684,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -90997,6 +91015,12 @@
             "type": "integer",
             "title": "Price Minor"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
+          },
           "deposit_minor": {
             "type": "integer",
             "title": "Deposit Minor"
@@ -91122,6 +91146,12 @@
             "minimum": 0.0,
             "title": "Price Minor",
             "default": 0
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price (\"From EC$150\"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",
@@ -91266,6 +91296,11 @@
           "price_minor": {
             "type": "integer",
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",
@@ -91440,6 +91475,17 @@
               }
             ],
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Varies"
           },
           "deposit_minor": {
             "anyOf": [
@@ -92316,6 +92362,12 @@
           "price_minor": {
             "type": "integer",
             "title": "Price Minor"
+          },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies",
+            "description": "The price is a starting price: show it as \"From <price>\". The final amount can be higher and is agreed at the business.",
+            "default": false
           },
           "deposit_minor": {
             "type": "integer",

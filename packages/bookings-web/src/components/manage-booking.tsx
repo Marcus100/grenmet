@@ -11,7 +11,7 @@ import {
 import {
   formatDateTime,
   formatHours,
-  formatMoney,
+  formatPrice,
 } from "../lib/booking-format";
 import {
   acceptedAwaitingPayment,
@@ -250,7 +250,13 @@ export function ManageBooking({
         <BookedAddOns currency={booking.currency} lines={booking.add_ons} />
         <div>
           <dt>{booking.add_ons?.length ? "Total" : "Price"}</dt>
-          <dd>{formatMoney(booking.price_minor, booking.currency)}</dd>
+          <dd>
+            {formatPrice(
+              booking.price_minor,
+              booking.currency,
+              booking.price_varies
+            )}
+          </dd>
         </div>
       </dl>
       <BookingPayment booking={booking} />
