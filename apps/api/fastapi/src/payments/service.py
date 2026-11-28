@@ -209,7 +209,11 @@ async def _get_owned(
         Intent.id == intent_id, Intent.organisation_id == organisation_id
     )
     if lock:
-        statement = statement.with_for_update()
+        # Refresh a copy this session already holds: callers check the status
+        # after taking the lock, and a stale one would let them act twice.
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
     intent = (await session.execute(statement)).scalar_one_or_none()
     if intent is None:
         raise IntentNotFoundError()

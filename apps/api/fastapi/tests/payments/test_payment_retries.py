@@ -10,10 +10,13 @@ import uuid
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.payments.models import LedgerEntry, LedgerKind, Refund
+from src.database import async_session_factory
+from src.payments import service
+from src.payments.models import Intent, LedgerEntry, LedgerKind, Refund
+from src.payments.providers.base import ProviderEvent
 from tests.organisations.support import headers_for
 from tests.payments.conftest import (
     Handler,
@@ -23,7 +26,7 @@ from tests.payments.conftest import (
     slow_stripe,
     wrap_stripe,
 )
-from tests.payments.test_payments import _keyed, _org, _stripe_intent
+from tests.payments.test_payments import _create, _keyed, _org, _stripe_intent
 
 API = "/api/v1/payments"
 WEBHOOK = f"{API}/public/webhooks/stripe"
@@ -40,6 +43,12 @@ async def _captured_stripe_payment(
         await client.post(WEBHOOK, content=body, headers=headers)
     ).status_code == 200
     return intent_id, headers_for(admin, org.id)
+
+
+async def _manual_intent(client: httpx.AsyncClient, org: object, admin: object) -> str:
+    """A manual intent, still waiting for its payment."""
+    created = await _create(client, org, admin)  # type: ignore[arg-type]
+    return created["intent"]["id"]
 
 
 async def _count(db: AsyncSession, kind: LedgerKind) -> int:
@@ -222,10 +231,38 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     stripe_env: StripeStub,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sequential replays are covered in ``test_payments.py`` and out-of-order
     reports in ``test_webhook_order.py``; this sends the same sale concurrently,
-    under the same and under a new event id."""
+    under the same and under a new event id.
+
+    The overlap is forced: every delivery reads the intent (``_locate``) before
+    the first one, holding the row lock, applies the payment, so the others wait
+    on ``FOR UPDATE`` with the pre-payment status already loaded. Without the
+    ``populate_existing`` refresh the twin event credits the sale again."""
+    deliveries = 3
+    located: list[object] = []
+    all_located = asyncio.Event()
+    real_locate = service._locate
+    real_apply_success = service._apply_success
+
+    async def locate(session: AsyncSession, event: ProviderEvent) -> object:
+        intent = await real_locate(session, event)
+        located.append(intent)
+        if len(located) == deliveries:
+            all_located.set()
+        return intent
+
+    async def apply_success(
+        session: AsyncSession, intent: object, event: ProviderEvent
+    ) -> str:
+        await asyncio.wait_for(all_located.wait(), timeout=10)
+        await asyncio.sleep(0.2)  # let the others reach FOR UPDATE and block
+        return await real_apply_success(session, intent, event)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(service, "_locate", locate)
+    monkeypatch.setattr(service, "_apply_success", apply_success)
     org, admin = await _org(db_async)
     intent_id = await _stripe_intent(async_client, org, admin)
     body, headers = signed(checkout_completed(intent_id))
@@ -236,6 +273,7 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
         async_client.post(WEBHOOK, content=body, headers=headers),
         async_client.post(WEBHOOK, content=other, headers=other_headers),
     )
+    assert len(located) == deliveries
     assert [a.status_code for a in answers] == [200, 200, 200]
     assert await _count(db_async, LedgerKind.CHARGE) == 1
     detail = (
@@ -245,3 +283,24 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     ).json()
     assert detail["intent"]["captured_minor"] == 5000
     assert detail["intent"]["status"] == "succeeded"
+
+
+async def test_a_locked_read_refreshes_an_intent_the_session_already_holds(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """``_get_owned(lock=True)`` must not hand back a stale copy: the manual payment
+    and refund paths check the status after taking the lock."""
+    org, admin = await _org(db_async)
+    intent_id = uuid.UUID(await _manual_intent(async_client, org, admin))
+    async with async_session_factory() as session:
+        held = await service._get_owned(session, org.id, intent_id, lock=False)
+        assert held.status == "requires_payment"
+        async with async_session_factory() as other:
+            await other.execute(
+                update(Intent).where(Intent.id == intent_id).values(status="succeeded")
+            )
+            await other.commit()
+        locked = await service._get_owned(session, org.id, intent_id, lock=True)
+        assert locked is held
+        assert locked.status == "succeeded"
+        await session.rollback()
