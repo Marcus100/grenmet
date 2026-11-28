@@ -10,6 +10,7 @@ import { BusinessListing } from "@/components/home/business-listing";
 import { BottomNav, SideRail } from "@/components/home/home-nav";
 import { env } from "@/env";
 import { listingQuery } from "@/lib/business-listing-query";
+import { getSignupStatus } from "@/lib/business-signup";
 import { getPublicBusinesses } from "@/lib/public-businesses";
 
 export const metadata: Metadata = {
@@ -25,7 +26,10 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }>) {
   const query = listingQuery(await searchParams);
-  const listing = await getPublicBusinesses(query);
+  const [listing, signup] = await Promise.all([
+    getPublicBusinesses(query),
+    getSignupStatus(),
+  ]);
   // The nav's "Types of business" link jumps to a block shown only with types.
   const showTypes = (listing?.types_available?.length ?? 0) > 0;
   return (
@@ -92,12 +96,13 @@ export default async function HomePage({
             Salon, clinic, garage, gym, office or tutor: take bookings online
             with your own page, services and hours. A business chooses whether
             it is listed here.
+            {signup.enabled ? ` Free for ${signup.trialDays} days.` : null}
           </p>
           <Link
             className="press bg-background text-foreground focus-visible:ring-offset-foreground inline-flex h-12 items-center self-start rounded-full px-6 text-[15px] font-bold focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:outline-none"
-            href="/studio"
+            href={signup.enabled ? "/studio/signup" : "/studio"}
           >
-            Open the studio
+            {signup.enabled ? "Start your business" : "Open the studio"}
           </Link>
         </section>
 
