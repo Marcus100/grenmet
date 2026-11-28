@@ -66,7 +66,8 @@ agent instructions. Nothing here relaxes a root rule.
   `dev`. Before merging, run `gh pr checks <num> --watch --fail-fast` until it
   exits 0 on that head, and leave the fresh-context review as a PR comment that
   names the reviewer. A `risk:high` PR also gets a `security-reviewer` pass with
-  no open finding first. Unattended routines do the same from their own branch.
+  no open finding first, and a review by the other model family
+  ([Cross-family review](#cross-family-review-for-riskhigh)). Unattended routines do the same from their own branch.
   A PR that changes an agent-rules or enforcement file follows [Merging into dev](#merging-into-dev)
   below. If `origin/dev` advances, integrate it and revalidate only when it
   conflicts, touches files the PR also changes, or changes a generated contract
@@ -130,7 +131,8 @@ Every PR, in this order:
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
    a PR comment that names the reviewer. A `risk:high` PR also has a clean
-   `security-reviewer` pass, named in the PR body.
+   `security-reviewer` pass, named in the PR body, and a cross-family review
+   with no blocking finding (below).
 3. Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
@@ -145,6 +147,39 @@ Every PR, in this order:
    routine PRs went green within minutes on 27 November and sat open and
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
+
+### Cross-family review for risk:high
+
+Owner decision, 28 Nov 2026. Two reviewers from the same model family share
+most of their blind spots, and the author's family shares them too. On 28 Nov a
+Codex review of a Claude-written guard test (#2057) found a blocking gap that
+the Claude author had missed. So a `risk:high` PR (auth, payments, security,
+data deletion) also needs a review by the **other** family on its head: Codex
+reviews a Claude-authored PR, Claude reviews a Codex-authored PR.
+
+- **Claude author, Codex reviewer.** The Codex GitHub connector is not
+  connected (see the agent-rules lane below), so use the local CLI from an
+  attended WSL session, read-only, with stdin closed (without `</dev/null` it
+  waits for input and exits with no review):
+
+  ```bash
+  git diff origin/dev...HEAD > /tmp/pr.diff
+  codex exec --sandbox read-only --skip-git-repo-check -C "$PWD" \
+    "Review PR <num> at <head sha> as a fresh-context reviewer. Diff: /tmp/pr.diff. \
+     Read files only; modify nothing. Findings marked blocking or non-blocking with \
+     file:line and a scenario, then 'Verdict: no blocking findings' or \
+     'Verdict: blocking findings'." </dev/null
+  ```
+
+- **Codex author, Claude reviewer.** A fresh-context Claude session or
+  subagent given `.claude/agents/code-reviewer.md` and the diff.
+- Post the result as a PR comment that names the reviewer, its family and the
+  full head sha. Fix blocking findings, push, and review the new head again.
+- A session without the other family's tool (cloud sessions and routines have
+  no `codex` CLI) does not merge a `risk:high` PR: it leaves the PR open with
+  CI green and the same-family reviews done, reports it under step 5 with the
+  reason `needs cross-family review`, and an attended session finishes it.
+- Ordinary and `risk:low` PRs keep one fresh-context review.
 
 The merge command names the repository (`--repo Marcus100/grenmet`), pins the
 full 40-character sha of the PR's current head, and runs alone: no other git or
