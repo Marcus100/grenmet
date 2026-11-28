@@ -1,5 +1,4 @@
 import logging
-import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,39 +33,42 @@ def _known_revisions() -> frozenset[str]:
     return frozenset(rev.revision for rev in _script_directory().walk_revisions())
 
 
-#: Revision ids end in their date (``bookingpricevaries20261128``); enforced for
-#: every head by tests/test_migration_revision_ids.py.
-_REVISION_DATE = re.compile(r"(20\d{6})$")
+async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
+    """A newer release migrated the database, and this image can run on it.
 
-
-def _revision_date(revision: str) -> str | None:
-    match = _REVISION_DATE.search(revision)
-    return match.group(1) if match else None
-
-
-@lru_cache(maxsize=1)
-def _newest_head_date() -> str | None:
-    dates = [d for d in (_revision_date(h) for h in _migration_heads()) if d]
-    return max(dates) if dates else None
-
-
-def _schema_ahead(current: frozenset[str]) -> bool:
-    """The database is at a newer release's migrations, which this image can run on.
-
-    True only when every revision in ``alembic_version`` is either one of this
-    release's heads or unknown to it with a date no earlier than its newest
-    head. A known non-head revision (a branch still behind) or an unknown id
-    with no newer date (a wrong or foreign stamp) is not ahead. Old code keeps
-    working on a newer schema because migrations are additive
-    (tests/test_migration_safety.py)."""
+    Each release records its heads and every revision it ships after prestart
+    migrates (``src/utils/schema_release.py``). The database is ahead when its
+    revisions equal the recorded heads (that release finished migrating) and
+    every head of this image is a known revision (that release descends from
+    this one). A wrong, foreign or half-applied stamp fails one of the two.
+    Old code keeps working on a newer schema because migrations are additive
+    (``tests/test_migration_safety.py``)."""
+    tables = await session.execute(
+        text(
+            "SELECT to_regclass('public.schema_release_head') IS NOT NULL "
+            "AND to_regclass('public.schema_known_revision') IS NOT NULL"
+        )
+    )
+    if not tables.scalar():
+        return False
+    recorded = frozenset(
+        (
+            await session.execute(
+                text("SELECT revision FROM public.schema_release_head")
+            )
+        ).scalars()
+    )
+    if not recorded or recorded != current:
+        return False
     heads = _migration_heads()
-    unknown = current - _known_revisions()
-    if not unknown or (current - unknown) - heads:
-        return False
-    newest = _newest_head_date()
-    if newest is None:
-        return False
-    return all((_revision_date(r) or "") >= newest for r in unknown)
+    known = await session.execute(
+        text(
+            "SELECT count(*) FROM public.schema_known_revision "
+            "WHERE revision = ANY(:heads)"
+        ),
+        {"heads": sorted(heads)},
+    )
+    return known.scalar() == len(heads)
 
 
 #: Logged once per process: a probe runs every 15 s.
@@ -146,7 +148,7 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         )
         current = frozenset(versions.scalars())
         if current != _migration_heads():
-            if _schema_ahead(current):
+            if await _schema_ahead(session, current):
                 # A newer release migrated the database: this image is the old
                 # one during a deploy, or the target of a rollback. Additive
                 # migrations keep it working, so stay in rotation (break-test

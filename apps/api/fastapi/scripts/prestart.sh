@@ -59,6 +59,13 @@ else
 fi
 echo ""
 
+# Record this release's heads and revisions, so an older image (the previous
+# container during this deploy, or a rollback) can tell this schema is a newer
+# release's and stay ready (src/utils/schema_release.py).
+echo "🧾 Recording the release's migration lineage..."
+python -m src.utils.schema_release
+echo ""
+
 # Weather schema has its own URL, migration history and metadata.
 if [ -n "${WXPRODUCTS_DATABASE_URL:-}" ]; then
     echo "Migrating separate weather-products database..."
