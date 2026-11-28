@@ -1061,6 +1061,9 @@ class WorkerSettings:
     # attempts and backoff, so keep arq-level tries at 1.
     job_timeout = 300
     max_tries = 1
+    # On SIGTERM (a deploy) let running jobs finish for up to 60 s before
+    # cancelling them; the compose stop_grace_period is 75 s.
+    job_completion_wait = 60
     cron_jobs = [
         # Drain the CAP publish outbox every CAP_JOB_POLL_SECONDS (default 10s).
         cron(

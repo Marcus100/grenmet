@@ -328,3 +328,5 @@ class NhcWorkerSettings:
     health_check_interval = 30
     health_check_key = "grenmet:nhc:health"
     max_tries = 1
+    # On SIGTERM let a running job finish for up to 60 s (stop_grace_period 75 s).
+    job_completion_wait = 60

@@ -33,6 +33,9 @@ services:
     ports:
       - "${CORE_PRIVATE_IP:?Set the core host private IP}:5432:5432"
     restart: always
+    # About 20 containers share one 4 GB host and none has a memory limit yet
+    # (audit 28 Nov 2026): if the kernel must kill something, never the database.
+    oom_score_adj: -900
     volumes:
       # render-env.py derives the mount from the image's major (17: .../data,
       # 18: /var/lib/postgresql) and refuses an image and a volume of different
@@ -340,6 +343,10 @@ services:
       redis:
         condition: service_healthy
     command: arq src.worker.main.WorkerSettings
+    # arq waits job_completion_wait (60 s, src/worker/main.py) for running jobs
+    # after SIGTERM; leave room before SIGKILL. Docker's default is 10 s, which
+    # cut outbox jobs mid-send (max_tries=1), so a redelivery repeated the mail.
+    stop_grace_period: 75s
     # The worker has no HTTP server; override the API image's inherited probe.
     # A release restarts every service at once on a shared host, and the staging
     # deploy of 956a8c24 failed because probes timed out for the first two minutes
@@ -445,6 +452,8 @@ services:
       redis:
         condition: service_healthy
     command: arq src.worker.nhc.NhcWorkerSettings
+    # Same as the worker: 60 s for a running job to finish, then SIGKILL.
+    stop_grace_period: 75s
     # The worker has no HTTP server; override the API image's inherited probe.
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
