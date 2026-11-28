@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const FALLBACK_SITE_URL = "https://bookings.barrels.gd";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const businesses = await getAllPublicBusinesses("bookings-sitemap");
+  const { businesses } = await getAllPublicBusinesses("bookings-sitemap");
   return buildSitemap(
     env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL,
     (businesses ?? []).map(({ slug }) => slug)
