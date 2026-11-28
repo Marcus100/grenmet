@@ -707,9 +707,10 @@ async def test_a_revoked_session_is_refused_on_both_zones(
     for row in rows:
         row.revoked_at = utc_now()
     await db_async.commit()
+    # The token dies with its session, so both zones refuse it at the door (401).
     listed = await async_client.get(
         f"{ORG}/events", headers={**headers, **_org_header(org)}
     )
-    assert listed.status_code == 403
+    assert listed.status_code == 401
     mine = await async_client.get(ME, headers=headers)
-    assert mine.status_code == 403
+    assert mine.status_code == 401
