@@ -596,6 +596,12 @@ class Customer(Base):
     contact_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.contact.id"), index=True
     )
+    #: Private notes the business keeps about this customer (colour formula,
+    #: allergies, preferences). Staff only: never on a public or API-key read.
+    #: Can hold health detail, so a contact erasure clears it and a merge keeps
+    #: both customers' notes (#2054).
+    staff_notes: Mapped[str | None] = mapped_column(sa.Text, default=None)
+    staff_notes_updated_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     last_booked_at: Mapped[datetime | None]
 
@@ -768,12 +774,42 @@ async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> N
         dropped = extra
         kept = first
     if dropped:
+        await _fold_staff_notes(session, kept, dropped)
         await session.execute(
             sa.update(Booking)
             .where(Booking.customer_id.in_(dropped))
             .values(customer_id=kept)
         )
         await session.execute(sa.delete(Customer).where(Customer.id.in_(dropped)))
+
+
+async def _fold_staff_notes(
+    session: AsyncSession, kept: uuid.UUID, dropped: list[uuid.UUID]
+) -> None:
+    """Before a merge deletes the dropped customers, append their staff notes to the
+    kept customer's, separated by a blank line, so nothing a stylist wrote is lost."""
+    extra = [
+        text
+        for text in await session.scalars(
+            sa.select(Customer.staff_notes)
+            .where(Customer.id.in_(dropped))
+            .order_by(Customer.created_at)
+        )
+        if text
+    ]
+    if not extra:
+        return
+    own = await session.scalar(
+        sa.select(Customer.staff_notes).where(Customer.id == kept)
+    )
+    await session.execute(
+        sa.update(Customer)
+        .where(Customer.id == kept)
+        .values(
+            staff_notes="\n\n".join(t for t in (own, *extra) if t),
+            staff_notes_updated_at=utc_now(),
+        )
+    )
 
 
 async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
@@ -803,6 +839,12 @@ async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
         sa.update(BookingEvent)
         .where(BookingEvent.booking_id.in_(customer_bookings))
         .values(note=None)
+    )
+    # The business's private notes about the person can hold health detail (#2054).
+    await session.execute(
+        sa.update(Customer)
+        .where(Customer.contact_id == contact_id)
+        .values(staff_notes=None, staff_notes_updated_at=None)
     )
 
 

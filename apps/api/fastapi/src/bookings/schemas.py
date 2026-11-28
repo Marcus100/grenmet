@@ -1049,6 +1049,39 @@ class BookingCustomerList(BaseModel):
     customers: list[BookingCustomerListItem]
 
 
+#: Longest private customer note, after line endings are normalised.
+STAFF_NOTES_MAX = 2000
+
+
+class BookingCustomerNotes(BaseModel):
+    """The business's private notes about one customer (#2054). Staff only: never
+    on a public page, an API-key read or an email."""
+
+    customer_id: uuid.UUID
+    staff_notes: str | None = Field(
+        description="Plain text; render it as text with its line breaks, never as HTML."
+    )
+    updated_at: UtcDateTime | None = Field(
+        description="When the notes last changed; null when there are none."
+    )
+
+
+class BookingCustomerNotesUpdate(BaseModel):
+    staff_notes: str | None = Field(
+        max_length=STAFF_NOTES_MAX,
+        description=(
+            "Colour formula, allergies, preferences: anything staff should know. "
+            "Plain text: line endings become `\\n`, control characters are dropped, "
+            "blank clears it."
+        ),
+    )
+
+    @field_validator("staff_notes", mode="before")
+    @classmethod
+    def _plain(cls, value: object) -> object:
+        return normalise_policy(value)
+
+
 # --- studio actions (B5) -------------------------------------------------------------
 
 

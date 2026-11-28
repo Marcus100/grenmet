@@ -69,6 +69,8 @@ from .schemas import (
     BookingClosureCreated,
     BookingClosurePublic,
     BookingCustomerList,
+    BookingCustomerNotes,
+    BookingCustomerNotesUpdate,
     BookingDepositReceivedCreate,
     BookingEmailCodeConfirm,
     BookingEmailCodeRequest,
@@ -1020,6 +1022,71 @@ async def list_customers(
     return await customers.list_customers(
         session, org.organisation_id, q=q, limit=limit, offset=offset
     )
+
+
+CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]
+
+
+@router.get(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Read the business's private notes about a customer",
+    description=(
+        "Colour formula, allergies, preferences: what staff keep about the person. "
+        "For a signed-in member of the organisation only: an API key is refused, "
+        "and the notes are never on a public page, a booking read or an email. "
+        "Another business's customer is 404. At most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNotes",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    # A signed-in member only: notes can hold health detail, so no API key.
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_notes(session, org.organisation_id, customer_id)
+
+
+@router.put(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Replace the business's private notes about a customer",
+    description=(
+        "Any signed-in member may write them (a stylist records a formula). Plain "
+        "text up to 2000 characters; blank clears them. Erasing the contact clears "
+        "them too, and merging two contacts keeps both customers' notes. An API key "
+        "is refused. At most 30 requests a minute."
+    ),
+    operation_id="bookingsSetCustomerNotes",
+    responses={
+        **WRITE_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute")
+async def set_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+    payload: BookingCustomerNotesUpdate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    result = await customers.set_notes(
+        session, org.organisation_id, customer_id, payload.staff_notes
+    )
+    await session.commit()
+    return result
 
 
 @router.get(
