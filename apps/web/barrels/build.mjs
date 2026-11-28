@@ -33,6 +33,7 @@ const partials = Object.fromEntries(
 export const NOINDEX_ROBOTS =
   /<meta\b(?=[^>]*\bname=["']robots["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/iu;
 const publicUrls = [];
+const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
     /<!-- @include ([\w-]+) -->/gu,
@@ -55,6 +56,7 @@ for (const page of PAGES) {
         `${page} is indexable but has no barrels.gd canonical link`
       );
     publicUrls.push(canonical);
+    indexablePages.push({ page, html, canonical });
   }
 }
 writeFileSync(
@@ -63,6 +65,99 @@ writeFileSync(
     .map((url) => `  <url><loc>${url}</loc></url>`)
     .join("\n")}\n</urlset>\n`
 );
+// llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants
+// and answer engines. It is generated from the pages themselves (titles,
+// descriptions, the products cards and the services JSON-LD) so it can never
+// say something the site does not.
+const TAG = /<[^>]+>/gu;
+const AMP = /&amp;/gu;
+const MDASH = /&mdash;/gu;
+const QUOTE = /&quot;/gu;
+const APOSTROPHE = /&#39;|&apos;/gu;
+const SPACES = /\s+/gu;
+const DESCRIPTION = /<meta\s+content="([^"]+)"\s+name="description"/u;
+const TITLE = /<title>([^<]+)<\/title>/u;
+const CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
+const CARD_NAME = /<h3>([\s\S]*?)<\/h3>/u;
+const CARD_SUMMARY = /<\/h3>\s*<p>([\s\S]*?)<\/p>/u;
+const CARD_LINK = /<a href="(https:\/\/[^"]+)"/u;
+const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u;
+const decode = (text) =>
+  text
+    .replace(TAG, "")
+    .replace(AMP, "&")
+    .replace(MDASH, "—")
+    .replace(QUOTE, '"')
+    .replace(APOSTROPHE, "'")
+    .replace(SPACES, " ")
+    .trim();
+const metaDescription = (html, page) => {
+  const description = html.match(DESCRIPTION)?.[1];
+  if (!description)
+    throw new Error(`llms.txt needs a description meta tag on ${page}`);
+  return decode(description);
+};
+const pageOf = (name) => {
+  const found = indexablePages.find(({ page }) => page === name);
+  if (!found) throw new Error(`llms.txt needs the indexable page ${name}`);
+  return found;
+};
+const productCards = (status) =>
+  [...pageOf("products/index.html").html.matchAll(CARD)]
+    .map(([, card]) => card)
+    .filter((card) => card.includes(`status-${status}`))
+    .map((card) => ({
+      name: decode(card.match(CARD_NAME)?.[1] ?? ""),
+      summary: decode(card.match(CARD_SUMMARY)?.[1] ?? ""),
+      url: card.match(CARD_LINK)?.[1],
+    }));
+const liveProducts = productCards("live");
+const soonProducts = productCards("soon");
+if (liveProducts.length === 0 || liveProducts.some((p) => !(p.name && p.url)))
+  throw new Error("llms.txt could not read the live products");
+const serviceGraph = JSON.parse(
+  pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
+);
+const catalog = [serviceGraph, ...(serviceGraph?.["@graph"] ?? [])].find(
+  (node) => node?.["@type"] === "OfferCatalog"
+);
+const services = (catalog?.itemListElement ?? []).map(
+  ({ itemOffered }) => itemOffered
+);
+if (services.length === 0)
+  throw new Error("llms.txt could not read the services catalogue");
+const home = pageOf("index.html");
+const llms = [
+  "# Barrels Grenada",
+  "",
+  `> ${metaDescription(home.html, home.page)}`,
+  "",
+  "## Pages",
+  "",
+  ...indexablePages.map(
+    ({ page, html, canonical }) =>
+      `- [${decode(html.match(TITLE)?.[1] ?? canonical)}](${canonical}): ${metaDescription(html, page)}`
+  ),
+  "",
+  "## Live products",
+  "",
+  ...liveProducts.map(
+    ({ name, summary, url }) => `- [${name}](${url}): ${summary}`
+  ),
+  "",
+  "## Services",
+  "",
+  ...services.map(({ name, description }) =>
+    `- ${name}: ${description ?? ""}`.trimEnd()
+  ),
+  "",
+  "## Optional",
+  "",
+  `- Coming soon (no public site yet): ${soonProducts.map(({ name }) => name).join(", ")}`,
+  "",
+];
+writeFileSync(new URL("llms.txt", output), llms.join("\n"));
+
 // Turnstile site key (public), the first argument: vercel.json passes
 // $NEXT_PUBLIC_TURNSTILE_SITE_KEY from the Vercel project. Empty or absent
 // builds a site with no widget and no token.
