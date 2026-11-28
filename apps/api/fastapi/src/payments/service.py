@@ -927,10 +927,15 @@ async def apply_event(
             extra={"intent_id": str(intent.id), "event_id": event.event_id},
         )
         return "ignored"
-    # Lock the row so concurrent deliveries of one event are serialised.
+    # Lock the row so concurrent deliveries of one event are serialised. ``_locate``
+    # already loaded it, so refresh it: after waiting on the lock, a stale status
+    # would let a twin event for the same sale credit it a second time.
     intent = (
         await session.execute(
-            select(Intent).where(Intent.id == intent.id).with_for_update()
+            select(Intent)
+            .where(Intent.id == intent.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one()
     if await _ledger_event_exists(session, event.provider, event.event_id):
