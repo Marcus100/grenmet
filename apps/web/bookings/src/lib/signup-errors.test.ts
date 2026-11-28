@@ -39,6 +39,13 @@ describe("signupFailure", () => {
     );
   });
 
+  it("words any other conflict neutrally, never as a second business", () => {
+    const failure = signupFailure(
+      refusal(409, { detail: "A request with this key is still running" })
+    );
+    expect(failure.message).toBe("Your business is still being created.");
+  });
+
   it("says sign-up is closed when the switch went off (404)", () => {
     expect(signupFailure(refusal(404, { detail: "Not Found" })).message).toBe(
       "Sign-up is closed right now."

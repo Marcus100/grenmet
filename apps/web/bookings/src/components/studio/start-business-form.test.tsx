@@ -1,10 +1,17 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/studio/signup/actions", () => ({
   startBusinessAction: vi.fn(),
 }));
 
+import { startBusinessAction } from "@/app/studio/signup/actions";
 import { StartBusinessForm } from "./start-business-form";
 
 const NAILS_OPTION = /^Nails/u;
@@ -102,5 +109,68 @@ describe("StartBusinessForm", () => {
       )
     ).toBeInTheDocument();
     expect(within(preview()).getByText("Not open yet")).toBeInTheDocument();
+  });
+});
+
+function keyValue(container: HTMLElement): string {
+  return (
+    container.querySelector<HTMLInputElement>('input[name="idempotencyKey"]')
+      ?.value ?? ""
+  );
+}
+
+function fillIn() {
+  fireEvent.change(screen.getByLabelText("Business name"), {
+    target: { value: "Glow Nail Studio" },
+  });
+  fireEvent.click(screen.getByRole("radio", { name: "Beauty" }));
+}
+
+describe("StartBusinessForm submit", () => {
+  beforeEach(() => {
+    vi.mocked(startBusinessAction).mockReset();
+  });
+
+  it("keeps the button off until a name and a kind are given", () => {
+    renderForm();
+    const button = screen.getByRole("button", { name: "Create my business" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Business name"), {
+      target: { value: "Glow" },
+    });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Beauty" }));
+    expect(button).toBeEnabled();
+  });
+
+  it("makes a new key after a refusal, and keeps it after a fault", async () => {
+    const { container } = renderForm();
+    fillIn();
+    const first = keyValue(container);
+    expect(first).not.toBe("");
+
+    vi.mocked(startBusinessAction).mockResolvedValueOnce({
+      status: "error",
+      kind: "unavailable",
+      message: "We could not create your business just now.",
+      nextStep: "Wait a moment and press Create my business again.",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create my business" }));
+    await screen.findByText("We could not create your business just now.");
+    expect(keyValue(container)).toBe(first);
+
+    vi.mocked(startBusinessAction).mockResolvedValueOnce({
+      status: "error",
+      kind: "invalid",
+      message: "Check the business name and try again.",
+      nextStep: "Fix it and press Create my business again.",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create my business" }));
+    await screen.findByText("Check the business name and try again.");
+    await waitFor(() => expect(keyValue(container)).not.toBe(first));
+    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(screen.getByLabelText("Business name")).toHaveValue(
+      "Glow Nail Studio"
+    );
   });
 });

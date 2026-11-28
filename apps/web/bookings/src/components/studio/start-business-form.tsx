@@ -135,7 +135,10 @@ export function StartBusinessForm({
   }, [state]);
 
   const waitingForCheck = Boolean(turnstileSiteKey) && !token;
-  const ready = hydrated && key !== "" && !waitingForCheck && !pending;
+  // A refused try spends the person check, so the obvious gaps keep the button off.
+  const complete = name.trim() !== "" && type !== undefined;
+  const ready =
+    hydrated && key !== "" && complete && !waitingForCheck && !pending;
 
   return (
     <form
@@ -308,11 +311,7 @@ export function StartBusinessForm({
           <button className={PRIMARY_ACTION} disabled={!ready} type="submit">
             {pending ? "Creating your business…" : "Create my business"}
           </button>
-          <p
-            aria-live="polite"
-            className="text-muted-foreground text-sm"
-            role="status"
-          >
+          <p className="text-muted-foreground text-sm" role="status">
             {pending
               ? "Setting up your page, your services and your hours."
               : `Free for ${trialDays} days. Your booking page stays closed until you open it.`}
@@ -454,8 +453,8 @@ function PagePreview({
         </div>
       </div>
       <p className="text-muted-foreground text-sm">
-        Monday to Friday, 9 to 5, to begin with. You set your own hours, photos
-        and payment choice next.
+        Monday to Friday, 9 to 5, to begin with. Next you set your hours, your
+        logo and how customers pay.
       </p>
     </section>
   );

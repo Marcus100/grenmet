@@ -20,6 +20,10 @@ function sentence(data: unknown, fallback: string): string {
   return text && !text.startsWith(EMAIL_CODE) ? text : fallback;
 }
 
+// The one 409 the person can act on; any other conflict (a retry still running)
+// gets neutral words rather than a claim about their account.
+const ONE_BUSINESS = /already has a business|already made a business/iu;
+
 export function signupFailure(error: unknown): StudioFailure {
   if (!ResponseError.is(error)) {
     return SIGNUP_UNAVAILABLE;
@@ -58,11 +62,21 @@ export function signupFailure(error: unknown): StudioFailure {
         nextStep: "Email Barrels support and we will set your business up.",
       };
     case 409:
-      return {
-        kind: "conflict",
-        message: sentence(error.data, "This account already has a business."),
-        nextStep: "Open it from your businesses, or email Barrels support.",
-      };
+      return ONE_BUSINESS.test(detailText(error.data))
+        ? {
+            kind: "conflict",
+            message: sentence(
+              error.data,
+              "This account already has a business."
+            ),
+            nextStep: "Open it from your businesses, or email Barrels support.",
+          }
+        : {
+            kind: "conflict",
+            message: "Your business is still being created.",
+            nextStep:
+              "Wait a moment, then open your businesses to see whether it is there.",
+          };
     case 422:
       return {
         kind: "invalid",
