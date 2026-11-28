@@ -28,6 +28,7 @@ import {
   markNoShow,
   recordManualDeposit,
   rescheduleBooking,
+  setCustomerNotes,
   undoDepositReceived,
 } from "@/lib/studio-api";
 import {
@@ -35,6 +36,7 @@ import {
   actionFailure,
   detailText,
   type StudioFailure,
+  studioFailure,
 } from "@/lib/studio-errors";
 import {
   canManageBookings,
@@ -635,4 +637,86 @@ export async function undoDepositReceivedAction(
     undoDepositReceived,
     { failure: depositReceivedFailure }
   );
+}
+
+/** Longest note the API accepts (`STAFF_NOTES_MAX`). */
+const NOTES_MAX = 2000;
+
+/** What a refused notes save says. A fault keeps the typed text (the form keeps it). */
+function notesFailure(error: unknown): StudioFailure {
+  if (!ResponseError.is(error) || error.status >= 500) {
+    return {
+      kind: "unavailable",
+      message: "We could not save the notes.",
+      nextStep: "Try again in a moment; what you typed is kept.",
+    };
+  }
+  if (error.status === 404) {
+    return {
+      kind: "not_found",
+      message: "This customer is no longer on your list.",
+      nextStep: "Reload the page.",
+    };
+  }
+  if (error.status === 422) {
+    return {
+      kind: "invalid",
+      message: "Those notes were not accepted.",
+      nextStep: `Keep them to ${NOTES_MAX} characters, then save again.`,
+    };
+  }
+  return studioFailure(error);
+}
+
+/**
+ * Saves the business's private notes about the booking's customer (#2054). Any
+ * signed-in member may: a stylist records a formula. The text is never logged or
+ * reported; a refusal names no content.
+ */
+export async function saveCustomerNotesAction(
+  orgSlug: string,
+  bookingId: string,
+  customerId: string,
+  _previous: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const returnTo = `/studio/${orgSlug}/bookings/${bookingId}`;
+  if (!(SLUG.test(orgSlug) && isUuid(bookingId) && isUuid(customerId))) {
+    return fail({
+      kind: "not_found",
+      message: "We could not find that customer.",
+      nextStep: "Go back to the agenda and choose again.",
+    });
+  }
+  const raw = formData.get("staffNotes");
+  const notes = typeof raw === "string" ? raw : "";
+  if (notes.length > NOTES_MAX) {
+    return invalid(`Keep the notes to ${NOTES_MAX} characters or fewer.`);
+  }
+  const session = await getSession();
+  if (!session) {
+    redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+  }
+  try {
+    const org = await findOrganisation(session.accessToken, orgSlug);
+    if (!org) {
+      return fail({
+        kind: "not_found",
+        message: "We could not find that business.",
+        nextStep: "Go back to your businesses and choose again.",
+      });
+    }
+    await setCustomerNotes(session.accessToken, org.id, customerId, notes);
+  } catch (error) {
+    if (!ResponseError.is(error) || error.status >= 500) {
+      reportError(error, "studio-customer-notes");
+    }
+    const failure = notesFailure(error);
+    if (failure.kind === "signed_out") {
+      redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+    }
+    return fail(failure);
+  }
+  revalidatePath(returnTo);
+  return { status: "success", message: "Notes saved." };
 }

@@ -1,5 +1,8 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { BookingStudioDetail } from "@barrelsgd/api-client";
+import type {
+  BookingCustomerNotes,
+  BookingStudioDetail,
+} from "@barrelsgd/api-client";
 import {
   formatDateTime,
   formatMoney,
@@ -15,14 +18,16 @@ import {
 } from "@/components/studio/badges";
 import { BookingActions } from "@/components/studio/booking-actions";
 import { ContactButtons } from "@/components/studio/contact-buttons";
+import { CustomerNotes } from "@/components/studio/customer-notes";
 import { DepositReceived } from "@/components/studio/deposit-received";
 import { RecordDeposit } from "@/components/studio/record-deposit";
 import { ReturningClientNoticeFor } from "@/components/studio/returning-client";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK } from "@/components/studio/studio-ui";
 import { telHref } from "@/lib/phone";
+import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { getBooking } from "@/lib/studio-api";
+import { getBooking, getCustomerNotes } from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import {
   ACCEPTED_AWAITING_VIEW,
@@ -92,6 +97,12 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
     notFound();
   }
 
+  const notes = await loadCustomerNotes(
+    session.accessToken,
+    organisationId,
+    booking.customer.id
+  );
+
   const deposit = depositState(booking);
   const kind = booking.payment_kind;
   const word = paymentWord(kind);
@@ -126,6 +137,15 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
         manages={canManageBookings(org.value.role)}
         returningClient={booking.returning_client}
         status={booking.status}
+      />
+
+      <CustomerNotes
+        bookingId={booking.id}
+        customerId={booking.customer.id}
+        customerName={booking.customer.name}
+        orgSlug={orgSlug}
+        record={notes}
+        timezone={zone}
       />
 
       {canManageBookings(org.value.role) ? (
@@ -385,6 +405,23 @@ function PriceRows({
       ) : null}
     </dl>
   );
+}
+
+/**
+ * Private notes about the customer (#2054), read with the member's own session.
+ * A failed read is reported (never its text) and the card says so (null).
+ */
+async function loadCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNotes | null> {
+  try {
+    return await getCustomerNotes(accessToken, organisationId, customerId);
+  } catch (error) {
+    reportError(error, "studio-customer-notes");
+    return null;
+  }
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
