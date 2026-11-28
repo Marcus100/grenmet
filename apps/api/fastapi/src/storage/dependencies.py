@@ -49,8 +49,8 @@ async def resolve_caller(
     payload = decode_bearer(credentials)
     user_id = uuid.UUID(payload.sub or "")
     if payload.app is None:
-        user = await get_authenticated_user(session, user_id, allow_unapproved=True)
         await require_live_token_session(session, credentials.credentials)
+        user = await get_authenticated_user(session, user_id, allow_unapproved=True)
         return user, None
     user = await user_for_app(session, credentials, payload.app)
     # Same as organisations.dependencies.resolve_org_caller: audited writes in

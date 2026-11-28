@@ -96,3 +96,32 @@ async def test_live_session_token_still_works(
         f"{BASE}/sessions/logout", json={"session_token": first["session"]}
     )
     assert await _me(async_client, second["access"]) == 200
+
+
+@pytest.mark.asyncio
+async def test_token_naming_another_users_session_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from src.auth.utils import create_access_token
+
+    owner = await _account(db_async)
+    other = await _account(db_async)
+    tokens = await _sign_in(async_client, owner.email)
+    me = await async_client.get(
+        f"{BASE}/users/me", headers={"Authorization": f"Bearer {tokens['access']}"}
+    )
+    session_id = (
+        me.status_code == 200
+        and (
+            await async_client.post(
+                f"{BASE}/sessions/access-token",
+                json={"session_token": tokens["session"]},
+            )
+        ).json()["session"]["id"]
+    )
+    forged = create_access_token(
+        other.id, timedelta(minutes=5), session_id=str(session_id)
+    )
+    assert await _me(async_client, forged) == 401

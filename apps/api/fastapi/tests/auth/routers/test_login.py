@@ -340,7 +340,6 @@ async def test_recovery_reply_is_the_same_when_mail_fails(
             f"{settings.API_V1_STR}/auth/password/recovery", json={"email": address}
         )
         replies.append((response.status_code, response.json()))
-    await login.drain_reset_emails()
     assert replies[0] == replies[1]
     assert replies[0][0] == 200
     assert sent == [user.email]

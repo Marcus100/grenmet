@@ -75,7 +75,7 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(result["tags"], {"user_id": uuid_like})
 
     def test_error_events_are_never_dropped_by_scrubber(self):
-        """before_send is the only API drop point and must always return the event."""
+        """before_send is the only API drop point; it keeps every event but marked refusals."""
         for event in (
             {"exception": {"values": [{"type": "RuntimeError", "value": "x"}]}},
             {"message": "x"},

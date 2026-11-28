@@ -7,12 +7,11 @@ This router handles all authentication-related operations including:
 - Password reset
 """
 
-import asyncio
 import logging
 from datetime import datetime
 from typing import Annotated, Any, overload
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -443,7 +442,10 @@ async def read_staff_me(current_user: CurrentUser) -> Any:
 )
 @limiter.limit("5/minute")
 async def recover_password(
-    request: Request, body: EmailRequest, session: SessionDep
+    request: Request,
+    body: EmailRequest,
+    session: SessionDep,
+    background_tasks: BackgroundTasks,
 ) -> Message:
     """
     Password Recovery.
@@ -469,13 +471,13 @@ async def recover_password(
         # Send after the reply: a mail provider refusal or outage must not turn
         # into a 500, which only registered addresses could get and so would
         # tell anyone which addresses have accounts (break-test 28 Nov 2026).
-        _schedule_reset_email(
-            email_to=user.email, email=email, token=password_reset_token
+        background_tasks.add_task(
+            _deliver_reset_email,
+            email_to=user.email,
+            email=email,
+            token=password_reset_token,
         )
     return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
-
-
-_pending_reset_emails: set[asyncio.Task[None]] = set()
 
 
 async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None:
@@ -489,25 +491,13 @@ async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
-    except Exception as exc:  # noqa: BLE001 - the reply has already gone out
-        # Only the class: the message or traceback could carry the address.
+    except Exception as exc:
+        # The reply has already gone out. Only the class: the message or
+        # traceback could carry the address.
         logger.warning(
-            "Password reset email could not be sent (%s)", type(exc).__name__
+            "Password reset email could not be sent",
+            extra={"error_type": type(exc).__name__},
         )
-
-
-def _schedule_reset_email(*, email_to: str, email: str, token: str) -> None:
-    task = asyncio.get_running_loop().create_task(
-        _deliver_reset_email(email_to=email_to, email=email, token=token)
-    )
-    _pending_reset_emails.add(task)
-    task.add_done_callback(_pending_reset_emails.discard)
-
-
-async def drain_reset_emails() -> None:
-    """Wait for queued reset mail (tests and shutdown)."""
-    if _pending_reset_emails:
-        await asyncio.gather(*list(_pending_reset_emails), return_exceptions=True)
 
 
 @router.post(

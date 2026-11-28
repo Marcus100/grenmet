@@ -99,17 +99,20 @@ def _token_user_id(token: str, *, app: str | None = None) -> uuid.UUID:
 ERROR_SESSION_ENDED = "Your session has ended. Sign in again."
 
 
-def _token_session_id(token: str) -> uuid.UUID | None:
-    """The ``sid`` claim of an already validated token, or None (legacy tokens)."""
+def _token_session_claims(token: str) -> tuple[uuid.UUID | None, str | None]:
+    """The ``sid`` and ``sub`` of an already validated token (``sid`` None: legacy).
+
+    A token that no longer decodes (for example it expired since the first check)
+    is refused here rather than let through unchecked."""
     try:
         payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
     except InvalidTokenError:
-        return None
+        raise _unauthorized(ERROR_INVALID_CREDENTIALS) from None
     sid = payload.get("sid")
     if sid is None:
-        return None
+        return None, None
     try:
-        return uuid.UUID(str(sid))
+        return uuid.UUID(str(sid)), str(payload.get("sub") or "")
     except ValueError:
         raise _unauthorized(ERROR_INVALID_CREDENTIALS) from None
 
@@ -119,14 +122,18 @@ async def require_live_token_session(session: AsyncSession, token: str) -> None:
 
     Access tokens minted from a session carry its id (``sid``). Without this
     check a token kept working for its whole lifetime after logout, "sign out
-    everywhere" or a password reset (break-test 28 Nov 2026, ASVS 7.4.1). Tokens
-    without a ``sid`` (``POST /auth/token``) are not tied to a session and are
-    unaffected."""
-    session_id = _token_session_id(token)
+    everywhere" or a password reset (break-test 28 Nov 2026, ASVS 7.4.1). The
+    session must also belong to the token's user. Tokens without a ``sid``
+    (``POST /auth/token``) are not tied to a session and are unaffected."""
+    session_id, subject = _token_session_claims(token)
     if session_id is None:
         return
     login_session = await session.get(LoginSession, session_id)
-    if login_session is None or login_session.revoked_at is not None:
+    if (
+        login_session is None
+        or login_session.revoked_at is not None
+        or str(login_session.user_id) != subject
+    ):
         raise _unauthorized(ERROR_SESSION_ENDED)
     from src.auth.sessions import is_session_active
 
@@ -156,8 +163,9 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
 
     This dependency is cached, so you can use it multiple times in
     chained dependencies without additional database queries."""
-    user = await get_authenticated_user(session, _token_user_id(token))
+    user_id = _token_user_id(token)
     await require_live_token_session(session, token)
+    user = await get_authenticated_user(session, user_id)
     from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, token=token)
@@ -173,11 +181,9 @@ async def get_account_user(session: SessionDep, token: TokenDep) -> User:
     password, two-factor, sessions, access). Everything else uses CurrentUser,
     which keeps refusing accounts without staff approval.
     """
-    user = await get_authenticated_user(
-        session, _token_user_id(token), allow_unapproved=True
-    )
+    user_id = _token_user_id(token)
     await require_live_token_session(session, token)
-    return user
+    return await get_authenticated_user(session, user_id, allow_unapproved=True)
 
 
 #: Self-service apps whose own sessions may call the caller's-own-account routes
@@ -198,13 +204,14 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         raise _unauthorized("This sign-in is limited to another app")
     # Ordinary sign-ins keep the staff-approval gate the photo routes always had;
     # an account-app session is checked by that app's eligibility below.
+    user_id = _token_user_id(token, app=app)
+    await require_live_token_session(session, token)
     user = await get_authenticated_user(
         session,
-        _token_user_id(token, app=app),
+        user_id,
         allow_unapproved=app is not None,
         session_app=app,
     )
-    await require_live_token_session(session, token)
     if app is None:
         from src.auth.privileged_mfa import require_privileged_mfa
 
@@ -232,13 +239,14 @@ async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User
     app = _token_app_claim(token)
     if app is not None and app not in OWN_ACCOUNT_APPS:
         raise _unauthorized("This sign-in is limited to another app")
+    user_id = _token_user_id(token, app=app)
+    await require_live_token_session(session, token)
     user = await get_authenticated_user(
         session,
-        _token_user_id(token, app=app),
+        user_id,
         allow_unapproved=True,
         session_app=app,
     )
-    await require_live_token_session(session, token)
     if app is None:
         return user
     from src.auth.eligibility import is_eligible_for_app
@@ -428,13 +436,16 @@ async def optional_account(
         return None
     try:
         token_app = _token_app(token.strip())
+        user_id = _token_user_id(token.strip(), app=app)
+        # Before the lookup, which names the actor for audit: an ended session
+        # is a guest and must not be attributed.
+        await require_live_token_session(session, token.strip())
         user = await get_authenticated_user(
             session,
-            _token_user_id(token.strip(), app=app),
+            user_id,
             allow_unapproved=True,
             session_app=token_app,
         )
-        await require_live_token_session(session, token.strip())
         if app is not None and token_app == app:
             # An app session counts only while the account still holds that
             # app's access (the check user_for_app makes).
