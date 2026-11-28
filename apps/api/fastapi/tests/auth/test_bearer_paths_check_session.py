@@ -7,8 +7,11 @@ bearer token and forgets that call would let a token keep working after logout
 for its whole lifetime (the 28 Nov 2026 break-test finding), so this test reads
 the source and fails on any such function.
 
-A function that resolves a user (calls ``get_authenticated_user``, or is
-``user_for_app``) must also call ``require_live_token_session``. The exemptions
+A function resolves a user from a token when it calls ``get_authenticated_user``,
+or when it reads token claims (``jwt.decode``,
+``decode_bearer``, ``_token_user_id``, ``TokenPayload``) and loads ``User``
+itself. Each such function must call ``require_live_token_session`` in its own
+body; a call inside a nested helper does not count. The exemptions
 below authenticate from something other than a bearer JWT; each states why.
 """
 
@@ -17,8 +20,14 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 CHECK = "require_live_token_session"
+#: Calls that resolve a signed-in user without checking the token's session.
+#: (``user_for_app`` runs the check itself and is held to it below, because it
+#: reads token claims and loads ``User``.) The check is branch-blind on purpose:
+#: a function that calls a resolver must call the check itself, even if another
+#: branch goes through ``user_for_app``.
 RESOLVERS = {"get_authenticated_user"}
-ALWAYS_CHECKED = {"user_for_app"}
+#: Calls that read a bearer JWT's claims.
+TOKEN_READERS = {"decode", "decode_bearer", "_token_user_id", "TokenPayload"}
 
 #: (module path relative to src, function name) -> why it needs no sid check.
 EXEMPT = {
@@ -31,16 +40,48 @@ EXEMPT = {
 }
 
 
-def _calls(node: ast.AST) -> set[str]:
+def _own_nodes(function: ast.AST) -> list[ast.AST]:
+    """The nodes of ``function`` itself, not of functions or classes nested in it."""
+    nodes: list[ast.AST] = []
+    stack = list(ast.iter_child_nodes(function))
+    while stack:
+        node = stack.pop()
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
+            continue
+        nodes.append(node)
+        stack.extend(ast.iter_child_nodes(node))
+    return nodes
+
+
+def _calls(function: ast.AST) -> set[str]:
     names = set()
-    for child in ast.walk(node):
-        if isinstance(child, ast.Call):
-            target = child.func
+    for node in _own_nodes(function):
+        if isinstance(node, ast.Call):
+            target = node.func
             if isinstance(target, ast.Name):
                 names.add(target.id)
             elif isinstance(target, ast.Attribute):
                 names.add(target.attr)
     return names
+
+
+def _loads_user(function: ast.AST) -> bool:
+    """Reads the ``User`` model directly (``select(User)``, ``session.get(User, …)``)."""
+    for node in _own_nodes(function):
+        if isinstance(node, ast.Call) and any(
+            isinstance(arg, ast.Name) and arg.id == "User" for arg in node.args
+        ):
+            return True
+    return False
+
+
+def _resolves_from_token(function: ast.AST) -> bool:
+    calls = _calls(function)
+    if calls & RESOLVERS:
+        return True
+    return bool(calls & TOKEN_READERS) and _loads_user(function)
 
 
 def _functions() -> list[tuple[str, ast.AsyncFunctionDef | ast.FunctionDef]]:
@@ -59,9 +100,7 @@ def test_every_user_resolver_checks_the_token_session() -> None:
     for module, function in _functions():
         if (module, function.name) in EXEMPT:
             continue
-        calls = _calls(function)
-        resolves = bool(calls & RESOLVERS) or function.name in ALWAYS_CHECKED
-        if resolves and CHECK not in calls:
+        if _resolves_from_token(function) and CHECK not in _calls(function):
             missing.append(f"{module}:{function.lineno} {function.name}")
     assert not missing, (
         "These functions resolve a user without calling "
