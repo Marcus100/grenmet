@@ -9,7 +9,8 @@ partial index.
 - ``booking.rebook_reminder`` (not null, default false): the customer ticked the
   box when booking. Existing rows become false: nobody asked.
 - ``ix_booking_rebook_due`` on ``booking(ends_at) WHERE rebook_reminder``: the
-  hourly job reads only the bookings that asked.
+  hourly job reads only the bookings that asked. Built concurrently, so booking
+  writes are never blocked while it builds.
 
 The downgrade drops the index and the two columns and nothing else.
 
@@ -30,6 +31,7 @@ _SCHEMA = "bookings"
 
 
 def upgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.add_column(
         "service",
         sa.Column("rebook_after_days", sa.Integer(), nullable=True),
@@ -51,13 +53,16 @@ def upgrade() -> None:
         ),
         schema=_SCHEMA,
     )
-    op.create_index(
-        "ix_booking_rebook_due",
-        "booking",
-        ["ends_at"],
-        schema=_SCHEMA,
-        postgresql_where=sa.text("rebook_reminder"),
-    )
+    # Built concurrently: bookings are written on every booking and status change.
+    with op.get_context().autocommit_block():
+        op.create_index(
+            "ix_booking_rebook_due",
+            "booking",
+            ["ends_at"],
+            schema=_SCHEMA,
+            postgresql_where=sa.text("rebook_reminder"),
+            postgresql_concurrently=True,
+        )
 
 
 def downgrade() -> None:
