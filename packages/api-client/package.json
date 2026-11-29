@@ -18,7 +18,7 @@
     "build": "tsc",
     "type-check": "tsc --project tsconfig.check.json",
     "test": "vitest run",
-    "prepare": "tsc"
+    "prepare": "if [ -f tsconfig.json ]; then tsc; fi"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
