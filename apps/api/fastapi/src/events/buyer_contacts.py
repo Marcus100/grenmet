@@ -1,4 +1,4 @@
-"""Cash walk-ins as organisation contacts (ADR-0028, #1986 slice 1).
+"""Event buyers as organisation contacts (ADR-0028, #1986 slices 1 and 2).
 
 A cash buyer has a name or phone and never an email, so each one is a new
 contact (``email_hash`` NULL): never matched, never merged, and two of them with
@@ -6,6 +6,11 @@ the same name stay two people. Online buyers have an account and are not linked
 here (a later slice). No marketing consent is recorded: buying a ticket is not
 an opt-in. Bookings does not gate on the contacts product either, so this
 creates the contact whatever the organisation holds: erasure must reach it.
+
+Slice 2: a claim by a verified account links the order to the contact for that
+account's email (exact hash, ``contacts_service.upsert_contact``), in the claim's
+transaction. Still no marketing consent. Existing online orders are not linked
+yet (the backfill is a later slice).
 """
 
 from typing import cast
@@ -14,11 +19,14 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from src.auth.email_verification import is_email_verified
+from src.auth.models import User
 from src.contacts import service as contacts_service
 
 from .models import Listing, Order, Organiser
 
 WALK_IN_SOURCE = "events"
+ACCOUNT_BUYER_SOURCE = "events"
 
 
 def _blank_to_none(value: str | None) -> str | None:
@@ -63,6 +71,29 @@ async def link_walk_in(
         name=name,
         phone=phone,
         source=WALK_IN_SOURCE,
+    )
+    order.contact_id = contact.id
+
+
+async def link_account_buyer(
+    db: AsyncSession, order: Order, buyer: User, organisation_id: str | None
+) -> None:
+    """Give a new online order its buyer's contact (#1986 slice 2). Flushes.
+
+    Only for a verified account: its email is the one the account proves, so the
+    contact is the same person the account is. No marketing consent is recorded.
+    The link itself is contacts' rule (verified email, one account per contact).
+    """
+    if organisation_id is None or not is_email_verified(buyer):
+        return
+    contact = await contacts_service.upsert_contact(
+        db,
+        organisation_id,
+        email=buyer.email,
+        source=ACCOUNT_BUYER_SOURCE,
+    )
+    await contacts_service.link_verified_account(
+        db, contact, booking_email=buyer.email, user_id=buyer.id
     )
     order.contact_id = contact.id
 
