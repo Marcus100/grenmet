@@ -264,3 +264,93 @@ def test_concurrent_migrations_serialize(fresh_weather_engine: Engine) -> None:
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         assert list(executor.map(lambda _: run(), range(2))) == [0, 0]
+
+
+def _seed_change(connection) -> None:
+    system = uuid4()
+    connection.execute(
+        text(
+            "INSERT INTO tropical_systems (id, season, sequence, name, "
+            "feature_type, created_by, updated_by) "
+            "VALUES (:s, 2026, 1, 'X', 'disturbance', 'a', 'a')"
+        ),
+        {"s": system},
+    )
+    connection.execute(
+        text(
+            "INSERT INTO tropical_system_changes (system_id, actor_id, before, after) "
+            "VALUES (:s, 'a', '{}', '{}')"
+        ),
+        {"s": system},
+    )
+
+
+def test_tropical_system_changes_refuse_update_delete_and_truncate(
+    fresh_weather_engine: Engine,
+) -> None:
+    """The change trail is append-only in the database, not only by convention."""
+    from sqlalchemy.exc import DBAPIError
+
+    migrate(fresh_weather_engine)
+    with fresh_weather_engine.begin() as connection:
+        _seed_change(connection)
+    for statement in (
+        "UPDATE tropical_system_changes SET reason = 'edited'",
+        "DELETE FROM tropical_system_changes",
+        "TRUNCATE tropical_system_changes",
+    ):
+        with pytest.raises(DBAPIError, match="append-only"):
+            with fresh_weather_engine.begin() as connection:
+                connection.execute(text(statement))
+    with fresh_weather_engine.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM tropical_system_changes")
+            ).scalar_one()
+            == 1
+        )
+
+
+def test_new_change_rows_need_no_actor_name(fresh_weather_engine: Engine) -> None:
+    migrate(fresh_weather_engine)
+    with fresh_weather_engine.begin() as connection:
+        _seed_change(connection)
+        assert (
+            connection.execute(
+                text("SELECT actor_name FROM tropical_system_changes")
+            ).scalar_one()
+            is None
+        )
+
+
+def test_0006_downgrade_removes_the_trail_guard(fresh_weather_engine: Engine) -> None:
+    migrate(fresh_weather_engine)
+    with fresh_weather_engine.begin() as connection:
+        # A new-style row with no stored name, written while the guard is on.
+        _seed_change(connection)
+    config = Config(str(ROOT / "src/wxproducts/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "wxproducts_0005")
+    with fresh_weather_engine.begin() as connection:
+        assert (
+            connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_trigger WHERE tgname LIKE "
+                    "'tropical_system_changes_append_only%'"
+                )
+            ).scalar_one()
+            == 0
+        )
+        # The name was filled from the user id, and the row can be edited again.
+        assert (
+            connection.execute(
+                text("SELECT actor_name FROM tropical_system_changes")
+            ).scalar_one()
+            == "a"
+        )
+        updated = connection.execute(
+            text("UPDATE tropical_system_changes SET reason = 'ok'")
+        )
+        assert updated.rowcount == 1
