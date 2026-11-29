@@ -36,6 +36,10 @@ services:
     # About 20 containers share one 4 GB host and none has a memory limit yet
     # (audit 28 Nov 2026): if the kernel must kill something, never the database.
     oom_score_adj: -900
+    # Postgres needs time for a fast shutdown (a checkpoint) after SIGTERM; Docker's
+    # default 10 s can end in SIGKILL and a crash recovery on the next start. 60 s
+    # matches scripts/production/core.sh's `compose down --timeout 60`.
+    stop_grace_period: 60s
     volumes:
       # render-env.py derives the mount from the image's major (17: .../data,
       # 18: /var/lib/postgresql) and refuses an image and a volume of different
