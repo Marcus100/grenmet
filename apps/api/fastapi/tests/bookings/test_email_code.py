@@ -394,6 +394,34 @@ async def test_codes_per_email_are_rate_limited(
     assert (await _request(async_client, studio, slot)).status_code == 200
 
 
+async def test_one_address_is_capped_across_businesses(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    code_store: MemoryCodeStore,
+) -> None:
+    """#1981: asking each business in turn cannot flood one address. The refusal
+    is the same 429 as the per-business limit, so it reveals nothing more."""
+    first, first_slot = await _setup(db_async, async_client)
+    second, second_slot = await _setup(db_async, async_client)
+    third, third_slot = await _setup(db_async, async_client)
+    per_business = email_code.SEND_LIMIT - 1
+    for studio, slot in ((first, first_slot), (second, second_slot)):
+        for _ in range(per_business):
+            assert (await _request(async_client, studio, slot)).status_code == 200
+    remaining = email_code.ADDRESS_SEND_LIMIT - 2 * per_business
+    for _ in range(remaining):
+        assert (await _request(async_client, third, third_slot)).status_code == 200
+    refused = await _request(async_client, third, third_slot)
+    assert refused.status_code == 429
+    # Another address at the same business is unaffected; the window lapses.
+    other = await _request(
+        async_client, third, third_slot, email="someone-else@example.com"
+    )
+    assert other.status_code == 200
+    code_store.advance(email_code.SEND_WINDOW + 1)
+    assert (await _request(async_client, third, third_slot)).status_code == 200
+
+
 # --- proof binding -------------------------------------------------------------------------
 
 
