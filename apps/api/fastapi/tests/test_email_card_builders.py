@@ -98,6 +98,7 @@ def _cases() -> dict[str, list[layout.EmailCard]]:
                 endpoint_id="whe_123", host="hooks.example.com", reason="410 Gone"
             )
         ],
+        "auth_cards.account_deleted": [auth_cards.account_deleted()],
         "auth_cards.link_issued": [auth_cards.link_issued()],
         "auth_cards.setup_completed": [auth_cards.setup_completed()],
     }
