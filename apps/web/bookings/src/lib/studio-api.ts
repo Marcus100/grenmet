@@ -16,6 +16,7 @@ import {
   type BookingClosureCreated,
   type BookingClosurePublic,
   type BookingCustomerList,
+  type BookingCustomerNoteHistory,
   type BookingCustomerNotes,
   type BookingDepositReceivedMethod,
   type BookingExceptionCreate,
@@ -57,6 +58,7 @@ import {
   bookingsDeleteException,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
+  bookingsGetCustomerNoteHistory,
   bookingsGetCustomerNotes,
   bookingsGetProfile,
   bookingsGetSettings,
@@ -940,6 +942,20 @@ export function setCustomerNotes(
     client: studioClient(accessToken, organisationId),
     path: { customer_id: customerId },
     body: { staff_notes: staffNotes },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Every saved version of a customer's notes, newest first (at most 50). */
+export function getCustomerNoteHistory(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNoteHistory> {
+  return bookingsGetCustomerNoteHistory({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
   })
     .unwrap()
     .catch(redactRequest);

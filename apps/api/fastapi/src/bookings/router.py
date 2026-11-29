@@ -69,6 +69,7 @@ from .schemas import (
     BookingClosureCreated,
     BookingClosurePublic,
     BookingCustomerList,
+    BookingCustomerNoteHistory,
     BookingCustomerNotes,
     BookingCustomerNotesUpdate,
     BookingDepositReceivedCreate,
@@ -1056,6 +1057,35 @@ async def get_customer_notes(
     return await customers.get_notes(session, org.organisation_id, customer_id)
 
 
+@router.get(
+    "/org/customers/{customer_id}/notes/history",
+    response_model=BookingCustomerNoteHistory,
+    summary="Every saved version of a customer's private notes",
+    description=(
+        "Newest first, at most 50: the text as saved (null when cleared), whether a "
+        "team member saved it or two customers were merged, who and when. The same "
+        "rules as the notes: a signed-in member only, never an API key; another "
+        "business's customer is 404. Erasing the contact deletes every version. At "
+        "most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNoteHistory",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_note_history(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_history(session, org.organisation_id, customer_id)
+
+
 @router.put(
     "/org/customers/{customer_id}/notes",
     response_model=BookingCustomerNotes,
@@ -1084,7 +1114,11 @@ async def set_customer_notes(
 ) -> Any:
     _ = request  # the rate limiter reads it
     result = await customers.set_notes(
-        session, org.organisation_id, customer_id, payload.staff_notes
+        session,
+        org.organisation_id,
+        customer_id,
+        payload.staff_notes,
+        actor_id=org.user.id,
     )
     await session.commit()
     return result

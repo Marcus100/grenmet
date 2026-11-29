@@ -1,6 +1,7 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import {
   type BookingCustomerNotes,
+  type BookingCustomerNoteVersion,
   type BookingStudioDetail,
   ResponseError,
 } from "@barrelsgd/api-client";
@@ -28,7 +29,11 @@ import { CARD, CARD_LINK } from "@/components/studio/studio-ui";
 import { telHref } from "@/lib/phone";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { getBooking, getCustomerNotes } from "@/lib/studio-api";
+import {
+  getBooking,
+  getCustomerNoteHistory,
+  getCustomerNotes,
+} from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import {
   ACCEPTED_AWAITING_VIEW,
@@ -98,11 +103,10 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
     notFound();
   }
 
-  const notes = await loadCustomerNotes(
-    session.accessToken,
-    organisationId,
-    booking.customer.id
-  );
+  const [notes, history] = await Promise.all([
+    loadCustomerNotes(session.accessToken, organisationId, booking.customer.id),
+    loadNoteHistory(session.accessToken, organisationId, booking.customer.id),
+  ]);
 
   const deposit = depositState(booking);
   const kind = booking.payment_kind;
@@ -144,6 +148,7 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
         bookingId={booking.id}
         customerId={booking.customer.id}
         customerName={booking.customer.name}
+        history={history}
         orgSlug={orgSlug}
         record={notes}
         timezone={zone}
@@ -421,6 +426,27 @@ async function loadCustomerNotes(
     return await getCustomerNotes(accessToken, organisationId, customerId);
   } catch (error) {
     // A 404 or 403 is expected (the customer went, or the role changed).
+    if (!ResponseError.is(error) || error.status >= 500) {
+      reportError(error, "studio-customer-notes");
+    }
+    return null;
+  }
+}
+
+/** The notes' saved versions, or null when they could not be read (reported). */
+async function loadNoteHistory(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNoteVersion[] | null> {
+  try {
+    const result = await getCustomerNoteHistory(
+      accessToken,
+      organisationId,
+      customerId
+    );
+    return result.versions;
+  } catch (error) {
     if (!ResponseError.is(error) || error.status >= 500) {
       reportError(error, "studio-customer-notes");
     }

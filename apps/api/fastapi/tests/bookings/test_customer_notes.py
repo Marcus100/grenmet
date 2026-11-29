@@ -9,10 +9,10 @@ two contacts keeps both customers' notes.
 import uuid
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings.models import Customer
+from src.bookings.models import Customer, CustomerNoteVersion
 from src.bookings.schemas import STAFF_NOTES_MAX
 from tests.bookings.test_public_bookings import API, Studio, _book, _slots, _studio
 
@@ -51,6 +51,7 @@ async def test_a_member_writes_reads_and_clears_the_notes(
         "customer_id": customer_id,
         "staff_notes": None,
         "updated_at": None,
+        "updated_by_name": None,
     }
 
     saved = await async_client.put(
@@ -179,6 +180,7 @@ async def test_erasing_the_contact_clears_the_notes(
         "customer_id": customer_id,
         "staff_notes": None,
         "updated_at": None,
+        "updated_by_name": None,
     }
 
 
@@ -270,3 +272,141 @@ async def test_merging_into_a_contact_with_no_customer_keeps_the_notes(
     assert merged.status_code == 200, merged.text
     notes = await async_client.get(_url(customer_id), headers=studio.headers)
     assert notes.json()["staff_notes"] == "Formula 6N"
+
+
+def _history(customer_id: str) -> str:
+    return f"{API}/org/customers/{customer_id}/notes/history"
+
+
+async def test_every_save_is_kept_newest_first_with_who_saved_it(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    for text in ("Formula 6N", "Formula 7N", ""):
+        put = await async_client.put(
+            _url(customer_id), headers=studio.headers, json={"staff_notes": text}
+        )
+        assert put.status_code == 200, put.text
+    again = await async_client.put(
+        _url(customer_id), headers=studio.headers, json={"staff_notes": "Latex"}
+    )
+    assert again.json()["updated_by_name"] == "Test User"
+
+    history = await async_client.get(_history(customer_id), headers=studio.headers)
+
+    assert history.status_code == 200, history.text
+    versions = history.json()["versions"]
+    assert [v["staff_notes"] for v in versions] == [
+        "Latex",
+        None,
+        "Formula 7N",
+        "Formula 6N",
+    ]
+    assert {v["source"] for v in versions} == {"edit"}
+    assert {v["changed_by_name"] for v in versions} == {"Test User"}
+
+
+async def test_the_history_follows_the_same_access_rules(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    owner = await _studio(db_async, async_client)
+    other = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, owner)
+    key = await async_client.post(
+        KEYS, headers=owner.headers, json={"name": "Kiosk", "scopes": ["bookings.read"]}
+    )
+    bearer = {"Authorization": f"Bearer {key.json()['secret']}"}
+
+    by_other = await async_client.get(_history(customer_id), headers=other.headers)
+    by_key = await async_client.get(_history(customer_id), headers=bearer)
+
+    assert by_other.status_code == 404
+    assert by_key.status_code in {401, 403}
+
+
+async def test_erasure_deletes_every_version(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    for text in ("Latex allergy", "Latex and nut allergy"):
+        await async_client.put(
+            _url(customer_id), headers=studio.headers, json={"staff_notes": text}
+        )
+    contact_id = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == uuid.UUID(customer_id))
+    )
+
+    erased = await async_client.post(
+        f"{CONTACTS}/org/contacts/{contact_id}/erase", headers=studio.headers
+    )
+
+    assert erased.status_code == 200, erased.text
+    left = await db_async.scalar(
+        select(func.count())
+        .select_from(CustomerNoteVersion)
+        .where(CustomerNoteVersion.customer_id == uuid.UUID(customer_id))
+    )
+    assert left == 0
+    history = await async_client.get(_history(customer_id), headers=studio.headers)
+    assert history.json()["versions"] == []
+
+
+async def test_a_merge_moves_the_history_and_records_the_join(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    kept = await _customer(
+        async_client, studio, slot=0, customer_email=f"k-{uuid.uuid4().hex[:6]}@ex.com"
+    )
+    dropped = await _customer(
+        async_client, studio, slot=1, customer_email=f"d-{uuid.uuid4().hex[:6]}@ex.com"
+    )
+    for customer_id, text in ((kept, "Formula 6N"), (dropped, "Latex allergy")):
+        await async_client.put(
+            _url(customer_id), headers=studio.headers, json={"staff_notes": text}
+        )
+    kept_contact, dropped_contact = [
+        await db_async.scalar(
+            select(Customer.contact_id).where(Customer.id == uuid.UUID(cid))
+        )
+        for cid in (kept, dropped)
+    ]
+
+    merged = await async_client.post(
+        f"{CONTACTS}/org/contacts/{kept_contact}/merge",
+        headers=studio.headers,
+        json={"drop_contact_id": dropped_contact},
+    )
+
+    assert merged.status_code == 200, merged.text
+    versions = (await async_client.get(_history(kept), headers=studio.headers)).json()[
+        "versions"
+    ]
+    assert versions[0] == {
+        "staff_notes": "Formula 6N\n\nLatex allergy",
+        "source": "merge",
+        "changed_by_name": None,
+        "changed_at": versions[0]["changed_at"],
+    }
+    assert {v["staff_notes"] for v in versions[1:]} == {"Formula 6N", "Latex allergy"}
+    # The newest change was the merge: no one person wrote the joined text.
+    notes = await async_client.get(_url(kept), headers=studio.headers)
+    assert notes.json()["updated_by_name"] is None
+
+
+async def test_saving_the_same_text_again_adds_no_version(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    for _ in range(3):
+        put = await async_client.put(
+            _url(customer_id), headers=studio.headers, json={"staff_notes": "Same"}
+        )
+        assert put.status_code == 200, put.text
+
+    history = await async_client.get(_history(customer_id), headers=studio.headers)
+
+    assert [v["staff_notes"] for v in history.json()["versions"]] == ["Same"]

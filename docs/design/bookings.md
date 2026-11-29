@@ -395,8 +395,12 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   page, directly under the status notices and above the actions, so an allergy
   is read before the appointment. One plain line says "Only your team sees
   these: formulas, allergies, preferences." The notes are plain text with
-  their line breaks kept, then "Updated <date and time>". With none it reads
-  "No notes about this customer yet." "Add notes" or "Edit notes" (a secondary
+  their line breaks kept, then "Updated <date and time> by <name>". Under them, a
+  native `<details>` "History (n)" lists every saved version, newest first: the
+  time, then "By <name>" ("By a team member" when the account has no name or was deleted, "Joined
+  from two customer records" for a merge), then the text or "Notes cleared.", each
+  with a thin left rule. With none it reads "No changes saved yet." When there are no
+  notes the card reads "No notes about this customer yet." "Add notes" or "Edit notes" (a secondary
   button, every member) opens the card in place: a labelled text box
   ("Notes about <customer>", five rows, a live "n of 2000" count, "Leave it empty
   to remove the notes."), then Save notes (primary) and Cancel. A refusal is a

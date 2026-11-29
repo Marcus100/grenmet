@@ -23,4 +23,8 @@ export type BookingCustomerNotes = {
    * @description When the notes last changed; null when there are none.
    */
   updated_at: string | null;
+  /**
+   * @description Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted.
+   */
+  updated_by_name?: string | null;
 };

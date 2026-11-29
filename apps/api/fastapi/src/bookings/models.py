@@ -606,6 +606,36 @@ class Customer(Base):
     last_booked_at: Mapped[datetime | None]
 
 
+class CustomerNoteVersion(Base):
+    """One saved version of a customer's private notes (#2054): the text as saved
+    (null when it was cleared), who saved it and when. Every save adds one. The
+    current text stays on ``Customer.staff_notes``. Erasure deletes every version and
+    a merge moves them to the kept customer, so health detail never outlives the
+    customer it was written about."""
+
+    __tablename__ = "customer_note_version"
+    __table_args__ = (
+        sa.Index("customer_note_version_customer_idx", "customer_id", "changed_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.customer.id", ondelete="CASCADE")
+    )
+    staff_notes: Mapped[str | None] = mapped_column(sa.Text, default=None)
+    #: ``edit`` (a person saved it) or ``merge`` (two customers' notes were joined).
+    source: Mapped[str] = mapped_column(String(20), default="edit")
+    #: Who saved it; null for a merge, or once that account is deleted.
+    changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), default=None
+    )
+    changed_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class Booking(Base):
     __tablename__ = "booking"
     __table_args__ = (
@@ -775,6 +805,12 @@ async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> N
         kept = first
     if dropped:
         await _fold_staff_notes(session, kept, dropped)
+        # The dropped customers' note history moves with their bookings.
+        await session.execute(
+            sa.update(CustomerNoteVersion)
+            .where(CustomerNoteVersion.customer_id.in_(dropped))
+            .values(customer_id=kept)
+        )
         await session.execute(
             sa.update(Booking)
             .where(Booking.customer_id.in_(dropped))
@@ -799,15 +835,30 @@ async def _fold_staff_notes(
     ]
     if not extra:
         return
-    own = await session.scalar(
-        sa.select(Customer.staff_notes).where(Customer.id == kept)
-    )
+    own, organisation_id = (
+        await session.execute(
+            sa.select(Customer.staff_notes, Customer.organisation_id).where(
+                Customer.id == kept
+            )
+        )
+    ).one()
+    joined = "\n\n".join(t for t in (own, *extra) if t)
+    now = utc_now()
     await session.execute(
         sa.update(Customer)
         .where(Customer.id == kept)
         .values(
-            staff_notes="\n\n".join(t for t in (own, *extra) if t),
-            staff_notes_updated_at=utc_now(),
+            staff_notes=joined,
+            staff_notes_updated_at=now,
+        )
+    )
+    session.add(
+        CustomerNoteVersion(
+            organisation_id=organisation_id,
+            customer_id=kept,
+            staff_notes=joined,
+            source="merge",
+            changed_at=now,
         )
     )
 
@@ -845,6 +896,14 @@ async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
         sa.update(Customer)
         .where(Customer.contact_id == contact_id)
         .values(staff_notes=None, staff_notes_updated_at=None)
+    )
+    # Every earlier version of those notes goes too.
+    await session.execute(
+        sa.delete(CustomerNoteVersion).where(
+            CustomerNoteVersion.customer_id.in_(
+                sa.select(Customer.id).where(Customer.contact_id == contact_id)
+            )
+        )
     )
 
 

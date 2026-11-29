@@ -10,15 +10,25 @@ import uuid
 from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.contacts.models import Contact
 from src.utils.datetime import utc_now
 
 from .exceptions import BookingConflictError, BookingNotFoundError
-from .models import ACTIVE_STATUSES, Booking, BookingStatus, Customer
+from .models import (
+    ACTIVE_STATUSES,
+    Booking,
+    BookingStatus,
+    Customer,
+    CustomerNoteVersion,
+)
 from .schemas import (
     BookingCustomerList,
     BookingCustomerListItem,
+    BookingCustomerNoteHistory,
     BookingCustomerNotes,
+    BookingCustomerNoteVersion,
+    BookingNoteSource,
 )
 
 #: A booking that was cancelled never counts towards a customer's bookings.
@@ -159,18 +169,78 @@ async def _own_customer(
     return customer
 
 
-def _notes(customer: Customer) -> BookingCustomerNotes:
+#: The most versions one history read returns, newest first.
+HISTORY_LIMIT = 50
+
+
+def _name(first: str | None, last: str | None) -> str | None:
+    """A team member's name as their account holds it, or None when it has none."""
+    name = " ".join(part for part in (first, last) if part)
+    return name or None
+
+
+async def _latest_editor(session: AsyncSession, customer_id: uuid.UUID) -> str | None:
+    """Who saved the newest version: None when it was a merge, or its account is gone
+    or has no name. The newest version is chosen first, then its saver looked up, so
+    a merge never shows an earlier person's name over text they did not write."""
+    row = (
+        await session.execute(
+            select(User.first_name, User.last_name)
+            .select_from(CustomerNoteVersion)
+            .outerjoin(User, User.id == CustomerNoteVersion.changed_by_user_id)
+            .where(CustomerNoteVersion.customer_id == customer_id)
+            .order_by(CustomerNoteVersion.changed_at.desc(), CustomerNoteVersion.id)
+            .limit(1)
+        )
+    ).first()
+    return _name(row[0], row[1]) if row else None
+
+
+async def _notes(session: AsyncSession, customer: Customer) -> BookingCustomerNotes:
     return BookingCustomerNotes(
         customer_id=customer.id,
         staff_notes=customer.staff_notes,
         updated_at=customer.staff_notes_updated_at,
+        updated_by_name=(
+            await _latest_editor(session, customer.id) if customer.staff_notes else None
+        ),
     )
 
 
 async def get_notes(
     session: AsyncSession, organisation_id: str, customer_id: uuid.UUID
 ) -> BookingCustomerNotes:
-    return _notes(await _own_customer(session, organisation_id, customer_id))
+    customer = await _own_customer(session, organisation_id, customer_id)
+    return await _notes(session, customer)
+
+
+async def get_history(
+    session: AsyncSession, organisation_id: str, customer_id: uuid.UUID
+) -> BookingCustomerNoteHistory:
+    """Every saved version of the notes, newest first (at most ``HISTORY_LIMIT``),
+    with who saved it. Read only."""
+    customer = await _own_customer(session, organisation_id, customer_id)
+    rows = (
+        await session.execute(
+            select(CustomerNoteVersion, User.first_name, User.last_name)
+            .outerjoin(User, User.id == CustomerNoteVersion.changed_by_user_id)
+            .where(CustomerNoteVersion.customer_id == customer.id)
+            .order_by(CustomerNoteVersion.changed_at.desc(), CustomerNoteVersion.id)
+            .limit(HISTORY_LIMIT)
+        )
+    ).all()
+    return BookingCustomerNoteHistory(
+        customer_id=customer.id,
+        versions=[
+            BookingCustomerNoteVersion(
+                staff_notes=version.staff_notes,
+                source=BookingNoteSource(version.source),
+                changed_by_name=_name(first, last),
+                changed_at=version.changed_at,
+            )
+            for version, first, last in rows
+        ],
+    )
 
 
 async def set_notes(
@@ -178,8 +248,11 @@ async def set_notes(
     organisation_id: str,
     customer_id: uuid.UUID,
     staff_notes: str | None,
+    *,
+    actor_id: uuid.UUID,
 ) -> BookingCustomerNotes:
-    """Replace the notes. Flushes; the router commits. The text is never logged.
+    """Replace the notes and keep the new text as a version (who and when). Flushes;
+    the router commits. The text is never logged.
 
     An erased person's customer takes no new notes: erasure already ran, and nothing
     would clear health detail written afterwards (409)."""
@@ -191,7 +264,21 @@ async def set_notes(
         raise BookingConflictError(
             "This customer's details were erased, so no notes can be kept about them."
         )
+    if staff_notes == customer.staff_notes:
+        # A re-save of the same text (a double click) adds no version.
+        return await _notes(session, customer)
+    now = utc_now()
     customer.staff_notes = staff_notes
-    customer.staff_notes_updated_at = utc_now() if staff_notes else None
+    customer.staff_notes_updated_at = now if staff_notes else None
+    session.add(
+        CustomerNoteVersion(
+            organisation_id=organisation_id,
+            customer_id=customer.id,
+            staff_notes=staff_notes,
+            source=BookingNoteSource.EDIT.value,
+            changed_by_user_id=actor_id,
+            changed_at=now,
+        )
+    )
     await session.flush()
-    return _notes(customer)
+    return await _notes(session, customer)
