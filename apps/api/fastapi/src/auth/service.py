@@ -660,6 +660,14 @@ async def delete_user(
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
     )
+    # Mailing lists and open invitations addressed to the person go too (owner
+    # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import members as organisation_members
+    from src.subscriptions import service as subscription_service
+
+    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await organisation_members.erase_open_invitations_to(session, email=user.email)
+    await superuser_invitation.erase_open_to(session, email=user.email)
     await session.execute(
         update(StaffCredential)
         .where(StaffCredential.user_id == user_id, StaffCredential.revoked_at.is_(None))

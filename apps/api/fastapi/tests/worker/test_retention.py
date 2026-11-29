@@ -276,3 +276,61 @@ async def test_old_notification_occurrences_are_purged_including_orphans(
         )
     ).all()
     assert list(kept) == [f"new-{tag}"]
+
+
+async def test_final_mail_log_rows_are_deleted_after_90_days(
+    db_async: AsyncSession,
+) -> None:
+    """#1629: the delivery log keeps a final mail 90 days; unsent mail is never purged."""
+    from src.notifications.models import OutboundEmail, OutboundEmailStatus
+
+    tag = _tag()
+    cutoff = NOW - timedelta(days=retention.OUTBOUND_EMAIL_RETENTION_DAYS)
+    old = cutoff - timedelta(seconds=1)
+
+    def mail(
+        name: str, status: str, created: datetime, **extra: object
+    ) -> OutboundEmail:
+        return OutboundEmail(
+            to_email=f"{name}{tag}@example.com",
+            subject="Test",
+            status=status,
+            created_at=created,
+            **extra,
+        )
+
+    sent, skipped, gave_up = (
+        OutboundEmailStatus.SENT,
+        OutboundEmailStatus.SKIPPED,
+        OutboundEmailStatus.FAILED,
+    )
+    db_async.add_all(
+        [
+            mail("sent-old", sent.value, old),
+            mail("skipped-old", skipped.value, old),
+            mail("failed-old", gave_up.value, old),
+            mail("retrying-old", gave_up.value, old, next_retry_at=NOW),
+            mail("pending-old", OutboundEmailStatus.PENDING.value, old),
+            mail("sent-edge", sent.value, cutoff),
+            mail("sent-new", sent.value, NOW),
+        ]
+    )
+    await db_async.commit()
+
+    first = await retention.purge_expired(session=db_async, now=NOW)
+    assert first.outbound_emails >= 3
+    left = set(
+        (
+            await db_async.scalars(
+                select(OutboundEmail.to_email).where(
+                    OutboundEmail.to_email.like(f"%{tag}@example.com")
+                )
+            )
+        ).all()
+    )
+    assert left == {
+        f"{name}{tag}@example.com"
+        for name in ("retrying-old", "pending-old", "sent-edge", "sent-new")
+    }
+    again = await retention.purge_expired(session=db_async, now=NOW)
+    assert again.outbound_emails == 0
