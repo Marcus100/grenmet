@@ -7,7 +7,6 @@ so nothing leaves the process.
 import json
 import logging
 import threading
-from collections.abc import Callable
 from typing import Any
 
 import anyio
@@ -213,6 +212,9 @@ async def test_run_send_frees_the_slot_when_the_send_fails(
         await email_module.run_send(boom, email_to="a@example.com")
     assert limiter.borrowed_tokens == 0
     sent: list[object] = []
-    record: Callable[..., None] = lambda **kwargs: sent.append(kwargs)  # noqa: E731
+
+    def record(**kwargs: object) -> None:
+        sent.append(kwargs)
+
     await email_module.run_send(record, email_to="a@example.com", subject="s")
     assert sent == [{"email_to": "a@example.com", "subject": "s"}]
