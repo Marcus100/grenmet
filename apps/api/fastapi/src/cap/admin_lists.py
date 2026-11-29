@@ -3,6 +3,7 @@
 import secrets
 import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -233,6 +234,11 @@ def _webhook_public(row: CapWebhook) -> CapWebhookPublic:
     return CapWebhookPublic.model_validate(row, from_attributes=True)
 
 
+def _url_host(url: str) -> str:
+    """The host only. The audit trail never stores the secret or the full URL."""
+    return urlsplit(url).hostname or ""
+
+
 async def create_webhook(
     *, session: AsyncSession, current_user: User, payload: CapWebhookCreate
 ) -> CapWebhookCreated:
@@ -249,6 +255,20 @@ async def create_webhook(
         status=CapIntegrationStatus.ACTIVE,
     )
     session.add(row)
+    await session.flush()
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="webhook.create",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "webhook_id": str(row.id),
+            "changed": ["name", "url"],
+            "host": _url_host(payload.url),
+        },
+    )
     await session.commit()
     await session.refresh(row)
     return CapWebhookCreated(**_webhook_public(row).model_dump(), signing_secret=secret)
@@ -268,14 +288,32 @@ async def update_webhook(
     row = await session.get(CapWebhook, webhook_id)
     if row is None:
         raise CapWebhookNotFoundError()
-    changes = payload.model_dump(exclude_unset=True)
-    if changes.get("url") is not None and changes["url"] != row.url:
+    changes = {
+        field: value
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if value is not None
+    }
+    if "url" in changes and changes["url"] != row.url:
         await validate_webhook_url(changes["url"])
+    was_active = row.status == CapIntegrationStatus.ACTIVE
     for field, value in changes.items():
-        if value is not None:
-            setattr(row, field, value)
+        setattr(row, field, value)
     row.updated_at = utc_now()
     session.add(row)
+    disabling = was_active and changes.get("status") == CapIntegrationStatus.INACTIVE
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="webhook.disable" if disabling else "webhook.update",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "webhook_id": str(row.id),
+            "changed": sorted(changes),
+            "host": _url_host(row.url),
+        },
+    )
     await session.commit()
     await session.refresh(row)
     return _webhook_public(row)

@@ -33,21 +33,39 @@ from src.config import settings
 from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
+from src.worker import publishers
 from src.worker.dispatch import exhausted_jobs, process_due_jobs
 from tests.factories import make_user
+
+_HANDLERS: dict[str, object] = {}
 
 
 @pytest.fixture(autouse=True)
 def _public_webhook_dns(monkeypatch: pytest.MonkeyPatch) -> None:
-    """example.test resolves to a public address: the delivery-time SSRF check passes."""
+    """example.test resolves to a public address: the delivery-time SSRF check passes.
+
+    Webhook POSTs use the dedicated client factory; it routes them to the handler the
+    test passed to ``_client``. Requests are pinned to the public address, so the
+    receiver is identified by its ``Host`` header.
+    """
 
     async def public(_host: str) -> list[str]:
         return ["93.184.216.34"]
 
+    def webhook_client() -> httpx.AsyncClient:
+        handler = _HANDLERS.get("current", lambda _r: httpx.Response(200))
+        return httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),  # type: ignore[arg-type]
+            follow_redirects=False,
+            trust_env=False,
+        )
+
     monkeypatch.setattr(ssrf, "resolve_host", public)
+    monkeypatch.setattr(publishers, "webhook_client_factory", webhook_client)
 
 
 def _client(handler) -> httpx.AsyncClient:
+    _HANDLERS["current"] = handler
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
@@ -209,28 +227,28 @@ async def test_webhook_retry_is_idempotent_per_hook(db_async: AsyncSession) -> N
     first_calls: list[str] = []
 
     def first_handler(request: httpx.Request) -> httpx.Response:
-        first_calls.append(str(request.url))
-        return httpx.Response(200 if str(request.url) == good_url else 500)
+        first_calls.append(request.headers["Host"])
+        return httpx.Response(200 if request.headers["Host"] == "good.test" else 500)
 
     async with _client(first_handler) as client:
         await process_due_jobs(session=db_async, http_client=client, max_attempts=5)
 
     await db_async.refresh(job)
     assert job.status == CapJobStatus.FAILED
-    assert set(first_calls) == {good_url, bad_url}
+    assert set(first_calls) == {"good.test", "bad.test"}
 
     await _clear_backoff(db_async, job)
     second_calls: list[str] = []
 
     def second_handler(request: httpx.Request) -> httpx.Response:
-        second_calls.append(str(request.url))
+        second_calls.append(request.headers["Host"])
         return httpx.Response(200)
 
     async with _client(second_handler) as client:
         await process_due_jobs(session=db_async, http_client=client, max_attempts=5)
 
     # The retry must only re-POST to the previously-failed hook.
-    assert second_calls == [bad_url]
+    assert second_calls == ["bad.test"]
     await db_async.refresh(job)
     assert job.status == CapJobStatus.SUCCEEDED
     assert job.result is not None and job.result.get("count") == 2
