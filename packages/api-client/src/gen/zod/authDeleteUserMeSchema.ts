@@ -27,6 +27,7 @@ export const authDeleteUserMeErrorSchema = z.union([
   authDeleteUserMeStatus422Schema,
 ]);
 
-export const authDeleteUserMeBodySchema = z
-  .union([userDeleteMeSchema, z.null()])
-  .optional();
+export const authDeleteUserMeBodySchema = userDeleteMeSchema
+  .optional()
+  .default({ erase_business_contacts: false })
+  .describe("Optional choices when deleting your own account (#2007).");

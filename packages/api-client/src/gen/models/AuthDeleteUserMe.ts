@@ -22,7 +22,12 @@ export type AuthDeleteUserMeStatus403 = ApiError;
  */
 export type AuthDeleteUserMeStatus422 = ValidationErrorResponse;
 
-export type AuthDeleteUserMeBody = (UserDeleteMe | null) | undefined;
+/**
+ * @description Optional choices when deleting your own account (#2007).
+ * @default {"erase_business_contacts":false}
+ * @type object | undefined
+ */
+export type AuthDeleteUserMeBody = UserDeleteMe | undefined;
 
 export type AuthDeleteUserMeOptions = {
   body?: AuthDeleteUserMeBody;

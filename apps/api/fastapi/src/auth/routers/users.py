@@ -381,7 +381,7 @@ async def request_staff_access(
 async def delete_user_me(
     session: SessionDep,
     current_user: CurrentUser,
-    payload: Annotated[UserDeleteMe | None, Body()] = None,
+    payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
 ) -> Any:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
@@ -389,7 +389,7 @@ async def delete_user_me(
     await service.delete_user(
         session=session,
         user=current_user,
-        erase_business_contacts=bool(payload and payload.erase_business_contacts),
+        erase_business_contacts=payload.erase_business_contacts,
     )
     return Message(message=SUCCESS_USER_DELETED)
 

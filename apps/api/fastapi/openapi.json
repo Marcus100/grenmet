@@ -798,15 +798,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/UserDeleteMe"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/UserDeleteMe",
+                "default": {
+                  "erase_business_contacts": false
+                }
               }
             }
           }
