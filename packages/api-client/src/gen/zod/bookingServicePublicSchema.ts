@@ -24,4 +24,5 @@ export const bookingServicePublicSchema = z.object({
   new_clients_only: z.boolean().optional().default(false),
   first_visit_lead_days: z.union([z.int(), z.null()]).optional(),
   first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  rebook_after_days: z.union([z.int(), z.null()]).optional(),
 });

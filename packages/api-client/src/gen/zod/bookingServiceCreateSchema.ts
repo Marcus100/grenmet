@@ -60,4 +60,10 @@ export const bookingServiceCreateSchema = z.object({
     .describe(
       "Categories the lead time refers to. Only with `new_clients_only`."
     ),
+  rebook_after_days: z
+    .union([z.int().min(1).max(365), z.null()])
+    .optional()
+    .describe(
+      "Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on."
+    ),
 });

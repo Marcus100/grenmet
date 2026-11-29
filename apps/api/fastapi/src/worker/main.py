@@ -224,13 +224,15 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="7 * * * *", checkin_margin=10, max_runtime=10)
 async def enqueue_booking_reminders(ctx: dict[str, Any]) -> int:
-    """Queue one reminder per booking starting within 24 hours (idempotent)."""
+    """Queue one reminder per booking starting within 24 hours, and the reminders
+    to book again that customers asked for (both idempotent)."""
     from src.bookings import reminders
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
         try:
             result = await reminders.enqueue_due_reminders(session)
+            result += await reminders.enqueue_due_rebook_reminders(session)
             await session.commit()
         except Exception:
             await operational_metrics.record_job(

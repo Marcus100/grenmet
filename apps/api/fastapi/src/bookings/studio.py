@@ -114,6 +114,7 @@ async def _detail(
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
         timezone=managed.profile.timezone,
+        rebook_reminder=booking.rebook_reminder,
         price_minor=booking.price_minor,
         price_varies=booking.price_varies,
         deposit_minor=booking.deposit_minor,

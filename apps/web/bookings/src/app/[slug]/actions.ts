@@ -153,6 +153,7 @@ export async function submitBooking(
     customer_name: trimmed(input.name),
     customer_email: trimmed(input.email),
     marketing_consent: input.marketingConsent,
+    ...(input.rebookReminder === true ? { rebook_reminder: true } : {}),
     ...(phone ? { customer_phone: phone } : {}),
     ...(notes ? { notes } : {}),
     ...(turnstile ? { turnstile_token: turnstile } : {}),
@@ -172,6 +173,7 @@ export async function submitBooking(
         customer_name: body.data.customer_name,
         customer_email: body.data.customer_email,
         marketing_consent: body.data.marketing_consent,
+        ...(body.data.rebook_reminder ? { rebook_reminder: true } : {}),
         ...(body.data.add_on_ids?.length
           ? { add_on_ids: body.data.add_on_ids }
           : {}),

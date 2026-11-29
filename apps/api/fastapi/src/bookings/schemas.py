@@ -36,6 +36,8 @@ AddOnCategories = Annotated[
     Field(max_length=20),
 ]
 FirstVisitLeadDays = Annotated[int, Field(ge=0, le=60)] | None
+#: Days after a visit to remind a customer who asked to book again (1 to 365).
+RebookAfterDays = Annotated[int, Field(ge=1, le=365)] | None
 #: Path words of this domain's public routes that a business may not take as its
 #: slug: ``/bookings/public/businesses`` is the home page listing, not a storefront.
 LISTING_PATH_WORDS = frozenset({"businesses"})
@@ -660,6 +662,14 @@ class BookingServiceCreate(BaseModel):
         default=None,
         description="Categories the lead time refers to. Only with `new_clients_only`.",
     )
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description=(
+            "Offer customers who book this service one email reminder to book "
+            "again this many days after the visit (1 to 365). Null: no offer. "
+            "Ignored for an add-on."
+        ),
+    )
 
     @model_validator(mode="after")
     def _deposit_within_price(self) -> Self:
@@ -686,6 +696,10 @@ class BookingServiceUpdate(BaseModel):
     new_clients_only: bool | None = None
     first_visit_lead_days: FirstVisitLeadDays = None
     first_visit_categories: AddOnCategories = None
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description="Null switches the offer off; leave it out to keep it.",
+    )
 
     @field_validator(
         "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
@@ -718,6 +732,7 @@ class BookingServicePublic(BaseModel):
     new_clients_only: bool = False
     first_visit_lead_days: int | None = None
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = None
 
 
 # --- providers and hours ---------------------------------------------------------
@@ -1224,6 +1239,10 @@ class BookingStudioDetail(BaseModel):
     starts_at: UtcDateTime
     ends_at: UtcDateTime
     timezone: str
+    rebook_reminder: bool = Field(
+        default=False,
+        description="The customer asked to be emailed a reminder to book again.",
+    )
     price_minor: int
     price_varies: bool = Field(
         default=False,
@@ -1366,6 +1385,14 @@ class BookingPublicService(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = Field(
+        default=None,
+        description=(
+            "Set when the business offers a reminder to book again: the booking "
+            "form shows an unticked box (`rebook_reminder`) for an email this many "
+            "days after the visit."
+        ),
+    )
 
 
 class BookingPublicAddOn(BaseModel):
@@ -1640,6 +1667,14 @@ class BookingPublicCreate(BaseModel):
         ),
     )
     marketing_consent: bool = False
+    rebook_reminder: bool = Field(
+        default=False,
+        description=(
+            "The customer ticked the box to be emailed a reminder to book again "
+            "(`rebook_after_days` of the service). Ignored when the service offers "
+            "none."
+        ),
+    )
     email_proof: str | None = Field(
         default=None,
         max_length=1024,
@@ -1862,6 +1897,14 @@ class BookingPublicDetail(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_reminder_days: int | None = Field(
+        default=None,
+        description=(
+            "The customer asked for a reminder to book again: it is emailed about "
+            "this many days after the visit. Null when not asked, or the business "
+            "has switched the offer off."
+        ),
+    )
     hold_ends_at: UtcDateTime | None = Field(
         default=None,
         description=(

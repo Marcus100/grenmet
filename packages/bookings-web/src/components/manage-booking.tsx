@@ -12,6 +12,7 @@ import {
   formatDateTime,
   formatHours,
   formatPrice,
+  rebookInterval,
 } from "../lib/booking-format";
 import {
   acceptedAwaitingPayment,
@@ -172,6 +173,33 @@ function ViewActions({
 
 type Mode = "view" | "reschedule" | "confirm-cancel";
 
+/**
+ * The reminder to book again the customer asked for, in days, while it can
+ * still be sent: a cancelled or missed visit gets none.
+ */
+function rebookReminderDays(booking: BookingPublicDetail): number | null {
+  const days = booking.rebook_reminder_days ?? null;
+  if (booking.status === "cancelled" || booking.status === "no_show") {
+    return null;
+  }
+  return days;
+}
+
+function RebookLine({ days }: { days: number | null }) {
+  if (days === null) {
+    return null;
+  }
+  return (
+    <div>
+      <dt>Reminder</dt>
+      <dd>
+        We will email you about {rebookInterval(days)} after your visit, so you
+        can book again.
+      </dd>
+    </div>
+  );
+}
+
 export function ManageBooking({
   actions,
   booking: initial,
@@ -258,6 +286,7 @@ export function ManageBooking({
             )}
           </dd>
         </div>
+        <RebookLine days={rebookReminderDays(booking)} />
       </dl>
       <BookingPayment booking={booking} />
       <BookedExtras

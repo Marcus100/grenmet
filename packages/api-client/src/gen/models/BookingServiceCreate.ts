@@ -94,4 +94,8 @@ export type BookingServiceCreate = {
    * @description Categories the lead time refers to. Only with `new_clients_only`.
    */
   first_visit_categories?: string[] | null;
+  /**
+   * @description Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on.
+   */
+  rebook_after_days?: number | null;
 };
