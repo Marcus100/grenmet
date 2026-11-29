@@ -2,7 +2,7 @@
 
 **Status:** Active plan; owner instruction of 2026-11-29 (pause staging and unplanned work, implement and close everything)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-11-29 (all 194 issues and 8 PRs read; wave 0 closes done)
+**Last updated:** 2026-11-29 (wave 0 done; upgrade track U and moonshots M added on the owner's instruction)
 
 Owner instruction, 29 Nov 2026: staging promotion and unplanned new work are paused, and every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow.
 
@@ -30,7 +30,45 @@ Each is closed with a note giving the evidence.
 - [x] #1976 release-plan decisions: recorded. Its three follow-ups are in Wave 4.
 - [ ] #1373 profile fundamentals: close once ADR-0058 is checked against the bullets. The build lives in #1654 and #1377.
 - [ ] #1665 notifications stories: close after verifying 6.3 end to end.
-- [x] #1799 release pre-flight: close after confirming that the skill reads dev CI.
+- [x] #1799 release pre-flight: confirmed that the skill reads dev CI; closed.
+
+## Track U: upgrade everything (owner, 29 Nov: "everything upgrades")
+Every JavaScript, Python, runtime, image and Action dependency goes to its latest version. Majors get a proper migration. Each group is its own PR. PRs that touch lockfiles or workspace files are owner-merge; `uv.lock` alone is not. Inventory on 29 Nov: 37 npm packages outdated (16 patch, 14 minor, 7 major) and 20 Python packages.
+- [ ] U1 npm patch/minor: PR #2080 lands 11 of them. The rest follow (excluding Biome and ultracite, which are U4). **(owner merge)**
+- [ ] U2 Python patch/minor, plus fastapi 0.165 (cap raised): copernicusmarine, coverage, fakeredis, hypothesis, lxml, pydantic, pyotp, resend, ruff, scalar-fastapi, schemathesis, signxml. boto3 is held back by a dependency's pin; find which one.
+- [ ] U3 Python majors, one PR each with the migration: httpx 0.29, SQLAlchemy 2.1, redis 8, sentry-sdk 3, stripe 17.
+- [ ] U4 lint: Biome 2.6.9 and ultracite 8.3.1 (#2021). About 730 places: 673 `useImportType` autofixes, then CSS specificity, complexity, Tailwind order, formatting and nested ternaries by hand. The bump goes last.
+- [ ] U5 npm majors, one PR each:
+  - [ ] TypeScript 7;
+  - [ ] kubb 6 family (PR #1643, #1859);
+  - [ ] msw 3;
+  - [ ] @testing-library/jest-dom 8;
+  - [ ] graphql 17;
+  - [ ] posthog-node 6 (PR #1644). **(owner merge)**
+- [ ] U6 runtimes: Python 3.14.10; Node 26; pnpm; uv; Postgres and Redis images; Debian 13 images (#1437). **(owner: `turbo.json` is Ask first)**
+- [ ] U7 GitHub Actions pins and Docker image digests; Traefik 3.8 (PR #1994). **(owner merge)**
+- [ ] U8 the other Python projects: geonetcast and weather collectors; vendored SURFACE stays pinned to upstream.
+
+## Moonshots (owner, 29 Nov: goals that sound a little delusional)
+Each starts by measuring today's number, then sets the target and reports honestly how far it got.
+- [ ] M1 **100x faster.**
+  - Measure: dev CI time to green, deploy time, API p95 per route, slowest page loads.
+  - Then attack the biggest: CI path selection (#1634), changed-only deploy, SQL hot paths (EXPLAIN on the 20 slowest routes), cached public reads, smaller client bundles.
+  - Target: CI under 2 minutes for a one-file change.
+- [ ] M2 **Delete half the codebase without breaking anything.**
+  - Dead-code inventory: unused exports and files (TS), unreachable Python, retired routes and apps, duplicate helpers, old migrations squashed where safe.
+  - Each deletion is proven safe by a callsite grep, tests and coverage, and is reversible through git.
+  - Target: 50% fewer first-party lines. **(owner: approve the dead-code tools, which are new dependencies)**
+- [ ] M3 **Every bug we ever fixed becomes a property test.**
+  - Mine every `fix(...)` commit and every closed bug issue.
+  - For each, write a Hypothesis (Python) or fast-check (TypeScript) property that fails on the parent commit and passes after.
+  - Target: 100% of fixed bugs covered, each checked against the old code. **(owner: fast-check is a new npm dependency)**
+- [ ] M4 **Find every implicit invariant; prove it or find a counterexample.**
+  - Sources: DB constraints, state machines (#1181), money and booking rules, erasure rules, permissions.
+  - Write each as an executable property, checked with Hypothesis stateful testing.
+  - Where it fits, a solver-backed proof of the invariant.
+  - Each counterexample becomes a bug fix.
+  - Target: a written, tested list of every invariant. **(owner: a solver such as z3 or CrossHair is a new dependency)**
 
 ## Wave 1: unblock the pipeline (PRs, CI and tooling)
 - [ ] PR #2080 npm minor/patch group: fix `useImportType` per package with `biome check --write`, then CI. **(owner merge)** Closes #2021.
