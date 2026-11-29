@@ -249,6 +249,8 @@ test("the checked-in spec is compatible with itself (CLI, exit 0)", () => {
   );
   assert.equal(result.status, 0, result.stdout + result.stderr);
   contains(result.stdout, "No breaking API changes");
+  // A local pass must never read as CI's verdict (#2043).
+  contains(result.stdout, "CI's oasdiff gate checks more rules");
 });
 
 test("CLI requires --base", () => {

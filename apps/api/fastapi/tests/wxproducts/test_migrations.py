@@ -47,6 +47,16 @@ def install_drizzle(engine: Engine, count: int = 3) -> None:
             )
 
 
+def _wxproducts_head() -> str:
+    from alembic.script import ScriptDirectory
+
+    script = ScriptDirectory.from_config(
+        Config(str(ROOT / "src/wxproducts/alembic.ini"))
+    )
+    [head] = script.get_heads()
+    return head
+
+
 def test_fresh_repeat_and_metadata_isolation(fresh_weather_engine: Engine) -> None:
     weather_engine = fresh_weather_engine
     migrate(weather_engine)
@@ -56,7 +66,7 @@ def test_fresh_repeat_and_metadata_isolation(fresh_weather_engine: Engine) -> No
             connection.execute(
                 text("SELECT version_num FROM wxproducts_alembic_version")
             ).scalar_one()
-            == "wxproducts_0005"
+            == _wxproducts_head()
         )
         assert (
             connection.execute(
@@ -144,7 +154,11 @@ def test_wxproducts_migrations_form_one_chain_with_a_single_head() -> None:
     script = ScriptDirectory.from_config(
         Config(str(ROOT / "src/wxproducts/alembic.ini"))
     )
-    assert script.get_heads() == ["wxproducts_0005"]
+    heads = script.get_heads()
+    assert len(heads) == 1, heads
+    # Ancestry, not the head's name: a new migration must not break this test.
+    chain = {rev.revision for rev in script.walk_revisions()}
+    assert {f"wxproducts_000{n}" for n in range(1, 6)} <= chain
 
 
 def test_tropical_system_changes_downgrade_drops_only_its_table(
