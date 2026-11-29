@@ -159,6 +159,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "new",
         "search",
         "about",
+        "reminders",
     }
 )
 
