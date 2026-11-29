@@ -2333,6 +2333,7 @@ export {
   capCreatePredefinedAreaStatus201Schema,
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
 export {

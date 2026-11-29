@@ -5,6 +5,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -192,7 +193,10 @@ async def create_predefined_area(
     *, session: AsyncSession, current_user: User, payload: CapPredefinedAreaCreate
 ) -> CapPredefinedAreaPublic:
     require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    if await _name_is_taken(session=session, name=payload.name, exclude_id=None):
+        raise CapPredefinedAreaNameTakenError()
     area = CapPredefinedArea(
+        id=uuid.uuid4(),
         name=payload.name,
         area_desc=payload.area_desc,
         geometry=payload.geometry,
@@ -203,9 +207,40 @@ async def create_predefined_area(
         is_active=payload.is_active,
     )
     session.add(area)
-    await session.commit()
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="predefined_area.create",
+        previous_state=None,
+        next_state=None,
+        payload={"area_id": str(area.id), "name": area.name},
+    )
+    await _commit_or_name_taken(session)
     await session.refresh(area)
     return _predefined_area_to_public(area)
+
+
+async def _name_is_taken(
+    *, session: AsyncSession, name: str, exclude_id: uuid.UUID | None
+) -> bool:
+    query = select(CapPredefinedArea.id).where(CapPredefinedArea.name == name)
+    if exclude_id is not None:
+        query = query.where(CapPredefinedArea.id != exclude_id)
+    return await session.scalar(query.limit(1)) is not None
+
+
+async def _commit_or_name_taken(session: AsyncSession) -> None:
+    """Commit; a name that another request saved first is a 409, not a 500.
+
+    The unique index on the name is the final word when two requests race past
+    the check in ``_name_is_taken``.
+    """
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise CapPredefinedAreaNameTakenError() from None
 
 
 async def update_predefined_area(
@@ -222,18 +257,30 @@ async def update_predefined_area(
         raise CapPredefinedAreaNotFoundError()
     changes = payload.model_dump(exclude_unset=True)
     new_name = changes.get("name")
-    if new_name is not None and new_name != area.name:
-        taken = await session.scalar(
-            select(CapPredefinedArea.id)
-            .where(CapPredefinedArea.name == new_name, CapPredefinedArea.id != area.id)
-            .limit(1)
-        )
-        if taken is not None:
-            raise CapPredefinedAreaNameTakenError()
+    if (
+        new_name is not None
+        and new_name != area.name
+        and await _name_is_taken(session=session, name=new_name, exclude_id=area.id)
+    ):
+        raise CapPredefinedAreaNameTakenError()
     for field, value in changes.items():
         setattr(area, field, value)
     area.updated_at = utc_now()
-    await session.commit()
+    # Only the field names go to the audit trail, never the geometry.
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="predefined_area.update",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "area_id": str(area.id),
+            "name": area.name,
+            "changed_fields": sorted(changes),
+        },
+    )
+    await _commit_or_name_taken(session)
     await session.refresh(area)
     return _predefined_area_to_public(area)
 
@@ -247,7 +294,9 @@ async def delete_predefined_area(
     link to the saved area is cleared.
     """
     require_permission(current_user=current_user, permission_key="cap.settings.manage")
-    area = await session.get(CapPredefinedArea, area_id)
+    # Row lock: the check, the unlink and the delete run as one unit, so a draft
+    # saving a reference to this area cannot interleave between them.
+    area = await session.get(CapPredefinedArea, area_id, with_for_update=True)
     if area is None:
         raise CapPredefinedAreaNotFoundError()
     published_use = await session.scalar(
@@ -266,6 +315,15 @@ async def delete_predefined_area(
         sa.update(CapArea)
         .where(CapArea.predefined_area_id == area_id)
         .values(predefined_area_id=None)
+    )
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="predefined_area.delete",
+        previous_state=None,
+        next_state=None,
+        payload={"area_id": str(area.id), "name": area.name},
     )
     await session.delete(area)
     await session.commit()

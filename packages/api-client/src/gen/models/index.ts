@@ -2347,6 +2347,7 @@ export type {
   CapCreatePredefinedAreaStatus201,
   CapCreatePredefinedAreaStatus401,
   CapCreatePredefinedAreaStatus403,
+  CapCreatePredefinedAreaStatus409,
   CapCreatePredefinedAreaStatus422,
 } from "./CapCreatePredefinedArea.js";
 export type {

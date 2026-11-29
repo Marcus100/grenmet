@@ -549,8 +549,8 @@ async def read_predefined_areas(
     response_model=CapPredefinedAreaPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a predefined CAP area",
-    description="Creates a reusable geographic area for future CAP alerts.",
-    responses={**AUTHENTICATED},
+    description="Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+    responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_predefined_area(
     *,

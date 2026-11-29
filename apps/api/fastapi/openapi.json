@@ -44132,7 +44132,7 @@
           "cap"
         ],
         "summary": "Create a predefined CAP area",
-        "description": "Creates a reusable geographic area for future CAP alerts.",
+        "description": "Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
         "operationId": "capCreatePredefinedArea",
         "requestBody": {
           "content": {
@@ -44177,6 +44177,16 @@
           },
           "403": {
             "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
