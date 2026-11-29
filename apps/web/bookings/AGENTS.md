@@ -63,6 +63,7 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 - Unexpected errors throw to `error.tsx` / `global-error.tsx`. A caught error that shows a fallback calls `reportError(error, "<area>")` from `src/lib/report-error.ts`.
 - Tests: `pnpm --filter @barrelsgd/web-bookings test` (jsdom, fixed values in `vitest.config.ts`).
 - Browser journey: `e2e/booking.spec.ts` (Playwright, `pnpm --filter @barrelsgd/web-bookings run test:e2e`) books a seeded Babydoll service as a guest and opens the manage link. It needs the API with the Babydoll seed (`scripts/verification/e2e-api.sh`) and runs in the `Browser journeys` workflow; a booking with a deposit (emailed code, Stripe) is not covered. See `docs/web/development.md`, Browser journeys.
+- View transitions: the cross-document opt-in (`@view-transition`, the card-to-heading name, the cross-fade) lives in `src/app/page-transitions.css`, imported only by the public route entries (`page.tsx`, `[slug]/layout.tsx`, `signin`, `checkout/return`, `reminders/stop`). The root `globals.css` must not carry it, and no `studio/` file may import it: a Studio page that opts in raised "Transition was aborted ... ViewTransition opt-in disabled" when a booking was opened from the agenda (#1966). `view-transition-scope.test.ts` enforces this. A new public route that should animate imports the file too.
 - CSP is Report-Only through `packages/ui` `APP_SOURCES.bookings` (Turnstile allowed for the booking form).
 
 ## Deployment

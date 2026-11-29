@@ -3,6 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+const transitionCss = readFileSync(
+  resolve(process.cwd(), "src/app/page-transitions.css"),
+  "utf8"
+);
 const NO_PREFERENCE = "@media (prefers-reduced-motion: no-preference) {";
 const REDUCE = "@media (prefers-reduced-motion: reduce) {";
 const HOVER = "@media (hover: hover) and (pointer: fine) {";
@@ -33,8 +37,8 @@ describe("home page motion (globals.css)", () => {
     expect(outsideRules).not.toContain("transition:");
     expect(outsideRules).not.toContain("@view-transition");
     expect(outsideRules).not.toContain("view-transition-name");
-    expect(motion).toContain("@view-transition");
-    expect(motion).toContain("navigation: auto");
+    expect(transitionCss).toContain("@view-transition");
+    expect(transitionCss).toContain("navigation: auto");
   });
 
   it("gates hover movement on a fine hover pointer", () => {
@@ -71,9 +75,9 @@ describe("home page motion (globals.css)", () => {
   });
 
   it("names the search pill and the card names only in the no-preference block", () => {
-    expect(motion).toContain("view-transition-name: search;");
-    expect(motion).toContain("view-transition-name: var(--vt);");
-    expect(css.match(/view-transition-name:/gu)).toHaveLength(2);
+    expect(transitionCss).toContain("view-transition-name: search;");
+    expect(transitionCss).toContain("view-transition-name: var(--vt);");
+    expect(transitionCss.match(/view-transition-name:/gu)).toHaveLength(2);
   });
 
   it("under reduced motion keeps only a 200 ms fade for the hero and rail", () => {
