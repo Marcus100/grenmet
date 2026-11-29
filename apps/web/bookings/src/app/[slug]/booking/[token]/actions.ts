@@ -11,6 +11,7 @@ import {
   getAvailability,
   getBooking,
   rescheduleBooking,
+  stopRebookReminder,
 } from "@/lib/booking-api";
 import { failureFrom } from "@/lib/booking-errors";
 import { isBusinessSlug } from "@/lib/slug";
@@ -97,5 +98,18 @@ export async function rescheduleMyBooking(
     return { ok: true, data: await rescheduleBooking(token, startsAt) };
   } catch (error) {
     return failureFrom(error, "reschedule");
+  }
+}
+
+/** Stop the reminder to book again, then show the booking as it now is. */
+export async function stopMyRebookReminder(
+  token: string
+): Promise<Outcome<BookingPublicDetail>> {
+  try {
+    await stopRebookReminder(token);
+    const booking = await getBooking(token);
+    return booking ? { ok: true, data: booking } : gone;
+  } catch (error) {
+    return failureFrom(error, "cancel");
   }
 }

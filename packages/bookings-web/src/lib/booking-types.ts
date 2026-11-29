@@ -108,4 +108,6 @@ export interface ManageBookingActions {
     token: string,
     startsAt: string
   ) => Promise<Outcome<BookingPublicDetail>>;
+  /** Switch off the reminder to book again (#2075); hosts without it show no button. */
+  stopRebookReminder?: (token: string) => Promise<Outcome<BookingPublicDetail>>;
 }

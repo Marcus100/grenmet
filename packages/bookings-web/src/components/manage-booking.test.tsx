@@ -727,3 +727,41 @@ describe("a request paid after the business accepts", () => {
     expect(screen.queryByText(PAY_BY)).toBeNull();
   });
 });
+
+describe("the reminder to book again (#2075)", () => {
+  const asked = { ...booking, rebook_reminder_days: 42 };
+
+  it("offers to stop it when the host can, and shows the stopped booking", async () => {
+    const user = userEvent.setup();
+    const stopRebookReminder =
+      vi.fn<NonNullable<ManageBookingActions["stopRebookReminder"]>>();
+    stopRebookReminder.mockResolvedValue({
+      ok: true,
+      data: { ...asked, rebook_reminder_days: null },
+    });
+    render(
+      <ManageBooking
+        actions={{ ...actions, stopRebookReminder }}
+        booking={asked}
+        calendarHref={CALENDAR_HREF}
+        token={TOKEN}
+      />
+    );
+    await user.click(screen.getByRole("button", { name: "Stop the reminder" }));
+    expect(stopRebookReminder).toHaveBeenCalledWith(TOKEN);
+    expect(
+      await screen.findByText(
+        "Done. We will not send you a reminder to book again."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Reminder")).not.toBeInTheDocument();
+  });
+
+  it("shows no stop button when the host gives no way to stop it", () => {
+    renderManage(asked);
+    expect(screen.getByText("Reminder")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Stop the reminder" })
+    ).not.toBeInTheDocument();
+  });
+});

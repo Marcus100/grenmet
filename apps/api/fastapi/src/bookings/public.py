@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1182,6 +1182,41 @@ def _require_before_cutoff(managed: Managed, now: datetime, action: str) -> None
             f"Bookings can be {action} online up to {profile.cancel_cutoff_hours} "
             f"hours before they start. Please contact {profile.display_name}."
         )
+
+
+async def stop_rebook_reminder(session: AsyncSession, token: str) -> None:
+    """Switch off reminders to book again for this customer at this business
+    (#2075): every booking of theirs that asked. ``token`` is the stop link
+    from the reminder mail (purpose ``rebook-stop``, valid long after the visit) or
+    a manage token from the manage page. Idempotent; unknown, expired and tampered
+    tokens give the same 404 as every manage route. The caller commits."""
+    booking_id = (
+        manage_link.verify(
+            token, now=utc_now(), purpose=manage_link.PURPOSE_REBOOK_STOP
+        )
+        if manage_link.is_signed(token)
+        else None
+    )
+    if booking_id is not None:
+        booking = await session.scalar(
+            select(Booking).where(Booking.id == booking_id).with_for_update()
+        )
+        if booking is None:
+            raise BookingNotFoundError("Booking")
+    else:
+        booking = (await load_by_token(session, token, lock=True)).booking
+    # The customer at this business stops them all: the reminder is one mail per
+    # booking, so a stop that touched only the booking just reminded would stop
+    # nothing anyone could feel.
+    await session.execute(
+        update(Booking)
+        .where(
+            Booking.customer_id == booking.customer_id,
+            Booking.rebook_reminder.is_(True),
+        )
+        .values(rebook_reminder=False)
+    )
+    await session.flush()
 
 
 async def cancel_booking(

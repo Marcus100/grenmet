@@ -32,6 +32,9 @@ from datetime import UTC, datetime, timedelta
 from src.auth.config import auth_settings
 
 PURPOSE_MANAGE = "manage"
+#: A link that can only switch off the reminder to book again (#2075). It outlives
+#: the manage link, because that mail is sent weeks after the visit.
+PURPOSE_REBOOK_STOP = "rebook-stop"
 CURRENT_VERSION = "v1"
 #: How long a signed link works after its booking ends.
 GRACE = timedelta(days=7)
@@ -77,11 +80,16 @@ def _tag(purpose: str, version: str, booking_hex: str, expires: str) -> str:
 
 
 def mint(
-    booking_id: uuid.UUID, ends_at: datetime, *, purpose: str = PURPOSE_MANAGE
+    booking_id: uuid.UUID,
+    ends_at: datetime,
+    *,
+    purpose: str = PURPOSE_MANAGE,
+    valid_until: datetime | None = None,
 ) -> str:
     """A signed link for ``booking_id``, valid until ``GRACE`` after ``ends_at``
-    (naive UTC, as stored)."""
-    expires = str(_epoch(ends_at) + int(GRACE.total_seconds()))
+    (naive UTC, as stored), or until ``valid_until`` when given."""
+    expiry = valid_until if valid_until is not None else ends_at + GRACE
+    expires = str(_epoch(expiry))
     booking_hex = booking_id.hex
     tag = _tag(purpose, CURRENT_VERSION, booking_hex, expires)
     return f"{CURRENT_VERSION}.{booking_hex}.{expires}.{tag}"

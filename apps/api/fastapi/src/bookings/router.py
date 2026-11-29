@@ -1818,6 +1818,29 @@ async def cancel_public_booking(
 
 
 @router.post(
+    "/public/rebook-reminders/{token}/stop",
+    status_code=204,
+    summary="Stop the reminder to book again",
+    description=(
+        "Switches off the one reminder to book again that the customer asked for "
+        "(`rebook_reminder`). `token` is the stop link from that reminder mail "
+        "(also its one-click `List-Unsubscribe` target, RFC 8058, so any body is "
+        "accepted) or the booking's manage token. Stopping twice is harmless. "
+        "Unknown or expired tokens answer 404."
+    ),
+    operation_id="bookingsStopRebookReminder",
+    responses={**NOT_FOUND},
+)
+@limiter.limit("20/minute", scope=MANAGE_CANCEL_SCOPE)
+async def stop_rebook_reminder(
+    *, request: Request, session: SessionDep, token: ManageToken
+) -> None:
+    _ = request
+    await public.stop_rebook_reminder(session, token)
+    await session.commit()
+
+
+@router.post(
     "/public/bookings/{token}/reschedule",
     response_model=BookingPublicDetail,
     summary="Move a booking to another slot",

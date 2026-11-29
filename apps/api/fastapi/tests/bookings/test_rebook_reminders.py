@@ -361,3 +361,75 @@ async def test_a_later_booking_that_was_cancelled_does_not_stop_the_reminder(
     )
     assert cancelled.status_code == 200, cancelled.text
     assert await _run(db_async, studio, _due(booking)) == 1
+
+
+def _stop_token_from(html: str) -> str:
+    import re
+
+    match = re.search(r"/reminders/stop/([A-Za-z0-9._-]+)", html)
+    assert match, "the reminder links to its stop page"
+    return match.group(1)
+
+
+async def test_the_reminder_links_to_a_stop_page_and_says_how_to_unsubscribe(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.config import settings
+
+    monkeypatch.setattr(settings, "API_BASE_URL", "https://api.example.test")
+    studio, _, booking = await _asked(db_async, async_client)
+    assert await _run(db_async, studio, _due(booking)) == 1
+    [row] = _rebook_rows(await _emails(db_async, studio.org_id), booking.id)
+    html = payload_html(row.payload)
+    token = _stop_token_from(html)
+    assert "Stop them" in html
+    # The one-click target the sender turns into List-Unsubscribe headers.
+    assert row.payload["props"]["unsubscribeLink"] == (
+        f"https://api.example.test/api/v1/bookings/public/rebook-reminders/{token}/stop"
+    )
+
+
+async def test_a_stop_token_stops_the_customers_reminders_and_nothing_else(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, receipt, booking = await _asked(db_async, async_client)
+    assert await _run(db_async, studio, _due(booking)) == 1
+    [row] = _rebook_rows(await _emails(db_async, studio.org_id), booking.id)
+    token = _stop_token_from(payload_html(row.payload))
+
+    # The stop link is not a manage link: it opens nothing.
+    assert (await async_client.get(f"{API}/public/bookings/{token}")).status_code == 404
+    # One-click clients POST a form body; any body is accepted.
+    stopped = await async_client.post(
+        f"{API}/public/rebook-reminders/{token}/stop",
+        content="List-Unsubscribe=One-Click",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert stopped.status_code == 204, stopped.text
+    again = await async_client.post(f"{API}/public/rebook-reminders/{token}/stop")
+    assert again.status_code == 204
+    refreshed = await _booking_for(db_async, str(booking.id))
+    assert refreshed.rebook_reminder is False
+    detail = await async_client.get(f"{API}/public/bookings/{receipt['manage_token']}")
+    assert detail.json()["rebook_reminder_days"] is None
+
+
+async def test_the_manage_page_can_stop_the_reminder_before_it_is_sent(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, receipt, booking = await _asked(db_async, async_client)
+    stopped = await async_client.post(
+        f"{API}/public/rebook-reminders/{receipt['manage_token']}/stop"
+    )
+    assert stopped.status_code == 204, stopped.text
+    assert await _run(db_async, studio, _due(booking)) == 0
+
+
+@pytest.mark.parametrize("token", ["v1.0000.1.bad-tag-value", "not-a-real-token-123"])
+async def test_an_unknown_stop_token_is_the_usual_404(
+    async_client: httpx.AsyncClient, token: str
+) -> None:
+    response = await async_client.post(f"{API}/public/rebook-reminders/{token}/stop")
+    assert response.status_code == 404

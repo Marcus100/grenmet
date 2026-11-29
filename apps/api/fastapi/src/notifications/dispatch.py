@@ -209,12 +209,18 @@ _OUTBOUND_JINJA = {
 }
 
 
+#: Templates whose ``unsubscribeLink`` prop is a one-click (POST) target.
+UNSUBSCRIBE_TEMPLATES = frozenset({NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE})
+
+
 def _list_headers(row: OutboundEmail) -> dict[str, str] | None:
-    """One-click unsubscribe headers for the newsletter (RFC 2369, RFC 8058).
+    """One-click unsubscribe headers (RFC 2369, RFC 8058) for non-transactional mail
+    that carries an ``unsubscribeLink`` prop: the newsletter, and the reminder to
+    book again (#2075), whose link is a POST endpoint that accepts any body.
 
     Mail clients show their own unsubscribe button from these, so readers do not
-    need to find the footer link. Only the newsletter sends them for now."""
-    if row.transactional or row.template != NEWSLETTER_TEMPLATE:
+    need to find the footer link."""
+    if row.transactional or row.template not in UNSUBSCRIBE_TEMPLATES:
         return None
     link = (row.props or {}).get("unsubscribeLink")
     if not isinstance(link, str) or not link:
