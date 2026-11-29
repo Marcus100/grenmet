@@ -78,8 +78,9 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   all-clear. Expired alerts are filtered at render time, so last-known-good can
   never resurrect an ended warning. 404 is "not found", never a fallback.
 - **Staleness.** `FeedStatus` shows "Last updated HH:MM" in Grenada time.
-  `StaleGuard` (the only client component besides the print button and error
-  boundaries) warns in the browser when a cached page is five minutes old,
+  `StaleGuard` (the only client component besides the print button, the alert share
+  button and error boundaries; the share button uses the Web Share API with a
+  copy-link fallback and loads no third-party script) warns in the browser when a cached page is five minutes old,
   because an edge-cached page cannot know its own age.
 - **Edge caching.** Pages are `force-dynamic` (a build never bakes in a feed
   answer) and `next.config.ts` sets `s-maxage=60, stale-while-revalidate=300,
