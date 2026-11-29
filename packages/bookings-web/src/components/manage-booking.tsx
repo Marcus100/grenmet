@@ -185,7 +185,15 @@ function rebookReminderDays(booking: BookingPublicDetail): number | null {
   return days;
 }
 
-function RebookLine({ days }: { days: number | null }) {
+function RebookLine({
+  busy,
+  days,
+  onStop,
+}: {
+  busy: boolean;
+  days: number | null;
+  onStop?: () => void;
+}) {
   if (days === null) {
     return null;
   }
@@ -194,11 +202,23 @@ function RebookLine({ days }: { days: number | null }) {
       <dt>Reminder</dt>
       <dd>
         We will email you about {rebookInterval(days)} after your visit, so you
-        can book again.
+        can book again.{" "}
+        {onStop ? (
+          <button
+            className="link-button"
+            disabled={busy}
+            onClick={onStop}
+            type="button"
+          >
+            Stop the reminder
+          </button>
+        ) : null}
       </dd>
     </div>
   );
 }
+
+const REMINDER_STOPPED = "Done. We will not send you a reminder to book again.";
 
 export function ManageBooking({
   actions,
@@ -254,6 +274,11 @@ export function ManageBooking({
   const load = (firstDay: string): Promise<Outcome<SlotList>> =>
     actions.loadSlots(token, firstDay);
 
+  const stop = actions.stopRebookReminder;
+  const stopReminder = stop
+    ? () => run(() => stop(token), REMINDER_STOPPED)
+    : undefined;
+
   return (
     <article className="manage">
       <h2>
@@ -286,7 +311,11 @@ export function ManageBooking({
             )}
           </dd>
         </div>
-        <RebookLine days={rebookReminderDays(booking)} />
+        <RebookLine
+          busy={busy}
+          days={rebookReminderDays(booking)}
+          onStop={stopReminder}
+        />
       </dl>
       <BookingPayment booking={booking} />
       <BookedExtras

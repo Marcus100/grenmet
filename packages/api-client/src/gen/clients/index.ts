@@ -165,6 +165,7 @@ export { bookingsReschedulePublicBooking } from "./bookingsReschedulePublicBooki
 export { bookingsRescheduleStudioBooking } from "./bookingsRescheduleStudioBooking.js";
 export { bookingsRotateCalendarFeed } from "./bookingsRotateCalendarFeed.js";
 export { bookingsSetCustomerNotes } from "./bookingsSetCustomerNotes.js";
+export { bookingsStopRebookReminder } from "./bookingsStopRebookReminder.js";
 export { bookingsUndoDepositReceived } from "./bookingsUndoDepositReceived.js";
 export { bookingsUpdateProvider } from "./bookingsUpdateProvider.js";
 export { bookingsUpdateService } from "./bookingsUpdateService.js";

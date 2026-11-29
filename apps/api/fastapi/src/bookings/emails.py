@@ -599,11 +599,12 @@ def interval_text(days: int) -> str:
 
 
 def customer_rebook(
-    mail: BookingEmail, *, days: int, book_url: str
+    mail: BookingEmail, *, days: int, book_url: str, stop_url: str | None = None
 ) -> layout.EmailCard:
     """The one reminder to book again that the customer asked for when booking.
     It links to the business's booking page with the same service chosen; it
-    carries no manage link, because the earlier booking is over."""
+    carries no manage link, because the earlier booking is over. ``stop_url`` is
+    the page that switches these reminders off (#2075)."""
     return layout.with_subject(
         f"Time to book your next {mail.service_name} at {mail.business}?",
         _card(
@@ -617,6 +618,12 @@ def customer_rebook(
             ),
             rows=(),
             primary=layout.Action("Book again", book_url),
+            quiet=(
+                f"Do not want reminders like this from {mail.business}?"
+                if stop_url
+                else None
+            ),
+            quiet_link=layout.Action("Stop them", stop_url) if stop_url else None,
             footer=_footer(
                 mail,
                 "You are getting this email because you asked to be reminded "

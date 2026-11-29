@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from src import email_layout as layout
+from src.config import settings
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
@@ -28,7 +29,8 @@ from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
-from . import emails, lifecycle, public
+from . import emails, lifecycle, manage_link, public
+from .config import bookings_settings
 from .models import (
     Booking,
     BookingProfile,
@@ -59,6 +61,8 @@ REBOOK_LOCAL_TIME = time(10, 0)
 #: dropped: a late nudge is worse than none.
 REBOOK_LATEST = timedelta(days=7)
 REBOOK_BATCH = 500
+#: How long the stop link in a reminder keeps working after the latest send time.
+REBOOK_STOP_VALIDITY = timedelta(days=30)
 REBOOK_DEDUPE_PREFIX = "booking-rebook:"
 
 
@@ -129,6 +133,15 @@ async def enqueue_due_reminders(
         ):
             queued += 1
     return queued
+
+
+def rebook_stop_api_url(token: str) -> str | None:
+    """The one-click stop address (``POST``) for a reminder's stop token, or None
+    while no public API address is configured."""
+    if settings.API_BASE_URL is None:
+        return None
+    base = str(settings.API_BASE_URL).rstrip("/")
+    return f"{base}{settings.API_V1_STR}/bookings/public/rebook-reminders/{token}/stop"
 
 
 def rebook_due_at(ends_at: datetime, days: int, timezone: str) -> datetime:
@@ -211,11 +224,23 @@ async def enqueue_due_rebook_reminders(
         managed = public.Managed(
             booking, profile, service, provider, customer, contact, ()
         )
+        stop_token = manage_link.mint(
+            booking.id,
+            booking.ends_at,
+            purpose=manage_link.PURPOSE_REBOOK_STOP,
+            valid_until=due + REBOOK_LATEST + REBOOK_STOP_VALIDITY,
+        )
         message = emails.customer_rebook(
             public.build_mail(managed),
             days=days,
             book_url=f"{lifecycle.book_again_url(profile)}?service={service.id}",
+            stop_url=f"{bookings_settings.APP_URL.rstrip('/')}/reminders/stop/{stop_token}",
         )
+        props = layout.to_props(message)
+        one_click = rebook_stop_api_url(stop_token)
+        if one_click:
+            # The sender turns this into List-Unsubscribe headers (RFC 8058).
+            props["unsubscribeLink"] = one_click
         sender = await business_identity(
             session,
             booking.organisation_id,
@@ -227,7 +252,7 @@ async def enqueue_due_rebook_reminders(
             to_email=contact.email,
             subject=message.subject,
             template=layout.CARD_TEMPLATE,
-            props=layout.to_props(message),
+            props=props,
             transactional=False,
             dedupe_key=f"{REBOOK_DEDUPE_PREFIX}{booking.id}",
             organisation_id=booking.organisation_id,

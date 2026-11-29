@@ -2148,6 +2148,15 @@ export type {
   BookingsSetCustomerNotesStatus429,
 } from "./BookingsSetCustomerNotes.js";
 export type {
+  BookingsStopRebookReminderOptions,
+  BookingsStopRebookReminderPath,
+  BookingsStopRebookReminderResponse,
+  BookingsStopRebookReminderResponses,
+  BookingsStopRebookReminderStatus204,
+  BookingsStopRebookReminderStatus404,
+  BookingsStopRebookReminderStatus422,
+} from "./BookingsStopRebookReminder.js";
+export type {
   BookingsUndoDepositReceivedHeaders,
   BookingsUndoDepositReceivedOptions,
   BookingsUndoDepositReceivedPath,
