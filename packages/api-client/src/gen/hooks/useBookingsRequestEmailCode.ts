@@ -57,7 +57,7 @@ export function bookingsRequestEmailCodeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Applies the organisation's Turnstile policy. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.
+ * @description When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Turnstile is always required. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.
  * @summary Email a verification code before a deposit booking
  * {@link /api/v1/bookings/public/:slug/email-code}
  */

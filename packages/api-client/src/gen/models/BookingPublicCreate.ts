@@ -57,7 +57,7 @@ export type BookingPublicCreate = {
    */
   rebook_reminder?: boolean;
   /**
-   * @description Proof from `confirm-email-code`. Needed only when a deposit is due and the caller is not a signed-in account that already vouches for `customer_email`. Bound to this email, service and start time; single use.
+   * @description Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use.
    */
   email_proof?: string | null;
   turnstile_token?: string | null;

@@ -41,7 +41,13 @@ from src.organisations.dependencies import (
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
-from src.turnstile import require_turnstile
+from src.turnstile import (
+    TurnstileOutcome,
+    VerificationFailedError,
+    VerificationRetryError,
+    check_turnstile,
+    require_turnstile,
+)
 from src.utils.datetime import utc_now
 
 from . import (
@@ -1616,7 +1622,9 @@ ManageToken = Annotated[
         "Books an open slot without an account. Requires an `Idempotency-Key` "
         "header: repeating the request with the same key and body replays the "
         "first answer (header `Idempotency-Replayed: true`), the same key with a "
-        "different body is 409. Applies the organisation's Turnstile policy. "
+        "different body is 409. Turnstile is always required (a site's policy cannot "
+        "turn it off). If Cloudflare cannot be reached, the booking is accepted only "
+        "with a valid `email_proof`; otherwise it answers 503 and can be retried. "
         "A slot that was taken answers 409. The response carries the manage "
         "token once; only its hash is stored. Confirmation emails are queued on "
         "the outbox. Unknown, disabled and unentitled pages answer 404."
@@ -1634,6 +1642,12 @@ ManageToken = Annotated[
                 "(`email_verification_required`)"
             ),
         },
+        503: {
+            "description": (
+                "Cloudflare could not be reached and no emailed-code proof was sent, "
+                "or verification is unavailable: try again later"
+            ),
+        },
     },
 )
 @limiter.limit("10/minute")
@@ -1648,7 +1662,7 @@ async def create_public_booking(
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
-    policy = await public.turnstile_policy(session, profile)
+    policy = await public.booking_turnstile_policy(session, profile)
     if payload.website:
         # Honeypot: look successful, store nothing.
         public.logger.info("Booking honeypot tripped; dropped")
@@ -1659,9 +1673,17 @@ async def create_public_booking(
         # server has not seen: a client retrying after a lost response replays
         # its stored receipt instead of failing a second verification. A failed
         # check is not stored and releases the key.
-        await require_turnstile(request, payload.turnstile_token, policy)
+        outcome = await check_turnstile(request, payload.turnstile_token, policy)
+        if outcome is TurnstileOutcome.REJECTED:
+            raise VerificationFailedError
+        unreachable = outcome is TurnstileOutcome.UNREACHABLE
+        if unreachable and not payload.email_proof:
+            # Cloudflare is down: only a verified emailed code stands in for it.
+            raise VerificationRetryError
         payer = await optional_account(request, session, app="bookings")
-        return await public.create_booking(session, profile, payload, payer=payer)
+        return await public.create_booking(
+            session, profile, payload, payer=payer, email_only=unreachable
+        )
 
     result = await idempotency.run_idempotent(
         session,
@@ -1688,7 +1710,7 @@ async def create_public_booking(
         "When a deposit is due for the service, emails a 6-digit code (valid 10 "
         "minutes) to `customer_email`. `required: false` means no step is needed "
         "(no deposit, or the signed-in account already vouches for the email) and "
-        "nothing was sent. Applies the organisation's Turnstile policy. Limited per "
+        "nothing was sent. Turnstile is always required. Limited per "
         "visitor, to 5 codes per email per business per hour and 10 per email "
         "across all businesses (the same 429 either way). Unknown, disabled and "
         "unentitled pages answer 404."
@@ -1715,11 +1737,15 @@ async def request_email_code(
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
-    await require_turnstile(
+    outcome = await check_turnstile(
         request,
         payload.turnstile_token,
-        await public.turnstile_policy(session, profile),
+        await public.booking_turnstile_policy(session, profile),
     )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    if outcome is TurnstileOutcome.UNREACHABLE:
+        raise VerificationRetryError
     payer = await optional_account(request, session, app="bookings")
     result = await public.request_email_code(session, profile, payload, payer=payer)
     await session.commit()

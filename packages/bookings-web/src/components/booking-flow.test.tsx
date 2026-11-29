@@ -626,6 +626,14 @@ describe("BookingFlow form", () => {
       document.querySelector('script[src*="challenges.cloudflare.com"]')
     ).toBeNull();
   });
+
+  it("always mounts the Turnstile widget container, with or without a site key", () => {
+    const { container, unmount } = renderFlow("");
+    expect(container.querySelector(".book-turnstile")).not.toBeNull();
+    unmount();
+    const withKey = renderFlow("site-key");
+    expect(withKey.container.querySelector(".book-turnstile")).not.toBeNull();
+  });
 });
 
 describe("BookingFlow wording and announcements", () => {

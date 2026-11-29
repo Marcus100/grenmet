@@ -59,6 +59,8 @@ export type BookingsCreatePublicBookingStatus409 = ApiError;
  */
 export type BookingsCreatePublicBookingStatus422 = ValidationErrorResponse;
 
+export type BookingsCreatePublicBookingStatus503 = unknown;
+
 /**
  * @description A customer's booking request. Sent with an `Idempotency-Key` header.
  * @type object
@@ -79,6 +81,7 @@ export type BookingsCreatePublicBookingResponses = {
   "404": BookingsCreatePublicBookingStatus404;
   "409": BookingsCreatePublicBookingStatus409;
   "422": BookingsCreatePublicBookingStatus422;
+  "503": BookingsCreatePublicBookingStatus503;
 };
 
 /**
