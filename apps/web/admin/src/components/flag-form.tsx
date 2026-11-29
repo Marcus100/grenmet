@@ -3,9 +3,9 @@
 import type { FeatureFlagAdmin } from "@barrelsgd/api-client";
 import { useActionState } from "react";
 import { saveFlagAction } from "@/app/(console)/flags/actions";
-import type { FlagFormState } from "@/lib/flag-form";
 import {
   FLAG_ENVIRONMENTS,
+  type FlagFormState,
   instantToDate,
   MAX_FLAG_KEY,
 } from "@/lib/flag-form";

@@ -5,14 +5,16 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChooseOrganisation } from "@/organiser/choose-organisation";
 import { CreateEventScreen } from "@/organiser/create-event";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import { EventScreen } from "@/organiser/event-screen";
 import { EventsScreen } from "@/organiser/events-screen";
 import { OrganiserHeader } from "@/organiser/header";
 import { listOrganisations } from "@/organiser/organiser-api";
-import type { EndReason } from "@/organiser/session";
-import { browserSessionStorage, OrganiserSession } from "@/organiser/session";
+import {
+  browserSessionStorage,
+  type EndReason,
+  OrganiserSession,
+} from "@/organiser/session";
 import { SignInScreen } from "@/organiser/sign-in-screen";
 import { ALERT, PAGE } from "@/organiser/styles";
 

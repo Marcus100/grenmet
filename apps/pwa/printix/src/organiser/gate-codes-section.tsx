@@ -3,10 +3,15 @@ import type {
   PrintixPairingCreated,
   PrintixPairingPublic,
 } from "@barrelsgd/api-client";
-import type { FormEvent } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import { formatMoment, grenadaLocalToIso } from "@/organiser/format";
 import { GateCodePanel } from "@/organiser/gate-code-panel";
 import type { OrganiserSession } from "@/organiser/session";

@@ -2,19 +2,16 @@
 // scan list download. Every answer must match the generated schema before a
 // screen shows it. The server never sends a barcode; none is read here either.
 
-import type {
-  PrintixEventAnalytics,
-  PrintixScanPage,
-} from "@barrelsgd/api-client";
 import {
+  type PrintixEventAnalytics,
+  type PrintixScanPage,
   printixExportOrgScans,
   printixListOrgScans,
   printixListOrgScansResponseSchema,
   printixOrgEventAnalytics,
   printixOrgEventAnalyticsResponseSchema,
 } from "@barrelsgd/api-client";
-import type { Outcome } from "@/organiser/errors";
-import { failed } from "@/organiser/errors";
+import { failed, type Outcome } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { settle } from "@/organiser/write-api";
 

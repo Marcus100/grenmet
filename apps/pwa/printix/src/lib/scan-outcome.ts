@@ -1,5 +1,7 @@
-import type { PrintixScanResult } from "@barrelsgd/api-client";
-import { printixScanOutcome } from "@barrelsgd/api-client";
+import {
+  type PrintixScanResult,
+  printixScanOutcome,
+} from "@barrelsgd/api-client";
 import type { PairingProblem, ScanAnswer } from "@/lib/scan-api";
 
 /**

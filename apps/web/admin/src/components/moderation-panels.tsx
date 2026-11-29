@@ -18,8 +18,11 @@ import {
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
 import Link from "next/link";
-import type { ModerationStatus } from "@/lib/moderation-form";
-import { historyActionLabel, MODERATION_STATUSES } from "@/lib/moderation-form";
+import {
+  historyActionLabel,
+  MODERATION_STATUSES,
+  type ModerationStatus,
+} from "@/lib/moderation-form";
 
 export type CaseRow = VerificationCase;
 export type CaseEvent = VerificationCaseEvent;

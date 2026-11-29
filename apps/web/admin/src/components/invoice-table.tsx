@@ -1,8 +1,8 @@
-import type {
-  InvoiceStatus,
-  InvoiceSummaryPublic,
+import {
+  type InvoiceStatus,
+  type InvoiceSummaryPublic,
+  invoiceStatus,
 } from "@barrelsgd/api-client";
-import { invoiceStatus } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import {
   Table,

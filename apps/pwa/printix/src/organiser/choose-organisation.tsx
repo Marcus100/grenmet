@@ -1,6 +1,5 @@
 import type { PrintixOrganiserOrganisation } from "@barrelsgd/api-client";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import { ALERT, BUTTON_PRIMARY, BUTTON_ROW, NOTE } from "@/organiser/styles";
 
 /** The role a person holds in an organisation, in words. */

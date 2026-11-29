@@ -24,8 +24,12 @@ import {
 import Link from "next/link";
 import { recordPayoutAction } from "@/app/(console)/payments/actions";
 import { ConsolePager } from "@/components/console-pager";
-import type { PayoutInput, Period } from "@/lib/payment-form";
-import { formatXcd, LEDGER_KINDS } from "@/lib/payment-form";
+import {
+  formatXcd,
+  LEDGER_KINDS,
+  type PayoutInput,
+  type Period,
+} from "@/lib/payment-form";
 
 const DATE_LENGTH = 10;
 

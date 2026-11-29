@@ -1,9 +1,8 @@
 import "server-only";
-import type {
-  FeatureFlagCreate,
-  FeatureFlagUpdate,
-} from "@barrelsgd/api-client";
+
 import {
+  type FeatureFlagCreate,
+  type FeatureFlagUpdate,
   featureFlagAdminListSchema,
   featureFlagAdminSchema,
 } from "@barrelsgd/api-client";

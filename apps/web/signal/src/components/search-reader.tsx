@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { SearchEntry } from "@/lib/discovery";
-import { searchEntries } from "@/lib/discovery";
+import { type SearchEntry, searchEntries } from "@/lib/discovery";
 export function SearchReader({ entries }: { entries: SearchEntry[] }) {
   const [query, setQuery] = useState("");
   const results = searchEntries(entries, query);

@@ -5,8 +5,7 @@ import {
   authAppEmailCodeStart,
   authAppEmailCodeVerify,
 } from "@barrelsgd/api-client";
-import type { Outcome } from "@/organiser/errors";
-import { failed } from "@/organiser/errors";
+import { failed, type Outcome } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { parseLogin } from "@/organiser/session";
 

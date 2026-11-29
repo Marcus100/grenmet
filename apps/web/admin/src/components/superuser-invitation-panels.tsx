@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { InviteFormState } from "@/app/(console)/superusers/actions";
-import { inviteSuperuserAction } from "@/app/(console)/superusers/actions";
+import {
+  type InviteFormState,
+  inviteSuperuserAction,
+} from "@/app/(console)/superusers/actions";
 import { REASON_MAX, REASON_MIN } from "@/lib/superuser-invitation-form";
 
 const EMPTY: InviteFormState = {

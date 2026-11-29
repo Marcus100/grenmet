@@ -4,11 +4,12 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { decideVerificationCase } from "@/lib/moderation-api";
-import type {
-  ModerationDecision,
-  ModerationNoticeCode,
+import {
+  type ModerationDecision,
+  type ModerationNoticeCode,
+  moderationNoticeForError,
+  parseReason,
 } from "@/lib/moderation-form";
-import { moderationNoticeForError, parseReason } from "@/lib/moderation-form";
 import { parseOrganisationId } from "@/lib/organisation-form";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";

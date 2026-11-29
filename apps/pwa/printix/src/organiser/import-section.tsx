@@ -3,8 +3,7 @@ import type {
   PrintixOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { useId, useRef, useState } from "react";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import {
   ALERT,

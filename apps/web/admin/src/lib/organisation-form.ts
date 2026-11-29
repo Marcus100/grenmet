@@ -1,5 +1,7 @@
-import type { OrganisationStatus } from "@barrelsgd/api-client";
-import { organisationStatus } from "@barrelsgd/api-client";
+import {
+  type OrganisationStatus,
+  organisationStatus,
+} from "@barrelsgd/api-client";
 
 /**
  * Validation for the organisation forms. Pure functions over `FormData` so the

@@ -1,12 +1,12 @@
 "use server";
 
-import type { ValidationErrorItem } from "@barrelsgd/auth";
-import { isAuthApiError } from "@barrelsgd/auth";
+import { isAuthApiError, type ValidationErrorItem } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { FlagFormState, FlagNoticeCode } from "@/lib/flag-form";
 import {
   collectValues,
+  type FlagFormState,
+  type FlagNoticeCode,
   parseFlagCreate,
   parseFlagId,
   parseFlagUpdate,

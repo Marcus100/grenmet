@@ -1,7 +1,6 @@
 import type { PrintixOrganiserOrganisation } from "@barrelsgd/api-client";
 import { useRef, useState } from "react";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { ALERT, BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/organiser/styles";
 import { useConfirmFocus } from "@/organiser/use-confirm-focus";

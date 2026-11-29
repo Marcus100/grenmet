@@ -7,8 +7,7 @@ import {
   scanListFileName,
   timeOf,
 } from "@/organiser/analytics-format";
-import type { Problem } from "@/organiser/errors";
-import { problemMessage } from "@/organiser/errors";
+import { type Problem, problemMessage } from "@/organiser/errors";
 import { isEventClosed } from "@/organiser/event-state";
 import { formatMoment } from "@/organiser/format";
 import type { OrganiserSession } from "@/organiser/session";
