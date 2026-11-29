@@ -16,8 +16,10 @@ proof) -> ``require_proof`` at booking create. Rules:
   code exists (junk confirms cannot lock anyone out). The ``MAX_ATTEMPTS``-th
   attempt for one (organisation, email) locks the pair for ``LOCK_TTL`` seconds. A resend does not reset the count, so
   asking for fresh codes cannot extend the guessing budget.
-- At most ``SEND_LIMIT`` codes per (organisation, email) per hour, on top of
-  the per-visitor route limits.
+- At most ``SEND_LIMIT`` codes per (organisation, email) per hour, and at most
+  ``ADDRESS_SEND_LIMIT`` per email across all businesses, on top of the
+  per-visitor route limits. Both refusals look the same, so they say nothing
+  about where else the address is known.
 - The proof is a short-lived HMAC-signed token bound to organisation, email,
   service and start time. It is single use (its nonce is marked used when the
   booking is created and released if that booking fails), so it is not a
@@ -70,6 +72,9 @@ MAX_ATTEMPTS = 5
 LOCK_TTL = 900
 SEND_LIMIT = 5
 SEND_WINDOW = 3600
+#: Codes one address may receive per ``SEND_WINDOW`` across every business (#1981),
+#: so one address cannot be flooded by asking each business in turn.
+ADDRESS_SEND_LIMIT = 10
 _PREFIX = "bk:ec:"
 # Per command. Longer than the 0.5 s of the fail-open request-path clients: this
 # is an authentication check that fails closed, so a briefly slow Redis should
@@ -294,6 +299,10 @@ async def request_code(
         raise CodeRateLimitedError
     sent = await store.incr(f"{_PREFIX}sent:{binding.who}", SEND_WINDOW)
     if sent > SEND_LIMIT:
+        raise CodeRateLimitedError
+    # Keyed by the address hash only: the same address at any business.
+    anywhere = await store.incr(f"{_PREFIX}sent-any:{binding.email_hash}", SEND_WINDOW)
+    if anywhere > ADDRESS_SEND_LIMIT:
         raise CodeRateLimitedError
     code = f"{secrets.randbelow(10**6):06d}"
     await store.put(

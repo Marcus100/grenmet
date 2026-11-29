@@ -1689,7 +1689,8 @@ async def create_public_booking(
         "minutes) to `customer_email`. `required: false` means no step is needed "
         "(no deposit, or the signed-in account already vouches for the email) and "
         "nothing was sent. Applies the organisation's Turnstile policy. Limited per "
-        "visitor and to 5 codes per email per hour (429). Unknown, disabled and "
+        "visitor, to 5 codes per email per business per hour and 10 per email "
+        "across all businesses (the same 429 either way). Unknown, disabled and "
         "unentitled pages answer 404."
     ),
     operation_id="bookingsRequestEmailCode",
