@@ -164,8 +164,9 @@ function BlockTimeForm({
         <DialogTitle>Block this time</DialogTitle>
         <DialogDescription>
           Customers cannot book a blocked time. Existing bookings in this time
-          stay where they are: move or cancel them by hand. Dates are on the
-          business clock ({zone}).
+          stay where they are: move or cancel them by hand. Only bookings shown
+          on this agenda page are checked below, so look at other days too.
+          Dates are on the business clock ({zone}).
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-1">
