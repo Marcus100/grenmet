@@ -5,11 +5,13 @@ import {
   getAvailability,
   getBooking,
   rescheduleBooking,
+  stopRebookReminder,
 } from "@/lib/booking-api";
 import {
   cancelMyBooking,
   loadRescheduleSlots,
   rescheduleMyBooking,
+  stopMyRebookReminder,
 } from "./actions";
 
 vi.mock("@/lib/booking-api", () => ({
@@ -17,6 +19,7 @@ vi.mock("@/lib/booking-api", () => ({
   getAvailability: vi.fn(),
   getBooking: vi.fn(),
   rescheduleBooking: vi.fn(),
+  stopRebookReminder: vi.fn(),
 }));
 
 function apiError(status: number, detail: string) {
@@ -133,5 +136,25 @@ describe("rescheduleMyBooking", () => {
       "2027-01-06T13:30:00Z"
     );
     expect(outcome.ok).toBe(true);
+  });
+});
+
+describe("stopMyRebookReminder", () => {
+  it("stops the reminder, then returns the booking as it now is", async () => {
+    vi.mocked(stopRebookReminder).mockResolvedValue();
+    vi.mocked(getBooking).mockResolvedValue({
+      rebook_reminder_days: null,
+    } as never);
+    expect(await stopMyRebookReminder("tok-1234567890abcdef")).toEqual({
+      ok: true,
+      data: { rebook_reminder_days: null },
+    });
+    expect(stopRebookReminder).toHaveBeenCalledWith("tok-1234567890abcdef");
+  });
+
+  it("reports an expired link like any other manage action", async () => {
+    vi.mocked(stopRebookReminder).mockRejectedValue(apiError(404, "Not found"));
+    const outcome = await stopMyRebookReminder("tok-1234567890abcdef");
+    expect(outcome.ok).toBe(false);
   });
 });

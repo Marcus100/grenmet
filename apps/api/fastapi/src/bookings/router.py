@@ -1768,6 +1768,9 @@ MANAGE_VIEW_SCOPE = "bookings-public-manage-view"
 MANAGE_CANCEL_SCOPE = "bookings-public-manage-cancel"
 MANAGE_RESCHEDULE_SCOPE = "bookings-public-manage-reschedule"
 MANAGE_ICS_SCOPE = "bookings-public-manage-ics"
+#: One-click unsubscribes arrive from mail providers' shared addresses, so the stop
+#: route has its own, higher limit rather than sharing the cancel scope (#2075).
+REBOOK_STOP_SCOPE = "bookings-public-rebook-stop"
 
 
 @router.get(
@@ -1815,6 +1818,29 @@ async def cancel_public_booking(
     )
     await session.commit()
     return result
+
+
+@router.post(
+    "/public/rebook-reminders/{token}/stop",
+    status_code=204,
+    summary="Stop the reminder to book again",
+    description=(
+        "Switches off the one reminder to book again that the customer asked for "
+        "(`rebook_reminder`). `token` is the stop link from that reminder mail "
+        "(also its one-click `List-Unsubscribe` target, RFC 8058, so any body is "
+        "accepted) or the booking's manage token. Stopping twice is harmless. "
+        "Unknown or expired tokens answer 404."
+    ),
+    operation_id="bookingsStopRebookReminder",
+    responses={**NOT_FOUND},
+)
+@limiter.limit("60/minute", scope=REBOOK_STOP_SCOPE)
+async def stop_rebook_reminder(
+    *, request: Request, session: SessionDep, token: ManageToken
+) -> None:
+    _ = request
+    await public.stop_rebook_reminder(session, token)
+    await session.commit()
 
 
 @router.post(

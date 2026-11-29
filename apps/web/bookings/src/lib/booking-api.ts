@@ -25,6 +25,7 @@ import {
   bookingsGetStorefront,
   bookingsRequestEmailCode,
   bookingsReschedulePublicBooking,
+  bookingsStopRebookReminder,
   createClient,
   ResponseError,
 } from "@barrelsgd/api-client";
@@ -215,6 +216,16 @@ export async function cancelBooking(
     ...(await options()),
     path: { token },
     body: reason ? { reason } : {},
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Switch off the reminder to book again for the booking's customer (#2075). */
+export async function stopRebookReminder(token: string): Promise<void> {
+  await bookingsStopRebookReminder({
+    ...(await options()),
+    path: { token },
   })
     .unwrap()
     .catch(redactRequest);

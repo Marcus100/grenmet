@@ -16740,6 +16740,56 @@
         }
       }
     },
+    "/api/v1/bookings/public/rebook-reminders/{token}/stop": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Stop the reminder to book again",
+        "description": "Switches off the one reminder to book again that the customer asked for (`rebook_reminder`). `token` is the stop link from that reminder mail (also its one-click `List-Unsubscribe` target, RFC 8058, so any body is accepted) or the booking's manage token. Stopping twice is harmless. Unknown or expired tokens answer 404.",
+        "operationId": "bookingsStopRebookReminder",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100,
+              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "title": "Token"
+            },
+            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/public/bookings/{token}/reschedule": {
       "post": {
         "tags": [

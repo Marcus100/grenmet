@@ -2142,6 +2142,15 @@ export {
   bookingsSetCustomerNotesStatus429Schema,
 } from "./bookingsSetCustomerNotesSchema.js";
 export {
+  bookingsStopRebookReminderErrorSchema,
+  bookingsStopRebookReminderPathSchema,
+  bookingsStopRebookReminderPathTokenSchema,
+  bookingsStopRebookReminderResponseSchema,
+  bookingsStopRebookReminderStatus204Schema,
+  bookingsStopRebookReminderStatus404Schema,
+  bookingsStopRebookReminderStatus422Schema,
+} from "./bookingsStopRebookReminderSchema.js";
+export {
   bookingsUndoDepositReceivedErrorSchema,
   bookingsUndoDepositReceivedHeadersSchema,
   bookingsUndoDepositReceivedHeaderXBarrelsOrganisationSchema,
