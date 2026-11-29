@@ -219,7 +219,7 @@ async def upsert_contact(
 
 
 @contextmanager
-def _system_actor(session: AsyncSession) -> Iterator[None]:
+def system_actor(session: AsyncSession) -> Iterator[None]:
     """Attribute the writes inside to no user, then restore the caller's actor.
 
     The account link is not a change anyone in the business made, and the actor
@@ -306,7 +306,7 @@ async def link_verified_account(
         return False
     if normalise_email(account.email) != normalise_email(booking_email):
         return False
-    with _system_actor(session):
+    with system_actor(session):
         contact.user_id = user_id
         # Linked to an account again: the old deleted-account handle no longer
         # describes this record (#2007), and must not let that deletion erase it.
@@ -344,7 +344,7 @@ async def unlink_account(
             .with_for_update()
         )
     ).all()
-    with _system_actor(session):
+    with system_actor(session):
         for contact in contacts:
             contact.user_id = None
             if account_deleted:

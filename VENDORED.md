@@ -46,6 +46,12 @@ The transitive pins were first edited in place in the pip-compiled
 step 1, and those versions held (they are all still at or above the values
 above). If you re-run `pip-compile`, keep these versions as lower bounds.
 
+Since #1287 the lock is pinned by hash, and `Dockerfile.deploy` installs with
+`--require-hashes`. Regenerate it from `surface/api` with
+`uvx --python 3.11 --from pip-tools pip-compile --generate-hashes --allow-unsafe --output-file=requirements.txt requirements.in`.
+`--allow-unsafe` pins `setuptools`, which is a local addition that hash mode needs.
+`wx/tests/test_requirements_hashes.py` fails if any pin lacks a hash.
+
 ### Upgrade pins (#722)
 
 Step 1 moved SURFACE from Django 3.2.13 to Django 4.2. Step 2 moved it to
