@@ -52,7 +52,19 @@ export type BookingStudioDetail = {
    */
   ends_at: string;
   timezone: string;
+  /**
+   * @description The customer asked to be emailed a reminder to book again.
+   * @default false
+   * @type boolean | undefined
+   */
+  rebook_reminder?: boolean;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description The deposit the customer was told to pay the business by hand, outside Barrels (0 = none).

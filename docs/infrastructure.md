@@ -79,7 +79,7 @@ Environment URLs:
 | Staging | `https://api.staging.barrels.gd/api/v1/utils/health-check/` | `https://api.staging.barrels.gd/api/v1/utils/ready/` |
 | Production | `https://api.barrels.gd/api/v1/utils/health-check/` | `https://api.barrels.gd/api/v1/utils/ready/` |
 
-Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness is a separate diagnostic check; the workflow does not currently gate deployment on it.
+Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
 ## Incident Triage
 

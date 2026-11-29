@@ -17,7 +17,20 @@ export type BillingRecordPaymentPath = {
   invoice_id: string;
 };
 
+export type BillingRecordPaymentHeaders = {
+  /**
+   * @description Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+   */
+  "Idempotency-Key"?: string | null;
+};
+
 export type BillingRecordPaymentStatus201 = InvoiceDetailPublic;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type BillingRecordPaymentStatus400 = ApiError;
 
 /**
  * @description Stable error envelope for documented API failures.
@@ -55,11 +68,12 @@ export type BillingRecordPaymentOptions = {
   body: BillingRecordPaymentBody;
   path: BillingRecordPaymentPath;
   query?: never;
-  headers?: never;
+  headers?: BillingRecordPaymentHeaders;
 };
 
 export type BillingRecordPaymentResponses = {
   "201": BillingRecordPaymentStatus201;
+  "400": BillingRecordPaymentStatus400;
   "401": BillingRecordPaymentStatus401;
   "403": BillingRecordPaymentStatus403;
   "404": BillingRecordPaymentStatus404;

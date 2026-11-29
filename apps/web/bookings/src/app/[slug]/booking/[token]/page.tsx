@@ -9,6 +9,7 @@ import {
   cancelMyBooking,
   loadRescheduleSlots,
   rescheduleMyBooking,
+  stopMyRebookReminder,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function ManageBookingPage({
       <ManageBooking
         actions={{
           cancel: cancelMyBooking,
+          stopRebookReminder: stopMyRebookReminder,
           loadSlots: loadRescheduleSlots.bind(null, slug),
           reschedule: rescheduleMyBooking,
         }}

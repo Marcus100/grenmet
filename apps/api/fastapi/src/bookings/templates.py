@@ -94,6 +94,53 @@ _TEMPLATES: tuple[StarterTemplate, ...] = (
         ),
     ),
     StarterTemplate(
+        key="braids-locs",
+        label="Braids, locs and wigs",
+        business_type=BookingBusinessType.HAIR,
+        services=(
+            _svc("Knotless braids, medium", 300, 300),
+            _svc("Box braids", 240, 250),
+            _svc("Cornrows", 90, 100),
+            _svc("Loc retwist", 90, 120),
+            _svc("Starter locs", 180, 250),
+            _svc("Wig install", 120, 200),
+        ),
+    ),
+    StarterTemplate(
+        key="makeup-artist",
+        label="Make-up artist",
+        business_type=BookingBusinessType.BEAUTY,
+        services=(
+            _svc("Natural make-up", 60, 120),
+            _svc("Full glam", 90, 200),
+            _svc("Bridal make-up", 120, 350),
+            _svc("Mas make-up", 60, 150),
+        ),
+    ),
+    StarterTemplate(
+        key="waxing-threading",
+        label="Waxing and threading",
+        business_type=BookingBusinessType.BEAUTY,
+        services=(
+            _svc("Brow threading", 15, 25),
+            _svc("Brow wax", 15, 25),
+            _svc("Underarm wax", 15, 30),
+            _svc("Full leg wax", 60, 120),
+            _svc("Brazilian wax", 45, 120),
+        ),
+    ),
+    StarterTemplate(
+        key="skincare",
+        label="Skincare and facials",
+        business_type=BookingBusinessType.BEAUTY,
+        services=(
+            _svc("Signature facial", 60, 180),
+            _svc("Deep cleansing facial", 75, 200),
+            _svc("Dermaplaning", 45, 150),
+            _svc("Chemical peel", 45, 200),
+        ),
+    ),
+    StarterTemplate(
         key="fitness-coach",
         label="Fitness coach",
         business_type=BookingBusinessType.FITNESS,

@@ -14,6 +14,7 @@ export const bookingServicePublicSchema = z.object({
   buffer_before_min: z.int(),
   buffer_after_min: z.int(),
   price_minor: z.int(),
+  price_varies: z.boolean().optional().default(false),
   deposit_minor: z.int(),
   active: z.boolean(),
   sort_order: z.int(),
@@ -23,4 +24,5 @@ export const bookingServicePublicSchema = z.object({
   new_clients_only: z.boolean().optional().default(false),
   first_visit_lead_days: z.union([z.int(), z.null()]).optional(),
   first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  rebook_after_days: z.union([z.int(), z.null()]).optional(),
 });

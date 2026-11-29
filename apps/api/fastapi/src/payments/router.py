@@ -14,6 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from src import idempotency
 from src.auth.policy import require_permission
 from src.dependencies import AdminUser, CurrentUser, SessionDep
 from src.feature_flags.dependencies import require_org_flag
@@ -24,6 +25,7 @@ from src.openapi_responses import (
     BAD_REQUEST,
     CONFLICT,
     NOT_FOUND,
+    RateLimitedBody,
     ResponseMap,
 )
 from src.organisations.dependencies import (
@@ -33,6 +35,7 @@ from src.organisations.dependencies import (
 )
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
+from src.rate_limit import account_address, limiter, remember_account
 
 from . import schemas, service
 from .connect import accounts as connect_accounts
@@ -51,9 +54,24 @@ ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
 ]
 
+
+async def _limit_connect_account(
+    request: Request, org: ConnectOrgManager
+) -> OrgContext:
+    """Key the Connect routes' rate limit on the signed-in member, not the shared
+    web-host address (``rate_limit.account_address``)."""
+    remember_account(request, org.user.id)
+    return org
+
+
+ConnectRateLimitedOrgManager = Annotated[OrgContext, Depends(_limit_connect_account)]
+
 # Stripe Connect routes are gated by the ``payments-stripe-connect`` flag (story 5.5):
 # 404 while it is off, so a switched-off feature looks like it does not exist.
 _CONNECT_FLAG = require_org_flag(PAYMENTS_STRIPE_CONNECT)
+_CONNECT_RATE_LIMITED: ResponseMap = {
+    429: {"model": RateLimitedBody, "description": "Too many requests"}
+}
 
 WRITE_ERRORS: ResponseMap = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 _UNAVAILABLE: ResponseMap = {
@@ -185,27 +203,58 @@ async def record_manual_payment(
     summary="Refund a payment",
     description=(
         "Hand money back. The total refunded cannot exceed what was collected "
-        "(422 when it would)."
+        "(422 when it would). Requires an `Idempotency-Key` header: the same key "
+        "and body replays the first answer with `Idempotency-Replayed: true`, the "
+        "same key with another body is 409. The refund's id comes from the key, so "
+        "a retry after a lost answer never refunds twice; after a provider refusal, "
+        "refund again with a new key."
     ),
     operation_id="paymentsCreateRefund",
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
 )
 async def create_refund(
     *,
+    response: Response,
     session: SessionDep,
     org: PaymentsOrgAdmin,
     intent_id: uuid.UUID,
     payload: schemas.PaymentRefundCreate,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
-    result = await service.refund_intent(
+    async def refund_once() -> tuple[int, dict[str, Any]]:
+        refund = await service.refund_intent(
+            session,
+            organisation_id=org.organisation_id,
+            intent_id=intent_id,
+            actor=org.user,
+            payload=payload,
+            refund_id=_refund_id_for(org.organisation_id, idempotency_key),
+        )
+        return status.HTTP_201_CREATED, refund.model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
         session,
+        scope="payments.org-refund",
         organisation_id=org.organisation_id,
-        intent_id=intent_id,
-        actor=org.user,
-        payload=payload,
+        key=idempotency_key,
+        request_body={"intent_id": str(intent_id), **payload.model_dump(mode="json")},
+        handler=refund_once,
     )
     await session.commit()
-    return result
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
+
+
+def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
+    """The refund id a request key stands for. Stripe receives ``refund-<id>`` as its
+    idempotency key, and ``refund_intent`` looks for an existing refund under this id
+    (ours, then the provider's list) before it sends one, so a retry of the same
+    request, even after our stored answer has expired, cannot refund twice."""
+    return uuid.uuid5(
+        uuid.NAMESPACE_URL, f"payments.org-refund:{organisation_id}:{key}"
+    )
 
 
 # --- provider callbacks ---------------------------------------------------------------
@@ -221,12 +270,20 @@ async def create_refund(
         "Test mode only."
     ),
     operation_id="paymentsCreateConnectOnboardingLink",
-    responses={**AUTHENTICATED, **_UNAVAILABLE, **_BAD_GATEWAY},
+    responses={
+        **AUTHENTICATED,
+        **_UNAVAILABLE,
+        **_BAD_GATEWAY,
+        **_CONNECT_RATE_LIMITED,
+    },
     dependencies=[Depends(_CONNECT_FLAG)],
 )
+# Creates and links a Stripe account: 10 a minute per member.
+@limiter.limit("10/minute", key_func=account_address)
 async def create_connect_onboarding_link(
-    *, session: SessionDep, org: ConnectOrgManager
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
 ) -> Any:
+    _ = request
     account_id = await connect_accounts.ensure_account(
         session, organisation_id=org.organisation_id
     )
@@ -247,10 +304,15 @@ async def create_connect_onboarding_link(
         "when Stripe could not be read and the last stored state is shown."
     ),
     operation_id="paymentsGetConnectStatus",
-    responses={**AUTHENTICATED, **_UNAVAILABLE},
+    responses={**AUTHENTICATED, **_UNAVAILABLE, **_CONNECT_RATE_LIMITED},
     dependencies=[Depends(_CONNECT_FLAG)],
 )
-async def get_connect_status(*, session: SessionDep, org: ConnectOrgManager) -> Any:
+# Reads the account from Stripe when it is stale: 30 a minute per member.
+@limiter.limit("30/minute", key_func=account_address)
+async def get_connect_status(
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
+) -> Any:
+    _ = request
     result = await connect_accounts.status_for(
         session, organisation_id=org.organisation_id
     )

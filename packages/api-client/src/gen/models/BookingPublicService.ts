@@ -15,6 +15,12 @@ export type BookingPublicService = {
   description: string | null;
   duration_min: number;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise.
@@ -45,4 +51,8 @@ export type BookingPublicService = {
    */
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  /**
+   * @description Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit.
+   */
+  rebook_after_days?: number | null;
 };

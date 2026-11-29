@@ -27,6 +27,24 @@ def test_verify_code_accepts_valid_and_rejects_invalid() -> None:
     assert verify_code(secret="", code="123456") is False
 
 
+def test_a_secret_pyotp_refuses_fails_closed_and_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """pyotp 2.12 refuses secrets under 112 bits. Such a stored secret must fail the
+    check and say so in the log (without the secret), never fail silently."""
+    short = "JBSWY3DPEHPK3PXP"  # 80 bits: the classic example secret
+    with caplog.at_level("ERROR", logger="src.auth.totp"):
+        assert verify_code(secret=short, code="123456") is False
+    assert "re-enrolment needed" in caplog.text
+    assert short not in caplog.text
+
+
+def test_generated_secrets_are_long_enough_for_pyotp() -> None:
+    secret = generate_secret()
+    assert len(secret) * 5 >= 112
+    pyotp.TOTP(secret)
+
+
 async def test_enrollment_flow(db_async: AsyncSession) -> None:
     user = await make_user(db_async)
 

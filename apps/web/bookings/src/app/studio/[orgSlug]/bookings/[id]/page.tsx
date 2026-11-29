@@ -1,8 +1,14 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { BookingStudioDetail } from "@barrelsgd/api-client";
+import {
+  type BookingCustomerNotes,
+  type BookingCustomerNoteVersion,
+  type BookingStudioDetail,
+  ResponseError,
+} from "@barrelsgd/api-client";
 import {
   formatDateTime,
   formatMoney,
+  formatPrice,
 } from "@barrelsgd/bookings-web/lib/booking-format";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,14 +20,20 @@ import {
 } from "@/components/studio/badges";
 import { BookingActions } from "@/components/studio/booking-actions";
 import { ContactButtons } from "@/components/studio/contact-buttons";
+import { CustomerNotes } from "@/components/studio/customer-notes";
 import { DepositReceived } from "@/components/studio/deposit-received";
 import { RecordDeposit } from "@/components/studio/record-deposit";
 import { ReturningClientNoticeFor } from "@/components/studio/returning-client";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK } from "@/components/studio/studio-ui";
 import { telHref } from "@/lib/phone";
+import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { getBooking } from "@/lib/studio-api";
+import {
+  getBooking,
+  getCustomerNoteHistory,
+  getCustomerNotes,
+} from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import {
   ACCEPTED_AWAITING_VIEW,
@@ -91,6 +103,11 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
     notFound();
   }
 
+  const [notes, history] = await Promise.all([
+    loadCustomerNotes(session.accessToken, organisationId, booking.customer.id),
+    loadNoteHistory(session.accessToken, organisationId, booking.customer.id),
+  ]);
+
   const deposit = depositState(booking);
   const kind = booking.payment_kind;
   const word = paymentWord(kind);
@@ -125,6 +142,16 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
         manages={canManageBookings(org.value.role)}
         returningClient={booking.returning_client}
         status={booking.status}
+      />
+
+      <CustomerNotes
+        bookingId={booking.id}
+        customerId={booking.customer.id}
+        customerName={booking.customer.name}
+        history={history}
+        orgSlug={orgSlug}
+        record={notes}
+        timezone={zone}
       />
 
       {canManageBookings(org.value.role) ? (
@@ -212,6 +239,11 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
                   "Not given"
                 )
               }
+            />
+            {/* Shown either way, so staff know whether we will email them (#2054). */}
+            <Row
+              label="Book again"
+              value={rebookText(booking.rebook_reminder)}
             />
           </dl>
           <ContactButtons phone={booking.customer.phone} />
@@ -349,7 +381,11 @@ function PriceRows({
     <dl className="space-y-1">
       <Row
         label="Price"
-        value={formatMoney(booking.price_minor, booking.currency)}
+        value={formatPrice(
+          booking.price_minor,
+          booking.currency,
+          booking.price_varies
+        )}
       />
       {toBusiness > 0 ? (
         <Row
@@ -380,6 +416,53 @@ function PriceRows({
       ) : null}
     </dl>
   );
+}
+
+/**
+ * Private notes about the customer (#2054), read with the member's own session.
+ * A failed read is reported (never its text) and the card says so (null).
+ */
+async function loadCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNotes | null> {
+  try {
+    return await getCustomerNotes(accessToken, organisationId, customerId);
+  } catch (error) {
+    // A 404 or 403 is expected (the customer went, or the role changed).
+    if (!ResponseError.is(error) || error.status >= 500) {
+      reportError(error, "studio-customer-notes");
+    }
+    return null;
+  }
+}
+
+/** The notes' saved versions, or null when they could not be read (reported). */
+async function loadNoteHistory(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNoteVersion[] | null> {
+  try {
+    const result = await getCustomerNoteHistory(
+      accessToken,
+      organisationId,
+      customerId
+    );
+    return result.versions;
+  } catch (error) {
+    if (!ResponseError.is(error) || error.status >= 500) {
+      reportError(error, "studio-customer-notes");
+    }
+    return null;
+  }
+}
+
+function rebookText(asked: boolean | undefined): string {
+  return asked
+    ? "Asked us to email a reminder to book again"
+    : "No reminder asked for";
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {

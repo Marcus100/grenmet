@@ -16,6 +16,12 @@ Periods (docs/security.md, Data retention):
   lookback is 24 to 48 hours, so older rows can never suppress anything.
 * ``bookings.booking.manage_token_hash`` for bookings that ended over 90 days
   ago: cleared, so the old manage link stops working.
+* ``outbound_email`` (the email delivery log) rows that are final (sent, skipped,
+  or failed with no retry left) and were queued over 90 days ago: deleted (owner
+  decision, 29 Nov 2026, #1629). Unsent mail is never deleted here. Deleting a row
+  frees its ``dedupe_key``; every key in use is bound to one event, day or job
+  (``cap-alert:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
+  ``cap-job-failed:<job>:<address>``), none of which is queued again 90 days on.
 
 Idempotent (a second run finds nothing past the cutoff), batched so no single
 statement holds a long lock, and logs counts only, never personal data.
@@ -25,14 +31,18 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, delete, func, inspect, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, inspect, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings.models import Booking
 from src.contact.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
 from src.idempotency import IdempotencyKey
-from src.notifications.models import NotificationOccurrence
+from src.notifications.models import (
+    NotificationOccurrence,
+    OutboundEmail,
+    OutboundEmailStatus,
+)
 from src.orm import Base
 from src.outbox import Outbox, OutboxStatus
 from src.subscriptions import service as subscription_service
@@ -46,6 +56,7 @@ FEEDBACK_COMMENT_RETENTION_MONTHS = 24
 OUTBOX_RETENTION_DAYS = 30
 BOOKING_TOKEN_RETENTION_DAYS = 90
 NOTIFICATION_OCCURRENCE_RETENTION_DAYS = 30
+OUTBOUND_EMAIL_RETENTION_DAYS = 90
 BATCH_SIZE = 500
 
 
@@ -59,6 +70,7 @@ class PurgeResult:
     outbox_rows: int = 0
     booking_tokens: int = 0
     notification_occurrences: int = 0
+    outbound_emails: int = 0
 
     @property
     def total(self) -> int:
@@ -71,6 +83,7 @@ class PurgeResult:
             + self.outbox_rows
             + self.booking_tokens
             + self.notification_occurrences
+            + self.outbound_emails
         )
 
 
@@ -138,6 +151,19 @@ async def _clear_booking_tokens_batched(session: AsyncSession, cutoff: datetime)
             return total
 
 
+def outbound_email_is_final() -> ColumnElement[bool]:
+    """SQL form of ``not dispatch.is_unsent``: sent, skipped, or failed with no retry."""
+    return or_(
+        OutboundEmail.status.in_(
+            [OutboundEmailStatus.SENT.value, OutboundEmailStatus.SKIPPED.value]
+        ),
+        and_(
+            OutboundEmail.status == OutboundEmailStatus.FAILED.value,
+            OutboundEmail.next_retry_at.is_(None),
+        ),
+    )
+
+
 async def purge_expired(
     *, session: AsyncSession, now: datetime | None = None
 ) -> PurgeResult:
@@ -149,6 +175,7 @@ async def purge_expired(
     outbox_cutoff = now - timedelta(days=OUTBOX_RETENTION_DAYS)
     token_cutoff = now - timedelta(days=BOOKING_TOKEN_RETENTION_DAYS)
     occurrence_cutoff = now - timedelta(days=NOTIFICATION_OCCURRENCE_RETENTION_DAYS)
+    mail_cutoff = now - timedelta(days=OUTBOUND_EMAIL_RETENTION_DAYS)
 
     result = PurgeResult(
         contact_messages=await _delete_batched(
@@ -184,6 +211,12 @@ async def purge_expired(
             NotificationOccurrence,
             NotificationOccurrence.created_at < occurrence_cutoff,
         ),
+        outbound_emails=await _delete_batched(
+            session,
+            OutboundEmail,
+            outbound_email_is_final(),
+            OutboundEmail.created_at < mail_cutoff,
+        ),
     )
     logger.info(
         "Retention purge finished",
@@ -196,6 +229,7 @@ async def purge_expired(
             "outbox_rows": result.outbox_rows,
             "booking_tokens": result.booking_tokens,
             "notification_occurrences": result.notification_occurrences,
+            "outbound_emails": result.outbound_emails,
         },
     )
     return result

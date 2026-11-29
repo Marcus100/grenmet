@@ -6,7 +6,11 @@ import type {
 } from "@barrelsgd/api-client";
 import { useId, useState } from "react";
 import { businessDepositLabel, businessDepositOf } from "../lib/booking-extras";
-import { formatDuration, formatMoney } from "../lib/booking-format";
+import {
+  formatDuration,
+  formatMoney,
+  formatPrice,
+} from "../lib/booking-format";
 import { dueAtBooking } from "../lib/booking-payment";
 import {
   defaultOpenCategory,
@@ -106,7 +110,7 @@ function ServiceOption({
           )}
         </span>
         <span className="service-price">
-          {formatMoney(item.price_minor, currency)}
+          {formatPrice(item.price_minor, currency, item.price_varies)}
         </span>
       </label>
       {chosen ? (

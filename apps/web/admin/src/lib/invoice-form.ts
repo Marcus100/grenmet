@@ -182,6 +182,30 @@ export function parsePayment(data: FormData): Parsed<PaymentBody> {
   };
 }
 
+/** Query parameter that carries a payment's key back after a failed submit. */
+export const PAYMENT_KEY_PARAM = "payment_key";
+
+/** A payment idempotency key as the form posts it (a UUID), or undefined. */
+export function parsePaymentKey(value: unknown): string | undefined {
+  return typeof value === "string" && UUID.test(value) ? value : undefined;
+}
+
+/**
+ * The `Idempotency-Key` the payment form renders with: the one a failed or
+ * unknown-outcome submit carried back (`?payment_key=`), so the retry replays
+ * a payment FastAPI may already have recorded instead of recording it twice;
+ * otherwise a fresh one for a new payment. A confirmed success redirects
+ * without the parameter, so the next payment always gets a new key.
+ */
+export function paymentKeyForView(
+  carried: string | string[] | undefined
+): string {
+  return (
+    parsePaymentKey(Array.isArray(carried) ? carried[0] : carried) ??
+    crypto.randomUUID()
+  );
+}
+
 export interface CustomerBody {
   address?: string;
   billing_email: string;

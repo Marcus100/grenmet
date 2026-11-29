@@ -1,17 +1,24 @@
 import type { BookingPublicBusinessPage } from "@barrelsgd/api-client";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getSignupStatus } from "@/lib/business-signup";
 import { getPublicBusinesses } from "@/lib/public-businesses";
 import HomePage from "./page";
 
 const NO_LISTING = /No businesses listed yet/u;
 const TIDE_NAME = /^Tide Barbers/u;
 const CANNOT_LOAD = /cannot be loaded/u;
+const FREE_30_DAYS = /Free for 30 days\./u;
 
 vi.mock("@/env", () => ({
   env: { NEXT_PUBLIC_SITE_URL: "https://bookings.example.test" },
 }));
 vi.mock("@/lib/public-businesses", () => ({ getPublicBusinesses: vi.fn() }));
+vi.mock("@/lib/business-signup", () => ({
+  getSignupStatus: vi.fn(() =>
+    Promise.resolve({ enabled: false, trialDays: 30 })
+  ),
+}));
 // The account control reads the session (an async server component); it has
 // its own test, so the home page test stands in a signed-out link.
 vi.mock("@/components/account-control", () => ({
@@ -31,6 +38,23 @@ async function renderHome(params: Record<string, string> = {}) {
 }
 
 describe("bookings home page", () => {
+  it("offers Start your business while self sign-up is on (#2048)", async () => {
+    vi.mocked(getPublicBusinesses).mockResolvedValue(EMPTY);
+    vi.mocked(getSignupStatus).mockResolvedValueOnce({
+      enabled: true,
+      trialDays: 30,
+    });
+    await renderHome();
+
+    expect(
+      screen
+        .getByRole("link", { name: "Start your business" })
+        .getAttribute("href")
+    ).toBe("/studio/signup");
+    expect(screen.getByText(FREE_30_DAYS)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open the studio" })).toBeNull();
+  });
+
   beforeEach(() => {
     vi.mocked(getPublicBusinesses).mockReset();
   });

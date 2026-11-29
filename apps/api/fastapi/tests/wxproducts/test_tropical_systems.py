@@ -7,8 +7,11 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from sqlalchemy import event, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.utils import create_access_token
 from src.baseline import product_access
 from src.wxproducts import service, tropical_systems, validation
 from src.wxproducts.exceptions import ProductValidationError
@@ -20,6 +23,7 @@ from src.wxwatch.nhc_schemas import (
     GuidanceSystem,
     ProductGuidance,
 )
+from tests.factories import make_role_with_permission, make_user
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
 from tests.wxproducts.test_validation import body, complete
@@ -400,6 +404,55 @@ async def test_routes_enforce_outlook_access_and_publish_only_history(
         assert denied.status_code == 403, path
 
 
+def test_systems_manage_is_a_registered_key_granted_to_gms_leads():
+    """Owner decision 29 Nov 2026: renaming, merging, closing or reopening a tropical
+    system needs wxproducts.systems.manage, separate from outlook product access."""
+    from src.auth.permissions import ALL_PERMISSION_KEYS, LATE_BUNDLE_KEYS
+
+    assert "wxproducts.systems.manage" in ALL_PERMISSION_KEYS
+    assert ("gms-lead", "wxproducts.systems.manage") in LATE_BUNDLE_KEYS
+
+
+async def _user_headers(db: AsyncSession, *keys: str) -> dict[str, str]:
+    """A non-superuser whose only roles grant ``keys``, with a session token."""
+    user = await make_user(db)
+    role, _ = await make_role_with_permission(db, *keys)
+    user.roles = [role]
+    await db.commit()
+    token = create_access_token(
+        user.id,
+        expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_renaming_and_closing_need_the_systems_manage_permission(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    weather_sessions,
+    actor,
+    monkeypatch,
+):
+    async def allowed(*_args):
+        return ["outlook"]
+
+    monkeypatch.setattr(product_access, "allowed_kinds", allowed)
+    system_id = await track(weather_sessions, actor)
+    url = f"{BASE}/tropical-systems/{system_id}"
+    outlook_only = await _user_headers(db_async)
+    denied = await async_client.patch(url, headers=outlook_only, json={"name": "Kirk"})
+    assert denied.status_code == 403
+    manager = await _user_headers(db_async, "wxproducts.systems.manage")
+    closed = await async_client.patch(
+        url,
+        headers=manager,
+        json={"status": "closed", "closed_reason": "dissipated"},
+    )
+    assert closed.status_code == 200 and closed.json()["status"] == "closed"
+    listed = await async_client.get(f"{BASE}/tropical-systems", headers=outlook_only)
+    assert listed.status_code == 200
+
+
 async def publish(sessions, actor, *systems: GuidanceSystem, ago: int = 1):
     payload = outlook(*systems, ago=ago)
     async with sessions() as session:
@@ -496,7 +549,9 @@ async def test_identity_edits_leave_an_append_only_trail(weather_sessions, actor
     rename, close = changes
     assert (rename.before["name"], rename.after["name"]) == ("Invest 94L", "Kirk")
     assert rename.reason == "Named by NHC"
-    assert rename.actor_id == str(actor.id) and rename.actor_name
+    # The trail stores the user id only; the name is looked up when shown.
+    assert rename.actor_id == str(actor.id) and rename.actor_name is None
+    assert close.actor_name is None
     assert (close.before["status"], close.after["status"]) == ("active", "closed")
     assert close.after["closed_reason"] == "dissipated"
 

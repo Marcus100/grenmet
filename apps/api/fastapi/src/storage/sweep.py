@@ -63,8 +63,15 @@ class SweepResult:
 
 
 def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
-    """Every column that stores an upload id. Keep this list complete: the guard test
-    in ``tests/storage/test_upload_sweep.py`` fails on an unlisted ``*file_id`` column."""
+    """Every column that stores an upload id.
+
+    **A missing column means permanent deletion.** The sweep deletes any old booking
+    upload no listed column points at, so a new column that stores an upload id but
+    is not listed here gets its files deleted from storage within a day, with no way
+    back. Name such columns ``*_file_id`` and add them here. The guard tests in
+    ``tests/storage/test_upload_sweep.py`` fail on an unlisted ``*file_id`` column and
+    on any UUID column with a file-like name (upload, image, photo, logo, cover,
+    attachment, document, ...) that is neither listed nor declared not-an-upload."""
     return (
         BookingProfile.logo_file_id,
         BookingProfile.cover_file_id,
@@ -76,8 +83,11 @@ def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
     )
 
 
-def _unreferenced() -> ColumnElement[bool]:
-    """SQL: no reference column points at this upload (NULL-safe, unlike NOT IN)."""
+def unreferenced() -> ColumnElement[bool]:
+    """SQL: no reference column points at this upload (NULL-safe, unlike NOT IN).
+
+    Also used by ``uploads.public_read_url``, which refuses to serve an old
+    unreferenced booking upload, so the sweep and the public route agree."""
     return and_(
         *(~exists().where(column == OrgUpload.id) for column in reference_columns())
     )
@@ -118,7 +128,7 @@ async def _sweep_batch(
                 OrgUpload.purpose.startswith(PURPOSE_PREFIX),
                 OrgUpload.created_at < cutoff,
                 or_(OrgUpload.completed_at.is_(None), OrgUpload.completed_at < cutoff),
-                _unreferenced(),
+                unreferenced(),
             )
             .order_by(OrgUpload.created_at, OrgUpload.id)
             .limit(batch_size)

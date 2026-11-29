@@ -25,7 +25,19 @@ export const bookingStudioDetailSchema = z
     starts_at: z.iso.datetime(),
     ends_at: z.iso.datetime(),
     timezone: z.string(),
+    rebook_reminder: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("The customer asked to be emailed a reminder to book again."),
     price_minor: z.int(),
+    price_varies: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+      ),
     deposit_minor: z.int(),
     deposit_to_business_minor: z
       .int()

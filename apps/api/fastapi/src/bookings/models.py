@@ -238,10 +238,10 @@ class BookingProfile(Base):
     #: the Barrels navy when it fails 4.5:1 against white (``src/email_colour.py``).
     brand_color: Mapped[str | None] = mapped_column(String(7))
     #: A completed ``booking-logo`` upload (``src/storage``); no cross-database FK.
-    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: A completed ``booking-cover`` upload: the wide photo of the home page card and
     #: storefront. No cross-database FK, same as the logo.
-    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: ``BookingBusinessType``, the home page filter; null until chosen.
     business_type: Mapped[str | None] = mapped_column(String(20), default=None)
     #: Add-ons (owner request 23 Nov 2026): off by default. While off, add-on
@@ -358,7 +358,7 @@ class GalleryPhoto(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.organisation.id"), index=True
     )
-    file_id: Mapped[uuid.UUID] = mapped_column()
+    file_id: Mapped[uuid.UUID] = mapped_column(index=True)
     sort_order: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -378,6 +378,10 @@ class Service(Base):
             "first_visit_lead_days IS NULL OR first_visit_lead_days BETWEEN 0 AND 60",
             name="first_visit_lead_days",
         ),
+        sa.CheckConstraint(
+            "rebook_after_days IS NULL OR rebook_after_days BETWEEN 1 AND 365",
+            name="rebook_after_days",
+        ),
         SCHEMA,
     )
 
@@ -392,6 +396,9 @@ class Service(Base):
     buffer_before_min: Mapped[int] = mapped_column(default=0)
     buffer_after_min: Mapped[int] = mapped_column(default=0)
     price_minor: Mapped[int] = mapped_column(default=0)
+    #: The price is a starting price ("From EC$150"): length, size or style can
+    #: make it higher. Display only; deposits still use ``price_minor``.
+    price_varies: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     deposit_minor: Mapped[int] = mapped_column(default=0)
     active: Mapped[bool] = mapped_column(default=True)
     sort_order: Mapped[int] = mapped_column(default=0)
@@ -417,6 +424,10 @@ class Service(Base):
     first_visit_categories: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(80)), default=None
     )
+    #: Offer customers a reminder to book again this many days after the visit
+    #: (``reminders.enqueue_due_rebook_reminders``). Null: no offer. Main services
+    #: only; an add-on keeps none.
+    rebook_after_days: Mapped[int | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -593,8 +604,44 @@ class Customer(Base):
     contact_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.contact.id"), index=True
     )
+    #: Private notes the business keeps about this customer (colour formula,
+    #: allergies, preferences). Staff only: never on a public or API-key read.
+    #: Can hold health detail, so a contact erasure clears it and a merge keeps
+    #: both customers' notes (#2054).
+    staff_notes: Mapped[str | None] = mapped_column(sa.Text, default=None)
+    staff_notes_updated_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     last_booked_at: Mapped[datetime | None]
+
+
+class CustomerNoteVersion(Base):
+    """One saved version of a customer's private notes (#2054): the text as saved
+    (null when it was cleared), who saved it and when. Every save adds one. The
+    current text stays on ``Customer.staff_notes``. Erasure deletes every version and
+    a merge moves them to the kept customer, so health detail never outlives the
+    customer it was written about."""
+
+    __tablename__ = "customer_note_version"
+    __table_args__ = (
+        sa.Index("customer_note_version_customer_idx", "customer_id", "changed_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.customer.id", ondelete="CASCADE")
+    )
+    staff_notes: Mapped[str | None] = mapped_column(sa.Text, default=None)
+    #: ``edit`` (a person saved it) or ``merge`` (two customers' notes were joined).
+    source: Mapped[str] = mapped_column(String(20), default="edit")
+    #: Who saved it; null for a merge, or once that account is deleted.
+    changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), default=None
+    )
+    changed_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class Booking(Base):
@@ -631,6 +678,11 @@ class Booking(Base):
             "organisation_id", "idempotency_key", name="booking_idempotency_key"
         ),
         sa.Index("ix_booking_org_starts", "organisation_id", "starts_at"),
+        sa.Index(
+            "ix_booking_rebook_due",
+            "ends_at",
+            postgresql_where=sa.text("rebook_reminder"),
+        ),
         ExcludeConstraint(
             ("provider_id", "="),
             (sa.text("tsrange(blocked_from, blocked_until)"), "&&"),
@@ -665,6 +717,14 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default=BookingStatus.PENDING.value)
     source: Mapped[str] = mapped_column(String(20), default=BookingSource.ONLINE.value)
     price_minor: Mapped[int] = mapped_column(default=0)
+    #: Copied from the service at booking time: the price was a "from" price, so
+    #: the final amount can be higher (agreed at the business, never charged here).
+    price_varies: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: The customer ticked "remind me to book again" (unticked by default; offered
+    #: only when the service has ``rebook_after_days``). One email, once.
+    rebook_reminder: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     deposit_minor: Mapped[int] = mapped_column(default=0)
     #: Display only: the deposit the customer was told to pay the business by hand
     #: (profile ``deposit_collection`` ``business``). Nothing moves through Barrels.
@@ -762,12 +822,63 @@ async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> N
         dropped = extra
         kept = first
     if dropped:
+        await _fold_staff_notes(session, kept, dropped)
+        # The dropped customers' note history moves with their bookings.
+        await session.execute(
+            sa.update(CustomerNoteVersion)
+            .where(CustomerNoteVersion.customer_id.in_(dropped))
+            .values(customer_id=kept)
+        )
         await session.execute(
             sa.update(Booking)
             .where(Booking.customer_id.in_(dropped))
             .values(customer_id=kept)
         )
         await session.execute(sa.delete(Customer).where(Customer.id.in_(dropped)))
+
+
+async def _fold_staff_notes(
+    session: AsyncSession, kept: uuid.UUID, dropped: list[uuid.UUID]
+) -> None:
+    """Before a merge deletes the dropped customers, append their staff notes to the
+    kept customer's, separated by a blank line, so nothing a stylist wrote is lost."""
+    extra = [
+        text
+        for text in await session.scalars(
+            sa.select(Customer.staff_notes)
+            .where(Customer.id.in_(dropped))
+            .order_by(Customer.created_at)
+        )
+        if text
+    ]
+    if not extra:
+        return
+    own, organisation_id = (
+        await session.execute(
+            sa.select(Customer.staff_notes, Customer.organisation_id).where(
+                Customer.id == kept
+            )
+        )
+    ).one()
+    joined = "\n\n".join(t for t in (own, *extra) if t)
+    now = utc_now()
+    await session.execute(
+        sa.update(Customer)
+        .where(Customer.id == kept)
+        .values(
+            staff_notes=joined,
+            staff_notes_updated_at=now,
+        )
+    )
+    session.add(
+        CustomerNoteVersion(
+            organisation_id=organisation_id,
+            customer_id=kept,
+            staff_notes=joined,
+            source="merge",
+            changed_at=now,
+        )
+    )
 
 
 async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
@@ -797,6 +908,20 @@ async def _erase_booking_copies(session: AsyncSession, contact_id: str) -> None:
         sa.update(BookingEvent)
         .where(BookingEvent.booking_id.in_(customer_bookings))
         .values(note=None)
+    )
+    # The business's private notes about the person can hold health detail (#2054).
+    await session.execute(
+        sa.update(Customer)
+        .where(Customer.contact_id == contact_id)
+        .values(staff_notes=None, staff_notes_updated_at=None)
+    )
+    # Every earlier version of those notes goes too.
+    await session.execute(
+        sa.delete(CustomerNoteVersion).where(
+            CustomerNoteVersion.customer_id.in_(
+                sa.select(Customer.id).where(Customer.contact_id == contact_id)
+            )
+        )
     )
 
 

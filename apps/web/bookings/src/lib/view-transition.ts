@@ -8,8 +8,9 @@ import { SLUG_PATTERN } from "@/lib/slug";
 // anything else gets no name and simply cross-fades.
 
 /**
- * Inline custom property read by `.vt-biz` in `globals.css` (that rule sits
- * inside the no-preference motion block, so reduced motion gets no name).
+ * Inline custom property read by `.vt-biz` in `app/page-transitions.css` (that
+ * rule sits inside the no-preference motion block, so reduced motion gets no
+ * name, and only the public routes that import it can name the element).
  */
 export function businessTransitionStyle(
   slug: string

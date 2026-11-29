@@ -455,6 +455,7 @@ export {
   authDeleteRoleStatus422Schema,
 } from "./authDeleteRoleSchema.js";
 export {
+  authDeleteUserMeBodySchema,
   authDeleteUserMeErrorSchema,
   authDeleteUserMeResponseSchema,
   authDeleteUserMeStatus200Schema,
@@ -1177,10 +1178,13 @@ export {
 export {
   billingRecordPaymentBodySchema,
   billingRecordPaymentErrorSchema,
+  billingRecordPaymentHeaderIdempotencyKeySchema,
+  billingRecordPaymentHeadersSchema,
   billingRecordPaymentPathInvoiceIdSchema,
   billingRecordPaymentPathSchema,
   billingRecordPaymentResponseSchema,
   billingRecordPaymentStatus201Schema,
+  billingRecordPaymentStatus400Schema,
   billingRecordPaymentStatus401Schema,
   billingRecordPaymentStatus403Schema,
   billingRecordPaymentStatus404Schema,
@@ -1237,6 +1241,7 @@ export { bookingAgendaItemSchema } from "./bookingAgendaItemSchema.js";
 export { bookingAgendaSchema } from "./bookingAgendaSchema.js";
 export { bookingAvailabilitySchema } from "./bookingAvailabilitySchema.js";
 export { bookingBusinessContactSchema } from "./bookingBusinessContactSchema.js";
+export { bookingBusinessSignupStatusSchema } from "./bookingBusinessSignupStatusSchema.js";
 export { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 export { bookingCalendarFeedLinkSchema } from "./bookingCalendarFeedLinkSchema.js";
 export { bookingCalendarFeedStatusSchema } from "./bookingCalendarFeedStatusSchema.js";
@@ -1246,6 +1251,10 @@ export { bookingClosureCreateSchema } from "./bookingClosureCreateSchema.js";
 export { bookingClosurePublicSchema } from "./bookingClosurePublicSchema.js";
 export { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
 export { bookingCustomerListSchema } from "./bookingCustomerListSchema.js";
+export { bookingCustomerNoteHistorySchema } from "./bookingCustomerNoteHistorySchema.js";
+export { bookingCustomerNotesSchema } from "./bookingCustomerNotesSchema.js";
+export { bookingCustomerNotesUpdateSchema } from "./bookingCustomerNotesUpdateSchema.js";
+export { bookingCustomerNoteVersionSchema } from "./bookingCustomerNoteVersionSchema.js";
 export { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
 export { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 export { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
@@ -1273,6 +1282,7 @@ export { bookingMyBookingSchema } from "./bookingMyBookingSchema.js";
 export { bookingMyChoiceSchema } from "./bookingMyChoiceSchema.js";
 export { bookingMyChoicesSchema } from "./bookingMyChoicesSchema.js";
 export { bookingMyOrganisationSchema } from "./bookingMyOrganisationSchema.js";
+export { bookingNoteSourceSchema } from "./bookingNoteSourceSchema.js";
 export { bookingOrderSchema } from "./bookingOrderSchema.js";
 export { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 export { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
@@ -1500,6 +1510,7 @@ export {
   bookingsCreatePublicBookingStatus404Schema,
   bookingsCreatePublicBookingStatus409Schema,
   bookingsCreatePublicBookingStatus422Schema,
+  bookingsCreatePublicBookingStatus503Schema,
 } from "./bookingsCreatePublicBookingSchema.js";
 export {
   bookingsCreateServiceBodySchema,
@@ -1613,6 +1624,13 @@ export {
   bookingsGetAvailabilityStatus422Schema,
 } from "./bookingsGetAvailabilitySchema.js";
 export {
+  bookingsGetBusinessSignupStatusErrorSchema,
+  bookingsGetBusinessSignupStatusResponseSchema,
+  bookingsGetBusinessSignupStatusStatus200Schema,
+  bookingsGetBusinessSignupStatusStatus422Schema,
+  bookingsGetBusinessSignupStatusStatus429Schema,
+} from "./bookingsGetBusinessSignupStatusSchema.js";
+export {
   bookingsGetCalendarFeedStatusErrorSchema,
   bookingsGetCalendarFeedStatusHeadersSchema,
   bookingsGetCalendarFeedStatusHeaderXBarrelsOrganisationSchema,
@@ -1624,6 +1642,36 @@ export {
   bookingsGetCalendarFeedStatusStatus404Schema,
   bookingsGetCalendarFeedStatusStatus422Schema,
 } from "./bookingsGetCalendarFeedStatusSchema.js";
+export {
+  bookingsGetCustomerNoteHistoryErrorSchema,
+  bookingsGetCustomerNoteHistoryHeadersSchema,
+  bookingsGetCustomerNoteHistoryHeaderXBarrelsOrganisationSchema,
+  bookingsGetCustomerNoteHistoryPathCustomerIdSchema,
+  bookingsGetCustomerNoteHistoryPathSchema,
+  bookingsGetCustomerNoteHistoryResponseSchema,
+  bookingsGetCustomerNoteHistoryStatus200Schema,
+  bookingsGetCustomerNoteHistoryStatus400Schema,
+  bookingsGetCustomerNoteHistoryStatus401Schema,
+  bookingsGetCustomerNoteHistoryStatus403Schema,
+  bookingsGetCustomerNoteHistoryStatus404Schema,
+  bookingsGetCustomerNoteHistoryStatus422Schema,
+  bookingsGetCustomerNoteHistoryStatus429Schema,
+} from "./bookingsGetCustomerNoteHistorySchema.js";
+export {
+  bookingsGetCustomerNotesErrorSchema,
+  bookingsGetCustomerNotesHeadersSchema,
+  bookingsGetCustomerNotesHeaderXBarrelsOrganisationSchema,
+  bookingsGetCustomerNotesPathCustomerIdSchema,
+  bookingsGetCustomerNotesPathSchema,
+  bookingsGetCustomerNotesResponseSchema,
+  bookingsGetCustomerNotesStatus200Schema,
+  bookingsGetCustomerNotesStatus400Schema,
+  bookingsGetCustomerNotesStatus401Schema,
+  bookingsGetCustomerNotesStatus403Schema,
+  bookingsGetCustomerNotesStatus404Schema,
+  bookingsGetCustomerNotesStatus422Schema,
+  bookingsGetCustomerNotesStatus429Schema,
+} from "./bookingsGetCustomerNotesSchema.js";
 export {
   bookingsGetListingReviewErrorSchema,
   bookingsGetListingReviewPathOrganisationIdSchema,
@@ -2080,6 +2128,32 @@ export {
   bookingsRotateCalendarFeedStatus422Schema,
 } from "./bookingsRotateCalendarFeedSchema.js";
 export {
+  bookingsSetCustomerNotesBodySchema,
+  bookingsSetCustomerNotesErrorSchema,
+  bookingsSetCustomerNotesHeadersSchema,
+  bookingsSetCustomerNotesHeaderXBarrelsOrganisationSchema,
+  bookingsSetCustomerNotesPathCustomerIdSchema,
+  bookingsSetCustomerNotesPathSchema,
+  bookingsSetCustomerNotesResponseSchema,
+  bookingsSetCustomerNotesStatus200Schema,
+  bookingsSetCustomerNotesStatus400Schema,
+  bookingsSetCustomerNotesStatus401Schema,
+  bookingsSetCustomerNotesStatus403Schema,
+  bookingsSetCustomerNotesStatus404Schema,
+  bookingsSetCustomerNotesStatus409Schema,
+  bookingsSetCustomerNotesStatus422Schema,
+  bookingsSetCustomerNotesStatus429Schema,
+} from "./bookingsSetCustomerNotesSchema.js";
+export {
+  bookingsStopRebookReminderErrorSchema,
+  bookingsStopRebookReminderPathSchema,
+  bookingsStopRebookReminderPathTokenSchema,
+  bookingsStopRebookReminderResponseSchema,
+  bookingsStopRebookReminderStatus204Schema,
+  bookingsStopRebookReminderStatus404Schema,
+  bookingsStopRebookReminderStatus422Schema,
+} from "./bookingsStopRebookReminderSchema.js";
+export {
   bookingsUndoDepositReceivedErrorSchema,
   bookingsUndoDepositReceivedHeadersSchema,
   bookingsUndoDepositReceivedHeaderXBarrelsOrganisationSchema,
@@ -2260,8 +2334,18 @@ export {
   capCreatePredefinedAreaStatus201Schema,
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
+export {
+  capCreateWebhookBodySchema,
+  capCreateWebhookErrorSchema,
+  capCreateWebhookResponseSchema,
+  capCreateWebhookStatus201Schema,
+  capCreateWebhookStatus401Schema,
+  capCreateWebhookStatus403Schema,
+  capCreateWebhookStatus422Schema,
+} from "./capCreateWebhookSchema.js";
 export {
   capDeleteFeedErrorSchema,
   capDeleteFeedPathFeedIdSchema,
@@ -2273,6 +2357,18 @@ export {
   capDeleteFeedStatus404Schema,
   capDeleteFeedStatus422Schema,
 } from "./capDeleteFeedSchema.js";
+export {
+  capDeletePredefinedAreaErrorSchema,
+  capDeletePredefinedAreaPathAreaIdSchema,
+  capDeletePredefinedAreaPathSchema,
+  capDeletePredefinedAreaResponseSchema,
+  capDeletePredefinedAreaStatus204Schema,
+  capDeletePredefinedAreaStatus401Schema,
+  capDeletePredefinedAreaStatus403Schema,
+  capDeletePredefinedAreaStatus404Schema,
+  capDeletePredefinedAreaStatus409Schema,
+  capDeletePredefinedAreaStatus422Schema,
+} from "./capDeletePredefinedAreaSchema.js";
 export { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 export {
   capDownloadPublicAttachmentErrorSchema,
@@ -2578,6 +2674,7 @@ export { capNameValueSchema } from "./capNameValueSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
 export { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.js";
 export { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
+export { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
 export { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 export { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 export { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
@@ -2707,6 +2804,31 @@ export {
   capUpdateFeedStatus404Schema,
   capUpdateFeedStatus422Schema,
 } from "./capUpdateFeedSchema.js";
+export {
+  capUpdatePredefinedAreaBodySchema,
+  capUpdatePredefinedAreaErrorSchema,
+  capUpdatePredefinedAreaPathAreaIdSchema,
+  capUpdatePredefinedAreaPathSchema,
+  capUpdatePredefinedAreaResponseSchema,
+  capUpdatePredefinedAreaStatus200Schema,
+  capUpdatePredefinedAreaStatus401Schema,
+  capUpdatePredefinedAreaStatus403Schema,
+  capUpdatePredefinedAreaStatus404Schema,
+  capUpdatePredefinedAreaStatus409Schema,
+  capUpdatePredefinedAreaStatus422Schema,
+} from "./capUpdatePredefinedAreaSchema.js";
+export {
+  capUpdateWebhookBodySchema,
+  capUpdateWebhookErrorSchema,
+  capUpdateWebhookPathSchema,
+  capUpdateWebhookPathWebhookIdSchema,
+  capUpdateWebhookResponseSchema,
+  capUpdateWebhookStatus200Schema,
+  capUpdateWebhookStatus401Schema,
+  capUpdateWebhookStatus403Schema,
+  capUpdateWebhookStatus404Schema,
+  capUpdateWebhookStatus422Schema,
+} from "./capUpdateWebhookSchema.js";
 export { capUrgencySchema } from "./capUrgencySchema.js";
 export {
   capValidateAlertErrorSchema,
@@ -2720,6 +2842,10 @@ export {
   capValidateAlertStatus422Schema,
 } from "./capValidateAlertSchema.js";
 export { capValidationResultSchema } from "./capValidationResultSchema.js";
+export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
+export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
+export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./caseActionStatusChangeSchema.js";
@@ -3431,6 +3557,7 @@ export { departmentCreateSchema } from "./departmentCreateSchema.js";
 export { departmentMemberPublicSchema } from "./departmentMemberPublicSchema.js";
 export { departmentMembersPublicSchema } from "./departmentMembersPublicSchema.js";
 export { departmentPublicSchema } from "./departmentPublicSchema.js";
+export { departmentSetupSchema } from "./departmentSetupSchema.js";
 export { departmentsPublicSchema } from "./departmentsPublicSchema.js";
 export { departmentUpdateSchema } from "./departmentUpdateSchema.js";
 export { derivationInputSchema } from "./derivationInputSchema.js";
@@ -5677,6 +5804,7 @@ export {
 } from "./hrGetMyEmploymentSchema.js";
 export {
   hrGetMyLeaveRequestsErrorSchema,
+  hrGetMyLeaveRequestsQueryOrganisationIdSchema,
   hrGetMyLeaveRequestsQueryPageSchema,
   hrGetMyLeaveRequestsQuerySchema,
   hrGetMyLeaveRequestsQuerySizeSchema,
@@ -5684,6 +5812,7 @@ export {
   hrGetMyLeaveRequestsStatus200Schema,
   hrGetMyLeaveRequestsStatus401Schema,
   hrGetMyLeaveRequestsStatus403Schema,
+  hrGetMyLeaveRequestsStatus404Schema,
   hrGetMyLeaveRequestsStatus422Schema,
 } from "./hrGetMyLeaveRequestsSchema.js";
 export {
@@ -5875,6 +6004,17 @@ export {
   hrGetRoleConfigurationStatus409Schema,
   hrGetRoleConfigurationStatus422Schema,
 } from "./hrGetRoleConfigurationSchema.js";
+export {
+  hrGetSetupDepartmentsErrorSchema,
+  hrGetSetupDepartmentsQueryOrganisationIdSchema,
+  hrGetSetupDepartmentsQuerySchema,
+  hrGetSetupDepartmentsResponseSchema,
+  hrGetSetupDepartmentsStatus200Schema,
+  hrGetSetupDepartmentsStatus403Schema,
+  hrGetSetupDepartmentsStatus404Schema,
+  hrGetSetupDepartmentsStatus409Schema,
+  hrGetSetupDepartmentsStatus422Schema,
+} from "./hrGetSetupDepartmentsSchema.js";
 export {
   hrGetSetupGradesErrorSchema,
   hrGetSetupGradesQueryOrganisationIdSchema,
@@ -7863,6 +8003,7 @@ export {
   janitorialUpdateZoneStatus503Schema,
 } from "./janitorialUpdateZoneSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
+export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";
 export { leavePublicSchema } from "./leavePublicSchema.js";
 export { leaveRequestActionSchema } from "./leaveRequestActionSchema.js";
@@ -9139,6 +9280,7 @@ export {
   paymentsCreateConnectOnboardingLinkStatus401Schema,
   paymentsCreateConnectOnboardingLinkStatus403Schema,
   paymentsCreateConnectOnboardingLinkStatus422Schema,
+  paymentsCreateConnectOnboardingLinkStatus429Schema,
   paymentsCreateConnectOnboardingLinkStatus502Schema,
   paymentsCreateConnectOnboardingLinkStatus503Schema,
 } from "./paymentsCreateConnectOnboardingLinkSchema.js";
@@ -9161,6 +9303,7 @@ export {
 export {
   paymentsCreateRefundBodySchema,
   paymentsCreateRefundErrorSchema,
+  paymentsCreateRefundHeaderIdempotencyKeySchema,
   paymentsCreateRefundHeadersSchema,
   paymentsCreateRefundHeaderXBarrelsOrganisationSchema,
   paymentsCreateRefundPathIntentIdSchema,
@@ -9195,6 +9338,7 @@ export {
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,
+  paymentsGetConnectStatusStatus429Schema,
   paymentsGetConnectStatusStatus503Schema,
 } from "./paymentsGetConnectStatusSchema.js";
 export {
@@ -11416,6 +11560,7 @@ export { updatePasswordSchema } from "./updatePasswordSchema.js";
 export { uploadRequestSchema } from "./uploadRequestSchema.js";
 export { uploadTicketSchema } from "./uploadTicketSchema.js";
 export { userCreateSchema } from "./userCreateSchema.js";
+export { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 export { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 export { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
 export { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesCmsAccessEnumSchema.js";

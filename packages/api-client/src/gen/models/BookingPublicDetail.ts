@@ -56,6 +56,12 @@ export type BookingPublicDetail = {
   timezone: string;
   customer_name: string;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   currency: string;
   cancel_cutoff_hours: number;
@@ -118,6 +124,10 @@ export type BookingPublicDetail = {
    */
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  /**
+   * @description The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off.
+   */
+  rebook_reminder_days?: number | null;
   /**
    * @description While `status` is `pending_payment`: when the unpaid hold is released if the payment has not arrived. Null otherwise.
    */

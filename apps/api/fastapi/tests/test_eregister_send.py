@@ -2381,9 +2381,15 @@ def test_the_register_migrations_form_one_chain_with_a_single_head() -> None:
     script = ScriptDirectory.from_config(
         Config(str(ROOT / "src/eregister/alembic.ini"))
     )
-    assert script.get_heads() == ["eregister_0008"]
-    revisions = [item.revision for item in script.walk_revisions()]
-    assert revisions == [f"eregister_000{n}" for n in range(8, 0, -1)]
+    heads = script.get_heads()
+    assert len(heads) == 1, heads
+    # One linear chain from the head down to the first revision, whatever the
+    # head is called, so adding a migration never breaks this test.
+    revisions = list(script.walk_revisions())
+    for newer, older in zip(revisions, revisions[1:], strict=False):
+        assert newer.down_revision == older.revision, newer.revision
+    assert revisions[-1].down_revision is None
+    assert {f"eregister_000{n}" for n in range(1, 9)} <= {r.revision for r in revisions}
 
 
 # --- reviewer override of a failed BUFR check ---------------------------------
@@ -2810,3 +2816,44 @@ async def test_rejecting_a_correction_restores_the_original_and_its_override(
     assert "override" in await stored_bufr(original)
     email = await client.post(f"/api/v1/eregister/observations/{original}/email")
     assert email.status_code == 202, email.text
+
+
+async def test_send_whose_mail_record_expired_settles_as_unknown(db_async) -> None:
+    """#1629: the retention purge deletes final delivery-log rows after 90 days. A send
+    checked after that must not stay queued forever, nor claim a result it cannot
+    see."""
+    import uuid as _uuid
+
+    from src.eregister import sends as _sends
+    from src.eregister.models import ERegisterSend
+    from src.notifications.models import OutboundEmail, OutboundEmailStatus
+    from src.utils.datetime import utc_now as _now
+
+    sent = OutboundEmail(
+        to_email=f"obs-{_uuid.uuid4().hex[:8]}@example.com",
+        subject="Observation",
+        status=OutboundEmailStatus.SENT.value,
+        sent_at=_now(),
+    )
+    db_async.add(sent)
+    await db_async.flush()
+
+    def log(*ids: _uuid.UUID) -> ERegisterSend:
+        return ERegisterSend(
+            observation_id=_uuid.uuid4(),
+            station_id="78958",
+            observed_at=_now(),
+            target=_sends.TARGET_EMAIL,
+            status=_sends.STATUS_QUEUED,
+            detail={"email_ids": [str(value) for value in ids]},
+        )
+
+    for row in (log(_uuid.uuid4()), log(sent.id, _uuid.uuid4())):
+        assert await _sends._settle_email(db_async, row) is True
+        assert row.status == _sends.STATUS_FAILED
+        assert row.last_error == _sends.EXPIRED_RECORD
+
+    whole = log(sent.id)
+    assert await _sends._settle_email(db_async, whole) is True
+    assert whole.status == _sends.STATUS_SENT
+    await db_async.rollback()

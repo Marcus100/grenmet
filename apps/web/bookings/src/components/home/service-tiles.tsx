@@ -1,5 +1,5 @@
 import type { BookingFeaturedService } from "@barrelsgd/api-client";
-import { formatMoney } from "@barrelsgd/bookings-web/lib/booking-format";
+import { formatPrice } from "@barrelsgd/bookings-web/lib/booking-format";
 
 /**
  * The first two featured services of a business as white tiles at the bottom
@@ -25,7 +25,11 @@ export function ServiceTiles({
           key={service.id}
         >
           <span className="bg-foreground text-background self-start rounded-full px-2.5 py-1 text-[12.5px] font-bold">
-            {formatMoney(service.price_minor, service.currency)}
+            {formatPrice(
+              service.price_minor,
+              service.currency,
+              service.price_varies
+            )}
           </span>
           <span className="text-[15px] leading-tight font-semibold">
             <span className="line-clamp-2">{service.name}</span>

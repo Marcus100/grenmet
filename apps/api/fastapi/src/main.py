@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -25,6 +26,7 @@ from src import database as main_database
 from src import operational_metrics
 from src.almanac.router import router as almanac_router
 from src.audit.router import router as audit_router
+from src.auth import app_service, devices, modern_service
 from src.auth.app_router import account_router as account_apps_router
 from src.auth.app_router import router as app_auth_router
 from src.auth.browser import router as browser_auth_router
@@ -356,6 +358,38 @@ OPENAPI_TAGS = [
 # calls in a threadpool via fastapi.concurrency.run_in_threadpool to avoid blocking the event loop.
 
 
+# Fire-and-forget mail still sending at shutdown (sign-in codes, password setup,
+# security alerts) gets this long. Budget: uvicorn's 15 s graceful shutdown, then
+# this drain, then closing the engines, all inside the deploy stop_grace_period of
+# 25 s (Dockerfile.prod, docker-compose.deploy.yml; tests/test_mail_drain.py).
+MAIL_DRAIN_SECONDS = 7.0
+
+
+async def drain_background_mail(wait_seconds: float = MAIL_DRAIN_SECONDS) -> int:
+    """Wait up to ``wait_seconds`` for scheduled mail; return how many are left.
+
+    Nothing is cancelled: a send that runs over is cut off by the process exit.
+    Mail sent through BackgroundTasks needs no drain, because the server finishes
+    a response, background tasks included, before it shuts down."""
+    pending = [
+        task
+        for task in (
+            *app_service._pending_code_emails,
+            *modern_service._pending_setup_emails,
+            *devices._pending_alerts,
+        )
+        if not task.done()
+    ]
+    if not pending:
+        return 0
+    _done, left = await asyncio.wait(pending, timeout=wait_seconds)
+    if left:
+        logging.getLogger(__name__).warning(
+            "%d background emails still sending at shutdown", len(left)
+        )
+    return len(left)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown (preferred over on_event)."""
@@ -368,6 +402,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     try:
         yield
     finally:
+        await drain_background_mail()
         # Return every pooled connection to Postgres on shutdown or redeploy;
         # one engine failing to close is logged and never stops the others.
         closers: list[tuple[str, Callable[[], Awaitable[None]]]] = [

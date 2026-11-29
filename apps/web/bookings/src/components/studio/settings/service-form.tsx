@@ -207,6 +207,32 @@ export function ServiceForm({
           )}
         </SettingsField>
       </div>
+      {/* Add-on prices are shown as exact, so only a main service takes a "From" price. */}
+      {isAddOn ? null : (
+        <SettingsCheck
+          defaultChecked={service?.price_varies ?? false}
+          label="Starting price (customers see “From”)"
+          name="priceVaries"
+        />
+      )}
+      {isAddOn ? null : (
+        <SettingsField
+          hint="Customers see an unticked box when they book. If they tick it, we email them once, this many days after the visit. Leave empty for no reminder."
+          id={`${prefix}-rebookAfterDays`}
+          label="Remind customers to book again after (days, optional)"
+        >
+          {(describedBy) => (
+            <Input
+              aria-describedby={describedBy}
+              className={INPUT}
+              defaultValue={service?.rebook_after_days ?? ""}
+              id={`${prefix}-rebookAfterDays`}
+              inputMode="numeric"
+              name="rebookAfterDays"
+            />
+          )}
+        </SettingsField>
+      )}
       <NewClientsFields
         categories={serviceCategories}
         disabled={isAddOn || alsoAddOn}

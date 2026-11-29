@@ -6,9 +6,11 @@ import {
   formatDuration,
   formatHours,
   formatMoney,
+  formatPrice,
   formatTime,
   groupByDay,
   localDay,
+  rebookInterval,
   timeZonePlace,
   windowFrom,
 } from "./booking-format";
@@ -113,5 +115,22 @@ describe("currencyPrefix", () => {
     expect(currencyPrefix("XCD")).toBe("EC$");
     expect(currencyPrefix(" xcd ")).toBe("EC$");
     expect(currencyPrefix("GBP")).toBe("GBP");
+  });
+
+  it("says From before a starting price, and nothing before a fixed one (#2054)", () => {
+    expect(formatPrice(25_000, "XCD", true)).toBe("From EC$250");
+    expect(formatPrice(25_000, "XCD", false)).toBe("EC$250");
+    expect(formatPrice(25_000, "XCD")).toBe("EC$250");
+  });
+});
+
+describe("rebookInterval", () => {
+  it.each([
+    [1, "a day"],
+    [7, "a week"],
+    [10, "10 days"],
+    [42, "6 weeks"],
+  ])("says %i days as %s, as the email does", (days, text) => {
+    expect(rebookInterval(days)).toBe(text);
   });
 });

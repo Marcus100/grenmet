@@ -36,6 +36,8 @@ AddOnCategories = Annotated[
     Field(max_length=20),
 ]
 FirstVisitLeadDays = Annotated[int, Field(ge=0, le=60)] | None
+#: Days after a visit to remind a customer who asked to book again (1 to 365).
+RebookAfterDays = Annotated[int, Field(ge=1, le=365)] | None
 #: Path words of this domain's public routes that a business may not take as its
 #: slug: ``/bookings/public/businesses`` is the home page listing, not a storefront.
 LISTING_PATH_WORDS = frozenset({"businesses"})
@@ -63,6 +65,10 @@ BookingSignupTemplate = Literal[
     "nails",
     "lashes-brows",
     "massage-spa",
+    "braids-locs",
+    "makeup-artist",
+    "waxing-threading",
+    "skincare",
     "fitness-coach",
     "tutor",
     "tour-operator",
@@ -97,6 +103,20 @@ class BookingSignupReceipt(BaseModel):
     template: BookingSignupTemplate | None
     trial_ends_at: UtcDateTime
     name_flagged: bool
+
+
+class BookingBusinessSignupStatus(BaseModel):
+    """Whether a business can sign itself up right now (ADR-0066). Public, so the home
+    page and the Studio can offer the sign-up only while it works."""
+
+    enabled: bool = Field(
+        description=(
+            "True while self sign-up is switched on "
+            "(`POST /bookings/me/organisations` answers). False: Barrels staff set "
+            "businesses up."
+        )
+    )
+    trial_days: int = Field(description="Length of the free trial a new business gets.")
 
 
 class BookingStarterTemplateService(BaseModel):
@@ -413,8 +433,8 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-logo` upload of this business (see "
             "`POST /storage/uploads`), shown at the top of its emails. Null clears "
-            "it, and the old file is permanently deleted within 25 hours; until then "
-            "its address still opens it. Left out, the stored logo is kept."
+            "it: the old file stops opening within about an hour and is permanently "
+            "deleted within 25 hours. Left out, the stored logo is kept."
         ),
     )
     cover_file_id: uuid.UUID | None = Field(
@@ -422,9 +442,9 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-cover` upload of this business (see "
             "`POST /storage/uploads`): the wide photo on its home page card and "
-            "storefront. Null clears it, and the old file is permanently deleted "
-            "within 25 hours; until then its address still opens it. Left out, the "
-            "stored photo is kept."
+            "storefront. Null clears it: the old file stops opening within about an hour "
+            "and is permanently deleted within 25 hours. Left out, the stored photo "
+            "is kept."
         ),
     )
     business_type: BookingBusinessType | None = Field(
@@ -590,6 +610,13 @@ class BookingServiceCreate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] = 0
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] = 0
     price_minor: Minor = 0
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price ("From EC$150"): length, size or style can '
+            "make it higher. Display only: deposits and rules still use `price_minor`."
+        ),
+    )
     deposit_minor: Minor = 0
     active: bool = True
     sort_order: Annotated[int, Field(ge=0, le=10_000)] = 0
@@ -635,6 +662,14 @@ class BookingServiceCreate(BaseModel):
         default=None,
         description="Categories the lead time refers to. Only with `new_clients_only`.",
     )
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description=(
+            "Offer customers who book this service one email reminder to book "
+            "again this many days after the visit (1 to 365). Null: no offer. "
+            "Ignored for an add-on."
+        ),
+    )
 
     @model_validator(mode="after")
     def _deposit_within_price(self) -> Self:
@@ -651,6 +686,7 @@ class BookingServiceUpdate(BaseModel):
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] | None = None
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] | None = None
     price_minor: Minor | None = None
+    price_varies: bool | None = None
     deposit_minor: Minor | None = None
     active: bool | None = None
     sort_order: Annotated[int, Field(ge=0, le=10_000)] | None = None
@@ -660,8 +696,14 @@ class BookingServiceUpdate(BaseModel):
     new_clients_only: bool | None = None
     first_visit_lead_days: FirstVisitLeadDays = None
     first_visit_categories: AddOnCategories = None
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description="Null switches the offer off; leave it out to keep it.",
+    )
 
-    @field_validator("active", "is_add_on", "also_add_on", "new_clients_only")
+    @field_validator(
+        "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
+    )
     @classmethod
     def _not_null(cls, value: bool | None) -> bool | None:
         # Leaving a flag out keeps it; an explicit null would write NULL to a
@@ -680,6 +722,7 @@ class BookingServicePublic(BaseModel):
     buffer_before_min: int
     buffer_after_min: int
     price_minor: int
+    price_varies: bool = False
     deposit_minor: int
     active: bool
     sort_order: int
@@ -689,6 +732,7 @@ class BookingServicePublic(BaseModel):
     new_clients_only: bool = False
     first_visit_lead_days: int | None = None
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = None
 
 
 # --- providers and hours ---------------------------------------------------------
@@ -869,6 +913,13 @@ class BookingAgendaItem(BaseModel):
     status: BookingStatus
     source: BookingSource
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -905,6 +956,25 @@ class BookingAgendaItem(BaseModel):
         default=False,
         description=(
             "Staff only: a returning client requested a new-clients-only service."
+        ),
+    )
+    deposit_captured_minor: int = Field(
+        default=0,
+        description=(
+            "Money actually taken online for the deposit, in minor units; the same "
+            "meaning as on the booking detail. 0 for a booking with no online deposit "
+            "(none due, or paid to the business by hand). With "
+            "`deposit_refunded_minor` it tells staff, without opening the booking, "
+            "whether a cancelled booking still holds a customer's money."
+        ),
+    )
+    deposit_refunded_minor: int = Field(
+        default=0,
+        description=(
+            "Money already returned to the customer, in minor units. Captured and "
+            "not fully refunded on a cancelled booking means the business still "
+            "holds the money; that is not always a refund owed, since a cancellation "
+            "inside the cutoff or a no-show may keep the deposit."
         ),
     )
     expires_at: UtcDateTime | None = Field(
@@ -992,6 +1062,74 @@ class BookingCustomerList(BaseModel):
     limit: int
     offset: int
     customers: list[BookingCustomerListItem]
+
+
+#: Longest private customer note, after line endings are normalised.
+STAFF_NOTES_MAX = 2000
+
+
+class BookingCustomerNotes(BaseModel):
+    """The business's private notes about one customer (#2054). Staff only: never
+    on a public page, an API-key read or an email."""
+
+    customer_id: uuid.UUID
+    staff_notes: str | None = Field(
+        description="Plain text; render it as text with its line breaks, never as HTML."
+    )
+    updated_at: UtcDateTime | None = Field(
+        description="When the notes last changed; null when there are none."
+    )
+    updated_by_name: str | None = Field(
+        default=None,
+        description=(
+            "Who last saved them, as their account names them; null when there are "
+            "no notes, the last change was a merge, or that account has no name or "
+            "was deleted."
+        ),
+    )
+
+
+class BookingNoteSource(str, Enum):
+    """How a version of a customer's notes came about."""
+
+    EDIT = "edit"
+    MERGE = "merge"
+
+
+class BookingCustomerNoteVersion(BaseModel):
+    staff_notes: str | None = Field(
+        description="The text as saved; null when the notes were cleared."
+    )
+    source: BookingNoteSource = Field(
+        description="`edit`: a team member saved it. `merge`: two customers were joined."
+    )
+    changed_by_name: str | None = Field(
+        description="Who saved it; null for a merge, or a deleted or unnamed account."
+    )
+    changed_at: UtcDateTime
+
+
+class BookingCustomerNoteHistory(BaseModel):
+    """Every saved version of a customer's notes, newest first (at most 50)."""
+
+    customer_id: uuid.UUID
+    versions: list[BookingCustomerNoteVersion]
+
+
+class BookingCustomerNotesUpdate(BaseModel):
+    staff_notes: str | None = Field(
+        max_length=STAFF_NOTES_MAX,
+        description=(
+            "Colour formula, allergies, preferences: anything staff should know. "
+            "Plain text: line endings become `\\n`, control characters are dropped, "
+            "blank clears it."
+        ),
+    )
+
+    @field_validator("staff_notes", mode="before")
+    @classmethod
+    def _plain(cls, value: object) -> object:
+        return normalise_policy(value)
 
 
 # --- studio actions (B5) -------------------------------------------------------------
@@ -1101,7 +1239,18 @@ class BookingStudioDetail(BaseModel):
     starts_at: UtcDateTime
     ends_at: UtcDateTime
     timezone: str
+    rebook_reminder: bool = Field(
+        default=False,
+        description="The customer asked to be emailed a reminder to book again.",
+    )
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1192,6 +1341,13 @@ class BookingPublicService(BaseModel):
     description: str | None
     duration_min: int
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     deposit_to_business_minor: int = Field(
         default=0,
@@ -1229,6 +1385,14 @@ class BookingPublicService(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = Field(
+        default=None,
+        description=(
+            "Set when the business offers a reminder to book again: the booking "
+            "form shows an unticked box (`rebook_reminder`) for an email this many "
+            "days after the visit."
+        ),
+    )
 
 
 class BookingPublicAddOn(BaseModel):
@@ -1381,6 +1545,13 @@ class BookingFeaturedService(BaseModel):
     id: uuid.UUID
     name: str
     price_minor: int = Field(description="The service price in minor units.")
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     currency: str = Field(description="The business's currency, such as `XCD`.")
     duration_min: int
 
@@ -1496,13 +1667,22 @@ class BookingPublicCreate(BaseModel):
         ),
     )
     marketing_consent: bool = False
+    rebook_reminder: bool = Field(
+        default=False,
+        description=(
+            "The customer ticked the box to be emailed a reminder to book again "
+            "(`rebook_after_days` of the service). Ignored when the service offers "
+            "none."
+        ),
+    )
     email_proof: str | None = Field(
         default=None,
         max_length=1024,
         description=(
-            "Proof from `confirm-email-code`. Needed only when a deposit is due "
-            "and the caller is not a signed-in account that already vouches for "
-            "`customer_email`. Bound to this email, service and start time; "
+            "Proof from `confirm-email-code`. Needed when a deposit is due, when the "
+            "address is already a contact of the business, or when Cloudflare cannot "
+            "be reached (then it is the only check), unless a signed-in account "
+            "already vouches for `customer_email`. Bound to this email, service and start time; "
             "single use."
         ),
     )
@@ -1643,6 +1823,13 @@ class BookingPublicDetail(BaseModel):
     timezone: str
     customer_name: str
     price_minor: int
+    price_varies: bool = Field(
+        default=False,
+        description=(
+            'The price is a starting price: show it as "From <price>". The final '
+            "amount can be higher and is agreed at the business."
+        ),
+    )
     deposit_minor: int
     currency: str
     cancel_cutoff_hours: int
@@ -1711,6 +1898,14 @@ class BookingPublicDetail(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_reminder_days: int | None = Field(
+        default=None,
+        description=(
+            "The customer asked for a reminder to book again: it is emailed about "
+            "this many days after the visit. Null when not asked, or the business "
+            "has switched the offer off."
+        ),
+    )
     hold_ends_at: UtcDateTime | None = Field(
         default=None,
         description=(

@@ -41,7 +41,13 @@ from src.organisations.dependencies import (
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
-from src.turnstile import require_turnstile
+from src.turnstile import (
+    TurnstileOutcome,
+    VerificationFailedError,
+    VerificationRetryError,
+    check_turnstile,
+    require_turnstile,
+)
 from src.utils.datetime import utc_now
 
 from . import (
@@ -56,17 +62,22 @@ from . import (
     signup,
     studio,
 )
+from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
 from .schemas import (
     BookingAgenda,
     BookingAgendaItem,
     BookingAvailability,
+    BookingBusinessSignupStatus,
     BookingCalendarFeedLink,
     BookingCalendarFeedStatus,
     BookingClosureCreate,
     BookingClosureCreated,
     BookingClosurePublic,
     BookingCustomerList,
+    BookingCustomerNoteHistory,
+    BookingCustomerNotes,
+    BookingCustomerNotesUpdate,
     BookingDepositReceivedCreate,
     BookingEmailCodeConfirm,
     BookingEmailCodeRequest,
@@ -539,8 +550,8 @@ async def reorder_gallery(
     summary="Remove a gallery photograph",
     description=(
         "Take one photograph out of the gallery. The photographs that are left keep "
-        "their order with no gap in it. The file is permanently deleted within 25 "
-        "hours; until then its address still opens it."
+        "their order with no gap in it. Its address stops opening within about an hour, "
+        "and the file is permanently deleted within 25 hours."
     ),
     operation_id="bookingsRemoveGalleryPhoto",
     responses=WRITE_ERRORS,
@@ -780,7 +791,10 @@ async def delete_exception(
     "/org/bookings",
     response_model=list[BookingAgendaItem],
     summary="List bookings in a period",
-    description="The agenda: bookings overlapping the range, earliest first.",
+    description=(
+        "The agenda: bookings overlapping the range, earliest first. The range "
+        f"may span at most {studio.MAX_AGENDA_DAYS} days (422 beyond that)."
+    ),
     operation_id="bookingsListStudioBookings",
     responses=READ_ERRORS,
 )
@@ -791,7 +805,7 @@ async def list_bookings(
     starts_from: datetime,
     ends_before: datetime,
 ) -> Any:
-    return await service.list_bookings(
+    return await studio.list_overlapping(
         session,
         org.organisation_id,
         starts_from=starts_from,
@@ -1015,6 +1029,105 @@ async def list_customers(
     return await customers.list_customers(
         session, org.organisation_id, q=q, limit=limit, offset=offset
     )
+
+
+CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]
+
+
+@router.get(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Read the business's private notes about a customer",
+    description=(
+        "Colour formula, allergies, preferences: what staff keep about the person. "
+        "For a signed-in member of the organisation only: an API key is refused, "
+        "and the notes are never on a public page, a booking read or an email. "
+        "Another business's customer is 404. At most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNotes",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    # A signed-in member only: notes can hold health detail, so no API key.
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_notes(session, org.organisation_id, customer_id)
+
+
+@router.get(
+    "/org/customers/{customer_id}/notes/history",
+    response_model=BookingCustomerNoteHistory,
+    summary="Every saved version of a customer's private notes",
+    description=(
+        "Newest first, at most 50: the text as saved (null when cleared), whether a "
+        "team member saved it or two customers were merged, who and when. The same "
+        "rules as the notes: a signed-in member only, never an API key; another "
+        "business's customer is 404. Erasing the contact deletes every version. At "
+        "most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNoteHistory",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_note_history(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_history(session, org.organisation_id, customer_id)
+
+
+@router.put(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Replace the business's private notes about a customer",
+    description=(
+        "Any signed-in member may write them (a stylist records a formula). Plain "
+        "text up to 2000 characters; blank clears them. Erasing the contact clears "
+        "them too, and merging two contacts keeps both customers' notes. An erased "
+        "customer takes no new notes (409). An API key is refused. At most 30 "
+        "requests a minute."
+    ),
+    operation_id="bookingsSetCustomerNotes",
+    responses={
+        **WRITE_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute")
+async def set_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+    payload: BookingCustomerNotesUpdate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    result = await customers.set_notes(
+        session,
+        org.organisation_id,
+        customer_id,
+        payload.staff_notes,
+        actor_id=org.user.id,
+    )
+    await session.commit()
+    return result
 
 
 @router.get(
@@ -1349,6 +1462,26 @@ async def complete_studio_booking(
 
 
 @router.get(
+    "/public/businesses/sign-up",
+    response_model=BookingBusinessSignupStatus,
+    summary="Whether businesses can sign themselves up",
+    description=(
+        "Says whether self sign-up (`POST /bookings/me/organisations`) is switched "
+        "on, and the free trial's length, so a page offers sign-up only while it "
+        "works. Needs no sign-in."
+    ),
+    operation_id="bookingsGetBusinessSignupStatus",
+    responses={429: {"model": RateLimitedBody, "description": "Too many requests"}},
+)
+@limiter.limit("60/minute")
+async def get_business_signup_status(*, request: Request) -> Any:
+    _ = request  # the rate limiter reads it
+    return BookingBusinessSignupStatus(
+        enabled=bookings_settings.SELF_SIGNUP_ENABLED, trial_days=signup.TRIAL_DAYS
+    )
+
+
+@router.get(
     "/public/businesses",
     response_model=BookingPublicBusinessPage,
     summary="List businesses on the Barrels Bookings home page",
@@ -1489,7 +1622,9 @@ ManageToken = Annotated[
         "Books an open slot without an account. Requires an `Idempotency-Key` "
         "header: repeating the request with the same key and body replays the "
         "first answer (header `Idempotency-Replayed: true`), the same key with a "
-        "different body is 409. Applies the organisation's Turnstile policy. "
+        "different body is 409. Turnstile is always required (a site's policy cannot "
+        "turn it off). If Cloudflare cannot be reached, the booking is accepted only "
+        "with a valid `email_proof`; otherwise it answers 503 and can be retried. "
         "A slot that was taken answers 409. The response carries the manage "
         "token once; only its hash is stored. Confirmation emails are queued on "
         "the outbox. Unknown, disabled and unentitled pages answer 404."
@@ -1507,6 +1642,12 @@ ManageToken = Annotated[
                 "(`email_verification_required`)"
             ),
         },
+        503: {
+            "description": (
+                "Cloudflare could not be reached and no emailed-code proof was sent, "
+                "or verification is unavailable: try again later"
+            ),
+        },
     },
 )
 @limiter.limit("10/minute")
@@ -1521,7 +1662,7 @@ async def create_public_booking(
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
-    policy = await public.turnstile_policy(session, profile)
+    policy = await public.booking_turnstile_policy(session, profile)
     if payload.website:
         # Honeypot: look successful, store nothing.
         public.logger.info("Booking honeypot tripped; dropped")
@@ -1532,9 +1673,17 @@ async def create_public_booking(
         # server has not seen: a client retrying after a lost response replays
         # its stored receipt instead of failing a second verification. A failed
         # check is not stored and releases the key.
-        await require_turnstile(request, payload.turnstile_token, policy)
+        outcome = await check_turnstile(request, payload.turnstile_token, policy)
+        if outcome is TurnstileOutcome.REJECTED:
+            raise VerificationFailedError
+        unreachable = outcome is TurnstileOutcome.UNREACHABLE
+        if unreachable and not payload.email_proof:
+            # Cloudflare is down: only a verified emailed code stands in for it.
+            raise VerificationRetryError
         payer = await optional_account(request, session, app="bookings")
-        return await public.create_booking(session, profile, payload, payer=payer)
+        return await public.create_booking(
+            session, profile, payload, payer=payer, email_only=unreachable
+        )
 
     result = await idempotency.run_idempotent(
         session,
@@ -1561,8 +1710,9 @@ async def create_public_booking(
         "When a deposit is due for the service, emails a 6-digit code (valid 10 "
         "minutes) to `customer_email`. `required: false` means no step is needed "
         "(no deposit, or the signed-in account already vouches for the email) and "
-        "nothing was sent. Applies the organisation's Turnstile policy. Limited per "
-        "visitor and to 5 codes per email per hour (429). Unknown, disabled and "
+        "nothing was sent. Turnstile is always required. Limited per "
+        "visitor, to 5 codes per email per business per hour and 10 per email "
+        "across all businesses (the same 429 either way). Unknown, disabled and "
         "unentitled pages answer 404."
     ),
     operation_id="bookingsRequestEmailCode",
@@ -1587,11 +1737,15 @@ async def request_email_code(
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
-    await require_turnstile(
+    outcome = await check_turnstile(
         request,
         payload.turnstile_token,
-        await public.turnstile_policy(session, profile),
+        await public.booking_turnstile_policy(session, profile),
     )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    if outcome is TurnstileOutcome.UNREACHABLE:
+        raise VerificationRetryError
     payer = await optional_account(request, session, app="bookings")
     result = await public.request_email_code(session, profile, payload, payer=payer)
     await session.commit()
@@ -1640,6 +1794,9 @@ MANAGE_VIEW_SCOPE = "bookings-public-manage-view"
 MANAGE_CANCEL_SCOPE = "bookings-public-manage-cancel"
 MANAGE_RESCHEDULE_SCOPE = "bookings-public-manage-reschedule"
 MANAGE_ICS_SCOPE = "bookings-public-manage-ics"
+#: One-click unsubscribes arrive from mail providers' shared addresses, so the stop
+#: route has its own, higher limit rather than sharing the cancel scope (#2075).
+REBOOK_STOP_SCOPE = "bookings-public-rebook-stop"
 
 
 @router.get(
@@ -1687,6 +1844,29 @@ async def cancel_public_booking(
     )
     await session.commit()
     return result
+
+
+@router.post(
+    "/public/rebook-reminders/{token}/stop",
+    status_code=204,
+    summary="Stop the reminder to book again",
+    description=(
+        "Switches off the one reminder to book again that the customer asked for "
+        "(`rebook_reminder`). `token` is the stop link from that reminder mail "
+        "(also its one-click `List-Unsubscribe` target, RFC 8058, so any body is "
+        "accepted) or the booking's manage token. Stopping twice is harmless. "
+        "Unknown or expired tokens answer 404."
+    ),
+    operation_id="bookingsStopRebookReminder",
+    responses={**NOT_FOUND},
+)
+@limiter.limit("60/minute", scope=REBOOK_STOP_SCOPE)
+async def stop_rebook_reminder(
+    *, request: Request, session: SessionDep, token: ManageToken
+) -> None:
+    _ = request
+    await public.stop_rebook_reminder(session, token)
+    await session.commit()
 
 
 @router.post(

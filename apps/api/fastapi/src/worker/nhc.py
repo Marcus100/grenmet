@@ -328,3 +328,7 @@ class NhcWorkerSettings:
     health_check_interval = 30
     health_check_key = "grenmet:nhc:health"
     max_tries = 1
+    # On SIGTERM let a running job finish for up to 45 s (stop_grace_period 60 s).
+    # Longer NHC jobs (up to job_timeout) are still cancelled on a deploy, as
+    # before (max_tries = 1).
+    job_completion_wait = 45

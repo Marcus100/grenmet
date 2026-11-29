@@ -20,7 +20,8 @@ RUN install -d /usr/share/postgresql-common/pgdg \
 # the pins in requirements.txt are what actually runs.
 USER surface
 COPY --chown=surface:surface surface/api/requirements.txt /tmp/requirements.txt
-RUN pip install --user --no-cache-dir --no-warn-script-location -r /tmp/requirements.txt \
+# --require-hashes: a substituted release of any pin fails the build.
+RUN pip install --user --no-cache-dir --no-warn-script-location --require-hashes -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt
 # The upstream base image still carries django-ckeditor (end of life, #803) and
 # its helper django-js-asset; pip does not remove packages that left the lock

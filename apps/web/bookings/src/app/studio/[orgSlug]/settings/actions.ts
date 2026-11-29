@@ -1168,6 +1168,28 @@ function newClientFields(
   };
 }
 
+/**
+ * "Remind customers to book again after N days": empty switches it off (null).
+ * An add-on is never booked alone, so it never offers one.
+ */
+function rebookField(
+  formData: FormData,
+  isAddOn: boolean
+): { ok: true; value: number | null } | { message: string; ok: false } {
+  const raw = field(formData, "rebookAfterDays").trim();
+  if (isAddOn || raw === "") {
+    return { ok: true, value: null };
+  }
+  const value = WHOLE.test(raw) ? Number(raw) : Number.NaN;
+  if (!(value >= 1 && value <= 365)) {
+    return {
+      message: "Reminder days are a whole number from 1 to 365.",
+      ok: false,
+    };
+  }
+  return { ok: true, value };
+}
+
 export async function saveServiceAction(
   orgSlug: string,
   _previous: ActionState,
@@ -1220,6 +1242,10 @@ export async function saveServiceAction(
       "A service for new clients only cannot also be an add-on. Turn one of them off."
     );
   }
+  const rebook = rebookField(formData, addOn.is_add_on);
+  if (!rebook.ok) {
+    return invalid(rebook.message);
+  }
   const body = {
     name: input.name,
     category: input.category || null,
@@ -1228,8 +1254,11 @@ export async function saveServiceAction(
     buffer_before_min: input.bufferBeforeMin,
     buffer_after_min: input.bufferAfterMin,
     price_minor: price,
+    // An add-on's price is shown as exact, so it never carries a "From" price.
+    price_varies: !addOn.is_add_on && formData.get("priceVaries") === "on",
     deposit_minor: deposit,
     active: formData.get("active") === "on",
+    rebook_after_days: rebook.value,
     ...addOn,
     ...newClients.value,
   };

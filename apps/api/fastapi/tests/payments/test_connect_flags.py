@@ -322,7 +322,7 @@ async def test_a_refund_on_a_connected_charge_still_works_while_the_flag_is_off(
     await set_flag(db_async, PAYMENTS_STRIPE_CONNECT, enabled=False)
     refund = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers_for(user, org.id),
+        headers={**headers_for(user, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"amount_minor": 1000, "reason": "Customer cancelled"},
     )
     assert refund.status_code == 201, refund.text

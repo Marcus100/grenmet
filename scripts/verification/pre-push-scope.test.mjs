@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { rangeFor, render, scopeFor } from "./pre-push-scope.mjs";
+import { ownFiles, rangeFor, render, scopeFor } from "./pre-push-scope.mjs";
 
 const PACKAGES = new Set([
   "apps/web/gaa-admin",
@@ -59,4 +59,28 @@ test("push range uses the remote sha, or the base for a new branch", () => {
     rangeFor(`(delete) ${ZERO} refs/heads/x def`, "origin/dev"),
     undefined
   );
+});
+
+test("light mode drops files a merge of the base left identical to it (#2033)", () => {
+  const touched = [
+    "apps/web/x/own.tsx",
+    "packages/ui/from-dev.tsx",
+    "scripts/ci/a.mjs",
+  ];
+  // Only the branch's own file still differs from origin/dev.
+  const differs = new Set(["apps/web/x/own.tsx"]);
+  assert.deepEqual(ownFiles(touched, differs), ["apps/web/x/own.tsx"]);
+});
+
+test("light mode keeps every file when the base cannot be read", () => {
+  const touched = ["a.ts", "b.ts"];
+  assert.deepEqual(ownFiles(touched, null), ["a.ts", "b.ts"]);
+});
+
+test("a file the branch changed after merging the base is still linted", () => {
+  // The merge brought it in, then the branch edited it: it differs from the base.
+  const differs = new Set(["shared/edited-after-merge.ts"]);
+  assert.deepEqual(ownFiles(["shared/edited-after-merge.ts"], differs), [
+    "shared/edited-after-merge.ts",
+  ]);
 });

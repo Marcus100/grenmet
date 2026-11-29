@@ -31,6 +31,11 @@ regexes = [
   # (apps/pwa/printix/src/test/fixtures.ts). Real keys are random per pairing
   # and never stored in the repository.
   '''^5b0d3f1e8c2a4d6b9e7f1a3c5e7d9b2f$''',
+  # Idempotency-key test fixtures (payments idempotency, #2067): a made-up UUID in
+  # the admin invoice tests and a readable key in tests/bookings/test_deposits.py.
+  # Idempotency keys are request ids, not credentials.
+  '''^5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001$''',
+  '''^deposit-double-click-1$''',
 ]
 
 [[allowlists]]

@@ -623,6 +623,26 @@ class CapPredefinedAreaCreate(BaseModel):
     is_active: bool = True
 
 
+class CapPredefinedAreaUpdate(BaseModel):
+    """Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    area_desc: str | None = Field(default=None, min_length=1, max_length=1000)
+    geometry: dict[str, Any] | None = None
+    polygons: list[list[list[float]]] | None = None
+    multipolygons: list[list[list[list[float]]]] | None = None
+    circles: list[dict[str, float]] | None = None
+    geocodes: list[CapNameValue] | None = None
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def _only_geometry_may_be_cleared(self) -> CapPredefinedAreaUpdate:
+        for field in self.model_fields_set:
+            if field != "geometry" and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be cleared")
+        return self
+
+
 class CapPredefinedAreaPublic(CapPredefinedAreaCreate):
     id: uuid.UUID
     created_at: UtcDateTime
@@ -635,6 +655,36 @@ class CapIntegrationPublic(BaseModel):
     status: CapIntegrationStatus
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+
+class CapWebhookCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    url: str = Field(min_length=1, max_length=1000)
+
+
+class CapWebhookUpdate(BaseModel):
+    """Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    url: str | None = Field(default=None, min_length=1, max_length=1000)
+    status: CapIntegrationStatus | None = None
+
+
+class CapWebhookPublic(BaseModel):
+    """A webhook as staff see it. The signing secret is not part of this shape."""
+
+    id: uuid.UUID
+    name: str
+    url: str
+    status: CapIntegrationStatus
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+
+
+class CapWebhookCreated(CapWebhookPublic):
+    """Returned once by create. ``signing_secret`` is shown to staff then and never again."""
+
+    signing_secret: str
 
 
 class CapAuditEventPublic(BaseModel):

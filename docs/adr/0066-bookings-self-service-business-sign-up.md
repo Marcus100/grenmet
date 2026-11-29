@@ -170,7 +170,10 @@ Option C.
    hair salon, barber, nails, lashes and brows, massage and spa, fitness coach,
    tutor, tour operator, photographer, and blank. Each template lists services
    with a name, length and a suggested EC$ price, all editable in Studio. A
-   template never sets deposits or policy.
+   template never sets deposits or policy. Amended 28 Nov 2026 (#2054): braids,
+   locs and wigs; make-up artist; waxing and threading; and skincare and facials
+   were added for hair and beauty. Adding a template is additive; removing or
+   renaming one changes the API's enum.
 9. **ADR-0059 rule 6** stays for every other app and for businesses Barrels sets
    up for a client. Bookings businesses may now also start themselves.
 

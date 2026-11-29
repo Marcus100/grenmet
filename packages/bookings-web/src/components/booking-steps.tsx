@@ -5,6 +5,7 @@ import {
   formatDateTimeShort,
   formatDuration,
   formatMoney,
+  formatPrice,
 } from "../lib/booking-format";
 import { type BookingStep, STEP_COUNT, STEP_NAMES } from "./use-booking-steps";
 
@@ -82,6 +83,8 @@ export interface ChosenInput {
   dueMinor: number | null;
   durationMin: number | undefined;
   priceMinor: number | undefined;
+  /** The service's price is a starting price ("From EC$X"). */
+  priceVaries?: boolean;
   serviceName: string | undefined;
   startsAt: string | null;
   timeZone: string;
@@ -103,7 +106,9 @@ export function chosenSummary(input: ChosenInput): ChosenSummary {
     parts.push(formatDuration(input.durationMin));
   }
   if (input.priceMinor !== undefined) {
-    parts.push(formatMoney(input.priceMinor, input.currency));
+    parts.push(
+      formatPrice(input.priceMinor, input.currency, input.priceVaries)
+    );
   }
   if (input.dueMinor !== null && input.dueMinor > 0) {
     parts.push(`${formatMoney(input.dueMinor, input.currency)} due now`);

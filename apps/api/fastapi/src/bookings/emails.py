@@ -590,6 +590,49 @@ def customer_reminder(
     )
 
 
+def interval_text(days: int) -> str:
+    """A reminder gap in words: whole weeks as weeks ("6 weeks"), else days."""
+    if days % 7 == 0:
+        weeks = days // 7
+        return "a week" if weeks == 1 else f"{weeks} weeks"
+    return "a day" if days == 1 else f"{days} days"
+
+
+def customer_rebook(
+    mail: BookingEmail, *, days: int, book_url: str, stop_url: str | None = None
+) -> layout.EmailCard:
+    """The one reminder to book again that the customer asked for when booking.
+    It links to the business's booking page with the same service chosen; it
+    carries no manage link, because the earlier booking is over. ``stop_url`` is
+    the page that switches these reminders off (#2075)."""
+    return layout.with_subject(
+        f"Time to book your next {mail.service_name} at {mail.business}?",
+        _card(
+            mail,
+            chip=layout.Chip("Book again"),
+            title=f"Ready for your next {mail.service_name}?",
+            paragraphs=(
+                f"It has been about {interval_text(days)} since your "
+                f"{mail.service_name} with {mail.business}.",
+                "When you are ready, choose a time that suits you.",
+            ),
+            rows=(),
+            primary=layout.Action("Book again", book_url),
+            quiet=(
+                f"Do not want reminders like this from {mail.business}?"
+                if stop_url
+                else None
+            ),
+            quiet_link=layout.Action("Stop them", stop_url) if stop_url else None,
+            footer=_footer(
+                mail,
+                "You are getting this email because you asked to be reminded "
+                f"when you booked with {mail.business}. We send it only once.",
+            ),
+        ),
+    )
+
+
 _STUDIO_HEADLINES = {
     "paid": ("Booking paid and confirmed", layout.Chip("Confirmed")),
     "unpaid": (

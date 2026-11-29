@@ -543,6 +543,9 @@ async def list_sends(
     return [_to_read(log) for log in logs]
 
 
+EXPIRED_RECORD = "Delivery record expired before this send was checked"
+
+
 async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     """Mirror the outbox: sent when every mail left, failed when one gave up."""
     ids = [UUID(value) for value in log.detail.get("email_ids", [])]
@@ -552,8 +555,6 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
         await session.scalars(select(OutboundEmail).where(OutboundEmail.id.in_(ids)))
     )
     max_attempts = notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
-    if not mails:
-        return False
     waiting = [
         mail
         for mail in mails
@@ -565,6 +566,13 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     ]
     if waiting:
         return False
+    if len(mails) < len(set(ids)):
+        # The retention purge deletes final delivery-log rows after 90 days (#1629),
+        # so a send nobody checked until then has lost part of its record. Its
+        # outcome is unknown; say so rather than staying queued forever.
+        log.status = STATUS_FAILED
+        log.last_error = EXPIRED_RECORD
+        return True
     gave_up = [mail for mail in mails if mail.status != OutboundEmailStatus.SENT.value]
     if gave_up:
         log.status = STATUS_FAILED

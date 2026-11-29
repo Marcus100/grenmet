@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.exceptions import NotFoundError
 from src.utils.timezones import GRENADA
 from src.wxwatch.nhc_schemas import GuidanceFact, GuidanceSystem, ProductGuidance
@@ -601,6 +602,9 @@ def _identifier(new: str | None, current: str | None, shape: Any) -> str | None:
 async def update_system(
     session: AsyncSession, system_id: UUID, body: TropicalSystemUpdate, actor: User
 ) -> TropicalSystem:
+    # Renaming, linking, merging, closing and reopening need their own key (owner
+    # decision 29 Nov 2026); outlook access alone is not enough. Checked before any lock.
+    require_permission(current_user=actor, permission_key="wxproducts.systems.manage")
     fields = body.model_fields_set
     try:
         async with session.begin():
@@ -648,8 +652,8 @@ async def update_system(
                 session.add(
                     TropicalSystemChange(
                         system_id=system.id,
+                        # The id only: the name is looked up when the trail is shown.
                         actor_id=_actor(actor),
-                        actor_name=actor.full_name or actor.email,
                         before=before,
                         after=after,
                         reason=body.reason,

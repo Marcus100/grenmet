@@ -634,10 +634,25 @@ export {
   useBookingsGetAvailability,
 } from "./useBookingsGetAvailability.js";
 export {
+  bookingsGetBusinessSignupStatusQueryKey,
+  bookingsGetBusinessSignupStatusQueryOptions,
+  useBookingsGetBusinessSignupStatus,
+} from "./useBookingsGetBusinessSignupStatus.js";
+export {
   bookingsGetCalendarFeedStatusQueryKey,
   bookingsGetCalendarFeedStatusQueryOptions,
   useBookingsGetCalendarFeedStatus,
 } from "./useBookingsGetCalendarFeedStatus.js";
+export {
+  bookingsGetCustomerNoteHistoryQueryKey,
+  bookingsGetCustomerNoteHistoryQueryOptions,
+  useBookingsGetCustomerNoteHistory,
+} from "./useBookingsGetCustomerNoteHistory.js";
+export {
+  bookingsGetCustomerNotesQueryKey,
+  bookingsGetCustomerNotesQueryOptions,
+  useBookingsGetCustomerNotes,
+} from "./useBookingsGetCustomerNotes.js";
 export {
   bookingsGetListingReviewQueryKey,
   bookingsGetListingReviewQueryOptions,
@@ -814,6 +829,16 @@ export {
   useBookingsRotateCalendarFeed,
 } from "./useBookingsRotateCalendarFeed.js";
 export {
+  bookingsSetCustomerNotesMutationKey,
+  bookingsSetCustomerNotesMutationOptions,
+  useBookingsSetCustomerNotes,
+} from "./useBookingsSetCustomerNotes.js";
+export {
+  bookingsStopRebookReminderMutationKey,
+  bookingsStopRebookReminderMutationOptions,
+  useBookingsStopRebookReminder,
+} from "./useBookingsStopRebookReminder.js";
+export {
   bookingsUndoDepositReceivedMutationKey,
   bookingsUndoDepositReceivedMutationOptions,
   useBookingsUndoDepositReceived,
@@ -874,10 +899,20 @@ export {
   useCapCreatePredefinedArea,
 } from "./useCapCreatePredefinedArea.js";
 export {
+  capCreateWebhookMutationKey,
+  capCreateWebhookMutationOptions,
+  useCapCreateWebhook,
+} from "./useCapCreateWebhook.js";
+export {
   capDeleteFeedMutationKey,
   capDeleteFeedMutationOptions,
   useCapDeleteFeed,
 } from "./useCapDeleteFeed.js";
+export {
+  capDeletePredefinedAreaMutationKey,
+  capDeletePredefinedAreaMutationOptions,
+  useCapDeletePredefinedArea,
+} from "./useCapDeletePredefinedArea.js";
 export {
   capDownloadPublicAttachmentQueryKey,
   capDownloadPublicAttachmentQueryOptions,
@@ -1073,6 +1108,16 @@ export {
   capUpdateFeedMutationOptions,
   useCapUpdateFeed,
 } from "./useCapUpdateFeed.js";
+export {
+  capUpdatePredefinedAreaMutationKey,
+  capUpdatePredefinedAreaMutationOptions,
+  useCapUpdatePredefinedArea,
+} from "./useCapUpdatePredefinedArea.js";
+export {
+  capUpdateWebhookMutationKey,
+  capUpdateWebhookMutationOptions,
+  useCapUpdateWebhook,
+} from "./useCapUpdateWebhook.js";
 export {
   capValidateAlertMutationKey,
   capValidateAlertMutationOptions,
@@ -2288,6 +2333,11 @@ export {
   hrGetRoleConfigurationQueryOptions,
   useHrGetRoleConfiguration,
 } from "./useHrGetRoleConfiguration.js";
+export {
+  hrGetSetupDepartmentsQueryKey,
+  hrGetSetupDepartmentsQueryOptions,
+  useHrGetSetupDepartments,
+} from "./useHrGetSetupDepartments.js";
 export {
   hrGetSetupGradesQueryKey,
   hrGetSetupGradesQueryOptions,
