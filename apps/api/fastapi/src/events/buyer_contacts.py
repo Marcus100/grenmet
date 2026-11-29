@@ -82,7 +82,8 @@ async def link_account_buyer(
 
     Only for a verified account: its email is the one the account proves, so the
     contact is the same person the account is. No marketing consent is recorded.
-    The link itself is contacts' rule (verified email, one account per contact).
+    The link itself is contacts' rule (verified email, one account per contact);
+    the order is linked only when the contact ends up linked to this account.
     """
     if organisation_id is None or not is_email_verified(buyer):
         return
@@ -95,7 +96,10 @@ async def link_account_buyer(
     await contacts_service.link_verified_account(
         db, contact, booking_email=buyer.email, user_id=buyer.id
     )
-    order.contact_id = contact.id
+    # Only a contact this account now holds: a refused link (erased, or linked to
+    # another account) leaves the order with no contact rather than someone else's.
+    if contact.user_id == buyer.id:
+        order.contact_id = contact.id
 
 
 async def backfill_batch(db: AsyncSession, *, limit: int) -> int:

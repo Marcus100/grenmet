@@ -191,3 +191,63 @@ async def test_erasing_an_online_buyer_contact_keeps_the_order_clean(
         assert row is not None
         assert row.buyer_name is None and row.buyer_phone is None
         assert row.contact_id == contact_id
+
+
+@pytest.mark.asyncio
+async def test_a_contact_linked_to_another_account_is_not_given_to_the_buyer(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    await _free(events_db, shop)
+    buyer = await make_verified_user(db_async)
+    other = await make_verified_user(db_async)
+    contact = await contacts_service.upsert_contact(
+        db_async, shop.organisation_id, email=buyer.email, source="bookings"
+    )
+    contact.user_id = other.id
+    await db_async.commit()
+
+    response = await claim(buyer, shop, 1, key="other-acct-key-01")
+
+    assert response.status_code == 201, response.text
+    assert await _contact_of(events_db, response.json()["id"]) is None
+    await db_async.refresh(contact)
+    assert contact.user_id == other.id
+
+
+@pytest.mark.asyncio
+async def test_the_same_email_in_two_organisations_makes_two_contacts(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop_a = await _shop(db_async, events_db)
+    shop_b = await _shop(db_async, events_db)
+    await _free(events_db, shop_a)
+    await _free(events_db, shop_b)
+    buyer = await make_verified_user(db_async)
+
+    order_a = await claim(buyer, shop_a, 1, key="two-orgs-key-0001")
+    order_b = await claim(buyer, shop_b, 1, key="two-orgs-key-0002")
+    assert order_a.status_code == 201 and order_b.status_code == 201
+
+    contact_a = await _contact_of(events_db, order_a.json()["id"])
+    contact_b = await _contact_of(events_db, order_b.json()["id"])
+    assert contact_a is not None and contact_b is not None
+    assert contact_a != contact_b
+    assert len(await _contacts_of(db_async, shop_a.organisation_id)) == 1
+    assert len(await _contacts_of(db_async, shop_b.organisation_id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_replayed_claim_creates_no_second_contact(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    await _free(events_db, shop)
+    buyer = await make_verified_user(db_async)
+
+    first = await claim(buyer, shop, 1, key="replay-key-00001")
+    replay = await claim(buyer, shop, 1, key="replay-key-00001")
+
+    assert first.status_code == 201 and replay.status_code == 201
+    assert replay.json()["id"] == first.json()["id"]
+    assert len(await _contacts_of(db_async, shop.organisation_id)) == 1
