@@ -90,6 +90,26 @@ describe("submitBooking", () => {
     );
   });
 
+  it("asks for a reminder to book again only when the box was ticked", async () => {
+    vi.mocked(createBooking).mockResolvedValue({
+      booking: {} as never,
+      manage_token: "tok",
+      manage_url: null,
+    });
+    await submitBooking(SLUG, { ...input, rebookReminder: true });
+    expect(createBooking).toHaveBeenLastCalledWith(
+      SLUG,
+      expect.objectContaining({ rebook_reminder: true }),
+      input.idempotencyKey,
+      undefined
+    );
+
+    await submitBooking(SLUG, { ...input, rebookReminder: false });
+    expect(vi.mocked(createBooking).mock.lastCall?.[1]).not.toHaveProperty(
+      "rebook_reminder"
+    );
+  });
+
   it("passes the Turnstile token and a filled honeypot through for the API to judge", async () => {
     vi.mocked(createBooking).mockResolvedValue({
       booking: {} as never,

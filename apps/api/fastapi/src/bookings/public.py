@@ -381,6 +381,9 @@ def detail(
         new_clients_only=managed.service.new_clients_only,
         first_visit_lead_days=managed.service.first_visit_lead_days,
         first_visit_categories=managed.service.first_visit_categories,
+        rebook_reminder_days=(
+            managed.service.rebook_after_days if booking.rebook_reminder else None
+        ),
         can_cancel=_can_cancel(booking, profile, now),
         contact=BookingBusinessContact(**service.business_contact(profile)),
         account_invite_url=account_invite_for(profile, managed.contact),
@@ -1005,6 +1008,9 @@ async def _create_booking(
             source=BookingSource.ONLINE.value,
             price_minor=price_minor,
             price_varies=svc.price_varies,
+            # Only a service that offers the reminder can be asked for one.
+            rebook_reminder=payload.rebook_reminder
+            and svc.rebook_after_days is not None,
             deposit_minor=deposit,
             deposit_to_business_minor=to_business,
             deposit_non_refundable=profile.deposit_non_refundable,

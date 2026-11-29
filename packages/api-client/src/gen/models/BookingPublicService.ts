@@ -51,4 +51,8 @@ export type BookingPublicService = {
    */
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  /**
+   * @description Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit.
+   */
+  rebook_after_days?: number | null;
 };

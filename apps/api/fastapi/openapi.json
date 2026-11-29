@@ -91132,6 +91132,12 @@
             "title": "Marketing Consent",
             "default": false
           },
+          "rebook_reminder": {
+            "type": "boolean",
+            "title": "Rebook Reminder",
+            "description": "The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none.",
+            "default": false
+          },
           "email_proof": {
             "anyOf": [
               {
@@ -91370,6 +91376,18 @@
               }
             ],
             "title": "First Visit Categories"
+          },
+          "rebook_reminder_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook Reminder Days",
+            "description": "The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off."
           },
           "hold_ends_at": {
             "anyOf": [
@@ -91626,6 +91644,18 @@
               }
             ],
             "title": "First Visit Categories"
+          },
+          "rebook_after_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook After Days",
+            "description": "Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit."
           }
         },
         "type": "object",
@@ -91791,6 +91821,20 @@
             ],
             "title": "First Visit Categories",
             "description": "Categories the lead time refers to. Only with `new_clients_only`."
+          },
+          "rebook_after_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook After Days",
+            "description": "Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on."
           }
         },
         "type": "object",
@@ -91919,6 +91963,17 @@
               }
             ],
             "title": "First Visit Categories"
+          },
+          "rebook_after_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook After Days"
           }
         },
         "type": "object",
@@ -92155,6 +92210,20 @@
               }
             ],
             "title": "First Visit Categories"
+          },
+          "rebook_after_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook After Days",
+            "description": "Null switches the offer off; leave it out to keep it."
           }
         },
         "type": "object",
@@ -92910,6 +92979,12 @@
           "timezone": {
             "type": "string",
             "title": "Timezone"
+          },
+          "rebook_reminder": {
+            "type": "boolean",
+            "title": "Rebook Reminder",
+            "description": "The customer asked to be emailed a reminder to book again.",
+            "default": false
           },
           "price_minor": {
             "type": "integer",

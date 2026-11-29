@@ -378,6 +378,10 @@ class Service(Base):
             "first_visit_lead_days IS NULL OR first_visit_lead_days BETWEEN 0 AND 60",
             name="first_visit_lead_days",
         ),
+        sa.CheckConstraint(
+            "rebook_after_days IS NULL OR rebook_after_days BETWEEN 1 AND 365",
+            name="rebook_after_days",
+        ),
         SCHEMA,
     )
 
@@ -420,6 +424,10 @@ class Service(Base):
     first_visit_categories: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(80)), default=None
     )
+    #: Offer customers a reminder to book again this many days after the visit
+    #: (``reminders.enqueue_due_rebook_reminders``). Null: no offer. Main services
+    #: only; an add-on keeps none.
+    rebook_after_days: Mapped[int | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -670,6 +678,11 @@ class Booking(Base):
             "organisation_id", "idempotency_key", name="booking_idempotency_key"
         ),
         sa.Index("ix_booking_org_starts", "organisation_id", "starts_at"),
+        sa.Index(
+            "ix_booking_rebook_due",
+            "ends_at",
+            postgresql_where=sa.text("rebook_reminder"),
+        ),
         ExcludeConstraint(
             ("provider_id", "="),
             (sa.text("tsrange(blocked_from, blocked_until)"), "&&"),
@@ -707,6 +720,11 @@ class Booking(Base):
     #: Copied from the service at booking time: the price was a "from" price, so
     #: the final amount can be higher (agreed at the business, never charged here).
     price_varies: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: The customer ticked "remind me to book again" (unticked by default; offered
+    #: only when the service has ``rebook_after_days``). One email, once.
+    rebook_reminder: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     deposit_minor: Mapped[int] = mapped_column(default=0)
     #: Display only: the deposit the customer was told to pay the business by hand
     #: (profile ``deposit_collection`` ``business``). Nothing moves through Barrels.

@@ -302,6 +302,7 @@ async def create_service(
     service = Service(organisation_id=organisation_id, **values)
     _require_main_service_for_new_clients(service)
     _first_visit_rule(service)
+    _rebook_rule(service)
     session.add(service)
     await session.flush()
     return service
@@ -322,6 +323,12 @@ def _require_main_service_for_new_clients(service: Service) -> None:
         raise BookingValidationError(
             "A new-clients-only service cannot also be an add-on"
         )
+
+
+def _rebook_rule(service: Service) -> None:
+    """An add-on is never booked alone, so it offers no reminder to book again."""
+    if service.is_add_on:
+        service.rebook_after_days = None
 
 
 def _first_visit_rule(service: Service) -> None:
@@ -366,6 +373,7 @@ async def update_service(
         service.is_add_on or service.also_add_on, service.add_on_categories
     )
     _first_visit_rule(service)
+    _rebook_rule(service)
     await session.flush()
     return service
 

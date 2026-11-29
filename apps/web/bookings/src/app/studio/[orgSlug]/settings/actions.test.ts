@@ -775,6 +775,7 @@ describe("services", () => {
       price_varies: false,
       deposit_minor: 2550,
       active: true,
+      rebook_after_days: null,
       is_add_on: false,
       also_add_on: false,
       add_on_categories: null,
@@ -782,6 +783,51 @@ describe("services", () => {
       first_visit_lead_days: null,
       first_visit_categories: null,
     });
+  });
+
+  it("saves a reminder to book again in days (#2054)", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, rebookAfterDays: " 42 " })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ rebook_after_days: 42 })
+    );
+  });
+
+  it.each(["0", "366", "4.5", "six"])(
+    "refuses %s reminder days before the API",
+    async (days) => {
+      expect(
+        await saveServiceAction(
+          SLUG,
+          IDLE,
+          form({ ...SERVICE, rebookAfterDays: days })
+        )
+      ).toMatchObject({
+        status: "error",
+        message: "Reminder days are a whole number from 1 to 365.",
+      });
+      expect(createService).not.toHaveBeenCalled();
+    }
+  );
+
+  it("never saves a reminder on an add-on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", rebookAfterDays: "30" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, rebook_after_days: null })
+    );
   });
 
   it("saves a starting price when the box is ticked (#2054)", async () => {

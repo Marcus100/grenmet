@@ -240,6 +240,11 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
                 )
               }
             />
+            {/* Shown either way, so staff know whether we will email them (#2054). */}
+            <Row
+              label="Book again"
+              value={rebookText(booking.rebook_reminder)}
+            />
           </dl>
           <ContactButtons phone={booking.customer.phone} />
         </section>
@@ -452,6 +457,12 @@ async function loadNoteHistory(
     }
     return null;
   }
+}
+
+function rebookText(asked: boolean | undefined): string {
+  return asked
+    ? "Asked us to email a reminder to book again"
+    : "No reminder asked for";
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {

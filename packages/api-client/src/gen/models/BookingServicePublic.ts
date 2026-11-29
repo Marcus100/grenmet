@@ -43,4 +43,5 @@ export type BookingServicePublic = {
   new_clients_only?: boolean;
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  rebook_after_days?: number | null;
 };

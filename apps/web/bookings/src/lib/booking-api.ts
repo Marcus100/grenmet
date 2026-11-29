@@ -138,6 +138,7 @@ export interface NewBooking {
   email_proof?: string;
   marketing_consent: boolean;
   notes?: string;
+  rebook_reminder?: boolean;
   service_id: string;
   starts_at: string;
   turnstile_token?: string;

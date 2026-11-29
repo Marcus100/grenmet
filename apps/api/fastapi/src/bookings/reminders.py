@@ -8,20 +8,26 @@ confirmed it yet. The outbox's unique ``(topic, dedupe_key)`` with
 queued once however often it runs, so a booking that was reminded as pending and
 is confirmed later is not reminded a second time. The reminder carries a signed
 manage link (``manage_link``, minted now) and, for a guest, the account invitation.
+
+The same job queues reminders to book again (``enqueue_due_rebook_reminders``):
+one email, once, for a customer who ticked the box when booking a service that
+offers it (``Service.rebook_after_days``).
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src import email_layout as layout
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_to_utc, utc_to_local, zone
 
-from . import emails, public
+from . import emails, lifecycle, public
 from .models import (
     Booking,
     BookingProfile,
@@ -33,6 +39,25 @@ from .models import (
 
 REMINDER_WINDOW = timedelta(hours=24)
 REMINDED_STATUSES = (BookingStatus.CONFIRMED.value, BookingStatus.PENDING.value)
+#: A visit that went ahead: completed, or confirmed and never marked otherwise
+#: (many businesses never mark bookings completed). Cancelled, declined and
+#: no-show visits get no reminder.
+REBOOK_STATUSES = (BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value)
+#: A later booking with any of these statuses means the customer already booked
+#: again, so the reminder is not needed.
+REBOOKED_STATUSES = (
+    BookingStatus.PENDING_PAYMENT.value,
+    BookingStatus.PENDING.value,
+    BookingStatus.CONFIRMED.value,
+    BookingStatus.COMPLETED.value,
+)
+#: The reminder goes out at 10:00 in the business's time zone on the day it is
+#: due, never in the night.
+REBOOK_LOCAL_TIME = time(10, 0)
+#: A reminder not sent within a week of its time (the worker was down, say) is
+#: dropped: a late nudge is worse than none.
+REBOOK_LATEST = timedelta(days=7)
+REBOOK_BATCH = 500
 
 
 async def enqueue_due_reminders(
@@ -96,6 +121,104 @@ async def enqueue_due_reminders(
             props=layout.to_props(message),
             transactional=True,
             dedupe_key=f"booking-reminder:{booking.id}",
+            organisation_id=booking.organisation_id,
+            from_name=sender.from_name,
+            reply_to=sender.reply_to,
+        ):
+            queued += 1
+    return queued
+
+
+def rebook_due_at(ends_at: datetime, days: int, timezone: str) -> datetime:
+    """When a reminder to book again is due, as naive UTC: 10:00 local time on the
+    local day ``days`` after the visit ended."""
+    tz = zone(timezone)
+    day = utc_to_local(ends_at + timedelta(days=days), tz).date()
+    return local_to_utc(day, REBOOK_LOCAL_TIME, tz)
+
+
+async def enqueue_due_rebook_reminders(
+    session: AsyncSession,
+    *,
+    now: datetime | None = None,
+    organisation_id: str | None = None,
+) -> int:
+    """Queue the reminders to book again that are due. The caller commits.
+
+    A booking qualifies when the customer ticked the box, the visit went ahead
+    (``REBOOK_STATUSES``), the service is active and still offers the reminder,
+    the business is live, the contact has an email, and the customer has not
+    booked again since. Each is queued once (``booking-rebook:<booking id>``),
+    as non-transactional mail, so the sender skips addresses that unsubscribed.
+    Returns how many were newly queued."""
+    moment = now or utc_now()
+    later = aliased(Booking)
+    rebooked = exists().where(
+        later.customer_id == Booking.customer_id,
+        later.id != Booking.id,
+        later.starts_at > Booking.starts_at,
+        later.status.in_(REBOOKED_STATUSES),
+    )
+    nominal = Booking.ends_at + func.make_interval(0, 0, 0, Service.rebook_after_days)
+    query = (
+        select(Booking, BookingProfile, Service, Provider, Customer, Contact)
+        .join(BookingProfile, BookingProfile.organisation_id == Booking.organisation_id)
+        .join(Service, Service.id == Booking.service_id)
+        .join(Provider, Provider.id == Booking.provider_id)
+        .join(Customer, Customer.id == Booking.customer_id)
+        .join(Contact, Contact.id == Customer.contact_id)
+        .where(
+            Booking.rebook_reminder.is_(True),
+            Booking.status.in_(REBOOK_STATUSES),
+            Service.active.is_(True),
+            Service.rebook_after_days.is_not(None),
+            BookingProfile.enabled.is_(True),
+            BookingProfile.paused_at.is_(None),
+            Contact.email.is_not(None),
+            # The local 10:00 is within a day of the nominal moment either way.
+            and_(
+                nominal <= moment + timedelta(days=1),
+                nominal >= moment - REBOOK_LATEST - timedelta(days=1),
+            ),
+            ~rebooked,
+        )
+        .order_by(Booking.ends_at)
+        .limit(REBOOK_BATCH)
+    )
+    if organisation_id is not None:
+        query = query.where(Booking.organisation_id == organisation_id)
+    queued = 0
+    for booking, profile, service, provider, customer, contact in (
+        await session.execute(query)
+    ).all():
+        days = service.rebook_after_days
+        if not contact.email or days is None:
+            continue
+        due = rebook_due_at(booking.ends_at, days, profile.timezone)
+        if not due <= moment < due + REBOOK_LATEST:
+            continue
+        managed = public.Managed(
+            booking, profile, service, provider, customer, contact, ()
+        )
+        message = emails.customer_rebook(
+            public.build_mail(managed),
+            days=days,
+            book_url=f"{lifecycle.book_again_url(profile)}?service={service.id}",
+        )
+        sender = await business_identity(
+            session,
+            booking.organisation_id,
+            profile.display_name,
+            profile.contact_email,
+        )
+        if await outbox_handlers.enqueue_email(
+            session,
+            to_email=contact.email,
+            subject=message.subject,
+            template=layout.CARD_TEMPLATE,
+            props=layout.to_props(message),
+            transactional=False,
+            dedupe_key=f"booking-rebook:{booking.id}",
             organisation_id=booking.organisation_id,
             from_name=sender.from_name,
             reply_to=sender.reply_to,

@@ -50,6 +50,7 @@ import {
   formatDuration,
   formatPrice,
   localDay,
+  rebookInterval,
   timeZonePlace,
 } from "../lib/booking-format";
 import { withChoices } from "../lib/booking-link";
@@ -1070,6 +1071,54 @@ function watchPaused(
   };
 }
 
+/** The service's reminder gap; older payloads lack the field: no offer. */
+function rebookDaysOf(
+  service: { rebook_after_days?: number | null } | null
+): number | null {
+  return service?.rebook_after_days ?? null;
+}
+
+function asksRebook(ticked: boolean, days: number | null): boolean {
+  return ticked && days !== null;
+}
+
+/** Only a ticked box is sent; an unticked one leaves the field out. */
+function rebookRequest(ask: boolean): { rebookReminder?: true } {
+  return ask ? { rebookReminder: true } : {};
+}
+
+/**
+ * "Remind me to book again": unticked by default (owner decision, 28 Nov
+ * 2026) and shown only when the service offers a reminder.
+ */
+function RebookCheck({
+  checked,
+  days,
+  onChange,
+}: {
+  checked: boolean;
+  days: number | null;
+  onChange: (value: boolean) => void;
+}) {
+  if (days === null) {
+    return null;
+  }
+  return (
+    <label className="check">
+      <input
+        checked={checked}
+        name="rebook"
+        onChange={(e) => onChange(e.target.checked)}
+        type="checkbox"
+      />
+      <span>
+        Email me a reminder to book again in about {rebookInterval(days)}.
+        (Optional. We send it once.)
+      </span>
+    </label>
+  );
+}
+
 function BookingFlowBody({
   accountInvite,
   actions,
@@ -1128,6 +1177,11 @@ function BookingFlowBody({
   const [phone, setPhone] = useState(signedIn?.phone ?? "");
   const [notes, setNotes] = useState("");
   const [marketing, setMarketing] = useState(false);
+  // Unticked by default (owner decision, 28 Nov 2026). Offered only when the
+  // service has a reminder gap; older payloads lack the field, so no offer.
+  const [rebook, setRebook] = useState(false);
+  const rebookDays = rebookDaysOf(service);
+  const askRebook = asksRebook(rebook, rebookDays);
 
   // The choices live in the page's own link (`?service=`, `?day=`, `?time=`),
   // so a reload or a shared link keeps them. Written in place: no history entry.
@@ -1447,6 +1501,7 @@ function BookingFlowBody({
       phone,
       notes,
       marketing,
+      rebook: askRebook,
       addOnIds: addOns.ids,
     });
     attempt.current = attemptFor(attempt.current, print);
@@ -1464,6 +1519,7 @@ function BookingFlowBody({
             phone,
             notes,
             marketingConsent: marketing,
+            ...rebookRequest(askRebook),
             ...(addOns.ids.length > 0 ? { addOnIds: addOns.ids } : {}),
             website,
             turnstileToken: token ?? "",
@@ -1675,6 +1731,11 @@ function BookingFlowBody({
                 always email you about this booking.)
               </span>
             </label>
+            <RebookCheck
+              checked={rebook}
+              days={rebookDays}
+              onChange={setRebook}
+            />
 
             {/* Honeypot: people never see or fill it; a bot that does is dropped. */}
             <div aria-hidden="true" className="hp">
