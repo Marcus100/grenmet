@@ -155,6 +155,7 @@ async def test_booking_jobs_report_check_ins_with_their_cron_schedule(
 
     monkeypatch.setattr(database, "async_session_factory", _Session)
     monkeypatch.setattr(reminders, "enqueue_due_reminders", no_reminders)
+    monkeypatch.setattr(reminders, "enqueue_due_rebook_reminders", no_reminders)
     monkeypatch.setattr(deposits, "expire_unpaid", no_expiries)
     monkeypatch.setattr(lifecycle, "expire_stale_requests", no_expiries)
     monkeypatch.setattr(lifecycle, "complete_finished_bookings", no_expiries)
