@@ -6,6 +6,7 @@ changes. Business-controlled text (the name and the Reply-To) is cleaned in
 """
 
 import smtplib
+import uuid
 from email.utils import getaddresses
 from types import SimpleNamespace
 from typing import Any
@@ -243,6 +244,7 @@ def _row() -> Any:
         layout.EmailCard(title="Your booking is confirmed", footer="Footer."),
     )
     return SimpleNamespace(
+        id=uuid.uuid4(),
         attempts=0,
         transactional=True,
         to_email="ann@example.test",

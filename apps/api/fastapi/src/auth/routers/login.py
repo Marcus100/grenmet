@@ -12,7 +12,6 @@ from datetime import datetime
 from typing import Annotated, Any, overload
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
@@ -53,6 +52,7 @@ from src.dependencies import CurrentUser, SessionDep
 from src.email import (
     generate_password_reset_token,
     generate_reset_password_email,
+    run_send,
     send_email,
 )
 from src.email_config import email_settings
@@ -485,7 +485,7 @@ async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None
         email_data = await generate_reset_password_email(
             email_to=email_to, email=email, token=token
         )
-        await run_in_threadpool(
+        await run_send(
             send_email,
             email_to=email_to,
             subject=email_data.subject,

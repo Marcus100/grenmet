@@ -10,11 +10,11 @@ This router handles:
 - Password changes
 """
 
+import logging
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 
 from src.auth import app_service, email_change, service
 from src.auth import superuser_invitation as invitations
@@ -50,7 +50,7 @@ from src.dependencies import (
     get_current_user_manager,
     is_user_manager,
 )
-from src.email import generate_new_account_email, send_email
+from src.email import generate_new_account_email, run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.models import ApiError, Message
@@ -58,6 +58,8 @@ from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationParams, get_pagination_params
 from src.rate_limit import account_address, limiter, mail_limit_address
 from src.turnstile import auth_turnstile_policy, require_turnstile
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth/users", tags=["users"])
 
@@ -115,6 +117,7 @@ async def create_user(
     session: SessionDep,
     user_in: UserCreate,
     current_user: Annotated[User, Depends(get_current_user_manager)],
+    background_tasks: BackgroundTasks,
 ) -> Any:
     """
     Create new user.
@@ -128,17 +131,30 @@ async def create_user(
         raise AppException(ERROR_USER_EXISTS, 400)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
+        # Send after the reply: the account is already committed, so a mail
+        # provider refusal or outage must not answer 500 for it.
+        background_tasks.add_task(_deliver_welcome_email, email_to=user_in.email)
+    return user
+
+
+async def _deliver_welcome_email(*, email_to: str) -> None:
+    try:
         email_data = await generate_new_account_email(
-            email_to=user_in.email,
-            username=user_in.email,
+            email_to=email_to, username=email_to
         )
-        await run_in_threadpool(
+        await run_send(
             send_email,
-            email_to=user_in.email,
+            email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
-    return user
+    except Exception as exc:
+        # The reply has already gone out. Only the class: the message or
+        # traceback could carry the address.
+        logger.warning(
+            "Welcome email could not be sent",
+            extra={"error_type": type(exc).__name__},
+        )
 
 
 @router.get(
