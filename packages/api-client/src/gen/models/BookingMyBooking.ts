@@ -20,6 +20,10 @@ export type BookingMyBooking = {
    * @type string
    */
   id: string;
+  /**
+   * @description The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does.
+   */
+  reference?: string | null;
   status: BookingStatus;
   /**
    * @description

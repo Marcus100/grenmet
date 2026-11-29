@@ -13,6 +13,12 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 export const bookingPublicDetailSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference, such as BBB-1001, to quote to the business. It does not open the booking."
+      ),
     status: bookingStatusSchema,
     business_name: z
       .string()

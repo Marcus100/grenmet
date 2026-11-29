@@ -15,6 +15,12 @@ import { bookingStudioEventSchema } from "./bookingStudioEventSchema.js";
 export const bookingStudioDetailSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference, such as BBB-1001 (null before backfill)."
+      ),
     status: bookingStatusSchema,
     source: bookingSourceSchema,
     service_id: z.uuid(),

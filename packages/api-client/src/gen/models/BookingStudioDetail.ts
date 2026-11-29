@@ -22,6 +22,10 @@ export type BookingStudioDetail = {
    * @type string
    */
   id: string;
+  /**
+   * @description The short reference, such as BBB-1001 (null before backfill).
+   */
+  reference?: string | null;
   status: BookingStatus;
   source: BookingSource;
   /**

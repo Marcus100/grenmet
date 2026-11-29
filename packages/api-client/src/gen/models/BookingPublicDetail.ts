@@ -20,6 +20,10 @@ export type BookingPublicDetail = {
    * @type string
    */
   id: string;
+  /**
+   * @description The short reference, such as BBB-1001, to quote to the business. It does not open the booking.
+   */
+  reference?: string | null;
   status: BookingStatus;
   /**
    * @description The business's display name, as its public booking page shows it.

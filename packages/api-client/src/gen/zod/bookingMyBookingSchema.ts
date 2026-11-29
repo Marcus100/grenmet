@@ -10,6 +10,12 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 export const bookingMyBookingSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does."
+      ),
     status: bookingStatusSchema,
     starts_at: z.iso.datetime(),
     ends_at: z.iso.datetime(),

@@ -829,6 +829,11 @@ export {
   useBookingsRotateCalendarFeed,
 } from "./useBookingsRotateCalendarFeed.js";
 export {
+  bookingsSearchStudioBookingsQueryKey,
+  bookingsSearchStudioBookingsQueryOptions,
+  useBookingsSearchStudioBookings,
+} from "./useBookingsSearchStudioBookings.js";
+export {
   bookingsSetCustomerNotesMutationKey,
   bookingsSetCustomerNotesMutationOptions,
   useBookingsSetCustomerNotes,
