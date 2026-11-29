@@ -660,13 +660,17 @@ NOT_UPLOAD_IDS = {
     ("hr.signed_document", "signature_version"): "a version id, not a file",
 }
 FILE_LIKE = re.compile(
-    r"upload|image|photo|logo|cover|avatar|attachment|file|document|picture|scan|signature",
+    r"upload|image|photo|logo|cover|avatar|attachment|file|document|picture|scan"
+    r"|signature|banner|thumb|media|icon|asset|pdf|receipt",
     re.I,
 )
 
 
 def _holds_uuid(column: Any) -> bool:
-    """Any UUID column, whether typed generically or as Postgres's own UUID."""
+    """Any UUID column, whether typed generically or as Postgres's own UUID.
+
+    Limits: an upload id kept in an ARRAY, as text (``as_uuid=False``) or inside
+    JSON is not seen here. None exists today; do not store upload ids that way."""
     try:
         return column.type.python_type is uuid.UUID
     except NotImplementedError:
