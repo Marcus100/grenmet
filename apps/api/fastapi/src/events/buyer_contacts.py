@@ -2,15 +2,16 @@
 
 A cash buyer has a name or phone and never an email, so each one is a new
 contact (``email_hash`` NULL): never matched, never merged, and two of them with
-the same name stay two people. Online buyers have an account and are not linked
-here (a later slice). No marketing consent is recorded: buying a ticket is not
+the same name stay two people. No marketing consent is recorded: buying a ticket is not
 an opt-in. Bookings does not gate on the contacts product either, so this
 creates the contact whatever the organisation holds: erasure must reach it.
 
 Slice 2: a claim by a verified account links the order to the contact for that
 account's email (exact hash, ``contacts_service.upsert_contact``), in the claim's
-transaction. Still no marketing consent. Existing online orders are not linked
-yet (the backfill is a later slice).
+transaction. Still no marketing consent. Unverified accounts get no contact. The
+contact is written under ``contacts_service.system_actor``, so its history never
+names the buyer, and the order is linked only when the contact ends up linked to
+this account. Existing online orders are not linked yet (a later backfill slice).
 """
 
 from typing import cast
