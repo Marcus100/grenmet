@@ -22,6 +22,7 @@ from src.bookings.config import bookings_settings
 from src.bookings.models import Booking, BookingStatus
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
+from src.organisations.models import Membership
 from src.outbox import Outbox
 from src.rewards import outbox_handlers as rewards_handlers
 from src.rewards import service as rewards_service
@@ -1073,3 +1074,59 @@ async def test_deleting_without_a_body_keeps_the_business_records(
     db_async.expire_all()
     contact = await _contact_for(db_async, studio.org_id, ada_email)
     assert contact.erased_at is None
+
+
+async def test_no_history_row_carries_the_deleted_accounts_id(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The handle is the same identifier as the account link, which never reaches a
+    business's readable history (ADR-0058): two businesses must not be able to link
+    one person by comparing histories (review of #2092)."""
+    from src.audit.models import AuditEntry
+
+    studio = await _studio(db_async, async_client)
+    ada = await make_user(db_async, email=f"hist-{uuid.uuid4().hex[:6]}@example.com")
+    ada_id, ada_email = ada.id, ada.email
+    await _book_in(async_client, studio, ada, slot=0)
+    contact = await _contact_for(db_async, studio.org_id, ada_email)
+    contact_id = contact.id
+    await auth_service.delete_user(session=db_async, user=ada)
+    await contacts_service.erase_account_contacts(db_async, ada_id)
+    await db_async.commit()
+    entries = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.record_id == contact_id)
+        )
+    ).all()
+    assert entries
+    for entry in entries:
+        assert "former_user_id" not in str(entry.changes)
+        assert str(ada_id) not in str(entry.changes)
+
+
+async def test_a_merge_keeps_the_deleted_accounts_handle(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    owner = await db_async.scalar(
+        select(User)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.organisation_id == studio.org_id)
+    )
+    assert owner is not None
+    ada = await make_user(db_async, email=f"merge-{uuid.uuid4().hex[:6]}@example.com")
+    ada_id, ada_email = ada.id, ada.email
+    await _book_in(async_client, studio, ada, slot=0)
+    drop = await _contact_for(db_async, studio.org_id, ada_email)
+    drop_id = drop.id
+    await auth_service.delete_user(session=db_async, user=ada)
+    keep = await contacts_service.upsert_contact(
+        db_async,
+        studio.org_id,
+        email=f"other-{uuid.uuid4().hex[:6]}@example.com",
+        source="bookings",
+    )
+    merged = await contacts_service.merge_contacts(
+        db_async, owner, keep.id, drop_id, organisation_id=studio.org_id
+    )
+    assert merged.former_user_id == ada_id

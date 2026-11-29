@@ -308,6 +308,9 @@ async def link_verified_account(
         return False
     with _system_actor(session):
         contact.user_id = user_id
+        # Linked to an account again: the old deleted-account handle no longer
+        # describes this record (#2007), and must not let that deletion erase it.
+        contact.former_user_id = None
         await _record_account_marker(
             session, contact, "link_account", {"account": (None, "linked")}
         )
@@ -426,6 +429,12 @@ async def merge_contacts(
     keep.name = keep.name or drop.name
     keep.phone = keep.phone or drop.phone
     keep.user_id = keep.user_id or drop.user_id
+    # A merge must not lose the handle a deleted account left (#2007).
+    keep.former_user_id = keep.former_user_id or drop.former_user_id
+    if keep.user_id is not None:
+        # A live link wins: a stale handle beside it would let deleting the old
+        # account (with its opt-in) erase the new owner's record.
+        keep.former_user_id = None
     # An address-less contact (a walk-in) takes the other record's address. The
     # unique (organisation, email_hash) means the dropped row must go first.
     inherit = (
