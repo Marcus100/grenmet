@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
-from src.contacts import service
+from src.contacts import references, service
 from src.contacts.exceptions import ContactErasedError, ContactMergeError
 from src.contacts.models import ConsentPurpose, Contact, ContactConsent
 from src.organisations import service as org_service
@@ -574,3 +574,36 @@ async def test_admin_list_is_superuser_only(
     )
     assert ok.status_code == 200
     assert ok.json()["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_erasing_again_applies_hooks_added_after_the_first_erasure(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2028: erasure learns new copies over time; an already-erased contact must
+    not be skipped, or people forgotten earlier keep the newer copies forever."""
+    owner, _, org_id = await _org(db_async)
+    contact = await service.upsert_contact(
+        db_async, org_id, email=_email(), name="Grace", source="bookings"
+    )
+    await service.erase_contact(db_async, contact, actor=owner)
+    first_erased_at = contact.erased_at
+
+    reached: list[str] = []
+
+    async def new_hook(_session: AsyncSession, contact_id: str) -> None:
+        reached.append(contact_id)
+
+    later = references.Reference(table=Contact.__table__, erase=new_hook)
+    monkeypatch.setattr(references, "_REFERENCES", [*references._REFERENCES, later])
+
+    await service.erase_contact(db_async, contact, actor=owner)
+
+    assert reached == [contact.id]
+    assert contact.erased_at == first_erased_at
+    erase_rows = await db_async.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(AuditEntry.record_id == contact.id, AuditEntry.action == "erase")
+    )
+    assert erase_rows == 1

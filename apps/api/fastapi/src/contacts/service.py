@@ -449,11 +449,19 @@ async def erase_contact(
 ) -> Contact:
     """Blank personal details, keep the hash tombstone, revoke all consent.
 
+    Safe to call again on an erased contact: it re-runs every registered domain's
+    erase hook, so rules added since the first erasure apply as well.
+
     Registered domains clear their own copies of those details in the same
     transaction (``references.erase_all``), and the mail addressed to the contact
     is deleted (queued) or redacted (sent) by ``address_log.clear_contact_mail``.
     """
     if contact.erased_at is not None:
+        # Erasing again applies today's rules: a domain hook registered after this
+        # contact was erased must reach its copies too (#2028). The hooks are
+        # idempotent; the original erasure keeps its time, audit row and webhook.
+        await references.erase_all(session, contact_id=contact.id)
+        await session.flush()
         return contact
     audit_service.set_actor(session, actor.id if actor else None)
     current = await current_consents(session, contact.id)
