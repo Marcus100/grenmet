@@ -11,6 +11,7 @@ export type BookingServiceUpdate = {
   buffer_before_min?: number | null;
   buffer_after_min?: number | null;
   price_minor?: number | null;
+  price_varies?: boolean | null;
   deposit_minor?: number | null;
   active?: boolean | null;
   sort_order?: number | null;
@@ -20,4 +21,8 @@ export type BookingServiceUpdate = {
   new_clients_only?: boolean | null;
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  /**
+   * @description Null switches the offer off; leave it out to keep it.
+   */
+  rebook_after_days?: number | null;
 };

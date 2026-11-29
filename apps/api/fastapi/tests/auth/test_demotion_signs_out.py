@@ -239,12 +239,13 @@ async def test_demoted_account_loses_superuser_power_at_once(
     await async_client.patch(
         f"{BASE}/{demoted.id}", headers=actor_headers, json={"is_superuser": False}
     )
-    # The demoted account's earlier bearer token no longer manages other accounts.
+    # The demoted account's earlier bearer token no longer manages other accounts:
+    # demotion ends its sessions, and a token dies with its session (401).
     response = await async_client.patch(
         f"{BASE}/{victim.id}", headers=demoted_headers, json={"first_name": "Changed"}
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 async def test_audit_row_names_the_ended_session_ids_only(

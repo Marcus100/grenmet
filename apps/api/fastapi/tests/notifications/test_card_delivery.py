@@ -4,6 +4,7 @@ No database: a transactional row skips the suppression lookup, and the sender is
 recorder, so nothing is sent.
 """
 
+import uuid
 from types import SimpleNamespace
 from typing import Any
 
@@ -31,6 +32,7 @@ def _row() -> Any:
         ),
     )
     return SimpleNamespace(
+        id=uuid.uuid4(),
         attempts=0,
         transactional=True,
         to_email="ann@example.test",

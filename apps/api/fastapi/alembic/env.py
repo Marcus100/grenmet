@@ -14,14 +14,13 @@ from alembic import context
 sys.path.append(str(Path(__file__).parent.parent))
 
 from src import db_timeouts
-
 from src.config import settings
-from src.orm import POSTGRES_INDEXES_NAMING_CONVENTION, Base
 from src.model_registry import (
     extension_tables,
     import_all_models,
     object_filter,
 )
+from src.orm import POSTGRES_INDEXES_NAMING_CONVENTION, Base
 
 # Every main-database model, so autogenerate never proposes dropping a live table.
 import_all_models()
@@ -30,7 +29,10 @@ config = context.config
 config.set_main_option("sqlalchemy.url", str(settings.SQLALCHEMY_DATABASE_URI))
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep loggers that already exist. The default disables them, so a migration run
+    # inside a process that already imported the app (the test suite's database
+    # setup) silenced loggers such as ``src.email`` for every later test.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 Base.metadata.naming_convention = POSTGRES_INDEXES_NAMING_CONVENTION
 target_metadata = Base.metadata

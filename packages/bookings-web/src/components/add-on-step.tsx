@@ -6,7 +6,11 @@ import type {
   BookingPublicService,
 } from "@barrelsgd/api-client";
 import { addOnTotals, MAX_ADD_ONS } from "../lib/add-ons";
-import { formatDuration, formatMoney } from "../lib/booking-format";
+import {
+  formatDuration,
+  formatMoney,
+  formatPrice,
+} from "../lib/booking-format";
 
 /**
  * "Add to your appointment": the add-ons offered with the chosen service, as
@@ -73,7 +77,8 @@ export function AddOnStep({
         {chosen.length > 0 ? (
           <p className="notice add-on-total">
             Your appointment: {formatDuration(totals.durationMin)},{" "}
-            {formatMoney(totals.priceMinor, currency)} in total.
+            {formatPrice(totals.priceMinor, currency, service.price_varies)} in
+            total.
           </p>
         ) : null}
       </div>

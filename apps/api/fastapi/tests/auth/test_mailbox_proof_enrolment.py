@@ -292,15 +292,10 @@ async def test_another_users_session_id_proves_nothing(async_client, db_async, s
     )
     headers = {"Authorization": f"Bearer {token}"}
 
+    # A token whose session belongs to someone else is refused at the door.
     setup = await async_client.post(SETUP, headers=headers)
-    assert setup.status_code == 200, setup.text
-    assert setup.json()["email_code_required"] is True
-    assert sent == [CODE]
-
-    without_code = await async_client.post(
-        ACTIVATE, json={"code": totp(setup.json()["secret"])}, headers=headers
-    )
-    assert without_code.status_code == 400
+    assert setup.status_code == 401, setup.text
+    assert sent == []
     await db_async.refresh(attacker)
     assert attacker.totp_enabled is False
     row = await session_row(db_async, victim_session_id)
@@ -319,14 +314,13 @@ async def test_another_users_session_id_is_not_upgraded_even_with_the_emailed_co
         user=attacker, expires_delta=timedelta(minutes=10), db_session=victim_row
     )
     headers = {"Authorization": f"Bearer {token}"}
-    setup = await begin(async_client, headers)
-
+    # A token whose session belongs to someone else is refused at the door, so
+    # neither setup nor activation runs.
+    assert (await async_client.post(SETUP, headers=headers)).status_code == 401
     activated = await async_client.post(
-        ACTIVATE,
-        json={"code": totp(setup["secret"]), "email_code": CODE},
-        headers=headers,
+        ACTIVATE, json={"code": "000000", "email_code": CODE}, headers=headers
     )
-    assert activated.status_code == 200, activated.text
+    assert activated.status_code == 401, activated.text
     row = await session_row(db_async, victim_session_id)
     assert row.mfa_verified_at is None
     assert row.revoked_at is None

@@ -14,6 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from src import idempotency
 from src.auth.policy import require_permission
 from src.dependencies import AdminUser, CurrentUser, SessionDep
 from src.feature_flags.dependencies import require_org_flag
@@ -185,27 +186,58 @@ async def record_manual_payment(
     summary="Refund a payment",
     description=(
         "Hand money back. The total refunded cannot exceed what was collected "
-        "(422 when it would)."
+        "(422 when it would). Requires an `Idempotency-Key` header: the same key "
+        "and body replays the first answer with `Idempotency-Replayed: true`, the "
+        "same key with another body is 409. The refund's id comes from the key, so "
+        "a retry after a lost answer never refunds twice; after a provider refusal, "
+        "refund again with a new key."
     ),
     operation_id="paymentsCreateRefund",
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
 )
 async def create_refund(
     *,
+    response: Response,
     session: SessionDep,
     org: PaymentsOrgAdmin,
     intent_id: uuid.UUID,
     payload: schemas.PaymentRefundCreate,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
-    result = await service.refund_intent(
+    async def refund_once() -> tuple[int, dict[str, Any]]:
+        refund = await service.refund_intent(
+            session,
+            organisation_id=org.organisation_id,
+            intent_id=intent_id,
+            actor=org.user,
+            payload=payload,
+            refund_id=_refund_id_for(org.organisation_id, idempotency_key),
+        )
+        return status.HTTP_201_CREATED, refund.model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
         session,
+        scope="payments.org-refund",
         organisation_id=org.organisation_id,
-        intent_id=intent_id,
-        actor=org.user,
-        payload=payload,
+        key=idempotency_key,
+        request_body={"intent_id": str(intent_id), **payload.model_dump(mode="json")},
+        handler=refund_once,
     )
     await session.commit()
-    return result
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
+
+
+def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
+    """The refund id a request key stands for. Stripe receives ``refund-<id>`` as its
+    idempotency key, and ``refund_intent`` looks for an existing refund under this id
+    (ours, then the provider's list) before it sends one, so a retry of the same
+    request, even after our stored answer has expired, cannot refund twice."""
+    return uuid.uuid5(
+        uuid.NAMESPACE_URL, f"payments.org-refund:{organisation_id}:{key}"
+    )
 
 
 # --- provider callbacks ---------------------------------------------------------------

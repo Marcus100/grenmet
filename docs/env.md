@@ -286,6 +286,7 @@ the API image and the local source mount contain the same migration assets.
 | `SUBSCRIPTIONS_API_BASE_URL` | Public API origin used in confirmation-email links (falls back to `API_BASE_URL`, then `http://localhost:8000`) |
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`, `SUBSCRIPTIONS_RESEND_MINUTES` | Confirmation link lifetime (7) and the window in which a pending address is not mailed again (10) |
 | `NEWSLETTER_DIGEST_ENABLED` | Worker: the daily climate newsletter at 07:30 Grenada (ADR-0052, `src/worker/newsletter_digest.py`; default `false`, the job then queues nothing). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `worker` service only. Switch off by setting it to `false` (or deleting it) and redeploying |
+| `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally |
@@ -643,7 +644,7 @@ No environment variables. The site is a static export with no server code
 (owner, 13 Nov 2026); the booking address is `ONLINE_BOOKING_URL` in
 `src/data/site.ts`.
 
-FastAPI: `BOOKINGS_BABYDOLL_SITE_URL` (default `https://babydoll.barrels.gd`) is read only by the on-demand Babydoll seed (`src/bookings/seed.py`) for the public site row. The seed builds the booking manage link from `BOOKINGS_APP_URL` (`<app>/<public slug>/booking/{token}`), because the manage page lives in the bookings app.
+FastAPI: `BOOKINGS_BABYDOLL_SITE_URL` (default `https://babydollbeautybar.com`) is read only by the on-demand Babydoll seed (`src/bookings/seed.py`) for the public site row. The seed builds the booking manage link from `BOOKINGS_APP_URL` (`<app>/<public slug>/booking/{token}`), because the manage page lives in the bookings app.
 
 ### Staging demo seed (`apps/api/fastapi/scripts/seed_staging_demo.py`)
 
@@ -1194,6 +1195,7 @@ when the value is empty.
 | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_CONTACT` | variables | API and worker |
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
+| `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |

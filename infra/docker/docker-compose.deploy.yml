@@ -33,6 +33,13 @@ services:
     ports:
       - "${CORE_PRIVATE_IP:?Set the core host private IP}:5432:5432"
     restart: always
+    # About 20 containers share one 4 GB host and none has a memory limit yet
+    # (audit 28 Nov 2026): if the kernel must kill something, never the database.
+    oom_score_adj: -900
+    # Postgres needs time for a fast shutdown (a checkpoint) after SIGTERM; Docker's
+    # default 10 s can end in SIGKILL and a crash recovery on the next start. 60 s
+    # matches scripts/production/core.sh's `compose down --timeout 60`.
+    stop_grace_period: 60s
     volumes:
       # render-env.py derives the mount from the image's major (17: .../data,
       # 18: /var/lib/postgresql) and refuses an image and a volume of different
@@ -204,6 +211,9 @@ services:
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       BOOKINGS_SSO_CLIENT_SECRET: ${BOOKINGS_SSO_CLIENT_SECRET:-}
+      # Businesses sign themselves up (ADR-0066). Off unless the GitHub environment
+      # variable BOOKINGS_SELF_SIGNUP_ENABLED is true (render-env.py).
+      BOOKINGS_SELF_SIGNUP_ENABLED: ${BOOKINGS_SELF_SIGNUP_ENABLED:-false}
       # Barrels account (ADR-0057). Empty secret keeps its sign-in off.
       ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
       ACCOUNT_SSO_CLIENT_SECRET: ${ACCOUNT_SSO_CLIENT_SECRET:-}
@@ -340,6 +350,14 @@ services:
       redis:
         condition: service_healthy
     command: arq src.worker.main.WorkerSettings
+    # arq waits job_completion_wait (45 s, src/worker/main.py) for running jobs
+    # after SIGTERM; leave room before SIGKILL. Docker's default is 10 s, which
+    # cut outbox jobs mid-send: the transaction rolled back after the provider
+    # had sent, the outbox row stayed pending and the next drain sent the mail
+    # again. A deploy recreates the worker with `compose up`, which stops the old
+    # container with this grace period (core.sh's `compose down --timeout 60`
+    # applies only when the network changes).
+    stop_grace_period: 60s
     # The worker has no HTTP server; override the API image's inherited probe.
     # A release restarts every service at once on a shared host, and the staging
     # deploy of 956a8c24 failed because probes timed out for the first two minutes
@@ -445,6 +463,8 @@ services:
       redis:
         condition: service_healthy
     command: arq src.worker.nhc.NhcWorkerSettings
+    # Same as the worker: 45 s for a running job to finish, then SIGKILL at 60 s.
+    stop_grace_period: 60s
     # The worker has no HTTP server; override the API image's inherited probe.
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
@@ -1162,6 +1182,11 @@ services:
       # 180s = Traefik's default keep-alive.
       - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=60s
       - --entrypoints.websecure.transport.respondingtimeouts.writetimeout=120s
+      # Traefik closes an idle connection to a backend after 90 s. The API keeps
+      # its side open 95 s (Dockerfile.prod --timeout-keep-alive), so Traefik never
+      # reuses a connection uvicorn already closed. Pinned rather than left to
+      # Traefik's default (tests/test_runtime_limits.py checks the order).
+      - --serversTransport.forwardingTimeouts.idleConnTimeout=90s
       - --entrypoints.websecure.transport.respondingtimeouts.idletimeout=180s
       # Security headers, the per-client concurrency cap and removal of the
       # Cloudflare origin secret on every HTTPS request (middlewares defined in

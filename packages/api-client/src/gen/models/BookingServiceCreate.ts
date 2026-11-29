@@ -40,6 +40,12 @@ export type BookingServiceCreate = {
    */
   price_minor?: number;
   /**
+   * @description The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
+  /**
    * @minimum 0
    * @maximum 100000000
    * @default 0
@@ -88,4 +94,8 @@ export type BookingServiceCreate = {
    * @description Categories the lead time refers to. Only with `new_clients_only`.
    */
   first_visit_categories?: string[] | null;
+  /**
+   * @description Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on.
+   */
+  rebook_after_days?: number | null;
 };

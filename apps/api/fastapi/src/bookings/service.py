@@ -302,6 +302,7 @@ async def create_service(
     service = Service(organisation_id=organisation_id, **values)
     _require_main_service_for_new_clients(service)
     _first_visit_rule(service)
+    _rebook_rule(service)
     session.add(service)
     await session.flush()
     return service
@@ -322,6 +323,12 @@ def _require_main_service_for_new_clients(service: Service) -> None:
         raise BookingValidationError(
             "A new-clients-only service cannot also be an add-on"
         )
+
+
+def _rebook_rule(service: Service) -> None:
+    """An add-on is never booked alone, so it offers no reminder to book again."""
+    if service.is_add_on:
+        service.rebook_after_days = None
 
 
 def _first_visit_rule(service: Service) -> None:
@@ -366,6 +373,7 @@ async def update_service(
         service.is_add_on or service.also_add_on, service.add_on_categories
     )
     _first_visit_rule(service)
+    _rebook_rule(service)
     await session.flush()
     return service
 
@@ -751,51 +759,6 @@ async def delete_closure(
 # --- studio agenda -------------------------------------------------------------------
 
 
-async def list_bookings(
-    session: AsyncSession,
-    organisation_id: str,
-    *,
-    starts_from: datetime,
-    ends_before: datetime,
-) -> list[dict[str, Any]]:
-    rows = await session.execute(
-        select(
-            Booking,
-            Service.name,
-            func.coalesce(Booking.booked_name, Contact.name, ""),
-        )
-        .join(Service, Service.id == Booking.service_id)
-        .join(Customer, Customer.id == Booking.customer_id)
-        .join(Contact, Contact.id == Customer.contact_id)
-        .where(
-            Booking.organisation_id == organisation_id,
-            Booking.starts_at < as_naive_utc(ends_before),
-            Booking.ends_at > as_naive_utc(starts_from),
-        )
-        .order_by(Booking.starts_at)
-    )
-    return [
-        {
-            "id": booking.id,
-            "provider_id": booking.provider_id,
-            "service_id": booking.service_id,
-            "service_name": service_name,
-            "customer_id": booking.customer_id,
-            "customer_name": customer_name,
-            "starts_at": booking.starts_at,
-            "ends_at": booking.ends_at,
-            "status": booking.status,
-            "source": booking.source,
-            "price_minor": booking.price_minor,
-            "deposit_minor": booking.deposit_minor,
-            "currency": booking.currency,
-            "pay_after_acceptance": booking.pay_after_acceptance,
-            "accepted_at": booking.accepted_at,
-        }
-        for booking, service_name, customer_name in rows
-    ]
-
-
 # --- public storefront and availability ---------------------------------------------
 
 
@@ -1145,6 +1108,7 @@ async def _featured_services(
                 "id": service.id,
                 "name": service.name,
                 "price_minor": service.price_minor,
+                "price_varies": service.price_varies,
                 "currency": currency[service.organisation_id],
                 "duration_min": service.duration_min,
             }

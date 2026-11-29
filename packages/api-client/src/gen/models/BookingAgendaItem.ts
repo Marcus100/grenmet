@@ -49,6 +49,12 @@ export type BookingAgendaItem = {
   status: BookingStatus;
   source: BookingSource;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description The deposit the customer pays the business by hand (`deposit_collection` `business`), 0 otherwise. Unpaid until `deposit_received_at` is set. Show it as due only while `status` is `pending` or `confirmed`: the UI must check the status too, since a cancelled booking owes nothing.
@@ -83,6 +89,18 @@ export type BookingAgendaItem = {
    * @type boolean | undefined
    */
   returning_client?: boolean;
+  /**
+   * @description Money actually taken online for the deposit, in minor units; the same meaning as on the booking detail. 0 for a booking with no online deposit (none due, or paid to the business by hand). With `deposit_refunded_minor` it tells staff, without opening the booking, whether a cancelled booking still holds a customer's money.
+   * @default 0
+   * @type integer | undefined
+   */
+  deposit_captured_minor?: number;
+  /**
+   * @description Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit.
+   * @default 0
+   * @type integer | undefined
+   */
+  deposit_refunded_minor?: number;
   /**
    * @description For a request waiting for confirmation (`pending`): when it cancels itself if not confirmed, the earlier of `pending_expiry_hours` after it was made and its start. Null for any other status.
    */

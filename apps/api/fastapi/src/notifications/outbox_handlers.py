@@ -110,6 +110,8 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         attempts=message.attempts + 1,
         from_name=message.payload.get("from_name"),
         reply_to=message.payload.get("reply_to"),
+        # Each attempt logs a new row, so the outbox message is the stable id.
+        idempotency_key=f"outbox/{message.id}",
     )
     session.add(row)
     await session.flush()

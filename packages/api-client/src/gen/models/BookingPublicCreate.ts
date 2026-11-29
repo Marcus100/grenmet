@@ -51,6 +51,12 @@ export type BookingPublicCreate = {
    */
   marketing_consent?: boolean;
   /**
+   * @description The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none.
+   * @default false
+   * @type boolean | undefined
+   */
+  rebook_reminder?: boolean;
+  /**
    * @description Proof from `confirm-email-code`. Needed only when a deposit is due and the caller is not a signed-in account that already vouches for `customer_email`. Bound to this email, service and start time; single use.
    */
   email_proof?: string | null;

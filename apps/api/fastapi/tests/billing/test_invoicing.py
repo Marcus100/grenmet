@@ -31,6 +31,11 @@ def _frozen_grenada_today(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reminders, "today_grenada", lambda: TODAY)
 
 
+def _keyed(headers: dict[str, str], key: str | None = None) -> dict[str, str]:
+    """``headers`` with an ``Idempotency-Key`` (a fresh one unless given)."""
+    return {**headers, "Idempotency-Key": key or uuid.uuid4().hex}
+
+
 async def _customer(
     client: httpx.AsyncClient, headers: dict[str, str], db: AsyncSession, name: str
 ) -> dict:
@@ -428,7 +433,7 @@ async def test_void_requires_reason_blocks_paid_and_is_audited(
     paid = await _issued(async_client, headers, customer["id"])
     await async_client.post(
         f"{API}/invoices/{paid['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 100, "paid_date": TODAY.isoformat()},
     )
     assert (
@@ -456,7 +461,7 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     def pay(amount: int, method: str = "bank_transfer", day: date = TODAY):
         return async_client.post(
             url,
-            headers=headers,
+            headers=_keyed(headers),
             json={
                 "method": method,
                 "reference": "TT-1",
@@ -477,7 +482,7 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     assert future.status_code == 422
     bad_method = await async_client.post(
         url,
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "card", "amount_minor": 1, "paid_date": TODAY.isoformat()},
     )
     assert bad_method.status_code == 422
@@ -494,6 +499,58 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     assert (await pay(1)).status_code == 409  # already paid
 
 
+async def test_a_retried_payment_is_recorded_once(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Retry Co")
+    issued = await _issued(async_client, headers, customer["id"])  # 115_000
+    url = f"{API}/invoices/{issued['id']}/payments"
+    body = {
+        "method": "bank_transfer",
+        "reference": "TT-9",
+        "amount_minor": 40_000,
+        "paid_date": TODAY.isoformat(),
+    }
+
+    missing = await async_client.post(url, headers=headers, json=body)
+    assert missing.status_code == 400
+
+    key = uuid.uuid4().hex
+    first = await async_client.post(url, headers=_keyed(headers, key), json=body)
+    again = await async_client.post(url, headers=_keyed(headers, key), json=body)
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.headers["Idempotency-Replayed"] == "true"
+    assert again.json() == first.json()
+    assert len(again.json()["payments"]) == 1
+    assert again.json()["paid_minor"] == 40_000
+
+    other = await async_client.post(
+        url, headers=_keyed(headers, key), json={**body, "amount_minor": 1}
+    )
+    assert other.status_code == 409
+
+    # Two clicks at once still record one payment.
+    twin = _keyed(headers)
+    one, two = await asyncio.gather(
+        async_client.post(url, headers=twin, json=body),
+        async_client.post(url, headers=twin, json=body),
+    )
+    assert one.status_code == two.status_code == 201, (one.text, two.text)
+    detail = (
+        await async_client.get(url.removesuffix("/payments"), headers=headers)
+    ).json()
+    assert detail["paid_minor"] == 80_000
+    assert len(detail["payments"]) == 2
+
+    unknown = await async_client.post(
+        f"{API}/invoices/{uuid.uuid4()}/payments", headers=_keyed(headers), json=body
+    )
+    assert unknown.status_code == 404
+
+
 async def test_draft_and_void_invoices_take_no_payments(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
@@ -504,7 +561,7 @@ async def test_draft_and_void_invoices_take_no_payments(
     draft = await _draft(async_client, headers, customer["id"])
     resp = await async_client.post(
         f"{API}/invoices/{draft['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 1, "paid_date": TODAY.isoformat()},
     )
     assert resp.status_code == 409
@@ -556,12 +613,12 @@ async def test_list_filters_and_receivables_ageing(
     paid = await _issued(async_client, headers, customer["id"], lines=line)
     await async_client.post(
         f"{API}/invoices/{paid['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 10_000, "paid_date": TODAY.isoformat()},
     )
     await async_client.post(
         f"{API}/invoices/{d5['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 4_000, "paid_date": TODAY.isoformat()},
     )
     await _draft(async_client, headers, customer["id"])
@@ -636,7 +693,7 @@ async def test_reminders_are_idempotent_per_invoice_and_stage(
     )
     await async_client.post(
         f"{API}/invoices/{other['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={
             "method": "cash",
             "amount_minor": 115_000,
@@ -796,7 +853,7 @@ async def test_invoice_changes_are_audited(
     issued = await _issued(async_client, headers, customer["id"])
     await async_client.post(
         f"{API}/invoices/{issued['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 500, "paid_date": TODAY.isoformat()},
     )
     entries = (

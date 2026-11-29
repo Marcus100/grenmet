@@ -35,6 +35,8 @@ export interface BookingInput {
   name: string;
   notes: string;
   phone: string;
+  /** The visitor ticked "remind me to book again" (only offered when the service has `rebook_after_days`). */
+  rebookReminder?: boolean;
   serviceId: string;
   startsAt: string;
   turnstileToken: string;

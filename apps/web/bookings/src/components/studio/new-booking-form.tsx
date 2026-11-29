@@ -17,6 +17,7 @@ import {
   formatDay,
   formatDuration,
   formatMoney,
+  formatPrice,
 } from "@barrelsgd/bookings-web/lib/booking-format";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
@@ -214,7 +215,11 @@ export function NewBookingForm({
                             }
                           >
                             {formatDuration(item.duration_min)},{" "}
-                            {formatMoney(item.price_minor, currency)}
+                            {formatPrice(
+                              item.price_minor,
+                              currency,
+                              item.price_varies
+                            )}
                           </span>
                         </span>
                       </button>

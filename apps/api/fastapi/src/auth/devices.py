@@ -15,7 +15,7 @@ from datetime import datetime
 
 from src.auth.models import User
 from src.config import settings
-from src.email import EmailData, _render_jinja2, render_remote, send_email
+from src.email import EmailData, _render_jinja2, render_remote, run_send, send_email
 from src.email_config import email_settings
 
 logger = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ async def _deliver_alert(
     """Build and send one alert email; a failure is logged and never raised."""
     try:
         message = await build()
-        await asyncio.to_thread(
+        await run_send(
             send_email,
             email_to=email_to,
             subject=message.subject,

@@ -16,6 +16,8 @@ import {
   type BookingClosureCreated,
   type BookingClosurePublic,
   type BookingCustomerList,
+  type BookingCustomerNoteHistory,
+  type BookingCustomerNotes,
   type BookingDepositReceivedMethod,
   type BookingExceptionCreate,
   type BookingExceptionPublic,
@@ -30,6 +32,9 @@ import {
   type BookingServicePublic,
   type BookingServiceUpdate,
   type BookingSettings,
+  type BookingSignupCreate,
+  type BookingSignupReceipt,
+  type BookingStarterTemplate,
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
@@ -44,6 +49,7 @@ import {
   bookingsCreateCalendarFeed,
   bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
   bookingsCreateStudioBooking,
@@ -52,9 +58,12 @@ import {
   bookingsDeleteException,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
+  bookingsGetCustomerNoteHistory,
+  bookingsGetCustomerNotes,
   bookingsGetProfile,
   bookingsGetSettings,
   bookingsGetStudioBooking,
+  bookingsListBusinessTemplates,
   bookingsListClosures,
   bookingsListCustomers,
   bookingsListExceptions,
@@ -70,6 +79,7 @@ import {
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
   bookingsRotateCalendarFeed,
+  bookingsSetCustomerNotes,
   bookingsUndoDepositReceived,
   bookingsUpdateProvider,
   bookingsUpdateService,
@@ -126,6 +136,33 @@ export const listMyOrganisations = cache(
       .unwrap()
       .catch(redactRequest)
 );
+
+/** The fixed starter templates a new business can begin from (ADR-0066). */
+export function listBusinessTemplates(
+  accessToken: string
+): Promise<BookingStarterTemplate[]> {
+  return bookingsListBusinessTemplates({ client: studioClient(accessToken) })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The person signs their own business up (ADR-0066). The key makes a retry
+ * safe: the same key and body replay the first answer.
+ */
+export function createMyBusiness(
+  accessToken: string,
+  idempotencyKey: string,
+  body: BookingSignupCreate
+): Promise<BookingSignupReceipt> {
+  return bookingsCreateMyOrganisation({
+    client: studioClient(accessToken),
+    headers: { "Idempotency-Key": idempotencyKey },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
 
 /**
  * The organisation behind a URL slug, taken from the person's own list. The id
@@ -874,5 +911,52 @@ export function deleteException(
   })
     .unwrap()
     .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/**
+ * The business's private notes about a customer (#2054). Signed-in members only;
+ * the API refuses keys. The text is never logged or reported.
+ */
+export function getCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNotes> {
+  return bookingsGetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Replaces the notes; blank clears them. */
+export function setCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string,
+  staffNotes: string
+): Promise<BookingCustomerNotes> {
+  return bookingsSetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+    body: { staff_notes: staffNotes },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Every saved version of a customer's notes, newest first (at most 50). */
+export function getCustomerNoteHistory(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNoteHistory> {
+  return bookingsGetCustomerNoteHistory({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+  })
+    .unwrap()
     .catch(redactRequest);
 }

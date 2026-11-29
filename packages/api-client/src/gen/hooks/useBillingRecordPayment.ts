@@ -14,6 +14,7 @@ import { billingRecordPayment } from "../clients/billingRecordPayment.js";
 import type {
   BillingRecordPaymentOptions,
   BillingRecordPaymentStatus201,
+  BillingRecordPaymentStatus400,
   BillingRecordPaymentStatus401,
   BillingRecordPaymentStatus403,
   BillingRecordPaymentStatus404,
@@ -33,6 +34,7 @@ export function billingRecordPaymentMutationOptions<TContext = unknown>(
   return mutationOptions<
     BillingRecordPaymentStatus201,
     ResponseErrorConfig<
+      | BillingRecordPaymentStatus400
       | BillingRecordPaymentStatus401
       | BillingRecordPaymentStatus403
       | BillingRecordPaymentStatus404
@@ -43,11 +45,12 @@ export function billingRecordPaymentMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, body }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return billingRecordPayment({
         ...config,
         path,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -55,7 +58,7 @@ export function billingRecordPaymentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422).
+ * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true` instead of recording the payment twice; the same key with another body is 409.
  * @summary Record a manual payment
  * {@link /api/v1/billing/invoices/:invoice_id/payments}
  */
@@ -64,6 +67,7 @@ export function useBillingRecordPayment<TContext>(
     mutation?: UseMutationOptions<
       BillingRecordPaymentStatus201,
       ResponseErrorConfig<
+        | BillingRecordPaymentStatus400
         | BillingRecordPaymentStatus401
         | BillingRecordPaymentStatus403
         | BillingRecordPaymentStatus404
@@ -88,6 +92,7 @@ export function useBillingRecordPayment<TContext>(
   ) as UseMutationOptions<
     BillingRecordPaymentStatus201,
     ResponseErrorConfig<
+      | BillingRecordPaymentStatus400
       | BillingRecordPaymentStatus401
       | BillingRecordPaymentStatus403
       | BillingRecordPaymentStatus404
@@ -101,6 +106,7 @@ export function useBillingRecordPayment<TContext>(
   return useMutation<
     BillingRecordPaymentStatus201,
     ResponseErrorConfig<
+      | BillingRecordPaymentStatus400
       | BillingRecordPaymentStatus401
       | BillingRecordPaymentStatus403
       | BillingRecordPaymentStatus404
@@ -119,6 +125,7 @@ export function useBillingRecordPayment<TContext>(
   ) as UseMutationResult<
     BillingRecordPaymentStatus201,
     ResponseErrorConfig<
+      | BillingRecordPaymentStatus400
       | BillingRecordPaymentStatus401
       | BillingRecordPaymentStatus403
       | BillingRecordPaymentStatus404

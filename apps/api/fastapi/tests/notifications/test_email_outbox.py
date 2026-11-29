@@ -456,3 +456,66 @@ async def test_retention_purges_finished_email_outbox_rows(
     ) is None
     # The delivery log keeps no body and is not purged by this change.
     assert (await _email(db_async, row.id)).status == OutboundEmailStatus.SENT.value
+
+
+def _flaky_sends(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """The first send fails as if Resend took it and the reply timed out."""
+    keys: list[object] = []
+
+    def flaky(**kwargs: Any) -> None:
+        keys.append(kwargs["idempotency_key"])
+        if len(keys) == 1:
+            raise RuntimeError("read timed out")
+
+    monkeypatch.setattr(email_module, "send_email", flaky)
+    return keys
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_retried_outbound_email_reuses_its_idempotency_key(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    row = await _queue(db_async)
+    topic = await _private_topic(db_async, monkeypatch, row)
+    keys = _flaky_sends(monkeypatch)
+    moment = utc_now() + timedelta(seconds=1)
+    await outbox.drain(db_async, now=moment, only_topics=[topic])
+    await outbox.drain(
+        db_async, now=moment + timedelta(seconds=61), only_topics=[topic]
+    )
+    assert keys == [f"outbound-email/{row.id}"] * 2
+    assert (await _email(db_async, row.id)).status == OutboundEmailStatus.SENT.value
+
+
+@pytest.mark.usefixtures("configured")
+async def test_email_send_topic_keys_on_the_outbox_message(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``email.send`` logs a new row per attempt, so the stable key is the outbox id."""
+    key = f"t:{uuid.uuid4().hex}"
+    assert await outbox_handlers.enqueue_email(
+        db_async,
+        to_email=_address(),
+        subject="Booked",
+        html="<p>manage link</p>",
+        transactional=True,
+        dedupe_key=key,
+    )
+    await db_async.commit()
+    topic = f"test.{uuid.uuid4().hex[:12]}"
+    _bind(monkeypatch, topic, "send")
+    await db_async.execute(
+        update(Outbox)
+        .where(Outbox.topic == outbox_handlers.EMAIL_SEND, Outbox.dedupe_key == key)
+        .values(topic=topic)
+    )
+    await db_async.commit()
+    keys = _flaky_sends(monkeypatch)
+    moment = utc_now() + timedelta(seconds=1)
+    await outbox.drain(db_async, now=moment, only_topics=[topic])
+    await outbox.drain(
+        db_async, now=moment + timedelta(seconds=61), only_topics=[topic]
+    )
+    message = await _outbox_row(db_async, topic)
+    assert message.status == OutboxStatus.DONE.value
+    assert keys == [f"outbox/{message.id}"] * 2

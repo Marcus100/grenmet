@@ -13,6 +13,13 @@ export const bookingServiceCreateSchema = z.object({
   buffer_before_min: z.int().min(0).max(240).optional().default(0),
   buffer_after_min: z.int().min(0).max(240).optional().default(0),
   price_minor: z.int().min(0).max(100000000).optional().default(0),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.'
+    ),
   deposit_minor: z.int().min(0).max(100000000).optional().default(0),
   active: z.boolean().optional().default(true),
   sort_order: z.int().min(0).max(10000).optional().default(0),
@@ -52,5 +59,11 @@ export const bookingServiceCreateSchema = z.object({
     .optional()
     .describe(
       "Categories the lead time refers to. Only with `new_clients_only`."
+    ),
+  rebook_after_days: z
+    .union([z.int().min(1).max(365), z.null()])
+    .optional()
+    .describe(
+      "Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on."
     ),
 });

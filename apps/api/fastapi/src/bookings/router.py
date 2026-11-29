@@ -56,17 +56,22 @@ from . import (
     signup,
     studio,
 )
+from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
 from .schemas import (
     BookingAgenda,
     BookingAgendaItem,
     BookingAvailability,
+    BookingBusinessSignupStatus,
     BookingCalendarFeedLink,
     BookingCalendarFeedStatus,
     BookingClosureCreate,
     BookingClosureCreated,
     BookingClosurePublic,
     BookingCustomerList,
+    BookingCustomerNoteHistory,
+    BookingCustomerNotes,
+    BookingCustomerNotesUpdate,
     BookingDepositReceivedCreate,
     BookingEmailCodeConfirm,
     BookingEmailCodeRequest,
@@ -780,7 +785,10 @@ async def delete_exception(
     "/org/bookings",
     response_model=list[BookingAgendaItem],
     summary="List bookings in a period",
-    description="The agenda: bookings overlapping the range, earliest first.",
+    description=(
+        "The agenda: bookings overlapping the range, earliest first. The range "
+        f"may span at most {studio.MAX_AGENDA_DAYS} days (422 beyond that)."
+    ),
     operation_id="bookingsListStudioBookings",
     responses=READ_ERRORS,
 )
@@ -791,7 +799,7 @@ async def list_bookings(
     starts_from: datetime,
     ends_before: datetime,
 ) -> Any:
-    return await service.list_bookings(
+    return await studio.list_overlapping(
         session,
         org.organisation_id,
         starts_from=starts_from,
@@ -1015,6 +1023,105 @@ async def list_customers(
     return await customers.list_customers(
         session, org.organisation_id, q=q, limit=limit, offset=offset
     )
+
+
+CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]
+
+
+@router.get(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Read the business's private notes about a customer",
+    description=(
+        "Colour formula, allergies, preferences: what staff keep about the person. "
+        "For a signed-in member of the organisation only: an API key is refused, "
+        "and the notes are never on a public page, a booking read or an email. "
+        "Another business's customer is 404. At most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNotes",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    # A signed-in member only: notes can hold health detail, so no API key.
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_notes(session, org.organisation_id, customer_id)
+
+
+@router.get(
+    "/org/customers/{customer_id}/notes/history",
+    response_model=BookingCustomerNoteHistory,
+    summary="Every saved version of a customer's private notes",
+    description=(
+        "Newest first, at most 50: the text as saved (null when cleared), whether a "
+        "team member saved it or two customers were merged, who and when. The same "
+        "rules as the notes: a signed-in member only, never an API key; another "
+        "business's customer is 404. Erasing the contact deletes every version. At "
+        "most 60 requests a minute."
+    ),
+    operation_id="bookingsGetCustomerNoteHistory",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("60/minute")
+async def get_customer_note_history(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await customers.get_history(session, org.organisation_id, customer_id)
+
+
+@router.put(
+    "/org/customers/{customer_id}/notes",
+    response_model=BookingCustomerNotes,
+    summary="Replace the business's private notes about a customer",
+    description=(
+        "Any signed-in member may write them (a stylist records a formula). Plain "
+        "text up to 2000 characters; blank clears them. Erasing the contact clears "
+        "them too, and merging two contacts keeps both customers' notes. An erased "
+        "customer takes no new notes (409). An API key is refused. At most 30 "
+        "requests a minute."
+    ),
+    operation_id="bookingsSetCustomerNotes",
+    responses={
+        **WRITE_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute")
+async def set_customer_notes(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgMember,
+    customer_id: CustomerId,
+    payload: BookingCustomerNotesUpdate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    result = await customers.set_notes(
+        session,
+        org.organisation_id,
+        customer_id,
+        payload.staff_notes,
+        actor_id=org.user.id,
+    )
+    await session.commit()
+    return result
 
 
 @router.get(
@@ -1346,6 +1453,26 @@ async def complete_studio_booking(
 
 
 # --- public ----------------------------------------------------------------------------
+
+
+@router.get(
+    "/public/businesses/sign-up",
+    response_model=BookingBusinessSignupStatus,
+    summary="Whether businesses can sign themselves up",
+    description=(
+        "Says whether self sign-up (`POST /bookings/me/organisations`) is switched "
+        "on, and the free trial's length, so a page offers sign-up only while it "
+        "works. Needs no sign-in."
+    ),
+    operation_id="bookingsGetBusinessSignupStatus",
+    responses={429: {"model": RateLimitedBody, "description": "Too many requests"}},
+)
+@limiter.limit("60/minute")
+async def get_business_signup_status(*, request: Request) -> Any:
+    _ = request  # the rate limiter reads it
+    return BookingBusinessSignupStatus(
+        enabled=bookings_settings.SELF_SIGNUP_ENABLED, trial_days=signup.TRIAL_DAYS
+    )
 
 
 @router.get(

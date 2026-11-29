@@ -224,13 +224,15 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="7 * * * *", checkin_margin=10, max_runtime=10)
 async def enqueue_booking_reminders(ctx: dict[str, Any]) -> int:
-    """Queue one reminder per booking starting within 24 hours (idempotent)."""
+    """Queue one reminder per booking starting within 24 hours, and the reminders
+    to book again that customers asked for (both idempotent)."""
     from src.bookings import reminders
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
         try:
             result = await reminders.enqueue_due_reminders(session)
+            result += await reminders.enqueue_due_rebook_reminders(session)
             await session.commit()
         except Exception:
             await operational_metrics.record_job(
@@ -824,6 +826,23 @@ async def purge_expired_data(ctx: dict[str, Any]) -> int:
     return result.total
 
 
+async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
+    """One-off (enqueued by hand, not a cron): apply erasure's clearing rules to contacts
+    erased before they existed (#2028). Idempotent; counts per table are the result.
+    See src/contacts/erasure_backfill.py."""
+    from src.contacts import erasure_backfill
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        result = await erasure_backfill.backfill_erased_copies(session)
+    logger.info(
+        "backfill_erased_contact_copies job_id=%s counts=%s",
+        ctx.get("job_id", ""),
+        result.as_dict(),
+    )
+    return result.as_dict()
+
+
 @monitored(schedule="20 * * * *", checkin_margin=30, max_runtime=300)
 async def sweep_booking_uploads(ctx: dict[str, Any]) -> int:
     """Hourly sweep of unreferenced booking uploads, 24 hours after upload (#1972).
@@ -1025,6 +1044,7 @@ class WorkerSettings:
         release_social_posts,
         purge_expired_data,
         sweep_booking_uploads,
+        backfill_erased_contact_copies,
         purge_superuser_invitations,
         clear_former_staff_personal_details,
         check_nhc_failures,
@@ -1043,6 +1063,10 @@ class WorkerSettings:
     # attempts and backoff, so keep arq-level tries at 1.
     job_timeout = 300
     max_tries = 1
+    # On SIGTERM (a deploy) let running jobs finish for up to 45 s before
+    # cancelling them. The worker's compose stop_grace_period is 60 s, which
+    # leaves time to shut down (tests/test_runtime_limits.py checks the margin).
+    job_completion_wait = 45
     cron_jobs = [
         # Drain the CAP publish outbox every CAP_JOB_POLL_SECONDS (default 10s).
         cron(

@@ -333,6 +333,12 @@ def render(config, environment, notices=None):
     if newsletter_digest_enabled not in {"", "true", "false"}:
         raise ValueError("NEWSLETTER_DIGEST_ENABLED must be true or false")
     values["NEWSLETTER_DIGEST_ENABLED"] = "true" if newsletter_digest_enabled == "true" else "false"
+    # Bookings self sign-up for businesses (ADR-0066, /studio/signup). Off unless the
+    # GitHub environment variable says true; the API answers 404 to sign-up while off.
+    self_signup_enabled = environment.get("BOOKINGS_SELF_SIGNUP_ENABLED", "")
+    if self_signup_enabled not in {"", "true", "false"}:
+        raise ValueError("BOOKINGS_SELF_SIGNUP_ENABLED must be true or false")
+    values["BOOKINGS_SELF_SIGNUP_ENABLED"] = "true" if self_signup_enabled == "true" else "false"
     values.update(cloudflare_edge(environment, values))
     values["TELEMETRY_WORKER_HEARTBEAT_URL"] = environment.get("TELEMETRY_WORKER_HEARTBEAT_URL", "")
     heartbeat = values["TELEMETRY_WORKER_HEARTBEAT_URL"]

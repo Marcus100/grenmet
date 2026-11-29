@@ -99,6 +99,14 @@ describe("service details on selection", () => {
     expect(screen.getByText(RX_2)).toBeInTheDocument();
   });
 
+  it("says From on the row and in the details of a starting price (#2054)", () => {
+    const storefront = shop([
+      service({ id: LASHES, name: "Classic lashes", price_varies: true }),
+    ]);
+    list(storefront, LASHES);
+    expect(screen.getAllByText("From EC$70")).toHaveLength(2);
+  });
+
   it("still shows duration, price and the payment line with no description", () => {
     const storefront = shop([
       service({

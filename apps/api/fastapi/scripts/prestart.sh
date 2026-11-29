@@ -49,15 +49,33 @@ else
 fi
 echo ""
 
-# Run database migrations
-echo "🔄 Running database migrations..."
-if alembic upgrade head; then
-    echo "✅ Migrations applied"
+# A newer, compatible release has already migrated this database (a rollback, or
+# the old image restarting during a deploy): `alembic upgrade head` would fail on
+# a revision this image does not know, and recording this older lineage would be
+# wrong. Skip both; the API still starts and readiness applies the same rule
+# (src/utils/schema_release.py). Exit 1 (not ahead, or the check failed) migrates
+# as before, so a real problem still fails at the upgrade below.
+if python -m src.utils.schema_release ahead; then
+    echo "⏭️  Database schema is ahead of this release: skipping its migrations"
+    echo ""
 else
-    echo "❌ Migration failed"
-    exit 1
+    # Run database migrations
+    echo "🔄 Running database migrations..."
+    if alembic upgrade head; then
+        echo "✅ Migrations applied"
+    else
+        echo "❌ Migration failed"
+        exit 1
+    fi
+    echo ""
+
+    # Record this release's heads and revisions, so an older image (the previous
+    # container during this deploy, or a rollback) can tell this schema is a newer
+    # release's and stay ready (src/utils/schema_release.py).
+    echo "🧾 Recording the release's migration lineage..."
+    python -m src.utils.schema_release record
+    echo ""
 fi
-echo ""
 
 # Weather schema has its own URL, migration history and metadata.
 if [ -n "${WXPRODUCTS_DATABASE_URL:-}" ]; then

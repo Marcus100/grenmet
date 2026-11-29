@@ -12,7 +12,6 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -47,7 +46,7 @@ from src.auth.modern_schemas import (
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
 from src.auth.utils import get_password_hash_async
 from src.dependencies import SessionDep
-from src.email import send_email
+from src.email import run_send, send_email
 from src.exceptions import AppException
 from src.models import Message
 from src.rate_limit import mail_limit_address, request_ip
@@ -114,7 +113,7 @@ def _setup_mail_html(url: str) -> str:
 
 async def _deliver_setup_email(*, email: str, url: str) -> None:
     try:
-        await run_in_threadpool(
+        await run_send(
             send_email,
             email_to=email,
             subject="Verify your email and set your password",
@@ -124,7 +123,8 @@ async def _deliver_setup_email(*, email: str, url: str) -> None:
         # The reply already went out, so it cannot tell a delivery failure apart.
         # Only the class: the message or traceback could carry the address.
         logger.warning(
-            "Password setup email could not be sent (%s)", type(exc).__name__
+            "Password setup email could not be sent",
+            extra={"error_type": type(exc).__name__},
         )
 
 
@@ -182,7 +182,7 @@ async def email_request(
         url = f"{auth_settings.AUTH_FRONTEND_URL.rstrip('/')}/verify-email?{urlencode({'token': token})}"
         if await_delivery:
             try:
-                await run_in_threadpool(
+                await run_send(
                     send_email,
                     email_to=user.email,
                     subject="Verify your email and set your password",
