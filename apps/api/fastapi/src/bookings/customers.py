@@ -180,15 +180,16 @@ def _name(first: str | None, last: str | None) -> str | None:
 
 
 async def _latest_editor(session: AsyncSession, customer_id: uuid.UUID) -> str | None:
-    """Who saved the newest version by hand, when that account still has a name."""
+    """Who saved the newest version: None when it was a merge, or its account is gone
+    or has no name. The newest version is chosen first, then its saver looked up, so
+    a merge never shows an earlier person's name over text they did not write."""
     row = (
         await session.execute(
             select(User.first_name, User.last_name)
-            .join(
-                CustomerNoteVersion, CustomerNoteVersion.changed_by_user_id == User.id
-            )
+            .select_from(CustomerNoteVersion)
+            .outerjoin(User, User.id == CustomerNoteVersion.changed_by_user_id)
             .where(CustomerNoteVersion.customer_id == customer_id)
-            .order_by(CustomerNoteVersion.changed_at.desc())
+            .order_by(CustomerNoteVersion.changed_at.desc(), CustomerNoteVersion.id)
             .limit(1)
         )
     ).first()
@@ -263,6 +264,9 @@ async def set_notes(
         raise BookingConflictError(
             "This customer's details were erased, so no notes can be kept about them."
         )
+    if staff_notes == customer.staff_notes:
+        # A re-save of the same text (a double click) adds no version.
+        return await _notes(session, customer)
     now = utc_now()
     customer.staff_notes = staff_notes
     customer.staff_notes_updated_at = now if staff_notes else None

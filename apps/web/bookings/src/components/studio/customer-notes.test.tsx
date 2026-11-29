@@ -15,7 +15,7 @@ const UPDATED = /^Updated /u;
 const FORMULA = /Formula 6N/u;
 const BY_JERIANN = / by Jeriann$/u;
 const BY_JERIANN_VERSION = /By Jeriann$/u;
-const FORMER = /By a former team member$/u;
+const FORMER = /By a team member$/u;
 const MERGED = /Joined from two customer records$/u;
 
 function renderNotes(

@@ -391,3 +391,22 @@ async def test_a_merge_moves_the_history_and_records_the_join(
         "changed_at": versions[0]["changed_at"],
     }
     assert {v["staff_notes"] for v in versions[1:]} == {"Formula 6N", "Latex allergy"}
+    # The newest change was the merge: no one person wrote the joined text.
+    notes = await async_client.get(_url(kept), headers=studio.headers)
+    assert notes.json()["updated_by_name"] is None
+
+
+async def test_saving_the_same_text_again_adds_no_version(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    for _ in range(3):
+        put = await async_client.put(
+            _url(customer_id), headers=studio.headers, json={"staff_notes": "Same"}
+        )
+        assert put.status_code == 200, put.text
+
+    history = await async_client.get(_history(customer_id), headers=studio.headers)
+
+    assert [v["staff_notes"] for v in history.json()["versions"]] == ["Same"]

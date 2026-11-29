@@ -32,6 +32,8 @@ import { type ActionState, IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export const NOTES_MAX = 2000;
+/** The API returns at most this many versions, newest first. */
+const HISTORY_LIMIT = 50;
 
 export interface CustomerNotesProps {
   bookingId: string;
@@ -267,7 +269,7 @@ function versionAuthor(version: BookingCustomerNoteVersion): string {
   }
   return version.changed_by_name
     ? `By ${version.changed_by_name}`
-    : "By a former team member";
+    : "By a team member";
 }
 
 /**
@@ -291,7 +293,11 @@ function NotesHistory({
   return (
     <details className="border-border border-t pt-2">
       <summary className="text-foreground inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline-offset-4 hover:underline">
-        History ({versions.length})
+        History (
+        {versions.length >= HISTORY_LIMIT
+          ? `latest ${HISTORY_LIMIT}`
+          : versions.length}
+        )
       </summary>
       {versions.length === 0 ? (
         <p className="text-foreground/80 text-sm">No changes saved yet.</p>
