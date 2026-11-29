@@ -13,7 +13,9 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.database import async_session_factory
+from src.organisations.models import PlatformOrganisation
 from src.payments import service
 from src.payments.models import Intent, LedgerEntry, LedgerKind, Refund
 from src.payments.providers.base import ProviderEvent
@@ -45,10 +47,12 @@ async def _captured_stripe_payment(
     return intent_id, headers_for(admin, org.id)
 
 
-async def _manual_intent(client: httpx.AsyncClient, org: object, admin: object) -> str:
+async def _manual_intent(
+    client: httpx.AsyncClient, org: PlatformOrganisation, admin: User
+) -> str:
     """A manual intent, still waiting for its payment."""
-    created = await _create(client, org, admin)  # type: ignore[arg-type]
-    return created["intent"]["id"]
+    created = await _create(client, org, admin)
+    return str(created["intent"]["id"])
 
 
 async def _count(db: AsyncSession, kind: LedgerKind) -> int:
@@ -242,12 +246,12 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     on ``FOR UPDATE`` with the pre-payment status already loaded. Without the
     ``populate_existing`` refresh the twin event credits the sale again."""
     deliveries = 3
-    located: list[object] = []
+    located: list[Intent | None] = []
     all_located = asyncio.Event()
     real_locate = service._locate
     real_apply_success = service._apply_success
 
-    async def locate(session: AsyncSession, event: ProviderEvent) -> object:
+    async def locate(session: AsyncSession, event: ProviderEvent) -> Intent | None:
         intent = await real_locate(session, event)
         located.append(intent)
         if len(located) == deliveries:
@@ -255,11 +259,11 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
         return intent
 
     async def apply_success(
-        session: AsyncSession, intent: object, event: ProviderEvent
+        session: AsyncSession, intent: Intent, event: ProviderEvent
     ) -> str:
         await asyncio.wait_for(all_located.wait(), timeout=10)
         await asyncio.sleep(0.2)  # let the others reach FOR UPDATE and block
-        return await real_apply_success(session, intent, event)  # type: ignore[arg-type]
+        return await real_apply_success(session, intent, event)
 
     monkeypatch.setattr(service, "_locate", locate)
     monkeypatch.setattr(service, "_apply_success", apply_success)
