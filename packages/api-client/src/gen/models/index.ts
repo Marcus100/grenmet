@@ -3477,6 +3477,7 @@ export type { DepartmentCreate } from "./DepartmentCreate.js";
 export type { DepartmentMemberPublic } from "./DepartmentMemberPublic.js";
 export type { DepartmentMembersPublic } from "./DepartmentMembersPublic.js";
 export type { DepartmentPublic } from "./DepartmentPublic.js";
+export type { DepartmentSetup } from "./DepartmentSetup.js";
 export type { DepartmentsPublic } from "./DepartmentsPublic.js";
 export type { DepartmentUpdate } from "./DepartmentUpdate.js";
 export type { DerivationInput } from "./DerivationInput.js";
@@ -5731,6 +5732,7 @@ export type {
   HrGetMyLeaveRequestsStatus200,
   HrGetMyLeaveRequestsStatus401,
   HrGetMyLeaveRequestsStatus403,
+  HrGetMyLeaveRequestsStatus404,
   HrGetMyLeaveRequestsStatus422,
 } from "./HrGetMyLeaveRequests.js";
 export type {
@@ -5924,6 +5926,17 @@ export type {
   HrGetRoleConfigurationStatus409,
   HrGetRoleConfigurationStatus422,
 } from "./HrGetRoleConfiguration.js";
+export type {
+  HrGetSetupDepartmentsOptions,
+  HrGetSetupDepartmentsQuery,
+  HrGetSetupDepartmentsResponse,
+  HrGetSetupDepartmentsResponses,
+  HrGetSetupDepartmentsStatus200,
+  HrGetSetupDepartmentsStatus403,
+  HrGetSetupDepartmentsStatus404,
+  HrGetSetupDepartmentsStatus409,
+  HrGetSetupDepartmentsStatus422,
+} from "./HrGetSetupDepartments.js";
 export type {
   HrGetSetupGradesOptions,
   HrGetSetupGradesQuery,

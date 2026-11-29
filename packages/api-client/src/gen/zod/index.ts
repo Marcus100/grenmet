@@ -3480,6 +3480,7 @@ export { departmentCreateSchema } from "./departmentCreateSchema.js";
 export { departmentMemberPublicSchema } from "./departmentMemberPublicSchema.js";
 export { departmentMembersPublicSchema } from "./departmentMembersPublicSchema.js";
 export { departmentPublicSchema } from "./departmentPublicSchema.js";
+export { departmentSetupSchema } from "./departmentSetupSchema.js";
 export { departmentsPublicSchema } from "./departmentsPublicSchema.js";
 export { departmentUpdateSchema } from "./departmentUpdateSchema.js";
 export { derivationInputSchema } from "./derivationInputSchema.js";
@@ -5726,6 +5727,7 @@ export {
 } from "./hrGetMyEmploymentSchema.js";
 export {
   hrGetMyLeaveRequestsErrorSchema,
+  hrGetMyLeaveRequestsQueryOrganisationIdSchema,
   hrGetMyLeaveRequestsQueryPageSchema,
   hrGetMyLeaveRequestsQuerySchema,
   hrGetMyLeaveRequestsQuerySizeSchema,
@@ -5733,6 +5735,7 @@ export {
   hrGetMyLeaveRequestsStatus200Schema,
   hrGetMyLeaveRequestsStatus401Schema,
   hrGetMyLeaveRequestsStatus403Schema,
+  hrGetMyLeaveRequestsStatus404Schema,
   hrGetMyLeaveRequestsStatus422Schema,
 } from "./hrGetMyLeaveRequestsSchema.js";
 export {
@@ -5924,6 +5927,17 @@ export {
   hrGetRoleConfigurationStatus409Schema,
   hrGetRoleConfigurationStatus422Schema,
 } from "./hrGetRoleConfigurationSchema.js";
+export {
+  hrGetSetupDepartmentsErrorSchema,
+  hrGetSetupDepartmentsQueryOrganisationIdSchema,
+  hrGetSetupDepartmentsQuerySchema,
+  hrGetSetupDepartmentsResponseSchema,
+  hrGetSetupDepartmentsStatus200Schema,
+  hrGetSetupDepartmentsStatus403Schema,
+  hrGetSetupDepartmentsStatus404Schema,
+  hrGetSetupDepartmentsStatus409Schema,
+  hrGetSetupDepartmentsStatus422Schema,
+} from "./hrGetSetupDepartmentsSchema.js";
 export {
   hrGetSetupGradesErrorSchema,
   hrGetSetupGradesQueryOrganisationIdSchema,

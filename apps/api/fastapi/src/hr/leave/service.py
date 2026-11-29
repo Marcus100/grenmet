@@ -16,10 +16,17 @@ from src.hr.constants import (
 )
 from src.hr.dependencies import get_leave_request_or_404
 from src.hr.exceptions import (
+    EmploymentNotFoundError,
     HRPermissionDeniedError,
     HRValidationError,
 )
-from src.hr.models import EDITABLE_STATUSES, EmploymentRecord, RequestStatus
+from src.hr.models import (
+    EDITABLE_STATUSES,
+    Department,
+    EmploymentRecord,
+    RequestStatus,
+    live_employment_clause,
+)
 from src.hr.roster.holidays import PROVISIONAL_SOURCE
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
@@ -35,6 +42,7 @@ from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from . import ledger
 from .models import (
@@ -532,6 +540,44 @@ async def list_leave_requests(
         base.order_by(LeaveRequest.created_at.desc()).offset(skip).limit(limit)
     )
     return list(result.scalars().all()), total or 0
+
+
+async def list_my_leave_requests(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    organisation_id: str | None = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> tuple[list[tuple[LeaveRequest, str, str]], int]:
+    """The caller's own leave requests, with the department's organisation and name.
+
+    With ``organisation_id`` the rows are limited to that organisation in SQL. The
+    caller must hold a live employment there; otherwise the answer is the same 404
+    as an unknown organisation, so existence does not leak. Returns
+    ``(request, department_name, organisation_id)`` tuples and the true total.
+    """
+    base = (
+        select(LeaveRequest, Department.name, Department.organisation_id)
+        .join(Department, Department.id == LeaveRequest.department_id)
+        .where(LeaveRequest.user_id == current_user.id)
+    )
+    if organisation_id is not None:
+        live = await session.scalar(
+            select(EmploymentRecord.id).where(
+                EmploymentRecord.user_id == current_user.id,
+                EmploymentRecord.organisation_id == organisation_id,
+                live_employment_clause(local_today()),
+            )
+        )
+        if live is None:
+            raise EmploymentNotFoundError()
+        base = base.where(Department.organisation_id == organisation_id)
+    total = await session.scalar(select(func.count()).select_from(base.subquery()))
+    result = await session.execute(
+        base.order_by(LeaveRequest.created_at.desc()).offset(skip).limit(limit)
+    )
+    return [(row[0], row[1], row[2]) for row in result.all()], total or 0
 
 
 WORKING_DAYS_MAX_RANGE = 366

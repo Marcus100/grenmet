@@ -67,4 +67,6 @@ export type LeaveRequestPublic = {
    * @type string
    */
   updated_at: string;
+  organisation_id?: string | null;
+  department_name?: string | null;
 };

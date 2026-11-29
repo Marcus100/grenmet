@@ -8,6 +8,7 @@ import type { LeaveRequestListPublic } from "./LeaveRequestListPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type HrGetMyLeaveRequestsQuery = {
+  organisation_id?: string | null;
   /**
    * @description Page number (1-indexed)
    * @minimum 1
@@ -41,6 +42,12 @@ export type HrGetMyLeaveRequestsStatus401 = ApiError;
 export type HrGetMyLeaveRequestsStatus403 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrGetMyLeaveRequestsStatus404 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -57,6 +64,7 @@ export type HrGetMyLeaveRequestsResponses = {
   "200": HrGetMyLeaveRequestsStatus200;
   "401": HrGetMyLeaveRequestsStatus401;
   "403": HrGetMyLeaveRequestsStatus403;
+  "404": HrGetMyLeaveRequestsStatus404;
   "422": HrGetMyLeaveRequestsStatus422;
 };
 
