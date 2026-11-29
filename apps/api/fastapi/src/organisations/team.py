@@ -9,7 +9,7 @@ commits and rolls back on error.
 """
 
 import logging
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -62,23 +62,31 @@ def _sqlstate(exc: DBAPIError) -> str | None:
 
 
 @asynccontextmanager
-async def conflicts_as_409() -> AsyncIterator[None]:
-    """Map lost races (unique violation, deadlock, serialization failure) to 409."""
+async def conflicts_as_409(
+    conflict: Callable[[], AppException] = GrantConflictError,
+) -> AsyncIterator[None]:
+    """Map lost races (unique violation, deadlock, serialization failure) to 409.
+    ``conflict`` is the error raised, so a removal does not talk about roles."""
     try:
         yield
     except DBAPIError as exc:  # IntegrityError is a subclass
         state = _sqlstate(exc)
         if state in _CONFLICT_SQLSTATES:
-            raise GrantConflictError() from None
+            raise conflict() from None
         logger.error("Unexpected database error", extra={"sqlstate": state})
         raise
 
 
-async def run_and_commit[T](session: AsyncSession, work: Awaitable[T]) -> T:
-    """Await ``work`` and commit; lost races become 409 and any ``AppException``
-    rolls the transaction back before it propagates."""
+async def run_and_commit[T](
+    session: AsyncSession,
+    work: Awaitable[T],
+    *,
+    conflict: Callable[[], AppException] = GrantConflictError,
+) -> T:
+    """Await ``work`` and commit; lost races become 409 (``conflict``) and any
+    ``AppException`` rolls the transaction back before it propagates."""
     try:
-        async with conflicts_as_409():
+        async with conflicts_as_409(conflict):
             result = await work
             await session.commit()
     except AppException:
