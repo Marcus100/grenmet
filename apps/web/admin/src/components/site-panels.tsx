@@ -6,12 +6,11 @@ import {
   createSiteAction,
   updateSiteAction,
 } from "@/app/(console)/organisations/site-actions";
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { MAX_SITE_KEY, TURNSTILE_MODES } from "@/lib/site-form";
 
 const FIELD = "rounded-md border bg-background px-2.5 py-1.5";
 const BUTTON = "rounded-md border px-3 py-1.5 text-sm hover:bg-muted";
-const DANGER =
-  "rounded-md border border-destructive px-3 py-1.5 text-destructive text-sm hover:bg-muted";
 
 const MODE_LABELS = {
   inherit: "Inherit (global settings)",
@@ -164,17 +163,16 @@ function SiteRow({
           </div>
         </form>
         {site.turnstile_secret_set ? (
-          <form action={clearSiteSecretAction} className="mt-3">
-            <input
-              name="organisation_id"
-              type="hidden"
-              value={organisationId}
+          <div className="mt-3">
+            <ConfirmActionDialog
+              action={clearSiteSecretAction}
+              confirmLabel="Confirm clear"
+              description={`This removes the stored Turnstile secret for ${site.key}. It cannot be shown again; to turn the check back on, save the secret again.`}
+              fields={{ organisation_id: organisationId, site_id: site.id }}
+              title="Clear this site's Turnstile secret?"
+              triggerLabel="Clear secret"
             />
-            <input name="site_id" type="hidden" value={site.id} />
-            <button className={DANGER} type="submit">
-              Clear secret
-            </button>
-          </form>
+          </div>
         ) : null}
       </details>
     </li>
