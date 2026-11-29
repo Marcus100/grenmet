@@ -1,7 +1,9 @@
 """Make the tropical change trail append-only in the database.
 
 The trail was append-only by convention only. A trigger now refuses UPDATE,
-DELETE and TRUNCATE on ``tropical_system_changes``, whichever role runs them.
+DELETE and TRUNCATE on ``tropical_system_changes`` from the application and any
+ordinary role. It is not a hard guarantee: the table owner or a superuser can still
+disable or drop the trigger.
 New rows keep the user id and no longer store a name: the name is looked up
 when the trail is shown, so ``actor_name`` becomes nullable (existing rows keep
 theirs). Expand only: nothing is dropped. The downgrade removes the guard and
