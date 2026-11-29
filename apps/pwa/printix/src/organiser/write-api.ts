@@ -2,13 +2,15 @@
 // must match the generated schema before a screen shows it. The organisation is
 // named in X-Barrels-Organisation on every call.
 
+import type {
+  PrintixEventPublic,
+  PrintixImportReport,
+  PrintixPairingCreated,
+  PrintixPairingPublic,
+  PrintixTicketPage,
+  PrintixTicketPublic,
+} from "@barrelsgd/api-client";
 import {
-  type PrintixEventPublic,
-  type PrintixImportReport,
-  type PrintixPairingCreated,
-  type PrintixPairingPublic,
-  type PrintixTicketPage,
-  type PrintixTicketPublic,
   printixCloseOrgEvent,
   printixCloseOrgEventResponseSchema,
   printixCreateOrgEvent,
@@ -28,7 +30,8 @@ import {
   printixVoidOrgTicket,
   printixVoidOrgTicketResponseSchema,
 } from "@barrelsgd/api-client";
-import { failed, invalidResponse, type Outcome } from "@/organiser/errors";
+import type { Outcome } from "@/organiser/errors";
+import { failed, invalidResponse } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 
 const REQUEST_TIMEOUT_MS = 20_000;

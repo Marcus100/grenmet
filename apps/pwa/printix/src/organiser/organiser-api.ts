@@ -1,10 +1,12 @@
 // The organiser's read-only calls. Every answer must match the generated schema,
 // or it is a failure: the screen never shows an unvalidated number.
 
+import type {
+  PrintixEventPage,
+  PrintixEventSummary,
+  PrintixOrganiserOrganisation,
+} from "@barrelsgd/api-client";
 import {
-  type PrintixEventPage,
-  type PrintixEventSummary,
-  type PrintixOrganiserOrganisation,
   printixListMyOrganiserOrganisations,
   printixListMyOrganiserOrganisationsResponseSchema,
   printixListOrgEvents,
@@ -12,7 +14,8 @@ import {
   printixOrgEventSummary,
   printixOrgEventSummaryResponseSchema,
 } from "@barrelsgd/api-client";
-import { failed, invalidResponse, type Outcome } from "@/organiser/errors";
+import type { Outcome } from "@/organiser/errors";
+import { failed, invalidResponse } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 
 /** Events per page. The server allows up to 1000; 50 keeps a phone screen short. */

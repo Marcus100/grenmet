@@ -3,7 +3,8 @@ import type {
   PrintixTicketPublic,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Problem, problemMessage } from "@/organiser/errors";
+import type { Problem } from "@/organiser/errors";
+import { problemMessage } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import {
   ALERT,

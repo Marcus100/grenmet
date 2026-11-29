@@ -5,11 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import type { InviteFormValues } from "@/lib/superuser-invitation-form";
 import {
   FORBIDDEN_MESSAGES,
   forbiddenKind,
   INVITED_NOTICE,
-  type InviteFormValues,
   isInvitationId,
   parseSuperuserInvite,
 } from "@/lib/superuser-invitation-form";

@@ -1,10 +1,12 @@
+import type {
+  PrintixEventSummary,
+  PrintixOfflineAdmission,
+  PrintixOfflineList,
+  PrintixOfflineSyncResult,
+  PrintixScanResult,
+} from "@barrelsgd/api-client";
 import {
   configureApiClient,
-  type PrintixEventSummary,
-  type PrintixOfflineAdmission,
-  type PrintixOfflineList,
-  type PrintixOfflineSyncResult,
-  type PrintixScanResult,
   printixAdmitTicket,
   printixEventSummarySchema,
   printixOfflineAdmissions,

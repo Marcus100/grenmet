@@ -12,8 +12,8 @@ import {
   replaceInvoiceDraft,
   voidInvoice,
 } from "@/lib/billing-api";
+import type { NoticeCode } from "@/lib/invoice-form";
 import {
-  type NoticeCode,
   noticeForStatus,
   PAYMENT_KEY_PARAM,
   parseCustomer,

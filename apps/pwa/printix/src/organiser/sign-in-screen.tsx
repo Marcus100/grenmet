@@ -1,5 +1,7 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { type Problem, problemMessage } from "@/organiser/errors";
+import type { FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Problem } from "@/organiser/errors";
+import { problemMessage } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { requestEmailCode, verifySignIn } from "@/organiser/sign-in";
 import {
