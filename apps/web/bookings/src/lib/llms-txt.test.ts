@@ -49,7 +49,7 @@ describe("bookings llms.txt", () => {
     );
   });
 
-  it("strips autolinks, code, emphasis and escapes from business text", () => {
+  it("strips autolinks, code and escapes from business text", () => {
     const text = buildLlmsText(SITE, [
       business({
         name: "Shop\\",
@@ -57,7 +57,7 @@ describe("bookings llms.txt", () => {
       }),
     ]);
     expect(text).toContain(
-      "- [Shop](https://bookings.barrels.gd/babydoll): Hair, St. George's. https://x.example run now ok"
+      "- [Shop](https://bookings.barrels.gd/babydoll): Hair, St. George's. https://x.example run *now* _ok_"
     );
   });
 

@@ -1,7 +1,7 @@
 import type { BookingStudioDetail } from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOKING_ID, ORG_ID, session } from "@/test/studio";
+import { apiError, BOOKING_ID, ORG_ID, session } from "@/test/studio";
 
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
@@ -11,6 +11,20 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
   getBooking: vi.fn(),
+  getCustomerNoteHistory: vi.fn(),
+  getCustomerNotes: vi.fn(),
+}));
+vi.mock("@/components/studio/customer-notes", () => ({
+  CustomerNotes: ({
+    record,
+  }: {
+    record: { staff_notes: string | null } | null;
+  }) => (
+    <p>
+      Client notes card:{" "}
+      {record ? (record.staff_notes ?? "none yet") : "could not load"}
+    </p>
+  ),
 }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -58,7 +72,12 @@ vi.mock("@/components/studio/deposit-received", () => ({
   ),
 }));
 
-import { findOrganisation, getBooking } from "@/lib/studio-api";
+import {
+  findOrganisation,
+  getBooking,
+  getCustomerNoteHistory,
+  getCustomerNotes,
+} from "@/lib/studio-api";
 import StudioBookingPage from "./page";
 
 const RECORD = /Record deposit/u;
@@ -129,6 +148,15 @@ function detail(
 beforeEach(() => {
   reportError.mockReset();
   vi.mocked(getBooking).mockReset();
+  vi.mocked(getCustomerNotes).mockResolvedValue({
+    customer_id: "c0ffee00-0000-4000-8000-000000000001",
+    staff_notes: null,
+    updated_at: null,
+  });
+  vi.mocked(getCustomerNoteHistory).mockResolvedValue({
+    customer_id: "c0ffee00-0000-4000-8000-000000000001",
+    versions: [],
+  });
   vi.mocked(findOrganisation).mockResolvedValue({
     id: ORG_ID,
     name: "Sea Salt Spa",
@@ -157,6 +185,46 @@ describe("studio booking detail", () => {
       screen.getByText("Awaiting deposit to Confirmed")
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the client notes card with the customer's notes (#2054)", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getCustomerNotes).mockResolvedValue({
+      customer_id: "c0ffee00-0000-4000-8000-000000000001",
+      staff_notes: "Latex allergy",
+      updated_at: "2026-11-28T12:00:00Z",
+    });
+    render(await StudioBookingPage(props()));
+    expect(
+      screen.getByText("Client notes card: Latex allergy")
+    ).toBeInTheDocument();
+    expect(vi.mocked(getCustomerNotes).mock.calls[0]?.[1]).toBe(ORG_ID);
+  });
+
+  it("still shows the booking when the notes cannot be read, and reports it", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getCustomerNotes).mockRejectedValue(new Error("down"));
+    render(await StudioBookingPage(props()));
+    expect(
+      screen.getByText("Client notes card: could not load")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Deep tissue massage" })
+    ).toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      "studio-customer-notes"
+    );
+  });
+
+  it("does not report an expected 404 on the notes", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getCustomerNotes).mockRejectedValue(apiError(404));
+    render(await StudioBookingPage(props()));
+    expect(
+      screen.getByText("Client notes card: could not load")
+    ).toBeInTheDocument();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("titles a deposit event by what happened, not as a status change", async () => {

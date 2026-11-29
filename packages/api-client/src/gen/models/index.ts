@@ -1286,6 +1286,10 @@ export type { BookingClosureCreated } from "./BookingClosureCreated.js";
 export type { BookingClosurePublic } from "./BookingClosurePublic.js";
 export type { BookingCustomerList } from "./BookingCustomerList.js";
 export type { BookingCustomerListItem } from "./BookingCustomerListItem.js";
+export type { BookingCustomerNoteHistory } from "./BookingCustomerNoteHistory.js";
+export type { BookingCustomerNotes } from "./BookingCustomerNotes.js";
+export type { BookingCustomerNotesUpdate } from "./BookingCustomerNotesUpdate.js";
+export type { BookingCustomerNoteVersion } from "./BookingCustomerNoteVersion.js";
 export type { BookingDepositCollection } from "./BookingDepositCollection.js";
 export { bookingDepositCollection } from "./BookingDepositCollection.js";
 export type { BookingDepositMode } from "./BookingDepositMode.js";
@@ -1320,6 +1324,8 @@ export type { BookingMyBookingList } from "./BookingMyBookingList.js";
 export type { BookingMyChoice } from "./BookingMyChoice.js";
 export type { BookingMyChoices } from "./BookingMyChoices.js";
 export type { BookingMyOrganisation } from "./BookingMyOrganisation.js";
+export type { BookingNoteSource } from "./BookingNoteSource.js";
+export { bookingNoteSource } from "./BookingNoteSource.js";
 export type { BookingOrder } from "./BookingOrder.js";
 export type { BookingPaymentKind } from "./BookingPaymentKind.js";
 export { bookingPaymentKind } from "./BookingPaymentKind.js";
@@ -1666,6 +1672,34 @@ export type {
   BookingsGetCalendarFeedStatusStatus404,
   BookingsGetCalendarFeedStatusStatus422,
 } from "./BookingsGetCalendarFeedStatus.js";
+export type {
+  BookingsGetCustomerNoteHistoryHeaders,
+  BookingsGetCustomerNoteHistoryOptions,
+  BookingsGetCustomerNoteHistoryPath,
+  BookingsGetCustomerNoteHistoryResponse,
+  BookingsGetCustomerNoteHistoryResponses,
+  BookingsGetCustomerNoteHistoryStatus200,
+  BookingsGetCustomerNoteHistoryStatus400,
+  BookingsGetCustomerNoteHistoryStatus401,
+  BookingsGetCustomerNoteHistoryStatus403,
+  BookingsGetCustomerNoteHistoryStatus404,
+  BookingsGetCustomerNoteHistoryStatus422,
+  BookingsGetCustomerNoteHistoryStatus429,
+} from "./BookingsGetCustomerNoteHistory.js";
+export type {
+  BookingsGetCustomerNotesHeaders,
+  BookingsGetCustomerNotesOptions,
+  BookingsGetCustomerNotesPath,
+  BookingsGetCustomerNotesResponse,
+  BookingsGetCustomerNotesResponses,
+  BookingsGetCustomerNotesStatus200,
+  BookingsGetCustomerNotesStatus400,
+  BookingsGetCustomerNotesStatus401,
+  BookingsGetCustomerNotesStatus403,
+  BookingsGetCustomerNotesStatus404,
+  BookingsGetCustomerNotesStatus422,
+  BookingsGetCustomerNotesStatus429,
+} from "./BookingsGetCustomerNotes.js";
 export type {
   BookingsGetListingReviewOptions,
   BookingsGetListingReviewPath,
@@ -2095,6 +2129,22 @@ export type {
   BookingsRotateCalendarFeedStatus409,
   BookingsRotateCalendarFeedStatus422,
 } from "./BookingsRotateCalendarFeed.js";
+export type {
+  BookingsSetCustomerNotesBody,
+  BookingsSetCustomerNotesHeaders,
+  BookingsSetCustomerNotesOptions,
+  BookingsSetCustomerNotesPath,
+  BookingsSetCustomerNotesResponse,
+  BookingsSetCustomerNotesResponses,
+  BookingsSetCustomerNotesStatus200,
+  BookingsSetCustomerNotesStatus400,
+  BookingsSetCustomerNotesStatus401,
+  BookingsSetCustomerNotesStatus403,
+  BookingsSetCustomerNotesStatus404,
+  BookingsSetCustomerNotesStatus409,
+  BookingsSetCustomerNotesStatus422,
+  BookingsSetCustomerNotesStatus429,
+} from "./BookingsSetCustomerNotes.js";
 export type {
   BookingsUndoDepositReceivedHeaders,
   BookingsUndoDepositReceivedOptions,

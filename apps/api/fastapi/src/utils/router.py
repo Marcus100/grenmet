@@ -2,14 +2,13 @@ import logging
 
 import asyncpg
 from fastapi import APIRouter, Depends, Response, status
-from fastapi.concurrency import run_in_threadpool
 from pydantic.networks import EmailStr
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.auth.dependencies import get_current_active_superuser
 from src.dependencies import SessionDep
-from src.email import generate_test_email, send_email
+from src.email import generate_test_email, run_send, send_email
 from src.models import Message, ReadinessUnavailable
 from src.openapi_responses import AUTHENTICATED
 from src.utils import schema_release
@@ -90,7 +89,7 @@ router = APIRouter(prefix="/utils", tags=["utils"])
 )
 async def test_email(email_to: EmailStr) -> Message:
     email_data = generate_test_email(email_to=email_to)
-    await run_in_threadpool(
+    await run_send(
         send_email,
         email_to=email_to,
         subject=email_data.subject,
