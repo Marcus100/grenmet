@@ -202,7 +202,7 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - `/runtime-env.js` on each web app carries that environment's public settings (site and API address, Sentry, Turnstile key). It is cached up to 60 seconds, including at Cloudflare, so a settings change reaches browsers within a minute.
 
-- API health: `curl -fsS https://api.barrels.gd/api/v1/utils/health-check/`
+- API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
 
 ## Irreversible data migrations need a verified backup first
@@ -452,6 +452,20 @@ schema. A migration that cannot satisfy this needs a written recovery plan in th
 pull request before it merges. Do not run a migration `down` in production to roll
 back: restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
+
+How the older release starts on the newer schema: each prestart records its
+migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+that a newer, compatible release already migrated the main database and skips its
+own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+Two limits:
+
+- **Main database only.** The weather products, wxwatch, eRegister, janitorial and
+  transport databases migrate unconditionally. If the newer release migrated one of
+  them, the older image's prestart fails on the unknown revision and the rollback
+  does not start. Check the release's migration list before rolling back.
+- **Not before the lineage release.** An image from before the lineage tables
+  existed (PR #2063) has no such check: rolling back to it fails in prestart and
+  its readiness answers 503. Roll back only to releases that include #2063.
 
 **Web public settings.** A wrong site, API or Sentry value is fixed
 by correcting the GitHub environment variable and redeploying; no rebuild.
