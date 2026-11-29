@@ -847,8 +847,9 @@ async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
 async def sweep_booking_uploads(ctx: dict[str, Any]) -> int:
     """Hourly sweep of unreferenced booking uploads, 24 hours after upload (#1972).
 
-    Removal in Studio is therefore permanent within 25 hours at most. Batched and
-    idempotent; see src/storage/sweep.py."""
+    Removal in Studio is therefore permanent within 25 hours at most; the public
+    route stops serving the file sooner (#2014). Batched and idempotent; see
+    src/storage/sweep.py."""
     from src.database import async_session_factory
     from src.storage import sweep
 

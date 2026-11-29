@@ -83,8 +83,11 @@ def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
     )
 
 
-def _unreferenced() -> ColumnElement[bool]:
-    """SQL: no reference column points at this upload (NULL-safe, unlike NOT IN)."""
+def unreferenced() -> ColumnElement[bool]:
+    """SQL: no reference column points at this upload (NULL-safe, unlike NOT IN).
+
+    Also used by ``uploads.public_read_url``, which refuses to serve an old
+    unreferenced booking upload, so the sweep and the public route agree."""
     return and_(
         *(~exists().where(column == OrgUpload.id) for column in reference_columns())
     )
@@ -125,7 +128,7 @@ async def _sweep_batch(
                 OrgUpload.purpose.startswith(PURPOSE_PREFIX),
                 OrgUpload.created_at < cutoff,
                 or_(OrgUpload.completed_at.is_(None), OrgUpload.completed_at < cutoff),
-                _unreferenced(),
+                unreferenced(),
             )
             .order_by(OrgUpload.created_at, OrgUpload.id)
             .limit(batch_size)

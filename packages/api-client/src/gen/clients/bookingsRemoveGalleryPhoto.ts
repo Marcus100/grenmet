@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsRemoveGalleryPhoto.js";
 
 /**
- * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. The file is permanently deleted within 25 hours; until then its address still opens it.
+ * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within a few minutes, and the file is permanently deleted within 25 hours.
  * @summary Remove a gallery photograph
  * {@link /api/v1/bookings/org/gallery/:photo_id}
  */
