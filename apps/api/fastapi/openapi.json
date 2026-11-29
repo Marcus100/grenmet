@@ -14267,6 +14267,405 @@
         }
       }
     },
+    "/api/v1/bookings/org/customers/{customer_id}/notes": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Read the business's private notes about a customer",
+        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.",
+        "operationId": "bookingsGetCustomerNotes",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The customer's id.",
+              "title": "Customer Id"
+            },
+            "description": "The customer's id."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCustomerNotes"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsgetcustomernotes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Replace the business's private notes about a customer",
+        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.",
+        "operationId": "bookingsSetCustomerNotes",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The customer's id.",
+              "title": "Customer Id"
+            },
+            "description": "The customer's id."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingCustomerNotesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCustomerNotes"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingssetcustomernotes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/customers/{customer_id}/notes/history": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Every saved version of a customer's private notes",
+        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.",
+        "operationId": "bookingsGetCustomerNoteHistory",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The customer's id.",
+              "title": "Customer Id"
+            },
+            "description": "The customer's id."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCustomerNoteHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsgetcustomernotehistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/bookings/{booking_id}": {
       "get": {
         "tags": [
@@ -88307,6 +88706,150 @@
         "title": "BookingCustomerListItem",
         "description": "One customer of the business, with the facts its bookings give."
       },
+      "BookingCustomerNoteHistory": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/BookingCustomerNoteVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "versions"
+        ],
+        "title": "BookingCustomerNoteHistory",
+        "description": "Every saved version of a customer's notes, newest first (at most 50)."
+      },
+      "BookingCustomerNoteVersion": {
+        "properties": {
+          "staff_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Notes",
+            "description": "The text as saved; null when the notes were cleared."
+          },
+          "source": {
+            "$ref": "#/components/schemas/BookingNoteSource",
+            "description": "`edit`: a team member saved it. `merge`: two customers were joined."
+          },
+          "changed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By Name",
+            "description": "Who saved it; null for a merge, or a deleted or unnamed account."
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_notes",
+          "source",
+          "changed_by_name",
+          "changed_at"
+        ],
+        "title": "BookingCustomerNoteVersion"
+      },
+      "BookingCustomerNotes": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "staff_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Notes",
+            "description": "Plain text; render it as text with its line breaks, never as HTML."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "When the notes last changed; null when there are none."
+          },
+          "updated_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Name",
+            "description": "Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "staff_notes",
+          "updated_at"
+        ],
+        "title": "BookingCustomerNotes",
+        "description": "The business's private notes about one customer (#2054). Staff only: never\non a public page, an API-key read or an email."
+      },
+      "BookingCustomerNotesUpdate": {
+        "properties": {
+          "staff_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Notes",
+            "description": "Colour formula, allergies, preferences: anything staff should know. Plain text: line endings become `\\n`, control characters are dropped, blank clears it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_notes"
+        ],
+        "title": "BookingCustomerNotesUpdate"
+      },
       "BookingDepositCollection": {
         "type": "string",
         "enum": [
@@ -89118,6 +89661,15 @@
         ],
         "title": "BookingMyOrganisation",
         "description": "An organisation the caller can open in the studio, with their role in it."
+      },
+      "BookingNoteSource": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "merge"
+        ],
+        "title": "BookingNoteSource",
+        "description": "How a version of a customer's notes came about."
       },
       "BookingOrder": {
         "properties": {

@@ -391,6 +391,21 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   yet" with "Want online bookings for your business?" (Barrels support's
   address as a link and as text). Both states end with a "Joining a business
   that is already here?" card.
+- **Client notes** (#2054). A card titled "Client notes" on the Studio booking
+  page, directly under the status notices and above the actions, so an allergy
+  is read before the appointment. One plain line says "Only your team sees
+  these: formulas, allergies, preferences." The notes are plain text with
+  their line breaks kept, then "Updated <date and time> by <name>". Under them, a
+  native `<details>` "History (n)" lists every saved version, newest first: the
+  time, then "By <name>" ("By a team member" when the account has no name or was deleted, "Joined
+  from two customer records" for a merge), then the text or "Notes cleared.", each
+  with a thin left rule. With none it reads "No changes saved yet." When there are no
+  notes the card reads "No notes about this customer yet." "Add notes" or "Edit notes" (a secondary
+  button, every member) opens the card in place: a labelled text box
+  ("Notes about <customer>", five rows, a live "n of 2000" count, "Leave it empty
+  to remove the notes."), then Save notes (primary) and Cancel. A refusal is a
+  focused `role="alert"` line and keeps what was typed; a save says "Notes
+  saved." If the notes cannot be read the card says so and offers no editing. Notes merged from two contacts can run past 2000 characters: they read in full, and saving asks to shorten them. An erased customer's card refuses new notes with "This customer's details were erased."
 - **Starting prices** (#2054). A service marked "Starting price" in its
   Studio form (one checkbox under the money fields) shows "From EC$250"
   wherever its price appears: the booking page's rows and details, the sticky

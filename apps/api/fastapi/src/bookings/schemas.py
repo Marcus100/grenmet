@@ -1049,6 +1049,74 @@ class BookingCustomerList(BaseModel):
     customers: list[BookingCustomerListItem]
 
 
+#: Longest private customer note, after line endings are normalised.
+STAFF_NOTES_MAX = 2000
+
+
+class BookingCustomerNotes(BaseModel):
+    """The business's private notes about one customer (#2054). Staff only: never
+    on a public page, an API-key read or an email."""
+
+    customer_id: uuid.UUID
+    staff_notes: str | None = Field(
+        description="Plain text; render it as text with its line breaks, never as HTML."
+    )
+    updated_at: UtcDateTime | None = Field(
+        description="When the notes last changed; null when there are none."
+    )
+    updated_by_name: str | None = Field(
+        default=None,
+        description=(
+            "Who last saved them, as their account names them; null when there are "
+            "no notes, the last change was a merge, or that account has no name or "
+            "was deleted."
+        ),
+    )
+
+
+class BookingNoteSource(str, Enum):
+    """How a version of a customer's notes came about."""
+
+    EDIT = "edit"
+    MERGE = "merge"
+
+
+class BookingCustomerNoteVersion(BaseModel):
+    staff_notes: str | None = Field(
+        description="The text as saved; null when the notes were cleared."
+    )
+    source: BookingNoteSource = Field(
+        description="`edit`: a team member saved it. `merge`: two customers were joined."
+    )
+    changed_by_name: str | None = Field(
+        description="Who saved it; null for a merge, or a deleted or unnamed account."
+    )
+    changed_at: UtcDateTime
+
+
+class BookingCustomerNoteHistory(BaseModel):
+    """Every saved version of a customer's notes, newest first (at most 50)."""
+
+    customer_id: uuid.UUID
+    versions: list[BookingCustomerNoteVersion]
+
+
+class BookingCustomerNotesUpdate(BaseModel):
+    staff_notes: str | None = Field(
+        max_length=STAFF_NOTES_MAX,
+        description=(
+            "Colour formula, allergies, preferences: anything staff should know. "
+            "Plain text: line endings become `\\n`, control characters are dropped, "
+            "blank clears it."
+        ),
+    )
+
+    @field_validator("staff_notes", mode="before")
+    @classmethod
+    def _plain(cls, value: object) -> object:
+        return normalise_policy(value)
+
+
 # --- studio actions (B5) -------------------------------------------------------------
 
 
