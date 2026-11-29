@@ -211,6 +211,9 @@ services:
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       BOOKINGS_SSO_CLIENT_SECRET: ${BOOKINGS_SSO_CLIENT_SECRET:-}
+      # Businesses sign themselves up (ADR-0066). Off unless the GitHub environment
+      # variable BOOKINGS_SELF_SIGNUP_ENABLED is true (render-env.py).
+      BOOKINGS_SELF_SIGNUP_ENABLED: ${BOOKINGS_SELF_SIGNUP_ENABLED:-false}
       # Barrels account (ADR-0057). Empty secret keeps its sign-in off.
       ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
       ACCOUNT_SSO_CLIENT_SECRET: ${ACCOUNT_SSO_CLIENT_SECRET:-}
