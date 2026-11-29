@@ -637,7 +637,7 @@ async def erase_open_invitations_to(session: AsyncSession, *, email: str) -> int
     clean = notification_service.normalise_email(email)
     result = await session.execute(
         delete(Invitation).where(
-            Invitation.email == clean,
+            func.lower(func.trim(Invitation.email)) == clean,
             Invitation.accepted_at.is_(None),
             Invitation.revoked_at.is_(None),
         )

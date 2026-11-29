@@ -133,7 +133,17 @@ async def test_erasing_invitations_writes_no_address_to_the_audit_log(
     user = await make_user(db_async, email=address)
     org = await make_org(db_async, f"Audit {uuid.uuid4().hex[:6]}")
     invitation = _invitation(org.id, address)
-    db_async.add(invitation)
+    db_async.add_all(
+        [
+            invitation,
+            SuperuserInvitation(
+                email=address,
+                token_hash=_hash(uuid.uuid4().hex),
+                reason="Test",
+                expires_at=utc_now() + timedelta(days=2),
+            ),
+        ]
+    )
     await db_async.commit()
     before = await db_async.scalar(
         select(func.count())
@@ -151,3 +161,30 @@ async def test_erasing_invitations_writes_no_address_to_the_audit_log(
     # The deletion adds no audit copy of the address (an ORM delete would snapshot it).
     assert after == before
     assert await db_async.get(Invitation, invitation.id) is None
+
+
+async def test_legacy_rows_with_other_casing_are_erased_too(
+    db_async: AsyncSession,
+) -> None:
+    """Rows written before the hash and normalisation existed still match."""
+    address = _address()
+    user = await make_user(db_async, email=address)
+    org = await make_org(db_async, f"Legacy {uuid.uuid4().hex[:6]}")
+    legacy = _subscription(f" {address.upper()} ", "newsletter", "confirmed")
+    legacy.email_hash = None
+    db_async.add_all([legacy, _invitation(org.id, address.upper())])
+    await db_async.commit()
+    legacy_id = legacy.id
+
+    await service.delete_user(session=db_async, user=user)
+
+    row = await db_async.get(ListSubscription, legacy_id)
+    assert row is not None
+    assert row.status == SubscriptionStatus.UNSUBSCRIBED.value
+    assert row.email is None
+    assert row.email_hash == hash_email(address)
+    assert not await db_async.scalar(
+        select(func.count())
+        .select_from(Invitation)
+        .where(func.lower(Invitation.email) == address)
+    )

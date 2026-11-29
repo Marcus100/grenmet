@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 import jwt
 from jwt.exceptions import InvalidTokenError
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -460,7 +460,8 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
             .where(
                 or_(
                     ListSubscription.email_hash == address_hash,
-                    ListSubscription.email == clean,
+                    # Legacy rows may predate the hash and normalisation.
+                    func.lower(func.trim(ListSubscription.email)) == clean,
                 ),
                 ListSubscription.status != SubscriptionStatus.UNSUBSCRIBED.value,
             )
