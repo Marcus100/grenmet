@@ -1,5 +1,9 @@
 # Backlog queue: every open issue and pull request, in build order
 
+**Status:** Active plan; owner instruction of 2026-11-29 (pause staging and unplanned work, implement and close everything)  
+**Owner:** Barrels Grenada  
+**Last updated:** 2026-11-29 (all 194 issues and 8 PRs read; wave 0 closes done)
+
 Owner instruction, 29 Nov 2026: staging promotion and unplanned new work are paused, and every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow.
 
 **How to use it**
@@ -14,19 +18,19 @@ Sizes: **S** under half a day, **M** 1-2 days, **L** 3-5 days, **XL** must be sp
 
 ## Wave 0: close what is already done
 Each is closed with a note giving the evidence.
-- [ ] #364 and #976, oversized modules: duplicates of #1042, with their file lists folded into it.
-- [ ] #433 worktree removal: `scripts/agents/worktree-clean.mjs` exists.
-- [ ] #506 pnpm setup hang: `bootstrap-pnpm.sh` uses corepack with a timeout.
-- [ ] #591 lock-push gate: `.husky/pre-push` skips the gate for agent locks.
-- [ ] #722 SURFACE pins: all on dev.
-- [ ] #746 Trivy (Debian 12): the base image is now trixie, uv is fixed, and the remaining findings have no fix upstream.
-- [ ] #977 cleanup risks: only one ADR-0047 TODO is left.
-- [ ] #1408 transitions decision: shipped (cab761eff, 22c4da808, #1426).
-- [ ] #1540 CI health report: stale weekly report.
-- [ ] #1976 release-plan decisions: recorded. Its three follow-ups are in Wave 4.
+- [x] #364 and #976, oversized modules: duplicates of #1042, with their file lists folded into it.
+- [x] #433 worktree removal: `scripts/agents/worktree-clean.mjs` exists.
+- [x] #506 pnpm setup hang: `bootstrap-pnpm.sh` uses corepack with a timeout.
+- [x] #591 lock-push gate: `.husky/pre-push` skips the gate for agent locks.
+- [x] #722 SURFACE pins: all on dev.
+- [x] #746 Trivy (Debian 12): the base image is now trixie, uv is fixed, and the remaining findings have no fix upstream.
+- [x] #977 cleanup risks: only one ADR-0047 TODO is left.
+- [x] #1408 transitions decision: shipped (cab761eff, 22c4da808, #1426).
+- [x] #1540 CI health report: stale weekly report.
+- [x] #1976 release-plan decisions: recorded. Its three follow-ups are in Wave 4.
 - [ ] #1373 profile fundamentals: close once ADR-0058 is checked against the bullets. The build lives in #1654 and #1377.
 - [ ] #1665 notifications stories: close after verifying 6.3 end to end.
-- [ ] #1799 release pre-flight: close after confirming that the skill reads dev CI.
+- [x] #1799 release pre-flight: close after confirming that the skill reads dev CI.
 
 ## Wave 1: unblock the pipeline (PRs, CI and tooling)
 - [ ] PR #2080 npm minor/patch group: fix `useImportType` per package with `biome check --write`, then CI. **(owner merge)** Closes #2021.
