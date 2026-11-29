@@ -752,7 +752,7 @@ describe("blocked time on the agenda", () => {
     ]);
   });
 
-  it("reads blocks for the day on the business clock, once per provider", async () => {
+  it("reads blocks for the day on the business clock, once per active provider", async () => {
     vi.mocked(getAgenda).mockResolvedValue(agenda([]));
     render(
       await AgendaPage({
@@ -760,7 +760,15 @@ describe("blocked time on the agenda", () => {
         searchParams: search({ view: "day", date: "2026-10-21" }),
       })
     );
-    expect(listExceptions).toHaveBeenCalledTimes(3);
+    // Maya and Kofi are active; the retired provider's blocks are not read.
+    expect(listExceptions).toHaveBeenCalledTimes(2);
+    expect(listExceptions).not.toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "88888888-8888-4888-8888-888888888888",
+      expect.anything(),
+      expect.anything()
+    );
     expect(listExceptions).toHaveBeenCalledWith(
       "tok",
       ORG_ID,

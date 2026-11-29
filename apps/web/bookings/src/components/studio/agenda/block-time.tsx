@@ -5,7 +5,12 @@
 // so the business-clock rules and the API's field errors are the same. Success
 // refreshes the agenda, so the block appears in place. A refusal keeps what was
 // typed and names the field at fault.
+//
+// A block stops new bookings only. Existing bookings in the time stay where
+// they are, so the dialog lists the ones it overlaps (for the person chosen)
+// and says the owner moves or cancels them by hand.
 
+import { formatTime } from "@barrelsgd/bookings-web/lib/booking-format";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Dialog,
@@ -28,6 +33,7 @@ import {
   INPUT,
   SettingsResult,
 } from "@/components/studio/settings/settings-ui";
+import { type BlockBooking, overlappingBookings } from "@/lib/agenda-blocks";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
 import { type ActionState, IDLE } from "@/lib/studio-action-state";
 import type { TimeOffFieldErrors, TimeOffState } from "@/lib/time-off";
@@ -39,6 +45,7 @@ const REASON_MAX_CHARS = 200;
 /** The default block when the agenda opens on a day: nine to ten on the business clock. */
 const DEFAULT_START = "09:00";
 const DEFAULT_END = "10:00";
+const SAVED_NOTICE = "Time blocked. It shows below.";
 
 export interface BlockTimeProvider {
   id: string;
@@ -46,6 +53,8 @@ export interface BlockTimeProvider {
 }
 
 export interface BlockTimeButtonProps {
+  /** The agenda's bookings, to list the ones a new block would overlap. */
+  bookings: BlockBooking[];
   /** The day the block starts on, "YYYY-MM-DD" on the business clock. */
   day: string;
   /** The provider selected first (the agenda's filter), when one is set. */
@@ -57,6 +66,7 @@ export interface BlockTimeButtonProps {
 }
 
 export function BlockTimeButton({
+  bookings,
   day,
   defaultProviderId,
   orgSlug,
@@ -69,13 +79,21 @@ export function BlockTimeButton({
 
   const saved = useCallback(() => {
     setOpen(false);
-    setNotice({ status: "success", message: "Time blocked. It shows below." });
+    setNotice({ status: "success", message: SAVED_NOTICE });
     router.refresh();
   }, [router]);
 
+  // Opening the dialog again clears the last notice, so it never hangs around.
+  const change = useCallback((next: boolean) => {
+    if (next) {
+      setNotice(IDLE);
+    }
+    setOpen(next);
+  }, []);
+
   return (
     <div className="space-y-2">
-      <Dialog onOpenChange={setOpen} open={open}>
+      <Dialog onOpenChange={change} open={open}>
         <DialogTrigger
           render={<Button className={TARGET} size="touch" variant="outline" />}
         >
@@ -83,6 +101,7 @@ export function BlockTimeButton({
         </DialogTrigger>
         <DialogContent>
           <BlockTimeForm
+            bookings={bookings}
             day={day}
             defaultProviderId={defaultProviderId}
             onSaved={saved}
@@ -99,6 +118,7 @@ export function BlockTimeButton({
 
 /** The form inside the dialog. Closing the dialog unmounts it, so each opening starts clean. */
 function BlockTimeForm({
+  bookings,
   day,
   defaultProviderId,
   onSaved,
@@ -106,6 +126,7 @@ function BlockTimeForm({
   providers,
   zone,
 }: {
+  bookings: BlockBooking[];
   day: string;
   defaultProviderId: string;
   onSaved: () => void;
@@ -117,8 +138,18 @@ function BlockTimeForm({
     saveTimeOffAction.bind(null, orgSlug),
     IDLE
   );
+  const [providerId, setProviderId] = useState(defaultProviderId);
+  const [startsAt, setStartsAt] = useState(`${day}T${DEFAULT_START}`);
+  const [endsAt, setEndsAt] = useState(`${day}T${DEFAULT_END}`);
   const fields: TimeOffFieldErrors =
     state.status === "error" ? (state.fields ?? {}) : {};
+  const overlaps = overlappingBookings(
+    bookings,
+    providerId,
+    startsAt,
+    endsAt,
+    zone
+  );
   const ids = useId();
 
   useEffect(() => {
@@ -132,8 +163,9 @@ function BlockTimeForm({
       <DialogHeader>
         <DialogTitle>Block this time</DialogTitle>
         <DialogDescription>
-          Customers cannot book a blocked time. Dates are on the business clock
-          ({zone}).
+          Customers cannot book a blocked time. Existing bookings in this time
+          stay where they are: move or cancel them by hand. Dates are on the
+          business clock ({zone}).
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-1">
@@ -142,10 +174,11 @@ function BlockTimeForm({
         </Label>
         <NativeSelect
           className="w-full [&_select]:h-11"
-          defaultValue={defaultProviderId}
           id={`${ids}-provider`}
           name="providerId"
+          onChange={(event) => setProviderId(event.target.value)}
           required
+          value={providerId}
         >
           {providers.map((provider) => (
             <NativeSelectOption key={provider.id} value={provider.id}>
@@ -155,19 +188,24 @@ function BlockTimeForm({
         </NativeSelect>
       </div>
       <TimeField
-        defaultValue={`${day}T${DEFAULT_START}`}
         error={fields.startsAt}
         id={`${ids}-starts`}
         label="Starts"
         name="startsAt"
+        onChange={setStartsAt}
+        value={startsAt}
       />
       <TimeField
-        defaultValue={`${day}T${DEFAULT_END}`}
         error={fields.endsAt}
         id={`${ids}-ends`}
         label="Ends"
         name="endsAt"
+        onChange={setEndsAt}
+        value={endsAt}
       />
+      {overlaps.length > 0 ? (
+        <OverlapList bookings={overlaps} zone={zone} />
+      ) : null}
       <div className="space-y-1">
         <Label className="font-medium" htmlFor={`${ids}-reason`}>
           Reason (optional)
@@ -205,18 +243,52 @@ function BlockTimeForm({
   );
 }
 
+/** The bookings the typed time overlaps. They are not changed; the owner handles them. */
+function OverlapList({
+  bookings,
+  zone,
+}: {
+  bookings: BlockBooking[];
+  zone: string;
+}) {
+  return (
+    <section
+      aria-labelledby="block-overlap-heading"
+      className="border-border space-y-2 rounded-lg border p-3"
+    >
+      <h3 className="font-medium" id="block-overlap-heading">
+        Bookings in this time ({bookings.length})
+      </h3>
+      <p className="text-muted-foreground text-sm">
+        They stay as they are. Move or cancel them by hand.
+      </p>
+      <ul className="space-y-1 text-sm">
+        {bookings.map((booking) => (
+          <li key={booking.id}>
+            {booking.customer_name}, {booking.service_name},{" "}
+            {formatTime(booking.starts_at, zone)} to{" "}
+            {formatTime(booking.ends_at, zone)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function TimeField({
-  defaultValue,
   error,
   id,
   label,
   name,
+  onChange,
+  value,
 }: {
-  defaultValue: string;
   error: string | undefined;
   id: string;
   label: string;
   name: string;
+  onChange: (value: string) => void;
+  value: string;
 }) {
   const errorId = `${id}-error`;
   return (
@@ -228,11 +300,12 @@ function TimeField({
         aria-describedby={error ? errorId : undefined}
         aria-invalid={error ? true : undefined}
         className={INPUT}
-        defaultValue={defaultValue}
         id={id}
         name={name}
+        onChange={(event) => onChange(event.target.value)}
         required
         type="datetime-local"
+        value={value}
       />
       {error ? (
         <p className="text-destructive text-sm font-medium" id={errorId}>

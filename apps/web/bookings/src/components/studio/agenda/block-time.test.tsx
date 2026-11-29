@@ -20,12 +20,60 @@ const OPEN = /^Block this time$/u;
 const SUBMIT = "Block time";
 const ALERT_TITLE = "That time is not free.";
 const ALERT_NEXT = "Pick another time, or check the bookings on this day.";
+const SAVED = "Time blocked. It shows below.";
+const STAY_COPY = /Existing bookings in this time stay where they are/u;
+const ADA = /Ada Lovelace/u;
+const GRACE = /Grace Hopper/u;
+const EVE = /Eve Polgar/u;
+const ENDS = "Ends";
+const STARTS = "Starts";
+const MAYA_SELECT = "Person";
+const KOFI_ID = "66666666-6666-4666-8666-666666666666";
+// Business-clock 09:30 to 10:00 on 20 Nov is 13:30Z to 14:00Z (UTC-4).
+const booked = (
+  id: string,
+  customer: string,
+  provider: string,
+  starts: string,
+  ends: string,
+  status: "confirmed" | "cancelled" = "confirmed"
+) => ({
+  id,
+  customer_name: customer,
+  ends_at: ends,
+  provider_id: provider,
+  service_name: "Massage",
+  starts_at: starts,
+  status,
+});
+const ADA_BOOKING = booked(
+  "a1",
+  "Ada Lovelace",
+  MAYA,
+  "2026-11-20T13:30:00Z",
+  "2026-11-20T14:00:00Z"
+);
+const GRACE_BOOKING = booked(
+  "g1",
+  "Grace Hopper",
+  KOFI_ID,
+  "2026-11-20T13:30:00Z",
+  "2026-11-20T14:00:00Z"
+);
+const EVE_BOOKING = booked(
+  "e1",
+  "Eve Polgar",
+  MAYA,
+  "2026-11-20T15:00:00Z",
+  "2026-11-20T16:00:00Z"
+);
 
 function renderButton(
   overrides: Partial<Parameters<typeof BlockTimeButton>[0]> = {}
 ) {
   return render(
     <BlockTimeButton
+      bookings={[]}
       day={DAY}
       defaultProviderId={MAYA}
       orgSlug="sea-salt"
@@ -127,5 +175,69 @@ describe("error state", () => {
     expect(screen.getByLabelText("Ends")).toHaveValue(`${DAY}T08:00`);
     expect(router.refresh).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("bookings the block would overlap", () => {
+  it("says existing bookings stay and lists the overlapping ones for the chosen person", async () => {
+    renderButton({ bookings: [ADA_BOOKING, GRACE_BOOKING, EVE_BOOKING] });
+    const dialog = await openDialog();
+    expect(dialog).toHaveTextContent(STAY_COPY);
+    expect(screen.getByText(ADA)).toBeVisible();
+    expect(screen.queryByText(GRACE)).not.toBeInTheDocument();
+    expect(screen.queryByText(EVE)).not.toBeInTheDocument();
+  });
+
+  it("updates the list when the person changes", async () => {
+    renderButton({ bookings: [ADA_BOOKING, GRACE_BOOKING] });
+    await openDialog();
+    fireEvent.change(screen.getByLabelText(MAYA_SELECT), {
+      target: { value: KOFI_ID },
+    });
+    expect(screen.getByText(GRACE)).toBeVisible();
+    expect(screen.queryByText(ADA)).not.toBeInTheDocument();
+  });
+
+  it("updates the list when the end time widens the block", async () => {
+    renderButton({ bookings: [ADA_BOOKING, EVE_BOOKING] });
+    await openDialog();
+    expect(screen.queryByText(EVE)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(ENDS), {
+      target: { value: `${DAY}T12:00` },
+    });
+    expect(screen.getByText(EVE)).toBeVisible();
+    expect(screen.getByLabelText(STARTS)).toHaveValue(`${DAY}T09:00`);
+  });
+
+  it("does not list a cancelled booking", async () => {
+    renderButton({
+      bookings: [
+        booked(
+          "c1",
+          "Ada Lovelace",
+          MAYA,
+          "2026-11-20T13:30:00Z",
+          "2026-11-20T14:00:00Z",
+          "cancelled"
+        ),
+      ],
+    });
+    await openDialog();
+    expect(screen.queryByText(ADA)).not.toBeInTheDocument();
+  });
+});
+
+describe("the success notice", () => {
+  it("clears when the dialog is opened again", async () => {
+    renderButton();
+    await openDialog();
+    fireEvent.click(screen.getByRole("button", { name: SUBMIT }));
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+
+    await openDialog();
+    expect(screen.queryByText(SAVED)).not.toBeInTheDocument();
   });
 });

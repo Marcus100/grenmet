@@ -27,6 +27,7 @@ import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK, FOCUS } from "@/components/studio/studio-ui";
 import { env } from "@/env";
 import {
+  type BlockBooking,
   type BlockBounds,
   blockBounds,
   blocksByDay,
@@ -213,6 +214,9 @@ export default async function AgendaPage({
   const activeProviders = providers.filter((item) => item.active);
   const canManage = canManageBookings(org.value.role);
   const blockAction = blockActionFor({
+    bookings: agenda.ok
+      ? agenda.value.days.flatMap((entry) => entry.bookings.map(toBlockBooking))
+      : [],
     canManage,
     filteredProviderId: providerId,
     orgSlug,
@@ -377,12 +381,14 @@ async function setupChecklistSteps(
  * active person to block. The filtered person is the default when one is set.
  */
 function blockActionFor({
+  bookings,
   canManage,
   filteredProviderId,
   orgSlug,
   providers,
   zone,
 }: {
+  bookings: BlockBooking[];
   canManage: boolean;
   filteredProviderId: string | undefined;
   orgSlug: string;
@@ -394,6 +400,7 @@ function blockActionFor({
     return null;
   }
   return {
+    bookings,
     defaultProviderId,
     orgSlug,
     providers: providers.map((item) => ({ id: item.id, name: item.name })),
@@ -401,20 +408,36 @@ function blockActionFor({
   };
 }
 
+/** The booking fields the block dialog may show: no contact details reach the client. */
+function toBlockBooking(booking: BookingAgendaItem): BlockBooking {
+  return {
+    customer_name: booking.customer_name,
+    ends_at: booking.ends_at,
+    id: booking.id,
+    provider_id: booking.provider_id,
+    service_name: booking.service_name,
+    starts_at: booking.starts_at,
+    status: booking.status,
+  };
+}
+
 /**
- * The blocked time for the days on screen: one read per provider (filtered to
- * the chosen provider). A failed read gives no blocks and says so; the bookings
+ * The blocked time for the days on screen: one read per active provider
+ * (filtered to the chosen provider). A retired person's old blocks are not
+ * read: the API has no organisation-wide exceptions list, and a retired person
+ * takes no new blocks. A failed read gives no blocks and says so; the bookings
  * still show. `reportError` records the fault.
  */
 async function loadBlocks(
   accessToken: string,
   organisationId: string,
-  providers: { id: string }[],
+  providers: { active: boolean; id: string }[],
   providerId: string | undefined,
   bounds: BlockBounds
 ): Promise<{ blocks: BookingExceptionPublic[]; failed: boolean }> {
   const targets = providers.filter(
-    (item) => providerId === undefined || item.id === providerId
+    (item) =>
+      item.active && (providerId === undefined || item.id === providerId)
   );
   const reads = await Promise.all(
     targets.map((item) =>
@@ -437,6 +460,7 @@ async function loadBlocks(
 }
 
 interface BlockAction {
+  bookings: BlockBooking[];
   defaultProviderId: string;
   orgSlug: string;
   providers: { id: string; name: string }[];
@@ -489,6 +513,7 @@ function AgendaDays({
   const dayAction =
     range.view === "day" && blockAction ? (
       <BlockTimeButton
+        bookings={blockAction.bookings}
         day={range.day}
         defaultProviderId={blockAction.defaultProviderId}
         orgSlug={blockAction.orgSlug}
@@ -579,6 +604,7 @@ function AgendaDays({
                 </h3>
                 {blockAction ? (
                   <BlockTimeButton
+                    bookings={blockAction.bookings}
                     day={day}
                     defaultProviderId={blockAction.defaultProviderId}
                     orgSlug={blockAction.orgSlug}
@@ -607,6 +633,7 @@ function AgendaDays({
                       <AgendaBlock
                         block={entry.item}
                         canManage={canManage}
+                        day={day}
                         orgSlug={orgSlug}
                         providerName={providerNames.get(entry.item.provider_id)}
                         timezone={timezone}

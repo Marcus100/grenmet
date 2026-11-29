@@ -20,6 +20,8 @@ const TIME_RANGE = /9:00.*to.*10:00/u;
 const STATUS_WORDS = /Confirmed|Pending|Awaiting/u;
 // The trigger also names the period in a screen-reader span, so match the start.
 const UNDO = /^Remove block/u;
+const FROM_SIX = /^From 6:00\s?pm$/iu;
+const UNTIL_NINE = /^Until 9:00\s?am$/iu;
 const CONFIRM = "Remove time off";
 const REFUSED = "That time off no longer exists.";
 
@@ -40,6 +42,7 @@ function renderBlock(
     <AgendaBlock
       block={block}
       canManage
+      day="2026-11-20"
       orgSlug="sea-salt"
       providerName="Maya"
       timezone={ZONE}
@@ -89,6 +92,30 @@ describe("how a block is rendered", () => {
     expect(
       screen.queryByRole("button", { name: UNDO })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("a block over several days", () => {
+  // Monday 18:00 to Wednesday 09:00 on the business clock.
+  const multi: BookingExceptionPublic = {
+    ...block,
+    starts_at: "2026-11-16T22:00:00Z",
+    ends_at: "2026-11-18T13:00:00Z",
+  };
+
+  it("shows from the start time on the first day", () => {
+    renderBlock({ block: multi, day: "2026-11-16" });
+    expect(screen.getByText(FROM_SIX)).toBeVisible();
+  });
+
+  it("shows all day on a day in the middle", () => {
+    renderBlock({ block: multi, day: "2026-11-17" });
+    expect(screen.getByText("All day")).toBeVisible();
+  });
+
+  it("shows until the end time on the last day", () => {
+    renderBlock({ block: multi, day: "2026-11-18" });
+    expect(screen.getByText(UNTIL_NINE)).toBeVisible();
   });
 });
 
