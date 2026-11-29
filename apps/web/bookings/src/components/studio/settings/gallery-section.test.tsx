@@ -168,7 +168,7 @@ describe("the gallery section", () => {
     });
     expect(screen.getAllByRole("img").length).toBe(1);
     // Says what removing really does (#1972): gone from view now, from storage
-    // within a day, and a direct link keeps working until then.
+    // within a day, and its direct link stops working within about an hour (#2014).
     expect(
       await screen.findByText(`Photograph removed. ${REMOVED_IMAGE_NOTE}`)
     ).toBeInTheDocument();

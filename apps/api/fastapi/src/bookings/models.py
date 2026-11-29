@@ -238,10 +238,10 @@ class BookingProfile(Base):
     #: the Barrels navy when it fails 4.5:1 against white (``src/email_colour.py``).
     brand_color: Mapped[str | None] = mapped_column(String(7))
     #: A completed ``booking-logo`` upload (``src/storage``); no cross-database FK.
-    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: A completed ``booking-cover`` upload: the wide photo of the home page card and
     #: storefront. No cross-database FK, same as the logo.
-    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: ``BookingBusinessType``, the home page filter; null until chosen.
     business_type: Mapped[str | None] = mapped_column(String(20), default=None)
     #: Add-ons (owner request 23 Nov 2026): off by default. While off, add-on
@@ -358,7 +358,7 @@ class GalleryPhoto(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.organisation.id"), index=True
     )
-    file_id: Mapped[uuid.UUID] = mapped_column()
+    file_id: Mapped[uuid.UUID] = mapped_column(index=True)
     sort_order: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
