@@ -350,3 +350,132 @@ async def test_the_organiser_is_approved_by_the_demo_moderator(
     )
     assert actor == moderator
     assert actor != organiser_owner
+
+
+@pytest.mark.asyncio
+async def test_unverified_member_email_is_refused_cleanly(
+    db_async: AsyncSession,
+) -> None:
+    member = await make_user(
+        db_async, email="unverified.tester@example.org", verified=False
+    )
+    with pytest.raises(seed.DemoSeedRefusedError, match="verified"):
+        await seed.seed_demo(db_async, member_email=member.email)
+    assert await db_async.get(PlatformOrganisation, seed.STUDIO_ID) is None
+    assert await db_async.scalar(select(func.count()).select_from(Outbox)) == 0
+
+
+@pytest.mark.asyncio
+async def test_member_email_queues_no_mail_to_a_real_address(
+    db_async: AsyncSession,
+) -> None:
+    member = await make_user(db_async, email="tester.real@example.org")
+    result = await seed.seed_demo(db_async, member_email=member.email)
+    assert result.created
+    rows = (
+        await db_async.scalars(
+            select(Outbox).where(Outbox.created_at >= result.started)
+        )
+    ).all()
+    for row in rows:
+        to_email = row.payload.get("to_email")
+        if to_email is not None:
+            assert "example.com" in str(to_email), row.topic
+            assert to_email != member.email
+
+
+@pytest.mark.asyncio
+async def test_other_organisations_pending_outbox_rows_survive(
+    db_async: AsyncSession,
+) -> None:
+    from datetime import timedelta
+
+    from src.organisations import service as organisations
+    from src.organisations.models import OrganisationKind
+    from src.utils.datetime import utc_now
+
+    other_org = "demo-other-org-survives"
+    await organisations.create_organisation(
+        db_async,
+        name="Other Org (test)",
+        kind=OrganisationKind.CLIENT,
+        slug=other_org,
+        organisation_id=other_org,
+    )
+    # Created after the run starts, so only the organisation, entity and address
+    # rules (not the time window) can protect them.
+    later = utc_now() + timedelta(hours=1)
+    rows = [
+        Outbox(
+            organisation_id=other_org,
+            topic="events.notify",
+            payload={"kind": "listing.published", "entity_id": "not-demo-entity"},
+            dedupe_key="other-org:survives:1",
+            created_at=later,
+        ),
+        Outbox(
+            organisation_id=None,
+            topic="email.send",
+            payload={"to_email": "someone@example.org", "entity_id": "unrelated"},
+            dedupe_key="other-org:survives:2",
+            created_at=later,
+        ),
+    ]
+    db_async.add_all(rows)
+    await db_async.commit()
+
+    await seed.seed_demo(db_async)
+
+    for row in rows:
+        await db_async.refresh(row)
+        assert row.status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_runs_create_no_duplicates(db_async: AsyncSession) -> None:
+    import asyncio
+
+    from src.database import async_session_factory
+
+    async def run_once() -> None:
+        async with async_session_factory() as session:
+            await seed.seed_demo(session)
+
+    await asyncio.gather(run_once(), run_once())
+
+    studio_rows = await db_async.scalar(
+        select(func.count())
+        .select_from(PlatformOrganisation)
+        .where(PlatformOrganisation.id == seed.STUDIO_ID)
+    )
+    assert studio_rows == 1
+    snapshot = await _snapshot(db_async)
+    assert snapshot["services"] == 3
+    assert snapshot["providers"] == 2
+    assert snapshot["profiles"] == 1
+    assert snapshot["organisers"] == 2
+    assert snapshot["listings"] == 2
+    assert snapshot["orders"] == 3
+    assert snapshot["bookings"] == {
+        "confirmed": 3,
+        "completed": 1,
+        "no_show": 1,
+        "cancelled": 1,
+        "pending": 1,
+        "pending_payment": 1,
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_run_releases_its_advisory_lock(db_async: AsyncSession) -> None:
+    from sqlalchemy import text
+
+    # pg_locks lists every session's advisory locks, so this sees a lock held on
+    # any connection (a re-entrant try-lock on a pooled connection would not).
+    held = text(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
+        "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
+        "AND classid = 0 AND objid = :id AND objsubid = 1"
+    )
+    await seed.seed_demo(db_async)
+    assert await db_async.scalar(held, {"id": seed._LOCK_ID}) == 0
