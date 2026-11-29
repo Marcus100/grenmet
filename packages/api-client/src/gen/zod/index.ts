@@ -455,6 +455,7 @@ export {
   authDeleteRoleStatus422Schema,
 } from "./authDeleteRoleSchema.js";
 export {
+  authDeleteUserMeBodySchema,
   authDeleteUserMeErrorSchema,
   authDeleteUserMeResponseSchema,
   authDeleteUserMeStatus200Schema,
@@ -11407,6 +11408,7 @@ export { updatePasswordSchema } from "./updatePasswordSchema.js";
 export { uploadRequestSchema } from "./uploadRequestSchema.js";
 export { uploadTicketSchema } from "./uploadTicketSchema.js";
 export { userCreateSchema } from "./userCreateSchema.js";
+export { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 export { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 export { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
 export { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesCmsAccessEnumSchema.js";

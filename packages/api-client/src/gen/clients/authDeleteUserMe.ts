@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthDeleteUserMe.js";
 
 /**
- * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first.
+ * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
  * {@link /api/v1/auth/users/me}
  */
@@ -25,6 +25,7 @@ export function authDeleteUserMe<ThrowOnError extends boolean = true>(
       method: "DELETE",
       url: "/api/v1/auth/users/me",
       security: [{ type: "oauth2" }],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: config.throwOnError ?? true,
     }) as Promise<RequestResult<AuthDeleteUserMeResponses, ThrowOnError>>

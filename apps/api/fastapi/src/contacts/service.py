@@ -308,6 +308,9 @@ async def link_verified_account(
         return False
     with _system_actor(session):
         contact.user_id = user_id
+        # Linked to an account again: the old deleted-account handle no longer
+        # describes this record (#2007), and must not let that deletion erase it.
+        contact.former_user_id = None
         await _record_account_marker(
             session, contact, "link_account", {"account": (None, "linked")}
         )
@@ -315,8 +318,14 @@ async def link_verified_account(
     return True
 
 
-async def unlink_account(session: AsyncSession, user_id: uuid.UUID) -> int:
+async def unlink_account(
+    session: AsyncSession, user_id: uuid.UUID, *, account_deleted: bool = False
+) -> int:
     """Clear the account link on every contact of ``user_id``; returns how many.
+
+    ``account_deleted`` keeps a pseudonymous handle (``former_user_id``) so a later
+    erasure request still finds the person's contacts (#2007); an email change
+    keeps none, because the account lives on.
 
     Called when the account's email changes or the account is deleted: a link
     earned by an address the person no longer holds must not keep their past
@@ -338,6 +347,8 @@ async def unlink_account(session: AsyncSession, user_id: uuid.UUID) -> int:
     with _system_actor(session):
         for contact in contacts:
             contact.user_id = None
+            if account_deleted:
+                contact.former_user_id = user_id
             await _record_account_marker(
                 session, contact, "unlink_account", {"account": ("linked", "unlinked")}
             )
@@ -418,6 +429,12 @@ async def merge_contacts(
     keep.name = keep.name or drop.name
     keep.phone = keep.phone or drop.phone
     keep.user_id = keep.user_id or drop.user_id
+    # A merge must not lose the handle a deleted account left (#2007).
+    keep.former_user_id = keep.former_user_id or drop.former_user_id
+    if keep.user_id is not None:
+        # A live link wins: a stale handle beside it would let deleting the old
+        # account (with its opt-in) erase the new owner's record.
+        keep.former_user_id = None
     # An address-less contact (a walk-in) takes the other record's address. The
     # unique (organisation, email_hash) means the dropped row must go first.
     inherit = (
@@ -442,6 +459,31 @@ async def merge_contacts(
     await session.flush()
     logger.info("Contact merged", extra={"organisation_id": organisation_id})
     return keep
+
+
+async def erase_account_contacts(
+    session: AsyncSession, user_id: uuid.UUID, *, actor: User | None = None
+) -> int:
+    """Erase every business contact of one Barrels ID: those still linked to it and
+    those linked before the account was deleted (``former_user_id``). Account
+    deletion runs this when the person asks businesses to erase their details
+    (#2007), and support can run it for a later request. Returns how many contacts
+    were erased now; already-erased ones are re-run (``erase_contact``) but not
+    counted. The caller commits."""
+    contacts = (
+        await session.scalars(
+            select(Contact)
+            .where(or_(Contact.user_id == user_id, Contact.former_user_id == user_id))
+            .order_by(Contact.id)
+            .with_for_update()
+        )
+    ).all()
+    erased = 0
+    for contact in contacts:
+        if contact.erased_at is None:
+            erased += 1
+        await erase_contact(session, contact, actor=actor)
+    return erased
 
 
 async def erase_contact(
@@ -485,6 +527,7 @@ async def erase_contact(
     contact.name = None
     contact.phone = None
     contact.user_id = None
+    contact.former_user_id = None
     contact.erased_at = utc_now()
     # A domain may hold a copy of these details beside its role row (bookings
     # keeps the name typed on each booking, which its views prefer), so the
