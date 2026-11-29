@@ -1,6 +1,10 @@
 import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPublicBusinesses } from "@/lib/public-businesses";
+import {
+  DIRECTORY_MAX_PAGES,
+  getAllPublicBusinesses,
+  getPublicBusinesses,
+} from "@/lib/public-businesses";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
@@ -77,5 +81,74 @@ describe("getPublicBusinesses", () => {
     );
     const [error] = reportError.mock.calls[0] ?? [];
     expect(inspect(error, { depth: 6 })).not.toContain("fake-secret");
+  });
+});
+
+const card = (slug: string) => ({ slug, name: slug });
+
+function pages(answers: (object | number)[]) {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((request: Request) => {
+      asked.push(new URL(request.url).searchParams.get("page") ?? "");
+      const answer = answers[asked.length - 1];
+      return Promise.resolve(
+        typeof answer === "number"
+          ? Response.json({ detail: "no" }, { status: answer })
+          : Response.json(answer)
+      );
+    })
+  );
+  return asked;
+}
+
+describe("getAllPublicBusinesses", () => {
+  beforeEach(() => {
+    reportError.mockClear();
+  });
+
+  it("reads page by page until has_more is false, and is complete", async () => {
+    const asked = pages([
+      { ...PAGE, items: [card("a")], has_more: true },
+      { ...PAGE, items: [card("b")], has_more: false },
+    ]);
+    const result = await getAllPublicBusinesses("test");
+    vi.unstubAllGlobals();
+    expect(asked).toEqual(["1", "2"]);
+    expect(result.businesses?.map(({ slug }) => slug)).toEqual(["a", "b"]);
+    expect(result.complete).toBe(true);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("keeps earlier pages when a later one fails, but is not complete", async () => {
+    pages([{ ...PAGE, items: [card("a")], has_more: true }, 503]);
+    const result = await getAllPublicBusinesses("test");
+    vi.unstubAllGlobals();
+    expect(result.businesses?.map(({ slug }) => slug)).toEqual(["a"]);
+    expect(result.complete).toBe(false);
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("answers null when the first page fails", async () => {
+    pages([503]);
+    const result = await getAllPublicBusinesses("test");
+    vi.unstubAllGlobals();
+    expect(result).toEqual({ businesses: null, complete: false });
+  });
+
+  it("stops at the page cap and reports the truncation", async () => {
+    const asked = pages(
+      Array.from({ length: DIRECTORY_MAX_PAGES + 1 }, (_, index) => ({
+        ...PAGE,
+        items: [card(`b${index}`)],
+        has_more: true,
+      }))
+    );
+    const result = await getAllPublicBusinesses("test");
+    vi.unstubAllGlobals();
+    expect(asked).toHaveLength(DIRECTORY_MAX_PAGES);
+    expect(result.complete).toBe(false);
+    expect(reportError).toHaveBeenCalledOnce();
   });
 });
