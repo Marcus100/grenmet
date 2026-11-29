@@ -288,6 +288,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   page action: it lives in the shell's top bar. Lists are rows with a 56 px tap area
   inside a card. Press feedback is a 120 ms colour change
   and nothing else; no animation.
+- **Blocked time** (agenda, #1978). A block is a time-off exception, not a booking: a dashed outline on the muted surface, the words "Time blocked for <person>", the reason (or "No reason given. Customers cannot book this time."), no status badge and no link. Owners and admins block a time from "Block this time" (day view, and each day in week view) and undo it with "Remove block".
 - **Booking requests** (Settings > Profile area, its own Save): "Unconfirmed
   requests expire after" (1 to 168 hours, or "Only at the start time", saved as
   null; default 24) and "Most upcoming bookings one customer can hold online"
