@@ -229,6 +229,27 @@ async def test_the_decoy_receipt_carries_a_reference_shaped_like_a_real_one(
     assert decoy.startswith(references.prefix_for_slug(studio.slug))
 
 
+async def test_a_decoy_does_not_use_up_a_real_reference(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    slots = await _slots(async_client, studio)
+    decoy = await _book(async_client, studio, slots[0], website="filled-by-a-bot")
+    assert decoy.status_code == 201, decoy.text
+    real = await _book(async_client, studio, slots[0])
+    assert real.status_code == 201, real.text
+
+    # The decoy took no number and stored nothing: the first real booking is 1001.
+    assert real.json()["booking"]["reference"] == (
+        f"{references.prefix_for_slug(studio.slug)}-1001"
+    )
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == studio.org_id)
+    )
+    assert profile is not None
+    assert profile.reference_next == 1002
+
+
 async def test_backfill_numbers_existing_bookings_once(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
