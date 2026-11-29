@@ -45,15 +45,24 @@ urgent (production is broken, data is at risk, or the owner says so).
 
 ## Weekly release train
 
-1. **Tuesday 09:00, cut.** The Scrum Master opens the `dev → staging` pull
-   request with a recap (`docs/operations/release-runbook.md`). The owner merges
-   it by midday. From then until the release, staging takes only release fixes.
+1. **Tuesday 09:00, cut.** The owner asked for a standing weekly cut (29
+   November 2026), so the Scrum Master opens the `dev → staging` pull request
+   with a recap every Tuesday without a separate request, unless the owner says
+   otherwise (`docs/operations/release-runbook.md`). The owner merges it by
+   midday. From then until the release, only release fixes are added to that
+   pull request. This is a convention, not a block: work keeps landing on
+   `dev` and waits for the next cut. While the repository variable
+   `PROMOTE_STAGING_ENABLED` is `true`, `promote-staging.yml` opens and merges
+   the staging pull request itself, and the Scrum Master only reads its results.
 2. **Tuesday into Wednesday, soak.** Staging runs overnight, including the
-   nightly jobs. Items labelled `staging-check` are checked in a browser.
-3. **Wednesday 08:00, go or no-go.** Go needs a green staging smoke run and
-   passing nightly jobs. On go, the owner merges `staging → main`, publishes
-   `vX.Y.0` and approves the production deploy. If the smoke run is red, skip
-   the week; the fixes go in the next train.
+   scheduled jobs (backups, the restore drill and the monitoring checks). Items
+   labelled `staging-check` are checked in a browser.
+3. **Wednesday 08:00, go or no-go.** The Scrum Master recommends and the owner
+   decides. Go needs a green `staging-smoke.yml` run (the automatic check of
+   the main pages and API after a staging deploy) and passing scheduled jobs.
+   On go, the owner merges `staging → main`, publishes `vX.Y.0` and approves
+   the production deploy. If the smoke run is red, the recommendation is to
+   skip the week; the fixes go in the next train.
 4. **Wednesday and Thursday, watch.** The Scrum Master posts the release notes,
    the rollback steps and a draft Commit post.
 
@@ -67,7 +76,7 @@ Monday unless something is broken.
   Sunday.
 - Each item is sized with a label: `size:S` is 1 point (under half a day),
   `size:M` is 3 points (about a day) and `size:L` is 5 points (two or three
-  days). Anything bigger is XL and is split before it enters a sprint.
+  days). Anything bigger than L (called XL) is split before it enters a sprint.
 - After two or three sprints, the average points done per week (velocity) sets
   how much planning pulls in.
 

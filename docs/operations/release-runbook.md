@@ -13,9 +13,10 @@ asks. The owner merges into `staging` (agents do not arm auto-merge).
 Main merges and production publication or deployment require separate explicit
 authorization (see `AGENTS.md`).
 
-Since 30 November 2026 production releases follow the weekly train in
-`docs/scrum.md`: cut Tuesday 09:00, staging soak overnight, go or no-go
-Wednesday 08:00.
+Since 30 November 2026 the owner has asked for a standing weekly train
+(`docs/scrum.md` → Weekly release train): agents open the promotion PR every
+Tuesday 09:00 without a separate request, staging soaks overnight, and the
+owner makes the go or no-go call on Wednesday 08:00.
 
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening
