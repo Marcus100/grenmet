@@ -1,3 +1,4 @@
+import "../page-transitions.css";
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";

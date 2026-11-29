@@ -15,13 +15,17 @@ Where the money moves:
   response reuses the same refund row and the same provider idempotency key and
   can never refund twice.
 
-Locking: every Events money path takes the listing lock (shared, or exclusive for
-an event cancel), then the order lock, and only then touches that order's payments
-intent or tickets. Intent and tickets are not always reached in the same order,
-but both sit behind the order lock, which serialises the paths that matter. The one
-lock taken across that order is the outbox row of a queued refund, and only NOWAIT:
-the outbox holds that row while it sends to the provider, so a request that finds
-it busy answers 409 instead of waiting behind the provider call.
+Locking: a request path takes the listing lock (shared, or exclusive for an event
+cancel), then the order lock, and only then touches that order's payments intent or
+tickets. A request never waits on an outbox row: it takes a queued refund's row with
+NOWAIT, so a row the outbox is sending answers 409 instead of queueing behind the
+provider call while the request holds the order lock.
+
+The outbox drain is the one path that goes the other way round: it locks the outbox
+row (``SKIP LOCKED``) and then waits for the order lock in ``perform_requested``. That
+is safe because no request path waits for the outbox row, so the two can never wait
+on each other. Keep it that way: a request that blocks on an outbox row while
+holding the order lock would deadlock with the drain.
 """
 
 import uuid
@@ -122,9 +126,12 @@ async def request_refund(
     """Refund ``amount_minor`` (default: all that is left) of an online order.
 
     Returns ``("refunded", minor units)`` when the money moved in this
-    transaction (manual rail), ``("queued", 0)`` when a provider refund was
-    handed to the outbox, ``("none", 0)`` when nothing is left. The caller holds
-    the order lock. A payments error on the manual rail propagates."""
+    transaction (manual rail), ``("queued", minor units)`` when a provider refund
+    is on the outbox (the amount it carries: the one fixed when it was first
+    requested, which a repeat under the same key keeps), ``("none", 0)`` when
+    nothing is left. A repeat under the same key with an explicit amount that
+    differs from the queued one raises ``EventsConflict``. The caller holds the
+    order lock. A payments error on the manual rail propagates."""
     intent = await order_payments.intent_for(
         db, organisation_id=organisation_id, order_id=order.id
     )
@@ -160,14 +167,15 @@ async def request_refund(
         )
     if amount_minor is not None and amount_minor > left:
         raise EventsConflict(f"Only {left} minor units can still be refunded")
+    # Fixed now, so the provider never sees another amount under this refund id.
+    requested_minor = amount_minor if amount_minor is not None else left
     payload = {
         "order_id": str(order.id),
         "intent_id": str(intent.id),
         "refund_id": str(refund_id),
         "actor_id": str(actor.id),
         "reason_code": reason_code,
-        # Fixed now, so the provider never sees another amount under this refund id.
-        "amount_minor": amount_minor if amount_minor is not None else left,
+        "amount_minor": requested_minor,
     }
     added = await outbox.enqueue(
         db,
@@ -177,7 +185,7 @@ async def request_refund(
         organisation_id=organisation_id,
     )
     if added:
-        return "queued", 0
+        return "queued", requested_minor
     # The same request is already on the outbox: report what it is really doing.
     # The outbox holds this row while it sends to the provider, so never wait for
     # it here (we hold the order lock): a send in progress answers 409 and the
@@ -201,16 +209,24 @@ async def request_refund(
         ) from None
     if row is None or row.status == outbox.OutboxStatus.DONE.value:
         return "none", 0
+    queued_minor = int(row.payload["amount_minor"])
+    if amount_minor is not None and amount_minor != queued_minor:
+        # The provider's idempotency key is bound to the amount fixed at request, so
+        # the queued refund keeps it; a different amount needs a new request.
+        raise EventsConflict(
+            f"A refund of {queued_minor} minor units is already queued for this "
+            "request; a different amount needs a new refund"
+        )
     if row.status == outbox.OutboxStatus.DEAD.value:
         # Re-arm a refund the outbox gave up on, so a re-cancel retries it. The amount
-        # stays the one fixed when it was requested: the provider's idempotency key is
-        # bound to it, so another amount under this refund id would be refused.
-        # The re-arm is counted and capped at outbox.MAX_REARMS (see outbox.rearm).
+        # stays the one fixed when it was requested (see above). The re-arm is counted
+        # and capped at outbox.MAX_REARMS (see outbox.rearm). A row that is already
+        # pending is not touched, so a repeat of the same request re-arms nothing.
         try:
             outbox.rearm(row, utc_now())
         except outbox.RearmRefused:
             raise EventsConflict(_REARM_REFUSED) from None
-    return "queued", 0
+    return "queued", queued_minor
 
 
 async def perform_requested(

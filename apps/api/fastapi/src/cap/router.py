@@ -38,6 +38,7 @@ from src.cap.schemas import (
     CapFeedImportUpdate,
     CapPredefinedAreaCreate,
     CapPredefinedAreaPublic,
+    CapPredefinedAreaUpdate,
     CapPublishAction,
     CapPublishPublic,
     CapReviewRecord,
@@ -55,7 +56,7 @@ from src.cap.schemas import (
 from src.config import settings
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, NOT_FOUND
+from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
 from src.wxproducts.dependencies import AuthoringSessionDep
@@ -552,8 +553,8 @@ async def read_predefined_areas(
     response_model=CapPredefinedAreaPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a predefined CAP area",
-    description="Creates a reusable geographic area for future CAP alerts.",
-    responses={**AUTHENTICATED},
+    description="Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+    responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_predefined_area(
     *,
@@ -611,6 +612,40 @@ async def update_webhook(
         current_user=current_user,
         webhook_id=webhook_id,
         payload=payload,
+    )
+
+
+@router.patch(
+    "/areas/predefined/{area_id}",
+    response_model=CapPredefinedAreaPublic,
+    summary="Update a predefined CAP area",
+    description="Edits a saved geographic area. Alerts that already copied it keep their geometry.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def update_predefined_area(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    area_id: uuid.UUID,
+    payload: CapPredefinedAreaUpdate,
+) -> CapPredefinedAreaPublic:
+    return await service.update_predefined_area(
+        session=session, current_user=current_user, area_id=area_id, payload=payload
+    )
+
+
+@router.delete(
+    "/areas/predefined/{area_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a predefined CAP area",
+    description="Deletes a saved geographic area. Refused (409) while a published alert uses it.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def delete_predefined_area(
+    *, session: SessionDep, current_user: CurrentUser, area_id: uuid.UUID
+) -> None:
+    await service.delete_predefined_area(
+        session=session, current_user=current_user, area_id=area_id
     )
 
 
