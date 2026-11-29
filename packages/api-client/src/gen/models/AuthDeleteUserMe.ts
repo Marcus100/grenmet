@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { Message } from "./Message.js";
+import type { UserDeleteMe } from "./UserDeleteMe.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type AuthDeleteUserMeStatus200 = Message;
@@ -21,8 +22,10 @@ export type AuthDeleteUserMeStatus403 = ApiError;
  */
 export type AuthDeleteUserMeStatus422 = ValidationErrorResponse;
 
+export type AuthDeleteUserMeBody = (UserDeleteMe | null) | undefined;
+
 export type AuthDeleteUserMeOptions = {
-  body?: never;
+  body?: AuthDeleteUserMeBody;
   path?: never;
   query?: never;
   headers?: never;

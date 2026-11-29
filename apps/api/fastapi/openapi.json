@@ -792,8 +792,25 @@
           "users"
         ],
         "summary": "Delete current user",
-        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first.",
+        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
         "operationId": "authDeleteUserMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UserDeleteMe"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "User deleted",
@@ -142537,6 +142554,19 @@
           "password"
         ],
         "title": "UserCreate"
+      },
+      "UserDeleteMe": {
+        "properties": {
+          "erase_business_contacts": {
+            "type": "boolean",
+            "title": "Erase Business Contacts",
+            "description": "Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "UserDeleteMe",
+        "description": "Optional choices when deleting your own account (#2007)."
       },
       "UserProfilePublic": {
         "properties": {

@@ -14,7 +14,7 @@ import logging
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
 from src.auth import app_service, email_change, service
 from src.auth import superuser_invitation as invitations
@@ -34,6 +34,7 @@ from src.auth.schemas import (
     AccountProfileUpdate,
     UpdatePassword,
     UserCreate,
+    UserDeleteMe,
     UserPublic,
     UserRegister,
     UserUpdate,
@@ -362,7 +363,9 @@ async def request_staff_access(
     summary="Delete current user",
     description=(
         "Delete currently authenticated user account. The account is anonymised, not "
-        "removed. Refused with 403 while the person is still employed: contact HR first."
+        "removed. Refused with 403 while the person is still employed: contact HR first. "
+        "Businesses keep their own contact records of the person, unlinked; send "
+        "`erase_business_contacts: true` to ask that every one be erased now as well."
     ),
     responses={
         status.HTTP_200_OK: {"description": "User deleted"},
@@ -375,11 +378,19 @@ async def request_staff_access(
         },
     },
 )
-async def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
+async def delete_user_me(
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: Annotated[UserDeleteMe | None, Body()] = None,
+) -> Any:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
     await service.require_no_live_employment(session, current_user)
-    await service.delete_user(session=session, user=current_user)
+    await service.delete_user(
+        session=session,
+        user=current_user,
+        erase_business_contacts=bool(payload and payload.erase_business_contacts),
+    )
     return Message(message=SUCCESS_USER_DELETED)
 
 

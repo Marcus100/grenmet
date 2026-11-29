@@ -985,3 +985,91 @@ def test_hold_ends_at_is_the_sweeper_clock_for_unpaid_holds() -> None:
     ) == created + timedelta(minutes=bookings_settings.DEPOSIT_HOLD_MINUTES)
     paid = Booking(status=BookingStatus.CONFIRMED.value, created_at=created)
     assert public.hold_ends_at(paid, 30) is None
+
+
+async def test_a_deleted_account_leaves_a_handle_the_business_record_stays(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """#2007 (owner, 29 Nov): the business keeps its own record, unlinked, and a
+    pseudonymous handle stays so a later erasure request still reaches it."""
+    studio = await _studio(db_async, async_client)
+    ada = await make_user(db_async, email=f"kept-{uuid.uuid4().hex[:6]}@example.com")
+    ada_id, ada_email = ada.id, ada.email
+    await _book_in(async_client, studio, ada, slot=0)
+    await auth_service.delete_user(session=db_async, user=ada)
+    contact = await _contact_for(db_async, studio.org_id, ada_email)
+    assert contact.user_id is None
+    assert contact.former_user_id == ada_id
+    assert contact.erased_at is None
+
+    # A later request ("erase me everywhere") reaches it through the handle.
+    erased = await contacts_service.erase_account_contacts(db_async, ada_id)
+    assert erased == 1
+    await db_async.refresh(contact)
+    assert (contact.email, contact.name, contact.former_user_id) == (None, None, None)
+    assert contact.erased_at is not None
+
+
+async def test_an_email_change_unlinks_without_a_handle(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    ada = await make_user(db_async, email=f"move-{uuid.uuid4().hex[:6]}@example.com")
+    old_email = ada.email
+    await _book_in(async_client, studio, ada, slot=0)
+    await auth_service.update_user_me(
+        session=db_async,
+        current_user=ada,
+        user_in=UserUpdateMe(
+            email=f"new-{uuid.uuid4().hex[:6]}@example.com",
+            current_password="password123",
+        ),
+    )
+    contact = await _contact_for(db_async, studio.org_id, old_email)
+    assert contact.user_id is None
+    assert contact.former_user_id is None
+
+
+async def test_deleting_with_the_opt_in_erases_every_business_contact(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    first = await _studio(db_async, async_client)
+    second = await _studio(db_async, async_client)
+    ada = await make_user(db_async, email=f"wipe-{uuid.uuid4().hex[:6]}@example.com")
+    ada_email = ada.email
+    await _book_in(async_client, first, ada, slot=0)
+    await _book_in(async_client, second, ada, slot=0)
+    ids = [
+        (await _contact_for(db_async, studio.org_id, ada_email)).id
+        for studio in (first, second)
+    ]
+    deleted = await async_client.request(
+        "DELETE",
+        "/api/v1/auth/users/me",
+        headers=headers_for(ada),
+        json={"erase_business_contacts": True},
+    )
+    assert deleted.status_code == 200, deleted.text
+    db_async.expire_all()
+    for contact_id in ids:
+        contact = await db_async.get(Contact, contact_id)
+        assert contact is not None
+        assert contact.erased_at is not None
+        assert (contact.email, contact.name, contact.user_id) == (None, None, None)
+        assert contact.former_user_id is None
+
+
+async def test_deleting_without_a_body_keeps_the_business_records(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    ada = await make_user(db_async, email=f"plain-{uuid.uuid4().hex[:6]}@example.com")
+    ada_email = ada.email
+    await _book_in(async_client, studio, ada, slot=0)
+    deleted = await async_client.delete(
+        "/api/v1/auth/users/me", headers=headers_for(ada)
+    )
+    assert deleted.status_code == 200, deleted.text
+    db_async.expire_all()
+    contact = await _contact_for(db_async, studio.org_id, ada_email)
+    assert contact.erased_at is None

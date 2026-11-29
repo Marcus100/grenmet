@@ -3379,6 +3379,8 @@ Brand (#1622): `PATCH /events/manage/organiser` takes `brand_color` (`#rrggbb`, 
 
 `GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` is unchanged and still refuses app sessions.
 
+`DELETE /api/v1/auth/users/me` anonymises the account (the row stays). Business contact records are the businesses' own (#2007, owner decision 29 Nov 2026): they are unlinked and keep a pseudonymous `former_user_id`, so a later erasure request still reaches them. An optional body `UserDeleteMe` with `erase_business_contacts: true` erases every business contact of the person now as well. A body is not required; without one nothing changes from before.
+
 | Call | Behaviour |
 | --- | --- |
 | `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null |

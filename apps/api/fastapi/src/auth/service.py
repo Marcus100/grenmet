@@ -366,12 +366,17 @@ async def verify_disable_proof(
     await factor_lockout.reset(str(user.id))
 
 
-async def _unlink_business_contacts(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Drop the account link on every business contact (ADR-0058). Lazy import:
-    the contacts domain sits above auth in the import graph."""
+async def _unlink_business_contacts(
+    session: AsyncSession, user_id: uuid.UUID, *, account_deleted: bool = False
+) -> None:
+    """Drop the account link on every business contact (ADR-0058). On deletion a
+    pseudonymous handle stays (#2007). Lazy import: the contacts domain sits above
+    auth in the import graph."""
     from src.contacts import service as contacts_service
 
-    await contacts_service.unlink_account(session, user_id)
+    await contacts_service.unlink_account(
+        session, user_id, account_deleted=account_deleted
+    )
 
 
 async def _end_access_links(
@@ -550,7 +555,11 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
 
 
 async def delete_user(
-    *, session: AsyncSession, user: User, actor: User | None = None
+    *,
+    session: AsyncSession,
+    user: User,
+    actor: User | None = None,
+    erase_business_contacts: bool = False,
 ) -> None:
     """Anonymise an account instead of deleting its row (ADR-0058 section 7, #1375).
 
@@ -562,6 +571,11 @@ async def delete_user(
     memberships, notification history, the photo and any open redemption code. The
     account is deactivated, which every token check refuses. The deletion is audited
     with no personal value.
+
+    Business contact records are the businesses' own (#2007, owner decision 29 Nov
+    2026): they stay, unlinked, under a pseudonymous ``former_user_id`` so a later
+    erasure request reaches them. ``erase_business_contacts`` (the person's opt-in)
+    erases them now instead.
     """
     from src.audit import service as audit
     from src.auth.app_service import revoke_access_material
@@ -607,7 +621,11 @@ async def delete_user(
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None
     await session.execute(delete(UserImage).where(UserImage.user_id == user_id))
-    await _unlink_business_contacts(session, user_id)
+    if erase_business_contacts:
+        from src.contacts import service as contacts_service
+
+        await contacts_service.erase_account_contacts(session, user_id, actor=actor)
+    await _unlink_business_contacts(session, user_id, account_deleted=True)
     # Sessions, Google sign-ins, remembered devices and API keys the account created.
     await revoke_access_material(session, user)
     await rewards_service.cancel_open_redemptions(session, account=user)

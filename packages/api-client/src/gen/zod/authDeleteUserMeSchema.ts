@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
+import { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authDeleteUserMeStatus200Schema = messageSchema;
@@ -25,3 +26,7 @@ export const authDeleteUserMeErrorSchema = z.union([
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
 ]);
+
+export const authDeleteUserMeBodySchema = z
+  .union([userDeleteMeSchema, z.null()])
+  .optional();

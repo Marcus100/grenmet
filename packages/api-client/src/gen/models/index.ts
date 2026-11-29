@@ -474,6 +474,7 @@ export type {
   AuthDeleteUserStatus422,
 } from "./AuthDeleteUser.js";
 export type {
+  AuthDeleteUserMeBody,
   AuthDeleteUserMeOptions,
   AuthDeleteUserMeResponse,
   AuthDeleteUserMeResponses,
@@ -11406,6 +11407,7 @@ export type { UpdatePassword } from "./UpdatePassword.js";
 export type { UploadRequest } from "./UploadRequest.js";
 export type { UploadTicket } from "./UploadTicket.js";
 export type { UserCreate } from "./UserCreate.js";
+export type { UserDeleteMe } from "./UserDeleteMe.js";
 export type { UserProfilePublic } from "./UserProfilePublic.js";
 export type { UserProfileUpdateMe } from "./UserProfileUpdateMe.js";
 export type { UserPublic } from "./UserPublic.js";
