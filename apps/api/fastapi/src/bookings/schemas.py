@@ -433,7 +433,7 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-logo` upload of this business (see "
             "`POST /storage/uploads`), shown at the top of its emails. Null clears "
-            "it: the old file stops opening within a few minutes and is permanently "
+            "it: the old file stops opening within an hour and is permanently "
             "deleted within 25 hours. Left out, the stored logo is kept."
         ),
     )
@@ -442,9 +442,9 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-cover` upload of this business (see "
             "`POST /storage/uploads`): the wide photo on its home page card and "
-            "storefront. Null clears it, and the old file is permanently deleted "
-            "within 25 hours, and stops opening within a few minutes. Left out, the "
-            "stored photo is kept."
+            "storefront. Null clears it: the old file stops opening within an hour "
+            "and is permanently deleted within 25 hours. Left out, the stored photo "
+            "is kept."
         ),
     )
     business_type: BookingBusinessType | None = Field(

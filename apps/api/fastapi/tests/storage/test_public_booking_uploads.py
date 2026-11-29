@@ -12,14 +12,17 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings.models import GalleryPhoto
+from src.bookings.models import BookingProfile, GalleryPhoto
+from src.model_registry import import_all_models
 from src.storage import service as storage
-from src.storage import uploads
+from src.storage import sweep, uploads
+from tests.bookings.test_business_cover import _body
+from tests.bookings.test_public_bookings import _studio
 from tests.organisations.support import make_org
-from tests.storage.test_upload_sweep import OLD, FakeStore, _upload
+from tests.storage.test_upload_sweep import FakeStore, _upload
 
 
 @pytest.fixture(autouse=True)
@@ -116,4 +119,45 @@ async def test_a_missing_or_pending_file_is_still_404(
 
     assert await _status(async_client, pending.id) == 404
     assert await _status(async_client, uuid.uuid4()) == 404
-    assert OLD > uploads.BOOKING_PREVIEW_GRACE
+
+
+@pytest.mark.parametrize(
+    ("purpose", "column"),
+    [("booking-logo", "logo_file_id"), ("booking-cover", "cover_file_id")],
+)
+async def test_a_saved_logo_or_cover_is_served_until_it_is_cleared(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, purpose: str, column: str
+) -> None:
+    """An old file the profile points at is served; clearing the pointer stops it."""
+    studio = await _studio(db_async, async_client)
+    await async_client.put(
+        "/api/v1/bookings/org/profile", headers=studio.headers, json=_body(studio)
+    )
+    row = await _upload(db_async, studio.org_id, purpose=purpose)
+    await db_async.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == studio.org_id)
+        .values({column: row.id})
+    )
+    await db_async.commit()
+
+    assert await _status(async_client, row.id) == 307
+
+    await db_async.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == studio.org_id)
+        .values({column: None})
+    )
+    await db_async.commit()
+
+    assert await _status(async_client, row.id) == 404
+
+
+def test_every_reference_column_has_an_index_led_by_it() -> None:
+    """The public route runs one lookup per reference column on every read of an old
+    booking file, so each column needs its own index."""
+    import_all_models()
+    for column in sweep.reference_columns():
+        table = column.property.columns[0].table
+        led = [ix for ix in table.indexes if next(iter(ix.columns)).name == column.key]
+        assert led, f"{table.fullname}.{column.key} has no index led by it"
