@@ -38,6 +38,7 @@ from src.cap.schemas import (
     CapFeedImportUpdate,
     CapPredefinedAreaCreate,
     CapPredefinedAreaPublic,
+    CapPredefinedAreaUpdate,
     CapPublishAction,
     CapPublishPublic,
     CapReviewRecord,
@@ -45,13 +46,17 @@ from src.cap.schemas import (
     CapSettingsUpdate,
     CapStatisticsPublic,
     CapValidationResult,
+    CapWebhookCreate,
+    CapWebhookCreated,
+    CapWebhookPublic,
+    CapWebhookUpdate,
     GmsCataloguePublic,
     PublicWarnings,
 )
 from src.config import settings
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, NOT_FOUND
+from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
 from src.wxproducts.dependencies import AuthoringSessionDep
@@ -548,8 +553,8 @@ async def read_predefined_areas(
     response_model=CapPredefinedAreaPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a predefined CAP area",
-    description="Creates a reusable geographic area for future CAP alerts.",
-    responses={**AUTHENTICATED},
+    description="Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+    responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_predefined_area(
     *,
@@ -559,6 +564,88 @@ async def create_predefined_area(
 ) -> CapPredefinedAreaPublic:
     return await service.create_predefined_area(
         session=session, current_user=current_user, payload=payload
+    )
+
+
+@router.post(
+    "/webhooks",
+    response_model=CapWebhookCreated,
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a CAP webhook",
+    description=(
+        "Registers a public https receiver for CAP events. The signing secret is "
+        "returned once in this response and cannot be read again."
+    ),
+    responses={**AUTHENTICATED, 422: {"description": "URL refused"}},
+)
+async def create_webhook(
+    *, session: SessionDep, current_user: CurrentUser, payload: CapWebhookCreate
+) -> CapWebhookCreated:
+    return await service.create_webhook(
+        session=session, current_user=current_user, payload=payload
+    )
+
+
+@router.patch(
+    "/webhooks/{webhook_id}",
+    response_model=CapWebhookPublic,
+    summary="Update a CAP webhook",
+    description=(
+        "Renames or retargets a webhook, or disables it with status INACTIVE. "
+        "The signing secret is never changed or returned here."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        422: {"description": "URL refused"},
+    },
+)
+async def update_webhook(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookUpdate,
+) -> CapWebhookPublic:
+    return await service.update_webhook(
+        session=session,
+        current_user=current_user,
+        webhook_id=webhook_id,
+        payload=payload,
+    )
+
+
+@router.patch(
+    "/areas/predefined/{area_id}",
+    response_model=CapPredefinedAreaPublic,
+    summary="Update a predefined CAP area",
+    description="Edits a saved geographic area. Alerts that already copied it keep their geometry.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def update_predefined_area(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    area_id: uuid.UUID,
+    payload: CapPredefinedAreaUpdate,
+) -> CapPredefinedAreaPublic:
+    return await service.update_predefined_area(
+        session=session, current_user=current_user, area_id=area_id, payload=payload
+    )
+
+
+@router.delete(
+    "/areas/predefined/{area_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a predefined CAP area",
+    description="Deletes a saved geographic area. Refused (409) while a published alert uses it.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def delete_predefined_area(
+    *, session: SessionDep, current_user: CurrentUser, area_id: uuid.UUID
+) -> None:
+    await service.delete_predefined_area(
+        session=session, current_user=current_user, area_id=area_id
     )
 
 

@@ -11,7 +11,7 @@ import type {
 } from "../models/HrGetMyLeaveRequests.js";
 
 /**
- * @description Return leave requests for the current user.
+ * @description Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.
  * @summary List my leave requests
  * {@link /api/v1/hr/leave-requests/me}
  */

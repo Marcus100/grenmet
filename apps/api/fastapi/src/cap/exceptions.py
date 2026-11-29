@@ -68,6 +68,42 @@ class CapSchemaValidationError(AppException):
         )
 
 
+class CapWebhookUrlError(AppException):
+    """A webhook URL refused by the SSRF guard (422). The message never names the host."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Webhook URL must be an https address on a public host, "
+            "with no username or password and no fragment.",
+            422,
+        )
+
+
+class CapWebhookNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP webhook not found")
+
+
+class CapPredefinedAreaNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP predefined area not found")
+
+
+class CapPredefinedAreaInUseError(AppException):
+    """A predefined area a PUBLISHED alert uses cannot be deleted (409)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This predefined area is used by a published alert and cannot be deleted",
+            409,
+        )
+
+
+class CapPredefinedAreaNameTakenError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Another predefined area already has this name", 409)
+
+
 class CapFeedNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP feed not found")

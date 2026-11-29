@@ -8,6 +8,7 @@ const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/desk/api", () => api);
 vi.mock("@/lib/report-error", () => report);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import Loading from "./loading";
 import IntegrationsPage from "./page";

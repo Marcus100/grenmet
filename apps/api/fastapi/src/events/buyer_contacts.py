@@ -1,11 +1,17 @@
-"""Cash walk-ins as organisation contacts (ADR-0028, #1986 slice 1).
+"""Event buyers as organisation contacts (ADR-0028, #1986 slices 1 and 2).
 
 A cash buyer has a name or phone and never an email, so each one is a new
 contact (``email_hash`` NULL): never matched, never merged, and two of them with
-the same name stay two people. Online buyers have an account and are not linked
-here (a later slice). No marketing consent is recorded: buying a ticket is not
+the same name stay two people. No marketing consent is recorded: buying a ticket is not
 an opt-in. Bookings does not gate on the contacts product either, so this
 creates the contact whatever the organisation holds: erasure must reach it.
+
+Slice 2: a claim by a verified account links the order to the contact for that
+account's email (exact hash, ``contacts_service.upsert_contact``), in the claim's
+transaction. Still no marketing consent. Unverified accounts get no contact. The
+contact is written under ``contacts_service.system_actor``, so its history never
+names the buyer, and the order is linked only when the contact ends up linked to
+this account. Existing online orders are not linked yet (a later backfill slice).
 """
 
 from typing import cast
@@ -14,11 +20,14 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from src.auth.email_verification import is_email_verified
+from src.auth.models import User
 from src.contacts import service as contacts_service
 
 from .models import Listing, Order, Organiser
 
 WALK_IN_SOURCE = "events"
+ACCOUNT_BUYER_SOURCE = "events"
 
 
 def _blank_to_none(value: str | None) -> str | None:
@@ -65,6 +74,39 @@ async def link_walk_in(
         source=WALK_IN_SOURCE,
     )
     order.contact_id = contact.id
+
+
+async def link_account_buyer(
+    db: AsyncSession, order: Order, buyer: User, organisation_id: str | None
+) -> None:
+    """Give a new online order its buyer's contact (#1986 slice 2). Flushes.
+
+    Only for a verified account: its email is the one the account proves, so the
+    contact is the same person the account is. No marketing consent is recorded.
+    The link itself is contacts' rule (verified email, one account per contact);
+    the order is linked only when the contact ends up linked to this account.
+    """
+    if organisation_id is None or not is_email_verified(buyer):
+        return
+    # The buyer's own request is not an edit anyone in the business made: the
+    # creation row names no actor (the account is never shown to the business).
+    with contacts_service.system_actor(db):
+        contact = await contacts_service.upsert_contact(
+            db,
+            organisation_id,
+            email=buyer.email,
+            source=ACCOUNT_BUYER_SOURCE,
+        )
+        # Flush here, so an update to an existing contact (a revival, or a filled-in
+        # field) is also written with no actor, not at the next autoflush outside.
+        await db.flush()
+    await contacts_service.link_verified_account(
+        db, contact, booking_email=buyer.email, user_id=buyer.id
+    )
+    # Only a contact this account now holds: a refused link (erased, or linked to
+    # another account) leaves the order with no contact rather than someone else's.
+    if contact.user_id == buyer.id:
+        order.contact_id = contact.id
 
 
 async def backfill_batch(db: AsyncSession, *, limit: int) -> int:

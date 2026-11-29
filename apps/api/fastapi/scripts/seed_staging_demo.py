@@ -38,7 +38,9 @@ creates nothing and never overwrites edits. Bookings are found by their notes
 run create the booking again, which can then fail on a slot conflict. Unpaid
 bookings and orders are released by the platform's own expiry jobs after about 30
 minutes (that is the behaviour under test); they are not recreated on a re-run.
-Concurrent runs are serialised by an advisory lock only until the first commit.
+Concurrent runs are serialised for their whole length by a session-level advisory
+lock held on a connection of its own (a transaction-level lock ends at the first
+commit).
 
 Usage, from ``apps/api/fastapi`` inside the staging ``api`` container::
 
@@ -58,13 +60,13 @@ import os
 import secrets
 import sys
 import uuid
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import AsyncIterator, Iterator
 
     from sqlalchemy import CursorResult
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -775,43 +777,79 @@ async def _commit(session: AsyncSession, result: SeedResult) -> None:
     await session.commit()
 
 
+@asynccontextmanager
+async def _serialised(session: AsyncSession) -> AsyncIterator[None]:
+    """Hold the demo's session-level advisory lock for the whole run.
+
+    The lock is taken on a connection of its own: ``session.commit()`` hands its
+    connection back to the pool, and a session-level lock belongs to the
+    connection that took it. A concurrent run waits here, then finds the rows the
+    first one committed. The lock is released explicitly; a dropped connection
+    releases it on the server too."""
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    bind = session.bind
+    assert isinstance(bind, AsyncEngine), "the demo seed needs an async engine"
+    async with bind.connect() as lock_connection:
+        await lock_connection.execute(
+            text("SELECT pg_advisory_lock(:id)"), {"id": _LOCK_ID}
+        )
+        try:
+            yield
+        finally:
+            await lock_connection.execute(
+                text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID}
+            )
+            await lock_connection.commit()
+
+
+async def _verified_member(session: AsyncSession, member_email: str) -> User:
+    """The ``--member-email`` account. It must exist and pass ADR-0018, the rule
+    ``add_member`` applies to owners, so the run stops here rather than halfway."""
+    from sqlalchemy import func, select
+
+    from src.auth.email_verification import is_admin_activated, is_email_verified
+    from src.auth.models import User
+
+    member = await session.scalar(
+        select(User).where(func.lower(User.email) == member_email.strip().lower())
+    )
+    if member is None:
+        raise DemoSeedRefusedError(f"No account with email {member_email}")
+    if not (is_email_verified(member) or await is_admin_activated(session, member)):
+        raise DemoSeedRefusedError(
+            f"The account {member_email} has no verified email, so it cannot own "
+            "the demo studio or organiser; verify the address first"
+        )
+    return member
+
+
 async def seed_demo(
     session: AsyncSession, *, member_email: str | None = None
 ) -> SeedResult:
     """Create what is missing, committing as it goes. Call ``check_allowed``
     first; this function does not know which environment it is in."""
-    from sqlalchemy import func, select, text
-
-    from src.auth.models import User
-
-    # Serialises concurrent runs while the first transaction lasts; every later
-    # step looks its rows up first, so a late overlap still creates nothing twice.
-    await session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _LOCK_ID})
     result = SeedResult()
-    now = result.started  # naive UTC, like every service-layer timestamp
-    member = None
-    if member_email:
-        member = await session.scalar(
-            select(User).where(func.lower(User.email) == member_email.strip().lower())
-        )
-        if member is None:
-            raise DemoSeedRefusedError(f"No account with email {member_email}")
-    users = {key: await _user(session, key) for key in USERS}
-    with manual_rail_only():
-        await seed_studio(session, users["studio"], member, result)
+    async with _serialised(session):
+        now = result.started  # naive UTC, like every service-layer timestamp
+        member = await _verified_member(session, member_email) if member_email else None
+        users = {key: await _user(session, key) for key in USERS}
+        with manual_rail_only():
+            await seed_studio(session, users["studio"], member, result)
+            await _commit(session, result)
+            await seed_bookings(session, users["studio"], now, result)
+            await seed_events(
+                session,
+                users["organiser"],
+                users["pending"],
+                users["moderator"],
+                {key: users[key] for key in ("buyer1", "buyer2", "buyer3")},
+                member,
+                result,
+                now,
+            )
         await _commit(session, result)
-        await seed_bookings(session, users["studio"], now, result)
-        await seed_events(
-            session,
-            users["organiser"],
-            users["pending"],
-            users["moderator"],
-            {key: users[key] for key in ("buyer1", "buyer2", "buyer3")},
-            member,
-            result,
-            now,
-        )
-    await _commit(session, result)
     return result
 
 

@@ -276,17 +276,22 @@ function FieldError({
   );
 }
 
-/** The row's trigger and its confirm step. A fresh form opens each time. */
-function RemoveTimeOff({
+/**
+ * The row's trigger and its confirm step. A fresh form opens each time. The
+ * agenda reuses it to undo a block, with its own trigger label.
+ */
+export function RemoveTimeOff({
   exceptionId,
   onRemoved,
   orgSlug,
   span,
+  triggerLabel = "Remove",
 }: {
   exceptionId: string;
   onRemoved: (state: ActionState) => void;
   orgSlug: string;
   span: string;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(0);
@@ -310,7 +315,7 @@ function RemoveTimeOff({
       <AlertDialogTrigger
         render={<Button className={TARGET} size="touch" variant="outline" />}
       >
-        Remove
+        {triggerLabel}
         <span className="sr-only"> {span}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>

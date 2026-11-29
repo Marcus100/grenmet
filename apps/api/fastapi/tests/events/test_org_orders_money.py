@@ -797,11 +797,11 @@ async def test_a_queued_refund_reports_its_real_state_and_rearms_a_dead_row(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
 async def test_a_re_arm_past_the_cap_is_refused_with_a_reason(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     events_db: SessionFactory,
-    stripe_env: payments_conftest.StripeStub,
 ) -> None:
     from src.auth.models import User
 
@@ -1289,6 +1289,95 @@ async def test_a_dead_refund_rearmed_after_the_money_moved_keeps_its_amount(
     await outbox.drain(db_async, only_topics={order_refunds.REQUESTED_TOPIC})
     assert await _ledger_refunds(db_async, order_id) == [-1000]
     assert await _refund_rows(db_async, order_id) == 1
+
+
+async def _cancel_refund_asker(db: AsyncSession, shop: Any, order_id: str) -> Any:
+    """``ask(amount_minor)``: the order cancel's request under its one key. Ids are
+    read up front and the rows reloaded per call, so a rollback in the test does not
+    leave an expired instance to lazy-load outside the session's greenlet."""
+    organisation_id = shop.organisation_id
+    owner_id = shop.owner.id
+
+    async def ask(amount_minor: int | None = None) -> tuple[str, int]:
+        actor = await db.get(User, owner_id)
+        assert actor is not None
+        order = await db.get(Order, uuid.UUID(order_id))
+        assert order is not None
+        outcome = await order_refunds.request_refund(
+            db,
+            organisation_id=organisation_id,
+            order=order,
+            actor=actor,
+            reason="Order cancelled by the organiser",
+            reason_code="order_cancelled",
+            key=order_refunds.CANCEL_KEY,
+            amount_minor=amount_minor,
+        )
+        await db.commit()
+        return outcome
+
+    return ask
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
+async def test_a_repeat_under_the_same_key_cannot_change_the_queued_amount(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+) -> None:
+    """#517 L4: the queued refund keeps the amount fixed at request. A repeat under
+    the same key that asks for another amount is refused; it is not answered as
+    queued for an amount the outbox will not send."""
+    shop = await _shop_with_events(db_async, events_db)
+    order_id, _ = await _pending(db_async, shop)
+    await _pay_stripe(db_async, async_client, order_id)
+    ask = await _cancel_refund_asker(db_async, shop, order_id)
+
+    assert await ask() == ("queued", PRICE)
+    with pytest.raises(EventsConflict, match="already queued"):
+        await ask(1000)
+    await db_async.rollback()
+
+    row = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == order_refunds.REQUESTED_TOPIC
+        )
+    )
+    assert row is not None
+    assert (row.status, row.payload["amount_minor"]) == ("pending", PRICE)
+    assert await ask() == ("queued", PRICE)  # the same request is still a repeat
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
+async def test_re_arming_a_dead_refund_twice_re_arms_it_once(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+) -> None:
+    """#517 L4: a re-cancel re-arms a dead refund once. Repeating the request finds
+    the re-armed row pending and changes nothing (no second re-arm is counted)."""
+    shop = await _shop_with_events(db_async, events_db)
+    order_id, _ = await _pending(db_async, shop)
+    await _pay_stripe(db_async, async_client, order_id)
+    ask = await _cancel_refund_asker(db_async, shop, order_id)
+
+    assert await ask() == ("queued", PRICE)
+    row = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == order_refunds.REQUESTED_TOPIC
+        )
+    )
+    assert row is not None
+    row.status = "dead"
+    row.attempts = 5
+    await db_async.commit()
+
+    for _ in range(3):
+        assert await ask() == ("queued", PRICE)
+        await db_async.refresh(row)
+        assert (row.status, row.rearms) == ("pending", 1)
 
 
 @pytest.mark.asyncio

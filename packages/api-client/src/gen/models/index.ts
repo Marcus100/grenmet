@@ -2347,8 +2347,19 @@ export type {
   CapCreatePredefinedAreaStatus201,
   CapCreatePredefinedAreaStatus401,
   CapCreatePredefinedAreaStatus403,
+  CapCreatePredefinedAreaStatus409,
   CapCreatePredefinedAreaStatus422,
 } from "./CapCreatePredefinedArea.js";
+export type {
+  CapCreateWebhookBody,
+  CapCreateWebhookOptions,
+  CapCreateWebhookResponse,
+  CapCreateWebhookResponses,
+  CapCreateWebhookStatus201,
+  CapCreateWebhookStatus401,
+  CapCreateWebhookStatus403,
+  CapCreateWebhookStatus422,
+} from "./CapCreateWebhook.js";
 export type {
   CapDeleteFeedOptions,
   CapDeleteFeedPath,
@@ -2360,6 +2371,18 @@ export type {
   CapDeleteFeedStatus404,
   CapDeleteFeedStatus422,
 } from "./CapDeleteFeed.js";
+export type {
+  CapDeletePredefinedAreaOptions,
+  CapDeletePredefinedAreaPath,
+  CapDeletePredefinedAreaResponse,
+  CapDeletePredefinedAreaResponses,
+  CapDeletePredefinedAreaStatus204,
+  CapDeletePredefinedAreaStatus401,
+  CapDeletePredefinedAreaStatus403,
+  CapDeletePredefinedAreaStatus404,
+  CapDeletePredefinedAreaStatus409,
+  CapDeletePredefinedAreaStatus422,
+} from "./CapDeletePredefinedArea.js";
 export type {
   CapDownloadPublicAttachmentOptions,
   CapDownloadPublicAttachmentPath,
@@ -2676,6 +2699,7 @@ export type { CapNameValue } from "./CapNameValue.js";
 export type { CapParishPublic } from "./CapParishPublic.js";
 export type { CapPredefinedAreaCreate } from "./CapPredefinedAreaCreate.js";
 export type { CapPredefinedAreaPublic } from "./CapPredefinedAreaPublic.js";
+export type { CapPredefinedAreaUpdate } from "./CapPredefinedAreaUpdate.js";
 export type { CapProductRulePublic } from "./CapProductRulePublic.js";
 export type { CapProfileCellText } from "./CapProfileCellText.js";
 export type { CapProfileCellTextPropertiesImpactEnum } from "./CapProfileCellTextPropertiesImpactEnum.js";
@@ -2813,6 +2837,31 @@ export type {
   CapUpdateFeedStatus404,
   CapUpdateFeedStatus422,
 } from "./CapUpdateFeed.js";
+export type {
+  CapUpdatePredefinedAreaBody,
+  CapUpdatePredefinedAreaOptions,
+  CapUpdatePredefinedAreaPath,
+  CapUpdatePredefinedAreaResponse,
+  CapUpdatePredefinedAreaResponses,
+  CapUpdatePredefinedAreaStatus200,
+  CapUpdatePredefinedAreaStatus401,
+  CapUpdatePredefinedAreaStatus403,
+  CapUpdatePredefinedAreaStatus404,
+  CapUpdatePredefinedAreaStatus409,
+  CapUpdatePredefinedAreaStatus422,
+} from "./CapUpdatePredefinedArea.js";
+export type {
+  CapUpdateWebhookBody,
+  CapUpdateWebhookOptions,
+  CapUpdateWebhookPath,
+  CapUpdateWebhookResponse,
+  CapUpdateWebhookResponses,
+  CapUpdateWebhookStatus200,
+  CapUpdateWebhookStatus401,
+  CapUpdateWebhookStatus403,
+  CapUpdateWebhookStatus404,
+  CapUpdateWebhookStatus422,
+} from "./CapUpdateWebhook.js";
 export type { CapUrgency } from "./CapUrgency.js";
 export { capUrgency } from "./CapUrgency.js";
 export type {
@@ -2827,6 +2876,10 @@ export type {
   CapValidateAlertStatus422,
 } from "./CapValidateAlert.js";
 export type { CapValidationResult } from "./CapValidationResult.js";
+export type { CapWebhookCreate } from "./CapWebhookCreate.js";
+export type { CapWebhookCreated } from "./CapWebhookCreated.js";
+export type { CapWebhookPublic } from "./CapWebhookPublic.js";
+export type { CapWebhookUpdate } from "./CapWebhookUpdate.js";
 export type { CaseActionCreate } from "./CaseActionCreate.js";
 export type { CaseActionPublic } from "./CaseActionPublic.js";
 export type { CaseActionStatus } from "./CaseActionStatus.js";
@@ -3424,6 +3477,7 @@ export type { DepartmentCreate } from "./DepartmentCreate.js";
 export type { DepartmentMemberPublic } from "./DepartmentMemberPublic.js";
 export type { DepartmentMembersPublic } from "./DepartmentMembersPublic.js";
 export type { DepartmentPublic } from "./DepartmentPublic.js";
+export type { DepartmentSetup } from "./DepartmentSetup.js";
 export type { DepartmentsPublic } from "./DepartmentsPublic.js";
 export type { DepartmentUpdate } from "./DepartmentUpdate.js";
 export type { DerivationInput } from "./DerivationInput.js";
@@ -5678,6 +5732,7 @@ export type {
   HrGetMyLeaveRequestsStatus200,
   HrGetMyLeaveRequestsStatus401,
   HrGetMyLeaveRequestsStatus403,
+  HrGetMyLeaveRequestsStatus404,
   HrGetMyLeaveRequestsStatus422,
 } from "./HrGetMyLeaveRequests.js";
 export type {
@@ -5871,6 +5926,17 @@ export type {
   HrGetRoleConfigurationStatus409,
   HrGetRoleConfigurationStatus422,
 } from "./HrGetRoleConfiguration.js";
+export type {
+  HrGetSetupDepartmentsOptions,
+  HrGetSetupDepartmentsQuery,
+  HrGetSetupDepartmentsResponse,
+  HrGetSetupDepartmentsResponses,
+  HrGetSetupDepartmentsStatus200,
+  HrGetSetupDepartmentsStatus403,
+  HrGetSetupDepartmentsStatus404,
+  HrGetSetupDepartmentsStatus409,
+  HrGetSetupDepartmentsStatus422,
+} from "./HrGetSetupDepartments.js";
 export type {
   HrGetSetupGradesOptions,
   HrGetSetupGradesQuery,

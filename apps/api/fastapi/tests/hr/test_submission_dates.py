@@ -45,7 +45,9 @@ async def test_submission_date_survives_listing_and_approval(
     workflow.resolved_at = datetime(2030, 1, 1)
     db_async.add(workflow)
     await db_async.commit()
-    listed = await router.read_my_leave_requests(db_async, user, PaginationParams())
+    listed = await router.read_my_leave_requests(
+        session=db_async, current_user=user, pagination=PaginationParams()
+    )
     assert listed.data[0].submitted_at == submitted.submitted_at
     assert "submitted_at" in listed.model_dump(mode="json")["data"][0]
 
@@ -69,5 +71,7 @@ async def test_legacy_form_does_not_invent_submission_date(
     await db_async.commit()
     assert created.status.value == "SUBMITTED"
     assert created.workflow_instance_id is None
-    listed = await router.read_my_leave_requests(db_async, user, PaginationParams())
+    listed = await router.read_my_leave_requests(
+        session=db_async, current_user=user, pagination=PaginationParams()
+    )
     assert listed.data[0].submitted_at is None

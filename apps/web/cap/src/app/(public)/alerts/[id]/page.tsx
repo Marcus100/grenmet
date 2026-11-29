@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AlertFacts, AlertTimes, LevelStrip } from "@/components/alert-card";
 import { FeedStatus, Unreachable } from "@/components/feed-status";
 import { PrintButton } from "@/components/print-button";
+import { ShareAlertButton } from "@/components/share-alert-button";
 import { formatWhen, isInForce, toAlertView } from "@/lib/alerts";
 import { fetchAlert } from "@/lib/cap-api";
 
@@ -162,6 +163,10 @@ export default async function AlertPage({
           CAP XML for this alert
         </a>
         <PrintButton />
+        <ShareAlertButton
+          path={`/alerts/${encodeURIComponent(identifier)}`}
+          title={view.headline || view.event}
+        />
         <Link className="text-body-sm text-gm-blue-ink underline" href="/">
           All active alerts
         </Link>

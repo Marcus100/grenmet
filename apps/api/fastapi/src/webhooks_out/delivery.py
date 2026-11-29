@@ -29,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
-from src.utils import secret_box
+from src.utils import pinned_post, secret_box
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, is_exhausted
 from src.utils.signing import sign_timestamped
@@ -61,7 +61,7 @@ def _set_status(delivery: WebhookDelivery, status: DeliveryStatus) -> None:
     delivery.status = status.value
 
 
-TIMEOUT_SECONDS = 10.0
+TIMEOUT_SECONDS = pinned_post.TIMEOUT_SECONDS
 USER_AGENT = "Barrels-Webhooks/1"
 _ERROR_LENGTH = 300
 
@@ -102,13 +102,6 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(follow_redirects=False, trust_env=False)
 
 
-def _pinned_url(url: str, address: str) -> str:
-    parts = ssrf.parse_url(url)
-    host = f"[{address}]" if ":" in address else address
-    netloc = f"{host}:{parts.port}" if parts.port else host
-    return parts._replace(netloc=netloc).geturl()
-
-
 async def send(
     *,
     url: str,
@@ -124,23 +117,21 @@ async def send(
         addresses = await ssrf.public_addresses(parts.hostname)
     except ssrf.UnsafeTargetError as exc:
         return SendResult(error=f"blocked: {exc}"[:_ERROR_LENGTH])
-    host_header = parts.hostname if not parts.port else f"{parts.hostname}:{parts.port}"
     headers = {
         "Content-Type": "application/json",
         "User-Agent": USER_AGENT,
-        "Host": host_header,
         "Barrels-Signature": sign_timestamped(secret, body, int(time.time())),
         "Barrels-Event-Id": event_id,
         "Barrels-Event-Type": event_type,
     }
     try:
         async with _client() as client:
-            response = await client.post(
-                _pinned_url(url, addresses[0]),
-                content=body,
+            response = await pinned_post.post_pinned(
+                client,
+                url=url,
+                address=addresses[0],
+                body=body,
                 headers=headers,
-                timeout=TIMEOUT_SECONDS,
-                extensions={"sni_hostname": parts.hostname},
             )
     except httpx.TimeoutException:
         return SendResult(error="timeout")

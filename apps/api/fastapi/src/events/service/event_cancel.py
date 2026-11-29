@@ -1,15 +1,15 @@
 """The ticket and money side of an event being cancelled (shared by the organiser
 cancel actions and the legacy "save as cancelled" path).
 
-The caller holds the exclusive lock on the listing row. Every Events money path
-takes the listing lock first, then the order locks (by id), and only then touches
-that order's tickets or payments intent. The tickets and the intent are not always
-reached in the same order (this module cancels tickets before settling each
-order's intent; a manual payment locks the intent before issuing tickets), but
-both are only touched while holding the order's lock, or the exclusive listing
-lock that waits for all of them, so no two paths can hold them crosswise.
-The one lock taken across that order is a queued refund's outbox row, taken NOWAIT
-(see ``order_refunds``), so it never waits for the order lock.
+The caller holds the exclusive lock on the listing row. A request path takes the
+listing lock first, then the order locks (by id), and only then touches that order's
+tickets or payments intent. The tickets and the intent are not always reached in the
+same order (this module cancels tickets before settling each order's intent; a manual
+payment locks the intent before issuing tickets), but both are only touched while
+holding the order's lock, or the exclusive listing lock that waits for all of them.
+A request never waits on a queued refund's outbox row: it takes that row NOWAIT (see
+``order_refunds``). The outbox drain takes the row first and then the order lock,
+which is safe for the reason given there.
 
 Money: the manual rail settles inline; a provider rail is queued on the outbox
 (``order_refunds.request_refund``) and never called under these locks. Outlet cash
