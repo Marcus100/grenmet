@@ -294,7 +294,8 @@ function main(argv) {
   for (const message of errors) process.stdout.write(`BREAKING: ${message}\n`);
   if (errors.length === 0) {
     process.stdout.write(
-      `No breaking API changes (${warnings.length} warning(s)).\n`
+      `No breaking API changes (${warnings.length} warning(s)).\n` +
+        "This is the quick local check; CI's oasdiff gate checks more rules, so a pass here is not a pass there.\n"
     );
     return 0;
   }

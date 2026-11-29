@@ -329,8 +329,17 @@ describe("DutyRoster (wired)", () => {
     );
     expect(pressed).toHaveLength(1);
 
+    // The roster is this month and opens on today's week, so on the last week
+    // "Next week" is disabled: step whichever way is open (failed on 29 Nov).
     const weekLabel = screen.getByText(WEEK_LABEL).textContent;
-    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    const next = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Next week",
+    });
+    const previous = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Previous week",
+    });
+    expect(next.disabled && previous.disabled).toBe(false);
+    fireEvent.click(next.disabled ? previous : next);
     expect(screen.getByText(WEEK_LABEL).textContent).not.toBe(weekLabel);
   });
 

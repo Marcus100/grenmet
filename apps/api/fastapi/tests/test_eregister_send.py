@@ -2381,9 +2381,15 @@ def test_the_register_migrations_form_one_chain_with_a_single_head() -> None:
     script = ScriptDirectory.from_config(
         Config(str(ROOT / "src/eregister/alembic.ini"))
     )
-    assert script.get_heads() == ["eregister_0008"]
-    revisions = [item.revision for item in script.walk_revisions()]
-    assert revisions == [f"eregister_000{n}" for n in range(8, 0, -1)]
+    heads = script.get_heads()
+    assert len(heads) == 1, heads
+    # One linear chain from the head down to the first revision, whatever the
+    # head is called, so adding a migration never breaks this test.
+    revisions = list(script.walk_revisions())
+    for newer, older in zip(revisions, revisions[1:], strict=False):
+        assert newer.down_revision == older.revision, newer.revision
+    assert revisions[-1].down_revision is None
+    assert {f"eregister_000{n}" for n in range(1, 9)} <= {r.revision for r in revisions}
 
 
 # --- reviewer override of a failed BUFR check ---------------------------------
