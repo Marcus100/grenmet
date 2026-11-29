@@ -22,7 +22,7 @@ granted by default privileges at creation, are revoked here and again by
 downgrade drops them.
 
 Revision ID: schemarelease20261128
-Revises: bookingpricevaries20261128
+Revises: bookingnoteversions20261129
 """
 
 import sqlalchemy as sa
@@ -30,7 +30,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "schemarelease20261128"
-down_revision = "bookingpricevaries20261128"
+down_revision = "bookingnoteversions20261129"
 branch_labels = None
 depends_on = None
 
@@ -45,6 +45,8 @@ def upgrade() -> None:
             schema="public",
         )
     # The table names are written out (no string building): the same three as _TABLES.
+    # Default privileges grant the runtime role SELECT, INSERT, UPDATE and DELETE
+    # (infra/postgres/grant-api-runtime.sh); the writes are revoked, reads stay.
     op.execute(
         """
         DO $$
@@ -57,11 +59,11 @@ def upgrade() -> None:
               AND table_name IN (
                 'schema_release_head', 'schema_known_revision', 'schema_contract_floor'
               )
-              AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+              AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE')
               AND grantee <> current_user
           LOOP
             EXECUTE format(
-              'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM %s',
+              'REVOKE INSERT, UPDATE, DELETE ON public.%I FROM %s',
               r.table_name,
               CASE WHEN r.grantee = 'PUBLIC' THEN 'PUBLIC' ELSE quote_ident(r.grantee) END
             );
