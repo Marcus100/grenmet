@@ -393,8 +393,9 @@ async def public_read_url(session: AsyncSession, file_id: uuid.UUID) -> str:
     query as the row, so a database error fails the request rather than serving the
     file. Other purposes are not checked. Caches can still reuse an earlier answer
     for up to ``PUBLIC_CACHE_SECONDS`` and a signed URL lives
-    ``PUBLIC_REDIRECT_SECONDS``, so the address stops working within an hour of upload at worst, and
-    within a few minutes for an older file.
+    ``PUBLIC_REDIRECT_SECONDS``. So a removed file stops opening about 5 minutes
+    after removal, or about an hour after upload if it was removed inside the
+    preview window.
     """
     from src.storage import sweep  # sweep imports the models of other domains
 

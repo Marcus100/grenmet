@@ -11,6 +11,11 @@ composite unique constraints with ``file_id`` second), so each lookup was a scan
 Each index is built with ``CREATE INDEX CONCURRENTLY``, because bookings, events,
 incidents and the ops log are written all day.
 
+If a concurrent build fails, Postgres leaves an INVALID index under that name, and a
+re-run skips it (``if_not_exists``). Queries still work, because an invalid index is
+ignored, but the lookup falls back to a scan. After a failed deploy, check
+``pg_index.indisvalid`` for these names, then drop and re-run.
+
 The downgrade drops the seven indexes and nothing else.
 
 Revision ID: uploadrefindexes20261129

@@ -19,13 +19,13 @@ export const GALLERY_MAX_PHOTOS = 12;
 /**
  * What removing an image really does (#1972): the sweep deletes an unreferenced
  * upload once it is a day old. The public address stops working sooner (#2014):
- * within an hour, the preview window after upload, plus a few minutes of caching.
+ * within about an hour, the preview window after upload, plus a few minutes of caching.
  */
 export const REMOVED_IMAGE_NOTE =
-  "It stops showing straight away, its direct link stops working within an hour, and it is deleted from storage within about a day.";
+  "It stops showing straight away, its direct link stops working within about an hour, and it is deleted from storage within about a day.";
 /** The logo and cover version: nothing changes until the profile is saved. */
 export const SAVED_REMOVAL_NOTE =
-  "Once saved, it stops showing, its direct link stops working within an hour, and it is deleted from storage within about a day.";
+  "Once saved, it stops showing, its direct link stops working within about an hour, and it is deleted from storage within about a day.";
 
 /** Why this file cannot be uploaded as a gallery photograph, or null when it can. */
 export function galleryPhotoProblem(file: {

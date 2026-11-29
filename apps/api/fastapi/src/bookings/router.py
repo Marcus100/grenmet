@@ -544,7 +544,7 @@ async def reorder_gallery(
     summary="Remove a gallery photograph",
     description=(
         "Take one photograph out of the gallery. The photographs that are left keep "
-        "their order with no gap in it. Its address stops opening within an hour, "
+        "their order with no gap in it. Its address stops opening within about an hour, "
         "and the file is permanently deleted within 25 hours."
     ),
     operation_id="bookingsRemoveGalleryPhoto",
