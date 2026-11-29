@@ -899,10 +899,20 @@ export {
   useCapCreatePredefinedArea,
 } from "./useCapCreatePredefinedArea.js";
 export {
+  capCreateWebhookMutationKey,
+  capCreateWebhookMutationOptions,
+  useCapCreateWebhook,
+} from "./useCapCreateWebhook.js";
+export {
   capDeleteFeedMutationKey,
   capDeleteFeedMutationOptions,
   useCapDeleteFeed,
 } from "./useCapDeleteFeed.js";
+export {
+  capDeletePredefinedAreaMutationKey,
+  capDeletePredefinedAreaMutationOptions,
+  useCapDeletePredefinedArea,
+} from "./useCapDeletePredefinedArea.js";
 export {
   capDownloadPublicAttachmentQueryKey,
   capDownloadPublicAttachmentQueryOptions,
@@ -1098,6 +1108,16 @@ export {
   capUpdateFeedMutationOptions,
   useCapUpdateFeed,
 } from "./useCapUpdateFeed.js";
+export {
+  capUpdatePredefinedAreaMutationKey,
+  capUpdatePredefinedAreaMutationOptions,
+  useCapUpdatePredefinedArea,
+} from "./useCapUpdatePredefinedArea.js";
+export {
+  capUpdateWebhookMutationKey,
+  capUpdateWebhookMutationOptions,
+  useCapUpdateWebhook,
+} from "./useCapUpdateWebhook.js";
 export {
   capValidateAlertMutationKey,
   capValidateAlertMutationOptions,

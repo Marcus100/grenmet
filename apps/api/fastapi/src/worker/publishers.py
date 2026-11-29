@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -33,7 +34,9 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
+from src.utils import pinned_post
 from src.utils.signing import sign_body
+from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
 logger = logging.getLogger(__name__)
 
@@ -56,10 +59,31 @@ def _prior_delivered(result: object) -> set[str]:
     return {str(hook_id) for hook_id in delivered if hook_id is not None}
 
 
+def _new_webhook_client() -> httpx.AsyncClient:
+    """The client for CAP webhook POSTs: no redirects, no proxy or netrc from the environment.
+
+    Not the shared job client: a receiver's answer never changes how other jobs run.
+    Tests replace ``webhook_client_factory`` to inject a mock transport.
+    """
+    return httpx.AsyncClient(follow_redirects=False, trust_env=False)
+
+
+webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client
+
+
 async def publish_webhooks(
-    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+    *,
+    session: AsyncSession,
+    job: CapJobEvent,
+    http_client: httpx.AsyncClient,
 ) -> dict[str, Any]:
-    """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set)."""
+    """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set).
+
+    Each POST goes to the address the SSRF guard validated just before it, with the
+    hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
+    Failure records hold only the error class or the HTTP status, never the URL.
+    """
+    del http_client  # dispatch passes it to every publisher; this one pins its own
     result = await session.execute(
         select(CapWebhook).where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
     )
@@ -73,20 +97,45 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    for hook in hooks:
-        if str(hook.id) in already_delivered:
-            continue
-        headers = {"Content-Type": "application/json"}
-        if hook.secret_ref:
-            headers["X-Cap-Signature"] = sign_body(hook.secret_ref, body)
-        try:
-            response = await http_client.post(
-                hook.url, content=body, headers=headers, timeout=10.0
-            )
-            response.raise_for_status()
-            delivered.append(str(hook.id))
-        except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
-            failures.append({"webhook_id": str(hook.id), "error": str(exc)})
+    async with webhook_client_factory() as client:
+        for hook in hooks:
+            if str(hook.id) in already_delivered:
+                continue
+            try:
+                # Rows written before the save-time guard are checked here, and the
+                # POST goes to the address that passed this check.
+                _parts, addresses = await check_url(hook.url)
+            except UnsafeTargetError as exc:
+                logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+                failures.append(
+                    {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
+                )
+                continue
+            headers = {"Content-Type": "application/json"}
+            if hook.secret_ref:
+                headers["X-Cap-Signature"] = sign_body(hook.secret_ref, body)
+            try:
+                response = await pinned_post.post_pinned(
+                    client,
+                    url=hook.url,
+                    address=addresses[0],
+                    body=body,
+                    headers=headers,
+                )
+            except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
+                failures.append(
+                    {"webhook_id": str(hook.id), "error": type(exc).__name__}
+                )
+                continue
+            if response.is_success:
+                delivered.append(str(hook.id))
+            else:
+                error = (
+                    "redirect not followed"
+                    if response.is_redirect
+                    else f"HTTP {response.status_code}"
+                )
+                failures.append({"webhook_id": str(hook.id), "error": error})
 
     if failures:
         raise PublishError({"delivered": delivered, "failures": failures})

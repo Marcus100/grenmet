@@ -1,3 +1,4 @@
+import "../page-transitions.css";
 import {
   BARRELS_SUPPORT_EMAIL,
   BARRELS_SUPPORT_HREF,

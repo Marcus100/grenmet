@@ -186,30 +186,6 @@ html {
       animation-range: 0 120px;
     }
   }
-
-  /* Moving between pages: a 200 ms cross-fade, the search pill stays put, and
-     a card's name glides to the business page's heading. */
-  @view-transition {
-    navigation: auto;
-  }
-  .vt-search {
-    view-transition-name: search;
-  }
-  .vt-biz {
-    view-transition-name: var(--vt);
-  }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 200ms;
-    animation-timing-function: var(--ease-out);
-  }
-  ::view-transition-group(*) {
-    animation-duration: 350ms;
-    animation-timing-function: var(--ease-in-out);
-  }
-  ::view-transition-group(root) {
-    animation-duration: 200ms;
-  }
 }
 
 /* Reduced motion: no movement, no delays, no ambience, no named transitions.

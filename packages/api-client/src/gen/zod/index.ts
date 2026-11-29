@@ -2333,8 +2333,18 @@ export {
   capCreatePredefinedAreaStatus201Schema,
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
+export {
+  capCreateWebhookBodySchema,
+  capCreateWebhookErrorSchema,
+  capCreateWebhookResponseSchema,
+  capCreateWebhookStatus201Schema,
+  capCreateWebhookStatus401Schema,
+  capCreateWebhookStatus403Schema,
+  capCreateWebhookStatus422Schema,
+} from "./capCreateWebhookSchema.js";
 export {
   capDeleteFeedErrorSchema,
   capDeleteFeedPathFeedIdSchema,
@@ -2346,6 +2356,18 @@ export {
   capDeleteFeedStatus404Schema,
   capDeleteFeedStatus422Schema,
 } from "./capDeleteFeedSchema.js";
+export {
+  capDeletePredefinedAreaErrorSchema,
+  capDeletePredefinedAreaPathAreaIdSchema,
+  capDeletePredefinedAreaPathSchema,
+  capDeletePredefinedAreaResponseSchema,
+  capDeletePredefinedAreaStatus204Schema,
+  capDeletePredefinedAreaStatus401Schema,
+  capDeletePredefinedAreaStatus403Schema,
+  capDeletePredefinedAreaStatus404Schema,
+  capDeletePredefinedAreaStatus409Schema,
+  capDeletePredefinedAreaStatus422Schema,
+} from "./capDeletePredefinedAreaSchema.js";
 export { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 export {
   capDownloadPublicAttachmentErrorSchema,
@@ -2651,6 +2673,7 @@ export { capNameValueSchema } from "./capNameValueSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
 export { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.js";
 export { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
+export { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
 export { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 export { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 export { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
@@ -2780,6 +2803,31 @@ export {
   capUpdateFeedStatus404Schema,
   capUpdateFeedStatus422Schema,
 } from "./capUpdateFeedSchema.js";
+export {
+  capUpdatePredefinedAreaBodySchema,
+  capUpdatePredefinedAreaErrorSchema,
+  capUpdatePredefinedAreaPathAreaIdSchema,
+  capUpdatePredefinedAreaPathSchema,
+  capUpdatePredefinedAreaResponseSchema,
+  capUpdatePredefinedAreaStatus200Schema,
+  capUpdatePredefinedAreaStatus401Schema,
+  capUpdatePredefinedAreaStatus403Schema,
+  capUpdatePredefinedAreaStatus404Schema,
+  capUpdatePredefinedAreaStatus409Schema,
+  capUpdatePredefinedAreaStatus422Schema,
+} from "./capUpdatePredefinedAreaSchema.js";
+export {
+  capUpdateWebhookBodySchema,
+  capUpdateWebhookErrorSchema,
+  capUpdateWebhookPathSchema,
+  capUpdateWebhookPathWebhookIdSchema,
+  capUpdateWebhookResponseSchema,
+  capUpdateWebhookStatus200Schema,
+  capUpdateWebhookStatus401Schema,
+  capUpdateWebhookStatus403Schema,
+  capUpdateWebhookStatus404Schema,
+  capUpdateWebhookStatus422Schema,
+} from "./capUpdateWebhookSchema.js";
 export { capUrgencySchema } from "./capUrgencySchema.js";
 export {
   capValidateAlertErrorSchema,
@@ -2793,6 +2841,10 @@ export {
   capValidateAlertStatus422Schema,
 } from "./capValidateAlertSchema.js";
 export { capValidationResultSchema } from "./capValidationResultSchema.js";
+export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
+export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
+export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./caseActionStatusChangeSchema.js";

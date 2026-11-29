@@ -20,6 +20,10 @@ export const capCreatePredefinedAreaStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const capCreatePredefinedAreaStatus409Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const capCreatePredefinedAreaStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -31,6 +35,7 @@ export const capCreatePredefinedAreaResponseSchema =
 export const capCreatePredefinedAreaErrorSchema = z.union([
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 ]);
 

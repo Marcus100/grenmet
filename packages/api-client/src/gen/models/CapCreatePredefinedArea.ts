@@ -23,6 +23,12 @@ export type CapCreatePredefinedAreaStatus401 = ApiError;
 export type CapCreatePredefinedAreaStatus403 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type CapCreatePredefinedAreaStatus409 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -41,6 +47,7 @@ export type CapCreatePredefinedAreaResponses = {
   "201": CapCreatePredefinedAreaStatus201;
   "401": CapCreatePredefinedAreaStatus401;
   "403": CapCreatePredefinedAreaStatus403;
+  "409": CapCreatePredefinedAreaStatus409;
   "422": CapCreatePredefinedAreaStatus422;
 };
 

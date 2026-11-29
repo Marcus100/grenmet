@@ -1,3 +1,4 @@
+import "./page-transitions.css";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
 import {

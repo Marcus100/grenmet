@@ -1,3 +1,4 @@
+import "../../../page-transitions.css";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { stopReminderAction } from "./actions";
