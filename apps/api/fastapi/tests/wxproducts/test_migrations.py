@@ -157,7 +157,11 @@ def test_wxproducts_migrations_form_one_chain_with_a_single_head() -> None:
     heads = script.get_heads()
     assert len(heads) == 1, heads
     # Ancestry, not the head's name: a new migration must not break this test.
-    chain = {rev.revision for rev in script.walk_revisions()}
+    revisions = list(script.walk_revisions())
+    for newer, older in zip(revisions, revisions[1:], strict=False):
+        assert newer.down_revision == older.revision, newer.revision
+    assert revisions[-1].down_revision is None
+    chain = {rev.revision for rev in revisions}
     assert {f"wxproducts_000{n}" for n in range(1, 6)} <= chain
 
 

@@ -200,6 +200,8 @@ To upgrade Kubb or one of its plugins:
    does change, review the diff as a contract change (`pnpm check:api-breaking`).
 3. Never hand-edit `packages/api-client/src/gen/`.
 
+`@barrelsgd/api-client` is the one workspace package that apps import as built files (`dist/`). Its `prepare` script runs `tsc` during `pnpm install`, so a fresh worktree has `dist/` with no extra step (#2070). After changing the client or regenerating it, `pnpm turbo run build --filter=@barrelsgd/api-client` rebuilds it.
+
 ## Special app notes
 
 - **docs**: content in `src/content/` via `@content-collections/next`; MDX
