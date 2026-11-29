@@ -87,12 +87,15 @@ async def link_account_buyer(
     """
     if organisation_id is None or not is_email_verified(buyer):
         return
-    contact = await contacts_service.upsert_contact(
-        db,
-        organisation_id,
-        email=buyer.email,
-        source=ACCOUNT_BUYER_SOURCE,
-    )
+    # The buyer's own request is not an edit anyone in the business made: the
+    # creation row names no actor (the account is never shown to the business).
+    with contacts_service.system_actor(db):
+        contact = await contacts_service.upsert_contact(
+            db,
+            organisation_id,
+            email=buyer.email,
+            source=ACCOUNT_BUYER_SOURCE,
+        )
     await contacts_service.link_verified_account(
         db, contact, booking_email=buyer.email, user_id=buyer.id
     )

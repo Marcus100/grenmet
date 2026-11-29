@@ -13,10 +13,14 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact, ContactConsent
+from src.events import schemas
 from src.events.models import Order, Organiser, TicketTier
+from src.events.service import ticketing
 from tests.events.support import SessionFactory
 from tests.events.test_paid_orders import Shop, _shop, make_user
 from tests.events.test_paid_orders import _order as claim
@@ -251,3 +255,41 @@ async def test_a_replayed_claim_creates_no_second_contact(
     assert first.status_code == 201 and replay.status_code == 201
     assert replay.json()["id"] == first.json()["id"]
     assert len(await _contacts_of(db_async, shop.organisation_id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_creation_row_names_no_actor_when_the_buyer_claims(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    await _free(events_db, shop)
+    buyer = await make_verified_user(db_async)
+    body = schemas.OrderCreate(
+        items=[schemas.OrderItemInput(tier_id=shop.tier_id, quantity=1)]
+    )
+    async with events_db() as events:
+        # The request session as get_current_user leaves it for a signed-in person.
+        audit_service.set_actor(events, buyer.id)
+        audit_service.set_actor_session(events, app=None)
+        await ticketing.claim_tickets(
+            events, buyer, shop.slug, body, idempotency_key="actor-key-000001"
+        )
+
+    contact = (
+        await db_async.scalars(
+            select(Contact).where(
+                Contact.organisation_id == shop.organisation_id,
+                Contact.user_id == buyer.id,
+            )
+        )
+    ).one()
+    rows = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.record_type == "contact",
+                AuditEntry.record_id == str(contact.id),
+            )
+        )
+    ).all()
+    assert "create" in {row.action for row in rows}
+    assert all(row.actor_user_id is None for row in rows)
