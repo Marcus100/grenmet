@@ -439,7 +439,14 @@ def test_every_bundle_key_is_an_organisation_key_in_the_catalogue():
         assert keys, role_key
         assert keys <= permissions.ORGANISATION_BOUND_KEYS, role_key
         assert keys <= grants.product_keys(), role_key
-        assert role_key.startswith(role_bundles.product_of_key(next(iter(keys))))
+        # One product per bundle, named "<product>-..." (the revoke-by-product
+        # filter matches that prefix), and product keys carry no LIKE wildcard or
+        # separator characters.
+        products = {role_bundles.product_of_key(key) for key in keys}
+        assert len(products) == 1, role_key
+        [product] = products
+        assert role_key.startswith(f"{product}-"), role_key
+        assert not set(product) & set("-_%"), product
 
 
 async def test_aware_expiry_is_normalised(db_async: AsyncSession):

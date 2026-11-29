@@ -11,7 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.organisations import grants, role_bundles, service
 from src.organisations.dependencies import OrgContext
-from src.organisations.exceptions import GrantConflictError, GrantNotHeldError
+from src.organisations.exceptions import (
+    GrantConflictError,
+    GrantNotHeldError,
+    MemberRemovalConflictError,
+)
 from src.organisations.members import apply_removal
 from src.organisations.models import Membership, MembershipGrant, MembershipRole
 from src.organisations.team import conflicts_as_409
@@ -392,6 +396,10 @@ async def test_conflicts_map_to_409():
     for state in ("40P01", "40001", "23505"):
         with pytest.raises(GrantConflictError):
             async with conflicts_as_409():
+                raise DBAPIError("stmt", {}, _Cause(state))
+        # A removal names the member, not their roles (#528).
+        with pytest.raises(MemberRemovalConflictError, match="This member changed"):
+            async with conflicts_as_409(MemberRemovalConflictError):
                 raise DBAPIError("stmt", {}, _Cause(state))
     # Other integrity errors (or unknown driver errors) are bugs, not races.
     with pytest.raises(IntegrityError):
