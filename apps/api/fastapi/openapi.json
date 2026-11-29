@@ -29921,7 +29921,7 @@
           "hr-leave"
         ],
         "summary": "List my leave requests",
-        "description": "Return leave requests for the current user.",
+        "description": "Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.",
         "operationId": "hrGetMyLeaveRequests",
         "security": [
           {
@@ -29929,6 +29929,22 @@
           }
         ],
         "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -29991,6 +30007,16 @@
           },
           "403": {
             "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No live employment for the caller in this organisation",
             "content": {
               "application/json": {
                 "schema": {
@@ -70647,6 +70673,95 @@
         ]
       }
     },
+    "/api/v1/hr/setup/departments": {
+      "get": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "List department names for HR setup",
+        "description": "List departments, with their organisation, for HR setup. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "operationId": "hrGetSetupDepartments",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentSetup"
+                  },
+                  "title": "Response Hrgetsetupdepartments"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "HR setup access required (hr.setup.manage for the organisation; superuser for role bundles and product access)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found, or outside the organisation you administer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Setup conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/setup/grades": {
       "get": {
         "tags": [
@@ -101432,6 +101547,34 @@
         ],
         "title": "DepartmentPublic"
       },
+      "DepartmentSetup": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation_id",
+          "code",
+          "name"
+        ],
+        "title": "DepartmentSetup"
+      },
       "DepartmentUpdate": {
         "properties": {
           "name": {
@@ -110798,6 +110941,28 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
           }
         },
         "type": "object",

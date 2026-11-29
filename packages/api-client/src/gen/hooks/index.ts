@@ -2289,6 +2289,11 @@ export {
   useHrGetRoleConfiguration,
 } from "./useHrGetRoleConfiguration.js";
 export {
+  hrGetSetupDepartmentsQueryKey,
+  hrGetSetupDepartmentsQueryOptions,
+  useHrGetSetupDepartments,
+} from "./useHrGetSetupDepartments.js";
+export {
   hrGetSetupGradesQueryKey,
   hrGetSetupGradesQueryOptions,
   useHrGetSetupGrades,

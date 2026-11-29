@@ -456,6 +456,7 @@ export { hrGetPeriodRevisions } from "./hrGetPeriodRevisions.js";
 export { hrGetProductAccess } from "./hrGetProductAccess.js";
 export { hrGetProductPolicies } from "./hrGetProductPolicies.js";
 export { hrGetRoleConfiguration } from "./hrGetRoleConfiguration.js";
+export { hrGetSetupDepartments } from "./hrGetSetupDepartments.js";
 export { hrGetSetupGrades } from "./hrGetSetupGrades.js";
 export { hrGetSetupPolicies } from "./hrGetSetupPolicies.js";
 export { hrGetStaffCard } from "./hrGetStaffCard.js";
