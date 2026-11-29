@@ -21,6 +21,7 @@ import {
   logoProblem,
   logoSrc,
 } from "@/lib/brand-logo";
+import { REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
 import { reportError } from "@/lib/report-error";
 import { INPUT } from "./settings-ui";
 
@@ -246,7 +247,7 @@ export function BrandLogo({
               setFileId(null);
               setMessage({
                 tone: "status",
-                text: "Logo removed. Save the profile to apply it.",
+                text: `Logo removed. Save the profile to apply it. ${REMOVED_IMAGE_NOTE}`,
               });
             }}
             type="button"

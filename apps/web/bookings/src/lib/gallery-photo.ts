@@ -16,6 +16,12 @@ export const GALLERY_MAX_LABEL = "5 MB";
 export const GALLERY_ACCEPT = LOGO_TYPES.join(",");
 /** `src/bookings/gallery.py` refuses a further one. */
 export const GALLERY_MAX_PHOTOS = 12;
+/**
+ * What removing an image really does (#1972): the sweep deletes an unreferenced
+ * upload once it is a day old, and its public address works until then.
+ */
+export const REMOVED_IMAGE_NOTE =
+  "It stops showing straight away and is deleted from storage within a day. Anyone who already has its direct link can still open it until then.";
 
 /** Why this file cannot be uploaded as a gallery photograph, or null when it can. */
 export function galleryPhotoProblem(file: {

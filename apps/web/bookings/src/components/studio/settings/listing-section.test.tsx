@@ -9,6 +9,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
+import { REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
 import {
   BusinessTypeField,
   CoverPhoto,
@@ -215,7 +216,9 @@ describe("cover photo", () => {
     expect(hiddenCover(container)).toHaveValue("");
     expect(screen.getByText("No cover photo yet.")).toBeInTheDocument();
     expect(
-      screen.getByText("Cover photo removed. Save the profile to apply it.")
+      screen.getByText(
+        `Cover photo removed. Save the profile to apply it. ${REMOVED_IMAGE_NOTE}`
+      )
     ).toBeInTheDocument();
   });
 });

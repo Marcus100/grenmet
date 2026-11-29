@@ -13,7 +13,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
-import { GALLERY_MAX_PHOTOS } from "@/lib/gallery-photo";
+import { GALLERY_MAX_PHOTOS, REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
 import { GallerySection } from "./gallery-section";
 
 const ONE = { id: "11111111-1111-4111-8111-111111111111", fileId: "f1" };
@@ -167,6 +167,11 @@ describe("the gallery section", () => {
       );
     });
     expect(screen.getAllByRole("img").length).toBe(1);
+    // Says what removing really does (#1972): gone from view now, from storage
+    // within a day, and a direct link keeps working until then.
+    expect(
+      await screen.findByText(`Photograph removed. ${REMOVED_IMAGE_NOTE}`)
+    ).toBeInTheDocument();
   });
 
   it("shows a refusal and reads the stored gallery back", async () => {
