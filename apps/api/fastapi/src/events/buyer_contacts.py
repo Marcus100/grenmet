@@ -96,6 +96,9 @@ async def link_account_buyer(
             email=buyer.email,
             source=ACCOUNT_BUYER_SOURCE,
         )
+        # Flush here, so an update to an existing contact (a revival, or a filled-in
+        # field) is also written with no actor, not at the next autoflush outside.
+        await db.flush()
     await contacts_service.link_verified_account(
         db, contact, booking_email=buyer.email, user_id=buyer.id
     )
