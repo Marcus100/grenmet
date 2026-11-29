@@ -80,7 +80,7 @@ async def test_schema_ahead_needs_a_recorded_newer_release(
     extra_known: list[str],
     ready_expected: bool,
 ) -> None:
-    from src.utils.router import _migration_heads
+    from src.utils.schema_release import _migration_heads
 
     ours = sorted(_migration_heads()) if extra_known else []
     try:
@@ -100,8 +100,7 @@ async def test_schema_ahead_needs_a_recorded_newer_release(
 @pytest.mark.asyncio
 async def test_prestart_records_this_release(db_async: AsyncSession) -> None:
     """record() writes this release's heads and every revision it ships."""
-    from src.utils.router import _known_revisions, _migration_heads
-    from src.utils.schema_release import record
+    from src.utils.schema_release import _known_revisions, _migration_heads, record
 
     try:
         await db_async.run_sync(lambda sync: record(sync.connection()))

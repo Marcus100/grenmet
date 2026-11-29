@@ -53,14 +53,16 @@ async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> No
     """A database this release can still migrate forward is not ready (503).
 
     Returned, not raised, so Sentry is quiet."""
-    with patch("src.utils.router._migration_heads", return_value=frozenset({"x"})):
+    with patch(
+        "src.utils.schema_release._migration_heads", return_value=frozenset({"x"})
+    ):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
     assert response.json() == {"detail": "Database schema is behind this release"}
 
 
 async def test_known_revisions_include_the_heads() -> None:
-    from src.utils.router import _known_revisions, _migration_heads
+    from src.utils.schema_release import _known_revisions, _migration_heads
 
     assert _migration_heads() <= _known_revisions()
 
@@ -85,7 +87,7 @@ async def test_ready_expected_failures_are_503_and_not_reported(
     """Expected outages answer 503, are not re-raised and never reach Sentry."""
     with (
         patch("src.utils.router.logger") as log,
-        patch("src.utils.router._migration_heads", side_effect=error),
+        patch("src.utils.schema_release._migration_heads", side_effect=error),
         patch("sentry_sdk.capture_exception") as capture,
     ):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
@@ -103,7 +105,9 @@ async def test_ready_unexpected_exception_still_propagates(
 ) -> None:
     """A genuine bug must stay an exception (reported 500), not hidden as 503."""
     with (
-        patch("src.utils.router._migration_heads", side_effect=ValueError("bug")),
+        patch(
+            "src.utils.schema_release._migration_heads", side_effect=ValueError("bug")
+        ),
         pytest.raises(ValueError, match="bug"),
     ):
         await async_client.get(f"{settings.API_V1_STR}/utils/ready/")

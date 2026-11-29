@@ -1,9 +1,6 @@
 import logging
-from functools import lru_cache
-from pathlib import Path
 
 import asyncpg
-from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, Response, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic.networks import EmailStr
@@ -15,41 +12,15 @@ from src.dependencies import SessionDep
 from src.email import generate_test_email, send_email
 from src.models import Message, ReadinessUnavailable
 from src.openapi_responses import AUTHENTICATED
-
-
-@lru_cache(maxsize=1)
-def _script_directory() -> ScriptDirectory:
-    return ScriptDirectory(str(Path(__file__).resolve().parents[2] / "alembic"))
-
-
-@lru_cache(maxsize=1)
-def _migration_heads() -> frozenset[str]:
-    return frozenset(_script_directory().get_heads())
-
-
-@lru_cache(maxsize=1)
-def _known_revisions() -> frozenset[str]:
-    """Every revision this release ships, heads and ancestors."""
-    return frozenset(rev.revision for rev in _script_directory().walk_revisions())
+from src.utils import schema_release
 
 
 async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
-    """A newer release migrated the database, and this image can run on it.
-
-    Each release records its heads and every revision it ships after prestart
-    migrates (``src/utils/schema_release.py``). The database is ahead when its
-    revisions equal the recorded heads (that release finished migrating) and
-    every head of this image is a known revision (that release descends from
-    this one). A wrong, foreign or half-applied stamp fails one of the two.
-    Old code keeps working on a newer schema because migrations are additive
-    (``tests/test_migration_safety.py``)."""
-    tables = await session.execute(
-        text(
-            "SELECT to_regclass('public.schema_release_head') IS NOT NULL "
-            "AND to_regclass('public.schema_known_revision') IS NOT NULL"
-        )
+    """A newer, compatible release migrated the database (``schema_release.is_ahead``)."""
+    checks = " AND ".join(
+        f"to_regclass('{t}') IS NOT NULL" for t in schema_release.LINEAGE_TABLES
     )
-    if not tables.scalar():
+    if not (await session.execute(text(f"SELECT {checks}"))).scalar():
         return False
     recorded = frozenset(
         (
@@ -58,17 +29,28 @@ async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
             )
         ).scalars()
     )
-    if not recorded or recorded != current:
-        return False
-    heads = _migration_heads()
-    known = await session.execute(
-        text(
-            "SELECT count(*) FROM public.schema_known_revision "
-            "WHERE revision = ANY(:heads)"
-        ),
-        {"heads": sorted(heads)},
+    known = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM public.schema_known_revision "
+                "WHERE revision = ANY(:heads)"
+            ),
+            {"heads": sorted(schema_release._migration_heads())},
+        )
+    ).scalar()
+    floors = list(
+        (
+            await session.execute(
+                text("SELECT revision FROM public.schema_contract_floor")
+            )
+        ).scalars()
     )
-    return known.scalar() == len(heads)
+    return schema_release.is_ahead(
+        current=current,
+        recorded_heads=recorded,
+        known_heads=int(known or 0),
+        floors=floors,
+    )
 
 
 #: Logged once per process: a probe runs every 15 s.
@@ -147,13 +129,13 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
             text("SELECT version_num FROM alembic_version")
         )
         current = frozenset(versions.scalars())
-        if current != _migration_heads():
+        if current != schema_release._migration_heads():
             if await _schema_ahead(session, current):
-                # A newer release migrated the database: this image is the old
-                # one during a deploy, or the target of a rollback. Additive
-                # migrations keep it working, so stay in rotation (break-test
-                # audit, 28 Nov 2026: requiring an exact match turned every
-                # migration deploy into 503s and made rollback impossible).
+                # A newer, compatible release migrated the database: this image
+                # is the old one during a deploy, or the target of a rollback
+                # (whose prestart skips migrating for the same reason). Additive
+                # migrations keep it working, so stay in rotation (audit, 28 Nov
+                # 2026: an exact match turned every migration deploy into 503s).
                 if not _warned_schema_ahead:
                     _warned_schema_ahead = True
                     logger.warning("Database schema is ahead of this release")
