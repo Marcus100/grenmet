@@ -1214,11 +1214,13 @@ export type {
 } from "./BillingListInvoices.js";
 export type {
   BillingRecordPaymentBody,
+  BillingRecordPaymentHeaders,
   BillingRecordPaymentOptions,
   BillingRecordPaymentPath,
   BillingRecordPaymentResponse,
   BillingRecordPaymentResponses,
   BillingRecordPaymentStatus201,
+  BillingRecordPaymentStatus400,
   BillingRecordPaymentStatus401,
   BillingRecordPaymentStatus403,
   BillingRecordPaymentStatus404,

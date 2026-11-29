@@ -42,6 +42,11 @@ async def _org(
     return org, admin
 
 
+def _keyed(headers: dict[str, str], key: str | None = None) -> dict[str, str]:
+    """``headers`` with an ``Idempotency-Key`` (a fresh one unless given)."""
+    return {**headers, "Idempotency-Key": key or uuid.uuid4().hex}
+
+
 def _body(**overrides: object) -> dict[str, object]:
     body: dict[str, object] = {
         "amount_minor": 5000,
@@ -209,22 +214,26 @@ async def test_refund_cannot_exceed_what_was_captured(
     url = f"{API}/org/intents/{intent_id}/refunds"
 
     partial = await async_client.post(
-        url, headers=headers, json={"amount_minor": 2000, "reason": "Late arrival"}
+        url,
+        headers=_keyed(headers),
+        json={"amount_minor": 2000, "reason": "Late arrival"},
     )
     assert partial.status_code == 201
     assert partial.json()["status"] == "succeeded"
 
     too_much = await async_client.post(
-        url, headers=headers, json={"amount_minor": 3001, "reason": "Too much"}
+        url, headers=_keyed(headers), json={"amount_minor": 3001, "reason": "Too much"}
     )
     assert too_much.status_code == 422
 
-    rest = await async_client.post(url, headers=headers, json={"reason": "The rest"})
+    rest = await async_client.post(
+        url, headers=_keyed(headers), json={"reason": "The rest"}
+    )
     assert rest.status_code == 201
     assert rest.json()["amount_minor"] == 3000
 
     nothing_left = await async_client.post(
-        url, headers=headers, json={"amount_minor": 1, "reason": "Again"}
+        url, headers=_keyed(headers), json={"amount_minor": 1, "reason": "Again"}
     )
     assert nothing_left.status_code == 422
 
@@ -244,7 +253,7 @@ async def test_refund_needs_a_captured_payment(
     created = await _create(async_client, org, admin)
     response = await async_client.post(
         f"{API}/org/intents/{created['intent']['id']}/refunds",
-        headers=headers_for(admin, org.id),
+        headers={**headers_for(admin, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"reason": "Nothing taken"},
     )
     assert response.status_code == 409
@@ -269,7 +278,7 @@ async def test_other_organisations_payments_answer_404(
     ).status_code == 404
     refund = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=intruder,
+        headers={**intruder, "Idempotency-Key": uuid.uuid4().hex},
         json={"reason": "Not mine"},
     )
     assert refund.status_code == 404
@@ -587,7 +596,7 @@ async def test_app_refund_through_stripe_is_not_double_recorded_by_the_webhook(
 
     refund = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers_org,
+        headers={**headers_org, "Idempotency-Key": uuid.uuid4().hex},
         json={"amount_minor": 2000, "reason": "Customer changed mind"},
     )
     assert refund.status_code == 201
@@ -638,7 +647,7 @@ async def test_provider_refund_failure_records_nothing(
     stripe_env.fail_refund = True
     response = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers_for(admin, org.id),
+        headers={**headers_for(admin, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"reason": "Provider will fail"},
     )
     assert response.status_code == 502
@@ -768,7 +777,7 @@ async def test_reconciliation_totals_and_csv(
     await _paid(async_client, other, other_admin, amount_minor=700)
     await async_client.post(
         f"{API}/org/intents/{first}/refunds",
-        headers=headers_for(admin, org.id),
+        headers={**headers_for(admin, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"amount_minor": 1500, "reason": "Short stay"},
     )
     await async_client.post(

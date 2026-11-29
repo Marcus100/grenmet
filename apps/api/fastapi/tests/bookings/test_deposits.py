@@ -1,5 +1,6 @@
 """Bookings B6: deposits, paid handler, expiry sweeper, refund policy."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from importlib import import_module
@@ -224,6 +225,54 @@ async def test_a_replayed_create_returns_the_same_checkout(
         .where(Intent.organisation_id == studio.org_id)
     )
     assert count == 1
+
+
+async def test_a_double_clicked_deposit_checkout_opens_one_session(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    stripe_env: payments_conftest.StripeStub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two identical submits at once (sequential replays are covered above): Stripe
+    answers slowly, so the second arrives while the first holds its claim, and it
+    gets the first receipt instead of a second intent or Checkout session."""
+    studio = await _deposit_studio(db_async, async_client)
+    slots = await _slots(async_client, studio)
+    proof = await get_proof(db_async, async_client, studio, slots[0], "bo@example.com")
+    payments_conftest.slow_stripe(monkeypatch)
+    same = {
+        "key": "deposit-double-click-1",
+        "customer_email": "bo@example.com",
+        "email_proof": proof,
+    }
+    one, two = await asyncio.gather(
+        _book(async_client, studio, slots[0], **same),
+        _book(async_client, studio, slots[0], **same),
+    )
+    assert one.status_code == two.status_code == 201, (one.text, two.text)
+    assert one.json() == two.json()
+    assert sorted(r.headers.get("Idempotency-Replayed", "") for r in (one, two)) == [
+        "",
+        "true",
+    ]
+    checkouts = [
+        r
+        for r in stripe_env.requests
+        if r.method == "POST" and r.url.path == "/v1/checkout/sessions"
+    ]
+    assert len(checkouts) == 1
+    intents = await db_async.scalar(
+        select(func.count())
+        .select_from(Intent)
+        .where(Intent.organisation_id == studio.org_id)
+    )
+    assert intents == 1
+    bookings = await db_async.scalar(
+        select(func.count())
+        .select_from(Booking)
+        .where(Booking.organisation_id == studio.org_id)
+    )
+    assert bookings == 1
 
 
 async def test_a_deposit_without_the_payments_entitlement_is_ignored(

@@ -87,7 +87,16 @@ describe("invoice panels", () => {
   });
 
   it("offers only manual payment methods, prefilled with the balance", () => {
-    render(<PaymentPanel invoice={invoice} today="2026-10-21" />);
+    const { container } = render(
+      <PaymentPanel
+        idempotencyKey="5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001"
+        invoice={invoice}
+        today="2026-10-21"
+      />
+    );
+    expect(
+      container.querySelector('input[name="idempotency_key"]')
+    ).toHaveValue("5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001");
     const methods = screen
       .getAllByRole("option")
       .map((option) => option.getAttribute("value"));

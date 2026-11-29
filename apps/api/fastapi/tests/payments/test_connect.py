@@ -1033,7 +1033,7 @@ async def test_refund_runs_on_the_connected_account(
 
     refund = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers_for(user, org.id),
+        headers={**headers_for(user, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"amount_minor": 1000, "reason": "Customer cancelled"},
     )
     assert refund.status_code == 201, refund.text
@@ -1045,7 +1045,7 @@ async def test_refund_runs_on_the_connected_account(
     monkeypatch.setattr(connect_settings, "CONNECT_REFUND_APPLICATION_FEE", True)
     second = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers_for(user, org.id),
+        headers={**headers_for(user, org.id), "Idempotency-Key": uuid.uuid4().hex},
         json={"amount_minor": 500, "reason": "Late cancellation"},
     )
     assert second.status_code == 201, second.text
