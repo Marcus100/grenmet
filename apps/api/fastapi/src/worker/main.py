@@ -1062,8 +1062,8 @@ class WorkerSettings:
     job_timeout = 300
     max_tries = 1
     # On SIGTERM (a deploy) let running jobs finish for up to 45 s before
-    # cancelling them. The compose stop_grace_period and scripts/production's
-    # `compose down --timeout` are both 60 s, which leaves time to shut down.
+    # cancelling them. The worker's compose stop_grace_period is 60 s, which
+    # leaves time to shut down (tests/test_runtime_limits.py checks the margin).
     job_completion_wait = 45
     cron_jobs = [
         # Drain the CAP publish outbox every CAP_JOB_POLL_SECONDS (default 10s).

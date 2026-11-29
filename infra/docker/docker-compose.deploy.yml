@@ -349,8 +349,11 @@ services:
     command: arq src.worker.main.WorkerSettings
     # arq waits job_completion_wait (45 s, src/worker/main.py) for running jobs
     # after SIGTERM; leave room before SIGKILL. Docker's default is 10 s, which
-    # cut outbox jobs mid-send (max_tries=1), so a redelivery repeated the mail.
-    # 60 s matches scripts/production/core.sh's `compose down --timeout 60`.
+    # cut outbox jobs mid-send: the transaction rolled back after the provider
+    # had sent, the outbox row stayed pending and the next drain sent the mail
+    # again. A deploy recreates the worker with `compose up`, which stops the old
+    # container with this grace period (core.sh's `compose down --timeout 60`
+    # applies only when the network changes).
     stop_grace_period: 60s
     # The worker has no HTTP server; override the API image's inherited probe.
     # A release restarts every service at once on a shared host, and the staging
@@ -1176,6 +1179,11 @@ services:
       # 180s = Traefik's default keep-alive.
       - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=60s
       - --entrypoints.websecure.transport.respondingtimeouts.writetimeout=120s
+      # Traefik closes an idle connection to a backend after 90 s. The API keeps
+      # its side open 95 s (Dockerfile.prod --timeout-keep-alive), so Traefik never
+      # reuses a connection uvicorn already closed. Pinned rather than left to
+      # Traefik's default (tests/test_runtime_limits.py checks the order).
+      - --serversTransport.forwardingTimeouts.idleConnTimeout=90s
       - --entrypoints.websecure.transport.respondingtimeouts.idletimeout=180s
       # Security headers, the per-client concurrency cap and removal of the
       # Cloudflare origin secret on every HTTPS request (middlewares defined in
