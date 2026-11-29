@@ -1,3 +1,4 @@
+import "../../page-transitions.css";
 import type { Metadata } from "next";
 import { CheckoutReturn } from "@/components/checkout-return";
 
