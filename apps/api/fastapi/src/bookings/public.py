@@ -23,6 +23,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import turnstile
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -30,7 +31,6 @@ from src.contacts import service as contacts_service
 from src.contacts.models import ConsentPurpose, Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
-from src.organisations import sites
 from src.rewards import service as rewards_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import utc_to_local, zone
@@ -294,28 +294,18 @@ def record_event(
 # --- turnstile -------------------------------------------------------------------------
 
 
-async def turnstile_policy(
-    session: AsyncSession, profile: BookingProfile
-) -> sites.TurnstilePolicy | None:
-    """The organisation's Turnstile policy, or None to use the global setting.
+def booking_turnstile_policy() -> turnstile.FixedPolicy:
+    """Turnstile for public booking creation and the emailed code (owner decision,
+    29 Nov 2026): always required, whatever a business's or site's policy says.
 
-    The public site named like the profile's slug wins; otherwise the
-    organisation's only site. Several unrelated sites make the choice ambiguous,
-    so the global setting applies."""
-    keys = [
-        site.key
-        for site in await sites.list_sites(
-            session, organisation_id=profile.organisation_id
-        )
-    ]
-    if profile.public_slug in keys:
-        key = profile.public_slug
-    elif len(keys) == 1:
-        key = keys[0]
-    else:
-        return None
-    resolved = await sites.resolve_public_site(session, key)
-    return resolved.turnstile if resolved else None
+    The platform secret applies, as the widget's site key is the platform's. The
+    emergency switch is ``TURNSTILE_ENABLED=false``, which turns the check off for
+    every form, as before. A site's ``turnstile_mode`` no longer reaches this path."""
+    if not turnstile.turnstile_settings.TURNSTILE_ENABLED:
+        return turnstile.FixedPolicy("off")
+    return turnstile.FixedPolicy(
+        "enforce", turnstile.turnstile_settings.TURNSTILE_SECRET_KEY
+    )
 
 
 # --- views -----------------------------------------------------------------------------
@@ -791,12 +781,15 @@ async def create_booking(
     *,
     payer: User | None = None,
     now: datetime | None = None,
+    email_only: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Book a slot. When a deposit is due, or the booking email is already a contact
     of this business (#1969), the caller needs an emailed-code proof
     (``payload.email_proof``) unless a signed-in ``payer`` already vouches for the
     booking email (ADR-0018, #471); otherwise 403 ``email_verification_required``
-    and nothing is stored. Returns ``(201, receipt as JSON)`` for ``run_idempotent``."""
+    and nothing is stored. ``email_only`` (Cloudflare unreachable, 29 Nov 2026) asks
+    for the proof for every booking, free or new address alike. Returns
+    ``(201, receipt as JSON)`` for ``run_idempotent``."""
     # A signed-in payer must not be recorded as the actor of the business's contact
     # history: readers see the actor's name (ADR-0058, account UUID never shared).
     audit_service.set_actor(session, None)
@@ -816,7 +809,7 @@ async def create_booking(
     # it carries nothing about the address. It cannot be a second channel for
     # "is this a customer": a new address still books in one pass (owner decision,
     # #1969), so the 201/403 split is accepted, and this code must not add to it.
-    if deposit > 0 or await _is_known_contact(session, profile, email):
+    if email_only or deposit > 0 or await _is_known_contact(session, profile, email):
         use = await email_code.require_proof(
             session,
             _binding(profile, email, svc.id, payload.starts_at),

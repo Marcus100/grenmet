@@ -16312,7 +16312,7 @@
           "bookings"
         ],
         "summary": "Book a slot",
-        "description": "Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Applies the organisation's Turnstile policy. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.",
+        "description": "Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Turnstile is always required (a site's policy cannot turn it off). If Cloudflare cannot be reached, the booking is accepted only with a valid `email_proof`; otherwise it answers 503 and can be retried. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.",
         "operationId": "bookingsCreatePublicBooking",
         "parameters": [
           {
@@ -16415,6 +16415,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Cloudflare could not be reached and no emailed-code proof was sent, or verification is unavailable: try again later"
           }
         }
       }
@@ -16425,7 +16428,7 @@
           "bookings"
         ],
         "summary": "Email a verification code before a deposit booking",
-        "description": "When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Applies the organisation's Turnstile policy. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.",
+        "description": "When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Turnstile is always required. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.",
         "operationId": "bookingsRequestEmailCode",
         "parameters": [
           {
@@ -91259,7 +91262,7 @@
               }
             ],
             "title": "Email Proof",
-            "description": "Proof from `confirm-email-code`. Needed only when a deposit is due and the caller is not a signed-in account that already vouches for `customer_email`. Bound to this email, service and start time; single use."
+            "description": "Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use."
           },
           "turnstile_token": {
             "anyOf": [

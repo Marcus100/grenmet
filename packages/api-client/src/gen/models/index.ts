@@ -1558,6 +1558,7 @@ export type {
   BookingsCreatePublicBookingStatus404,
   BookingsCreatePublicBookingStatus409,
   BookingsCreatePublicBookingStatus422,
+  BookingsCreatePublicBookingStatus503,
 } from "./BookingsCreatePublicBooking.js";
 export type {
   BookingsCreateServiceBody,

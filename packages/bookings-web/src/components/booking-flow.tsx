@@ -1756,19 +1756,18 @@ function BookingFlowBody({
 
         {/* Outside the panes on purpose: Cloudflare cannot be trusted to solve
             in a `display: none` box, so on phone steps 1 and 2 it is kept in
-            layout but invisible (see `.book-turnstile` in the host CSS). */}
-        {turnstileSiteKey ? (
-          <div
-            className="book-turnstile"
-            data-hidden={steps.enhanced && step !== 3}
-          >
-            <Turnstile
-              onToken={setToken}
-              resetKey={resetKey}
-              siteKey={turnstileSiteKey}
-            />
-          </div>
-        ) : null}
+            layout but invisible (see `.book-turnstile` in the host CSS). Always
+            mounted: the API requires Turnstile on every booking (29 Nov 2026). */}
+        <div
+          className="book-turnstile"
+          data-hidden={steps.enhanced && step !== 3}
+        >
+          <Turnstile
+            onToken={setToken}
+            resetKey={resetKey}
+            siteKey={turnstileSiteKey}
+          />
+        </div>
 
         <StepPane active={step === 3} step={3}>
           {stepOpen && (

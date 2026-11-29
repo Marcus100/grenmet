@@ -1509,6 +1509,7 @@ export {
   bookingsCreatePublicBookingStatus404Schema,
   bookingsCreatePublicBookingStatus409Schema,
   bookingsCreatePublicBookingStatus422Schema,
+  bookingsCreatePublicBookingStatus503Schema,
 } from "./bookingsCreatePublicBookingSchema.js";
 export {
   bookingsCreateServiceBodySchema,

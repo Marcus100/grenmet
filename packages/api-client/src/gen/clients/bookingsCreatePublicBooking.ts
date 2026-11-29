@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsCreatePublicBooking.js";
 
 /**
- * @description Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Applies the organisation's Turnstile policy. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.
+ * @description Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Turnstile is always required (a site's policy cannot turn it off). If Cloudflare cannot be reached, the booking is accepted only with a valid `email_proof`; otherwise it answers 503 and can be retried. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.
  * @summary Book a slot
  * {@link /api/v1/bookings/public/:slug/bookings}
  */
