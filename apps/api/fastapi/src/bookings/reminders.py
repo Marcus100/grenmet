@@ -16,7 +16,7 @@ offers it (``Service.rebook_after_days``).
 
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import String, and_, cast, exists, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -24,6 +24,7 @@ from src import email_layout as layout
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
+from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
@@ -58,6 +59,7 @@ REBOOK_LOCAL_TIME = time(10, 0)
 #: dropped: a late nudge is worse than none.
 REBOOK_LATEST = timedelta(days=7)
 REBOOK_BATCH = 500
+REBOOK_DEDUPE_PREFIX = "booking-rebook:"
 
 
 async def enqueue_due_reminders(
@@ -148,8 +150,9 @@ async def enqueue_due_rebook_reminders(
     A booking qualifies when the customer ticked the box, the visit went ahead
     (``REBOOK_STATUSES``), the service is active and still offers the reminder,
     the business is live, the contact has an email, and the customer has not
-    booked again since. Each is queued once (``booking-rebook:<booking id>``),
-    as non-transactional mail, so the sender skips addresses that unsubscribed.
+    booked again since. Each is queued once (``booking-rebook:<booking id>``).
+    It is non-transactional mail, so the sender skips suppressed addresses (hard
+    bounces and spam complaints); there is no customer unsubscribe yet (#2054).
     Returns how many were newly queued."""
     moment = now or utc_now()
     later = aliased(Booking)
@@ -158,6 +161,13 @@ async def enqueue_due_rebook_reminders(
         later.id != Booking.id,
         later.starts_at > Booking.starts_at,
         later.status.in_(REBOOKED_STATUSES),
+    )
+    # Already queued (finished outbox rows are kept 30 days, past the 7-day
+    # window): left out in SQL, so sent reminders never fill the batch and
+    # crowd out ones that are newly due.
+    queued_before = exists().where(
+        Outbox.topic == outbox_handlers.EMAIL_SEND,
+        Outbox.dedupe_key == literal(REBOOK_DEDUPE_PREFIX) + cast(Booking.id, String),
     )
     nominal = Booking.ends_at + func.make_interval(0, 0, 0, Service.rebook_after_days)
     query = (
@@ -181,6 +191,7 @@ async def enqueue_due_rebook_reminders(
                 nominal >= moment - REBOOK_LATEST - timedelta(days=1),
             ),
             ~rebooked,
+            ~queued_before,
         )
         .order_by(Booking.ends_at)
         .limit(REBOOK_BATCH)
@@ -218,7 +229,7 @@ async def enqueue_due_rebook_reminders(
             template=layout.CARD_TEMPLATE,
             props=layout.to_props(message),
             transactional=False,
-            dedupe_key=f"booking-rebook:{booking.id}",
+            dedupe_key=f"{REBOOK_DEDUPE_PREFIX}{booking.id}",
             organisation_id=booking.organisation_id,
             from_name=sender.from_name,
             reply_to=sender.reply_to,

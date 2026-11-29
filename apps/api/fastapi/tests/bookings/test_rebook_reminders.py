@@ -18,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import reminders
 from src.bookings.emails import interval_text
-from src.bookings.models import Booking, Customer
+from src.bookings.models import Booking, BookingProfile, BookingStatus, Customer
 from src.contacts.models import Contact
 from src.outbox import Outbox
+from src.utils.datetime import utc_now
 from src.utils.timezones import utc_to_local, zone
 from tests.bookings.test_public_bookings import (
     API,
@@ -266,3 +267,97 @@ async def test_a_reminder_more_than_a_week_late_is_dropped(
         await _run(db_async, studio, due + reminders.REBOOK_LATEST - timedelta(hours=1))
         == 1
     )
+
+
+async def test_reminders_already_sent_never_crowd_out_newly_due_ones(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With a batch of one, the second customer is still reached: the first
+    reminder, once queued, is left out of the query instead of filling the batch."""
+    monkeypatch.setattr(reminders, "REBOOK_BATCH", 1)
+    studio, _, first = await _asked(db_async, async_client)
+    first_id, first_due = first.id, _due(first)
+    later = (await _slots(async_client, studio))[-1]
+    made = await _book(
+        async_client,
+        studio,
+        later,
+        rebook_reminder=True,
+        customer_email="grace-rebook@example.com",
+    )
+    assert made.status_code == 201, made.text
+    second = await _booking_for(db_async, made.json()["booking"]["id"])
+    moment = max(first_due, _due(second))
+    assert await _run(db_async, studio, moment) == 1
+    assert await _run(db_async, studio, moment) == 1
+    assert await _run(db_async, studio, moment) == 0
+    rows = await _emails(db_async, studio.org_id)
+    assert _rebook_rows(rows, first_id)
+    assert _rebook_rows(rows, second.id)
+
+
+async def test_no_reminder_for_a_no_show(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, _, booking = await _asked(db_async, async_client)
+    await db_async.execute(
+        update(Booking)
+        .where(Booking.id == booking.id)
+        .values(status=BookingStatus.NO_SHOW.value)
+    )
+    await db_async.commit()
+    assert await _run(db_async, studio, _due(booking)) == 0
+
+
+async def test_no_reminder_while_the_business_is_paused(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, _, booking = await _asked(db_async, async_client)
+    await db_async.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == studio.org_id)
+        .values(paused_at=utc_now())
+    )
+    await db_async.commit()
+    assert await _run(db_async, studio, _due(booking)) == 0
+
+
+async def test_no_reminder_for_a_service_no_longer_offered(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, _, booking = await _asked(db_async, async_client)
+    retired = await async_client.patch(
+        f"{API}/org/services/{studio.service_id}",
+        headers=studio.headers,
+        json={"active": False},
+    )
+    assert retired.status_code == 200, retired.text
+    assert await _run(db_async, studio, _due(booking)) == 0
+
+
+async def test_a_later_booking_that_was_cancelled_does_not_stop_the_reminder(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, _, booking = await _asked(db_async, async_client)
+    later = (await _slots(async_client, studio))[-1]
+    again = await async_client.post(
+        f"{API}/org/bookings",
+        headers={**studio.headers, "Idempotency-Key": uuid.uuid4().hex},
+        json={
+            "service_id": studio.service_id,
+            "provider_id": studio.provider_ids[0],
+            "starts_at": later,
+            "customer_name": "Ada Lovelace",
+            "customer_email": "ada-rebook@example.com",
+        },
+    )
+    assert again.status_code == 201, again.text
+    cancelled = await async_client.post(
+        f"{API}/org/bookings/{again.json()['id']}/cancel",
+        headers=studio.headers,
+        json={"reason": "Changed plans"},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert await _run(db_async, studio, _due(booking)) == 1
