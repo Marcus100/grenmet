@@ -16,6 +16,7 @@ import {
   type BookingClosureCreated,
   type BookingClosurePublic,
   type BookingCustomerList,
+  type BookingCustomerNotes,
   type BookingDepositReceivedMethod,
   type BookingExceptionCreate,
   type BookingExceptionPublic,
@@ -56,6 +57,7 @@ import {
   bookingsDeleteException,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
+  bookingsGetCustomerNotes,
   bookingsGetProfile,
   bookingsGetSettings,
   bookingsGetStudioBooking,
@@ -75,6 +77,7 @@ import {
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
   bookingsRotateCalendarFeed,
+  bookingsSetCustomerNotes,
   bookingsUndoDepositReceived,
   bookingsUpdateProvider,
   bookingsUpdateService,
@@ -906,5 +909,38 @@ export function deleteException(
   })
     .unwrap()
     .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/**
+ * The business's private notes about a customer (#2054). Signed-in members only;
+ * the API refuses keys. The text is never logged or reported.
+ */
+export function getCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNotes> {
+  return bookingsGetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Replaces the notes; blank clears them. */
+export function setCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string,
+  staffNotes: string
+): Promise<BookingCustomerNotes> {
+  return bookingsSetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+    body: { staff_notes: staffNotes },
+  })
+    .unwrap()
     .catch(redactRequest);
 }

@@ -1,3 +1,4 @@
+import { llmsTxtResponse } from "@barrelsgd/ui/lib/llms-txt";
 import { env } from "@/env";
 import { buildLlmsText } from "@/lib/llms-txt";
 import { getAllPublicBusinesses } from "@/lib/public-businesses";
@@ -9,16 +10,10 @@ export const dynamic = "force-dynamic";
 const FALLBACK_SITE_URL = "https://bookings.barrels.gd";
 
 export async function GET(): Promise<Response> {
-  const businesses = await getAllPublicBusinesses("bookings-llms-txt");
-  return new Response(
+  const { businesses, complete } =
+    await getAllPublicBusinesses("bookings-llms-txt");
+  return llmsTxtResponse(
     buildLlmsText(env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL, businesses),
-    {
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        // A file that could not read the list is never kept by a cache.
-        "Cache-Control":
-          businesses === null ? "no-store" : "public, max-age=3600",
-      },
-    }
+    complete
   );
 }
