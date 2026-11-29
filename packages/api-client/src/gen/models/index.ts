@@ -2351,6 +2351,16 @@ export type {
   CapCreatePredefinedAreaStatus422,
 } from "./CapCreatePredefinedArea.js";
 export type {
+  CapCreateWebhookBody,
+  CapCreateWebhookOptions,
+  CapCreateWebhookResponse,
+  CapCreateWebhookResponses,
+  CapCreateWebhookStatus201,
+  CapCreateWebhookStatus401,
+  CapCreateWebhookStatus403,
+  CapCreateWebhookStatus422,
+} from "./CapCreateWebhook.js";
+export type {
   CapDeleteFeedOptions,
   CapDeleteFeedPath,
   CapDeleteFeedResponse,
@@ -2840,6 +2850,18 @@ export type {
   CapUpdatePredefinedAreaStatus409,
   CapUpdatePredefinedAreaStatus422,
 } from "./CapUpdatePredefinedArea.js";
+export type {
+  CapUpdateWebhookBody,
+  CapUpdateWebhookOptions,
+  CapUpdateWebhookPath,
+  CapUpdateWebhookResponse,
+  CapUpdateWebhookResponses,
+  CapUpdateWebhookStatus200,
+  CapUpdateWebhookStatus401,
+  CapUpdateWebhookStatus403,
+  CapUpdateWebhookStatus404,
+  CapUpdateWebhookStatus422,
+} from "./CapUpdateWebhook.js";
 export type { CapUrgency } from "./CapUrgency.js";
 export { capUrgency } from "./CapUrgency.js";
 export type {
@@ -2854,6 +2876,10 @@ export type {
   CapValidateAlertStatus422,
 } from "./CapValidateAlert.js";
 export type { CapValidationResult } from "./CapValidationResult.js";
+export type { CapWebhookCreate } from "./CapWebhookCreate.js";
+export type { CapWebhookCreated } from "./CapWebhookCreated.js";
+export type { CapWebhookPublic } from "./CapWebhookPublic.js";
+export type { CapWebhookUpdate } from "./CapWebhookUpdate.js";
 export type { CaseActionCreate } from "./CaseActionCreate.js";
 export type { CaseActionPublic } from "./CaseActionPublic.js";
 export type { CaseActionStatus } from "./CaseActionStatus.js";

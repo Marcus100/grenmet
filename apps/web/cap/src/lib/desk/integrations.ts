@@ -66,3 +66,29 @@ export function groupRecords(
 ): readonly IntegrationRecord[] {
   return response[key] ?? [];
 }
+
+/** A webhook row as the integrations list returns it. No secret is ever in it. */
+export interface WebhookRow {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+  readonly url: string;
+}
+
+/** Keeps only rows with the four strings the manager needs. Other rows are dropped. */
+export function webhookRows(
+  records: readonly IntegrationRecord[]
+): WebhookRow[] {
+  return records.flatMap((record) => {
+    const { id, name, status, url } = record;
+    if (
+      typeof id !== "string" ||
+      typeof name !== "string" ||
+      typeof status !== "string" ||
+      typeof url !== "string"
+    ) {
+      return [];
+    }
+    return [{ id, name, status, url }];
+  });
+}

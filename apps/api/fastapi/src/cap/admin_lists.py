@@ -1,7 +1,9 @@
 """Settings, catalogues, predefined areas, audit events and integrations."""
 
+import secrets
 import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -16,6 +18,7 @@ from src.cap.exceptions import (
     CapPredefinedAreaInUseError,
     CapPredefinedAreaNameTakenError,
     CapPredefinedAreaNotFoundError,
+    CapWebhookNotFoundError,
 )
 from src.cap.mapping import _predefined_area_to_public
 from src.cap.models import (
@@ -25,6 +28,7 @@ from src.cap.models import (
     CapCategory,
     CapCertainty,
     CapInfo,
+    CapIntegrationStatus,
     CapJobEvent,
     CapLifecycleState,
     CapMessageType,
@@ -51,9 +55,14 @@ from src.cap.schemas import (
     CapProductRulePublic,
     CapSettingsPublic,
     CapSettingsUpdate,
+    CapWebhookCreate,
+    CapWebhookCreated,
+    CapWebhookPublic,
+    CapWebhookUpdate,
     GmsCataloguePublic,
 )
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.cap.validation import validate_webhook_url
 from src.utils.datetime import utc_now
 
 
@@ -350,6 +359,95 @@ async def list_audit_events(
         for event in result.scalars()
     ]
     return events, total or 0
+
+
+def _webhook_public(row: CapWebhook) -> CapWebhookPublic:
+    return CapWebhookPublic.model_validate(row, from_attributes=True)
+
+
+def _url_host(url: str) -> str:
+    """The host only. The audit trail never stores the secret or the full URL."""
+    return urlsplit(url).hostname or ""
+
+
+async def create_webhook(
+    *, session: AsyncSession, current_user: User, payload: CapWebhookCreate
+) -> CapWebhookCreated:
+    """Register a webhook target. The signing secret is generated here and returned once."""
+    require_permission(
+        current_user=current_user, permission_key="cap.integrations.manage"
+    )
+    await validate_webhook_url(payload.url)
+    secret = secrets.token_urlsafe(32)
+    row = CapWebhook(
+        name=payload.name,
+        url=payload.url,
+        secret_ref=secret,
+        status=CapIntegrationStatus.ACTIVE,
+    )
+    session.add(row)
+    await session.flush()
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="webhook.create",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "webhook_id": str(row.id),
+            "changed": ["name", "url"],
+            "host": _url_host(payload.url),
+        },
+    )
+    await session.commit()
+    await session.refresh(row)
+    return CapWebhookCreated(**_webhook_public(row).model_dump(), signing_secret=secret)
+
+
+async def update_webhook(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookUpdate,
+) -> CapWebhookPublic:
+    """Rename, retarget or disable (``status: INACTIVE``) a webhook. Never returns the secret."""
+    require_permission(
+        current_user=current_user, permission_key="cap.integrations.manage"
+    )
+    row = await session.get(CapWebhook, webhook_id)
+    if row is None:
+        raise CapWebhookNotFoundError()
+    changes = {
+        field: value
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if value is not None
+    }
+    if "url" in changes and changes["url"] != row.url:
+        await validate_webhook_url(changes["url"])
+    was_active = row.status == CapIntegrationStatus.ACTIVE
+    for field, value in changes.items():
+        setattr(row, field, value)
+    row.updated_at = utc_now()
+    session.add(row)
+    disabling = was_active and changes.get("status") == CapIntegrationStatus.INACTIVE
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="webhook.disable" if disabling else "webhook.update",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "webhook_id": str(row.id),
+            "changed": sorted(changes),
+            "host": _url_host(row.url),
+        },
+    )
+    await session.commit()
+    await session.refresh(row)
+    return _webhook_public(row)
 
 
 async def list_integrations(
