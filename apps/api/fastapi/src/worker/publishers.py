@@ -75,7 +75,7 @@ async def publish_webhooks(
     *,
     session: AsyncSession,
     job: CapJobEvent,
-    http_client: httpx.AsyncClient,  # noqa: ARG001 - dispatch passes it to every publisher
+    http_client: httpx.AsyncClient,
 ) -> dict[str, Any]:
     """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set).
 
@@ -83,6 +83,7 @@ async def publish_webhooks(
     hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
     Failure records hold only the error class or the HTTP status, never the URL.
     """
+    del http_client  # dispatch passes it to every publisher; this one pins its own
     result = await session.execute(
         select(CapWebhook).where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
     )

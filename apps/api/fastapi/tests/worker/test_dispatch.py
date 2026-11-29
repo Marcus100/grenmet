@@ -5,6 +5,7 @@ httpx.MockTransport stands in for webhook endpoints so no real HTTP is made.
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from datetime import timedelta
 
 import httpx
@@ -37,7 +38,7 @@ from src.worker import publishers
 from src.worker.dispatch import exhausted_jobs, process_due_jobs
 from tests.factories import make_user
 
-_HANDLERS: dict[str, object] = {}
+_HANDLERS: dict[str, Callable[[httpx.Request], httpx.Response]] = {}
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +56,7 @@ def _public_webhook_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     def webhook_client() -> httpx.AsyncClient:
         handler = _HANDLERS.get("current", lambda _r: httpx.Response(200))
         return httpx.AsyncClient(
-            transport=httpx.MockTransport(handler),  # type: ignore[arg-type]
+            transport=httpx.MockTransport(handler),
             follow_redirects=False,
             trust_env=False,
         )

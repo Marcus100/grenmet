@@ -7,12 +7,14 @@ themselves, the way ``getaddrinfo`` does. Nothing touches the network.
 import re
 import socket
 import uuid
+from collections.abc import Callable
 
 import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.cap import service as cap_service
 from src.cap.exceptions import CapWebhookNotFoundError, CapWebhookUrlError
 from src.cap.models import (
@@ -56,10 +58,10 @@ def _table_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ssrf, "resolve_host", resolve)
 
 
-async def _create(db: AsyncSession, user: object, url: str = HOOK_URL) -> object:
+async def _create(db: AsyncSession, user: User, url: str = HOOK_URL) -> object:
     return await cap_service.create_webhook(
         session=db,
-        current_user=user,  # type: ignore[arg-type]
+        current_user=user,
         payload=CapWebhookCreate(name="Partner", url=url),
     )
 
@@ -267,9 +269,11 @@ async def test_the_route_refuses_a_user_without_the_permission(
     assert response.status_code == 403
 
 
-def _client_for(handler: object) -> httpx.AsyncClient:
+def _client_for(
+    handler: Callable[[httpx.Request], httpx.Response],
+) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        transport=httpx.MockTransport(handler),  # type: ignore[arg-type]
+        transport=httpx.MockTransport(handler),
         follow_redirects=False,
         trust_env=False,
     )
