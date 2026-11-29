@@ -623,6 +623,26 @@ class CapPredefinedAreaCreate(BaseModel):
     is_active: bool = True
 
 
+class CapPredefinedAreaUpdate(BaseModel):
+    """Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    area_desc: str | None = Field(default=None, min_length=1, max_length=1000)
+    geometry: dict[str, Any] | None = None
+    polygons: list[list[list[float]]] | None = None
+    multipolygons: list[list[list[list[float]]]] | None = None
+    circles: list[dict[str, float]] | None = None
+    geocodes: list[CapNameValue] | None = None
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def _only_geometry_may_be_cleared(self) -> CapPredefinedAreaUpdate:
+        for field in self.model_fields_set:
+            if field != "geometry" and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be cleared")
+        return self
+
+
 class CapPredefinedAreaPublic(CapPredefinedAreaCreate):
     id: uuid.UUID
     created_at: UtcDateTime

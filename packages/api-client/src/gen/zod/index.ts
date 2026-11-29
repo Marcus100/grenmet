@@ -2333,6 +2333,7 @@ export {
   capCreatePredefinedAreaStatus201Schema,
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
 export {
@@ -2346,6 +2347,18 @@ export {
   capDeleteFeedStatus404Schema,
   capDeleteFeedStatus422Schema,
 } from "./capDeleteFeedSchema.js";
+export {
+  capDeletePredefinedAreaErrorSchema,
+  capDeletePredefinedAreaPathAreaIdSchema,
+  capDeletePredefinedAreaPathSchema,
+  capDeletePredefinedAreaResponseSchema,
+  capDeletePredefinedAreaStatus204Schema,
+  capDeletePredefinedAreaStatus401Schema,
+  capDeletePredefinedAreaStatus403Schema,
+  capDeletePredefinedAreaStatus404Schema,
+  capDeletePredefinedAreaStatus409Schema,
+  capDeletePredefinedAreaStatus422Schema,
+} from "./capDeletePredefinedAreaSchema.js";
 export { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 export {
   capDownloadPublicAttachmentErrorSchema,
@@ -2651,6 +2664,7 @@ export { capNameValueSchema } from "./capNameValueSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
 export { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.js";
 export { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
+export { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
 export { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 export { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 export { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
@@ -2780,6 +2794,19 @@ export {
   capUpdateFeedStatus404Schema,
   capUpdateFeedStatus422Schema,
 } from "./capUpdateFeedSchema.js";
+export {
+  capUpdatePredefinedAreaBodySchema,
+  capUpdatePredefinedAreaErrorSchema,
+  capUpdatePredefinedAreaPathAreaIdSchema,
+  capUpdatePredefinedAreaPathSchema,
+  capUpdatePredefinedAreaResponseSchema,
+  capUpdatePredefinedAreaStatus200Schema,
+  capUpdatePredefinedAreaStatus401Schema,
+  capUpdatePredefinedAreaStatus403Schema,
+  capUpdatePredefinedAreaStatus404Schema,
+  capUpdatePredefinedAreaStatus409Schema,
+  capUpdatePredefinedAreaStatus422Schema,
+} from "./capUpdatePredefinedAreaSchema.js";
 export { capUrgencySchema } from "./capUrgencySchema.js";
 export {
   capValidateAlertErrorSchema,
