@@ -9536,6 +9536,24 @@
           },
           "502": {
             "description": "The payment provider failed the request"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Paymentscreateconnectonboardinglink"
+                }
+              }
+            }
           }
         }
       }
@@ -9616,6 +9634,24 @@
           },
           "503": {
             "description": "The payment provider is not available"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Paymentsgetconnectstatus"
+                }
+              }
+            }
           }
         }
       }

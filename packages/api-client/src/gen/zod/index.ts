@@ -9135,6 +9135,7 @@ export {
   paymentsCreateConnectOnboardingLinkStatus401Schema,
   paymentsCreateConnectOnboardingLinkStatus403Schema,
   paymentsCreateConnectOnboardingLinkStatus422Schema,
+  paymentsCreateConnectOnboardingLinkStatus429Schema,
   paymentsCreateConnectOnboardingLinkStatus502Schema,
   paymentsCreateConnectOnboardingLinkStatus503Schema,
 } from "./paymentsCreateConnectOnboardingLinkSchema.js";
@@ -9192,6 +9193,7 @@ export {
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,
+  paymentsGetConnectStatusStatus429Schema,
   paymentsGetConnectStatusStatus503Schema,
 } from "./paymentsGetConnectStatusSchema.js";
 export {

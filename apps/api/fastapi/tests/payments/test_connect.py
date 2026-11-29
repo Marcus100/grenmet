@@ -1212,3 +1212,69 @@ async def test_a_future_dated_state_does_not_suppress_the_live_read(
 
     assert response.status_code == 201, response.text
     assert len(connect_env.find("GET", f"/v1/accounts/{ACCOUNT_ID}")) == 1
+
+
+# --- per-account rate limit on the onboarding and status routes (issue 1658) ------------
+
+
+@pytest.mark.usefixtures("connect_env")
+async def test_onboarding_link_is_limited_per_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    org, user = await _org(db_async)
+    statuses = [
+        (await _onboard(async_client, org, user)).status_code for _ in range(11)
+    ]
+    assert statuses[:10] == [200] * 10
+    assert statuses[10] == 429
+
+
+@pytest.mark.usefixtures("connect_env")
+async def test_status_is_limited_per_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    org, user = await _org(db_async)
+    statuses = [
+        (
+            await async_client.get(
+                f"{API}/org/connect", headers=headers_for(user, org.id)
+            )
+        ).status_code
+        for _ in range(31)
+    ]
+    assert statuses[:30] == [200] * 30
+    assert statuses[30] == 429
+
+
+@pytest.mark.usefixtures("connect_env")
+async def test_one_members_limit_does_not_use_up_another_members(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both members share the test client's address: the limit counts the account."""
+    from src.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    first = await make_user(db_async)
+    second = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        f"Shop {uuid.uuid4().hex[:6]}",
+        members=((first, MembershipRole.ADMIN), (second, MembershipRole.ADMIN)),
+        apps=("payments",),
+    )
+    for _ in range(10):
+        assert (await _onboard(async_client, org, first)).status_code == 200
+    assert (await _onboard(async_client, org, first)).status_code == 429
+    assert (await _onboard(async_client, org, second)).status_code == 200

@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ConnectOnboardingLinkPublic } from "./ConnectOnboardingLinkPublic.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type PaymentsCreateConnectOnboardingLinkHeaders = {
@@ -36,6 +37,10 @@ export type PaymentsCreateConnectOnboardingLinkStatus403 = ApiError;
 export type PaymentsCreateConnectOnboardingLinkStatus422 =
   ValidationErrorResponse;
 
+export type PaymentsCreateConnectOnboardingLinkStatus429 =
+  | ApiError
+  | ErrorMessage;
+
 export type PaymentsCreateConnectOnboardingLinkStatus502 = unknown;
 
 export type PaymentsCreateConnectOnboardingLinkStatus503 = unknown;
@@ -52,6 +57,7 @@ export type PaymentsCreateConnectOnboardingLinkResponses = {
   "401": PaymentsCreateConnectOnboardingLinkStatus401;
   "403": PaymentsCreateConnectOnboardingLinkStatus403;
   "422": PaymentsCreateConnectOnboardingLinkStatus422;
+  "429": PaymentsCreateConnectOnboardingLinkStatus429;
   "502": PaymentsCreateConnectOnboardingLinkStatus502;
   "503": PaymentsCreateConnectOnboardingLinkStatus503;
 };
