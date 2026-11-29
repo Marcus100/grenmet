@@ -64,14 +64,16 @@ def is_ahead(
     recorded_heads: frozenset[str],
     known_heads: int,
     floors: Iterable[str],
+    recorded_known: bool,
 ) -> bool:
     """The rule shared by prestart and readiness.
 
     A newer release finished migrating (the database's revisions equal its
-    recorded heads), it descends from this image (all of this image's heads are
-    known revisions), and this image is not older than any contract's expand
-    step (it knows every floor revision)."""
-    if not recorded_heads or recorded_heads != current:
+    recorded heads), its record is complete (each recorded head is also a known
+    revision, written in the same transaction), it descends from this image (all
+    of this image's heads are known revisions), and this image is not older than
+    any contract's expand step (it knows every floor revision)."""
+    if not recorded_heads or recorded_heads != current or not recorded_known:
         return False
     if current == _migration_heads():
         return False
@@ -90,7 +92,9 @@ def ahead(connection: Connection) -> bool:
     if not _lineage_present(connection):
         return False
     current = frozenset(
-        connection.execute(text("SELECT version_num FROM alembic_version")).scalars()
+        connection.execute(
+            text("SELECT version_num FROM public.alembic_version")
+        ).scalars()
     )
     recorded = frozenset(
         connection.execute(
@@ -104,6 +108,13 @@ def ahead(connection: Connection) -> bool:
         ),
         {"heads": sorted(_migration_heads())},
     ).scalar()
+    recorded_known = connection.execute(
+        text(
+            "SELECT count(*) FROM public.schema_known_revision "
+            "WHERE revision = ANY(:heads)"
+        ),
+        {"heads": sorted(recorded)},
+    ).scalar()
     floors = connection.execute(
         text("SELECT revision FROM public.schema_contract_floor")
     ).scalars()
@@ -112,6 +123,7 @@ def ahead(connection: Connection) -> bool:
         recorded_heads=recorded,
         known_heads=int(known or 0),
         floors=list(floors),
+        recorded_known=int(recorded_known or 0) == len(recorded),
     )
 
 

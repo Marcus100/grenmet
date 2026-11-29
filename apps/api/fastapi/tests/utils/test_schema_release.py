@@ -39,12 +39,14 @@ def _ahead(
     recorded_heads: frozenset[str] = frozenset({"newer"}),
     known_heads: int = 1,
     floors: tuple[str, ...] = (),
+    recorded_known: bool = True,
 ) -> bool:
     return schema_release.is_ahead(
         current=current,
         recorded_heads=recorded_heads,
         known_heads=known_heads,
         floors=floors,
+        recorded_known=recorded_known,
     )
 
 
@@ -73,6 +75,13 @@ def test_this_images_own_heads_are_not_ahead() -> None:
 @pytest.mark.usefixtures("this_image")
 def test_a_release_that_does_not_descend_from_this_image_is_not_ahead() -> None:
     assert _ahead(known_heads=0) is False
+
+
+@pytest.mark.usefixtures("this_image")
+def test_an_incomplete_record_is_not_ahead() -> None:
+    """The recorded heads are not known revisions: that release's record did not
+    finish (or the tables were edited), so nothing it claims can be trusted."""
+    assert _ahead(recorded_known=False) is False
 
 
 @pytest.mark.usefixtures("this_image")

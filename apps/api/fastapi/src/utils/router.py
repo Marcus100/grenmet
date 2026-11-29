@@ -37,6 +37,15 @@ async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
             {"heads": sorted(schema_release._migration_heads())},
         )
     ).scalar()
+    recorded_known = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM public.schema_known_revision "
+                "WHERE revision = ANY(:heads)"
+            ),
+            {"heads": sorted(recorded)},
+        )
+    ).scalar()
     floors = list(
         (
             await session.execute(
@@ -49,6 +58,7 @@ async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
         recorded_heads=recorded,
         known_heads=int(known or 0),
         floors=floors,
+        recorded_known=int(recorded_known or 0) == len(recorded),
     )
 
 
@@ -125,7 +135,7 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     global _warned_schema_ahead
     try:
         versions = await session.execute(
-            text("SELECT version_num FROM alembic_version")
+            text("SELECT version_num FROM public.alembic_version")
         )
         current = frozenset(versions.scalars())
         if current != schema_release._migration_heads():
