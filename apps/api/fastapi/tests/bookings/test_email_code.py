@@ -413,6 +413,16 @@ async def test_one_address_is_capped_across_businesses(
         assert (await _request(async_client, third, third_slot)).status_code == 200
     refused = await _request(async_client, third, third_slot)
     assert refused.status_code == 429
+    # Identical to the per-business refusal: the body reveals nothing more.
+    for _ in range(email_code.SEND_LIMIT):
+        await _request(
+            async_client, first, first_slot, email="per-business@example.com"
+        )
+    per_business_refusal = await _request(
+        async_client, first, first_slot, email="per-business@example.com"
+    )
+    assert per_business_refusal.status_code == 429
+    assert refused.json() == per_business_refusal.json()
     # Another address at the same business is unaffected; the window lapses.
     other = await _request(
         async_client, third, third_slot, email="someone-else@example.com"
