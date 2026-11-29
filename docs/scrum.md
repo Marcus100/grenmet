@@ -2,6 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-11-29  
 **Started:** Monday 30 November 2026
 
 Grenmet runs one-week Scrum sprints. This page records what the owner and the
