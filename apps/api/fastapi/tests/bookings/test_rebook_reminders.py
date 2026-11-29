@@ -433,3 +433,42 @@ async def test_an_unknown_stop_token_is_the_usual_404(
 ) -> None:
     response = await async_client.post(f"{API}/public/rebook-reminders/{token}/stop")
     assert response.status_code == 404
+
+
+async def test_a_stop_token_opens_no_manage_route_and_must_be_genuine(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The stop link can only stop reminders: every manage route refuses it, and an
+    expired or tampered stop link is the usual 404."""
+    from src.bookings import manage_link
+
+    _, _, booking = await _asked(db_async, async_client)
+    token = manage_link.mint(
+        booking.id,
+        booking.ends_at,
+        purpose=manage_link.PURPOSE_REBOOK_STOP,
+        valid_until=booking.ends_at + timedelta(days=90),
+    )
+    for method, path in (
+        ("GET", ""),
+        ("POST", "/cancel"),
+        ("POST", "/reschedule"),
+        ("GET", "/ics"),
+    ):
+        response = await async_client.request(
+            method, f"{API}/public/bookings/{token}{path}", json={}
+        )
+        assert response.status_code in (404, 422), (path, response.status_code)
+        assert response.status_code != 200
+    expired = manage_link.mint(
+        booking.id,
+        booking.ends_at,
+        purpose=manage_link.PURPOSE_REBOOK_STOP,
+        valid_until=booking.ends_at - timedelta(days=400),
+    )
+    tampered = token[:-2] + ("AA" if not token.endswith("AA") else "BB")
+    for bad in (expired, tampered):
+        refused = await async_client.post(f"{API}/public/rebook-reminders/{bad}/stop")
+        assert refused.status_code == 404
+    refreshed = await _booking_for(db_async, str(booking.id))
+    assert refreshed.rebook_reminder is True

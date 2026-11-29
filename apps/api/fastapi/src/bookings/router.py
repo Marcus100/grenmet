@@ -1768,6 +1768,9 @@ MANAGE_VIEW_SCOPE = "bookings-public-manage-view"
 MANAGE_CANCEL_SCOPE = "bookings-public-manage-cancel"
 MANAGE_RESCHEDULE_SCOPE = "bookings-public-manage-reschedule"
 MANAGE_ICS_SCOPE = "bookings-public-manage-ics"
+#: One-click unsubscribes arrive from mail providers' shared addresses, so the stop
+#: route has its own, higher limit rather than sharing the cancel scope (#2075).
+REBOOK_STOP_SCOPE = "bookings-public-rebook-stop"
 
 
 @router.get(
@@ -1831,7 +1834,7 @@ async def cancel_public_booking(
     operation_id="bookingsStopRebookReminder",
     responses={**NOT_FOUND},
 )
-@limiter.limit("20/minute", scope=MANAGE_CANCEL_SCOPE)
+@limiter.limit("60/minute", scope=REBOOK_STOP_SCOPE)
 async def stop_rebook_reminder(
     *, request: Request, session: SessionDep, token: ManageToken
 ) -> None:
