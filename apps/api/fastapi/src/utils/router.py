@@ -1,9 +1,6 @@
 import logging
-from functools import lru_cache
-from pathlib import Path
 
 import asyncpg
-from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, Response, status
 from pydantic.networks import EmailStr
 from sqlalchemy import text
@@ -14,22 +11,66 @@ from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
 from src.models import Message, ReadinessUnavailable
 from src.openapi_responses import AUTHENTICATED
+from src.utils import schema_release
 
 
-@lru_cache(maxsize=1)
-def _migration_heads() -> frozenset[str]:
-    return frozenset(
-        ScriptDirectory(
-            str(Path(__file__).resolve().parents[2] / "alembic")
-        ).get_heads()
+async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
+    """A newer, compatible release migrated the database (``schema_release.is_ahead``)."""
+    checks = " AND ".join(
+        f"to_regclass('{t}') IS NOT NULL" for t in schema_release.LINEAGE_TABLES
     )
+    if not (await session.execute(text(f"SELECT {checks}"))).scalar():
+        return False
+    recorded = frozenset(
+        (
+            await session.execute(
+                text("SELECT revision FROM public.schema_release_head")
+            )
+        ).scalars()
+    )
+    known = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM public.schema_known_revision "
+                "WHERE revision = ANY(:heads)"
+            ),
+            {"heads": sorted(schema_release._migration_heads())},
+        )
+    ).scalar()
+    recorded_known = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM public.schema_known_revision "
+                "WHERE revision = ANY(:heads)"
+            ),
+            {"heads": sorted(recorded)},
+        )
+    ).scalar()
+    floors = list(
+        (
+            await session.execute(
+                text("SELECT revision FROM public.schema_contract_floor")
+            )
+        ).scalars()
+    )
+    return schema_release.is_ahead(
+        current=current,
+        recorded_heads=recorded,
+        known_heads=int(known or 0),
+        floors=floors,
+        recorded_known=int(recorded_known or 0) == len(recorded),
+    )
+
+
+#: Logged once per process: a probe runs every 15 s.
+_warned_schema_ahead = False
 
 
 logger = logging.getLogger(__name__)
 
 
 class SchemaMismatchError(RuntimeError):
-    """Database schema revision differs from the deployed migration heads."""
+    """Database schema is behind this release's migration heads."""
 
 
 # Dependency-not-ready failures are an expected probe result, not an application
@@ -79,6 +120,8 @@ async def health_check() -> bool:
 @router.get(
     "/ready/",
     summary="Readiness",
+    # 200 also when the schema is ahead of this release (an older image during a
+    # deploy or a rollback): migrations are additive, expand then contract.
     description="Readiness probe; returns 200 if the app can reach the database, 503 otherwise.",
     responses={
         200: {"description": "Database reachable"},
@@ -89,12 +132,24 @@ async def health_check() -> bool:
     },
 )
 async def ready(session: SessionDep, response: Response) -> dict[str, str]:
+    global _warned_schema_ahead
     try:
         versions = await session.execute(
-            text("SELECT version_num FROM alembic_version")
+            text("SELECT version_num FROM public.alembic_version")
         )
-        if frozenset(versions.scalars()) != _migration_heads():
-            raise SchemaMismatchError("Schema revision mismatch")
+        current = frozenset(versions.scalars())
+        if current != schema_release._migration_heads():
+            if await _schema_ahead(session, current):
+                # A newer, compatible release migrated the database: this image
+                # is the old one during a deploy, or the target of a rollback
+                # (whose prestart skips migrating for the same reason). Additive
+                # migrations keep it working, so stay in rotation (audit, 28 Nov
+                # 2026: an exact match turned every migration deploy into 503s).
+                if not _warned_schema_ahead:
+                    _warned_schema_ahead = True
+                    logger.warning("Database schema is ahead of this release")
+            else:
+                raise SchemaMismatchError("Schema behind this release")
         # Empty datasets are valid; these reads verify required schema and permissions.
         await session.execute(text('SELECT id FROM "user" LIMIT 0'))
         await session.execute(text("SELECT id FROM hr.department LIMIT 0"))
@@ -102,4 +157,6 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     except _NOT_READY_ERRORS as exc:
         logger.warning("Readiness check failed: %s", type(exc).__name__)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        if isinstance(exc, SchemaMismatchError):
+            return {"detail": "Database schema is behind this release"}
         return {"detail": "Database unreachable"}
