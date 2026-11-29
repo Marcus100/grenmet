@@ -127,6 +127,7 @@ export { bookingsGetAgenda } from "./bookingsGetAgenda.js";
 export { bookingsGetAvailability } from "./bookingsGetAvailability.js";
 export { bookingsGetBusinessSignupStatus } from "./bookingsGetBusinessSignupStatus.js";
 export { bookingsGetCalendarFeedStatus } from "./bookingsGetCalendarFeedStatus.js";
+export { bookingsGetCustomerNoteHistory } from "./bookingsGetCustomerNoteHistory.js";
 export { bookingsGetCustomerNotes } from "./bookingsGetCustomerNotes.js";
 export { bookingsGetListingReview } from "./bookingsGetListingReview.js";
 export { bookingsGetMyChoices } from "./bookingsGetMyChoices.js";

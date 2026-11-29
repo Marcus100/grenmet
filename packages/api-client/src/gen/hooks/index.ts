@@ -644,6 +644,11 @@ export {
   useBookingsGetCalendarFeedStatus,
 } from "./useBookingsGetCalendarFeedStatus.js";
 export {
+  bookingsGetCustomerNoteHistoryQueryKey,
+  bookingsGetCustomerNoteHistoryQueryOptions,
+  useBookingsGetCustomerNoteHistory,
+} from "./useBookingsGetCustomerNoteHistory.js";
+export {
   bookingsGetCustomerNotesQueryKey,
   bookingsGetCustomerNotesQueryOptions,
   useBookingsGetCustomerNotes,

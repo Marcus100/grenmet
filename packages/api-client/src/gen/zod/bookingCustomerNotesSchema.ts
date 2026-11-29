@@ -16,6 +16,12 @@ export const bookingCustomerNotesSchema = z
     updated_at: z
       .union([z.iso.datetime(), z.null()])
       .describe("When the notes last changed; null when there are none."),
+    updated_by_name: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted."
+      ),
   })
   .describe(
     "The business's private notes about one customer (#2054). Staff only: never\non a public page, an API-key read or an email."

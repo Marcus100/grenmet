@@ -11,6 +11,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
   getBooking: vi.fn(),
+  getCustomerNoteHistory: vi.fn(),
   getCustomerNotes: vi.fn(),
 }));
 vi.mock("@/components/studio/customer-notes", () => ({
@@ -74,6 +75,7 @@ vi.mock("@/components/studio/deposit-received", () => ({
 import {
   findOrganisation,
   getBooking,
+  getCustomerNoteHistory,
   getCustomerNotes,
 } from "@/lib/studio-api";
 import StudioBookingPage from "./page";
@@ -150,6 +152,10 @@ beforeEach(() => {
     customer_id: "c0ffee00-0000-4000-8000-000000000001",
     staff_notes: null,
     updated_at: null,
+  });
+  vi.mocked(getCustomerNoteHistory).mockResolvedValue({
+    customer_id: "c0ffee00-0000-4000-8000-000000000001",
+    versions: [],
   });
   vi.mocked(findOrganisation).mockResolvedValue({
     id: ORG_ID,

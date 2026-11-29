@@ -1246,8 +1246,10 @@ export { bookingClosureCreateSchema } from "./bookingClosureCreateSchema.js";
 export { bookingClosurePublicSchema } from "./bookingClosurePublicSchema.js";
 export { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
 export { bookingCustomerListSchema } from "./bookingCustomerListSchema.js";
+export { bookingCustomerNoteHistorySchema } from "./bookingCustomerNoteHistorySchema.js";
 export { bookingCustomerNotesSchema } from "./bookingCustomerNotesSchema.js";
 export { bookingCustomerNotesUpdateSchema } from "./bookingCustomerNotesUpdateSchema.js";
+export { bookingCustomerNoteVersionSchema } from "./bookingCustomerNoteVersionSchema.js";
 export { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
 export { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 export { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
@@ -1275,6 +1277,7 @@ export { bookingMyBookingSchema } from "./bookingMyBookingSchema.js";
 export { bookingMyChoiceSchema } from "./bookingMyChoiceSchema.js";
 export { bookingMyChoicesSchema } from "./bookingMyChoicesSchema.js";
 export { bookingMyOrganisationSchema } from "./bookingMyOrganisationSchema.js";
+export { bookingNoteSourceSchema } from "./bookingNoteSourceSchema.js";
 export { bookingOrderSchema } from "./bookingOrderSchema.js";
 export { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 export { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
@@ -1633,6 +1636,21 @@ export {
   bookingsGetCalendarFeedStatusStatus404Schema,
   bookingsGetCalendarFeedStatusStatus422Schema,
 } from "./bookingsGetCalendarFeedStatusSchema.js";
+export {
+  bookingsGetCustomerNoteHistoryErrorSchema,
+  bookingsGetCustomerNoteHistoryHeadersSchema,
+  bookingsGetCustomerNoteHistoryHeaderXBarrelsOrganisationSchema,
+  bookingsGetCustomerNoteHistoryPathCustomerIdSchema,
+  bookingsGetCustomerNoteHistoryPathSchema,
+  bookingsGetCustomerNoteHistoryResponseSchema,
+  bookingsGetCustomerNoteHistoryStatus200Schema,
+  bookingsGetCustomerNoteHistoryStatus400Schema,
+  bookingsGetCustomerNoteHistoryStatus401Schema,
+  bookingsGetCustomerNoteHistoryStatus403Schema,
+  bookingsGetCustomerNoteHistoryStatus404Schema,
+  bookingsGetCustomerNoteHistoryStatus422Schema,
+  bookingsGetCustomerNoteHistoryStatus429Schema,
+} from "./bookingsGetCustomerNoteHistorySchema.js";
 export {
   bookingsGetCustomerNotesErrorSchema,
   bookingsGetCustomerNotesHeadersSchema,

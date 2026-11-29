@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import type { BookingCustomerNoteVersion } from "@barrelsgd/api-client";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/studio/[orgSlug]/bookings/[id]/actions", () => ({
@@ -12,15 +13,25 @@ const BOOKING = "22222222-2222-4222-8222-222222222222";
 const CUSTOMER = "c0ffee00-0000-4000-8000-000000000001";
 const UPDATED = /^Updated /u;
 const FORMULA = /Formula 6N/u;
+const BY_JERIANN = / by Jeriann$/u;
+const BY_JERIANN_VERSION = /By Jeriann$/u;
+const FORMER = /By a former team member$/u;
+const MERGED = /Joined from two customer records$/u;
 
 function renderNotes(
-  record: { staff_notes: string | null; updated_at: string | null } | null
+  record: {
+    staff_notes: string | null;
+    updated_at: string | null;
+    updated_by_name?: string | null;
+  } | null,
+  history: BookingCustomerNoteVersion[] | null = []
 ) {
   return render(
     <CustomerNotes
       bookingId={BOOKING}
       customerId={CUSTOMER}
       customerName="Ada Lovelace"
+      history={history}
       orgSlug="sea-salt"
       record={record ? { customer_id: CUSTOMER, ...record } : null}
       timezone="America/Grenada"
@@ -102,5 +113,52 @@ describe("CustomerNotes", () => {
     expect(screen.queryByRole("status")).toBeNull();
     const sent = vi.mocked(saveCustomerNotesAction).mock.calls[1]?.[4];
     expect(sent?.get("staffNotes")).toBe("Formula 7N");
+  });
+
+  it("names who last saved the notes", () => {
+    renderNotes({
+      staff_notes: "Formula 6N",
+      updated_at: "2026-11-28T12:00:00Z",
+      updated_by_name: "Jeriann",
+    });
+    expect(screen.getByText(BY_JERIANN)).toBeInTheDocument();
+  });
+
+  it("lists every version with who saved it, a merge, and a clear", () => {
+    renderNotes({ staff_notes: "Latex", updated_at: "2026-11-28T15:00:00Z" }, [
+      {
+        staff_notes: "Latex",
+        source: "edit",
+        changed_by_name: "Jeriann",
+        changed_at: "2026-11-28T15:00:00Z",
+      },
+      {
+        staff_notes: null,
+        source: "edit",
+        changed_by_name: null,
+        changed_at: "2026-11-28T14:00:00Z",
+      },
+      {
+        staff_notes: "A\n\nB",
+        source: "merge",
+        changed_by_name: null,
+        changed_at: "2026-11-28T13:00:00Z",
+      },
+    ]);
+    const history = screen.getByText("History (3)").closest("details");
+    expect(history).not.toBeNull();
+    const list = within(history as HTMLElement);
+    expect(list.getByText(BY_JERIANN_VERSION)).toBeInTheDocument();
+    expect(list.getByText(FORMER)).toBeInTheDocument();
+    expect(list.getByText("Notes cleared.")).toBeInTheDocument();
+    expect(list.getByText(MERGED)).toBeInTheDocument();
+  });
+
+  it("says when the history could not be read, and still shows the notes", () => {
+    renderNotes({ staff_notes: "Latex", updated_at: null }, null);
+    expect(screen.getByText("Latex")).toBeInTheDocument();
+    expect(
+      screen.getByText("The history of these notes could not be loaded.")
+    ).toBeInTheDocument();
   });
 });
