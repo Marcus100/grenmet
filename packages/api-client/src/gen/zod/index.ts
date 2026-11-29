@@ -2336,6 +2336,15 @@ export {
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
 export {
+  capCreateWebhookBodySchema,
+  capCreateWebhookErrorSchema,
+  capCreateWebhookResponseSchema,
+  capCreateWebhookStatus201Schema,
+  capCreateWebhookStatus401Schema,
+  capCreateWebhookStatus403Schema,
+  capCreateWebhookStatus422Schema,
+} from "./capCreateWebhookSchema.js";
+export {
   capDeleteFeedErrorSchema,
   capDeleteFeedPathFeedIdSchema,
   capDeleteFeedPathSchema,
@@ -2780,6 +2789,18 @@ export {
   capUpdateFeedStatus404Schema,
   capUpdateFeedStatus422Schema,
 } from "./capUpdateFeedSchema.js";
+export {
+  capUpdateWebhookBodySchema,
+  capUpdateWebhookErrorSchema,
+  capUpdateWebhookPathSchema,
+  capUpdateWebhookPathWebhookIdSchema,
+  capUpdateWebhookResponseSchema,
+  capUpdateWebhookStatus200Schema,
+  capUpdateWebhookStatus401Schema,
+  capUpdateWebhookStatus403Schema,
+  capUpdateWebhookStatus404Schema,
+  capUpdateWebhookStatus422Schema,
+} from "./capUpdateWebhookSchema.js";
 export { capUrgencySchema } from "./capUrgencySchema.js";
 export {
   capValidateAlertErrorSchema,
@@ -2793,6 +2814,10 @@ export {
   capValidateAlertStatus422Schema,
 } from "./capValidateAlertSchema.js";
 export { capValidationResultSchema } from "./capValidationResultSchema.js";
+export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
+export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
+export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./caseActionStatusChangeSchema.js";

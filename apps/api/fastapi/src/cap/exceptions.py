@@ -68,6 +68,22 @@ class CapSchemaValidationError(AppException):
         )
 
 
+class CapWebhookUrlError(AppException):
+    """A webhook URL refused by the SSRF guard (422). The message never names the host."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Webhook URL must be an https address on a public host, "
+            "with no username or password and no fragment.",
+            422,
+        )
+
+
+class CapWebhookNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP webhook not found")
+
+
 class CapFeedNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP feed not found")

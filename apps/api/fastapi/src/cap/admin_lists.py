@@ -1,5 +1,6 @@
 """Settings, catalogues, predefined areas, audit events and integrations."""
 
+import secrets
 import uuid
 from typing import Any
 
@@ -11,11 +12,13 @@ from src.auth.models import User
 from src.auth.policy import require_any_permission, require_permission
 from src.cap import catalogue
 from src.cap.common import _record_audit
+from src.cap.exceptions import CapWebhookNotFoundError
 from src.cap.mapping import _predefined_area_to_public
 from src.cap.models import (
     CapAuditEvent,
     CapCategory,
     CapCertainty,
+    CapIntegrationStatus,
     CapJobEvent,
     CapMessageType,
     CapMqttBroker,
@@ -40,9 +43,14 @@ from src.cap.schemas import (
     CapProductRulePublic,
     CapSettingsPublic,
     CapSettingsUpdate,
+    CapWebhookCreate,
+    CapWebhookCreated,
+    CapWebhookPublic,
+    CapWebhookUpdate,
     GmsCataloguePublic,
 )
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.cap.validation import validate_webhook_url
 from src.utils.datetime import utc_now
 
 
@@ -219,6 +227,58 @@ async def list_audit_events(
         for event in result.scalars()
     ]
     return events, total or 0
+
+
+def _webhook_public(row: CapWebhook) -> CapWebhookPublic:
+    return CapWebhookPublic.model_validate(row, from_attributes=True)
+
+
+async def create_webhook(
+    *, session: AsyncSession, current_user: User, payload: CapWebhookCreate
+) -> CapWebhookCreated:
+    """Register a webhook target. The signing secret is generated here and returned once."""
+    require_permission(
+        current_user=current_user, permission_key="cap.integrations.manage"
+    )
+    await validate_webhook_url(payload.url)
+    secret = secrets.token_urlsafe(32)
+    row = CapWebhook(
+        name=payload.name,
+        url=payload.url,
+        secret_ref=secret,
+        status=CapIntegrationStatus.ACTIVE,
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return CapWebhookCreated(**_webhook_public(row).model_dump(), signing_secret=secret)
+
+
+async def update_webhook(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookUpdate,
+) -> CapWebhookPublic:
+    """Rename, retarget or disable (``status: INACTIVE``) a webhook. Never returns the secret."""
+    require_permission(
+        current_user=current_user, permission_key="cap.integrations.manage"
+    )
+    row = await session.get(CapWebhook, webhook_id)
+    if row is None:
+        raise CapWebhookNotFoundError()
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("url") is not None and changes["url"] != row.url:
+        await validate_webhook_url(changes["url"])
+    for field, value in changes.items():
+        if value is not None:
+            setattr(row, field, value)
+    row.updated_at = utc_now()
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return _webhook_public(row)
 
 
 async def list_integrations(

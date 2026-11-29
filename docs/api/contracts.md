@@ -2006,6 +2006,8 @@ Save-time checks (422, naming the value): `responseType` must be one of the nine
 
 The integrations response (`GET /api/v1/cap/integrations`) lists `publish_channels`: MQTT and WIS2 report `not_configured`, and no job is queued for them. Each MQTT broker row carries `delivery: not_configured`.
 
+CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, both under `cap.integrations.manage`. The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Disable with `status: INACTIVE`.
+
 Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
 Exercise/Test/System or Restricted/Private message cannot reach webhook or other

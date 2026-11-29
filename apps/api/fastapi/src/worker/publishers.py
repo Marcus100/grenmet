@@ -34,6 +34,7 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.signing import sign_body
+from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,15 @@ async def publish_webhooks(
     failures: list[dict[str, str]] = []
     for hook in hooks:
         if str(hook.id) in already_delivered:
+            continue
+        try:
+            # Rows written before the save-time guard are checked again here.
+            await check_url(hook.url)
+        except UnsafeTargetError as exc:
+            logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+            failures.append(
+                {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
+            )
             continue
         headers = {"Content-Type": "application/json"}
         if hook.secret_ref:

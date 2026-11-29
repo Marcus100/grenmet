@@ -32,8 +32,19 @@ from src.cap.tasks import enqueue_publish_side_effects
 from src.config import settings
 from src.storage.service import storage_service
 from src.utils.datetime import utc_now
+from src.webhooks_out import ssrf
 from src.worker.dispatch import exhausted_jobs, process_due_jobs
 from tests.factories import make_user
+
+
+@pytest.fixture(autouse=True)
+def _public_webhook_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """example.test resolves to a public address: the delivery-time SSRF check passes."""
+
+    async def public(_host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(ssrf, "resolve_host", public)
 
 
 def _client(handler) -> httpx.AsyncClient:

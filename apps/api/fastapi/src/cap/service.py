@@ -17,6 +17,7 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.cap.admin_lists import (
     create_predefined_area,
+    create_webhook,
     get_catalogs,
     get_gms_catalogue,
     get_or_create_settings,
@@ -25,6 +26,7 @@ from src.cap.admin_lists import (
     list_predefined_areas,
     read_settings,
     update_settings,
+    update_webhook,
 )
 from src.cap.cache import PUBLIC_FEED_KEYS, invalidate, public_xml_key
 from src.cap.common import (
@@ -181,6 +183,8 @@ __all__ = [
     "latest_snapshot_for_identifier",
     "list_audit_events",
     "list_integrations",
+    "create_webhook",
+    "update_webhook",
     "list_predefined_areas",
     "public_alert_by_identifier",
     "public_all_alerts",
