@@ -2816,3 +2816,44 @@ async def test_rejecting_a_correction_restores_the_original_and_its_override(
     assert "override" in await stored_bufr(original)
     email = await client.post(f"/api/v1/eregister/observations/{original}/email")
     assert email.status_code == 202, email.text
+
+
+async def test_send_whose_mail_record_expired_settles_as_unknown(db_async) -> None:
+    """#1629: the retention purge deletes final delivery-log rows after 90 days. A send
+    checked after that must not stay queued forever, nor claim a result it cannot
+    see."""
+    import uuid as _uuid
+
+    from src.eregister import sends as _sends
+    from src.eregister.models import ERegisterSend
+    from src.notifications.models import OutboundEmail, OutboundEmailStatus
+    from src.utils.datetime import utc_now as _now
+
+    sent = OutboundEmail(
+        to_email=f"obs-{_uuid.uuid4().hex[:8]}@example.com",
+        subject="Observation",
+        status=OutboundEmailStatus.SENT.value,
+        sent_at=_now(),
+    )
+    db_async.add(sent)
+    await db_async.flush()
+
+    def log(*ids: _uuid.UUID) -> ERegisterSend:
+        return ERegisterSend(
+            observation_id=_uuid.uuid4(),
+            station_id="78958",
+            observed_at=_now(),
+            target=_sends.TARGET_EMAIL,
+            status=_sends.STATUS_QUEUED,
+            detail={"email_ids": [str(value) for value in ids]},
+        )
+
+    for row in (log(_uuid.uuid4()), log(sent.id, _uuid.uuid4())):
+        assert await _sends._settle_email(db_async, row) is True
+        assert row.status == _sends.STATUS_FAILED
+        assert row.last_error == _sends.EXPIRED_RECORD
+
+    whole = log(sent.id)
+    assert await _sends._settle_email(db_async, whole) is True
+    assert whole.status == _sends.STATUS_SENT
+    await db_async.rollback()

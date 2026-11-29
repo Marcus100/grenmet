@@ -660,6 +660,32 @@ async def delete_user(
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
     )
+    # Mailing lists and open invitations addressed to the person go too (owner
+    # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import members as organisation_members
+    from src.subscriptions import service as subscription_service
+
+    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await organisation_members.erase_open_invitations_to(session, email=user.email)
+    await superuser_invitation.erase_open_to(session, email=user.email)
+    # One last notice to the address (#1629). Queued after the log was cleared so the
+    # clearing does not erase it; its log row is written under the placeholder and
+    # the outbox clears its payload once sent, so it leaves no copy of the address.
+    from src import email_layout as layout
+    from src.auth import email_cards
+    from src.notifications import outbox_handlers
+
+    notice = email_cards.account_deleted()
+    await outbox_handlers.enqueue_email(
+        session,
+        to_email=user.email,
+        subject=notice.subject,
+        dedupe_key=f"account-deleted:{user_id}",
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(notice),
+        log_as=placeholders.placeholder_email(token),
+    )
     await session.execute(
         update(StaffCredential)
         .where(StaffCredential.user_id == user_id, StaffCredential.revoked_at.is_(None))
