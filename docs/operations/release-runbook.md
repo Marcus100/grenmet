@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
@@ -12,6 +12,10 @@ once CI is green and the review is clean. The owner decides when a
 asks. The owner merges into `staging` (agents do not arm auto-merge).
 Main merges and production publication or deployment require separate explicit
 authorization (see `AGENTS.md`).
+
+Since 30 November 2026 production releases follow the weekly train in
+`docs/scrum.md`: cut Tuesday 09:00, staging soak overnight, go or no-go
+Wednesday 08:00.
 
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening

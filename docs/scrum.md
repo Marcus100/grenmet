@@ -1,0 +1,103 @@
+# How we work: Scrum
+
+**Status:** Active  
+**Owner:** Barrels Grenada engineering  
+**Started:** Monday 30 November 2026
+
+Grenmet runs one-week Scrum sprints. This page records what the owner and the
+engineering team agreed on 29 November 2026. If any of it changes, update this
+page in the same pull request.
+
+## Roles
+
+- **Product Owner:** the owner. Decides what gets built and in what order,
+  accepts finished work, and makes the production release decisions.
+- **Scrum Master:** the coordinating agent session. Runs the events, keeps the
+  board accurate, posts the daily report and clears impediments.
+- **Developers:** the coordinating session and its builder agents (Claude Code
+  and Codex). Each piece of work goes in its own worktree and lands through a
+  pull request into `dev` (`docs/agents/workflow.md`).
+
+## Product goal
+
+> Every live Barrels product is safe to run and ready to sell.
+
+Each sprint goal moves towards it. When choosing between backlog items, put
+safety first (monitoring, backups, security, a green release pipeline) and the
+things a paying business needs next.
+
+## Sprint rhythm
+
+Sprints run Monday to Sunday, and every day is a working day.
+
+| When | Event | What happens |
+| --- | --- | --- |
+| Monday 09:00 | Sprint planning (30 min) | Agree the sprint goal, pull sized items into the milestone |
+| Every morning | Daily report | Done since yesterday, next, impediments; posted as a phone alert and in `SESSION_LOG.md` |
+| Tuesday 09:00 | Release cut | `dev → staging` pull request with a recap (see below) |
+| Wednesday 08:00 | Release decision | Go or no-go for production |
+| Wednesday, after the release | Backlog refinement | Split, size and clarify the next items |
+| Sunday 15:00 | Sprint review | Show what is done against the goal; the owner accepts or rejects it |
+| Sunday 15:30 | Retrospective | One or two changes to how we work, filed as issues |
+
+The sprint goal is protected. A new request goes to the backlog unless it is
+urgent (production is broken, data is at risk, or the owner says so).
+
+## Weekly release train
+
+1. **Tuesday 09:00, cut.** The Scrum Master opens the `dev → staging` pull
+   request with a recap (`docs/operations/release-runbook.md`). The owner merges
+   it by midday. From then until the release, staging takes only release fixes.
+2. **Tuesday into Wednesday, soak.** Staging runs overnight, including the
+   nightly jobs. Items labelled `staging-check` are checked in a browser.
+3. **Wednesday 08:00, go or no-go.** Go needs a green staging smoke run and
+   passing nightly jobs. On go, the owner merges `staging → main`, publishes
+   `vX.Y.0` and approves the production deploy. If the smoke run is red, skip
+   the week; the fixes go in the next train.
+4. **Wednesday and Thursday, watch.** The Scrum Master posts the release notes,
+   the rollback steps and a draft Commit post.
+
+Versions: the weekly release bumps the minor number (`v1.15.0`). A hotfix
+bumps the patch number (`v1.15.1`). There are no production releases Friday to
+Monday unless something is broken.
+
+## The board
+
+- Each sprint is a GitHub milestone (`Sprint 1`, `Sprint 2`, ...), due on its
+  Sunday.
+- Each item is sized with a label: `size:S` is 1 point (under half a day),
+  `size:M` is 3 points (about a day) and `size:L` is 5 points (two or three
+  days). Anything bigger is XL and is split before it enters a sprint.
+- After two or three sprints, the average points done per week (velocity) sets
+  how much planning pulls in.
+
+## Definition of Done
+
+An item is done only when all of these are true:
+
+1. Its acceptance criteria are met.
+2. A test failed before the change and passes after it. A docs-only or
+   configuration change says what was checked instead.
+3. GitHub CI is green on the pull request's head.
+4. A fresh-context review has no open blocking finding (`security-reviewer` as
+   well for `risk:high`).
+5. Any API change has a regenerated `openapi.json`, generated client and route
+   list.
+6. It is merged into `dev`.
+7. Its issue is closed, or the issue says what is left and why.
+8. Known limits are written down in the pull request or the issue.
+9. **Staging check.** Anything a user can see is checked in a browser on
+   staging after the Tuesday cut. The `close-issues-on-dev` workflow still
+   closes the issue on merge, so these issues carry the `staging-check` label.
+   The Scrum Master removes the label once the page works on staging, or
+   reopens the issue if it does not. An item with the label still on it does
+   not count as done at the sprint review.
+
+## Sprint 1 (30 November to 6 December 2026)
+
+**Goal:** production is safe to run. That means monitoring switched on, a
+tested backup restore, the bot check on public forms, the pre-migration backup
+gate enforced and staging smoke green, so the first weekly release (2 December)
+can go out.
+
+The items are in the `Sprint 1` milestone.
