@@ -356,6 +356,7 @@ async def list_my_bookings(
         data=[
             BookingMyBooking(
                 id=booking.id,
+                reference=booking.reference,
                 status=BookingStatus(booking.status),
                 starts_at=booking.starts_at,
                 ends_at=booking.ends_at,
@@ -1128,6 +1129,29 @@ async def set_customer_notes(
     )
     await session.commit()
     return result
+
+
+@router.get(
+    "/org/bookings/search",
+    response_model=list[BookingAgendaItem],
+    summary="Find a booking by its short reference",
+    description=(
+        "The booking whose reference is `reference` (such as `BBB-1001`; case and "
+        "spaces are ignored), as a list of at most one item. Searches only this "
+        "business's bookings and never opens a manage page."
+    ),
+    operation_id="bookingsSearchStudioBookings",
+    responses=READ_ERRORS,
+)
+async def search_bookings(
+    *,
+    session: SessionDep,
+    org: BookingsOrgRead,
+    reference: Annotated[str, Query(min_length=1, max_length=20)],
+) -> Any:
+    return await studio.search_by_reference(
+        session, org.organisation_id, reference=reference
+    )
 
 
 @router.get(

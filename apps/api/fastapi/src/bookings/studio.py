@@ -27,7 +27,7 @@ from src.payments.models import IntentStatus, ProviderKey
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
-from . import deposit_payments, emails, lifecycle, public, service
+from . import deposit_payments, emails, lifecycle, public, references, service
 from .exceptions import (
     BookingConflictError,
     BookingDepositRecordError,
@@ -99,6 +99,7 @@ async def _detail(
     intent = await deposit_payments.find_deposit(session, booking)
     return BookingStudioDetail(
         id=booking.id,
+        reference=booking.reference,
         status=BookingStatus(booking.status),
         source=BookingSource(booking.source),
         service_id=booking.service_id,
@@ -202,6 +203,7 @@ async def agenda_items(
         items.append(
             BookingAgendaItem(
                 id=booking.id,
+                reference=booking.reference,
                 provider_id=booking.provider_id,
                 service_id=booking.service_id,
                 service_name=service_name,
@@ -230,6 +232,40 @@ async def agenda_items(
             )
         )
     return items
+
+
+async def search_by_reference(
+    session: AsyncSession, organisation_id: str, *, reference: str
+) -> list[BookingAgendaItem]:
+    """The booking whose short reference is ``reference`` (case and spaces ignored),
+    as an agenda item in a list of at most one. The reference is unique per business,
+    so the match is exact: the lookup uses the unique index, never a scan.
+
+    It searches only the business's own bookings and never answers to a manage token
+    or signed link. Those stay the only way onto a manage page."""
+    wanted = references.normalise_query(reference)
+    if not wanted:
+        return []
+    rows = (
+        await session.execute(
+            select(
+                Booking,
+                Service.name,
+                func.coalesce(Booking.booked_name, Contact.name, ""),
+            )
+            .join(Service, Service.id == Booking.service_id)
+            .join(Customer, Customer.id == Booking.customer_id)
+            .join(Contact, Contact.id == Customer.contact_id)
+            .where(
+                Booking.organisation_id == organisation_id,
+                Booking.reference == wanted,
+            )
+        )
+    ).all()
+    if not rows:
+        return []
+    profile = await service.get_profile(session, organisation_id)
+    return await agenda_items(session, profile, rows)
 
 
 async def list_overlapping(
@@ -787,6 +823,7 @@ async def create_booking(
         session, organisation_id, payload, moment
     )
     token, token_hash = public.new_manage_token()
+    reference = await references.next_reference(session, profile)
     starts_at = service.as_naive_utc(payload.starts_at)
     ends_at = starts_at + timedelta(minutes=svc.duration_min)
     booking = Booking(
@@ -794,6 +831,7 @@ async def create_booking(
         provider_id=provider.id,
         service_id=svc.id,
         customer_id=customer.id,
+        reference=reference,
         # What this entry shows, whatever name the contact already holds.
         booked_name=public.single_line(payload.customer_name) or None,
         starts_at=starts_at,

@@ -142,6 +142,13 @@ class BookingMyBooking(BaseModel):
     email carries."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description=(
+            "The short reference the business quotes, such as BBB-1001. It does not "
+            "open the booking; `manage_url` does."
+        ),
+    )
     status: BookingStatus
     starts_at: UtcDateTime
     ends_at: UtcDateTime
@@ -903,6 +910,10 @@ _PAYMENT_KIND_DESCRIPTION = (
 
 class BookingAgendaItem(BaseModel):
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description="The short reference, such as BBB-1001 (null before backfill).",
+    )
     provider_id: uuid.UUID
     service_id: uuid.UUID
     service_name: str
@@ -1229,6 +1240,10 @@ class BookingStudioDetail(BaseModel):
     """A booking as the business sees it, with the customer's contact details."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description="The short reference, such as BBB-1001 (null before backfill).",
+    )
     status: BookingStatus
     source: BookingSource
     service_id: uuid.UUID
@@ -1809,6 +1824,13 @@ class BookingPublicDetail(BaseModel):
     """A booking as its customer sees it."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description=(
+            "The short reference, such as BBB-1001, to quote to the business. It "
+            "does not open the booking."
+        ),
+    )
     status: BookingStatus
     business_name: str = Field(
         default="",
