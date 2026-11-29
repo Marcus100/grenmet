@@ -9109,6 +9109,7 @@ export type {
   PaymentsCreateConnectOnboardingLinkStatus401,
   PaymentsCreateConnectOnboardingLinkStatus403,
   PaymentsCreateConnectOnboardingLinkStatus422,
+  PaymentsCreateConnectOnboardingLinkStatus429,
   PaymentsCreateConnectOnboardingLinkStatus502,
   PaymentsCreateConnectOnboardingLinkStatus503,
 } from "./PaymentsCreateConnectOnboardingLink.js";
@@ -9164,6 +9165,7 @@ export type {
   PaymentsGetConnectStatusStatus401,
   PaymentsGetConnectStatusStatus403,
   PaymentsGetConnectStatusStatus422,
+  PaymentsGetConnectStatusStatus429,
   PaymentsGetConnectStatusStatus503,
 } from "./PaymentsGetConnectStatus.js";
 export type {

@@ -25,6 +25,7 @@ from src.openapi_responses import (
     BAD_REQUEST,
     CONFLICT,
     NOT_FOUND,
+    RateLimitedBody,
     ResponseMap,
 )
 from src.organisations.dependencies import (
@@ -34,6 +35,7 @@ from src.organisations.dependencies import (
 )
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
+from src.rate_limit import account_address, limiter, remember_account
 
 from . import schemas, service
 from .connect import accounts as connect_accounts
@@ -52,9 +54,24 @@ ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
 ]
 
+
+async def _limit_connect_account(
+    request: Request, org: ConnectOrgManager
+) -> OrgContext:
+    """Key the Connect routes' rate limit on the signed-in member, not the shared
+    web-host address (``rate_limit.account_address``)."""
+    remember_account(request, org.user.id)
+    return org
+
+
+ConnectRateLimitedOrgManager = Annotated[OrgContext, Depends(_limit_connect_account)]
+
 # Stripe Connect routes are gated by the ``payments-stripe-connect`` flag (story 5.5):
 # 404 while it is off, so a switched-off feature looks like it does not exist.
 _CONNECT_FLAG = require_org_flag(PAYMENTS_STRIPE_CONNECT)
+_CONNECT_RATE_LIMITED: ResponseMap = {
+    429: {"model": RateLimitedBody, "description": "Too many requests"}
+}
 
 WRITE_ERRORS: ResponseMap = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 _UNAVAILABLE: ResponseMap = {
@@ -253,12 +270,20 @@ def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
         "Test mode only."
     ),
     operation_id="paymentsCreateConnectOnboardingLink",
-    responses={**AUTHENTICATED, **_UNAVAILABLE, **_BAD_GATEWAY},
+    responses={
+        **AUTHENTICATED,
+        **_UNAVAILABLE,
+        **_BAD_GATEWAY,
+        **_CONNECT_RATE_LIMITED,
+    },
     dependencies=[Depends(_CONNECT_FLAG)],
 )
+# Creates and links a Stripe account: 10 a minute per member.
+@limiter.limit("10/minute", key_func=account_address)
 async def create_connect_onboarding_link(
-    *, session: SessionDep, org: ConnectOrgManager
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
 ) -> Any:
+    _ = request
     account_id = await connect_accounts.ensure_account(
         session, organisation_id=org.organisation_id
     )
@@ -279,10 +304,15 @@ async def create_connect_onboarding_link(
         "when Stripe could not be read and the last stored state is shown."
     ),
     operation_id="paymentsGetConnectStatus",
-    responses={**AUTHENTICATED, **_UNAVAILABLE},
+    responses={**AUTHENTICATED, **_UNAVAILABLE, **_CONNECT_RATE_LIMITED},
     dependencies=[Depends(_CONNECT_FLAG)],
 )
-async def get_connect_status(*, session: SessionDep, org: ConnectOrgManager) -> Any:
+# Reads the account from Stripe when it is stale: 30 a minute per member.
+@limiter.limit("30/minute", key_func=account_address)
+async def get_connect_status(
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
+) -> Any:
+    _ = request
     result = await connect_accounts.status_for(
         session, organisation_id=org.organisation_id
     )
