@@ -869,17 +869,24 @@ export function deleteClosure(
 // Time off blocks bookings and extra hours open times outside the weekly plan.
 // The API has no update: a change is a delete and a new add.
 
-/** One provider's time off and extra hours that end after `startsFrom` (ISO). */
+/**
+ * One provider's time off and extra hours that end after `startsFrom` and
+ * start before `endsBefore` (both ISO instants; `endsBefore` is optional).
+ */
 export function listExceptions(
   accessToken: string,
   organisationId: string,
   providerId: string,
-  startsFrom: string
+  startsFrom: string,
+  endsBefore?: string
 ): Promise<BookingExceptionPublic[]> {
   return bookingsListExceptions({
     client: studioClient(accessToken, organisationId),
     path: { provider_id: providerId },
-    query: { starts_from: startsFrom },
+    query: {
+      starts_from: startsFrom,
+      ...(endsBefore ? { ends_before: endsBefore } : {}),
+    },
   })
     .unwrap()
     .catch(redactRequest);
