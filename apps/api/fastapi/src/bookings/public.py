@@ -31,6 +31,8 @@ from src.contacts import service as contacts_service
 from src.contacts.models import ConsentPurpose, Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
+from src.organisations import sites
+from src.organisations.models import TurnstileMode
 from src.rewards import service as rewards_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import utc_to_local, zone
@@ -294,18 +296,50 @@ def record_event(
 # --- turnstile -------------------------------------------------------------------------
 
 
-def booking_turnstile_policy() -> turnstile.FixedPolicy:
-    """Turnstile for public booking creation and the emailed code (owner decision,
-    29 Nov 2026): always required, whatever a business's or site's policy says.
+async def _site_turnstile_policy(
+    session: AsyncSession, profile: BookingProfile
+) -> sites.TurnstilePolicy | None:
+    """The organisation's site policy for these forms, or None when there is none.
 
-    The platform secret applies, as the widget's site key is the platform's. The
-    emergency switch is ``TURNSTILE_ENABLED=false``, which turns the check off for
-    every form, as before. A site's ``turnstile_mode`` no longer reaches this path."""
-    if not turnstile.turnstile_settings.TURNSTILE_ENABLED:
-        return turnstile.FixedPolicy("off")
-    return turnstile.FixedPolicy(
-        "enforce", turnstile.turnstile_settings.TURNSTILE_SECRET_KEY
-    )
+    The public site named like the profile's slug wins; otherwise the
+    organisation's only site. Several unrelated sites make the choice ambiguous."""
+    keys = [
+        site.key
+        for site in await sites.list_sites(
+            session, organisation_id=profile.organisation_id
+        )
+    ]
+    if profile.public_slug in keys:
+        key = profile.public_slug
+    elif len(keys) == 1:
+        key = keys[0]
+    else:
+        return None
+    resolved = await sites.resolve_public_site(session, key)
+    return resolved.turnstile if resolved else None
+
+
+async def booking_turnstile_policy(
+    session: AsyncSession, profile: BookingProfile
+) -> turnstile.FixedPolicy:
+    """Turnstile for public booking creation and the emailed code (owner decision,
+    29 Nov 2026): always required. The stronger of the two settings applies:
+
+    - the global switch on: the platform secret (the widget's site key is the
+      platform's), whatever the site says;
+    - the global switch off (the emergency switch): the site's own enforcement
+      with its own secret, when the site enforces; otherwise the check is off.
+
+    A site set to ``off`` or ``inherit`` cannot turn the check off while the global
+    switch is on."""
+    if turnstile.turnstile_settings.TURNSTILE_ENABLED:
+        return turnstile.FixedPolicy(
+            "enforce", turnstile.turnstile_settings.TURNSTILE_SECRET_KEY
+        )
+    site = await _site_turnstile_policy(session, profile)
+    if site is not None and site.mode is TurnstileMode.ENFORCE:
+        return turnstile.FixedPolicy("enforce", site.secret)
+    return turnstile.FixedPolicy("off")
 
 
 # --- views -----------------------------------------------------------------------------
@@ -817,6 +851,7 @@ async def create_booking(
             email=email,
             proof=payload.email_proof,
             action="pay a deposit" if deposit > 0 else "book this appointment",
+            allow_exempt=not email_only,
         )
     try:
         return await _create_booking(

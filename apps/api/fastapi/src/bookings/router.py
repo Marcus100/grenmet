@@ -1662,7 +1662,7 @@ async def create_public_booking(
 ) -> Any:
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
-    policy = public.booking_turnstile_policy()
+    policy = await public.booking_turnstile_policy(session, profile)
     if payload.website:
         # Honeypot: look successful, store nothing.
         public.logger.info("Booking honeypot tripped; dropped")
@@ -1738,7 +1738,9 @@ async def request_email_code(
     profile = await service.get_public_profile(session, slug)
     service.require_taking_bookings(profile)
     outcome = await check_turnstile(
-        request, payload.turnstile_token, public.booking_turnstile_policy()
+        request,
+        payload.turnstile_token,
+        await public.booking_turnstile_policy(session, profile),
     )
     if outcome is TurnstileOutcome.REJECTED:
         raise VerificationFailedError

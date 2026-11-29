@@ -10,11 +10,17 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import turnstile
+from src.organisations import sites
+from src.organisations.config import organisations_settings
+from src.organisations.models import PublicSite, new_public_site_id
 from tests.bookings.email_code_helpers import booking_count, get_proof, known_studio
-from tests.bookings.test_public_bookings import API, _book, _slots, _studio
+from tests.bookings.test_public_bookings import API, _body, _book, _slots, _studio
+from tests.factories import make_user
+from tests.organisations.support import headers_for
 
 EMAIL = "newcomer@example.com"
 
@@ -216,3 +222,79 @@ async def test_a_site_policy_cannot_skip_the_check_for_the_code_request(
         },
     )
     assert response.status_code == 400
+
+
+async def test_a_site_that_enforces_keeps_its_check_while_the_global_switch_is_off(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stronger setting wins: a site's own enforcement is not dropped (29 Nov review)."""
+    monkeypatch.setattr(
+        organisations_settings,
+        "ORG_SECRET_ENCRYPTION_KEYS",
+        [Fernet.generate_key().decode()],
+    )
+    studio = await _studio(db_async, async_client)
+    slots = await _slots(async_client, studio)
+    db_async.add(
+        PublicSite(
+            id=new_public_site_id(),
+            organisation_id=studio.org_id,
+            key=studio.slug,
+            name="Salon site",
+            accepts_contact=False,
+            accepts_subscriptions=False,
+            turnstile_mode="enforce",
+            turnstile_secret_encrypted=sites._encrypt("site-s"),
+        )
+    )
+    await db_async.commit()
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", False)
+    _use(monkeypatch, _down)  # never asked without a token
+    assert (await _book(async_client, studio, slots[0])).status_code == 400
+
+    # With a token, the site's own secret is the one Cloudflare is asked with.
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.content.decode())
+        return httpx.Response(200, json={"success": True})
+
+    _use(monkeypatch, handler)
+    created = await _book(async_client, studio, slots[1], turnstile_token="ok")
+    assert created.status_code == 201, created.text
+    assert "secret=site-s" in seen[0]
+
+
+async def test_an_outage_does_not_accept_a_junk_proof_from_a_verified_payer(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A verified signed-in payer is exempt normally, but not while Cloudflare is down."""
+    user = await make_user(db_async, verified=True)
+    studio = await _studio(db_async, async_client)
+    slot = (await _slots(async_client, studio))[0]
+    _enable(monkeypatch)
+    _use(monkeypatch, _down)
+    url = f"{API}/public/{studio.slug}/bookings"
+
+    async def post(proof: str | None) -> httpx.Response:
+        return await async_client.post(
+            url,
+            headers={"Idempotency-Key": uuid.uuid4().hex, **headers_for(user)},
+            json=_body(
+                studio,
+                slot,
+                customer_email=user.email,
+                email_proof=proof,
+                turnstile_token="tok",
+            ),
+        )
+
+    junk = await post("x")
+    assert junk.status_code == 403, junk.text
+    none = await post(None)
+    assert none.status_code == 503, none.text
+    assert await booking_count(db_async, studio.org_id) == 0

@@ -387,12 +387,15 @@ async def require_proof(
     proof: str | None,
     action: str = "pay a deposit",
     now: float | None = None,
+    allow_exempt: bool = True,
 ) -> ProofUse:
     """Allow a booking: exempt payer, or a valid unused proof (consumed).
 
     Raises ``EmailNotVerifiedError`` (403, ``email_verification_required``)
-    otherwise. ``action`` completes "verify your email address before you ..."."""
-    if await is_exempt(session, payer, email):
+    otherwise. ``action`` completes "verify your email address before you ...".
+    ``allow_exempt=False`` (Cloudflare unreachable, 29 Nov 2026) always demands the
+    proof, even from a verified signed-in payer."""
+    if allow_exempt and await is_exempt(session, payer, email):
         return ProofUse(None)
     if not proof:
         raise EmailNotVerifiedError(action)
