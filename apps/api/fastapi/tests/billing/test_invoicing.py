@@ -11,10 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.billing import calc, invoices, reminders
+from src.billing import calc, emails, invoices, reminders
 from src.billing.models import InvoiceReminder, ReminderStage
 from src.billing.schemas import InvoiceDraftWrite, InvoiceLineInput
 from src.database import async_session_factory
+from src.notifications import address_log
 from src.notifications.models import OutboundEmail
 from tests.email_payload import payload_html
 from tests.factories import assign_role, make_role_with_permission, make_user
@@ -753,6 +754,82 @@ async def test_no_reminder_for_voided_or_paid_invoices(
             session, today=date.fromisoformat(issued["due_date"])
         )
     assert sent == 0
+
+
+async def test_reminder_crash_after_marking_commits_neither_stage_nor_mail(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker that dies after the stage row is written but before the mail is queued
+    leaves neither behind, so the next run sends the stage once."""
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Crash Co")
+    issued = await _issued(
+        async_client, headers, customer["id"], issue_date=date(2038, 5, 1)
+    )
+    due = date.fromisoformat(issued["due_date"])
+    day = due - timedelta(days=7)
+    invoice_id = uuid.UUID(issued["id"])
+    baseline = len((await db_async.scalars(select(OutboundEmail))).all())
+
+    real_queue = emails.queue_reminder_email
+
+    def crash(*_: object, **__: object) -> None:
+        raise RuntimeError("worker died between marking and queueing")
+
+    monkeypatch.setattr(emails, "queue_reminder_email", crash)
+    async with async_session_factory() as session:
+        with pytest.raises(RuntimeError):
+            await reminders.send_due_reminders(session, today=day)
+    stage_rows = await db_async.scalars(
+        select(InvoiceReminder).where(InvoiceReminder.invoice_id == invoice_id)
+    )
+    assert stage_rows.all() == []
+    assert len((await db_async.scalars(select(OutboundEmail))).all()) == baseline
+
+    monkeypatch.setattr(emails, "queue_reminder_email", real_queue)
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 1
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 0
+    assert len((await db_async.scalars(select(OutboundEmail))).all()) == baseline + 1
+
+
+async def test_erased_reminder_mail_is_not_queued_again(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    """Erasure anonymises a queued reminder mail and clears its dedupe key. The stage
+    row is what stops the next run (same day or a later day inside grace) from mailing
+    the erased billing address again."""
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Erased Co")
+    issued = await _issued(
+        async_client, headers, customer["id"], issue_date=date(2039, 5, 1)
+    )
+    due = date.fromisoformat(issued["due_date"])
+    day = due - timedelta(days=7)
+    invoice_id = uuid.UUID(issued["id"])
+
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 1
+    async with async_session_factory() as session:
+        changed = await address_log.clear_address(
+            session, email="accounts@example.com", placeholder="erased@invalid"
+        )
+        await session.commit()
+    assert changed >= 1
+
+    for later in (day, day + timedelta(days=1)):
+        async with async_session_factory() as session:
+            assert await reminders.send_due_reminders(session, today=later) == 0
+    stage_rows = await db_async.scalars(
+        select(InvoiceReminder).where(InvoiceReminder.invoice_id == invoice_id)
+    )
+    assert [row.stage for row in stage_rows.all()] == [ReminderStage.BEFORE_DUE_7.value]
 
 
 # --- Access and audit ---------------------------------------------------------------

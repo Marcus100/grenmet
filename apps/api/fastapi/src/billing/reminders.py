@@ -52,6 +52,9 @@ async def send_due_reminders(
         )
         if inserted is None:
             continue
+        # The stage row and the outbox mail are written in this one session and
+        # committed once below. Do not commit between them: a stage marked on its
+        # own would be recorded as sent with no mail behind it (issue #2015).
         emails.queue_reminder_email(
             session,
             invoice=invoice,
