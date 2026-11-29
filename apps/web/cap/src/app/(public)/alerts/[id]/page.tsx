@@ -163,7 +163,10 @@ export default async function AlertPage({
           CAP XML for this alert
         </a>
         <PrintButton />
-        <ShareAlertButton title={view.headline || view.event} />
+        <ShareAlertButton
+          path={`/alerts/${encodeURIComponent(identifier)}`}
+          title={view.headline || view.event}
+        />
         <Link className="text-body-sm text-gm-blue-ink underline" href="/">
           All active alerts
         </Link>
