@@ -377,11 +377,13 @@ async def test_member_email_queues_no_mail_to_a_real_address(
             select(Outbox).where(Outbox.created_at >= result.started)
         )
     ).all()
-    for row in rows:
-        to_email = row.payload.get("to_email")
-        if to_email is not None:
-            assert "example.com" in str(to_email), row.topic
-            assert to_email != member.email
+    addressed = [row for row in rows if row.payload.get("to_email") is not None]
+    assert addressed, "the run queued no addressed mail, so nothing was checked"
+    for row in addressed:
+        to_email = str(row.payload["to_email"])
+        # Demo mail goes only to the reserved demo domain, never the member.
+        assert to_email.rsplit("@", 1)[-1] == "example.com", row.topic
+        assert to_email != member.email
 
 
 @pytest.mark.asyncio
