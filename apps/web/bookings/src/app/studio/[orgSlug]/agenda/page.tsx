@@ -1,5 +1,9 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { BookingAgendaItem } from "@barrelsgd/api-client";
+import type {
+  BookingAgendaItem,
+  BookingExceptionPublic,
+  BookingProviderPublic,
+} from "@barrelsgd/api-client";
 import {
   formatDay,
   formatPrice,
@@ -8,6 +12,8 @@ import {
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AgendaBlock } from "@/components/studio/agenda/agenda-block";
+import { BlockTimeButton } from "@/components/studio/agenda/block-time";
 import {
   DepositBadge,
   ExpiresSoonBadge,
@@ -20,6 +26,12 @@ import { SetupChecklist } from "@/components/studio/setup-checklist";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK, FOCUS } from "@/components/studio/studio-ui";
 import { env } from "@/env";
+import {
+  type BlockBounds,
+  blockBounds,
+  blocksByDay,
+  mergeDayEntries,
+} from "@/lib/agenda-blocks";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 import { type SetupStep, setupSteps } from "@/lib/setup-checklist";
@@ -27,6 +39,7 @@ import {
   getAgenda,
   getProfile,
   getSettings,
+  listExceptions,
   listProviders,
 } from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
@@ -162,6 +175,16 @@ export default async function AgendaPage({
     ? stored.value?.pending_expiry_hours
     : undefined;
   const showSetup = setupSteps.some((step) => !step.done);
+  // Blocked time is read per provider (there is no organisation-wide list),
+  // for the days on screen, on the business clock.
+  const bounds = blockBounds(range.from, range.to, profile.value.timezone);
+  const blockRead = await loadBlocks(
+    session.accessToken,
+    organisationId,
+    providers,
+    providerId,
+    bounds
+  );
 
   const link = (overrides: {
     date?: string;
@@ -185,9 +208,17 @@ export default async function AgendaPage({
   };
 
   // Names come from every provider so old bookings keep theirs; only active
-  // providers are offered as filters.
+  // providers are offered as filters and as the person of a new block.
   const providerNames = new Map(providers.map((item) => [item.id, item.name]));
   const activeProviders = providers.filter((item) => item.active);
+  const canManage = canManageBookings(org.value.role);
+  const blockAction = blockActionFor({
+    canManage,
+    filteredProviderId: providerId,
+    orgSlug,
+    providers: activeProviders,
+    zone: profile.value.timezone,
+  });
 
   return (
     <div className="space-y-6">
@@ -287,6 +318,10 @@ export default async function AgendaPage({
 
       {agenda.ok ? (
         <AgendaDays
+          blockAction={blockAction}
+          blocks={blockRead.blocks}
+          blocksFailed={blockRead.failed}
+          canManage={canManage}
           days={agenda.value.days}
           nextHref={
             offset + agenda.value.limit < agenda.value.total
@@ -337,7 +372,82 @@ async function setupChecklistSteps(
   return settings.ok ? setupSteps(settings.value) : [];
 }
 
+/**
+ * What the agenda's "Block this time" needs: managers only, and at least one
+ * active person to block. The filtered person is the default when one is set.
+ */
+function blockActionFor({
+  canManage,
+  filteredProviderId,
+  orgSlug,
+  providers,
+  zone,
+}: {
+  canManage: boolean;
+  filteredProviderId: string | undefined;
+  orgSlug: string;
+  providers: BookingProviderPublic[];
+  zone: string;
+}): BlockAction | null {
+  const defaultProviderId = filteredProviderId ?? providers[0]?.id;
+  if (!(canManage && defaultProviderId)) {
+    return null;
+  }
+  return {
+    defaultProviderId,
+    orgSlug,
+    providers: providers.map((item) => ({ id: item.id, name: item.name })),
+    zone,
+  };
+}
+
+/**
+ * The blocked time for the days on screen: one read per provider (filtered to
+ * the chosen provider). A failed read gives no blocks and says so; the bookings
+ * still show. `reportError` records the fault.
+ */
+async function loadBlocks(
+  accessToken: string,
+  organisationId: string,
+  providers: { id: string }[],
+  providerId: string | undefined,
+  bounds: BlockBounds
+): Promise<{ blocks: BookingExceptionPublic[]; failed: boolean }> {
+  const targets = providers.filter(
+    (item) => providerId === undefined || item.id === providerId
+  );
+  const reads = await Promise.all(
+    targets.map((item) =>
+      listExceptions(
+        accessToken,
+        organisationId,
+        item.id,
+        bounds.startsFrom,
+        bounds.endsBefore
+      ).catch((error: unknown) => {
+        reportError(error, "studio");
+        return null;
+      })
+    )
+  );
+  return {
+    blocks: reads.flatMap((read) => read ?? []),
+    failed: reads.some((read) => read === null),
+  };
+}
+
+interface BlockAction {
+  defaultProviderId: string;
+  orgSlug: string;
+  providers: { id: string; name: string }[];
+  zone: string;
+}
+
 function AgendaDays({
+  blockAction,
+  blocks,
+  blocksFailed,
+  canManage,
   days,
   nextHref,
   orgSlug,
@@ -349,6 +459,10 @@ function AgendaDays({
   timezone,
   today,
 }: {
+  blockAction: BlockAction | null;
+  blocks: BookingExceptionPublic[];
+  blocksFailed: boolean;
+  canManage: boolean;
   days: { bookings: BookingAgendaItem[]; day: string }[];
   nextHref: Href | null;
   orgSlug: string;
@@ -362,6 +476,26 @@ function AgendaDays({
 }) {
   const byDay = new Map(days.map((entry) => [entry.day, entry.bookings]));
   const total = days.reduce((sum, entry) => sum + entry.bookings.length, 0);
+  const shown = range.view === "week" ? daysIn(range) : [range.day];
+  const blocksOn = blocksByDay(blocks, shown, timezone);
+  const blockCount = [...blocksOn.values()].reduce(
+    (sum, list) => sum + list.length,
+    0
+  );
+  const nothingBooked = total === 0 && blockCount === 0;
+
+  // The "Block this time" action on the day view sits above everything, so an
+  // empty day can still be blocked.
+  const dayAction =
+    range.view === "day" && blockAction ? (
+      <BlockTimeButton
+        day={range.day}
+        defaultProviderId={blockAction.defaultProviderId}
+        orgSlug={blockAction.orgSlug}
+        providers={blockAction.providers}
+        zone={blockAction.zone}
+      />
+    ) : null;
 
   // The next step for an empty agenda is the business's own page (what
   // customers see) or, until a profile exists, the Settings that create it.
@@ -372,30 +506,33 @@ function AgendaDays({
         label: "Set up your booking page",
       };
 
-  const emptyNote =
-    total === 0 ? (
-      <section className={`${CARD} space-y-2`}>
-        <h3 className="text-foreground text-lg font-semibold">
-          {range.view === "day"
-            ? `No bookings on ${formatDay(range.day, true)}`
-            : "No bookings this week"}
-        </h3>
-        <p className="text-foreground/80">
-          Bookings made on your booking page appear here as they come in. Try
-          another {range.view === "day" ? "day" : "week"}, or choose All
-          providers if a filter is on.
-        </p>
-        <Link className={CARD_LINK} href={emptyLink.href}>
-          {emptyLink.label}
-        </Link>
-      </section>
-    ) : null;
+  const emptyNote = nothingBooked ? (
+    <section className={`${CARD} space-y-2`}>
+      <h3 className="text-foreground text-lg font-semibold">
+        {range.view === "day"
+          ? `No bookings on ${formatDay(range.day, true)}`
+          : "No bookings this week"}
+      </h3>
+      <p className="text-foreground/80">
+        Bookings made on your booking page appear here as they come in. Try
+        another {range.view === "day" ? "day" : "week"}, or choose All providers
+        if a filter is on.
+      </p>
+      <Link className={CARD_LINK} href={emptyLink.href}>
+        {emptyLink.label}
+      </Link>
+    </section>
+  ) : null;
 
-  if (emptyNote && range.view === "day") {
-    return emptyNote;
+  if (nothingBooked && range.view === "day") {
+    return (
+      <div className="space-y-6">
+        {dayAction}
+        {emptyNote}
+      </div>
+    );
   }
 
-  const shown = range.view === "week" ? daysIn(range) : [range.day];
   const paging =
     allMatching > total || previousHref ? (
       <p
@@ -418,35 +555,65 @@ function AgendaDays({
 
   return (
     <div className="space-y-6">
+      {dayAction}
+      {blocksFailed ? (
+        <p className={`${CARD} text-destructive font-medium`} role="alert">
+          Blocked times could not be loaded. Bookings are still shown; try again
+          later.
+        </p>
+      ) : null}
       {emptyNote}
       {paging}
       {shown.map((day) => {
-        const bookings = byDay.get(day) ?? [];
+        const entries = mergeDayEntries(
+          byDay.get(day) ?? [],
+          blocksOn.get(day) ?? []
+        );
         return (
           <section aria-labelledby={`day-${day}`} key={day}>
             {range.view === "week" ? (
-              <h3
-                className="text-foreground mb-2 font-semibold"
-                id={`day-${day}`}
-              >
-                {formatDay(day, true)}
-                {day === today ? " (today)" : ""}
-              </h3>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-foreground font-semibold" id={`day-${day}`}>
+                  {formatDay(day, true)}
+                  {day === today ? " (today)" : ""}
+                </h3>
+                {blockAction ? (
+                  <BlockTimeButton
+                    day={day}
+                    defaultProviderId={blockAction.defaultProviderId}
+                    orgSlug={blockAction.orgSlug}
+                    providers={blockAction.providers}
+                    zone={blockAction.zone}
+                  />
+                ) : null}
+              </div>
             ) : null}
-            {bookings.length === 0 ? (
+            {entries.length === 0 ? (
               <p className={`${CARD} text-foreground/80`}>No bookings.</p>
             ) : (
               <ul className={cn(CARD, "divide-border divide-y p-2 sm:p-3")}>
-                {bookings.map((booking) => (
-                  <li key={booking.id}>
-                    <BookingRow
-                      booking={booking}
-                      orgSlug={orgSlug}
-                      providerName={providerNames.get(booking.provider_id)}
-                      timezone={timezone}
-                    />
-                  </li>
-                ))}
+                {entries.map((entry) =>
+                  entry.kind === "booking" ? (
+                    <li key={`booking-${entry.item.id}`}>
+                      <BookingRow
+                        booking={entry.item}
+                        orgSlug={orgSlug}
+                        providerName={providerNames.get(entry.item.provider_id)}
+                        timezone={timezone}
+                      />
+                    </li>
+                  ) : (
+                    <li key={`block-${entry.item.id}`}>
+                      <AgendaBlock
+                        block={entry.item}
+                        canManage={canManage}
+                        orgSlug={orgSlug}
+                        providerName={providerNames.get(entry.item.provider_id)}
+                        timezone={timezone}
+                      />
+                    </li>
+                  )
+                )}
               </ul>
             )}
           </section>
