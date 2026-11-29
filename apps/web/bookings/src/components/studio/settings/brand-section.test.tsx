@@ -10,7 +10,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
-import { REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
+import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import { BrandColour, BrandLogo, BrandSection } from "./brand-section";
 import { ProfileForm } from "./profile-form";
 
@@ -244,7 +244,7 @@ describe("logo", () => {
     expect(screen.getByText("No logo yet.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        `Logo removed. Save the profile to apply it. ${REMOVED_IMAGE_NOTE}`
+        `Logo removed. Save the profile to apply it. ${SAVED_REMOVAL_NOTE}`
       )
     ).toBeInTheDocument();
   });

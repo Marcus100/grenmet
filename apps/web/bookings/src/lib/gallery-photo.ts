@@ -21,7 +21,10 @@ export const GALLERY_MAX_PHOTOS = 12;
  * upload once it is a day old, and its public address works until then.
  */
 export const REMOVED_IMAGE_NOTE =
-  "It stops showing straight away and is deleted from storage within a day. Anyone who already has its direct link can still open it until then.";
+  "It stops showing straight away and is deleted from storage within about a day. Anyone who already has its direct link can still open it until then.";
+/** The logo and cover version: nothing changes until the profile is saved. */
+export const SAVED_REMOVAL_NOTE =
+  "Once saved, it stops showing and is deleted from storage within about a day. Anyone who already has its direct link can still open it until then.";
 
 /** Why this file cannot be uploaded as a gallery photograph, or null when it can. */
 export function galleryPhotoProblem(file: {

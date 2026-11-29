@@ -9,7 +9,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
-import { REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
+import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import {
   BusinessTypeField,
   CoverPhoto,
@@ -217,7 +217,7 @@ describe("cover photo", () => {
     expect(screen.getByText("No cover photo yet.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        `Cover photo removed. Save the profile to apply it. ${REMOVED_IMAGE_NOTE}`
+        `Cover photo removed. Save the profile to apply it. ${SAVED_REMOVAL_NOTE}`
       )
     ).toBeInTheDocument();
   });

@@ -16,7 +16,7 @@ import {
 import { COVER_ACCEPT, COVER_MAX_LABEL, coverProblem } from "@/lib/brand-cover";
 import { logoSrc } from "@/lib/brand-logo";
 import { BUSINESS_TYPES, businessTypeLabel } from "@/lib/business-types";
-import { REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
+import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import { reportError } from "@/lib/report-error";
 import { SELECT } from "./settings-ui";
 
@@ -201,7 +201,7 @@ export function CoverPhoto({
               setFileId(null);
               setMessage({
                 tone: "status",
-                text: `Cover photo removed. Save the profile to apply it. ${REMOVED_IMAGE_NOTE}`,
+                text: `Cover photo removed. Save the profile to apply it. ${SAVED_REMOVAL_NOTE}`,
               });
             }}
             type="button"
