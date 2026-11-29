@@ -63,8 +63,15 @@ class SweepResult:
 
 
 def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
-    """Every column that stores an upload id. Keep this list complete: the guard test
-    in ``tests/storage/test_upload_sweep.py`` fails on an unlisted ``*file_id`` column."""
+    """Every column that stores an upload id.
+
+    **A missing column means permanent deletion.** The sweep deletes any old booking
+    upload no listed column points at, so a new column that stores an upload id but
+    is not listed here gets its files deleted from storage within a day, with no way
+    back. Name such columns ``*_file_id`` and add them here. The guard tests in
+    ``tests/storage/test_upload_sweep.py`` fail on an unlisted ``*file_id`` column and
+    on any UUID column with a file-like name (upload, image, photo, logo, cover,
+    attachment, document, ...) that is neither listed nor declared not-an-upload."""
     return (
         BookingProfile.logo_file_id,
         BookingProfile.cover_file_id,
