@@ -904,6 +904,11 @@ export {
   useCapDeleteFeed,
 } from "./useCapDeleteFeed.js";
 export {
+  capDeletePredefinedAreaMutationKey,
+  capDeletePredefinedAreaMutationOptions,
+  useCapDeletePredefinedArea,
+} from "./useCapDeletePredefinedArea.js";
+export {
   capDownloadPublicAttachmentQueryKey,
   capDownloadPublicAttachmentQueryOptions,
   useCapDownloadPublicAttachment,
@@ -1098,6 +1103,11 @@ export {
   capUpdateFeedMutationOptions,
   useCapUpdateFeed,
 } from "./useCapUpdateFeed.js";
+export {
+  capUpdatePredefinedAreaMutationKey,
+  capUpdatePredefinedAreaMutationOptions,
+  useCapUpdatePredefinedArea,
+} from "./useCapUpdatePredefinedArea.js";
 export {
   capValidateAlertMutationKey,
   capValidateAlertMutationOptions,

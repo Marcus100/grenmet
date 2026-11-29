@@ -2361,6 +2361,18 @@ export type {
   CapDeleteFeedStatus422,
 } from "./CapDeleteFeed.js";
 export type {
+  CapDeletePredefinedAreaOptions,
+  CapDeletePredefinedAreaPath,
+  CapDeletePredefinedAreaResponse,
+  CapDeletePredefinedAreaResponses,
+  CapDeletePredefinedAreaStatus204,
+  CapDeletePredefinedAreaStatus401,
+  CapDeletePredefinedAreaStatus403,
+  CapDeletePredefinedAreaStatus404,
+  CapDeletePredefinedAreaStatus409,
+  CapDeletePredefinedAreaStatus422,
+} from "./CapDeletePredefinedArea.js";
+export type {
   CapDownloadPublicAttachmentOptions,
   CapDownloadPublicAttachmentPath,
   CapDownloadPublicAttachmentResponse,
@@ -2676,6 +2688,7 @@ export type { CapNameValue } from "./CapNameValue.js";
 export type { CapParishPublic } from "./CapParishPublic.js";
 export type { CapPredefinedAreaCreate } from "./CapPredefinedAreaCreate.js";
 export type { CapPredefinedAreaPublic } from "./CapPredefinedAreaPublic.js";
+export type { CapPredefinedAreaUpdate } from "./CapPredefinedAreaUpdate.js";
 export type { CapProductRulePublic } from "./CapProductRulePublic.js";
 export type { CapProfileCellText } from "./CapProfileCellText.js";
 export type { CapProfileCellTextPropertiesImpactEnum } from "./CapProfileCellTextPropertiesImpactEnum.js";
@@ -2813,6 +2826,19 @@ export type {
   CapUpdateFeedStatus404,
   CapUpdateFeedStatus422,
 } from "./CapUpdateFeed.js";
+export type {
+  CapUpdatePredefinedAreaBody,
+  CapUpdatePredefinedAreaOptions,
+  CapUpdatePredefinedAreaPath,
+  CapUpdatePredefinedAreaResponse,
+  CapUpdatePredefinedAreaResponses,
+  CapUpdatePredefinedAreaStatus200,
+  CapUpdatePredefinedAreaStatus401,
+  CapUpdatePredefinedAreaStatus403,
+  CapUpdatePredefinedAreaStatus404,
+  CapUpdatePredefinedAreaStatus409,
+  CapUpdatePredefinedAreaStatus422,
+} from "./CapUpdatePredefinedArea.js";
 export type { CapUrgency } from "./CapUrgency.js";
 export { capUrgency } from "./CapUrgency.js";
 export type {

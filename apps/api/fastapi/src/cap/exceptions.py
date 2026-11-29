@@ -68,6 +68,26 @@ class CapSchemaValidationError(AppException):
         )
 
 
+class CapPredefinedAreaNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP predefined area not found")
+
+
+class CapPredefinedAreaInUseError(AppException):
+    """A predefined area a PUBLISHED alert uses cannot be deleted (409)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This predefined area is used by a published alert and cannot be deleted",
+            409,
+        )
+
+
+class CapPredefinedAreaNameTakenError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Another predefined area already has this name", 409)
+
+
 class CapFeedNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP feed not found")

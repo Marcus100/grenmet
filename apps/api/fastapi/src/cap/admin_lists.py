@@ -11,12 +11,21 @@ from src.auth.models import User
 from src.auth.policy import require_any_permission, require_permission
 from src.cap import catalogue
 from src.cap.common import _record_audit
+from src.cap.exceptions import (
+    CapPredefinedAreaInUseError,
+    CapPredefinedAreaNameTakenError,
+    CapPredefinedAreaNotFoundError,
+)
 from src.cap.mapping import _predefined_area_to_public
 from src.cap.models import (
+    CapAlert,
+    CapArea,
     CapAuditEvent,
     CapCategory,
     CapCertainty,
+    CapInfo,
     CapJobEvent,
+    CapLifecycleState,
     CapMessageType,
     CapMqttBroker,
     CapPredefinedArea,
@@ -37,6 +46,7 @@ from src.cap.schemas import (
     CapParishPublic,
     CapPredefinedAreaCreate,
     CapPredefinedAreaPublic,
+    CapPredefinedAreaUpdate,
     CapProductRulePublic,
     CapSettingsPublic,
     CapSettingsUpdate,
@@ -196,6 +206,69 @@ async def create_predefined_area(
     await session.commit()
     await session.refresh(area)
     return _predefined_area_to_public(area)
+
+
+async def update_predefined_area(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    area_id: uuid.UUID,
+    payload: CapPredefinedAreaUpdate,
+) -> CapPredefinedAreaPublic:
+    """Edit a saved area. Alerts keep the geometry they copied when they used it."""
+    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    area = await session.get(CapPredefinedArea, area_id)
+    if area is None:
+        raise CapPredefinedAreaNotFoundError()
+    changes = payload.model_dump(exclude_unset=True)
+    new_name = changes.get("name")
+    if new_name is not None and new_name != area.name:
+        taken = await session.scalar(
+            select(CapPredefinedArea.id)
+            .where(CapPredefinedArea.name == new_name, CapPredefinedArea.id != area.id)
+            .limit(1)
+        )
+        if taken is not None:
+            raise CapPredefinedAreaNameTakenError()
+    for field, value in changes.items():
+        setattr(area, field, value)
+    area.updated_at = utc_now()
+    await session.commit()
+    await session.refresh(area)
+    return _predefined_area_to_public(area)
+
+
+async def delete_predefined_area(
+    *, session: AsyncSession, current_user: User, area_id: uuid.UUID
+) -> None:
+    """Delete a saved area. Refused while a PUBLISHED alert uses it.
+
+    Drafts and other unpublished alerts keep their copied geometry; only their
+    link to the saved area is cleared.
+    """
+    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    area = await session.get(CapPredefinedArea, area_id)
+    if area is None:
+        raise CapPredefinedAreaNotFoundError()
+    published_use = await session.scalar(
+        select(CapArea.id)
+        .join(CapInfo, CapArea.info_id == CapInfo.id)
+        .join(CapAlert, CapInfo.alert_id == CapAlert.id)
+        .where(
+            CapArea.predefined_area_id == area_id,
+            CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+        )
+        .limit(1)
+    )
+    if published_use is not None:
+        raise CapPredefinedAreaInUseError()
+    await session.execute(
+        sa.update(CapArea)
+        .where(CapArea.predefined_area_id == area_id)
+        .values(predefined_area_id=None)
+    )
+    await session.delete(area)
+    await session.commit()
 
 
 async def list_audit_events(
