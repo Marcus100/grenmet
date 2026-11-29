@@ -26,7 +26,15 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { recordPaymentAction } = await import("./actions");
+const {
+  createCustomerAction,
+  createDraftAction,
+  deleteDraftAction,
+  issueAction,
+  recordPaymentAction,
+  saveDraftAction,
+  voidAction,
+} = await import("./actions");
 const { paymentKeyForView } = await import("@/lib/invoice-form");
 
 const INVOICE_ID = "0b6f9c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -127,5 +135,151 @@ describe("recordPaymentAction", () => {
       expect(url).toContain("notice=invalid");
     }
     expect(api.recordPayment).not.toHaveBeenCalled();
+  });
+});
+
+const CUSTOMER_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+
+describe("the other invoice actions", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("creates a draft and opens it", async () => {
+    api.createInvoiceDraft.mockResolvedValue({ id: INVOICE_ID });
+    const url = await redirected(
+      createDraftAction(form({ customer_id: CUSTOMER_ID, notes: "" }))
+    );
+    expect(url).toBe(`/invoices/${INVOICE_ID}?notice=created`);
+    expect(api.createInvoiceDraft).toHaveBeenCalledWith("tok", {
+      customer_id: CUSTOMER_ID,
+      lines: [],
+      notes: null,
+    });
+  });
+
+  it("refuses a draft without a customer before calling the API", async () => {
+    const url = await redirected(createDraftAction(form({ customer_id: "" })));
+    expect(url).toBe("/invoices/new?notice=invalid");
+    expect(api.createInvoiceDraft).not.toHaveBeenCalled();
+  });
+
+  it("maps a refused create to its notice", async () => {
+    api.createInvoiceDraft.mockRejectedValue(new AuthApiError(409, "taken"));
+    const url = await redirected(
+      createDraftAction(form({ customer_id: CUSTOMER_ID }))
+    );
+    expect(url).toBe("/invoices/new?notice=conflict");
+  });
+
+  it("saves a draft, and says so on the invoice", async () => {
+    api.replaceInvoiceDraft.mockResolvedValue({});
+    const url = await redirected(
+      saveDraftAction(
+        form({
+          invoice_id: INVOICE_ID,
+          customer_id: CUSTOMER_ID,
+          notes: "Net 30",
+        })
+      )
+    );
+    expect(url).toBe(`/invoices/${INVOICE_ID}?notice=saved`);
+    expect(api.replaceInvoiceDraft).toHaveBeenCalledWith("tok", INVOICE_ID, {
+      customer_id: CUSTOMER_ID,
+      lines: [],
+      notes: "Net 30",
+    });
+  });
+
+  it("sends an unknown invoice back to the list", async () => {
+    const url = await redirected(saveDraftAction(form({ invoice_id: "x" })));
+    expect(url).toBe("/invoices");
+  });
+
+  it("deletes a draft and returns to the list; a refusal stays on it", async () => {
+    api.deleteInvoiceDraft.mockResolvedValueOnce(undefined);
+    expect(
+      await redirected(deleteDraftAction(form({ invoice_id: INVOICE_ID })))
+    ).toBe("/invoices");
+    api.deleteInvoiceDraft.mockRejectedValueOnce(
+      new AuthApiError(409, "issued")
+    );
+    expect(
+      await redirected(deleteDraftAction(form({ invoice_id: INVOICE_ID })))
+    ).toBe(`/invoices/${INVOICE_ID}?notice=conflict`);
+  });
+
+  it("issues with an optional date and refuses a bad one", async () => {
+    api.issueInvoice.mockResolvedValue({});
+    expect(
+      await redirected(
+        issueAction(form({ invoice_id: INVOICE_ID, issue_date: "2026-11-29" }))
+      )
+    ).toBe(`/invoices/${INVOICE_ID}?notice=issued`);
+    expect(api.issueInvoice).toHaveBeenCalledWith(
+      "tok",
+      INVOICE_ID,
+      "2026-11-29"
+    );
+    expect(
+      await redirected(
+        issueAction(form({ invoice_id: INVOICE_ID, issue_date: "29/11" }))
+      )
+    ).toBe(`/invoices/${INVOICE_ID}?notice=invalid`);
+  });
+
+  it("voids with a reason and maps a failure", async () => {
+    api.voidInvoice.mockResolvedValueOnce({});
+    expect(
+      await redirected(
+        voidAction(form({ invoice_id: INVOICE_ID, reason: "Sent twice" }))
+      )
+    ).toBe(`/invoices/${INVOICE_ID}?notice=voided`);
+    expect(
+      await redirected(
+        voidAction(form({ invoice_id: INVOICE_ID, reason: "x" }))
+      )
+    ).toBe(`/invoices/${INVOICE_ID}?notice=invalid`);
+    api.voidInvoice.mockRejectedValueOnce(new AuthApiError(500, "boom"));
+    expect(
+      await redirected(
+        voidAction(form({ invoice_id: INVOICE_ID, reason: "Sent twice" }))
+      )
+    ).toBe(`/invoices/${INVOICE_ID}?notice=failed`);
+  });
+
+  it("sends an expired session to sign in", async () => {
+    api.issueInvoice.mockRejectedValue(new AuthApiError(401, "expired"));
+    expect(
+      await redirected(issueAction(form({ invoice_id: INVOICE_ID })))
+    ).toBe("/signin?sign_in=expired");
+  });
+
+  it("creates a billing customer, refusing a bad email first", async () => {
+    api.createCustomer.mockResolvedValueOnce({});
+    expect(
+      await redirected(
+        createCustomerAction(
+          form({ organisation_id: "org_0123", billing_email: "a@b.co" })
+        )
+      )
+    ).toBe("/customers?notice=customer");
+    expect(api.createCustomer).toHaveBeenCalledWith("tok", {
+      organisation_id: "org_0123",
+      billing_email: "a@b.co",
+    });
+    expect(
+      await redirected(
+        createCustomerAction(
+          form({ organisation_id: "org_0123", billing_email: "nope" })
+        )
+      )
+    ).toBe("/customers?notice=invalid");
+    api.createCustomer.mockRejectedValueOnce(new AuthApiError(409, "exists"));
+    expect(
+      await redirected(
+        createCustomerAction(
+          form({ organisation_id: "org_0123", billing_email: "a@b.co" })
+        )
+      )
+    ).toBe("/customers?notice=conflict");
   });
 });
