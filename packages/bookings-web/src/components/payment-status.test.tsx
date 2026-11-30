@@ -9,7 +9,7 @@ const CHECKOUT = "https://checkout.stripe.com/c/pay/cs_test_123";
 const MANAGE = `/bookings/manage/${BOOKING_ID}`;
 const RETURN_KEY = `barrels.bookings.return.${BOOKING_ID}`;
 const PAYMENT_NAME = /^Payment$/u;
-const PAY_NOW = /Pay now/u;
+const PAY_NOW = /Pay online/u;
 const NOT_RECEIVED = /not received yet/u;
 const HOLD = /Your time is held until it arrives/u;
 
@@ -57,7 +57,7 @@ describe("PaymentStatus", () => {
       expect(body.getByText(HOLD)).toBeInTheDocument();
     });
 
-    it("offers Pay now to the https checkout page", () => {
+    it("offers Pay online to the https checkout page", () => {
       render(
         <PaymentStatus
           bookingId={BOOKING_ID}

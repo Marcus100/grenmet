@@ -14,6 +14,7 @@ vi.mock("@/lib/studio-api", () => ({
   listClosures: vi.fn(),
   listExceptions: vi.fn(),
   listGallery: vi.fn(),
+  listMerchantAccounts: vi.fn(),
 }));
 vi.mock("./actions", () => ({
   addGalleryPhotoAction: vi.fn(),
@@ -49,10 +50,14 @@ import {
   listClosures,
   listExceptions,
   listGallery,
+  listMerchantAccounts,
 } from "@/lib/studio-api";
 import SettingsPage from "./page";
 
 const params = Promise.resolve({ orgSlug: "sea-salt" });
+const searchParams = Promise.resolve({});
+const CHECKOUT_CANCELLED = /The test checkout was cancelled/u;
+const STATUS_NOT_SET_UP = /Status: Not set up\./u;
 const NO_SERVICES = /No services yet/u;
 const NO_PROVIDERS = /No providers yet/u;
 const NOT_YET = /Extra hours and menu order/u;
@@ -136,6 +141,7 @@ function role(value: "member" | "admin" | "owner") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(listMerchantAccounts).mockResolvedValue({ data: [] });
   role("admin");
   vi.mocked(listExceptions).mockResolvedValue([]);
   vi.mocked(listClosures).mockResolvedValue([]);
@@ -143,9 +149,30 @@ beforeEach(() => {
 });
 
 describe("settings page", () => {
+  it("shows the sandbox test checkout notice when the customer returns", async () => {
+    vi.mocked(getSettings).mockResolvedValue(EMPTY);
+    render(
+      await SettingsPage({
+        params,
+        searchParams: Promise.resolve({ wipay_test: "cancelled" }),
+      })
+    );
+    expect(screen.getByText(CHECKOUT_CANCELLED)).toBeInTheDocument();
+  });
+
+  it("shows the WiPay account card to an admin, loaded from the payments API", async () => {
+    vi.mocked(getSettings).mockResolvedValue(EMPTY);
+    vi.mocked(listMerchantAccounts).mockResolvedValue({ data: [] });
+    render(await SettingsPage({ params, searchParams }));
+    expect(
+      screen.getByRole("heading", { name: "WiPay account" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(STATUS_NOT_SET_UP)).toBeInTheDocument();
+  });
+
   it("shows every empty section with what to do, for an admin", async () => {
     vi.mocked(getSettings).mockResolvedValue(EMPTY);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(NO_SERVICES)).toBeInTheDocument();
     expect(screen.getByText(NO_PROVIDERS)).toBeInTheDocument();
     expect(screen.getByText(NOT_YET)).toBeInTheDocument();
@@ -160,7 +187,7 @@ describe("settings page", () => {
   it("shows the saved timezone and the provider's hours form to an owner", async () => {
     role("owner");
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(SALT_ZONE)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Save weekly hours" })
@@ -171,7 +198,7 @@ describe("settings page", () => {
     role("owner");
     vi.mocked(getSettings).mockResolvedValue(FULL);
     vi.mocked(listGallery).mockRejectedValue(apiError(500));
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText("No photographs yet.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Save profile" })
@@ -189,7 +216,7 @@ describe("settings page", () => {
         created_at: "2026-11-27T00:00:00Z",
       },
     ] as never);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(
       screen.getByRole("button", { name: "Remove photograph 1" })
     ).toBeInTheDocument();
@@ -198,7 +225,7 @@ describe("settings page", () => {
   it("gives a member a read-only view with no forms", async () => {
     role("member");
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(READ_ONLY)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText(HOURS)).toBeInTheDocument();
@@ -217,7 +244,7 @@ describe("settings page", () => {
         reason: "annual leave",
       },
     ]);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(TIME_OFF_ROW)).toBeInTheDocument();
     expect(screen.getByText(TIME_OFF_REASON)).toBeInTheDocument();
     expect(screen.queryByText(NO_TIME_OFF)).not.toBeInTheDocument();
@@ -232,7 +259,7 @@ describe("settings page", () => {
   it("keeps the empty profile state visible for a member", async () => {
     role("member");
     vi.mocked(getSettings).mockResolvedValue(EMPTY);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     // Profile, Payments and Contact each say so: none can be saved yet.
     expect(screen.getAllByText(NO_PROFILE)).toHaveLength(3);
     expect(screen.getByText(NO_SERVICES)).toBeInTheDocument();
@@ -242,7 +269,7 @@ describe("settings page", () => {
 describe("settings sections", () => {
   it("offers a jump menu to every section, in order", async () => {
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     const menu = screen.getByRole("navigation", { name: "Settings sections" });
     const links = within(menu).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
@@ -272,7 +299,7 @@ describe("settings sections", () => {
   it("gives each section its own save button for an owner", async () => {
     role("owner");
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(
       screen.getByRole("button", { name: "Save profile" })
     ).toBeInTheDocument();
@@ -286,7 +313,7 @@ describe("settings sections", () => {
 
   it("says where to add hours when there are no providers", async () => {
     vi.mocked(getSettings).mockResolvedValue({ ...FULL, providers: [] });
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(NO_HOURS)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Add a provider under People" })
@@ -295,7 +322,7 @@ describe("settings sections", () => {
 
   it("points the payments and contact empty states at the profile", async () => {
     vi.mocked(getSettings).mockResolvedValue(EMPTY);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(
       screen.getAllByRole("link", { name: "Save the business profile first" })
     ).toHaveLength(2);
@@ -321,7 +348,7 @@ describe("closed days", () => {
         created_at: "2099-01-01T00:00:00Z",
       },
     ]);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     const section = document.getElementById("closed-days");
     expect(section).toBeInTheDocument();
     expect(
@@ -341,7 +368,7 @@ describe("closed days", () => {
   it("shows the empty state and the add form when nothing is closed", async () => {
     role("admin");
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText("No closed days planned.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Add closed days" })
@@ -353,7 +380,7 @@ describe("closed days", () => {
     vi.mocked(getSettings).mockResolvedValue(FULL);
     const fault = apiError(500);
     vi.mocked(listClosures).mockRejectedValue(fault);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(
       screen.getByText("Closed days could not be loaded. Try again later.")
     ).toBeInTheDocument();
@@ -366,7 +393,7 @@ describe("closed days", () => {
   it("lets a member read the list with no form", async () => {
     role("member");
     vi.mocked(getSettings).mockResolvedValue(FULL);
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText("No closed days planned.")).toBeInTheDocument();
     expect(
       screen.getByText("An owner or admin can add closed days here.")
@@ -380,7 +407,7 @@ describe("service summary currency", () => {
       ...FULL,
       profile: { ...FULL.profile, currency: "TTD" } as never,
     });
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
     expect(screen.getByText(TTD_LINE)).toBeInTheDocument();
   });
 });
@@ -423,7 +450,7 @@ describe("time off fails soft per provider", () => {
       ]);
     });
 
-    render(await SettingsPage({ params }));
+    render(await SettingsPage({ params, searchParams }));
 
     // The failing provider's section says so; the other provider's row loads.
     expect(

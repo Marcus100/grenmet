@@ -388,7 +388,7 @@ describe("ManageBooking", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Pay now while a payment is due and remembers the way back", async () => {
+  it("offers Pay online while a payment is due and remembers the way back", async () => {
     const user = userEvent.setup();
     window.history.pushState({}, "", `/salon/booking/${TOKEN}`);
     renderManage({
@@ -407,7 +407,7 @@ describe("ManageBooking", () => {
       },
     });
     expect(screen.getByText(PAYMENT_DUE)).toBeVisible();
-    const pay = screen.getByRole("link", { name: "Pay now" });
+    const pay = screen.getByRole("link", { name: "Pay online" });
     expect(pay).toHaveAttribute(
       "href",
       "https://checkout.stripe.com/c/pay/cs_test_1"
@@ -458,7 +458,7 @@ describe("ManageBooking", () => {
     });
     expect(screen.getByText("Paid EC$225. Thank you.")).toBeVisible();
     expect(
-      screen.queryByRole("link", { name: "Pay now" })
+      screen.queryByRole("link", { name: "Pay online" })
     ).not.toBeInTheDocument();
   });
 
@@ -656,13 +656,13 @@ describe("a request paid after the business accepts", () => {
     payment: null,
   };
 
-  it("asks for nothing before the business accepts: no Pay now, no hold", () => {
+  it("asks for nothing before the business accepts: no Pay online, no hold", () => {
     renderManage(request);
     expect(screen.getByText("Waiting for the studio to confirm")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Payment" })).toBeVisible();
     expect(screen.getByText(NOTHING_YET)).toBeVisible();
     expect(screen.getByText(STAYS_A_REQUEST)).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pay online" })).toBeNull();
     expect(screen.queryByText(PAY_BY)).toBeNull();
     expect(screen.queryByText(HELD_FOR_DEPOSIT)).toBeNull();
     expect(screen.queryByText(NOT_RECEIVED)).toBeNull();
@@ -688,7 +688,7 @@ describe("a request paid after the business accepts", () => {
       screen.getByText("Accepted, waiting for your payment")
     ).toBeVisible();
     expect(screen.getByText(ACCEPTED_LINE)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Pay online" })).toHaveAttribute(
       "href",
       "https://checkout.stripe.com/c/pay/cs_test_2"
     );

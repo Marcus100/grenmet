@@ -1,0 +1,81 @@
+---
+title: Proof of email before booking as a known customer
+summary: Version 1.13.0 narrows a hole that let anyone book a free service under an existing customer's address. Booking as a known customer of a business, or paying a deposit, now needs an emailed code, and Gmail-style aliases are matched to the real address. It also lets a business show an about text and a photo gallery, and fixes three setup traps.
+date: 2026-11-27
+release: 1.13.0
+---
+
+Version 1.13.0 carries the work merged after v1.12.0. It has two database
+changes, both additive: nothing is deleted or rewritten.
+
+### The hole
+
+The booking flow asked for proof of an email address only when a deposit was
+due. Most small businesses have services with no deposit. For those, anyone
+could type a stranger's address and take a real slot in their name. Barrels
+would then email that person about an appointment they never made.
+
+### The fix
+
+An emailed code is now required when a deposit is due **or** when the address
+already belongs to a customer of that business.
+
+The first version matched the exact address only. That left a gap: a
+Gmail-style alias of the address looked like a new customer, while Gmail still
+delivered the confirmation to the real inbox. Each contact now also stores a normalised form of its
+address, and the check matches on that too. The new column was backfilled for
+existing contacts, and its index was built concurrently so it did not block
+writes while it was created.
+
+**What customers notice:** a returning customer enters a six-digit code from
+their email on every booking, including free services. That step is what stops
+bookings in other people's names.
+
+### Two limits we chose
+
+- **Erring towards a code:** the normalised match deliberately leans towards
+  asking. At an email provider that treats `+` literally, someone may now and
+  then be asked for a code they did not strictly need. The other direction
+  would have left the hole open.
+- **Erased customers:** a customer whose details were erased at their own
+  request is matched on their exact address only. Erasure clears the
+  normalised form too, rather than keeping an identifier that outlives the
+  erasure.
+
+### A business can show its work
+
+A business can write up to 1,000 characters about itself and upload up to
+twelve photographs in its own order. Both show on its public booking page and
+are edited in Studio. Two people editing the gallery at once can no longer push
+it past the limit or scramble the order.
+
+### Three setup traps
+
+These turned up while checking a real business's setup before a launch:
+
+- **A service with nobody assigned** now says so. Before, it simply had no
+  bookable times, and nothing explained why.
+- **The booking policy** starts from a suggestion built from the business's own
+  settings, rather than an empty box.
+- **The limit message:** when a customer already has too many upcoming
+  bookings, the refusal no longer includes the count. A review found that
+  number could be read by anyone who knew the customer's email address.
+
+### Smaller fixes
+
+- **Printix gate codes:** a code is now hidden if the page was already in the
+  background when the code arrived. Before, no event fired in that case, so the
+  code could stay on screen on an unattended phone.
+- **Bigger tap targets:** the links, filter field and button on the CAP desk's
+  audit page are now 44 pixels.
+- **One retry helper:** notification delivery and WIS2 weather transfers share
+  one retry helper instead of two hand-copied versions of the same backoff. The
+  timing of every attempt is unchanged.
+
+### Known and not fixed
+
+- The booking journey test in the browser does not drive the emailed-code step,
+  because a browser test cannot read a code out of an email. API tests cover
+  that step.
+- Erasure does not yet reach staff notes on a booking's timeline, queued mail,
+  or event ticket buyers.
