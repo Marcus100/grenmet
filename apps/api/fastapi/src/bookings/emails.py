@@ -44,7 +44,8 @@ class BookingEmail:
     account_invite_url: str | None = None
     #: Service length in minutes (the calendar end and "duration" in the When row).
     duration_min: int | None = None
-    #: Short booking reference (the first eight characters of the booking id).
+    #: Short booking reference, such as BBB-1001. Older bookings without one show
+    #: the first eight characters of the booking id.
     reference: str | None = None
     #: Changes inside this many hours of the start are arranged with the business.
     cancel_cutoff_hours: int | None = None
