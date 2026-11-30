@@ -1,5 +1,13 @@
 export const sentryIgnoredSpans = [/.*/u];
 
+/**
+ * Static trace lifecycle: performance data is sent as transaction events, so
+ * `beforeSendTransaction` runs on every transaction. With the SDK default
+ * (`stream`, @sentry/nextjs 11) that hook is never called and is ignored with a
+ * console warning, so the scrubber would not run. Every app config sets this.
+ */
+export const sentryTraceLifecycle = "static" as const;
+
 /** Explicit opt-outs keep SDK upgrades from broadening customer-data collection. */
 export const sentryDataCollection = {
   userInfo: false,
