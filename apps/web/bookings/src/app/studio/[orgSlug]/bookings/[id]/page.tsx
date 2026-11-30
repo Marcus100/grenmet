@@ -65,7 +65,6 @@ const SOURCE_LABEL: Record<string, string> = {
   studio: "Entered by staff",
 };
 
-/** Read-only booking detail: customer, deposit and the status timeline. */
 /** The short reference staff quote to a customer, shown in the header. */
 function ReferenceBadge({
   reference,
@@ -82,6 +81,7 @@ function ReferenceBadge({
   );
 }
 
+/** Read-only booking detail: customer, deposit and the status timeline. */
 export default async function StudioBookingPage({ params }: BookingPageProps) {
   const { id, orgSlug } = await params;
   const agendaHref = `/studio/${orgSlug}/agenda`;
