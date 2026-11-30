@@ -27,6 +27,11 @@ export const externalCalendarFeedPublicSchema = z
       .describe(
         "Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
       ),
+    invalid_events: z
+      .int()
+      .describe(
+        "Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
+      ),
     stale: z
       .boolean()
       .describe(

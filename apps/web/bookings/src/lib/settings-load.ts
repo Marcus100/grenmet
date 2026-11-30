@@ -7,6 +7,7 @@ import type {
   BookingProviderOffer,
   BookingProviderSettings,
   BookingSettings,
+  ExternalCalendarFeedPublic,
 } from "@barrelsgd/api-client";
 import { ResponseError } from "@barrelsgd/api-client";
 import { redirect } from "next/navigation";
@@ -17,6 +18,7 @@ import {
   getSettings,
   listClosures,
   listExceptions,
+  listExternalCalendars,
   listGallery,
   listProviderOffers,
 } from "@/lib/studio-api";
@@ -158,6 +160,24 @@ async function loadTimeOff(
       providerId,
       startsFrom
     );
+  } catch (error) {
+    readFailed(error, returnTo);
+    return null;
+  }
+}
+
+/**
+ * The organisation's external calendars (#1977), one list for every provider, or
+ * null when they cannot be read. A failure only blanks the calendar rows on
+ * People; the rest of Settings stays usable.
+ */
+export async function loadExternalCalendars(
+  session: StudioSession,
+  organisationId: string,
+  returnTo: string
+): Promise<ExternalCalendarFeedPublic[] | null> {
+  try {
+    return await listExternalCalendars(session.accessToken, organisationId);
   } catch (error) {
     readFailed(error, returnTo);
     return null;
