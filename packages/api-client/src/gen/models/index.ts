@@ -2136,6 +2136,19 @@ export type {
   BookingsRotateCalendarFeedStatus422,
 } from "./BookingsRotateCalendarFeed.js";
 export type {
+  BookingsSearchStudioBookingsHeaders,
+  BookingsSearchStudioBookingsOptions,
+  BookingsSearchStudioBookingsQuery,
+  BookingsSearchStudioBookingsResponse,
+  BookingsSearchStudioBookingsResponses,
+  BookingsSearchStudioBookingsStatus200,
+  BookingsSearchStudioBookingsStatus400,
+  BookingsSearchStudioBookingsStatus401,
+  BookingsSearchStudioBookingsStatus403,
+  BookingsSearchStudioBookingsStatus404,
+  BookingsSearchStudioBookingsStatus422,
+} from "./BookingsSearchStudioBookings.js";
+export type {
   BookingsSetCustomerNotesBody,
   BookingsSetCustomerNotesHeaders,
   BookingsSetCustomerNotesOptions,

@@ -39,6 +39,7 @@ from tests.organisations.support import headers_for
 FULL = ("bookings", "contacts", "rewards")
 ROW_KEYS = {
     "id",
+    "reference",
     "status",
     "starts_at",
     "ends_at",

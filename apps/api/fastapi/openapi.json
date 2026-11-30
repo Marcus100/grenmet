@@ -14714,6 +14714,121 @@
         }
       }
     },
+    "/api/v1/bookings/org/bookings/search": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Find a booking by its short reference",
+        "description": "The booking whose reference is `reference` (such as `BBB-1001`; case and spaces are ignored), as a list of at most one item. Searches only this business's bookings and never opens a manage page.",
+        "operationId": "bookingsSearchStudioBookings",
+        "security": [
+          {
+            "OrganisationApiKey": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "title": "Reference"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingAgendaItem"
+                  },
+                  "title": "Response Bookingssearchstudiobookings"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/bookings/{booking_id}": {
       "get": {
         "tags": [
@@ -89217,6 +89332,18 @@
             "format": "uuid",
             "title": "Id"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The short reference, such as BBB-1001 (null before backfill)."
+          },
           "provider_id": {
             "type": "string",
             "format": "uuid",
@@ -90642,6 +90769,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does."
           },
           "status": {
             "$ref": "#/components/schemas/BookingStatus"
@@ -92415,6 +92554,18 @@
             "format": "uuid",
             "title": "Id"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The short reference, such as BBB-1001, to quote to the business. It does not open the booking."
+          },
           "status": {
             "$ref": "#/components/schemas/BookingStatus"
           },
@@ -94160,6 +94311,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The short reference, such as BBB-1001 (null before backfill)."
           },
           "status": {
             "$ref": "#/components/schemas/BookingStatus"

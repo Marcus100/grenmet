@@ -15,6 +15,10 @@ export type BookingAgendaItem = {
    */
   id: string;
   /**
+   * @description The short reference, such as BBB-1001 (null before backfill).
+   */
+  reference?: string | null;
+  /**
    * @description
    * Format: `uuid`
    * @type string

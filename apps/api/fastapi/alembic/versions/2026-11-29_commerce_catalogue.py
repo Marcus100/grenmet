@@ -8,7 +8,7 @@ keeps ``created_by`` as a plain id, with no foreign key, so user deletion never
 updates a price row. Products are deleted only through the organisation cascade.
 
 Revision ID: commerce20261123
-Revises: uploadrefindexes20261129
+Revises: bookingshortrefs20261129
 """
 
 import sqlalchemy as sa
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "commerce20261123"
-down_revision = "uploadrefindexes20261129"
+down_revision = "bookingshortrefs20261129"
 branch_labels = None
 depends_on = None
 

@@ -233,6 +233,13 @@ class BookingProfile(Base):
     contact_phone: Mapped[str | None] = mapped_column(String(16))
     contact_whatsapp: Mapped[str | None] = mapped_column(String(15))
     contact_instagram: Mapped[str | None] = mapped_column(String(30))
+    #: The three-letter prefix of every booking reference (``references.py``). Set
+    #: on the first booking; null until then.
+    reference_prefix: Mapped[str | None] = mapped_column(String(3), default=None)
+    #: The next booking number to hand out. Starts at 1001 and only goes up.
+    reference_next: Mapped[int] = mapped_column(
+        default=1001, server_default=sa.text("1001")
+    )
     contact_email: Mapped[str | None] = mapped_column(String(254))
     #: The business's accent in its emails: ``#rrggbb``, lower case. Mail falls back to
     #: the Barrels navy when it fails 4.5:1 against white (``src/email_colour.py``).
@@ -679,6 +686,9 @@ class Booking(Base):
         ),
         sa.Index("ix_booking_org_starts", "organisation_id", "starts_at"),
         sa.Index(
+            "ix_booking_org_reference", "organisation_id", "reference", unique=True
+        ),
+        sa.Index(
             "ix_booking_rebook_due",
             "ends_at",
             postgresql_where=sa.text("rebook_reminder"),
@@ -745,6 +755,10 @@ class Booking(Base):
     deposit_received_reference: Mapped[str | None] = mapped_column(
         String(100), default=None
     )
+    #: The short reference staff and customers quote, such as ``BBB-1001``
+    #: (``references.py``). Null only on rows written before the reference was
+    #: introduced and not yet backfilled; never a credential.
+    reference: Mapped[str | None] = mapped_column(String(20), default=None)
     #: The unpaid-deposit hold (minutes) fixed when the booking entered
     #: ``pending_payment``: the business's value, capped for an online checkout. Null
     #: for a booking made before the snapshot existed (the sweeper then computes it).
