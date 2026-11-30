@@ -16,7 +16,7 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,13 +48,22 @@ def _keys() -> list[str]:
     return keys
 
 
-async def _row(session: AsyncSession, organisation_id: str) -> MerchantAccount | None:
-    rows = await session.scalars(
-        select(MerchantAccount).where(
-            MerchantAccount.organisation_id == organisation_id,
-            MerchantAccount.provider == _PROVIDER,
-        )
+def _row_query(
+    organisation_id: str, *, for_update: bool = False
+) -> Select[tuple[MerchantAccount]]:
+    query = select(MerchantAccount).where(
+        MerchantAccount.organisation_id == organisation_id,
+        MerchantAccount.provider == _PROVIDER,
     )
+    # Writers lock the row so concurrent saves cannot both read the same
+    # config_version and commit it twice with different settings (#2124).
+    return query.with_for_update() if for_update else query
+
+
+async def _row(
+    session: AsyncSession, organisation_id: str, *, for_update: bool = False
+) -> MerchantAccount | None:
+    rows = await session.scalars(_row_query(organisation_id, for_update=for_update))
     return rows.first()
 
 
@@ -111,7 +120,7 @@ async def save(
     _retry: bool = True,
 ) -> schemas.MerchantAccountPublic:
     keys = _keys()  # 503 before anything is read or written
-    row = await _row(session, organisation_id)
+    row = await _row(session, organisation_id, for_update=True)
     stored = _read(row) if row is not None else {}
 
     account_number = payload.account_number or stored.get("account_number")
@@ -208,7 +217,7 @@ async def set_live_approval(
     actor: User,
 ) -> schemas.MerchantAccountPublic:
     """The owner's live switch. Approval needs a verified sandbox payment first."""
-    row = await _row(session, organisation_id)
+    row = await _row(session, organisation_id, for_update=True)
     if row is None:
         raise PaymentsConflictError("This business has no WiPay account")
     if approved and row.sandbox_verified_at is None:

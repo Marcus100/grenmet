@@ -259,3 +259,18 @@ async def test_a_signed_success_webhook_without_a_hash_asks_wipay_to_retry(
     assert hook.status_code == 503, hook.text
     assert await _charges(db_async, intent_id) == 0
 
+
+def test_writers_lock_the_merchant_row_and_readers_do_not() -> None:
+    """Concurrent saves serialise on the row, so config_version cannot be
+    read twice and committed twice with different settings (#2124)."""
+    from sqlalchemy.dialects import postgresql
+
+    from src.payments import merchant_accounts
+
+    dialect = postgresql.dialect()
+    locked = str(
+        merchant_accounts._row_query("org-1", for_update=True).compile(dialect=dialect)
+    )
+    unlocked = str(merchant_accounts._row_query("org-1").compile(dialect=dialect))
+    assert "FOR UPDATE" in locked
+    assert "FOR UPDATE" not in unlocked

@@ -401,12 +401,12 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
     calls = {"count": 0}
 
     async def first_look_misses(
-        session: AsyncSession, organisation_id: str
+        session: AsyncSession, organisation_id: str, *, for_update: bool = False
     ) -> MerchantAccount | None:
         calls["count"] += 1
         if calls["count"] == 1:
             return None  # another request has just inserted the row
-        return await real_row(session, organisation_id)
+        return await real_row(session, organisation_id, for_update=for_update)
 
     monkeypatch.setattr(merchant_accounts, "_row", first_look_misses)
     response = await async_client.put(
