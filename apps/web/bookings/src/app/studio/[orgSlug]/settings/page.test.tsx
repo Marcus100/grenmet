@@ -16,7 +16,6 @@ vi.mock("@/lib/studio-api", () => ({
   listGallery: vi.fn(),
   listMerchantAccounts: vi.fn(),
   listProviderOffers: vi.fn(),
-  listWaitlist: vi.fn(),
 }));
 vi.mock("./actions", () => ({
   clearProviderOfferAction: vi.fn(),
@@ -56,7 +55,6 @@ import {
   listGallery,
   listMerchantAccounts,
   listProviderOffers,
-  listWaitlist,
 } from "@/lib/studio-api";
 import SettingsPage from "./page";
 
@@ -153,7 +151,6 @@ beforeEach(() => {
   vi.mocked(listClosures).mockResolvedValue([]);
   vi.mocked(listGallery).mockResolvedValue([]);
   vi.mocked(listProviderOffers).mockResolvedValue([]);
-  vi.mocked(listWaitlist).mockResolvedValue({ enabled: false, entries: [] });
 });
 
 describe("settings page", () => {
@@ -480,5 +477,27 @@ describe("time off fails soft per provider", () => {
     expect(
       screen.getAllByRole("button", { name: "Save weekly hours" })
     ).toHaveLength(2);
+  });
+});
+
+describe("waitlist switch", () => {
+  const LABEL = "Let customers join a waitlist for a fully booked day";
+
+  it("shows the stored flag as on", async () => {
+    vi.mocked(getSettings).mockResolvedValue({
+      ...FULL,
+      waitlist_enabled: true,
+    });
+    render(await SettingsPage({ params, searchParams }));
+    expect(screen.getByRole("checkbox", { name: LABEL })).toBeChecked();
+  });
+
+  it("shows the stored flag as off by default", async () => {
+    vi.mocked(getSettings).mockResolvedValue({
+      ...FULL,
+      waitlist_enabled: false,
+    });
+    render(await SettingsPage({ params, searchParams }));
+    expect(screen.getByRole("checkbox", { name: LABEL })).not.toBeChecked();
   });
 });

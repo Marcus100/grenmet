@@ -66,6 +66,8 @@ async def load_settings(session: AsyncSession, organisation_id: str) -> dict[str
             hours[row.provider_id].append(row)
     return {
         "profile": profile,
+        # The switch lives on the profile; a business with no profile has it off.
+        "waitlist_enabled": bool(profile and profile.waitlist_enabled),
         "services": services,
         "providers": [
             {**p, "working_hours": hours.get(p["id"], [])} for p in providers

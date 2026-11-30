@@ -1099,6 +1099,7 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
         prices={svc_id: rng.price_max_minor for svc_id, rng in ranges.items()},
     )
     return {
+        "waitlist_enabled": profile.waitlist_enabled,
         "accepting_bookings": not paused,
         "slug": profile.public_slug,
         "display_name": profile.display_name,

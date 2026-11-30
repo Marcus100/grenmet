@@ -95888,6 +95888,12 @@
             ],
             "description": "Null until the business creates its booking profile."
           },
+          "waitlist_enabled": {
+            "type": "boolean",
+            "title": "Waitlist Enabled",
+            "description": "The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`).",
+            "default": false
+          },
           "services": {
             "items": {
               "$ref": "#/components/schemas/BookingServicePublic"
@@ -96254,6 +96260,12 @@
       },
       "BookingStorefront": {
         "properties": {
+          "waitlist_enabled": {
+            "type": "boolean",
+            "title": "Waitlist Enabled",
+            "description": "True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all.",
+            "default": false
+          },
           "accepting_bookings": {
             "type": "boolean",
             "title": "Accepting Bookings",

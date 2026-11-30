@@ -592,17 +592,14 @@ export function PaymentsSection({
   );
 }
 
-/**
- * The waitlist switch (#2054). `enabled` is null when it cannot be read yet:
- * the waitlist is set up per service, so a business with no service says so.
- */
+/** The waitlist switch (#2054), read from the settings flag. */
 export function WaitlistSection({
   editable,
   enabled,
   orgSlug,
 }: {
   editable: boolean;
-  enabled: boolean | null;
+  enabled: boolean;
   orgSlug: string;
 }) {
   return (
@@ -611,25 +608,14 @@ export function WaitlistSection({
       id="waitlist"
       title="Waitlist"
     >
-      {enabled === null ? (
-        <EmptyNote
-          action={{
-            href: "#services",
-            label: "Add a service first",
-          }}
-          description="The waitlist works for one service on one day, so add a service before you turn it on. If a service is already set up, the status could not be read: reload the page."
-          title="The waitlist is not set up yet"
-        />
-      ) : null}
-      {enabled !== null && editable ? (
+      {editable ? (
         <WaitlistForm enabled={enabled} orgSlug={orgSlug} />
-      ) : null}
-      {enabled !== null && !editable ? (
+      ) : (
         <p>
           The waitlist is {enabled ? "on" : "off"}. Ask an owner or admin to
           change it.
         </p>
-      ) : null}
+      )}
     </Section>
   );
 }

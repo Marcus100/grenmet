@@ -898,7 +898,9 @@ function TimeStep({
           onUnavailable={onUnavailable}
           reloadKey={reloadKey}
           renderNoTimes={
-            waitlist
+            // Offered only while the business has the waitlist on (its flag on
+            // the storefront); a switched-off business shows no waitlist at all.
+            waitlist && storefront.waitlist_enabled
               ? (emptyDay) => (
                   <WaitlistJoin
                     actions={waitlist}
