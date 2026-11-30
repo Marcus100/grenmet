@@ -1714,6 +1714,9 @@ async def get_availability(
                         duration_min=prices[uuid.UUID(pid)].duration_min,
                     )
                     for pid, end in slot.provider_ends.items()
+                    # A provider deactivated between the two reads drops out of
+                    # the offers rather than failing the whole answer.
+                    if uuid.UUID(pid) in prices
                 ],
             )
             for slot in slots

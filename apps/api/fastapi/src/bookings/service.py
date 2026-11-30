@@ -1107,7 +1107,7 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
                 **BookingPublicService.model_validate(
                     svc, from_attributes=True
                 ).model_dump(),
-                **_from_to(ranges.get(svc.id)),
+                **_from_to(svc, ranges.get(svc.id)),
                 "due_at_booking_minor": due[svc.id],
                 "pay_after_acceptance": deposit_payments.needs_acceptance(profile, svc),
                 "deposit_to_business_minor": deposit_payments.deposit_to_business(
@@ -1127,15 +1127,19 @@ def _highest_price(rng: offers.OfferRange | None, svc: Service) -> int:
     return svc.price_minor if rng is None else rng.price_max_minor
 
 
-def _from_to(rng: offers.OfferRange | None) -> dict[str, int | None]:
+def _from_to(
+    svc: Service, rng: offers.OfferRange | None
+) -> dict[str, int | bool | None]:
     """The storefront's price and length as a from-to range across the providers
     (#2054). ``price_minor`` and ``duration_min`` are the lowest; the ``_max`` fields
-    are set only when the providers differ. No offers: the service's own values."""
+    are set only when the providers differ. When the prices differ the price is a
+    starting price, so ``price_varies`` is true and every client shows "From"."""
     if rng is None:
         return {"price_max_minor": None, "duration_max_min": None}
     return {
         "price_minor": rng.price_min_minor,
         "price_max_minor": rng.price_max_minor if rng.price_varies else None,
+        "price_varies": svc.price_varies or rng.price_varies,
         "duration_min": rng.duration_min,
         "duration_max_min": rng.duration_max_min if rng.duration_varies else None,
     }
@@ -1291,7 +1295,9 @@ async def _featured_services(
                 "price_minor": service.price_minor
                 if rng is None
                 else rng.price_min_minor,
-                "price_varies": service.price_varies,
+                # Providers at different prices: a starting price, shown "From".
+                "price_varies": service.price_varies
+                or (rng is not None and rng.price_varies),
                 "currency": currency[service.organisation_id],
                 "duration_min": service.duration_min,
             }

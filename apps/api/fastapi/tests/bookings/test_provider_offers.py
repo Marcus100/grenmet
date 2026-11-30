@@ -10,10 +10,13 @@ import uuid
 from datetime import datetime, timedelta
 
 import httpx
-from sqlalchemy import select
+import pytest
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings.models import Booking
+from src.bookings import offers
+from src.bookings.models import Booking, BookingProfile
+from src.utils.datetime import utc_now
 from tests.bookings.booking_day import DAY, utc_at, utc_iso
 from tests.bookings.test_public_bookings import (
     API,
@@ -239,6 +242,8 @@ async def test_the_storefront_shows_the_from_range_of_the_offers(
     assert shown["price_max_minor"] == 30000
     assert shown["duration_min"] == 90
     assert shown["duration_max_min"] == 120
+    # The providers charge different prices, so the storefront says "From".
+    assert shown["price_varies"] is True
 
 
 async def test_clearing_an_offer_falls_back_to_the_service(
@@ -385,3 +390,46 @@ async def test_a_booking_with_another_provider_keeps_the_service_price(
         )
     )
     assert [row.price_minor for row in rows] == [21000]
+
+
+async def test_a_provider_missing_from_the_price_map_is_left_out_not_a_500(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Availability reads the slots and then the offers in two queries; a provider
+    # deactivated in between must not turn the answer into a 500.
+    studio = await _studio(db_async, async_client, providers=2)
+
+    async def no_offers(*_args: object) -> dict[uuid.UUID, offers.Offer]:
+        return {}
+
+    monkeypatch.setattr(offers, "provider_offers", no_offers)
+    availability = await _availability(async_client, studio)
+
+    first = availability["slots"][0]
+    assert first["offers"] == []
+    assert len(first["provider_ids"]) == 2
+
+
+async def test_the_home_page_card_says_from_when_the_providers_differ(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, providers=2, listed=True)
+    await db_async.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == studio.org_id)
+        .values(listing_approved_at=utc_now())
+    )
+    await db_async.commit()
+    assert (
+        await _set_offer(async_client, studio, 1, price_minor=30000)
+    ).status_code == 200
+
+    listing = await async_client.get(f"{API}/public/businesses")
+
+    assert listing.status_code == 200, listing.text
+    [card] = [i for i in listing.json()["items"] if i["slug"] == studio.slug]
+    [featured] = card["featured_services"]
+    assert featured["price_minor"] == 21000
+    assert featured["price_varies"] is True
