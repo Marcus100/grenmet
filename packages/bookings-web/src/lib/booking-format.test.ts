@@ -4,6 +4,7 @@ import {
   currencyPrefix,
   formatDateTime,
   formatDuration,
+  formatDurationFrom,
   formatHours,
   formatMoney,
   formatPrice,
@@ -92,6 +93,13 @@ describe("booking-format", () => {
     expect(formatDuration(45)).toBe("45 min");
     expect(formatDuration(120)).toBe("2 hr");
     expect(formatDuration(135)).toBe("2 hr 15 min");
+  });
+
+  it("says From before a length that varies between providers", () => {
+    expect(formatDurationFrom(60)).toBe("1 hr");
+    expect(formatDurationFrom(60, false)).toBe("1 hr");
+    expect(formatDurationFrom(60, true)).toBe("From 1 hr");
+    expect(formatDurationFrom(45, true)).toBe("From 45 min");
   });
 
   it("writes hours with the right noun", () => {

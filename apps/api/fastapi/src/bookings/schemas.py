@@ -1498,6 +1498,13 @@ class BookingPublicService(BaseModel):
         default=None,
         description="The longest length when the providers differ, else null.",
     )
+    duration_varies: bool = Field(
+        default=False,
+        description=(
+            'The length differs between providers: show it as "From <length>". '
+            "`duration_min` is the shortest."
+        ),
+    )
     price_minor: int = Field(
         description="The lowest price across the providers, or the only price."
     )
@@ -1717,7 +1724,13 @@ class BookingFeaturedService(BaseModel):
         ),
     )
     currency: str = Field(description="The business's currency, such as `XCD`.")
-    duration_min: int
+    duration_min: int = Field(
+        description="The shortest length across the providers, or the only one."
+    )
+    duration_varies: bool = Field(
+        default=False,
+        description='The length differs between providers: show it as "From <length>".',
+    )
 
 
 class BookingPublicBusiness(BaseModel):

@@ -6,6 +6,7 @@
 import type {
   BookingExceptionPublic,
   BookingProfilePublic,
+  BookingProviderOffer,
   BookingProviderPublic,
   BookingProviderSettings,
   BookingServicePublic,
@@ -39,6 +40,7 @@ import { HoursForm } from "@/components/studio/settings/hours-form";
 import { PaymentsPanel } from "@/components/studio/settings/payments-panel";
 import { ProfileForm } from "@/components/studio/settings/profile-form";
 import { ProviderForm } from "@/components/studio/settings/provider-form";
+import { ProviderOffers } from "@/components/studio/settings/provider-offers";
 import { ReminderForm } from "@/components/studio/settings/reminder-form";
 import { ServiceForm } from "@/components/studio/settings/service-form";
 import { NobodyDoesNotice } from "@/components/studio/settings/settings-ui";
@@ -47,6 +49,7 @@ import { businessTypeLabel } from "@/lib/business-types";
 import type { ExampleService } from "@/lib/deposit-rule";
 import type { GalleryPhotoView } from "@/lib/gallery-photo";
 import { lateFeeSentence } from "@/lib/late-fee";
+import { offerRows } from "@/lib/provider-offers";
 import { hhmm, periodsByDay, WEEKDAYS } from "@/lib/settings-view";
 import { servicesNobodyDoes } from "@/lib/setup-checklist";
 import {
@@ -323,12 +326,17 @@ export function ServicesSection({
 }
 
 export function PeopleSection({
+  currency,
   editable,
+  offers,
   orgSlug,
   providers,
   services,
 }: {
+  currency: string;
   editable: boolean;
+  /** Each provider's own prices and lengths; null when they could not be read. */
+  offers: Map<string, BookingProviderOffer[] | null>;
   orgSlug: string;
   providers: BookingProviderSettings[];
   services: BookingServicePublic[];
@@ -353,7 +361,9 @@ export function PeopleSection({
           {providers.map((item) => (
             <li className="border-border rounded-lg border p-3" key={item.id}>
               <ProviderCard
+                currency={currency}
                 editable={editable}
+                offers={offers.get(item.id) ?? null}
                 orgSlug={orgSlug}
                 provider={item}
                 services={services}
@@ -749,12 +759,16 @@ function ContactSummary({ profile }: { profile: BookingProfilePublic }) {
 }
 
 function ProviderCard({
+  currency,
   editable,
+  offers,
   orgSlug,
   provider,
   services,
 }: {
+  currency: string;
   editable: boolean;
+  offers: BookingProviderOffer[] | null;
   orgSlug: string;
   provider: BookingProviderSettings;
   services: BookingServicePublic[];
@@ -762,6 +776,8 @@ function ProviderCard({
   const offered = services.filter((item) =>
     provider.service_ids.includes(item.id)
   );
+  const rows =
+    offers === null ? null : offerRows(provider.service_ids, services, offers);
   return (
     <details>
       <summary className={SUMMARY}>
@@ -784,6 +800,15 @@ function ProviderCard({
               "No services chosen yet."}
           </p>
         )}
+        <div className="mt-4">
+          <ProviderOffers
+            currency={currency}
+            editable={editable}
+            orgSlug={orgSlug}
+            providerId={provider.id}
+            rows={rows}
+          />
+        </div>
       </div>
     </details>
   );

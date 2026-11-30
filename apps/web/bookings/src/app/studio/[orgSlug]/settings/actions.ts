@@ -46,6 +46,11 @@ import {
 } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
 import { KEPT_BY_API_UNLESS_NAMED } from "@/lib/profile-kept-fields";
+import {
+  type OfferFieldErrors,
+  type OfferState,
+  offerInput,
+} from "@/lib/provider-offers";
 import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
@@ -54,6 +59,7 @@ import { parseHours, parseMoney } from "@/lib/settings-view";
 import type { ActionState, ProfileState } from "@/lib/studio-action-state";
 import {
   addGalleryPhoto,
+  clearProviderOffer,
   completeLogoUpload,
   createCalendarFeed,
   createClosure,
@@ -74,6 +80,7 @@ import {
   replaceHours,
   rotateCalendarFeed,
   saveProfile,
+  setProviderOffer,
   updateProvider,
   updateService,
 } from "@/lib/studio-api";
@@ -1680,4 +1687,123 @@ export async function rotateCalendarFeedAction(
   } catch (error) {
     return failed(orgSlug, error);
   }
+}
+
+// --- a provider's own price and length (Settings > People, #2054) ----------------------------
+// Owners and admins set a stylist's own price and/or length for a service they offer. A blank
+// field is the service's own value; both blank clears the override. The API checks the
+// provider and service belong to the organisation and refuses anything else (404).
+
+/** A refused offer save: the message, and the fields the rules named. */
+function offerRefusal(
+  message: string,
+  nextStep: string,
+  fields?: OfferFieldErrors
+): OfferState {
+  return {
+    status: "error",
+    kind: "invalid",
+    message,
+    nextStep,
+    ...(fields ? { fields } : {}),
+  };
+}
+
+/** A saved or cleared offer: the People page shows the new values too. */
+function offerSaved(orgSlug: string, message: string): OfferState {
+  revalidatePath(`/studio/${orgSlug}/settings`);
+  revalidatePath(`/studio/${orgSlug}/people`);
+  return { status: "success", message };
+}
+
+/**
+ * Sets this provider's price and/or length for one service. A blank price or
+ * length uses the service's own value; both blank is the same as clearing.
+ */
+export async function saveProviderOfferAction(
+  orgSlug: string,
+  providerId: string,
+  serviceId: string,
+  _previous: OfferState,
+  formData: FormData
+): Promise<OfferState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  if (!(isUuid(providerId) && isUuid(serviceId))) {
+    return offerRefusal(
+      "That service is no longer offered by this person.",
+      "Reload the settings and try again."
+    );
+  }
+  const input = offerInput(field(formData, "price"), field(formData, "length"));
+  if (!input.ok) {
+    return offerRefusal(
+      input.message,
+      "Fix the highlighted fields.",
+      input.fields
+    );
+  }
+  try {
+    if (input.priceMinor === null && input.durationMin === null) {
+      await clearProviderOffer(
+        auth.accessToken,
+        auth.organisationId,
+        providerId,
+        serviceId
+      );
+      return offerSaved(
+        orgSlug,
+        "Cleared. The service's own price and length apply again."
+      );
+    }
+    await setProviderOffer(
+      auth.accessToken,
+      auth.organisationId,
+      providerId,
+      serviceId,
+      { price_minor: input.priceMinor, duration_min: input.durationMin }
+    );
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return offerSaved(
+    orgSlug,
+    "Saved. Bookings made from now on use this price and length."
+  );
+}
+
+/** Clears this provider's own price and length for one service. */
+export async function clearProviderOfferAction(
+  orgSlug: string,
+  providerId: string,
+  serviceId: string,
+  _previous: OfferState,
+  _formData: FormData
+): Promise<OfferState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  if (!(isUuid(providerId) && isUuid(serviceId))) {
+    return offerRefusal(
+      "That service is no longer offered by this person.",
+      "Reload the settings and try again."
+    );
+  }
+  try {
+    await clearProviderOffer(
+      auth.accessToken,
+      auth.organisationId,
+      providerId,
+      serviceId
+    );
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return offerSaved(
+    orgSlug,
+    "Cleared. The service's own price and length apply again."
+  );
 }

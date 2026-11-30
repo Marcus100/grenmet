@@ -91272,7 +91272,14 @@
           },
           "duration_min": {
             "type": "integer",
-            "title": "Duration Min"
+            "title": "Duration Min",
+            "description": "The shortest length across the providers, or the only one."
+          },
+          "duration_varies": {
+            "type": "boolean",
+            "title": "Duration Varies",
+            "description": "The length differs between providers: show it as \"From <length>\".",
+            "default": false
           }
         },
         "type": "object",
@@ -93896,6 +93903,12 @@
             ],
             "title": "Duration Max Min",
             "description": "The longest length when the providers differ, else null."
+          },
+          "duration_varies": {
+            "type": "boolean",
+            "title": "Duration Varies",
+            "description": "The length differs between providers: show it as \"From <length>\". `duration_min` is the shortest.",
+            "default": false
           },
           "price_minor": {
             "type": "integer",

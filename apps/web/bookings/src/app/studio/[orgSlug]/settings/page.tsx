@@ -24,6 +24,7 @@ import { requireSession } from "@/lib/session";
 import {
   loadClosures,
   loadGallery,
+  loadOffersByProvider,
   loadSettings,
   loadTimeOffByProvider,
 } from "@/lib/settings-load";
@@ -107,6 +108,12 @@ export default async function SettingsPage({
     data.providers,
     here
   );
+  const offers = await loadOffersByProvider(
+    session,
+    org.id,
+    data.providers,
+    here
+  );
   const closures = await loadClosures(session, org.id, here, todayIn(zone));
   const gallery = await loadGallery(session, org.id, here);
   // Only owners and admins may read the feed status; members never call it.
@@ -163,7 +170,9 @@ export default async function SettingsPage({
           services={data.services}
         />
         <PeopleSection
+          currency={data.profile?.currency ?? "XCD"}
           editable={editable}
+          offers={offers}
           orgSlug={orgSlug}
           providers={data.providers}
           services={data.services}
