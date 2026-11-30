@@ -226,6 +226,7 @@ describe("BookingFlow form", () => {
     expect(honeypot).toHaveAttribute("tabindex", "-1");
     expect(honeypot).toHaveAttribute("autocomplete", "off");
     expect(honeypot?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(honeypot?.closest("[data-honeypot][inert]")).not.toBeNull();
     expect(
       screen.queryByRole("textbox", { name: HONEYPOT_LABEL })
     ).not.toBeInTheDocument();

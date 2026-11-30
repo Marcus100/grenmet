@@ -17,8 +17,9 @@ export default function BusinessLayout({
         <span>
           Problems with the booking service itself? Email Barrels Grenada
           support at{" "}
+          {/* 44 px tall hit area; the negative margin keeps the line where it was. */}
           <a
-            className="text-foreground underline underline-offset-4"
+            className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
             href={BARRELS_SUPPORT_HREF}
           >
             {BARRELS_SUPPORT_EMAIL}
