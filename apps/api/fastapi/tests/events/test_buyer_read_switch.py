@@ -487,3 +487,25 @@ async def test_a_replayed_payment_after_erasure_shows_no_buyer_details(
     assert replay.json()["buyer_phone"] is None
     assert replay.json()["buyer_email"] is None
     assert "Before Erasure" not in replay.text
+
+
+@pytest.mark.asyncio
+async def test_loading_contacts_for_a_huge_page_binds_one_array_not_one_parameter_per_id(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """asyncpg refuses more than 32,767 bind parameters, and an event can have far
+    more linked buyers than that. The ids travel as one array, so any count loads."""
+    shop = await _shop(db_async, events_db, allocation=20)
+    order_id = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
+    assert await _run_backfill(events_db) == 1
+    linked = await db_async.get(Order, order_id)
+    assert linked is not None and linked.contact_id is not None
+    orders = [Order(contact_id=f"con_{uuid.uuid4().hex}") for _ in range(40_000)]
+    orders.append(linked)
+
+    contacts = await buyer_contacts.load_buyer_contacts(
+        db_async, shop.organisation_id, orders
+    )
+
+    assert set(contacts) == {linked.contact_id}
+    assert contacts[linked.contact_id].name == "Ann"

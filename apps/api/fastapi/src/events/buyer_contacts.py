@@ -25,7 +25,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ARRAY, ColumnElement, String, any_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -82,7 +82,9 @@ async def load_buyer_contacts(
 
     Only contacts of ``organisation_id`` are read: a linked order whose contact is
     another organisation's is not returned, so it shows blank (fail closed). Only the
-    columns a buyer view needs are read, and only for the orders given.
+    columns a buyer view needs are read, and only for the orders given. The ids
+    are one array parameter: a page can hold more ids than asyncpg allows as
+    separate parameters (32,767).
     """
     ids = {order.contact_id for order in orders if order.contact_id is not None}
     if not ids or organisation_id is None:
@@ -90,7 +92,11 @@ async def load_buyer_contacts(
     rows = await db.execute(
         select(
             Contact.id, Contact.name, Contact.phone, Contact.email, Contact.erased_at
-        ).where(Contact.id.in_(ids), Contact.organisation_id == organisation_id)
+        ).where(
+            # One array parameter: postgresql.array() would bind one per id.
+            Contact.id == any_(literal(sorted(ids), ARRAY(String(100)))),
+            Contact.organisation_id == organisation_id,
+        )
     )
     return {
         row.id: BuyerContact(
