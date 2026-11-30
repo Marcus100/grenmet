@@ -1166,3 +1166,59 @@ async def test_two_openings_for_one_date_notify_in_join_order(
         await other.close()
     counts = [entry.notify_count for entry in await _entries(db_async, studio)]
     assert counts == [2, 2, 2, 0]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_removal_of_a_range_ending_in_year_9999_stops_at_the_horizon(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A freed range that runs on for years is cut at the business's booking horizon,
+    so the continuation chain is bounded by the horizon, not by the range."""
+    studio = await _studio(db_async, async_client, horizon_days=120)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("forever"))
+    await waitlist_hooks.slot_freed(
+        db_async,
+        studio.org_id,
+        provider_id=uuid.UUID(studio.provider_ids[0]),
+        starts_at=utc_now() + timedelta(hours=1),
+        ends_at=datetime(9999, 12, 31, 23, 0),
+        service_id=None,
+        event_key=f"forever-{uuid.uuid4()}",
+    )
+    await db_async.commit()
+    await _drain_until_quiet(db_async)
+    rows = list(
+        await db_async.scalars(
+            select(Outbox).where(Outbox.topic == waitlist_hooks.SLOT_OPENED_TOPIC)
+        )
+    )
+    # 121 local days (today and the 120 after) at 62 per run: two runs, one hop.
+    assert len(rows) == 2
+    assert all(row.status == OutboxStatus.DONE.value for row in rows)
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_an_opening_with_a_far_past_or_future_value_does_not_raise(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Dates near the calendar's ends overflow a local conversion; the range is clamped
+    in UTC first, so the handler answers instead of raising."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("edge"))
+    message = OutboxMessage(
+        id=uuid.uuid4(),
+        organisation_id=studio.org_id,
+        topic=waitlist_hooks.SLOT_OPENED_TOPIC,
+        payload={
+            "provider_id": studio.provider_ids[0],
+            "service_id": None,
+            "starts_at": "0001-01-01T00:00:00",
+            "ends_at": "9999-12-31T23:00:00",
+        },
+        dedupe_key="edge",
+        attempts=0,
+    )
+    # The range covers the entry's date, so the one entry is told; nothing raises.
+    assert await waitlist.notify_opened(db_async, message) == 1

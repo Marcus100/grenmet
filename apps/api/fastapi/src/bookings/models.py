@@ -1136,9 +1136,14 @@ async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> No
     because that module imports this one."""
     from .waitlist_transitions import move_entry
 
+    # Locked up front in the order a notice run takes its rows (day, then service), so
+    # a merge and a notice cannot wait on each other in opposite turns.
     rows = list(
         await session.scalars(
-            sa.select(WaitlistEntry).where(WaitlistEntry.contact_id == from_id)
+            sa.select(WaitlistEntry)
+            .where(WaitlistEntry.contact_id == from_id)
+            .order_by(WaitlistEntry.wanted_on, WaitlistEntry.service_id)
+            .with_for_update()
         )
     )
     for entry in rows:

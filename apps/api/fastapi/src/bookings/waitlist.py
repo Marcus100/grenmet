@@ -76,6 +76,12 @@ SWEEP_BATCH = 500
 #: continues in a follow-up outbox message from the first day it did not cover, so
 #: no date is skipped and each run stays bounded.
 MAX_DAYS = 62
+#: Follow-up messages one opening may chain. The booking horizon already bounds the
+#: chain; this is the backstop if that ever fails (the cut is logged).
+MAX_HOPS = 10
+#: How long a notice run waits for a row or advisory lock before it fails and the
+#: outbox retries it later, so a stuck notice cannot hold bookings for long.
+NOTIFY_LOCK_TIMEOUT = "5s"
 NOTICE_PREFIX = "waitlist-slot:"
 #: Minutes after local midnight, by window. ``any`` is the whole day.
 WINDOWS: dict[BookingWaitlistWindow, tuple[int, int]] = {
@@ -495,10 +501,15 @@ async def notify_opened(
     service_id = uuid.UUID(str(raw_service)) if raw_service else None
     starts_at = datetime.fromisoformat(str(payload["starts_at"]))
     ends_at = datetime.fromisoformat(str(payload["ends_at"]))
+    hops = int(payload.get("hops") or 0)
     if ends_at <= moment:
         return 0
+    await session.execute(text(f"SET LOCAL lock_timeout = '{NOTIFY_LOCK_TIMEOUT}'"))
     # A shared row lock, held until the caller commits the mails it queues. A switch-off
     # (an update of this row) waits for it; one that committed first is seen as off here.
+    # The trade-off: a booking that creates a booking-day row for this business waits
+    # while a notice run is open. The switch-off must take effect at once, which a
+    # weaker key-share lock would not guarantee.
     profile = await session.scalar(
         select(BookingProfile)
         .where(BookingProfile.organisation_id == message.organisation_id)
@@ -508,6 +519,15 @@ async def notify_opened(
         return 0
     tz = zone(profile.timezone)
     today = utc_to_local(moment, tz).date()
+    # Clamp in UTC before any local conversion, so a far-past or far-future value cannot
+    # overflow the calendar. Nothing after the bookable window can hold an entry.
+    horizon_cap = local_to_utc(
+        today + timedelta(days=profile.horizon_days + 1), time(0), tz
+    )
+    starts_at = max(starts_at, moment - timedelta(days=2))
+    ends_at = min(ends_at, horizon_cap)
+    if starts_at >= ends_at:
+        return 0
     span = _span(starts_at, ends_at, tz, today)
     if span is None:
         return 0
@@ -532,7 +552,12 @@ async def notify_opened(
                 now=moment,
             )
         day += timedelta(days=1)
-    if batch_last < last:
+    if batch_last < last and hops + 1 >= MAX_HOPS:
+        logger.warning(
+            "Waitlist opening cut short at the chain limit",
+            extra={"organisation_id": profile.organisation_id},
+        )
+    elif batch_last < last:
         # The rest of the range continues in its own message, so no date is dropped.
         await enqueue_message(
             session,
@@ -545,6 +570,7 @@ async def notify_opened(
                     batch_last + timedelta(days=1), time(0), tz
                 ).isoformat(),
                 "ends_at": ends_at.isoformat(),
+                "hops": hops + 1,
             },
             dedupe_key=f"bookings-slot-opened:{message.id}:continued",
         )
