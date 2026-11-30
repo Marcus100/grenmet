@@ -454,7 +454,7 @@ const LIVE_PRODUCT_HOSTS = [
 const NON_PRODUCT_HOSTS = [
   "barrels.gd",
   "www.barrels.gd",
-  "babydoll.barrels.gd",
+  "babydollbeautybar.com",
 ];
 const COMING_SOON = [
   "Barrels Business",
@@ -518,7 +518,7 @@ test("only the home page names a client by brand (Babydoll, owner-approved)", ()
     assert.equal(named, page === "index.html", `${page} client naming`);
   }
   assert.ok(
-    mentionsHost(read("index.html"), "babydoll.barrels.gd"),
+    mentionsHost(read("index.html"), "babydollbeautybar.com"),
     "Babydoll links to its site"
   );
 });
