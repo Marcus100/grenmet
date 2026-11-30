@@ -188,7 +188,10 @@ async def upsert_contact(
     instead (no write, no consent), for callers that must not bring a forgotten
     person back, such as a backfill of old orders.
     """
-    contact = await find_by_email(session, organisation_id, email)
+    # The row is locked and re-read before the erased check and every write below,
+    # so an erase of this contact either waits for this transaction or has already
+    # committed and is seen here. Lock order: account (if any), then contact.
+    contact = await find_by_email(session, organisation_id, email, lock=True)
     if contact is None:
         contact = Contact(
             organisation_id=organisation_id,
@@ -206,7 +209,7 @@ async def upsert_contact(
         except IntegrityError:
             # A concurrent request created it first; use theirs.
             session.expunge(contact)
-            contact = await find_by_email(session, organisation_id, email)
+            contact = await find_by_email(session, organisation_id, email, lock=True)
             if contact is None:
                 raise
     elif contact.erased_at is not None and not revive:
