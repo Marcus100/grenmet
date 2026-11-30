@@ -151,102 +151,116 @@ export function FlightBoard({
   const routeLabel = board === "arrivals" ? "From" : "To";
 
   return (
-    <section
-      aria-label={`${AIRPORTS[airport].name} ${board}`}
-      className="bg-gaa-navy-ink overflow-hidden rounded-2xl text-white shadow-xl"
-    >
-      <SourceBanner fetchedAt={fetchedAt} source={source} />
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
-        <BoardToggle board={board} onChange={setBoard} />
-        {compact ? null : (
-          <AirportToggle airport={airport} onChange={setAirport} />
-        )}
-      </div>
-      {/* Scrolls sideways inside its own box if a row is ever wider than the phone. */}
-      <div className="overflow-x-auto" data-testid="flight-table-scroll">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-t border-white/10 text-xs tracking-wider text-white/50 uppercase">
-              <th className="px-5 py-3 font-medium sm:px-6" scope="col">
-                Time
-              </th>
-              <th className="px-3 py-3 font-medium" scope="col">
-                Flight
-              </th>
-              <th className="px-3 py-3 font-medium" scope="col">
-                {routeLabel}
-              </th>
-              <th
-                className="hidden px-3 py-3 font-medium md:table-cell"
-                scope="col"
-              >
-                Airline
-              </th>
-              <th
-                className="hidden px-5 py-3 text-right font-medium sm:table-cell sm:px-6"
-                scope="col"
-              >
-                Status
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((flight) => (
-              <tr
-                className="border-t border-white/10 transition-colors hover:bg-white/5"
-                key={`${flight.flightNumber}-${flight.board}-${flight.scheduled}`}
-              >
-                <td className="tabular font-display px-5 py-3.5 text-base font-semibold sm:px-6">
-                  {flight.scheduled}
-                </td>
-                <td className="tabular px-3 py-3.5 text-white/85">
-                  {flight.flightNumber}
-                  {/* Phones: status sits under the flight number so it is never clipped. */}
-                  <span
-                    className={cn(
-                      "mt-1 block w-fit rounded-full px-2 py-0.5 text-xs font-medium sm:hidden",
-                      STATUS_STYLES[flight.status]
-                    )}
-                    data-testid="status-inline"
-                  >
-                    {STATUS_LABELS[flight.status]}
-                  </span>
-                </td>
-                <td className="px-3 py-3.5">
-                  <span className="break-words text-white/90">
-                    {flight.city}
-                  </span>{" "}
-                  <span className="text-xs text-white/45">
-                    {flight.cityCode}
-                  </span>
-                </td>
-                <td className="hidden px-3 py-3.5 text-white/70 md:table-cell">
-                  {flight.airline}
-                </td>
-                <td className="hidden px-5 py-3.5 text-right sm:table-cell sm:px-6">
-                  <span
-                    className={cn(
-                      "inline-block rounded-full px-2.5 py-1 text-xs font-medium",
-                      STATUS_STYLES[flight.status]
-                    )}
-                  >
-                    {STATUS_LABELS[flight.status]}
-                  </span>
-                </td>
+    <>
+      {source === "sample" ? (
+        <p
+          className="bg-gaa-gold text-gaa-navy-ink mb-3 rounded-xl px-4 py-2.5 text-sm font-semibold"
+          data-testid="sample-board-caption"
+          role="note"
+        >
+          Sample board, not live flights. Do not plan travel from these times.
+        </p>
+      ) : null}
+      <section
+        aria-label={`${AIRPORTS[airport].name} ${board}`}
+        className="bg-gaa-navy-ink overflow-hidden rounded-2xl text-white shadow-xl"
+      >
+        <SourceBanner fetchedAt={fetchedAt} source={source} />
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
+          <BoardToggle board={board} onChange={setBoard} />
+          {compact ? null : (
+            <AirportToggle airport={airport} onChange={setAirport} />
+          )}
+        </div>
+        {/* Scrolls sideways inside its own box if a row is ever wider than the phone. */}
+        <div className="overflow-x-auto" data-testid="flight-table-scroll">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-t border-white/10 text-xs tracking-wider text-white/50 uppercase">
+                <th className="px-5 py-3 font-medium sm:px-6" scope="col">
+                  Time
+                </th>
+                <th className="px-3 py-3 font-medium" scope="col">
+                  Flight
+                </th>
+                <th className="px-3 py-3 font-medium" scope="col">
+                  {routeLabel}
+                </th>
+                <th
+                  className="hidden px-3 py-3 font-medium md:table-cell"
+                  scope="col"
+                >
+                  Airline
+                </th>
+                <th
+                  className="hidden px-5 py-3 text-right font-medium sm:table-cell sm:px-6"
+                  scope="col"
+                >
+                  Status
+                </th>
               </tr>
-            ))}
-            {visible.length === 0 && (
-              <tr className="border-t border-white/10">
-                <td className="px-5 py-8 text-center text-white/60" colSpan={5}>
-                  {source === "sample"
-                    ? `No ${board} listed for ${AIRPORTS[airport].shortName} today.`
-                    : `No recent ${board} available for ${AIRPORTS[airport].shortName}.`}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+            </thead>
+            <tbody>
+              {visible.map((flight) => (
+                <tr
+                  className="border-t border-white/10 transition-colors hover:bg-white/5"
+                  key={`${flight.flightNumber}-${flight.board}-${flight.scheduled}`}
+                >
+                  <td className="tabular font-display px-5 py-3.5 text-base font-semibold sm:px-6">
+                    {flight.scheduled}
+                  </td>
+                  <td className="tabular px-3 py-3.5 text-white/85">
+                    {flight.flightNumber}
+                    {/* Phones: status sits under the flight number so it is never clipped. */}
+                    <span
+                      className={cn(
+                        "mt-1 block w-fit rounded-full px-2 py-0.5 text-xs font-medium sm:hidden",
+                        STATUS_STYLES[flight.status]
+                      )}
+                      data-testid="status-inline"
+                    >
+                      {STATUS_LABELS[flight.status]}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <span className="break-words text-white/90">
+                      {flight.city}
+                    </span>{" "}
+                    <span className="text-xs text-white/45">
+                      {flight.cityCode}
+                    </span>
+                  </td>
+                  <td className="hidden px-3 py-3.5 text-white/70 md:table-cell">
+                    {flight.airline}
+                  </td>
+                  <td className="hidden px-5 py-3.5 text-right sm:table-cell sm:px-6">
+                    <span
+                      className={cn(
+                        "inline-block rounded-full px-2.5 py-1 text-xs font-medium",
+                        STATUS_STYLES[flight.status]
+                      )}
+                    >
+                      {STATUS_LABELS[flight.status]}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {visible.length === 0 && (
+                <tr className="border-t border-white/10">
+                  <td
+                    className="px-5 py-8 text-center text-white/60"
+                    colSpan={5}
+                  >
+                    {source === "sample"
+                      ? `No ${board} listed for ${AIRPORTS[airport].shortName} today.`
+                      : `No recent ${board} available for ${AIRPORTS[airport].shortName}.`}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

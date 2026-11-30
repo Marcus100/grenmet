@@ -14,7 +14,7 @@ import { localDay, localTime, localWeekday } from "@/lib/current-conditions";
 export const metadata = {
   title: "Tide information",
   description:
-    "Predicted high and low tides for Prickly Bay, Grenada, for the next seven days. Provisional, not for navigation.",
+    "Predicted high and low tides for Prickly Bay, Grenada, for the next seven days. A prediction, not for navigation.",
 };
 
 /** Headings and the Grenada date of one day, from its `YYYY-MM-DD`. */
@@ -112,15 +112,15 @@ export default async function TidesPage() {
       />
       <PageSection heading="Next seven days">
         <p className="text-gm-heading mb-3 font-semibold" role="note">
-          Predicted tides for Prickly Bay. Provisional, not for navigation.
+          Predicted tides for Prickly Bay. A prediction, not for navigation.
         </p>
         {result.status === "ok" ? (
           <p className="text-gm-text-secondary text-body-sm leading-body-sm mb-4">
-            <span className="font-semibold">Source:</span>{" "}
-            {result.tides.source_label ?? "Prickly Bay tide table"}
+            <span className="font-semibold">Heights:</span> metres relative to
+            mean lower low water (MLLW), a provisional datum.
             {" · "}
-            <span className="font-semibold">Status:</span> Provisional, not yet
-            quality checked · Times in Grenada time (UTC−04:00)
+            <span className="font-semibold">Times:</span> Grenada time
+            (UTC−04:00)
           </p>
         ) : null}
         <TideTables days={days} result={result} />
