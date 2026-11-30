@@ -46,12 +46,20 @@ describe("record deposit", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "Deposit received: EC$25.00"
     );
-    expect(screen.getByLabelText("How was it paid?")).toHaveValue("cash");
+    // No method is pre-selected: the API does not say how a deposit is paid,
+    // so staff choose it.
+    expect(screen.getByLabelText("How was it paid?")).toHaveValue("");
     expect(
       Array.from(screen.getByLabelText("How was it paid?").children).map(
         (option) => option.textContent
       )
-    ).toEqual(["Cash", "Bank transfer", "Cheque", "Payment link"]);
+    ).toEqual([
+      "Choose how it was paid",
+      "Cash",
+      "Bank transfer",
+      "Cheque",
+      "Payment link",
+    ]);
     expect(document.querySelector('input[name="amount"]')).toBeNull();
     expect(key()).toMatch(UUID);
   });
@@ -63,6 +71,9 @@ describe("record deposit", () => {
     });
     const { rerender } = show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );
@@ -86,6 +97,9 @@ describe("record deposit", () => {
     show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
     const first = key();
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );
@@ -136,6 +150,9 @@ describe("record deposit", () => {
     });
     const { rerender } = show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );

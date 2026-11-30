@@ -214,6 +214,8 @@ function DepositForm({
     }
   }, [state, onResult]);
 
+  const submitLabel = pending ? "Saving..." : `Record ${word.toLowerCase()}`;
+
   return (
     <form className="grid gap-4" onSubmit={keepValuesOnSubmit(formAction)}>
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
@@ -235,11 +237,14 @@ function DepositForm({
         </Label>
         <NativeSelect
           className="w-full [&_select]:h-11"
-          defaultValue="cash"
+          defaultValue=""
           id={methodId}
           name="method"
           required
         >
+          <NativeSelectOption disabled value="">
+            Choose how it was paid
+          </NativeSelectOption>
           {METHODS.map((method) => (
             <NativeSelectOption key={method} value={method}>
               {METHOD_LABEL[method]}
@@ -284,7 +289,7 @@ function DepositForm({
           size="touch"
           type="submit"
         >
-          {pending ? "Saving..." : `Record ${word.toLowerCase()}`}
+          {submitLabel}
         </Button>
       </AlertDialogFooter>
     </form>

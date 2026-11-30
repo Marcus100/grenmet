@@ -25,6 +25,7 @@ import {
   EmptyTitle,
 } from "@barrelsgd/ui/components/ui/empty";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AddOnsForm } from "@/components/studio/settings/add-ons-form";
 import { BookingPolicyForm } from "@/components/studio/settings/booking-policy-form";
 import { BookingRequestsForm } from "@/components/studio/settings/booking-requests-form";
@@ -517,6 +518,7 @@ export function PaymentsSection({
   orgSlug,
   profile,
   services = [],
+  wipay,
 }: {
   cardPaymentsAvailable: boolean;
   currency: string;
@@ -525,8 +527,10 @@ export function PaymentsSection({
   example: ExampleService | null;
   orgSlug: string;
   profile: BookingProfilePublic | null;
-  /** The business's services; a live one with its own deposit shapes the policy suggestion. */
+  /** The services; a live one with its own deposit shapes the policy suggestion. */
   services?: PolicyService[];
+  /** The WiPay account card (server-loaded; the page passes it in). */
+  wipay?: ReactNode;
 }) {
   return (
     <Section
@@ -571,6 +575,7 @@ export function PaymentsSection({
       {profile !== null && !editable ? (
         <PaymentsSummary currency={currency} profile={profile} />
       ) : null}
+      {wipay ?? null}
     </Section>
   );
 }
