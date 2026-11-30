@@ -4,12 +4,14 @@
  * `auth`, `cap`, `cms`, `events`, `gaa-admin`, `gms` and `gmsdash`).
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
- * every host, so this module only produces the CSP header (and the
- * Reporting-Endpoints header when a report URL exists).
+ * every host, so this module only produces the CSP headers (and the
+ * Reporting-Endpoints header when a report URL exists). Apps in
+ * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
  * The apps are statically rendered, so per-request nonces are impossible and
  * the policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
- * The header is Report-Only: it never blocks anything.
+ * The Report-Only header never blocks anything; an enforcing header is sent
+ * only for apps in `ENFORCED_APPS`, after their report window is clean.
  *
  * Development (`isProduction: false`) emits no header: Next dev needs
  * `'unsafe-eval'` and websockets for HMR, and dev reports would only add noise.
@@ -280,12 +282,26 @@ export function sentryReporting(
   };
 }
 
+/**
+ * Apps that send an enforcing `Content-Security-Policy`, in addition to the
+ * Report-Only header. Add an app here only after its report window is clean
+ * (docs/security.md).
+ */
+export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>(["admin"]);
+
 export interface CspOptions {
   app: CspApp;
   /** Raw `NEXT_PUBLIC_SENTRY_DSN`; optional. */
   dsn?: string;
   /** `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; optional. */
   environment?: string;
+  /**
+   * Default true. When false the policy has no `report-uri` or `report-to`.
+   * Only the enforcing header uses it: the Report-Only header of the same
+   * policy already reports every violation, so the enforcing header must not
+   * report too (that would send each violation twice).
+   */
+  reporting?: boolean;
 }
 
 /** Serialises the policy. Directive order is stable for tests and diffs. */
@@ -293,6 +309,7 @@ export function buildContentSecurityPolicy({
   app,
   dsn,
   environment,
+  reporting = true,
 }: CspOptions): string {
   const extra = APP_SOURCES[app];
   const sentry = sentryReporting(dsn, environment);
@@ -318,10 +335,12 @@ export function buildContentSecurityPolicy({
     "base-uri": ["'self'"],
     "frame-ancestors": ["'self'"],
     "worker-src": ["'self'"],
-    ...(sentry && {
-      "report-uri": [sentry.reportUrl],
-      "report-to": ["csp-endpoint"],
-    }),
+    ...(sentry && reporting
+      ? {
+          "report-uri": [sentry.reportUrl],
+          "report-to": ["csp-endpoint"],
+        }
+      : {}),
   };
   return Object.entries(directives)
     .map(([name, values]) => `${name} ${values.join(" ")}`)
@@ -335,7 +354,9 @@ export interface HeaderEntry {
 
 /**
  * Headers for `next.config` `headers()`. Empty outside production.
- * Report-Only only: enforcement follows a clean report window per app.
+ * Every app sends the Report-Only header. An app in `ENFORCED_APPS` also sends
+ * the same policy enforcing, without reporting directives, so each violation is
+ * reported once (by the Report-Only header) and blocked once.
  */
 export function contentSecurityPolicyHeaders(
   options: CspOptions & { isProduction: boolean }
@@ -343,12 +364,17 @@ export function contentSecurityPolicyHeaders(
   if (!options.isProduction) {
     return [];
   }
-  const headers: HeaderEntry[] = [
-    {
-      key: "Content-Security-Policy-Report-Only",
-      value: buildContentSecurityPolicy(options),
-    },
-  ];
+  const headers: HeaderEntry[] = [];
+  if (ENFORCED_APPS.has(options.app)) {
+    headers.push({
+      key: "Content-Security-Policy",
+      value: buildContentSecurityPolicy({ ...options, reporting: false }),
+    });
+  }
+  headers.push({
+    key: "Content-Security-Policy-Report-Only",
+    value: buildContentSecurityPolicy(options),
+  });
   const sentry = sentryReporting(options.dsn, options.environment);
   if (sentry) {
     headers.push({
