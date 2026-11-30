@@ -724,7 +724,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("passes the booking's deposit route to Record deposit", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ deposit_route: "payment_link", status: "pending_payment" })
     );
     render(await StudioBookingPage(props()));
