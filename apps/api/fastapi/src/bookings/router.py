@@ -61,6 +61,7 @@ from . import (
     service,
     signup,
     studio,
+    waitlist,
 )
 from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
@@ -122,6 +123,14 @@ from .schemas import (
     BookingStudioDecline,
     BookingStudioDetail,
     BookingStudioReschedule,
+    BookingWaitlistCodeConfirm,
+    BookingWaitlistCodeRequest,
+    BookingWaitlistEntry,
+    BookingWaitlistJoin,
+    BookingWaitlistList,
+    BookingWaitlistReceipt,
+    BookingWaitlistSettings,
+    BookingWaitlistSettingsUpdate,
     BookingWorkingHoursUpdate,
     BookingWorkingPeriodPublic,
 )
@@ -2085,3 +2094,317 @@ async def withdraw_listing(
     )
     await session.commit()
     return review
+
+
+# --- waitlist for a fully booked day (#2054, gap 8) ------------------------------------
+
+#: One-click leave links arrive from mail providers' shared addresses, so the leave
+#: route has its own scope (the token is in the path, so it never keys the limit).
+WAITLIST_LEAVE_SCOPE = "bookings-public-waitlist-leave"
+WaitlistLeaveToken = Annotated[
+    str,
+    Path(
+        min_length=16,
+        max_length=400,
+        description="The leave link from a waitlist mail.",
+    ),
+]
+#: Staff read the waitlist with the agenda permission, change it with the booking
+#: permission, and switch it on or off with the settings permission (permissions.py).
+WaitlistRead = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.agenda.read", session_app="bookings")),
+]
+WaitlistManage = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.bookings.manage", session_app="bookings")),
+]
+WaitlistSettingsManage = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.settings.manage", session_app="bookings")),
+]
+
+
+def _waitlist_receipt(entry: Any) -> BookingWaitlistReceipt:
+    return BookingWaitlistReceipt(
+        id=entry.id,
+        service_id=entry.service_id,
+        wanted_on=entry.wanted_on,
+        window=waitlist.window_of(entry.window_from, entry.window_to),
+        provider_id=entry.provider_id,
+    )
+
+
+@router.post(
+    "/public/{slug}/waitlist/email-code",
+    response_model=BookingEmailCodeSent,
+    summary="Email a code before joining the waitlist",
+    description=(
+        "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address "
+        "can be proved before joining. `required: false` only for a signed-in account "
+        "that already vouches for the address. The answer does not depend on whether "
+        "the address is a customer. Turnstile is always required. Unknown, disabled "
+        "and unentitled pages answer 404."
+    ),
+    operation_id="bookingsRequestWaitlistCode",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        **CONFLICT,
+        429: {"model": RateLimitedBody, "description": "Too many codes requested"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("5/minute;20/hour")
+async def request_waitlist_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistCodeRequest,
+) -> Any:
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    outcome = await check_turnstile(
+        request,
+        payload.turnstile_token,
+        await public.booking_turnstile_policy(session, profile),
+    )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    if outcome is TurnstileOutcome.UNREACHABLE:
+        raise VerificationRetryError
+    payer = await optional_account(request, session, app="bookings")
+    ttl = await waitlist.request_code(
+        session,
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        email=str(payload.customer_email),
+        payer=payer,
+    )
+    await session.commit()
+    return BookingEmailCodeSent(required=ttl > 0, expires_in_seconds=ttl)
+
+
+@router.post(
+    "/public/{slug}/waitlist/email-code/confirm",
+    response_model=BookingEmailProof,
+    summary="Exchange the waitlist code for a proof",
+    description=(
+        "Checks the code from `waitlist/email-code`. A correct code is single use and "
+        "returns a proof to send as `email_proof` when joining, valid 15 minutes. A "
+        "wrong or expired code is 400; five wrong answers lock the email for 15 minutes."
+    ),
+    operation_id="bookingsConfirmWaitlistCode",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        429: {"model": RateLimitedBody, "description": "Too many attempts"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("10/minute")
+async def confirm_waitlist_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistCodeConfirm,
+) -> Any:
+    _ = request
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    proof, ttl = await waitlist.confirm_code(
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        email=str(payload.customer_email),
+        code=payload.code,
+    )
+    return BookingEmailProof(proof=proof, expires_in_seconds=ttl)
+
+
+@router.post(
+    "/public/{slug}/waitlist",
+    response_model=BookingWaitlistReceipt,
+    status_code=status.HTTP_201_CREATED,
+    summary="Join the waitlist for a day",
+    description=(
+        "Asks to be told when a time opens for one service on one date, optionally "
+        "one provider and a part of the day. Needs `email_proof` (or a signed-in "
+        "account that vouches for the email). Joining again for the same service and "
+        "date returns the entry already held. A business with the waitlist off, or a "
+        "customer with three active entries, answers 409 with a `code` "
+        "(`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt "
+        "is the same whether or not the address is a customer."
+    ),
+    operation_id="bookingsJoinWaitlist",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        **CONFLICT,
+        403: {
+            "model": ApiError,
+            "description": "No valid `email_proof` (`email_verification_required`)",
+        },
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("10/minute")
+async def join_public_waitlist(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistJoin,
+) -> Any:
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    if payload.website:
+        # Honeypot: look successful, store nothing.
+        public.logger.info("Waitlist honeypot tripped; dropped")
+        return BookingWaitlistReceipt(
+            id=uuid.uuid4(),
+            service_id=payload.service_id,
+            wanted_on=payload.wanted_on,
+            window=payload.window,
+            provider_id=payload.provider_id,
+        )
+    outcome = await check_turnstile(
+        request,
+        payload.turnstile_token,
+        await public.booking_turnstile_policy(session, profile),
+    )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    # Unreachable Cloudflare is not fatal here: the emailed proof is always required.
+    payer = await optional_account(request, session, app="bookings")
+    entry = await waitlist.join(
+        session,
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        window=payload.window,
+        provider_id=payload.provider_id,
+        name=payload.customer_name,
+        email=str(payload.customer_email),
+        phone=payload.customer_phone,
+        email_proof=payload.email_proof,
+        payer=payer,
+    )
+    await session.commit()
+    return _waitlist_receipt(entry)
+
+
+@router.post(
+    "/public/waitlist/{token}/leave",
+    status_code=204,
+    summary="Leave the waitlist",
+    description=(
+        "Closes the waitlist entry the leave link in a waitlist mail belongs to. The "
+        "link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body "
+        "is accepted. Leaving twice is harmless. Unknown, expired or tampered links "
+        "answer 404."
+    ),
+    operation_id="bookingsLeaveWaitlist",
+    responses={**NOT_FOUND},
+)
+@limiter.limit("60/minute", scope=WAITLIST_LEAVE_SCOPE)
+async def leave_waitlist(
+    *, request: Request, session: SessionDep, token: WaitlistLeaveToken
+) -> None:
+    _ = request
+    await waitlist.leave(session, token)
+    await session.commit()
+
+
+@router.get(
+    "/org/waitlist",
+    response_model=BookingWaitlistList,
+    summary="List the waitlist for a day",
+    description=(
+        "Every waitlist entry for one service and local date, in join order, with its "
+        "status and how many mails it got. `enabled` tells Studio whether the business "
+        "takes waitlist requests."
+    ),
+    operation_id="bookingsListWaitlist",
+    responses={**READ_ERRORS},
+)
+async def list_waitlist(
+    *,
+    session: SessionDep,
+    org: WaitlistRead,
+    service_id: uuid.UUID,
+    wanted_on: date,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> Any:
+    enabled = await service.get_profile(session, org.organisation_id)
+    rows = await waitlist.list_entries(
+        session,
+        org.organisation_id,
+        service_id=service_id,
+        wanted_on=wanted_on,
+        limit=limit,
+        offset=offset,
+    )
+    return BookingWaitlistList(
+        enabled=enabled.waitlist_enabled,
+        entries=[
+            BookingWaitlistEntry(
+                id=entry.id,
+                status=entry.status,
+                customer_name=contact.name,
+                customer_email=contact.email,
+                customer_phone=contact.phone,
+                wanted_on=entry.wanted_on,
+                window=waitlist.window_of(entry.window_from, entry.window_to),
+                provider_id=entry.provider_id,
+                notify_count=entry.notify_count,
+                notified_at=entry.notified_at,
+                created_at=entry.created_at,
+                expires_at=entry.expires_at,
+                closed_at=entry.closed_at,
+            )
+            for entry, contact in rows
+        ],
+    )
+
+
+@router.delete(
+    "/org/waitlist/{entry_id}",
+    status_code=204,
+    summary="Remove a waitlist entry",
+    description="Staff take an entry off the waitlist. Removing a closed entry does nothing.",
+    operation_id="bookingsRemoveWaitlistEntry",
+    responses={**WRITE_ERRORS},
+)
+async def remove_waitlist_entry(
+    *, session: SessionDep, org: WaitlistManage, entry_id: uuid.UUID
+) -> None:
+    await waitlist.remove(session, org.organisation_id, entry_id)
+    await session.commit()
+
+
+@router.put(
+    "/org/waitlist/settings",
+    response_model=BookingWaitlistSettings,
+    summary="Switch the waitlist on or off",
+    description=(
+        "Off by default. Off stops new joins and new mails; entries held stay and "
+        "resume if it is switched on again before their date ends."
+    ),
+    operation_id="bookingsSetWaitlistSettings",
+    responses={**WRITE_ERRORS},
+)
+async def set_waitlist_settings(
+    *,
+    session: SessionDep,
+    org: WaitlistSettingsManage,
+    payload: BookingWaitlistSettingsUpdate,
+) -> Any:
+    enabled = await waitlist.set_enabled(session, org.organisation_id, payload.enabled)
+    await session.commit()
+    return BookingWaitlistSettings(enabled=enabled)

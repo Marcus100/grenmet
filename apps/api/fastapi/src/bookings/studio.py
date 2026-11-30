@@ -27,7 +27,15 @@ from src.payments.models import IntentStatus, ProviderKey
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
-from . import deposit_payments, emails, lifecycle, public, references, service
+from . import (
+    deposit_payments,
+    emails,
+    lifecycle,
+    public,
+    references,
+    service,
+    waitlist_hooks,
+)
 from .exceptions import (
     BookingConflictError,
     BookingDepositRecordError,
@@ -873,6 +881,13 @@ async def create_booking(
         BookingStatus.CONFIRMED,
         actor_user_id=actor_user_id,
         note="Entered by the business",
+    )
+    await waitlist_hooks.close_for_booking(
+        session,
+        profile.organisation_id,
+        contact_id=contact.id,
+        service_id=svc.id,
+        wanted_on=utc_to_local(booking.starts_at, zone(profile.timezone)).date(),
     )
     await public.emit_webhook(
         session, booking, "booking.created", event_id=f"booking.created:{booking.id}"

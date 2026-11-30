@@ -352,6 +352,11 @@ class BookingProfile(Base):
     #: Hours before the appointment its reminder email goes out: 2, 12, 24 or 48
     #: (``reminders.enqueue_due_reminders``). 24 by default, the old fixed window.
     reminder_lead_hours: Mapped[int] = mapped_column(default=24, server_default="24")
+    #: Whether customers may join the waitlist for a fully booked day (#2054). Off
+    #: by default; the Studio switch is ``PUT /bookings/org/waitlist/settings``.
+    waitlist_enabled: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -822,6 +827,83 @@ class BookingEvent(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class WaitlistStatus(str, Enum):
+    ACTIVE = "active"
+    #: The customer booked that service on that date.
+    BOOKED = "booked"
+    #: The customer followed the leave link in a mail.
+    LEFT = "left"
+    #: Staff removed the entry.
+    REMOVED = "removed"
+    #: Its date ended without a booking.
+    EXPIRED = "expired"
+
+
+#: Terminal statuses; ``closed_at`` is set for each, and retention purges them.
+WAITLIST_CLOSED = tuple(
+    status.value for status in WaitlistStatus if status is not WaitlistStatus.ACTIVE
+)
+
+
+class WaitlistEntry(Base):
+    """A customer waiting for a slot on one date for one service (#2054 gap 8).
+
+    The person is the contact (``contact_id``): email and name live there, so an
+    erasure of the contact removes the entry (``_erase_waitlist``). ``window_from``
+    and ``window_to`` are minutes after the local midnight of ``wanted_on``
+    (0 to 1440). ``expires_at`` is the end of that local date, as naive UTC."""
+
+    __tablename__ = "waitlist_entry"
+    __table_args__ = (
+        sa.CheckConstraint(f"status IN ({_values(WaitlistStatus)})", name="status"),
+        sa.CheckConstraint(
+            "window_from >= 0 AND window_to <= 1440 AND window_to > window_from",
+            name="window",
+        ),
+        sa.CheckConstraint("notify_count BETWEEN 0 AND 3", name="notify_count"),
+        sa.Index(
+            "waitlist_entry_active_key",
+            "organisation_id",
+            "contact_id",
+            "service_id",
+            "wanted_on",
+            unique=True,
+            postgresql_where=sa.text("status = 'active'"),
+        ),
+        sa.Index(
+            "waitlist_entry_match",
+            "organisation_id",
+            "service_id",
+            "wanted_on",
+            postgresql_where=sa.text("status = 'active'"),
+        ),
+        sa.Index("waitlist_entry_closed", "closed_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id"), index=True
+    )
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.service.id"))
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookings.provider.id", ondelete="SET NULL"), default=None
+    )
+    contact_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.contact.id"), index=True
+    )
+    wanted_on: Mapped[date]
+    window_from: Mapped[int] = mapped_column(sa.SmallInteger)
+    window_to: Mapped[int] = mapped_column(sa.SmallInteger)
+    status: Mapped[str] = mapped_column(String(12), default=WaitlistStatus.ACTIVE.value)
+    #: Mails sent for this entry, at most three (``waitlist.NOTIFY_LIMIT``).
+    notify_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    notified_at: Mapped[datetime | None] = mapped_column(default=None)
+    expires_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> None:
     """A contact merge: keep one customer per contact. If both contacts have a
     customer, the dropped one's bookings move to the kept one and its row goes."""
@@ -953,4 +1035,48 @@ contact_references.register(
     cast(sa.Table, Customer.__table__),
     merge=_merge_customers,
     erase=_erase_booking_copies,
+)
+
+
+async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> None:
+    """A contact merge: the dropped contact's active entries move to the kept one,
+    except where the kept contact already waits for that service and date (the
+    dropped entry is then removed, since one active entry per key is kept)."""
+    moving = list(
+        await session.scalars(
+            sa.select(WaitlistEntry).where(
+                WaitlistEntry.contact_id == from_id,
+                WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
+            )
+        )
+    )
+    for entry in moving:
+        clash = await session.scalar(
+            sa.select(WaitlistEntry.id).where(
+                WaitlistEntry.organisation_id == entry.organisation_id,
+                WaitlistEntry.contact_id == to_id,
+                WaitlistEntry.service_id == entry.service_id,
+                WaitlistEntry.wanted_on == entry.wanted_on,
+                WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
+            )
+        )
+        if clash is None:
+            entry.contact_id = to_id
+        else:
+            entry.status = WaitlistStatus.REMOVED.value
+            entry.closed_at = utc_now()
+    await session.flush()
+
+
+async def _erase_waitlist(session: AsyncSession, contact_id: str) -> None:
+    """A contact erasure removes the person's waitlist entries outright."""
+    await session.execute(
+        sa.delete(WaitlistEntry).where(WaitlistEntry.contact_id == contact_id)
+    )
+
+
+contact_references.register(
+    cast(sa.Table, WaitlistEntry.__table__),
+    merge=_merge_waitlist,
+    erase=_erase_waitlist,
 )

@@ -1,0 +1,747 @@
+"""Waitlist for a fully booked day (#2054, gap 8).
+
+A customer joins for one service and local date (optionally a provider and a part of
+the day). When time frees up, the first three matching entries in join order get one
+"a time opened" mail each. These tests cover the join rules (validation, the cap,
+the switch, Turnstile, the honeypot, the email proof and the answers that never say
+whether an address is a customer), the notices (order, once per opened time, at most
+three per entry, the window), closing on a booking or a leave link, expiry and
+retention, erasure, and the Studio routes' organisation scoping.
+"""
+
+import uuid
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import outbox, turnstile
+from src.bookings import email_code, outbox_handlers, waitlist, waitlist_hooks
+from src.bookings.manage_link import PURPOSE_MANAGE, PURPOSE_WAITLIST_LEAVE, mint
+from src.bookings.models import WaitlistEntry, WaitlistStatus
+from src.contacts import references as contact_references
+from src.notifications.outbox_handlers import EMAIL_SEND
+from src.outbox import Outbox
+from src.utils.timezones import local_to_utc, zone
+from tests.bookings.booking_day import DAY
+from tests.bookings.email_code_helpers import get_proof, latest_code
+from tests.bookings.test_public_bookings import (
+    API,
+    Studio,
+    _book,
+    _slots,
+    _studio,
+)
+from tests.email_payload import payload_html
+
+GRENADA = zone("America/Grenada")
+NOTICE = "waitlist-slot:"
+
+
+def _day(offset: int = 0) -> str:
+    return (date.fromisoformat(DAY) + timedelta(days=offset)).isoformat()
+
+
+async def _waitlist_on(
+    client: httpx.AsyncClient, studio: Studio, enabled: bool = True
+) -> None:
+    response = await client.put(
+        f"{API}/org/waitlist/settings",
+        headers=studio.headers,
+        json={"enabled": enabled},
+    )
+    assert response.status_code == 200, response.text
+
+
+async def _proof(
+    db: AsyncSession,
+    client: httpx.AsyncClient,
+    studio: Studio,
+    email: str,
+    day: str = DAY,
+) -> str:
+    sent = await client.post(
+        f"{API}/public/{studio.slug}/waitlist/email-code",
+        json={
+            "service_id": studio.service_id,
+            "wanted_on": day,
+            "customer_email": email,
+        },
+    )
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["required"] is True
+    code = await latest_code(db, studio.org_id)
+    done = await client.post(
+        f"{API}/public/{studio.slug}/waitlist/email-code/confirm",
+        json={
+            "service_id": studio.service_id,
+            "wanted_on": day,
+            "customer_email": email,
+            "code": code,
+        },
+    )
+    assert done.status_code == 200, done.text
+    return done.json()["proof"]
+
+
+def _join_body(
+    studio: Studio, email: str, proof: str | None, day: str = DAY, **overrides: object
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "service_id": studio.service_id,
+        "wanted_on": day,
+        "window": "any",
+        "customer_name": "Ada Lovelace",
+        "customer_email": email,
+        "email_proof": proof,
+    }
+    body.update(overrides)
+    return body
+
+
+async def _join(
+    db: AsyncSession,
+    client: httpx.AsyncClient,
+    studio: Studio,
+    email: str,
+    day: str = DAY,
+    **overrides: object,
+) -> httpx.Response:
+    proof = await _proof(db, client, studio, email, day)
+    return await client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, email, proof, day, **overrides),
+    )
+
+
+def _email(tag: str) -> str:
+    return f"{tag}-{uuid.uuid4().hex[:8]}@example.com"
+
+
+async def _entries(db: AsyncSession, studio: Studio) -> list[WaitlistEntry]:
+    db.expire_all()
+    return list(
+        await db.scalars(
+            select(WaitlistEntry)
+            .where(WaitlistEntry.organisation_id == studio.org_id)
+            .order_by(WaitlistEntry.created_at, WaitlistEntry.id)
+        )
+    )
+
+
+async def _book_and_cancel(
+    client: httpx.AsyncClient, studio: Studio, starts_at: str
+) -> None:
+    made = await _book(client, studio, starts_at)
+    assert made.status_code == 201, made.text
+    booking_id = made.json()["booking"]["id"]
+    cancelled = await client.post(
+        f"{API}/org/bookings/{booking_id}/cancel",
+        headers=studio.headers,
+        json={"reason": "Customer request"},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+
+async def _drain_slots(db: AsyncSession) -> None:
+    assert outbox_handlers.slot_opened is not None
+    assert waitlist_hooks.SLOT_OPENED_TOPIC in outbox.registered_topics()
+    await outbox.drain(db, only_topics=[waitlist_hooks.SLOT_OPENED_TOPIC])
+    await db.commit()
+
+
+async def _notices(db: AsyncSession, studio: Studio) -> list[Outbox]:
+    db.expire_all()
+    rows = await db.scalars(
+        select(Outbox)
+        .where(
+            Outbox.organisation_id == studio.org_id,
+            Outbox.topic == EMAIL_SEND,
+            Outbox.dedupe_key.like(f"{NOTICE}%"),
+        )
+        .order_by(Outbox.created_at, Outbox.id)
+    )
+    return list(rows)
+
+
+def _to(row: Outbox) -> str:
+    return str(row.payload["to_email"])
+
+
+async def _open_day(
+    db: AsyncSession, client: httpx.AsyncClient, studio: Studio, count: int = 1
+) -> list[str]:
+    del db
+    """Book and cancel ``count`` slots on DAY, so ``count`` openings are queued."""
+    slots = await _slots(client, studio)
+    assert len(slots) >= count
+    for starts_at in slots[:count]:
+        await _book_and_cancel(client, studio, starts_at)
+    return slots[:count]
+
+
+# --- joining: validation, switch, cap, honeypot --------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_joining_needs_the_switch_on(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    refused = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email("off"), None),
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "WAITLIST_CLOSED"
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_join_stores_one_entry_and_a_repeat_returns_it(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("ada")
+    first = await _join(db_async, async_client, studio, email, window="morning")
+    assert first.status_code == 201, first.text
+    receipt = first.json()
+    assert receipt["window"] == "morning"
+    assert receipt["wanted_on"] == DAY
+    again = await _join(db_async, async_client, studio, email, window="evening")
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == receipt["id"]
+    entries = await _entries(db_async, studio)
+    assert len(entries) == 1
+    assert entries[0].status == WaitlistStatus.ACTIVE.value
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_receipt_is_the_same_for_a_known_address_and_a_new_one(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    known = _email("known")
+    assert (await _join(db_async, async_client, studio, known)).status_code == 201
+    # The second address is known now; the answer must look like a new one.
+    proof_known = await _proof(db_async, async_client, studio, known, _day(1))
+    new = _email("new")
+    proof_new = await _proof(db_async, async_client, studio, new, _day(1))
+    again = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, known, proof_known, _day(1)),
+    )
+    fresh = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, new, proof_new, _day(1)),
+    )
+    assert again.status_code == fresh.status_code == 201
+    assert set(again.json()) == set(fresh.json())
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_code_answer_does_not_depend_on_the_address(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    known = _email("code-known")
+    await _join(db_async, async_client, studio, known)
+    body = {
+        "service_id": studio.service_id,
+        "wanted_on": _day(2),
+        "customer_email": known,
+    }
+    for_known = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist/email-code", json=body
+    )
+    body["customer_email"] = _email("code-new")
+    for_new = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist/email-code", json=body
+    )
+    assert for_known.json() == for_new.json()
+    assert for_known.json()["required"] is True
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_join_without_the_emailed_proof_is_refused(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    response = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email("noproof"), None),
+    )
+    assert response.status_code == 403, response.text
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_proof_for_a_booking_does_not_join_the_waitlist(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("swap")
+    slot = (await _slots(async_client, studio))[0]
+    starts = datetime.fromisoformat(slot.replace("Z", "+00:00")).replace(tzinfo=None)
+    binding = email_code.bind(studio.org_id, email, studio.service_id, starts)
+    booking_proof = email_code.sign_proof(binding)
+    response = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, email, booking_proof),
+    )
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.parametrize(
+    ("day", "field"),
+    [("2020-01-01", "past"), ("2040-01-01", "horizon")],
+)
+@pytest.mark.usefixtures("code_store")
+async def test_a_date_outside_the_booking_window_is_refused(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    day: str,
+    field: str,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    response = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email(field), None, day),
+    )
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_customer_holds_at_most_three_active_entries(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("cap")
+    for offset in range(3):
+        assert (
+            await _join(db_async, async_client, studio, email, _day(offset))
+        ).status_code == 201
+    full = await _join(db_async, async_client, studio, email, _day(3))
+    assert full.status_code == 409, full.text
+    assert full.json()["code"] == "WAITLIST_FULL"
+    assert len(await _entries(db_async, studio)) == 3
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_honeypot_answers_success_and_stores_nothing(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("bot")
+    proof = await _proof(db_async, async_client, studio, email)
+    response = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, email, proof, website="http://spam.example"),
+    )
+    assert response.status_code == 201, response.text
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_failed_turnstile_check_joins_nothing(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("turnstile")
+    proof = await _proof(db_async, async_client, studio, email)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", "s3cret")
+    monkeypatch.setattr(
+        turnstile,
+        "_transport",
+        httpx.MockTransport(lambda _: httpx.Response(200, json={"success": False})),
+    )
+    response = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json={**_join_body(studio, email, proof), "turnstile_token": "bad"},
+    )
+    assert response.status_code == 400, response.text
+    assert await _entries(db_async, studio) == []
+
+
+# --- notices when time frees up -------------------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_first_three_in_join_order_are_told_and_nobody_else(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    emails = [_email(f"q{n}") for n in range(4)]
+    for email in emails:
+        assert (await _join(db_async, async_client, studio, email)).status_code == 201
+    await _open_day(db_async, async_client, studio)
+    await _drain_slots(db_async)
+
+    notices = await _notices(db_async, studio)
+    assert [_to(row) for row in notices] == emails[:3]
+    assert all("/waitlist/leave/" in payload_html(row.payload) for row in notices)
+    statuses = {
+        entry.contact_id: entry.notify_count
+        for entry in await _entries(db_async, studio)
+    }
+    assert sorted(statuses.values()) == [0, 1, 1, 1]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_an_opened_time_is_mailed_once_per_entry(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("once")
+    await _join(db_async, async_client, studio, email)
+    (starts_at,) = await _open_day(db_async, async_client, studio)
+    await _drain_slots(db_async)
+    # The same time freed again (the same window and provider) queues no second mail.
+    service_id = uuid.UUID(studio.service_id)
+    provider_id = uuid.UUID(studio.provider_ids[0])
+    start = datetime.fromisoformat(starts_at.replace("Z", "+00:00")).replace(
+        tzinfo=None
+    )
+    await waitlist_hooks.slot_freed(
+        db_async,
+        studio.org_id,
+        provider_id=provider_id,
+        starts_at=start,
+        ends_at=start + timedelta(minutes=120),
+        service_id=service_id,
+        event_key=f"again-{uuid.uuid4()}",
+    )
+    await db_async.commit()
+    await _drain_slots(db_async)
+    assert len(await _notices(db_async, studio)) == 1
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_an_entry_is_mailed_at_most_three_times_in_total(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("many")
+    await _join(db_async, async_client, studio, email)
+    await _open_day(db_async, async_client, studio, count=4)
+    await _drain_slots(db_async)
+    assert len(await _notices(db_async, studio)) == 3
+    (entry,) = await _entries(db_async, studio)
+    assert entry.notify_count == 3
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_morning_entry_is_not_told_about_an_afternoon_opening(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    morning, afternoon = _email("am"), _email("pm")
+    await _join(db_async, async_client, studio, morning, window="morning")
+    await _join(db_async, async_client, studio, afternoon, window="afternoon")
+    start = local_to_utc(date.fromisoformat(DAY), time(15, 0), GRENADA)
+    await waitlist_hooks.slot_freed(
+        db_async,
+        studio.org_id,
+        provider_id=uuid.UUID(studio.provider_ids[0]),
+        starts_at=start,
+        ends_at=start + timedelta(minutes=60),
+        service_id=uuid.UUID(studio.service_id),
+        event_key=f"pm-{uuid.uuid4()}",
+    )
+    await db_async.commit()
+    await _drain_slots(db_async)
+    assert [_to(row) for row in await _notices(db_async, studio)] == [afternoon]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_move_away_frees_the_old_time(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("moved")
+    await _join(db_async, async_client, studio, email)
+    slots = await _slots(async_client, studio)
+    made = await _book(async_client, studio, slots[0])
+    assert made.status_code == 201, made.text
+    booking_id = made.json()["booking"]["id"]
+    later = slots[-1]
+    moved = await async_client.post(
+        f"{API}/org/bookings/{booking_id}/reschedule",
+        headers=studio.headers,
+        json={"starts_at": later},
+    )
+    assert moved.status_code == 200, moved.text
+    await _drain_slots(db_async)
+    assert [_to(row) for row in await _notices(db_async, studio)] == [email]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_time_off_removed_frees_the_time(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("timeoff")
+    await _join(db_async, async_client, studio, email)
+    start = local_to_utc(date.fromisoformat(DAY), time(10, 0), GRENADA)
+    created = await async_client.post(
+        f"{API}/org/providers/{studio.provider_ids[0]}/exceptions",
+        headers=studio.headers,
+        json={
+            "kind": "time_off",
+            "starts_at": start.isoformat() + "Z",
+            "ends_at": (start + timedelta(hours=2)).isoformat() + "Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    removed = await async_client.delete(
+        f"{API}/org/exceptions/{created.json()['id']}", headers=studio.headers
+    )
+    assert removed.status_code == 204, removed.text
+    await _drain_slots(db_async)
+    assert [_to(row) for row in await _notices(db_async, studio)] == [email]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_nothing_is_queued_while_the_switch_is_off(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("off-later"))
+    await _waitlist_on(async_client, studio, enabled=False)
+    await _open_day(db_async, async_client, studio)
+    await _drain_slots(db_async)
+    assert await _notices(db_async, studio) == []
+
+
+# --- a booking, or a leave link, closes the entry ------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_booking_that_day_closes_the_entry(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("booker")
+    await _join(db_async, async_client, studio, email)
+    slot = (await _slots(async_client, studio))[0]
+    proof = await get_proof(db_async, async_client, studio, slot, email)
+    made = await _book(
+        async_client, studio, slot, customer_email=email, email_proof=proof
+    )
+    assert made.status_code == 201, made.text
+    (entry,) = await _entries(db_async, studio)
+    assert entry.status == WaitlistStatus.BOOKED.value
+    assert entry.closed_at is not None
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_leave_link_closes_the_entry_and_only_that_link(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("leaver"))
+    (entry,) = await _entries(db_async, studio)
+    entry_id, expires = entry.id, entry.expires_at
+    token = mint(entry_id, expires, purpose=PURPOSE_WAITLIST_LEAVE, valid_until=expires)
+
+    first = await async_client.post(f"{API}/public/waitlist/{token}/leave")
+    again = await async_client.post(f"{API}/public/waitlist/{token}/leave")
+    assert first.status_code == again.status_code == 204
+    (left,) = await _entries(db_async, studio)
+    assert left.status == WaitlistStatus.LEFT.value
+
+    other = await _join(db_async, async_client, studio, _email("other"), _day(1))
+    assert other.status_code == 201
+
+    tampered = token[:-2] + ("AA" if token[-2:] != "AA" else "BB")
+    bad = await async_client.post(f"{API}/public/waitlist/{tampered}/leave")
+    assert bad.status_code == 404
+    manage = mint(entry_id, expires, purpose=PURPOSE_MANAGE, valid_until=expires)
+    assert (
+        await async_client.post(f"{API}/public/waitlist/{manage}/leave")
+    ).status_code == 404
+    expired = mint(
+        entry_id,
+        expires,
+        purpose=PURPOSE_WAITLIST_LEAVE,
+        valid_until=datetime(2020, 1, 1),
+    )
+    assert (
+        await async_client.post(f"{API}/public/waitlist/{expired}/leave")
+    ).status_code == 404
+
+
+# --- expiry and retention ----------------------------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_entries_expire_at_the_end_of_their_date_and_closed_ones_are_purged(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("expire"))
+    await _join(db_async, async_client, studio, _email("keep"), _day(5))
+    (first, later) = await _entries(db_async, studio)
+    first_id, later_id, ends = first.id, later.id, first.expires_at
+    assert ends == local_to_utc(
+        date.fromisoformat(DAY) + timedelta(days=1), time(0), GRENADA
+    )
+
+    expired, purged = await waitlist.sweep(db_async, now=ends + timedelta(minutes=1))
+    await db_async.commit()
+    assert (expired, purged) == (1, 0)
+    db_async.expire_all()
+    assert (
+        await db_async.get(WaitlistEntry, first_id)
+    ).status == WaitlistStatus.EXPIRED.value
+    assert (
+        await db_async.get(WaitlistEntry, later_id)
+    ).status == WaitlistStatus.ACTIVE.value
+
+    # 30 days after closing the expired entry is purged; the active one never is.
+    expired, purged = await waitlist.sweep(
+        db_async, now=ends + waitlist.PURGE_AFTER + timedelta(days=1)
+    )
+    await db_async.commit()
+    assert purged == 1
+    db_async.expire_all()
+    assert await db_async.get(WaitlistEntry, first_id) is None
+    assert await db_async.get(WaitlistEntry, later_id) is not None
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_closed_entry_is_kept_for_thirty_days(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("recent"))
+    (entry,) = await _entries(db_async, studio)
+    closed = datetime(2026, 12, 1, 12, 0)
+    await db_async.execute(
+        update(WaitlistEntry)
+        .where(WaitlistEntry.id == entry.id)
+        .values(status=WaitlistStatus.LEFT.value, closed_at=closed)
+    )
+    await db_async.commit()
+    assert (await waitlist.sweep(db_async, now=closed + timedelta(days=29)))[1] == 0
+    assert (await waitlist.sweep(db_async, now=closed + timedelta(days=31)))[1] == 1
+
+
+# --- erasure, merges and organisation scope ---------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_erasing_the_contact_removes_its_entries(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("erase"))
+    (entry,) = await _entries(db_async, studio)
+    await contact_references.erase_all(db_async, contact_id=entry.contact_id)
+    await db_async.commit()
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_staff_member_sees_and_removes_only_their_own_entries(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("mine"))
+    (entry,) = await _entries(db_async, studio)
+    listing = await async_client.get(
+        f"{API}/org/waitlist",
+        headers=studio.headers,
+        params={"service_id": studio.service_id, "wanted_on": DAY},
+    )
+    assert listing.status_code == 200, listing.text
+    body = listing.json()
+    assert body["enabled"] is True
+    assert [row["status"] for row in body["entries"]] == ["active"]
+    assert body["entries"][0]["customer_email"] is not None
+
+    other = await _studio(db_async, async_client)
+    seen = await async_client.get(
+        f"{API}/org/waitlist",
+        headers=other.headers,
+        params={"service_id": studio.service_id, "wanted_on": DAY},
+    )
+    assert seen.status_code in (200, 404)
+    if seen.status_code == 200:
+        assert seen.json()["entries"] == []
+    gone = await async_client.delete(
+        f"{API}/org/waitlist/{entry.id}", headers=other.headers
+    )
+    assert gone.status_code == 404
+
+    removed = await async_client.delete(
+        f"{API}/org/waitlist/{entry.id}", headers=studio.headers
+    )
+    assert removed.status_code == 204, removed.text
+    (after,) = await _entries(db_async, studio)
+    assert after.status == WaitlistStatus.REMOVED.value
+
+
+async def test_the_studio_routes_need_a_session(
+    async_client: httpx.AsyncClient,
+) -> None:
+    response = await async_client.get(
+        f"{API}/org/waitlist",
+        params={"service_id": str(uuid.uuid4()), "wanted_on": DAY},
+    )
+    assert response.status_code == 401
+    switched = await async_client.put(
+        f"{API}/org/waitlist/settings", json={"enabled": True}
+    )
+    assert switched.status_code == 401
+
+
+async def test_the_leave_route_has_no_session_and_no_customer_data(
+    async_client: httpx.AsyncClient,
+) -> None:
+    response = await async_client.post(f"{API}/public/waitlist/{'x' * 20}/leave")
+    assert response.status_code == 404
+    assert "@" not in response.text
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_live_entry_count_is_bounded_per_contact(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("bounded"))
+    count = await db_async.scalar(
+        select(func.count(WaitlistEntry.id)).where(
+            WaitlistEntry.organisation_id == studio.org_id
+        )
+    )
+    assert count == 1

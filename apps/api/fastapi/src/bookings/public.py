@@ -47,6 +47,7 @@ from . import (
     references,
     service,
     transitions,
+    waitlist_hooks,
 )
 from .config import bookings_settings
 from .exceptions import BookingConflictError, BookingNotFoundError
@@ -195,7 +196,7 @@ async def transition(
     booking.status = target.value
     if target is BookingStatus.CANCELLED:
         booking.cancelled_at = moment
-    record_event(
+    event = record_event(
         session,
         booking,
         current,
@@ -205,6 +206,17 @@ async def transition(
         reason=reason,
     )
     await session.flush()
+    if target is BookingStatus.CANCELLED:
+        # The time is free again: the waitlist may want it (#2054).
+        await waitlist_hooks.slot_freed(
+            session,
+            booking.organisation_id,
+            provider_id=booking.provider_id,
+            starts_at=booking.starts_at,
+            ends_at=booking.ends_at,
+            service_id=booking.service_id,
+            event_key=str(event.id),
+        )
     if target is BookingStatus.COMPLETED and earns_reward:
         await _emit_completed_reward(session, booking)
 
@@ -1130,6 +1142,13 @@ async def _create_booking(
     # public ICS SEQUENCE, so one more row would tell the requester the email has
     # booked here before. The flag column alone marks it for staff.
     record_event(session, booking, None, initial, note="Booked online")
+    await waitlist_hooks.close_for_booking(
+        session,
+        profile.organisation_id,
+        contact_id=contact.id,
+        service_id=svc.id,
+        wanted_on=utc_to_local(starts_at, zone(profile.timezone)).date(),
+    )
     await emit_webhook(
         session, booking, "booking.created", event_id=f"booking.created:{booking.id}"
     )
@@ -1374,6 +1393,7 @@ async def move_booking(
     # the add-on lines it already has (stored at booking time).
     extra = await service.booking_add_on_minutes(session, booking.id)
     ends_at = starts_at + timedelta(minutes=svc.duration_min + extra)
+    freed_from, freed_until = booking.starts_at, booking.ends_at
     try:
         async with session.begin_nested():
             booking.starts_at = starts_at
@@ -1385,6 +1405,16 @@ async def move_booking(
         if not service.is_overlap_violation(error):
             raise
         raise BookingConflictError(SLOT_TAKEN) from error
+    # The slot the booking left is free now (#2054).
+    await waitlist_hooks.slot_freed(
+        session,
+        booking.organisation_id,
+        provider_id=booking.provider_id,
+        starts_at=freed_from,
+        ends_at=freed_until,
+        service_id=booking.service_id,
+        event_key=f"move:{booking.id}:{uuid.uuid4()}",
+    )
 
 
 async def reschedule_booking(

@@ -2251,3 +2251,94 @@ class BookingSetupChecklist(BaseModel):
     ready: bool
     #: Online booking is open now (``profile.enabled``).
     live: bool
+
+
+class BookingWaitlistWindow(str, Enum):
+    """The part of the day a waitlist customer will take (local time)."""
+
+    ANY = "any"
+    MORNING = "morning"
+    AFTERNOON = "afternoon"
+    EVENING = "evening"
+
+
+class BookingWaitlistCodeRequest(BaseModel):
+    """Ask for the code that proves the address before joining the waitlist."""
+
+    service_id: uuid.UUID
+    wanted_on: date = Field(description="The local date to wait for.")
+    customer_email: EmailStr = Field(max_length=254)
+    turnstile_token: str | None = Field(default=None, max_length=2048)
+
+
+class BookingWaitlistCodeConfirm(BaseModel):
+    service_id: uuid.UUID
+    wanted_on: date
+    customer_email: EmailStr = Field(max_length=254)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+class BookingWaitlistJoin(BaseModel):
+    """A customer's request to be told when a time opens on one date."""
+
+    service_id: uuid.UUID
+    wanted_on: date = Field(description="The local date to wait for.")
+    window: BookingWaitlistWindow = BookingWaitlistWindow.ANY
+    provider_id: uuid.UUID | None = Field(
+        default=None, description="Omit to be told about any provider."
+    )
+    customer_name: Name
+    customer_email: EmailStr = Field(max_length=254)
+    customer_phone: str | None = Field(default=None, max_length=40)
+    email_proof: str | None = Field(
+        default=None,
+        max_length=1024,
+        description=(
+            "Proof from `waitlist/email-code/confirm`, after the code was emailed by "
+            "`waitlist/email-code`. Bound to this email, service and date; single "
+            "use. A signed-in account that already vouches for `customer_email` needs "
+            "none."
+        ),
+    )
+    turnstile_token: str | None = Field(default=None, max_length=2048)
+    # Honeypot, as on booking. A filled one gets a receipt and nothing is stored.
+    website: str | None = Field(default=None, max_length=200)
+
+
+class BookingWaitlistReceipt(BaseModel):
+    id: uuid.UUID
+    service_id: uuid.UUID
+    wanted_on: date
+    window: BookingWaitlistWindow
+    provider_id: uuid.UUID | None
+
+
+class BookingWaitlistEntry(BaseModel):
+    """One waitlist entry as staff see it (organisation zone)."""
+
+    id: uuid.UUID
+    status: str = Field(description="active, booked, left, removed or expired.")
+    customer_name: str | None
+    customer_email: str | None
+    customer_phone: str | None
+    wanted_on: date
+    window: BookingWaitlistWindow
+    provider_id: uuid.UUID | None
+    notify_count: int = Field(description="Mails sent for this entry (at most 3).")
+    notified_at: UtcDateTime | None
+    created_at: UtcDateTime
+    expires_at: UtcDateTime
+    closed_at: UtcDateTime | None
+
+
+class BookingWaitlistList(BaseModel):
+    enabled: bool = Field(description="Whether the business takes waitlist requests.")
+    entries: list[BookingWaitlistEntry]
+
+
+class BookingWaitlistSettings(BaseModel):
+    enabled: bool
+
+
+class BookingWaitlistSettingsUpdate(BaseModel):
+    enabled: bool

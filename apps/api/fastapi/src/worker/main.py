@@ -328,6 +328,31 @@ async def expire_pending_bookings(ctx: dict[str, Any]) -> int:
     return result
 
 
+@monitored(schedule="37 * * * *", checkin_margin=10, max_runtime=10)
+async def sweep_booking_waitlist(ctx: dict[str, Any]) -> int:
+    """Hourly: expire waitlist entries whose date ended, purge closed ones after 30
+    days (#2054). Mails for freed slots are sent from the outbox, not here."""
+    from src.bookings import waitlist
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        try:
+            expired, purged = await waitlist.sweep(session)
+            await session.commit()
+        except Exception:
+            await operational_metrics.record_job(
+                ctx.get("redis"),
+                "sweep_booking_waitlist",
+                str(ctx.get("job_id", "")),
+                False,
+            )
+            raise
+    await operational_metrics.record_job(
+        ctx.get("redis"), "sweep_booking_waitlist", str(ctx.get("job_id", "")), True
+    )
+    return expired + purged
+
+
 @monitored(schedule="27 * * * *", checkin_margin=10, max_runtime=10)
 async def complete_finished_bookings(ctx: dict[str, Any]) -> int:
     """Close bookings that ended more than 48 hours ago (idempotent; no rewards)."""
@@ -1072,6 +1097,7 @@ class WorkerSettings:
         expire_unpaid_bookings,
         expire_pending_bookings,
         complete_finished_bookings,
+        sweep_booking_waitlist,
         backfill_booking_references,
         evaluate_paused_businesses,
         expire_unpaid_event_orders,
@@ -1153,6 +1179,8 @@ class WorkerSettings:
         ),
         # Confirmed bookings that ended 48 hours ago are closed as completed, hourly.
         cron(complete_finished_bookings, minute={27}, run_at_startup=False),
+        # Waitlist entries past their date expire, closed ones are purged (#2054).
+        cron(sweep_booking_waitlist, minute={37}, run_at_startup=False),
         # Bookings without a reference (old-release inserts during a deploy), hourly.
         cron(backfill_booking_references, minute={40}, run_at_startup=False),
         # Businesses whose trial and subscription ran out are paused, or resumed, daily

@@ -64,3 +64,12 @@ class BusinessPausedError(AppException):
             status.HTTP_409_CONFLICT,
         )
         self.extra["code"] = "BUSINESS_PAUSED"
+
+
+class WaitlistRefusedError(BookingConflictError):
+    """A waitlist join refused for a reason the customer can act on. ``code`` is
+    stable (``WAITLIST_CLOSED`` or ``WAITLIST_FULL``) so clients can branch on it."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.extra["code"] = code
