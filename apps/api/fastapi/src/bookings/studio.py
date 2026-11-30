@@ -31,6 +31,7 @@ from . import (
     deposit_payments,
     emails,
     lifecycle,
+    offers,
     public,
     references,
     service,
@@ -834,6 +835,8 @@ async def create_booking(
     )
     if offered is None:
         raise BookingValidationError(f"{provider.name} does not offer {svc.name}")
+    # The provider's own price and length for this service (#2054).
+    offer = offers.effective_offer(svc, offered)
     if payload.send_confirmation and payload.customer_email is None:
         raise BookingValidationError("A confirmation email needs customer_email")
 
@@ -843,7 +846,7 @@ async def create_booking(
     reference = await references.next_reference(session, profile)
     issued = public.issue_manage_token(reference)
     starts_at = service.as_naive_utc(payload.starts_at)
-    ends_at = starts_at + timedelta(minutes=svc.duration_min)
+    ends_at = starts_at + timedelta(minutes=offer.duration_min)
     booking = Booking(
         organisation_id=organisation_id,
         provider_id=provider.id,
@@ -858,7 +861,7 @@ async def create_booking(
         blocked_until=ends_at + timedelta(minutes=svc.buffer_after_min),
         status=BookingStatus.CONFIRMED.value,
         source=BookingSource.STUDIO.value,
-        price_minor=svc.price_minor,
+        price_minor=offer.price_minor,
         price_varies=svc.price_varies,
         deposit_minor=0,
         currency=profile.currency,

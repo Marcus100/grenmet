@@ -761,7 +761,8 @@ async def test_an_unreachable_cloudflare_does_not_let_a_signed_in_payer_skip_the
     await _waitlist_on(async_client, studio)
     email = _email("payer")
     payer = await make_user(db_async, email=email)
-    await db_async.commit()
+    # Flush, not commit: a commit would expire the payer and the profile.
+    await db_async.flush()
     profile = await booking_service.get_public_profile(db_async, studio.slug)
     join_args: dict[str, Any] = {
         "service_id": uuid.UUID(studio.service_id),
@@ -776,8 +777,14 @@ async def test_an_unreachable_cloudflare_does_not_let_a_signed_in_payer_skip_the
     }
     with pytest.raises(EmailNotVerifiedError):
         await waitlist.join(db_async, profile, email_only=True, **join_args)
-    # The refusal happens before any write, so nothing needs undoing.
-    assert await _entries(db_async, studio) == []
+    # The refusal happens before any write. Count with a plain query: the _entries
+    # helper expires the session, which would reload the payer and profile below.
+    refused = await db_async.scalar(
+        select(func.count(WaitlistEntry.id)).where(
+            WaitlistEntry.organisation_id == studio.org_id
+        )
+    )
+    assert refused == 0
 
     # Cloudflare reachable: the verified account vouches for its own address.
     entry = await waitlist.join(db_async, profile, email_only=False, **join_args)

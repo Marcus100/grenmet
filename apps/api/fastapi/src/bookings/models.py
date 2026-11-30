@@ -502,8 +502,20 @@ class Provider(Base):
 
 
 class ProviderService(Base):
+    """A provider offers a service, optionally at their own price and length (#2054:
+    a senior and a junior stylist). Null in either override means the service's own
+    value; ``offers.effective_offer`` is the one place that reads them."""
+
     __tablename__ = "provider_service"
-    __table_args__ = (SCHEMA,)
+    __table_args__ = (
+        sa.CheckConstraint("price_minor IS NULL OR price_minor >= 0", name="price"),
+        sa.CheckConstraint(
+            "duration_minutes IS NULL"
+            " OR (duration_minutes >= 5 AND duration_minutes <= 720)",
+            name="duration",
+        ),
+        SCHEMA,
+    )
 
     provider_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.provider.id", ondelete="CASCADE"), primary_key=True
@@ -511,6 +523,10 @@ class ProviderService(Base):
     service_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.service.id", ondelete="CASCADE"), primary_key=True
     )
+    #: This provider's price for the service, in minor units. Null: the service's.
+    price_minor: Mapped[int | None] = mapped_column(default=None)
+    #: This provider's length in minutes, before add-ons. Null: the service's.
+    duration_minutes: Mapped[int | None] = mapped_column(default=None)
 
 
 class WorkingHours(Base):
