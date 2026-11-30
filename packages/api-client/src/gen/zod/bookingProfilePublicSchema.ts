@@ -224,4 +224,9 @@ export const bookingProfilePublicSchema = z.object({
     ),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
+  payment_link_host_allowed: z
+    .boolean()
+    .describe(
+      "False when the stored payment link is on no accepted provider (it was saved before the allowlist, or the list changed). The link is kept but is not offered to customers; the business should replace it. True when there is no link."
+    ),
 });

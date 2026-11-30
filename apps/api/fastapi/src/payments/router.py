@@ -13,7 +13,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src import idempotency
 from src.auth.policy import require_permission
@@ -505,11 +505,19 @@ async def wipay_return(*, session: SessionDep, request: Request) -> Any:
     result = await service.process_wipay_return(session, params=request.query_params)
     # Commit first: a verified capture is kept whatever happens to the redirect.
     await session.commit()
-    if result.target is None:
-        raise ProviderUnavailableError(
-            "The return addresses for this payment are not set"
+    if result.target is not None:
+        return RedirectResponse(
+            url=result.target, status_code=status.HTTP_303_SEE_OTHER
         )
-    return RedirectResponse(url=result.target, status_code=status.HTTP_303_SEE_OTHER)
+    if result.verified:
+        # The payment or proof is recorded: never a 503 for it (#1671 item 6). With no
+        # address there is nowhere to send the customer, so the page says so, names no
+        # address and carries no personal data.
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8><title>Payment received</title>"
+            "<p>Your payment was received. You can close this page.</p>"
+        )
+    raise ProviderUnavailableError("The return addresses for this payment are not set")
 
 
 # --- administration -------------------------------------------------------------------

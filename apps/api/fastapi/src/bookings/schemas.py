@@ -4,11 +4,19 @@ from enum import Enum
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import EmailStr, Field, RootModel, field_validator, model_validator
+from pydantic import (
+    EmailStr,
+    Field,
+    RootModel,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from src.email_colour import normalise_hex
 from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
+from src.payments.config import host_is_listed, payments_settings
 from src.payments.schemas import ManualPaymentCreate
 from src.utils.reserved_names import is_reserved
 from src.utils.timezones import is_valid_timezone
@@ -221,9 +229,19 @@ class BookingMyBookingList(BaseModel):
 _PAYMENT_LINK_MAX = 2000
 
 
+def link_host_allowed(link: str | None) -> bool:
+    """True when a payment link is blank or on the provider allowlist (#1671 item 1,
+    ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
+    if not link:
+        return True
+    return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
+
+
 def normalise_payment_link(value: object) -> str | None:
     """The business's deposit payment link: https only, no spaces, no login in the
-    address, a real host. Blank clears it (21 Nov 2026)."""
+    address, a real host. Blank clears it (21 Nov 2026). The provider allowlist is
+    checked when a link is saved (``service._require_payment_link_provider``), not
+    here: this runs on stored profiles too, and a stored link must still load."""
     if value is None:
         return None
     if not isinstance(value, str):
@@ -619,6 +637,18 @@ class BookingProfilePublic(BookingProfileUpdate):
     )
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+    @computed_field(  # type: ignore[prop-decorator]
+        description=(
+            "False when the stored payment link is on no accepted provider (it was saved "
+            "before the allowlist, or the list changed). The link is kept but is not "
+            "offered to customers; the business should replace it. True when there is "
+            "no link."
+        )
+    )
+    @property
+    def payment_link_host_allowed(self) -> bool:
+        return link_host_allowed(self.deposit_payment_link)
 
 
 # --- gallery ---------------------------------------------------------------------

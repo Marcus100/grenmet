@@ -135,7 +135,7 @@ async def test_full_price_without_stripe_keeps_a_service_deposit(
     receipt = (await _book_with_proof(db_async, async_client, studio)).json()
     assert receipt["booking"]["deposit_minor"] == DEPOSIT
     # No card rail: the business's own payment link is the checkout (21 Nov 2026).
-    assert receipt["checkout_url"] == "https://pay.example.test/deposit/salon"
+    assert receipt["checkout_url"] == "https://paypal.me/salon"
 
 
 async def test_full_price_needs_the_payments_entitlement(

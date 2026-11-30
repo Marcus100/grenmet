@@ -91953,6 +91953,12 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "payment_link_host_allowed": {
+            "type": "boolean",
+            "title": "Payment Link Host Allowed",
+            "description": "False when the stored payment link is on no accepted provider (it was saved before the allowlist, or the list changed). The link is kept but is not offered to customers; the business should replace it. True when there is no link.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -91962,7 +91968,8 @@
           "id",
           "organisation_id",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "payment_link_host_allowed"
         ],
         "title": "BookingProfilePublic"
       },

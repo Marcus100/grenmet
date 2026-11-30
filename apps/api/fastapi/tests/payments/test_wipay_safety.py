@@ -527,11 +527,13 @@ async def test_the_test_checkout_returns_to_the_studio_settings_page(
 
 
 @pytest.mark.usefixtures("wipay_env")
-async def test_a_failed_redirect_keeps_the_verified_capture(
+async def test_a_verified_return_without_an_address_never_answers_503(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Once the proof or payment is recorded, the customer gets a page, not a 503
+    (#1671 item 6): the capture is committed and the page names no address."""
     from src.payments import return_urls
 
     org, admin, headers = await _org_with_wipay(db_async, async_client)
@@ -547,8 +549,9 @@ async def test_a_failed_redirect_keeps_the_verified_capture(
         ),
         follow_redirects=False,
     )
-    assert response.status_code == 503  # the customer gets an error page...
-    assert await _charges(db_async, intent_id) == 1  # ...but the capture is committed
+    assert response.status_code == 200, response.text
+    assert "payment" in response.text.lower()
+    assert await _charges(db_async, intent_id) == 1  # the capture is committed
     assert (await _intent_row(db_async, intent_id)).status == "succeeded"
     account = await _row(db_async, org.id)
     assert account.sandbox_verified_at is not None
