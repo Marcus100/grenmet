@@ -9,6 +9,7 @@ const LAURISTON_RE = /lauriston/iu;
 const SAMPLE_RE = /sample data/iu;
 const RECENT_RE = /recent movements.*not a live board/iu;
 const NO_ARRIVALS_RE = /no arrivals listed/iu;
+const ARRIVALS_RE = /arrivals/iu;
 
 const FLIGHTS: Flight[] = [
   {
@@ -103,6 +104,25 @@ describe("FlightBoard", () => {
     expect(inline.className).toContain("sm:hidden");
     const scroller = screen.getByTestId("flight-table-scroll");
     expect(scroller.className).toContain("overflow-x-auto");
+  });
+
+  it("puts a prominent sample caption above the board and keeps the board", () => {
+    render(<FlightBoard flights={FLIGHTS} />);
+    const caption = screen.getByTestId("sample-board-caption");
+    expect(caption).toHaveTextContent(
+      "Sample board, not live flights. Do not plan travel from these times."
+    );
+    expect(caption.getAttribute("role")).toBeNull();
+    const board = screen.getByRole("region", { name: ARRIVALS_RE });
+    expect(caption.nextElementSibling).toBe(board);
+    expect(screen.getByText("AA 1509")).toBeInTheDocument();
+  });
+
+  it("shows no sample caption for provider data", () => {
+    render(<FlightBoard flights={FLIGHTS} source="opensky" />);
+    expect(
+      screen.queryByTestId("sample-board-caption")
+    ).not.toBeInTheDocument();
   });
 
   it("labels provider data as recent movements, not sample or live", () => {

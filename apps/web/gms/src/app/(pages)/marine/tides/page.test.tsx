@@ -20,6 +20,13 @@ const NOV_12 = /12 Nov/u;
 const NOTE =
   "Predicted tides for Prickly Bay. Provisional, not for navigation.";
 
+const PROVISIONAL_DATUM_RE =
+  /measured from mean lower low water \(MLLW\), a provisional datum\./u;
+const OWNER_RE = /owner/iu;
+const TIDE_TOOL_RE = /tide tool/iu;
+
+const INTERNAL_SOURCE = "Prickly Bay predicted tides (owner's tide tool)";
+
 function tides(events: TidesResponse["events"]): TidesResponse {
   return { station: "pric", name: "Prickly Bay", events };
 }
@@ -89,6 +96,20 @@ describe("marine tides page", () => {
     expect(
       screen.queryByText("No predictions available for these dates.")
     ).toBeNull();
+  });
+
+  it("describes the heights datum in public words and never shows the internal source label", async () => {
+    mocks.fetch.mockResolvedValue({
+      status: "ok",
+      tides: { ...TWO_DAYS, source_label: INTERNAL_SOURCE },
+    });
+
+    await renderPage();
+
+    expect(screen.getByText(PROVISIONAL_DATUM_RE)).toBeTruthy();
+    expect(screen.queryByText(OWNER_RE)).toBeNull();
+    expect(screen.queryByText(TIDE_TOOL_RE)).toBeNull();
+    expect(document.body.textContent).not.toContain(INTERNAL_SOURCE);
   });
 
   it("keeps the section and says there are no predictions when the window is empty", async () => {
