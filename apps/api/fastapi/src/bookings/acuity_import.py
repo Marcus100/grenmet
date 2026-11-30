@@ -912,6 +912,26 @@ async def run_import(
     run would create (pass the number from the dry run). ``announce`` receives the
     target line before anything is saved.
     """
+    # Checked before the import: an apply run reserves its reference block in a
+    # separate committed transaction (references.reserve_committed), which a
+    # later rollback cannot undo, so a refused production run must not reach it.
+    if apply and settings.ENVIRONMENT != "local" and not confirm_production:
+        # A dry run still names the target, and reserves nothing.
+        preview = await import_csv(
+            session,
+            business_slug=business_slug,
+            csv_text=csv_text,
+            options=options,
+            now=now,
+            apply=False,
+        )
+        await session.rollback()
+        if announce is not None:
+            announce(f"Target: {preview.target}")
+        raise AcuityImportError(
+            f"This is the {settings.ENVIRONMENT} database. Add --confirm-production "
+            "to save here; nothing was saved."
+        )
     report = await import_csv(
         session,
         business_slug=business_slug,
@@ -923,11 +943,8 @@ async def run_import(
     if announce is not None:
         announce(f"Target: {report.target}")
     try:
-        if apply and settings.ENVIRONMENT != "local" and not confirm_production:
-            raise AcuityImportError(
-                f"This is the {settings.ENVIRONMENT} database. Add --confirm-production "
-                "to save here; nothing was saved."
-            )
+        # A mismatched count is only known after the import, so its reserved
+        # numbers stay unused (a gap; references stay unique).
         if apply and expect_count is not None and report.created != expect_count:
             raise AcuityImportError(
                 f"--expect-count is {expect_count} but this run would create "

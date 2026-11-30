@@ -886,6 +886,16 @@ def test_notes_are_cut_to_the_limit_and_blank_notes_are_none() -> None:
     assert acuity_import.clip_notes("\x00   ") is None
 
 
+async def _reference_next(db: AsyncSession, organisation_id: str) -> int:
+    value = await db.scalar(
+        select(BookingProfile.reference_next)
+        .where(BookingProfile.organisation_id == organisation_id)
+        .execution_options(populate_existing=True)
+    )
+    assert value is not None
+    return value
+
+
 async def test_production_needs_confirm_production_and_prints_the_target(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -894,6 +904,7 @@ async def test_production_needs_confirm_production_and_prints_the_target(
     # Outside local, hashing refuses an empty pepper; the test supplies one.
     monkeypatch.setattr(acuity_import.settings, "EMAIL_HASH_PEPPER", "test-pepper")
     lines: list[str] = []
+    reference_next_before = await _reference_next(db_async, salon.org_id)
 
     with pytest.raises(AcuityImportError, match="--confirm-production"):
         await run_import(
@@ -907,6 +918,8 @@ async def test_production_needs_confirm_production_and_prints_the_target(
     assert await _bookings(db_async, salon.org_id) == []
     assert lines and "environment production" in lines[0]
     assert salon.org_id in lines[0]
+    # The refused run reserved no references (the block is committed separately).
+    assert await _reference_next(db_async, salon.org_id) == reference_next_before
 
     report = await _run(db_async, salon, apply=True, confirm_production=True)
     assert report.applied is True
