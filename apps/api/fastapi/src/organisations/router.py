@@ -33,7 +33,7 @@ from . import (
     verification,
 )
 from .api_key_auth import ApiKeyCaller
-from .exceptions import OrganisationNotFoundError
+from .exceptions import MemberRemovalConflictError, OrganisationNotFoundError
 from .models import (
     Membership,
     MembershipRole,
@@ -959,6 +959,7 @@ async def delete_member_admin(
         admin_members.remove(
             session, admin, organisation_id, membership_id, reason=payload.reason
         ),
+        conflict=MemberRemovalConflictError,
     )
 
 
@@ -1062,7 +1063,9 @@ async def delete_member(
 ) -> Response:
     _require_path_match(context, organisation_id)
     revoked = await team.run_and_commit(
-        session, members.remove_member(session, context, membership_id)
+        session,
+        members.remove_member(session, context, membership_id),
+        conflict=MemberRemovalConflictError,
     )
     if revoked is None:
         return Response(status_code=http_status.HTTP_204_NO_CONTENT)

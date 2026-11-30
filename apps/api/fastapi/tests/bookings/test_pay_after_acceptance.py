@@ -37,9 +37,11 @@ from src.outbox import Outbox
 from src.payments.exceptions import ProviderUnavailableError
 from src.payments.models import IntentStatus, LedgerEntry
 from src.utils.datetime import utc_now
+from tests.bookings import test_public_bookings as public_tests
 from tests.bookings.test_calendar_feed import _feed_path
 from tests.bookings.test_deposits import (
     DEPOSIT,
+    DEPOSIT_LINK,
     _book_deposit,
     _deposit_studio,
     _drain,
@@ -54,10 +56,19 @@ from tests.bookings.test_public_bookings import (
     _booking_for,
     _emails,
     _slots,
-    _studio,
 )
 from tests.email_payload import payload_text
 from tests.payments import conftest as payments_conftest
+
+
+async def _studio(
+    db: AsyncSession, client: httpx.AsyncClient, **profile: object
+) -> Studio:
+    """A studio with the business's own payment link, so its deposits have a route
+    (a business with no online rail takes no deposit, 21 Nov 2026)."""
+    profile.setdefault("deposit_payment_link", DEPOSIT_LINK)
+    return await public_tests._studio(db, client, **profile)
+
 
 import_module("src.bookings.outbox_handlers")  # registers bookings.deposit_paid
 stripe_env = payments_conftest.stripe_env
@@ -358,8 +369,9 @@ async def test_case_3_accepting_starts_the_hold_and_emails_how_to_pay(
     assert "Babydoll Beauty Bar has accepted your booking request." in text
     assert "XCD 50.00" in text
     assert "Pay by" in text
-    # No Stripe key in this test: the business takes the payment itself.
-    assert "will tell you how to pay" in text
+    # The business's payment link is the way to pay (no online rail, no link: no deposit).
+    assert "Pay XCD 50.00 by" in text
+    assert "will tell you how to pay" not in text
 
     # The sweeper counts from the acceptance, not from two days ago.
     assert (

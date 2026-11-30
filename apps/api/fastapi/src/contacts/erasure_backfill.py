@@ -1,9 +1,10 @@
 """One-off backfill: erasure's clearing rules for contacts erased before they existed (#2028).
 
-``erase_contact`` returns at once for a contact that is already erased, so every
-clearing rule erasure learned later only ever reached later erasures. This job
-applies the same rules to the erased contacts that still hold a copy of the
-person's details:
+``erase_contact`` used to return at once for a contact that was already erased, so
+every clearing rule erasure learned later only reached later erasures. Since #2085,
+erasing again re-runs the hooks one contact at a time; this job applies the same
+rules in bulk, and also the mail purge matched by the hash tombstone, to the erased
+contacts that still hold a copy of the person's details:
 
 * the copies (booking notes and copied names, event notes, cancel reasons, walk-in
   order names and phones) are cleared by ``references.erase_all``, the hooks that

@@ -69,7 +69,7 @@ describe("Turnstile", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders nothing and loads no script without a site key", async () => {
+  it("keeps an empty container and loads no script without a site key", async () => {
     const Turnstile = await loadComponent();
     const api = fakeApi();
     window.turnstile = api as unknown as Window["turnstile"];
@@ -77,7 +77,7 @@ describe("Turnstile", () => {
 
     const { container } = render(<Turnstile onToken={onToken} siteKey="" />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(container.firstElementChild).toBeEmptyDOMElement();
     expect(api.render).not.toHaveBeenCalled();
     expect(injectedScripts()).toHaveLength(0);
     expect(onToken).not.toHaveBeenCalled();

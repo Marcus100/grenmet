@@ -665,3 +665,23 @@ async def require_superuser_session(
     authenticator, and a session that passed two-step sign-in (ADR-0059 rule 1)."""
     require_superuser_mfa(user)
     await require_mfa_session(session, user, token=token)
+
+
+async def erase_open_to(session: AsyncSession, *, email: str) -> int:
+    """Delete open superuser invitations addressed to a deleted account (#1629). The
+    caller commits. Their audit rows hold no address and stay. Returns the count."""
+    clean = normalise(email)
+    rows = (
+        await session.scalars(
+            select(SuperuserInvitation)
+            .where(
+                SuperuserInvitation.email == clean,
+                SuperuserInvitation.accepted_at.is_(None),
+                SuperuserInvitation.revoked_at.is_(None),
+            )
+            .with_for_update()
+        )
+    ).all()
+    for row in rows:
+        await session.delete(row)
+    return len(rows)

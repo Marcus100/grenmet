@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import deposit_payments, public
 from src.bookings.models import Service
+from tests.bookings import test_public_bookings as public_tests
 from tests.bookings.booking_day import utc_iso
 from tests.bookings.test_deposits import (
     DEPOSIT,
+    DEPOSIT_LINK,
     _book_deposit,
     _book_paying_first,
     _cancel,
@@ -31,9 +33,18 @@ from tests.bookings.test_public_bookings import (
     _booking_for,
     _emails,
     _slots,
-    _studio,
 )
 from tests.email_payload import payload_html, payload_text
+
+
+async def _studio(
+    db: AsyncSession, client: httpx.AsyncClient, **profile: object
+) -> Studio:
+    """A studio with the business's own payment link, so its deposits have a route
+    (a business with no online rail takes no deposit, 21 Nov 2026)."""
+    profile.setdefault("deposit_payment_link", DEPOSIT_LINK)
+    return await public_tests._studio(db, client, **profile)
+
 
 PRICE = 21000
 

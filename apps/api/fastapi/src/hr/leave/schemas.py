@@ -74,6 +74,9 @@ class LeaveRequestPublic(SubmittedFormPublic):
     workflow_instance_id: uuid.UUID | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    # Filled by GET /hr/leave-requests/me only; null on other leave routes.
+    organisation_id: str | None = None
+    department_name: str | None = None
 
 
 class LeaveRequestListPublic(BaseModel):

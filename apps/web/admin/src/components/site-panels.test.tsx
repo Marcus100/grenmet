@@ -1,12 +1,22 @@
 import type { PublicSiteAdmin } from "@barrelsgd/api-client";
-import { render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SitesError, SitesLoading, SitesPanel } from "@/components/site-panels";
+
+const { clearSiteSecretAction } = vi.hoisted(() => ({
+  clearSiteSecretAction: vi.fn((_data: FormData) => Promise.resolve()),
+}));
 
 vi.mock("@/app/(console)/organisations/site-actions", () => {
   const action = () => Promise.resolve(undefined as never);
   return {
-    clearSiteSecretAction: action,
+    clearSiteSecretAction,
     createSiteAction: action,
     updateSiteAction: action,
   };
@@ -61,6 +71,32 @@ describe("SitesPanel", () => {
     expect(secret.type).toBe("password");
     expect(secret.value).toBe("");
     expect(screen.getByRole("button", { name: "Clear secret" })).toBeTruthy();
+  });
+
+  it("asks before clearing the secret, then sends the organisation and site", async () => {
+    render(<SitesPanel organisationId="org_1" sites={[site]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear secret" }));
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Clear this site's Turnstile secret?",
+    });
+    expect(clearSiteSecretAction).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm clear" })
+    );
+
+    await waitFor(() => expect(clearSiteSecretAction).toHaveBeenCalledTimes(1));
+    expect(
+      Object.fromEntries(clearSiteSecretAction.mock.calls[0]?.[0] ?? [])
+    ).toEqual({ organisation_id: "org_1", site_id: "site_1" });
+  });
+
+  it("cancelling the clear changes nothing", () => {
+    clearSiteSecretAction.mockClear();
+    render(<SitesPanel organisationId="org_1" sites={[site]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear secret" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(clearSiteSecretAction).not.toHaveBeenCalled();
   });
 
   it("hides Clear secret when none is set", () => {

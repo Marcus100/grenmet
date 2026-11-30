@@ -17,6 +17,7 @@ import type {
   PaymentsCreateConnectOnboardingLinkStatus401,
   PaymentsCreateConnectOnboardingLinkStatus403,
   PaymentsCreateConnectOnboardingLinkStatus422,
+  PaymentsCreateConnectOnboardingLinkStatus429,
   PaymentsCreateConnectOnboardingLinkStatus502,
   PaymentsCreateConnectOnboardingLinkStatus503,
 } from "../models/PaymentsCreateConnectOnboardingLink.js";
@@ -38,6 +39,7 @@ export function paymentsCreateConnectOnboardingLinkMutationOptions<
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
+      | PaymentsCreateConnectOnboardingLinkStatus429
       | PaymentsCreateConnectOnboardingLinkStatus502
       | PaymentsCreateConnectOnboardingLinkStatus503
     >,
@@ -68,6 +70,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
         | PaymentsCreateConnectOnboardingLinkStatus401
         | PaymentsCreateConnectOnboardingLinkStatus403
         | PaymentsCreateConnectOnboardingLinkStatus422
+        | PaymentsCreateConnectOnboardingLinkStatus429
         | PaymentsCreateConnectOnboardingLinkStatus502
         | PaymentsCreateConnectOnboardingLinkStatus503
       >,
@@ -93,6 +96,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
+      | PaymentsCreateConnectOnboardingLinkStatus429
       | PaymentsCreateConnectOnboardingLinkStatus502
       | PaymentsCreateConnectOnboardingLinkStatus503
     >,
@@ -106,6 +110,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
+      | PaymentsCreateConnectOnboardingLinkStatus429
       | PaymentsCreateConnectOnboardingLinkStatus502
       | PaymentsCreateConnectOnboardingLinkStatus503
     >,
@@ -124,6 +129,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
+      | PaymentsCreateConnectOnboardingLinkStatus429
       | PaymentsCreateConnectOnboardingLinkStatus502
       | PaymentsCreateConnectOnboardingLinkStatus503
     >,

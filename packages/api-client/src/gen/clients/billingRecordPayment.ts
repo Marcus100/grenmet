@@ -11,7 +11,7 @@ import type {
 } from "../models/BillingRecordPayment.js";
 
 /**
- * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422).
+ * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true` instead of recording the payment twice; the same key with another body is 409.
  * @summary Record a manual payment
  * {@link /api/v1/billing/invoices/:invoice_id/payments}
  */

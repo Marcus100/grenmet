@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
@@ -12,6 +12,11 @@ once CI is green and the review is clean. The owner decides when a
 asks. The owner merges into `staging` (agents do not arm auto-merge).
 Main merges and production publication or deployment require separate explicit
 authorization (see `AGENTS.md`).
+
+Since 30 November 2026 the owner has asked for a standing weekly train
+(`docs/scrum.md` → Weekly release train): agents open the promotion PR every
+Tuesday 09:00 without a separate request, staging soaks overnight, and the
+owner makes the go or no-go call on Wednesday 08:00.
 
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening
@@ -202,7 +207,7 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - `/runtime-env.js` on each web app carries that environment's public settings (site and API address, Sentry, Turnstile key). It is cached up to 60 seconds, including at Cloudflare, so a settings change reaches browsers within a minute.
 
-- API health: `curl -fsS https://api.barrels.gd/api/v1/utils/health-check/`
+- API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
 
 ## Irreversible data migrations need a verified backup first
@@ -452,6 +457,25 @@ schema. A migration that cannot satisfy this needs a written recovery plan in th
 pull request before it merges. Do not run a migration `down` in production to roll
 back: restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
+
+How the older release starts on the newer schema: each prestart records its
+migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+that a newer, compatible release already migrated the main database and skips its
+own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+Two limits:
+
+- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
+  janitorial and transport databases migrate unconditionally. Before any migration,
+  prestart runs a preflight (`src/utils/rollback_preflight.py`, #2073). If one of
+  those databases is at a revision the older image does not ship, prestart exits
+  before migrating anything and logs one message that names the database and its
+  revision ids. The rollback is refused up front, so nothing is half-migrated, and
+  the recovery is to roll forward or restore from backup (this section). Per-database
+  lineage, which would let such a rollback start, is later work. Check the release's
+  migration list before rolling back.
+- **Not before the lineage release.** An image from before the lineage tables
+  existed (PR #2063) has no such check: rolling back to it fails in prestart and
+  its readiness answers 503. Roll back only to releases that include #2063.
 
 **Web public settings.** A wrong site, API or Sentry value is fixed
 by correcting the GitHub environment variable and redeploying; no rebuild.

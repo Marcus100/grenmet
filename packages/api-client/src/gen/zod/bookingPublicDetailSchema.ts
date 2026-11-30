@@ -13,6 +13,12 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 export const bookingPublicDetailSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference, such as BBB-1001, to quote to the business. It does not open the booking."
+      ),
     status: bookingStatusSchema,
     business_name: z
       .string()
@@ -107,6 +113,12 @@ export const bookingPublicDetailSchema = z
         "Only for a new-clients-only service: it is meant to be booked at least this many days before the first appointment in `first_visit_categories`."
       ),
     first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+    rebook_reminder_days: z
+      .union([z.int(), z.null()])
+      .optional()
+      .describe(
+        "The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off."
+      ),
     hold_ends_at: z
       .union([z.iso.datetime(), z.null()])
       .optional()

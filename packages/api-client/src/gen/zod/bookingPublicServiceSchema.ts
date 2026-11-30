@@ -55,4 +55,10 @@ export const bookingPublicServiceSchema = z.object({
       "With `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories`. Informational."
     ),
   first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  rebook_after_days: z
+    .union([z.int(), z.null()])
+    .optional()
+    .describe(
+      "Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit."
+    ),
 });

@@ -18,6 +18,7 @@ import type {
   PaymentsGetConnectStatusStatus401,
   PaymentsGetConnectStatusStatus403,
   PaymentsGetConnectStatusStatus422,
+  PaymentsGetConnectStatusStatus429,
   PaymentsGetConnectStatusStatus503,
 } from "../models/PaymentsGetConnectStatus.js";
 
@@ -41,6 +42,7 @@ export function paymentsGetConnectStatusQueryOptions(
       | PaymentsGetConnectStatusStatus401
       | PaymentsGetConnectStatusStatus403
       | PaymentsGetConnectStatusStatus422
+      | PaymentsGetConnectStatusStatus429
       | PaymentsGetConnectStatusStatus503
     >,
     PaymentsGetConnectStatusStatus200,
@@ -83,6 +85,7 @@ export function usePaymentsGetConnectStatus<
           | PaymentsGetConnectStatusStatus401
           | PaymentsGetConnectStatusStatus403
           | PaymentsGetConnectStatusStatus422
+          | PaymentsGetConnectStatusStatus429
           | PaymentsGetConnectStatusStatus503
         >,
         TData,
@@ -116,6 +119,7 @@ export function usePaymentsGetConnectStatus<
       | PaymentsGetConnectStatusStatus401
       | PaymentsGetConnectStatusStatus403
       | PaymentsGetConnectStatusStatus422
+      | PaymentsGetConnectStatusStatus429
       | PaymentsGetConnectStatusStatus503
     >
   > & { queryKey: TQueryKey };

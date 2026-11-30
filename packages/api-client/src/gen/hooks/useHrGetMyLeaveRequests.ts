@@ -17,6 +17,7 @@ import type {
   HrGetMyLeaveRequestsStatus200,
   HrGetMyLeaveRequestsStatus401,
   HrGetMyLeaveRequestsStatus403,
+  HrGetMyLeaveRequestsStatus404,
   HrGetMyLeaveRequestsStatus422,
 } from "../models/HrGetMyLeaveRequests.js";
 
@@ -41,6 +42,7 @@ export function hrGetMyLeaveRequestsQueryOptions(
     ResponseErrorConfig<
       | HrGetMyLeaveRequestsStatus401
       | HrGetMyLeaveRequestsStatus403
+      | HrGetMyLeaveRequestsStatus404
       | HrGetMyLeaveRequestsStatus422
     >,
     HrGetMyLeaveRequestsStatus200,
@@ -59,7 +61,7 @@ export function hrGetMyLeaveRequestsQueryOptions(
 }
 
 /**
- * @description Return leave requests for the current user.
+ * @description Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.
  * @summary List my leave requests
  * {@link /api/v1/hr/leave-requests/me}
  */
@@ -82,6 +84,7 @@ export function useHrGetMyLeaveRequests<
         ResponseErrorConfig<
           | HrGetMyLeaveRequestsStatus401
           | HrGetMyLeaveRequestsStatus403
+          | HrGetMyLeaveRequestsStatus404
           | HrGetMyLeaveRequestsStatus422
         >,
         TData,
@@ -114,6 +117,7 @@ export function useHrGetMyLeaveRequests<
     ResponseErrorConfig<
       | HrGetMyLeaveRequestsStatus401
       | HrGetMyLeaveRequestsStatus403
+      | HrGetMyLeaveRequestsStatus404
       | HrGetMyLeaveRequestsStatus422
     >
   > & { queryKey: TQueryKey };

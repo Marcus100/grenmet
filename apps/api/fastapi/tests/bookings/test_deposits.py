@@ -1,5 +1,6 @@
 """Bookings B6: deposits, paid handler, expiry sweeper, refund policy."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from importlib import import_module
@@ -37,6 +38,7 @@ from tests.payments import conftest as payments_conftest
 import_module("src.bookings.outbox_handlers")  # registers bookings.deposit_paid
 stripe_env = payments_conftest.stripe_env
 DEPOSIT = 5000
+DEPOSIT_LINK = "https://pay.example.test/deposit/salon"
 PAYMENTS = "/api/v1/payments"
 
 
@@ -47,6 +49,9 @@ async def _deposit_studio(
     apps: tuple[str, ...] = ("bookings", "payments"),
     **profile: object,
 ) -> Studio:
+    # A business with no online rail takes no deposit (21 Nov 2026). These tests
+    # cover the staff-recorded path, so the studio gets a payment link by default.
+    profile.setdefault("deposit_payment_link", DEPOSIT_LINK)
     studio = await _studio(db, client, apps=apps, **profile)
     # The service route is behind the bookings entitlement; set the deposit in SQL
     # so the helper works whatever `apps` holds.
@@ -161,7 +166,8 @@ async def test_deposit_booking_waits_for_payment_and_holds_the_slot(
     receipt = await _book_deposit(async_client, studio, db=db_async)
 
     assert receipt["payment_required"] is True
-    assert receipt["checkout_url"] is None  # no Stripe key: the studio records it
+    # No Stripe key: the business's payment link is the checkout; staff record it.
+    assert receipt["checkout_url"] == DEPOSIT_LINK
     booking = receipt["booking"]
     assert booking["status"] == "pending_payment"
     assert booking["deposit_minor"] == DEPOSIT
@@ -224,6 +230,54 @@ async def test_a_replayed_create_returns_the_same_checkout(
         .where(Intent.organisation_id == studio.org_id)
     )
     assert count == 1
+
+
+async def test_a_double_clicked_deposit_checkout_opens_one_session(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    stripe_env: payments_conftest.StripeStub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two identical submits at once (sequential replays are covered above): Stripe
+    answers slowly, so the second arrives while the first holds its claim, and it
+    gets the first receipt instead of a second intent or Checkout session."""
+    studio = await _deposit_studio(db_async, async_client)
+    slots = await _slots(async_client, studio)
+    proof = await get_proof(db_async, async_client, studio, slots[0], "bo@example.com")
+    payments_conftest.slow_stripe(monkeypatch)
+    same = {
+        "key": "deposit-double-click-1",
+        "customer_email": "bo@example.com",
+        "email_proof": proof,
+    }
+    one, two = await asyncio.gather(
+        _book(async_client, studio, slots[0], **same),
+        _book(async_client, studio, slots[0], **same),
+    )
+    assert one.status_code == two.status_code == 201, (one.text, two.text)
+    assert one.json() == two.json()
+    assert sorted(r.headers.get("Idempotency-Replayed", "") for r in (one, two)) == [
+        "",
+        "true",
+    ]
+    checkouts = [
+        r
+        for r in stripe_env.requests
+        if r.method == "POST" and r.url.path == "/v1/checkout/sessions"
+    ]
+    assert len(checkouts) == 1
+    intents = await db_async.scalar(
+        select(func.count())
+        .select_from(Intent)
+        .where(Intent.organisation_id == studio.org_id)
+    )
+    assert intents == 1
+    bookings = await db_async.scalar(
+        select(func.count())
+        .select_from(Booking)
+        .where(Booking.organisation_id == studio.org_id)
+    )
+    assert bookings == 1
 
 
 async def test_a_deposit_without_the_payments_entitlement_is_ignored(

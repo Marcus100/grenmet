@@ -14,6 +14,7 @@ vi.mock("@/lib/booking-api", () => ({
 vi.mock("./actions", () => ({
   cancelMyBooking: vi.fn(),
   rescheduleMyBooking: vi.fn(),
+  stopMyRebookReminder: vi.fn(),
   loadRescheduleSlots: { bind: vi.fn(() => vi.fn()) },
 }));
 vi.mock("next/navigation", () => ({

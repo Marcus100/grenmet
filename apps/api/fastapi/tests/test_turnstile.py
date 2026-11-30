@@ -274,3 +274,42 @@ async def test_site_policy_inherit_follows_global_settings(
     _enable(monkeypatch)
     with pytest.raises(turnstile.VerificationFailedError):
         await turnstile.require_turnstile(_request(), None, _Policy("inherit"))
+
+
+@pytest.mark.parametrize("status", [400, 403, 404])
+async def test_other_4xx_answers_are_rejected(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    _enable(monkeypatch)
+    _use(monkeypatch, lambda _: httpx.Response(status, json={}))
+    outcome = await turnstile._siteverify("tok", None, "s3cret")
+    assert outcome is turnstile.TurnstileOutcome.REJECTED
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+async def test_rate_limit_and_server_errors_are_unreachable(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    _enable(monkeypatch)
+    _use(monkeypatch, lambda _: httpx.Response(status, json={}))
+    outcome = await turnstile._siteverify("tok", None, "s3cret")
+    assert outcome is turnstile.TurnstileOutcome.UNREACHABLE
+
+
+async def test_a_malformed_body_is_rejected_not_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _enable(monkeypatch)
+    _use(monkeypatch, lambda _: httpx.Response(200, content=b"<html>not json"))
+    outcome = await turnstile._siteverify("tok", None, "s3cret")
+    assert outcome is turnstile.TurnstileOutcome.REJECTED
+
+
+async def test_a_timeout_is_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    _enable(monkeypatch)
+    _use(monkeypatch, slow)
+    outcome = await turnstile._siteverify("tok", None, "s3cret")
+    assert outcome is turnstile.TurnstileOutcome.UNREACHABLE

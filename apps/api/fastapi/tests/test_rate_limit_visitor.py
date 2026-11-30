@@ -223,14 +223,14 @@ async def test_turnstile_survives_non_ascii_secret_header(
     seen: list[str | None] = []
 
     async def fake_verify(
-        _token: str, ip: str | None, _secret: str | None = None
-    ) -> bool:
+        _token: str | None, ip: str | None, _secret: str | None = None
+    ) -> turnstile.TurnstileOutcome:
         seen.append(ip)
-        return True
+        return turnstile.TurnstileOutcome.PASSED
 
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", "k")
-    monkeypatch.setattr(turnstile, "verify_turnstile", fake_verify)
+    monkeypatch.setattr(turnstile, "_siteverify", fake_verify)
     headers = {VISITOR_IP_HEADER: "203.0.113.7", VISITOR_SECRET_HEADER: "caf\xe9" * 12}
     await turnstile.require_turnstile(_request(headers), "tok")
     assert seen == ["10.0.0.9"]
@@ -254,14 +254,14 @@ async def _turnstile_ip(
     seen: list[str | None] = []
 
     async def fake_verify(
-        _token: str, ip: str | None, _secret: str | None = None
-    ) -> bool:
+        _token: str | None, ip: str | None, _secret: str | None = None
+    ) -> turnstile.TurnstileOutcome:
         seen.append(ip)
-        return True
+        return turnstile.TurnstileOutcome.PASSED
 
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", "k")
-    monkeypatch.setattr(turnstile, "verify_turnstile", fake_verify)
+    monkeypatch.setattr(turnstile, "_siteverify", fake_verify)
     await turnstile.require_turnstile(request, "tok")
     return seen[0]
 

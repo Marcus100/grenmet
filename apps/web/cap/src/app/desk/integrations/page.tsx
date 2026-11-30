@@ -5,6 +5,7 @@ import {
   DeskUnavailable,
   grenadaTime,
 } from "@/components/desk/desk-panels";
+import { WebhookManager } from "@/components/desk/webhook-manager";
 import { getIntegrations } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
 import {
@@ -12,6 +13,7 @@ import {
   groupRecords,
   INTEGRATION_GROUPS,
   type IntegrationRecord,
+  webhookRows,
 } from "@/lib/desk/integrations";
 import { reportError } from "@/lib/report-error";
 
@@ -19,8 +21,9 @@ export const metadata: Metadata = { title: "Integrations" };
 export const dynamic = "force-dynamic";
 
 /**
- * Read-only status of publishing channels. A configured row or a queued job
- * does not prove that anyone received a warning, and the page says so.
+ * Publishing channels. Webhooks can be added, changed and disabled here; the
+ * other channels are read-only status. A configured row or a queued job does not
+ * prove that anyone received a warning, and the page says so.
  */
 export default async function IntegrationsPage() {
   const gate = await requireDeskGate("/desk/integrations");
@@ -44,12 +47,25 @@ export default async function IntegrationsPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">CAP integrations</h1>
       <p className="text-body-sm text-muted-foreground">
-        This page is read-only. Configuration and queued jobs are not proof that
-        a warning was delivered to anyone. &ldquo;Not configured&rdquo; means
-        nothing is set up for that channel yet.
+        Other channels are read-only. Configuration and queued jobs are not
+        proof that a warning was delivered to anyone. &ldquo;Not
+        configured&rdquo; means nothing is set up for that channel yet.
       </p>
       {INTEGRATION_GROUPS.map((group) => {
         const records = groupRecords(response, group.key);
+        if (group.key === "webhooks") {
+          return (
+            <section className="space-y-3" key={group.key}>
+              <h2 className="text-lg font-semibold">
+                {group.title}{" "}
+                <span className="text-muted-foreground font-normal">
+                  ({records.length})
+                </span>
+              </h2>
+              <WebhookManager webhooks={webhookRows(records)} />
+            </section>
+          );
+        }
         return (
           <section className="space-y-3" key={group.key}>
             <h2 className="text-lg font-semibold">

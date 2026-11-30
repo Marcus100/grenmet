@@ -24,6 +24,7 @@ async function loadSentry() {
       readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
     release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
     tracesSampleRate: 0,
+    traceLifecycle: privacy.sentryTraceLifecycle,
     dataCollection: privacy.sentryDataCollection,
     ignoreSpans: privacy.sentryIgnoredSpans,
     beforeSend: privacy.scrubSentryEvent,

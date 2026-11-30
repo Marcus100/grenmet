@@ -301,6 +301,8 @@ const data = await authApiFetch<MyType>(authConfig, "/some/endpoint", {
 
 The URL is built as `authApiBaseUrl + authApiPrefix + path`. Do not include the prefix in `path`.
 
+`accessToken` is sent as `Authorization: Bearer`; `idempotencyKey` as the `Idempotency-Key` header (ADR-0026), for routes that require one.
+
 ---
 
 ## Types

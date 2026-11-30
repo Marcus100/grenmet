@@ -66,7 +66,7 @@ from src.contacts.models import Contact
 from src.utils.datetime import utc_now
 from src.utils.email_hash import normalise_email
 
-from . import emails, public
+from . import emails, public, references
 from . import service as booking_service
 from .contact import normalise_phone
 from .models import (
@@ -650,9 +650,11 @@ class _Importer:
                 customer = await public.customer_for_contact(
                     self.session, self.profile.organisation_id, contact, self.now
                 )
+                reference = await references.next_reference(self.session, self.profile)
                 _token, token_hash = public.new_manage_token()
                 booking = Booking(
                     organisation_id=self.profile.organisation_id,
+                    reference=reference,
                     provider_id=provider.id,
                     service_id=svc.id,
                     customer_id=customer.id,

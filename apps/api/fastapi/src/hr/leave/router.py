@@ -231,23 +231,38 @@ async def action_leave_request(
     "/leave-requests/me",
     response_model=LeaveRequestListPublic,
     summary="List my leave requests",
-    description="Return leave requests for the current user.",
+    description="Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.",
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Leave requests returned"},
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "No live employment for the caller in this organisation",
+        },
     },
 )
 async def read_my_leave_requests(
-    session: SessionDep, current_user: CurrentUser, pagination: PaginationDep
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    organisation_id: str | None = None,
 ) -> Any:
-    rows, total = await service.list_leave_requests(
+    rows, total = await service.list_my_leave_requests(
         session=session,
         current_user=current_user,
+        organisation_id=organisation_id,
         skip=pagination.skip,
         limit=pagination.limit,
     )
+    items = await submission_list(
+        session, [leave for leave, _, _ in rows], LeaveRequestPublic
+    )
+    for item, (_, department_name, org_id) in zip(items, rows, strict=True):
+        item.department_name = department_name
+        item.organisation_id = org_id
     return LeaveRequestListPublic(
-        data=await submission_list(session, rows, LeaveRequestPublic),
+        data=items,
         count=total,
         page=pagination.page,
         size=pagination.size,

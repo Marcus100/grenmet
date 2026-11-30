@@ -1,7 +1,9 @@
 """Fixtures for the payments tests: a Stripe test-mode stub over httpx.MockTransport."""
 
+import asyncio
 import json
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -209,6 +211,38 @@ def stripe_env(monkeypatch: pytest.MonkeyPatch) -> StripeStub:
     )
     monkeypatch.setattr(stripe_module, "_transport", httpx.MockTransport(handler))
     return stub
+
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def wrap_stripe(
+    monkeypatch: pytest.MonkeyPatch,
+    make: Callable[
+        [Handler], Handler | Callable[[httpx.Request], Awaitable[httpx.Response]]
+    ],
+) -> None:
+    """Swap the stub's transport (``stripe_env`` must be active) for one built around
+    its handler, for example to slow it down or lose an answer."""
+    transport = stripe_module._transport
+    assert isinstance(transport, httpx.MockTransport)
+    monkeypatch.setattr(
+        stripe_module, "_transport", httpx.MockTransport(make(transport.handler))
+    )
+
+
+def slow_stripe(monkeypatch: pytest.MonkeyPatch, seconds: float = 0.3) -> None:
+    """Every Stripe answer takes ``seconds``, so a concurrent twin request arrives
+    while the first one is still inside its transaction."""
+
+    def make(inner: Handler) -> Callable[[httpx.Request], Awaitable[httpx.Response]]:
+        async def handler(request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(seconds)
+            return inner(request)
+
+        return handler
+
+    wrap_stripe(monkeypatch, make)
 
 
 def signed(

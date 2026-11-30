@@ -10,10 +10,12 @@ Routers commit; service functions flush.
 
 import uuid
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
 
+from src import idempotency
 from src.auth.policy import require_permission
 from src.dependencies import AdminUser, CurrentUser, SessionDep
 from src.feature_flags.dependencies import require_org_flag
@@ -24,6 +26,7 @@ from src.openapi_responses import (
     BAD_REQUEST,
     CONFLICT,
     NOT_FOUND,
+    RateLimitedBody,
     ResponseMap,
 )
 from src.organisations.dependencies import (
@@ -33,12 +36,17 @@ from src.organisations.dependencies import (
 )
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
+from src.rate_limit import account_address, limiter, remember_account
 
-from . import schemas, service
+from . import merchant_accounts, schemas, service
 from .connect import accounts as connect_accounts
 from .connect import disputes as connect_disputes
 from .connect import webhook as connect_webhook
-from .models import IntentStatus, LedgerKind
+from .exceptions import PaymentsValidationError, ProviderUnavailableError
+from .models import IntentStatus, LedgerKind, ProviderKey
+
+#: The online providers a business sets up for itself (the rest are platform rails).
+MerchantProvider = Literal["wipay"]
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -51,9 +59,24 @@ ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
 ]
 
+
+async def _limit_connect_account(
+    request: Request, org: ConnectOrgManager
+) -> OrgContext:
+    """Key the Connect routes' rate limit on the signed-in member, not the shared
+    web-host address (``rate_limit.account_address``)."""
+    remember_account(request, org.user.id)
+    return org
+
+
+ConnectRateLimitedOrgManager = Annotated[OrgContext, Depends(_limit_connect_account)]
+
 # Stripe Connect routes are gated by the ``payments-stripe-connect`` flag (story 5.5):
 # 404 while it is off, so a switched-off feature looks like it does not exist.
 _CONNECT_FLAG = require_org_flag(PAYMENTS_STRIPE_CONNECT)
+_CONNECT_RATE_LIMITED: ResponseMap = {
+    429: {"model": RateLimitedBody, "description": "Too many requests"}
+}
 
 WRITE_ERRORS: ResponseMap = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 _UNAVAILABLE: ResponseMap = {
@@ -85,6 +108,11 @@ async def create_intent(
     *, session: SessionDep, org: PaymentsOrgAdmin, payload: schemas.PaymentIntentCreate
 ) -> Any:
     service.reject_reserved_source(payload.source_type)
+    if payload.provider is ProviderKey.WIPAY:
+        # WiPay checkouts start from the booking flow or the test checkout only.
+        raise PaymentsValidationError(
+            "WiPay checkouts are started by the booking flow, not by this route"
+        )
     result = await service.create_intent(
         session, organisation_id=org.organisation_id, actor=org.user, payload=payload
     )
@@ -185,24 +213,122 @@ async def record_manual_payment(
     summary="Refund a payment",
     description=(
         "Hand money back. The total refunded cannot exceed what was collected "
-        "(422 when it would)."
+        "(422 when it would). Requires an `Idempotency-Key` header: the same key "
+        "and body replays the first answer with `Idempotency-Replayed: true`, the "
+        "same key with another body is 409. The refund's id comes from the key, so "
+        "a retry after a lost answer never refunds twice; after a provider refusal, "
+        "refund again with a new key."
     ),
     operation_id="paymentsCreateRefund",
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
 )
 async def create_refund(
     *,
+    response: Response,
     session: SessionDep,
     org: PaymentsOrgAdmin,
     intent_id: uuid.UUID,
     payload: schemas.PaymentRefundCreate,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
-    result = await service.refund_intent(
+    async def refund_once() -> tuple[int, dict[str, Any]]:
+        refund = await service.refund_intent(
+            session,
+            organisation_id=org.organisation_id,
+            intent_id=intent_id,
+            actor=org.user,
+            payload=payload,
+            refund_id=_refund_id_for(org.organisation_id, idempotency_key),
+        )
+        return status.HTTP_201_CREATED, refund.model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
         session,
+        scope="payments.org-refund",
         organisation_id=org.organisation_id,
-        intent_id=intent_id,
-        actor=org.user,
-        payload=payload,
+        key=idempotency_key,
+        request_body={"intent_id": str(intent_id), **payload.model_dump(mode="json")},
+        handler=refund_once,
+    )
+    await session.commit()
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
+
+
+def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
+    """The refund id a request key stands for. Stripe receives ``refund-<id>`` as its
+    idempotency key, and ``refund_intent`` looks for an existing refund under this id
+    (ours, then the provider's list) before it sends one, so a retry of the same
+    request, even after our stored answer has expired, cannot refund twice."""
+    return uuid.uuid5(
+        uuid.NAMESPACE_URL, f"payments.org-refund:{organisation_id}:{key}"
+    )
+
+
+@router.get(
+    "/org/merchant-accounts",
+    response_model=schemas.MerchantAccountListPublic,
+    summary="List the business's own payment accounts",
+    description=(
+        "Each online provider the business set up, with its environment and switches. "
+        "Never returns a credential."
+    ),
+    operation_id="paymentsListMerchantAccounts",
+    responses={**AUTHENTICATED},
+)
+async def list_merchant_accounts(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
+    return schemas.MerchantAccountListPublic(
+        data=await merchant_accounts.list_accounts(session, org.organisation_id)
+    )
+
+
+@router.put(
+    "/org/merchant-accounts/{provider}",
+    response_model=schemas.MerchantAccountPublic,
+    summary="Save the business's own WiPay account",
+    description=(
+        "Stores the business's WiPay account number, API key and webhook secret, "
+        "encrypted. A blank secret keeps the stored one. 503 while the platform has no "
+        "secret keys. Live payments need the owner's approval before a checkout starts."
+    ),
+    operation_id="paymentsSaveMerchantAccount",
+    responses={**WRITE_ERRORS, **_UNAVAILABLE},
+)
+async def save_merchant_account(
+    *,
+    session: SessionDep,
+    org: PaymentsOrgAdmin,
+    provider: MerchantProvider,
+    payload: schemas.MerchantAccountUpsert,
+) -> Any:
+    del provider  # the path names the provider; WiPay is the only one
+    result = await merchant_accounts.save(
+        session, organisation_id=org.organisation_id, actor=org.user, payload=payload
+    )
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/org/merchant-accounts/wipay/test-checkout",
+    response_model=schemas.PaymentCheckoutPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Start the business's WiPay sandbox test checkout",
+    description=(
+        "Creates a sandbox checkout of 1.00 XCD with no booking or customer. Its verified "
+        "success records the sandbox proof that live approval needs. The account must be "
+        "set to sandbox and enabled."
+    ),
+    operation_id="paymentsStartWipayTestCheckout",
+    responses={**WRITE_ERRORS, **_UNAVAILABLE},
+)
+async def start_wipay_test_checkout(
+    *, session: SessionDep, org: PaymentsOrgAdmin
+) -> Any:
+    result = await merchant_accounts.start_test_checkout(
+        session, organisation_id=org.organisation_id, actor=org.user
     )
     await session.commit()
     return result
@@ -221,12 +347,20 @@ async def create_refund(
         "Test mode only."
     ),
     operation_id="paymentsCreateConnectOnboardingLink",
-    responses={**AUTHENTICATED, **_UNAVAILABLE, **_BAD_GATEWAY},
+    responses={
+        **AUTHENTICATED,
+        **_UNAVAILABLE,
+        **_BAD_GATEWAY,
+        **_CONNECT_RATE_LIMITED,
+    },
     dependencies=[Depends(_CONNECT_FLAG)],
 )
+# Creates and links a Stripe account: 10 a minute per member.
+@limiter.limit("10/minute", key_func=account_address)
 async def create_connect_onboarding_link(
-    *, session: SessionDep, org: ConnectOrgManager
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
 ) -> Any:
+    _ = request
     account_id = await connect_accounts.ensure_account(
         session, organisation_id=org.organisation_id
     )
@@ -247,10 +381,15 @@ async def create_connect_onboarding_link(
         "when Stripe could not be read and the last stored state is shown."
     ),
     operation_id="paymentsGetConnectStatus",
-    responses={**AUTHENTICATED, **_UNAVAILABLE},
+    responses={**AUTHENTICATED, **_UNAVAILABLE, **_CONNECT_RATE_LIMITED},
     dependencies=[Depends(_CONNECT_FLAG)],
 )
-async def get_connect_status(*, session: SessionDep, org: ConnectOrgManager) -> Any:
+# Reads the account from Stripe when it is stale: 30 a minute per member.
+@limiter.limit("30/minute", key_func=account_address)
+async def get_connect_status(
+    *, request: Request, session: SessionDep, org: ConnectRateLimitedOrgManager
+) -> Any:
+    _ = request
     result = await connect_accounts.status_for(
         session, organisation_id=org.organisation_id
     )
@@ -345,7 +484,68 @@ async def receive_webhook(
     return schemas.PaymentCallbackAck()
 
 
+@router.get(
+    "/public/returns/wipay",
+    status_code=status.HTTP_303_SEE_OTHER,
+    summary="WiPay sends the customer back here",
+    description=(
+        "Verifies WiPay's hash for the payment, records it once, then redirects the "
+        "customer to the business's own page. A return that does not verify changes "
+        "nothing and answers 400."
+    ),
+    operation_id="paymentsWipayReturn",
+    responses={
+        400: {"model": ApiError, "description": "The return does not verify"},
+        404: {"model": ApiError, "description": "Unknown payment"},
+        503: {"description": "The business's WiPay account is not usable"},
+    },
+    include_in_schema=False,
+)
+async def wipay_return(*, session: SessionDep, request: Request) -> Any:
+    result = await service.process_wipay_return(session, params=request.query_params)
+    # Commit first: a verified capture is kept whatever happens to the redirect.
+    await session.commit()
+    if result.target is None:
+        raise ProviderUnavailableError(
+            "The return addresses for this payment are not set"
+        )
+    return RedirectResponse(url=result.target, status_code=status.HTTP_303_SEE_OTHER)
+
+
 # --- administration -------------------------------------------------------------------
+
+
+@router.post(
+    "/admin/merchant-accounts/{organisation_id}/{provider}/live-approval",
+    response_model=schemas.MerchantAccountPublic,
+    summary="Approve or withdraw live payments for a business",
+    description=(
+        "The owner's switch. Approval needs a verified sandbox payment first (409 "
+        "otherwise). Withdrawing it stops new live checkouts at once."
+    ),
+    operation_id="paymentsAdminSetLiveApproval",
+    responses={**AUTHENTICATED, **CONFLICT},
+)
+async def admin_set_live_approval(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    organisation_id: str,
+    provider: MerchantProvider,
+    payload: schemas.MerchantLiveApproval,
+) -> Any:
+    del provider  # the path names the provider; WiPay is the only one
+    require_permission(
+        current_user=current_user, permission_key="payments.live.approve"
+    )
+    result = await merchant_accounts.set_live_approval(
+        session,
+        organisation_id=organisation_id,
+        approved=payload.approved,
+        actor=current_user,
+    )
+    await session.commit()
+    return result
 
 
 @router.get(

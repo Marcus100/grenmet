@@ -691,3 +691,58 @@ async def test_reactivation_audits_previous_state_cancels_invites_and_gates_role
     assert fields["role"]["old"] == "member"
     invitation = await db_async.get(Invitation, "inv_test_1")
     assert invitation.revoked_at is not None
+
+
+async def test_superuser_removal_records_the_revoke_issued_grants_entry(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """#528: the superuser removal route revokes what the member issued and audits
+    it under the superuser, like the owner's route."""
+    from src.organisations.models import MembershipGrant
+    from tests.organisations.test_team_grants import _seed_grant
+
+    admin = await _mfa_superuser(db_async)
+    owner, lead, other = (
+        await make_user(db_async),
+        await make_user(db_async),
+        await make_user(db_async),
+    )
+    org = await make_org(
+        db_async,
+        "Grants Co",
+        members=(
+            (owner, MembershipRole.OWNER),
+            (lead, MembershipRole.MEMBER),
+            (other, MembershipRole.MEMBER),
+        ),
+        apps=("events",),
+    )
+    await _seed_grant(db_async, owner, org, lead, "events-team")
+    await _seed_grant(db_async, owner, org, lead, "events-door")
+    # The lead hands on a role they hold, so the removal has something to revoke.
+    await _seed_grant(db_async, lead, org, other, "events-door")
+    await db_async.commit()
+    lead_mid = await db_async.scalar(
+        select(Membership.id).where(
+            Membership.organisation_id == org.id, Membership.user_id == lead.id
+        )
+    )
+    removed = await async_client.request(
+        "DELETE",
+        f"{ORGS}/{org.id}/admin/members/{lead_mid}",
+        headers=_h(admin),
+        json=REASON,
+    )
+    assert removed.status_code == 204, removed.text
+    entry = await db_async.scalar(
+        select(AuditEntry).where(
+            AuditEntry.entity_id == org.id, AuditEntry.action == "revoke_issued_grants"
+        )
+    )
+    assert entry is not None and entry.actor_user_id == admin.id
+    issued = await db_async.scalars(
+        select(MembershipGrant)
+        .where(MembershipGrant.organisation_id == org.id)
+        .execution_options(populate_existing=True)
+    )
+    assert all(row.revoked_at is not None for row in issued)

@@ -27,6 +27,8 @@ import {
 import { bookingLink, siteBookingLink } from "@/lib/book-link";
 
 const APPOINTMENT = /appointment/iu;
+const PORTFOLIO_PATH = /portfolio/u;
+const SKIN_COMING_SOON = /Skin photos are coming soon/u;
 const BOOK_ONLINE = /Book online/u;
 const QUICKEST = /quickest/iu;
 const APPOINTMENT_NOTE =
@@ -169,6 +171,26 @@ describe("portfolio", () => {
     await userEvent.click(screen.getByRole("button", { name: "Brows" }));
     const brows = PORTFOLIO.filter((shot) => shot.category === "brows");
     expect(screen.getAllByRole("listitem")).toHaveLength(brows.length);
+  });
+
+  it("shows every photo with alt text from public/portfolio", () => {
+    render(<PortfolioPage />);
+    const images = screen.getAllByRole("img");
+    expect(images).toHaveLength(PORTFOLIO.length);
+    for (const image of images) {
+      expect(image.getAttribute("alt")).not.toBe("");
+      expect(image.getAttribute("src")).toMatch(PORTFOLIO_PATH);
+    }
+    expect(new Set(PORTFOLIO.map((shot) => shot.image)).size).toBe(
+      PORTFOLIO.length
+    );
+  });
+
+  it("explains an empty category instead of showing a blank grid", async () => {
+    render(<PortfolioPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Skin" }));
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByText(SKIN_COMING_SOON)).toBeVisible();
   });
 });
 

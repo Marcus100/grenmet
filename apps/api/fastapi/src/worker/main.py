@@ -224,13 +224,15 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="7 * * * *", checkin_margin=10, max_runtime=10)
 async def enqueue_booking_reminders(ctx: dict[str, Any]) -> int:
-    """Queue one reminder per booking starting within 24 hours (idempotent)."""
+    """Queue one reminder per booking starting within 24 hours, and the reminders
+    to book again that customers asked for (both idempotent)."""
     from src.bookings import reminders
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
         try:
             result = await reminders.enqueue_due_reminders(session)
+            result += await reminders.enqueue_due_rebook_reminders(session)
             await session.commit()
         except Exception:
             await operational_metrics.record_job(
@@ -393,6 +395,26 @@ async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
         ctx.get("job_id", ""),
     )
     return linked
+
+
+@monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
+async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
+    """Seal a bounded batch of plain CAP webhook signing secrets (#2112).
+
+    Idempotent: only plain rows are selected, and a run that dies before its
+    commit is redone. Never logs a secret, only the count."""
+    from src.cap import webhook_secrets
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        sealed = await webhook_secrets.backfill_batch(session, limit=100)
+        await session.commit()
+    logger.info(
+        "backfill_cap_webhook_secrets sealed=%s job_id=%s",
+        sealed,
+        ctx.get("job_id", ""),
+    )
+    return sealed
 
 
 @monitored(schedule="17 5 * * *", checkin_margin=30, max_runtime=15)
@@ -845,8 +867,9 @@ async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
 async def sweep_booking_uploads(ctx: dict[str, Any]) -> int:
     """Hourly sweep of unreferenced booking uploads, 24 hours after upload (#1972).
 
-    Removal in Studio is therefore permanent within 25 hours at most. Batched and
-    idempotent; see src/storage/sweep.py."""
+    Removal in Studio is therefore permanent within 25 hours at most; the public
+    route stops serving the file sooner (#2014). Batched and idempotent; see
+    src/storage/sweep.py."""
     from src.database import async_session_factory
     from src.storage import sweep
 
@@ -1032,6 +1055,7 @@ class WorkerSettings:
         evaluate_paused_businesses,
         expire_unpaid_event_orders,
         backfill_event_buyer_contacts,
+        backfill_cap_webhook_secrets,
         reconcile_provider_refunds,
         send_wis2_publications,
         run_notification_sweeps,
@@ -1061,6 +1085,10 @@ class WorkerSettings:
     # attempts and backoff, so keep arq-level tries at 1.
     job_timeout = 300
     max_tries = 1
+    # On SIGTERM (a deploy) let running jobs finish for up to 45 s before
+    # cancelling them. The worker's compose stop_grace_period is 60 s, which
+    # leaves time to shut down (tests/test_runtime_limits.py checks the margin).
+    job_completion_wait = 45
     cron_jobs = [
         # Drain the CAP publish outbox every CAP_JOB_POLL_SECONDS (default 10s).
         cron(
@@ -1119,6 +1147,12 @@ class WorkerSettings:
         cron(
             backfill_event_buyer_contacts,
             minute=set(range(0, 60, 10)),
+            run_at_startup=False,
+        ),
+        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
+        cron(
+            backfill_cap_webhook_secrets,
+            minute=set(range(3, 60, 10)),
             run_at_startup=False,
         ),
         cron(reconcile_provider_refunds, hour=4, minute=40, run_at_startup=False),

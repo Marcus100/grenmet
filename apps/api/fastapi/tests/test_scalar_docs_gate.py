@@ -27,8 +27,11 @@ _THROWAWAY_SECRETS = (
 def _scalar_registered_for(environment: str) -> bool:
     # Production validation rejects default secrets: generate throwaway ones per run
     # (built by name, so no key-shaped literal sits in the source for secret scanning).
+    # The fixed "-7" suffix keeps a random token from being all letters (or all
+    # digits), which production validation refuses: about 1 run in 2,500 failed.
     throwaway = {
-        name: secrets.token_urlsafe(length) for name, length in _THROWAWAY_SECRETS
+        name: secrets.token_urlsafe(length) + "-7"
+        for name, length in _THROWAWAY_SECRETS
     }
     env = {
         **os.environ,

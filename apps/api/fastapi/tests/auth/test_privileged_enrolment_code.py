@@ -427,6 +427,36 @@ async def test_a_hung_send_does_not_queue_other_setups(
     assert (await first).status_code == 200
 
 
+async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
+    async_client, db_async, monkeypatch
+):
+    """The code is sent under the account lock. When every send slot is taken (a
+    hung provider), the setup gives up after SEND_SLOT_WAIT_SECONDS with 503, so the
+    lock is not held for the provider's full timeout, and the try is not counted."""
+    import anyio
+
+    import src.email as email_module
+    from src.email_config import email_settings
+
+    full = anyio.CapacityLimiter(1)
+    await full.acquire_on_behalf_of(object())
+    monkeypatch.setattr(email_module, "_slots", lambda: full)
+    monkeypatch.setattr(email_module, "SEND_SLOT_WAIT_SECONDS", 0.2)
+    sent: list[dict] = []
+    monkeypatch.setattr(email_module, "send_email", lambda **kw: sent.append(kw))
+    monkeypatch.setattr(
+        type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+    )
+    user = await make_user(db_async, superuser=True)
+    headers = await bearer(async_client, user)
+    started = time.monotonic()
+    response = await async_client.post(SETUP, headers=headers)
+    assert response.status_code == 503
+    assert time.monotonic() - started < 2.0
+    assert sent == []
+    assert await _count(db_async, user, totp_enrolment.ENROLMENT_CODE_SENT) == 0
+
+
 async def test_old_codes_outside_the_window_do_not_count(async_client, db_async):
     from datetime import timedelta
 

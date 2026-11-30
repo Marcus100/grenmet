@@ -226,6 +226,12 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "payments.connect.fees",
         "Set the Barrels platform fee on an organisation's card payments (New Zealand only)",
     ),
+    # Barrels-side: switch a business's WiPay live payments on or off (the owner only;
+    # approval needs a verified sandbox payment first; ADR-0027 amendment, 21 Nov 2026).
+    PermissionDef(
+        "payments.live.approve",
+        "Approve or withdraw live online payments for an organisation (owner only)",
+    ),
     PermissionDef(
         "webhooks.read", "API key: read Barrels Webhooks data", binding="organisation"
     ),
@@ -250,6 +256,18 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef(
         "printix.manage",
         "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
+    ),
+    # Barrels Commerce (ADR-0063, slice 0): organisation-bound, held by owners and
+    # admins through the implicit bundle; no role bundle grants them yet.
+    PermissionDef(
+        "commerce.sell",
+        "Read the organisation's products and prices at the till (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.catalogue.manage",
+        "Create products and set their prices for the organisation (organisation-bound, ADR-0063)",
+        binding="organisation",
     ),
     # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
     # in to the Printix app; the two organisation keys are held per organisation.
@@ -437,6 +455,12 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
     ),
     PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
+    # GMS tropical systems: renaming, linking, merging, closing or reopening a
+    # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
+    PermissionDef(
+        "wxproducts.systems.manage",
+        "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
+    ),
     # Transport — staff bus service (admin portal, driver app, staff app)
     # Barrels Events — app access is a permission; module keys narrow it further
     PermissionDef("app.events.access", "Sign in to Barrels Events"),
@@ -985,7 +1009,11 @@ for _name in ("department-manager", "department-assistant-manager"):
 # Keys added to a default role after deployed databases first seeded it. Seeding
 # never re-touches an existing role, so each (role, key) is granted once, tracked by
 # a ``bundle:<role>:<key>`` BaselineStep marker. An owner's later removal then sticks.
-LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (("hr-admin", "hr.setup.manage"),)
+LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
+    ("hr-admin", "hr.setup.manage"),
+    # Tropical system edits: GMS leads hold it; everyone else needs a grant.
+    ("gms-lead", "wxproducts.systems.manage"),
+)
 
 
 def _derive_columns(key: str) -> tuple[str, str, str]:

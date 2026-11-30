@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from binascii import Error as Base32Error
 
 import pyotp
@@ -10,6 +11,8 @@ from cryptography.fernet import Fernet, MultiFernet
 from src.auth.config import auth_settings
 from src.exceptions import AppException
 from src.utils import secret_box
+
+logger = logging.getLogger(__name__)
 
 ISSUER = "Barrels account"
 ENCRYPTED_PREFIX = secret_box.ENCRYPTED_PREFIX
@@ -64,6 +67,14 @@ def verify_code(*, secret: str, code: str) -> bool:
     if not secret or not code:
         return False
     try:
-        return pyotp.TOTP(secret).verify(code.strip(), valid_window=1)
+        totp = pyotp.TOTP(secret)
+    except ValueError, TypeError, Base32Error:
+        # A stored secret pyotp refuses (since 2.12, anything under 112 bits)
+        # would fail every check: say so loudly, never silently lock someone out.
+        # The secret itself is never logged.
+        logger.error("Stored authenticator secret is unusable; re-enrolment needed")
+        return False
+    try:
+        return totp.verify(code.strip(), valid_window=1)
     except ValueError, TypeError, Base32Error:
         return False

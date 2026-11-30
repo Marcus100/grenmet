@@ -99,6 +99,9 @@ class ProviderStatus:
 
 class PaymentProvider(Protocol):
     key: str
+    #: False when the provider has no refund call here (WiPay): no refund id is ever
+    #: held there, so a refund under one is never adopted from its listing.
+    refund_api: bool
 
     async def create_payment(
         self,

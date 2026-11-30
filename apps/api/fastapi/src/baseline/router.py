@@ -11,6 +11,7 @@ from src.baseline.schemas import (
     BalanceInput,
     CatalogueApply,
     CataloguePreview,
+    DepartmentSetup,
     GradeInput,
     GradeSetup,
     PolicyInput,
@@ -25,7 +26,7 @@ from src.baseline.schemas import (
     StaffSetup,
 )
 from src.dependencies import CurrentUser, SessionDep, TokenDep
-from src.hr.models import Grade
+from src.hr.models import Department, Grade
 from src.models import ApiError, Message
 
 router = APIRouter(
@@ -166,6 +167,24 @@ async def import_staff_balances(
     *, session: SessionDep, current_user: HrSetupUser, body: BalanceImportRequest
 ) -> BalanceImportResult:
     return await balance_import.import_opening_balances(session, current_user, body)
+
+
+@router.get(
+    "/setup/departments",
+    response_model=list[DepartmentSetup],
+    summary="List department names for HR setup",
+    status_code=200,
+    description="List departments, with their organisation, for HR setup. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+)
+async def read_setup_departments(
+    *,
+    session: SessionDep,
+    current_user: HrSetupUser,
+    organisation_id: str | None = None,
+) -> list[Department]:
+    return await service.read_setup_departments(
+        session=session, current_user=current_user, organisation_id=organisation_id
+    )
 
 
 @router.get(

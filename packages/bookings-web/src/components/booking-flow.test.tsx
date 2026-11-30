@@ -53,6 +53,8 @@ const CANCEL_RULE =
   /No deposit for this service\. Change or cancel online up to 24 hours before; after that, contact Test Studio\./u;
 const CONSULTATION = /Note for Hybrid: Consultation required/u;
 const NOTE_PREFIX = /^Note for /u;
+const REBOOK_BOX = /Email me a reminder to book again in about 6 weeks/u;
+const REBOOK_TEN_DAYS = /book again in about 10 days/u;
 
 const storefront: BookingStorefront = {
   slug: "test-studio",
@@ -244,6 +246,61 @@ describe("BookingFlow form", () => {
       startsAt: TUE,
       serviceId: SERVICE_ID,
     });
+  });
+
+  it("offers an unticked reminder to book again only for a service that has one", async () => {
+    const user = userEvent.setup();
+    const withRebook: BookingStorefront = {
+      ...storefront,
+      services: storefront.services.map((service) => ({
+        ...service,
+        rebook_after_days: 42,
+      })),
+    };
+    renderFlow("", withRebook);
+    vi.mocked(submitBooking).mockResolvedValue({
+      ok: true,
+      data: { booking, manageToken: "tok" },
+    });
+    await chooseSlot(user);
+    await fillDetails(user);
+    const box = screen.getByRole("checkbox", { name: REBOOK_BOX });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    await user.click(
+      screen.getByRole("button", { name: "Request my booking" })
+    );
+    await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(submitBooking).mock.calls[0]?.[0]).toMatchObject({
+      rebookReminder: true,
+    });
+  });
+
+  it("sends no reminder request when the box is left unticked", async () => {
+    const user = userEvent.setup();
+    renderFlow("", {
+      ...storefront,
+      services: storefront.services.map((service) => ({
+        ...service,
+        rebook_after_days: 10,
+      })),
+    });
+    vi.mocked(submitBooking).mockResolvedValue({
+      ok: true,
+      data: { booking, manageToken: "tok" },
+    });
+    await chooseSlot(user);
+    await fillDetails(user);
+    expect(
+      screen.getByRole("checkbox", { name: REBOOK_TEN_DAYS })
+    ).not.toBeChecked();
+    await user.click(
+      screen.getByRole("button", { name: "Request my booking" })
+    );
+    await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(submitBooking).mock.calls[0]?.[0]).not.toHaveProperty(
+      "rebookReminder"
+    );
   });
 
   it("reuses the idempotency key when the same request is retried", async () => {
@@ -568,6 +625,14 @@ describe("BookingFlow form", () => {
     expect(
       document.querySelector('script[src*="challenges.cloudflare.com"]')
     ).toBeNull();
+  });
+
+  it("always mounts the Turnstile widget container, with or without a site key", () => {
+    const { container, unmount } = renderFlow("");
+    expect(container.querySelector(".book-turnstile")).not.toBeNull();
+    unmount();
+    const withKey = renderFlow("site-key");
+    expect(withKey.container.querySelector(".book-turnstile")).not.toBeNull();
   });
 });
 

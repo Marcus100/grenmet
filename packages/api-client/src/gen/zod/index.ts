@@ -455,6 +455,7 @@ export {
   authDeleteRoleStatus422Schema,
 } from "./authDeleteRoleSchema.js";
 export {
+  authDeleteUserMeBodySchema,
   authDeleteUserMeErrorSchema,
   authDeleteUserMeResponseSchema,
   authDeleteUserMeStatus200Schema,
@@ -1021,6 +1022,7 @@ export { balanceImportResultSchema } from "./balanceImportResultSchema.js";
 export { balanceImportRowPropertiesStatusEnumSchema } from "./balanceImportRowPropertiesStatusEnumSchema.js";
 export { balanceImportRowSchema } from "./balanceImportRowSchema.js";
 export { balanceInputSchema } from "./balanceInputSchema.js";
+export { baseUnitSchema } from "./baseUnitSchema.js";
 export {
   billingCreateAppSubscriptionCheckoutBodySchema,
   billingCreateAppSubscriptionCheckoutErrorSchema,
@@ -1176,10 +1178,13 @@ export {
 export {
   billingRecordPaymentBodySchema,
   billingRecordPaymentErrorSchema,
+  billingRecordPaymentHeaderIdempotencyKeySchema,
+  billingRecordPaymentHeadersSchema,
   billingRecordPaymentPathInvoiceIdSchema,
   billingRecordPaymentPathSchema,
   billingRecordPaymentResponseSchema,
   billingRecordPaymentStatus201Schema,
+  billingRecordPaymentStatus400Schema,
   billingRecordPaymentStatus401Schema,
   billingRecordPaymentStatus403Schema,
   billingRecordPaymentStatus404Schema,
@@ -1246,6 +1251,10 @@ export { bookingClosureCreateSchema } from "./bookingClosureCreateSchema.js";
 export { bookingClosurePublicSchema } from "./bookingClosurePublicSchema.js";
 export { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
 export { bookingCustomerListSchema } from "./bookingCustomerListSchema.js";
+export { bookingCustomerNoteHistorySchema } from "./bookingCustomerNoteHistorySchema.js";
+export { bookingCustomerNotesSchema } from "./bookingCustomerNotesSchema.js";
+export { bookingCustomerNotesUpdateSchema } from "./bookingCustomerNotesUpdateSchema.js";
+export { bookingCustomerNoteVersionSchema } from "./bookingCustomerNoteVersionSchema.js";
 export { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
 export { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 export { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
@@ -1273,6 +1282,7 @@ export { bookingMyBookingSchema } from "./bookingMyBookingSchema.js";
 export { bookingMyChoiceSchema } from "./bookingMyChoiceSchema.js";
 export { bookingMyChoicesSchema } from "./bookingMyChoicesSchema.js";
 export { bookingMyOrganisationSchema } from "./bookingMyOrganisationSchema.js";
+export { bookingNoteSourceSchema } from "./bookingNoteSourceSchema.js";
 export { bookingOrderSchema } from "./bookingOrderSchema.js";
 export { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 export { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
@@ -1500,6 +1510,7 @@ export {
   bookingsCreatePublicBookingStatus404Schema,
   bookingsCreatePublicBookingStatus409Schema,
   bookingsCreatePublicBookingStatus422Schema,
+  bookingsCreatePublicBookingStatus503Schema,
 } from "./bookingsCreatePublicBookingSchema.js";
 export {
   bookingsCreateServiceBodySchema,
@@ -1631,6 +1642,36 @@ export {
   bookingsGetCalendarFeedStatusStatus404Schema,
   bookingsGetCalendarFeedStatusStatus422Schema,
 } from "./bookingsGetCalendarFeedStatusSchema.js";
+export {
+  bookingsGetCustomerNoteHistoryErrorSchema,
+  bookingsGetCustomerNoteHistoryHeadersSchema,
+  bookingsGetCustomerNoteHistoryHeaderXBarrelsOrganisationSchema,
+  bookingsGetCustomerNoteHistoryPathCustomerIdSchema,
+  bookingsGetCustomerNoteHistoryPathSchema,
+  bookingsGetCustomerNoteHistoryResponseSchema,
+  bookingsGetCustomerNoteHistoryStatus200Schema,
+  bookingsGetCustomerNoteHistoryStatus400Schema,
+  bookingsGetCustomerNoteHistoryStatus401Schema,
+  bookingsGetCustomerNoteHistoryStatus403Schema,
+  bookingsGetCustomerNoteHistoryStatus404Schema,
+  bookingsGetCustomerNoteHistoryStatus422Schema,
+  bookingsGetCustomerNoteHistoryStatus429Schema,
+} from "./bookingsGetCustomerNoteHistorySchema.js";
+export {
+  bookingsGetCustomerNotesErrorSchema,
+  bookingsGetCustomerNotesHeadersSchema,
+  bookingsGetCustomerNotesHeaderXBarrelsOrganisationSchema,
+  bookingsGetCustomerNotesPathCustomerIdSchema,
+  bookingsGetCustomerNotesPathSchema,
+  bookingsGetCustomerNotesResponseSchema,
+  bookingsGetCustomerNotesStatus200Schema,
+  bookingsGetCustomerNotesStatus400Schema,
+  bookingsGetCustomerNotesStatus401Schema,
+  bookingsGetCustomerNotesStatus403Schema,
+  bookingsGetCustomerNotesStatus404Schema,
+  bookingsGetCustomerNotesStatus422Schema,
+  bookingsGetCustomerNotesStatus429Schema,
+} from "./bookingsGetCustomerNotesSchema.js";
 export {
   bookingsGetListingReviewErrorSchema,
   bookingsGetListingReviewPathOrganisationIdSchema,
@@ -2087,6 +2128,46 @@ export {
   bookingsRotateCalendarFeedStatus422Schema,
 } from "./bookingsRotateCalendarFeedSchema.js";
 export {
+  bookingsSearchStudioBookingsErrorSchema,
+  bookingsSearchStudioBookingsHeadersSchema,
+  bookingsSearchStudioBookingsHeaderXBarrelsOrganisationSchema,
+  bookingsSearchStudioBookingsQueryReferenceSchema,
+  bookingsSearchStudioBookingsQuerySchema,
+  bookingsSearchStudioBookingsResponseSchema,
+  bookingsSearchStudioBookingsStatus200Schema,
+  bookingsSearchStudioBookingsStatus400Schema,
+  bookingsSearchStudioBookingsStatus401Schema,
+  bookingsSearchStudioBookingsStatus403Schema,
+  bookingsSearchStudioBookingsStatus404Schema,
+  bookingsSearchStudioBookingsStatus422Schema,
+} from "./bookingsSearchStudioBookingsSchema.js";
+export {
+  bookingsSetCustomerNotesBodySchema,
+  bookingsSetCustomerNotesErrorSchema,
+  bookingsSetCustomerNotesHeadersSchema,
+  bookingsSetCustomerNotesHeaderXBarrelsOrganisationSchema,
+  bookingsSetCustomerNotesPathCustomerIdSchema,
+  bookingsSetCustomerNotesPathSchema,
+  bookingsSetCustomerNotesResponseSchema,
+  bookingsSetCustomerNotesStatus200Schema,
+  bookingsSetCustomerNotesStatus400Schema,
+  bookingsSetCustomerNotesStatus401Schema,
+  bookingsSetCustomerNotesStatus403Schema,
+  bookingsSetCustomerNotesStatus404Schema,
+  bookingsSetCustomerNotesStatus409Schema,
+  bookingsSetCustomerNotesStatus422Schema,
+  bookingsSetCustomerNotesStatus429Schema,
+} from "./bookingsSetCustomerNotesSchema.js";
+export {
+  bookingsStopRebookReminderErrorSchema,
+  bookingsStopRebookReminderPathSchema,
+  bookingsStopRebookReminderPathTokenSchema,
+  bookingsStopRebookReminderResponseSchema,
+  bookingsStopRebookReminderStatus204Schema,
+  bookingsStopRebookReminderStatus404Schema,
+  bookingsStopRebookReminderStatus422Schema,
+} from "./bookingsStopRebookReminderSchema.js";
+export {
   bookingsUndoDepositReceivedErrorSchema,
   bookingsUndoDepositReceivedHeadersSchema,
   bookingsUndoDepositReceivedHeaderXBarrelsOrganisationSchema,
@@ -2267,8 +2348,18 @@ export {
   capCreatePredefinedAreaStatus201Schema,
   capCreatePredefinedAreaStatus401Schema,
   capCreatePredefinedAreaStatus403Schema,
+  capCreatePredefinedAreaStatus409Schema,
   capCreatePredefinedAreaStatus422Schema,
 } from "./capCreatePredefinedAreaSchema.js";
+export {
+  capCreateWebhookBodySchema,
+  capCreateWebhookErrorSchema,
+  capCreateWebhookResponseSchema,
+  capCreateWebhookStatus201Schema,
+  capCreateWebhookStatus401Schema,
+  capCreateWebhookStatus403Schema,
+  capCreateWebhookStatus422Schema,
+} from "./capCreateWebhookSchema.js";
 export {
   capDeleteFeedErrorSchema,
   capDeleteFeedPathFeedIdSchema,
@@ -2280,6 +2371,18 @@ export {
   capDeleteFeedStatus404Schema,
   capDeleteFeedStatus422Schema,
 } from "./capDeleteFeedSchema.js";
+export {
+  capDeletePredefinedAreaErrorSchema,
+  capDeletePredefinedAreaPathAreaIdSchema,
+  capDeletePredefinedAreaPathSchema,
+  capDeletePredefinedAreaResponseSchema,
+  capDeletePredefinedAreaStatus204Schema,
+  capDeletePredefinedAreaStatus401Schema,
+  capDeletePredefinedAreaStatus403Schema,
+  capDeletePredefinedAreaStatus404Schema,
+  capDeletePredefinedAreaStatus409Schema,
+  capDeletePredefinedAreaStatus422Schema,
+} from "./capDeletePredefinedAreaSchema.js";
 export { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 export {
   capDownloadPublicAttachmentErrorSchema,
@@ -2585,6 +2688,7 @@ export { capNameValueSchema } from "./capNameValueSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
 export { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.js";
 export { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
+export { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
 export { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 export { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 export { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
@@ -2714,6 +2818,31 @@ export {
   capUpdateFeedStatus404Schema,
   capUpdateFeedStatus422Schema,
 } from "./capUpdateFeedSchema.js";
+export {
+  capUpdatePredefinedAreaBodySchema,
+  capUpdatePredefinedAreaErrorSchema,
+  capUpdatePredefinedAreaPathAreaIdSchema,
+  capUpdatePredefinedAreaPathSchema,
+  capUpdatePredefinedAreaResponseSchema,
+  capUpdatePredefinedAreaStatus200Schema,
+  capUpdatePredefinedAreaStatus401Schema,
+  capUpdatePredefinedAreaStatus403Schema,
+  capUpdatePredefinedAreaStatus404Schema,
+  capUpdatePredefinedAreaStatus409Schema,
+  capUpdatePredefinedAreaStatus422Schema,
+} from "./capUpdatePredefinedAreaSchema.js";
+export {
+  capUpdateWebhookBodySchema,
+  capUpdateWebhookErrorSchema,
+  capUpdateWebhookPathSchema,
+  capUpdateWebhookPathWebhookIdSchema,
+  capUpdateWebhookResponseSchema,
+  capUpdateWebhookStatus200Schema,
+  capUpdateWebhookStatus401Schema,
+  capUpdateWebhookStatus403Schema,
+  capUpdateWebhookStatus404Schema,
+  capUpdateWebhookStatus422Schema,
+} from "./capUpdateWebhookSchema.js";
 export { capUrgencySchema } from "./capUrgencySchema.js";
 export {
   capValidateAlertErrorSchema,
@@ -2727,6 +2856,10 @@ export {
   capValidateAlertStatus422Schema,
 } from "./capValidateAlertSchema.js";
 export { capValidationResultSchema } from "./capValidationResultSchema.js";
+export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
+export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
+export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./caseActionStatusChangeSchema.js";
@@ -3120,6 +3253,81 @@ export { clockSiteCreateSchema } from "./clockSiteCreateSchema.js";
 export { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 export { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 export { clockSitesPublicSchema } from "./clockSitesPublicSchema.js";
+export {
+  commerceOrgAddPriceBodySchema,
+  commerceOrgAddPriceErrorSchema,
+  commerceOrgAddPriceHeaderIdempotencyKeySchema,
+  commerceOrgAddPriceHeadersSchema,
+  commerceOrgAddPriceHeaderXBarrelsOrganisationSchema,
+  commerceOrgAddPricePathProductIdSchema,
+  commerceOrgAddPricePathSchema,
+  commerceOrgAddPriceResponseSchema,
+  commerceOrgAddPriceStatus201Schema,
+  commerceOrgAddPriceStatus400Schema,
+  commerceOrgAddPriceStatus401Schema,
+  commerceOrgAddPriceStatus403Schema,
+  commerceOrgAddPriceStatus404Schema,
+  commerceOrgAddPriceStatus409Schema,
+  commerceOrgAddPriceStatus422Schema,
+} from "./commerceOrgAddPriceSchema.js";
+export {
+  commerceOrgCreateProductBodySchema,
+  commerceOrgCreateProductErrorSchema,
+  commerceOrgCreateProductHeaderIdempotencyKeySchema,
+  commerceOrgCreateProductHeadersSchema,
+  commerceOrgCreateProductHeaderXBarrelsOrganisationSchema,
+  commerceOrgCreateProductResponseSchema,
+  commerceOrgCreateProductStatus201Schema,
+  commerceOrgCreateProductStatus400Schema,
+  commerceOrgCreateProductStatus401Schema,
+  commerceOrgCreateProductStatus403Schema,
+  commerceOrgCreateProductStatus404Schema,
+  commerceOrgCreateProductStatus409Schema,
+  commerceOrgCreateProductStatus422Schema,
+} from "./commerceOrgCreateProductSchema.js";
+export {
+  commerceOrgGetProductErrorSchema,
+  commerceOrgGetProductHeadersSchema,
+  commerceOrgGetProductHeaderXBarrelsOrganisationSchema,
+  commerceOrgGetProductPathProductIdSchema,
+  commerceOrgGetProductPathSchema,
+  commerceOrgGetProductResponseSchema,
+  commerceOrgGetProductStatus200Schema,
+  commerceOrgGetProductStatus401Schema,
+  commerceOrgGetProductStatus403Schema,
+  commerceOrgGetProductStatus404Schema,
+  commerceOrgGetProductStatus422Schema,
+} from "./commerceOrgGetProductSchema.js";
+export {
+  commerceOrgListPricesErrorSchema,
+  commerceOrgListPricesHeadersSchema,
+  commerceOrgListPricesHeaderXBarrelsOrganisationSchema,
+  commerceOrgListPricesPathProductIdSchema,
+  commerceOrgListPricesPathSchema,
+  commerceOrgListPricesQueryPageSchema,
+  commerceOrgListPricesQuerySchema,
+  commerceOrgListPricesQuerySizeSchema,
+  commerceOrgListPricesResponseSchema,
+  commerceOrgListPricesStatus200Schema,
+  commerceOrgListPricesStatus401Schema,
+  commerceOrgListPricesStatus403Schema,
+  commerceOrgListPricesStatus404Schema,
+  commerceOrgListPricesStatus422Schema,
+} from "./commerceOrgListPricesSchema.js";
+export {
+  commerceOrgListProductsErrorSchema,
+  commerceOrgListProductsHeadersSchema,
+  commerceOrgListProductsHeaderXBarrelsOrganisationSchema,
+  commerceOrgListProductsQueryPageSchema,
+  commerceOrgListProductsQuerySchema,
+  commerceOrgListProductsQuerySizeSchema,
+  commerceOrgListProductsResponseSchema,
+  commerceOrgListProductsStatus200Schema,
+  commerceOrgListProductsStatus401Schema,
+  commerceOrgListProductsStatus403Schema,
+  commerceOrgListProductsStatus404Schema,
+  commerceOrgListProductsStatus422Schema,
+} from "./commerceOrgListProductsSchema.js";
 export { connectFeePublicSchema } from "./connectFeePublicSchema.js";
 export { connectionCreateSchema } from "./connectionCreateSchema.js";
 export { connectionPublicPropertiesStateEnumSchema } from "./connectionPublicPropertiesStateEnumSchema.js";
@@ -3334,6 +3542,7 @@ export { contractorUpdateSchema } from "./contractorUpdateSchema.js";
 export { contributingFactorCreateSchema } from "./contributingFactorCreateSchema.js";
 export { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 export { contributingFactorUpdateSchema } from "./contributingFactorUpdateSchema.js";
+export { currencySchema } from "./currencySchema.js";
 export { currentOrganisationPublicSchema } from "./currentOrganisationPublicSchema.js";
 export { customerCreateSchema } from "./customerCreateSchema.js";
 export { customerListPublicSchema } from "./customerListPublicSchema.js";
@@ -3362,6 +3571,7 @@ export { departmentCreateSchema } from "./departmentCreateSchema.js";
 export { departmentMemberPublicSchema } from "./departmentMemberPublicSchema.js";
 export { departmentMembersPublicSchema } from "./departmentMembersPublicSchema.js";
 export { departmentPublicSchema } from "./departmentPublicSchema.js";
+export { departmentSetupSchema } from "./departmentSetupSchema.js";
 export { departmentsPublicSchema } from "./departmentsPublicSchema.js";
 export { departmentUpdateSchema } from "./departmentUpdateSchema.js";
 export { derivationInputSchema } from "./derivationInputSchema.js";
@@ -5608,6 +5818,7 @@ export {
 } from "./hrGetMyEmploymentSchema.js";
 export {
   hrGetMyLeaveRequestsErrorSchema,
+  hrGetMyLeaveRequestsQueryOrganisationIdSchema,
   hrGetMyLeaveRequestsQueryPageSchema,
   hrGetMyLeaveRequestsQuerySchema,
   hrGetMyLeaveRequestsQuerySizeSchema,
@@ -5615,6 +5826,7 @@ export {
   hrGetMyLeaveRequestsStatus200Schema,
   hrGetMyLeaveRequestsStatus401Schema,
   hrGetMyLeaveRequestsStatus403Schema,
+  hrGetMyLeaveRequestsStatus404Schema,
   hrGetMyLeaveRequestsStatus422Schema,
 } from "./hrGetMyLeaveRequestsSchema.js";
 export {
@@ -5806,6 +6018,17 @@ export {
   hrGetRoleConfigurationStatus409Schema,
   hrGetRoleConfigurationStatus422Schema,
 } from "./hrGetRoleConfigurationSchema.js";
+export {
+  hrGetSetupDepartmentsErrorSchema,
+  hrGetSetupDepartmentsQueryOrganisationIdSchema,
+  hrGetSetupDepartmentsQuerySchema,
+  hrGetSetupDepartmentsResponseSchema,
+  hrGetSetupDepartmentsStatus200Schema,
+  hrGetSetupDepartmentsStatus403Schema,
+  hrGetSetupDepartmentsStatus404Schema,
+  hrGetSetupDepartmentsStatus409Schema,
+  hrGetSetupDepartmentsStatus422Schema,
+} from "./hrGetSetupDepartmentsSchema.js";
 export {
   hrGetSetupGradesErrorSchema,
   hrGetSetupGradesQueryOrganisationIdSchema,
@@ -7845,6 +8068,11 @@ export { membershipGrantCreateSchema } from "./membershipGrantCreateSchema.js";
 export { membershipGrantPublicSchema } from "./membershipGrantPublicSchema.js";
 export { membershipRoleSchema } from "./membershipRoleSchema.js";
 export { membershipStatusSchema } from "./membershipStatusSchema.js";
+export { merchantAccountListPublicSchema } from "./merchantAccountListPublicSchema.js";
+export { merchantAccountPublicSchema } from "./merchantAccountPublicSchema.js";
+export { merchantAccountUpsertSchema } from "./merchantAccountUpsertSchema.js";
+export { merchantEnvironmentSchema } from "./merchantEnvironmentSchema.js";
+export { merchantLiveApprovalSchema } from "./merchantLiveApprovalSchema.js";
 export { messageCreateSchema } from "./messageCreateSchema.js";
 export { messagePublicSchema } from "./messagePublicSchema.js";
 export { messageSchema } from "./messageSchema.js";
@@ -8926,6 +9154,8 @@ export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNo
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
 export { paginatedResponseOrgOrderRowSchema } from "./paginatedResponseOrgOrderRowSchema.js";
 export { paginatedResponsePermissionPublicSchema } from "./paginatedResponsePermissionPublicSchema.js";
+export { paginatedResponsePricePublicSchema } from "./paginatedResponsePricePublicSchema.js";
+export { paginatedResponseProductPublicSchema } from "./paginatedResponseProductPublicSchema.js";
 export { paginatedResponseRolePublicSchema } from "./paginatedResponseRolePublicSchema.js";
 export { paginatedResponseStaffEventRowSchema } from "./paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseStaffOrganiserRowSchema.js";
@@ -9048,6 +9278,19 @@ export {
   paymentsAdminListLedgerStatus422Schema,
 } from "./paymentsAdminListLedgerSchema.js";
 export {
+  paymentsAdminSetLiveApprovalBodySchema,
+  paymentsAdminSetLiveApprovalErrorSchema,
+  paymentsAdminSetLiveApprovalPathOrganisationIdSchema,
+  paymentsAdminSetLiveApprovalPathProviderSchema,
+  paymentsAdminSetLiveApprovalPathSchema,
+  paymentsAdminSetLiveApprovalResponseSchema,
+  paymentsAdminSetLiveApprovalStatus200Schema,
+  paymentsAdminSetLiveApprovalStatus401Schema,
+  paymentsAdminSetLiveApprovalStatus403Schema,
+  paymentsAdminSetLiveApprovalStatus409Schema,
+  paymentsAdminSetLiveApprovalStatus422Schema,
+} from "./paymentsAdminSetLiveApprovalSchema.js";
+export {
   paymentsAdminSetPlatformFeeBodySchema,
   paymentsAdminSetPlatformFeeErrorSchema,
   paymentsAdminSetPlatformFeePathOrganisationIdSchema,
@@ -9069,6 +9312,7 @@ export {
   paymentsCreateConnectOnboardingLinkStatus401Schema,
   paymentsCreateConnectOnboardingLinkStatus403Schema,
   paymentsCreateConnectOnboardingLinkStatus422Schema,
+  paymentsCreateConnectOnboardingLinkStatus429Schema,
   paymentsCreateConnectOnboardingLinkStatus502Schema,
   paymentsCreateConnectOnboardingLinkStatus503Schema,
 } from "./paymentsCreateConnectOnboardingLinkSchema.js";
@@ -9091,6 +9335,7 @@ export {
 export {
   paymentsCreateRefundBodySchema,
   paymentsCreateRefundErrorSchema,
+  paymentsCreateRefundHeaderIdempotencyKeySchema,
   paymentsCreateRefundHeadersSchema,
   paymentsCreateRefundHeaderXBarrelsOrganisationSchema,
   paymentsCreateRefundPathIntentIdSchema,
@@ -9125,6 +9370,7 @@ export {
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,
+  paymentsGetConnectStatusStatus429Schema,
   paymentsGetConnectStatusStatus503Schema,
 } from "./paymentsGetConnectStatusSchema.js";
 export {
@@ -9170,6 +9416,16 @@ export {
   paymentsListIntentsStatus422Schema,
 } from "./paymentsListIntentsSchema.js";
 export {
+  paymentsListMerchantAccountsErrorSchema,
+  paymentsListMerchantAccountsHeadersSchema,
+  paymentsListMerchantAccountsHeaderXBarrelsOrganisationSchema,
+  paymentsListMerchantAccountsResponseSchema,
+  paymentsListMerchantAccountsStatus200Schema,
+  paymentsListMerchantAccountsStatus401Schema,
+  paymentsListMerchantAccountsStatus403Schema,
+  paymentsListMerchantAccountsStatus422Schema,
+} from "./paymentsListMerchantAccountsSchema.js";
+export {
   paymentsRecordManualPaymentBodySchema,
   paymentsRecordManualPaymentErrorSchema,
   paymentsRecordManualPaymentHeadersSchema,
@@ -9185,6 +9441,37 @@ export {
   paymentsRecordManualPaymentStatus409Schema,
   paymentsRecordManualPaymentStatus422Schema,
 } from "./paymentsRecordManualPaymentSchema.js";
+export {
+  paymentsSaveMerchantAccountBodySchema,
+  paymentsSaveMerchantAccountErrorSchema,
+  paymentsSaveMerchantAccountHeadersSchema,
+  paymentsSaveMerchantAccountHeaderXBarrelsOrganisationSchema,
+  paymentsSaveMerchantAccountPathProviderSchema,
+  paymentsSaveMerchantAccountPathSchema,
+  paymentsSaveMerchantAccountResponseSchema,
+  paymentsSaveMerchantAccountStatus200Schema,
+  paymentsSaveMerchantAccountStatus400Schema,
+  paymentsSaveMerchantAccountStatus401Schema,
+  paymentsSaveMerchantAccountStatus403Schema,
+  paymentsSaveMerchantAccountStatus404Schema,
+  paymentsSaveMerchantAccountStatus409Schema,
+  paymentsSaveMerchantAccountStatus422Schema,
+  paymentsSaveMerchantAccountStatus503Schema,
+} from "./paymentsSaveMerchantAccountSchema.js";
+export {
+  paymentsStartWipayTestCheckoutErrorSchema,
+  paymentsStartWipayTestCheckoutHeadersSchema,
+  paymentsStartWipayTestCheckoutHeaderXBarrelsOrganisationSchema,
+  paymentsStartWipayTestCheckoutResponseSchema,
+  paymentsStartWipayTestCheckoutStatus201Schema,
+  paymentsStartWipayTestCheckoutStatus400Schema,
+  paymentsStartWipayTestCheckoutStatus401Schema,
+  paymentsStartWipayTestCheckoutStatus403Schema,
+  paymentsStartWipayTestCheckoutStatus404Schema,
+  paymentsStartWipayTestCheckoutStatus409Schema,
+  paymentsStartWipayTestCheckoutStatus422Schema,
+  paymentsStartWipayTestCheckoutStatus503Schema,
+} from "./paymentsStartWipayTestCheckoutSchema.js";
 export { payPeriodAmountsPublicSchema } from "./payPeriodAmountsPublicSchema.js";
 export { payPeriodCreateSchema } from "./payPeriodCreateSchema.js";
 export { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
@@ -9221,6 +9508,8 @@ export { postInSchema } from "./postInSchema.js";
 export { postponeEventSchema } from "./postponeEventSchema.js";
 export { postponeResultSchema } from "./postponeResultSchema.js";
 export { preferencesUnsubscribeRequestSchema } from "./preferencesUnsubscribeRequestSchema.js";
+export { priceCreateSchema } from "./priceCreateSchema.js";
+export { pricePublicSchema } from "./pricePublicSchema.js";
 export { principalPhasePropertiesPhaseEnumSchema } from "./principalPhasePropertiesPhaseEnumSchema.js";
 export { principalPhaseSchema } from "./principalPhaseSchema.js";
 export { printixAccessSchema } from "./printixAccessSchema.js";
@@ -9718,11 +10007,13 @@ export { probeReportSchema } from "./probeReportSchema.js";
 export { productAccessCurrentSchema } from "./productAccessCurrentSchema.js";
 export { productAccessInputSchema } from "./productAccessInputSchema.js";
 export { productAccessPublicSchema } from "./productAccessPublicSchema.js";
+export { productCreateSchema } from "./productCreateSchema.js";
 export { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 export { productGuidanceSchema } from "./productGuidanceSchema.js";
 export { productHistoryEntrySchema } from "./productHistoryEntrySchema.js";
 export { productHistorySchema } from "./productHistorySchema.js";
 export { productPreviewBodySchema } from "./productPreviewBodySchema.js";
+export { productPublicSchema } from "./productPublicSchema.js";
 export { productWriteBodySchema } from "./productWriteBodySchema.js";
 export { profAppointmentTypeSchema } from "./profAppointmentTypeSchema.js";
 export { profileAuditPublicSchema } from "./profileAuditPublicSchema.js";
@@ -11342,6 +11633,7 @@ export { updatePasswordSchema } from "./updatePasswordSchema.js";
 export { uploadRequestSchema } from "./uploadRequestSchema.js";
 export { uploadTicketSchema } from "./uploadTicketSchema.js";
 export { userCreateSchema } from "./userCreateSchema.js";
+export { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 export { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 export { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
 export { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesCmsAccessEnumSchema.js";

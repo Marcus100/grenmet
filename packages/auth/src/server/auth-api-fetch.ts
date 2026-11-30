@@ -280,11 +280,14 @@ export async function authApiFetchResponse(
   init: Omit<RequestInit, "body" | "headers"> & {
     body?: unknown;
     accessToken?: string;
+    /** Sent as the `Idempotency-Key` header (ADR-0026) so a retry is safe. */
+    idempotencyKey?: string;
   } = {}
 ): Promise<Response> {
   const requestHeaders = await getForwardHeaders(config);
-  const { accessToken, ...requestInit } = init;
+  const { accessToken, idempotencyKey, ...requestInit } = init;
   if (accessToken) requestHeaders.set("authorization", `Bearer ${accessToken}`);
+  if (idempotencyKey) requestHeaders.set("idempotency-key", idempotencyKey);
   const hasBody = init.body !== undefined;
   const response = await fetchAuthApi(
     config,
@@ -312,6 +315,8 @@ export async function authApiFetch<T>(
   init: Omit<RequestInit, "body" | "headers"> & {
     body?: unknown;
     accessToken?: string;
+    /** Sent as the `Idempotency-Key` header (ADR-0026) so a retry is safe. */
+    idempotencyKey?: string;
   } = {}
 ): Promise<T> {
   const response = await authApiFetchResponse(config, path, init);

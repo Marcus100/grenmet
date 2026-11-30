@@ -25,7 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.payments.models import Intent, ProviderKey
+from src.payments.models import Intent
 from src.utils.datetime import utc_now
 
 from . import deposit_payments, emails, lifecycle, public
@@ -65,9 +65,20 @@ async def confirm_paid(
     booking, profile = managed.booking, managed.profile
     status = BookingStatus(booking.status)
     if status is BookingStatus.CANCELLED:
-        await deposit_payments.refund_deposit(
+        refunded = await deposit_payments.refund_deposit(
             session, booking, reason="Booking was cancelled before payment arrived"
         )
+        if not refunded:
+            # WiPay has no refund call: the business refunds it by hand, and staff are told.
+            public.record_event(
+                session,
+                booking,
+                BookingStatus.CANCELLED,
+                BookingStatus.CANCELLED,
+                note=f"Payment arrived after cancellation; deposit {deposit_payments.REFUND_BY_HAND}",
+            )
+            await public.refund_refused_notice(session, managed)
+        await session.flush()
         return "refunded"
     if status is BookingStatus.PENDING and booking.pay_after_acceptance:
         # Paid before the business accepted (staff recorded it by hand): nothing
@@ -181,7 +192,7 @@ async def expire_unpaid(
         online = exists().where(
             Intent.source_type == deposit_payments.SOURCE_TYPE,
             Intent.source_id == cast(Booking.id, String),
-            Intent.provider == ProviderKey.STRIPE.value,
+            Intent.provider.in_([p.value for p in deposit_payments.ONLINE_PROVIDERS]),
         )
         profile_hold = func.coalesce(
             BookingProfile.deposit_hold_minutes,

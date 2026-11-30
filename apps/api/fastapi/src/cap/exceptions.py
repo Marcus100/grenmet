@@ -1,3 +1,5 @@
+from fastapi import status
+
 from src.exceptions import AppException, NotFoundError
 
 
@@ -66,6 +68,52 @@ class CapSchemaValidationError(AppException):
             f"CAP XML does not conform to the official CAP 1.2 schema: {'; '.join(errors)}",
             422,
         )
+
+
+class CapWebhookUrlError(AppException):
+    """A webhook URL refused by the SSRF guard (422). The message never names the host."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Webhook URL must be an https address on a public host, "
+            "with no username or password and no fragment.",
+            422,
+        )
+
+
+class CapWebhookSecretStorageUnavailableError(AppException):
+    """No ``ORG_SECRET_ENCRYPTION_KEYS`` configured: a signing secret cannot be stored (503)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Secret storage is not configured; contact the platform operator",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class CapWebhookNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP webhook not found")
+
+
+class CapPredefinedAreaNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP predefined area not found")
+
+
+class CapPredefinedAreaInUseError(AppException):
+    """A predefined area a PUBLISHED alert uses cannot be deleted (409)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This predefined area is used by a published alert and cannot be deleted",
+            409,
+        )
+
+
+class CapPredefinedAreaNameTakenError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Another predefined area already has this name", 409)
 
 
 class CapFeedNotFoundError(NotFoundError):

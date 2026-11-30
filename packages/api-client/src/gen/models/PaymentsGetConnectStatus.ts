@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ConnectStatusPublic } from "./ConnectStatusPublic.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type PaymentsGetConnectStatusHeaders = {
@@ -38,6 +39,8 @@ export type PaymentsGetConnectStatusStatus403 = ApiError;
  */
 export type PaymentsGetConnectStatusStatus422 = ValidationErrorResponse;
 
+export type PaymentsGetConnectStatusStatus429 = ApiError | ErrorMessage;
+
 export type PaymentsGetConnectStatusStatus503 = unknown;
 
 export type PaymentsGetConnectStatusOptions = {
@@ -52,6 +55,7 @@ export type PaymentsGetConnectStatusResponses = {
   "401": PaymentsGetConnectStatusStatus401;
   "403": PaymentsGetConnectStatusStatus403;
   "422": PaymentsGetConnectStatusStatus422;
+  "429": PaymentsGetConnectStatusStatus429;
   "503": PaymentsGetConnectStatusStatus503;
 };
 

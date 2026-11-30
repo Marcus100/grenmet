@@ -27,4 +27,8 @@ export const bookingServiceUpdateSchema = z.object({
   first_visit_categories: z
     .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
     .optional(),
+  rebook_after_days: z
+    .union([z.int().min(1).max(365), z.null()])
+    .optional()
+    .describe("Null switches the offer off; leave it out to keep it."),
 });

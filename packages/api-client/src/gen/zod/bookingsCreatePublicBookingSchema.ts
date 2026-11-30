@@ -40,6 +40,8 @@ export const bookingsCreatePublicBookingStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const bookingsCreatePublicBookingStatus503Schema = z.unknown();
+
 export const bookingsCreatePublicBookingResponseSchema =
   bookingsCreatePublicBookingStatus201Schema;
 
@@ -49,6 +51,7 @@ export const bookingsCreatePublicBookingErrorSchema = z.union([
   bookingsCreatePublicBookingStatus404Schema,
   bookingsCreatePublicBookingStatus409Schema,
   bookingsCreatePublicBookingStatus422Schema,
+  bookingsCreatePublicBookingStatus503Schema,
 ]);
 
 export const bookingsCreatePublicBookingBodySchema =
