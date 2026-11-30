@@ -83,8 +83,14 @@ The owner can call a release on any day (first used on 29 November 2026 for
 3. **Staging check.** The Scrum Master watches the staging pipeline and the
    smoke run, then checks the changed pages in a browser. There is no
    overnight soak, so this check replaces it and is not skipped.
-4. **Production.** The `staging → main` pull request, the owner's merge,
-   `gh release create`, and the production approval, as in the weekly train.
+4. **Production.** The owner's decision to continue is the go. The Scrum
+   Master opens the `staging → main` pull request and writes the notes and
+   the exact `gh release create` command. The owner merges, publishes the
+   release and approves the production deploy, as in the weekly train.
+
+While `PROMOTE_STAGING_ENABLED` is `true`, the cut belongs to
+`promote-staging.yml` here too, and the Scrum Master does not open, edit or
+merge the staging pull request.
 
 A release on request does not replace the weekly train. Tuesday's cut still
 happens if `dev` has new work; if it has nothing user-visible, that week is
@@ -145,5 +151,6 @@ Progress before the sprint started (29 November, evening):
 - The Turnstile keys are set in both environments (#2114).
 - The Sentry cron seat watches the production outbox (#1856).
 
-`v1.15.0` was released on request the same night. Its production deploy is the
-first to run the enforced backup gate and the bot check.
+The owner called `v1.15.0` on request the same night: it reached staging on 30
+November, and the owner publishes it to production. Its production deploy is
+the first to run the enforced backup gate and the bot check.
