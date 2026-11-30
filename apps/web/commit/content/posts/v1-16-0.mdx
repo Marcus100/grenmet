@@ -24,6 +24,8 @@ with a security pass on sign-in and the admin console.
 - **Outside calendars:** a provider's private calendar link (Google, Apple or
   Outlook) can block their Studio slots, so personal appointments stop double
   bookings. The link is stored as a secret and never shown again in full.
+  Businesses connect it from a Studio screen that shows when the calendar was
+  last read and how many of its events could not be used.
 - **Reminder timing:** each business chooses how many hours before a booking
   its reminder goes out.
 - **Deposits:** a business can show its own payment link for a deposit, only
@@ -57,6 +59,15 @@ with a security pass on sign-in and the admin console.
 - **Fewer redirects:** the admin apps sign in with one redirect fewer, and a
   sign-in that cannot finish now says so instead of looping.
 
+### Company sites
+
+- **barrels.gd** now has a real desktop layout instead of a stretched phone
+  page, keeps clear of phone notches and home bars, and links to the Babydoll
+  Beauty Bar's own site.
+- **Babydoll Beauty Bar:** the footer is shorter. The website-support line is
+  gone, and the address, the "by appointment only" note and the social links now live on the home
+  page and the contact page instead of on every page.
+
 ### Reliability
 
 - **Restore drills** can now restore the oldest kept backup set, not only the
@@ -70,6 +81,6 @@ Traefik 3.8 and the PostHog Node library 6.
 
 ### A rollback note
 
-This release adds eight database changes, all additive. The API refuses to
+This release adds nine database changes, all additive. The API refuses to
 start an image older than its database, so rolling back to v1.15.0 means
 running the downgrades first, newest first. Each one has been rehearsed.
