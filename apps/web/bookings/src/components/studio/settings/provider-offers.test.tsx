@@ -167,11 +167,7 @@ describe("setting a provider's own price and length", () => {
     fireEvent.click(at(screen.getAllByRole("button", { name: SAVE }), 0));
 
     expect(
-      await screen.findByText(
-        "Enter a whole number of minutes from 5 to 720.",
-        {},
-        { timeout: 5000 }
-      )
+      await screen.findByText("Enter a whole number of minutes from 5 to 720.")
     ).toBeInTheDocument();
     expect(
       screen.getByText("Check the highlighted fields.")

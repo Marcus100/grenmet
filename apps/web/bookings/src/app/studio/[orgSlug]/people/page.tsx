@@ -33,6 +33,7 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
     );
   }
   const { org, data } = loaded;
+  const currency = data.profile?.currency ?? "XCD";
   const offers = await loadOffersByProvider(
     session,
     org.id,
@@ -55,7 +56,7 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
       />
       <div className={CARD}>
         <PeopleSection
-          currency={data.profile?.currency ?? "XCD"}
+          currency={currency}
           editable={canManageBookings(org.role)}
           offers={offers}
           orgSlug={orgSlug}

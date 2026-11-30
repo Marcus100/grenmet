@@ -102,18 +102,11 @@ export default async function SettingsPage({
   const { org, data } = loaded;
   const editable = canManageBookings(org.role);
   const zone = data.profile?.timezone ?? DEFAULT_TIMEZONE;
-  const timeOff = await loadTimeOffByProvider(
-    session,
-    org.id,
-    data.providers,
-    here
-  );
-  const offers = await loadOffersByProvider(
-    session,
-    org.id,
-    data.providers,
-    here
-  );
+  const currency = data.profile?.currency ?? "XCD";
+  const [timeOff, offers] = await Promise.all([
+    loadTimeOffByProvider(session, org.id, data.providers, here),
+    loadOffersByProvider(session, org.id, data.providers, here),
+  ]);
   const closures = await loadClosures(session, org.id, here, todayIn(zone));
   const gallery = await loadGallery(session, org.id, here);
   // Only owners and admins may read the feed status; members never call it.
@@ -161,7 +154,7 @@ export default async function SettingsPage({
           zone={zone}
         />
         <ServicesSection
-          currency={data.profile?.currency ?? "XCD"}
+          currency={currency}
           depositsAvailable={data.deposits_available}
           editable={editable}
           orgSlug={orgSlug}
@@ -170,7 +163,7 @@ export default async function SettingsPage({
           services={data.services}
         />
         <PeopleSection
-          currency={data.profile?.currency ?? "XCD"}
+          currency={currency}
           editable={editable}
           offers={offers}
           orgSlug={orgSlug}
@@ -179,7 +172,7 @@ export default async function SettingsPage({
         />
         <PaymentsSection
           cardPaymentsAvailable={data.card_payments_available ?? false}
-          currency={data.profile?.currency ?? "XCD"}
+          currency={currency}
           depositsAvailable={data.deposits_available}
           editable={editable}
           example={exampleServiceFor(data.services)}
