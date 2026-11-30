@@ -88,6 +88,13 @@ import {
   bookingsUpsertProfile,
   createClient,
   type ManualMethod,
+  type MerchantAccountListPublic,
+  type MerchantAccountPublic,
+  type MerchantAccountUpsert,
+  type PaymentCheckoutPublic,
+  paymentsListMerchantAccounts,
+  paymentsSaveMerchantAccount,
+  paymentsStartWipayTestCheckout,
   ResponseError,
   type StoredFile,
   storageCompleteUpload,
@@ -607,6 +614,51 @@ export function saveProfile(
   return bookingsUpsertProfile({
     client: studioClient(accessToken, organisationId),
     body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The business's payment accounts (WiPay). Owners and admins only: the API
+ * answers a member with 403. Secrets are never in the answer.
+ */
+export function listMerchantAccounts(
+  accessToken: string,
+  organisationId: string
+): Promise<MerchantAccountListPublic> {
+  return paymentsListMerchantAccounts({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Saves the WiPay account. A secret left out keeps the stored one; the answer
+ * carries only the public flags.
+ */
+export function saveWipayAccount(
+  accessToken: string,
+  organisationId: string,
+  body: MerchantAccountUpsert
+): Promise<MerchantAccountPublic> {
+  return paymentsSaveMerchantAccount({
+    client: studioClient(accessToken, organisationId),
+    path: { provider: "wipay" },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Starts the sandbox test checkout (1.00 XCD, no booking). Returns WiPay's page. */
+export function startWipayTestCheckout(
+  accessToken: string,
+  organisationId: string
+): Promise<PaymentCheckoutPublic> {
+  return paymentsStartWipayTestCheckout({
+    client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);
