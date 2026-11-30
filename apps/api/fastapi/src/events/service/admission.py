@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.utils.datetime import utc_now
 
-from .. import activity, rewards_hook, schemas, tickets, transitions
+from .. import activity, buyer_contacts, rewards_hook, schemas, tickets, transitions
 from ..exceptions import EventsConflict, EventsNotFound
 from ..models import Admission, Listing, MemberProfile, Order, Ticket, TicketTier
 from ..transitions import TicketStatus
@@ -59,22 +59,37 @@ def _grenada_clock(moment: datetime) -> str:
     return moment.replace(tzinfo=UTC).astimezone(GRENADA).strftime("%H:%M")
 
 
+def _holder_name(
+    ticket: Ticket,
+    view: buyer_contacts.BuyerView,
+    names: dict[uuid.UUID, str],
+) -> str | None:
+    """The name the door shows for a ticket. An erased buyer shows nothing; a linked
+    order shows its contact; otherwise the ticket holder's account name, else the
+    order's own copy."""
+    if view.erased:
+        return None
+    if view.linked and view.name is not None:
+        return view.name
+    if ticket.user_id is not None:
+        return names.get(ticket.user_id)
+    return view.name
+
+
 def _result(
     ticket: Ticket,
     tier_name: str,
     admission: Admission,
     names: dict[uuid.UUID, str],
     *,
-    buyer_name: str | None,
+    holder: str | None,
     repeat: bool,
 ) -> schemas.AdmissionPublic:
     return schemas.AdmissionPublic(
         ticket_id=ticket.id,
         code=tickets.display_code(ticket.code),
         tier_name=tier_name,
-        holder_name=(
-            names.get(ticket.user_id) if ticket.user_id is not None else buyer_name
-        ),
+        holder_name=holder,
         admitted_at=admission.admitted_at,
         admitted_by_name=names.get(admission.admitted_by),
         repeat=repeat,
@@ -109,7 +124,9 @@ async def admit_ticket(
     order = await db.get(Order, ticket.order_id)
     assert tier is not None
     assert order is not None
-    buyer = order.buyer_name
+    view = buyer_contacts.buyer_view(
+        order, await buyer_contacts.load_buyer_contacts(db, [order])
+    )
     existing = await db.scalar(
         select(Admission).where(Admission.ticket_id == ticket.id)
     )
@@ -120,7 +137,12 @@ async def admit_ticket(
             and existing.idempotency_key == body.idempotency_key
         ):
             return _result(
-                ticket, tier.name, existing, names, buyer_name=buyer, repeat=True
+                ticket,
+                tier.name,
+                existing,
+                names,
+                holder=_holder_name(ticket, view, names),
+                repeat=True,
             )
         who = names.get(existing.admitted_by, "door staff")
         raise EventsConflict(
@@ -160,7 +182,14 @@ async def admit_ticket(
     )
     await db.commit()
     names = await _names(db, {ticket.user_id, user.id})
-    return _result(ticket, tier.name, admission, names, buyer_name=buyer, repeat=False)
+    return _result(
+        ticket,
+        tier.name,
+        admission,
+        names,
+        holder=_holder_name(ticket, view, names),
+        repeat=False,
+    )
 
 
 async def manifest(
@@ -178,7 +207,7 @@ async def manifest(
                     Ticket,
                     TicketTier.name,
                     Admission.admitted_at,
-                    Order.buyer_name,
+                    Order,
                     Order.channel,
                 )
                 .join(TicketTier, TicketTier.id == Ticket.tier_id)
@@ -203,12 +232,15 @@ async def manifest(
         or 0
     )
     names = await _names(db, {row[0].user_id for row in rows})
+    contacts = await buyer_contacts.load_buyer_contacts(db, [row[3] for row in rows])
     entries = sorted(
         (
             schemas.ManifestRow(
                 ticket_id=row[0].id,
                 code=tickets.display_code(row[0].code),
-                holder_name=(names.get(row[0].user_id) if row[0].user_id else row[3]),
+                holder_name=_holder_name(
+                    row[0], buyer_contacts.buyer_view(row[3], contacts), names
+                ),
                 tier_name=row[1],
                 admitted_at=row[2],
                 channel=row[4],

@@ -1025,6 +1025,7 @@ typed ticket code. 200 returns the holder, tier and who admitted it; repeating t
 ticket or another event's ticket is 409 (`Already admitted at HH:MM by <name>`); an unknown
 code is 404. `GET /events/manage/{listing_id}/manifest` returns every valid ticket with its
 holder, tier and admission time plus `issued`, `admitted`, `waiting` and `cancelled` counts.
+A buyer's name (and on the desk, phone and email) is read from the order's contact when it has one (#1986 slice 4): a contact's edited name shows at once, and an erased contact shows no name, phone or email at all (never the order's own copy). Holder names on the door, the manifest and the attendee list follow the same rule. Response shapes are unchanged; orders with no contact (unverified accounts, organisers without an organisation) show their own copy as before.
 Each admission writes a `ticket.admitted` row to the listing's activity history, and the
 member's ticket carries `admitted_at`; used tickets cannot be cancelled.
 
