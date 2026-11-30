@@ -16,6 +16,17 @@ vi.mock("next/navigation", () => ({
 // in the source for secret scanning.
 const TOKEN = ["v1", "0".repeat(32), "1999999999", "tag"].join(".");
 
+/** A failed call shaped like the API client's, with the token in its request URL. */
+function failure(status: number, url: string): ResponseError {
+  return new ResponseError({
+    data: undefined,
+    status,
+    statusText: "",
+    request: new Request(url),
+    response: new Response(null, { status }),
+  });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
 });
@@ -31,9 +42,8 @@ describe("leaveWaitlistAction (#2161)", () => {
   });
 
   it("answers an unknown or expired link the same as any failure, reporting nothing", async () => {
-    const response = new Response(null, { status: 404 });
     vi.mocked(leaveWaitlist).mockRejectedValue(
-      new ResponseError(response, new Request("https://api.example.test/x"))
+      failure(404, "https://api.example.test/x")
     );
     await expect(leaveWaitlistAction(TOKEN)).rejects.toThrow(
       "redirect:/waitlist/leave/done?result=gone"
@@ -42,12 +52,8 @@ describe("leaveWaitlistAction (#2161)", () => {
   });
 
   it("reports a server failure by status only, never the token", async () => {
-    const response = new Response(null, { status: 503 });
     vi.mocked(leaveWaitlist).mockRejectedValue(
-      new ResponseError(
-        response,
-        new Request(`https://api.example.test/${TOKEN}`)
-      )
+      failure(503, `https://api.example.test/${TOKEN}`)
     );
     await expect(leaveWaitlistAction(TOKEN)).rejects.toThrow(
       "redirect:/waitlist/leave/done?result=gone"

@@ -776,10 +776,10 @@ async def test_an_unreachable_cloudflare_does_not_let_a_signed_in_payer_skip_the
     }
     with pytest.raises(EmailNotVerifiedError):
         await waitlist.join(db_async, profile, email_only=True, **join_args)
-    await db_async.rollback()
+    # The refusal happens before any write, so nothing needs undoing.
     assert await _entries(db_async, studio) == []
 
     # Cloudflare reachable: the verified account vouches for its own address.
     entry = await waitlist.join(db_async, profile, email_only=False, **join_args)
-    await db_async.commit()
     assert entry.status == WaitlistStatus.ACTIVE.value
+    await db_async.commit()
