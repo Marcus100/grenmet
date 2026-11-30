@@ -96,17 +96,28 @@ def test_organisation_verifier_refuses_another_type() -> None:
 
 @pytest.mark.asyncio
 async def test_app_verifier_refuses_another_type(db_async: AsyncSession) -> None:
-    forged = _sign(
-        {
-            "sub": "00000000-0000-4000-8000-000000000001",
-            "exp": datetime.now(UTC) + timedelta(minutes=5),
-            "typ": "subscription",
-            "app": "events",
-        }
-    )
-    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=forged)
+    """A real, eligible user: the same claims pass as ``access`` and fail otherwise."""
+    user = await _account(db_async)
+    user.is_superuser = True
+    db_async.add(user)
+    await db_async.commit()
+
+    def bearer(token_type: str) -> HTTPAuthorizationCredentials:
+        token = _sign(
+            {
+                "sub": str(user.id),
+                "exp": datetime.now(UTC) + timedelta(minutes=5),
+                "typ": token_type,
+                "app": "events",
+            }
+        )
+        return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+    assert (
+        await user_for_app(db_async, bearer(ACCESS_TOKEN_TYPE), "events")
+    ).id == user.id
     with pytest.raises(AuthenticationError):
-        await user_for_app(db_async, credentials, "events")
+        await user_for_app(db_async, bearer("subscription"), "events")
 
 
 def _decodes_with_secret(call: ast.Call) -> bool:
