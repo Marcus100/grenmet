@@ -5,13 +5,32 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  padding: var(--line-height-heading-md);
+  padding-top: var(--line-height-heading-md);
+  padding-bottom: var(--line-height-heading-md);
+  /* Fluid side gutters, never less than 24px, and clear of notches and
+     rounded corners (every page uses viewport-fit=cover). */
+  padding-left: max(
+    clamp(var(--line-height-body-base), 4vw, 3rem),
+    env(safe-area-inset-left, 0px)
+  );
+  padding-right: max(
+    clamp(var(--line-height-body-base), 4vw, 3rem),
+    env(safe-area-inset-right, 0px)
+  );
   margin: 0;
   font-family: var(--brand-font-sans);
   font-size: var(--font-size-body-base);
   line-height: var(--line-height-body-base);
   color: var(--brand-text-inverse);
   background: var(--brand-text-primary);
+}
+/* One centred column for the header, the page and the footer. */
+.site-header,
+main,
+.site-footer {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
 }
 header,
 footer {
@@ -101,8 +120,15 @@ footer {
 .hero,
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--line-height-body-base);
-  max-width: calc(var(--line-height-heading-lg) * 14);
+}
+/* Reading measure for running text; the headline and grids use the full
+   container width. */
+.hero > .lead,
+.section > p,
+.section > .subhead {
+  max-width: calc(var(--line-height-heading-lg) * 18);
 }
 .section {
   margin-top: calc(var(--line-height-heading-lg) * 2);
@@ -156,8 +182,11 @@ button:disabled {
 }
 /* Light panels on the dark page. Every panel sets its own dark text colour,
    because the body text is inverse. */
+/* Grids: 1 column on phones, 2 from 40rem, 3 from 64rem. The four-item lists
+   (.cards-four) go to 4 columns from 80rem so each row is complete. */
 .cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--line-height-body-base);
   padding: 0;
   margin: calc(var(--line-height-heading-lg) * 2) 0 0;
@@ -165,7 +194,20 @@ button:disabled {
 }
 @media (min-width: 40rem) {
   .cards {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cards-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .cards:not(.cards-four) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .cards-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .card {
@@ -326,7 +368,8 @@ button:focus-visible {
 }
 @media (max-width: 40rem) {
   body {
-    padding: var(--line-height-body-base);
+    padding-top: var(--line-height-body-base);
+    padding-bottom: var(--line-height-body-base);
   }
   .location,
   .brand > span[aria-hidden] {
@@ -423,5 +466,48 @@ body:has(.privacy-open:not([hidden])) {
     left: 50%;
     width: calc(100% - var(--line-height-heading-lg));
     transform: translate(-50%, -50%);
+  }
+}
+/* Desktop (64rem and up). The hero spans the container: the headline runs
+   across the top and the lead and calls to action sit beneath it. Larger
+   widths step the type up through the existing scale; no new colours. */
+@media (min-width: 64rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "eyebrow eyebrow"
+      "title title"
+      "lead actions";
+    column-gap: calc(var(--line-height-heading-lg) * 2);
+    align-items: end;
+  }
+  .hero > .eyebrow {
+    grid-area: eyebrow;
+  }
+  .hero > h1 {
+    grid-area: title;
+  }
+  .hero > .lead {
+    grid-area: lead;
+  }
+  .hero > .actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+  .lead {
+    font-size: var(--font-size-heading-base);
+    line-height: var(--line-height-heading-base);
+  }
+  .section h2 {
+    font-size: var(--font-size-heading-lg);
+    line-height: var(--line-height-heading-lg);
+  }
+  .brand {
+    font-size: var(--font-size-nav);
+    line-height: var(--line-height-nav);
+  }
+  footer {
+    font-size: var(--font-size-body-sm);
+    line-height: var(--line-height-body-sm);
   }
 }

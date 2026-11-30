@@ -889,3 +889,29 @@ test("security headers: HSTS without subdomains or preload, frame and permission
   const lines = read("_headers").split("\n");
   assert.ok(lines.includes("  Strict-Transport-Security: max-age=31536000"));
 });
+
+// Layout: one centred column with side gutters, grids that step 1, 2, 3 (and
+// 4 for the four-item lists) columns, and a hero that uses the desktop width.
+test("layout is responsive: centred column, stepped grids and a full-width hero", () => {
+  const css = read("style.css");
+  assert.match(css, /max-width: 80rem;/u, "centred container has a max width");
+  assert.match(css, /margin-inline: auto;/u, "container is centred");
+  assert.match(css, /@media \(min-width: 40rem\)/u, "tablet breakpoint");
+  assert.match(css, /@media \(min-width: 64rem\)/u, "desktop breakpoint");
+  assert.match(css, /@media \(min-width: 80rem\)/u, "wide breakpoint");
+  assert.match(css, /repeat\(3, minmax\(0, 1fr\)\)/u, "three-column grid");
+  assert.ok(!css.includes("* 14)"), "hero is not capped at the phone width");
+  assert.ok(
+    css.includes("env(safe-area-inset-left"),
+    "gutters respect the left safe area"
+  );
+  for (const page of PAGES)
+    assert.match(read(page), /viewport-fit=cover/u, `${page} covers safe areas`);
+});
+
+test("four-item lists use the four-column grid on the home and products pages", () => {
+  for (const page of ["index.html", "products/index.html"]) {
+    const lists = [...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu)];
+    assert.equal(lists.length, 2, `${page} has two four-item lists`);
+  }
+});
