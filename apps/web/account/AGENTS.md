@@ -105,14 +105,22 @@ src/app/
 
 - Security, sessions, my organisations and my apps pages, with redirects from
   `auth` (ADR-0057 migration steps 2 and 3).
-- Content-Security-Policy `img-src`: profile photos redirect to presigned object
-  storage; add that origin before the account policy is enforced.
-- Production wiring (#1335, ADR-0057 step 5): `render-env.py` and `deploy.yml`
-  carry `ACCOUNT_SSO_CLIENT_SECRET` (PR #1360), but the secret is not set on
-  production yet. The Cloudflare origin-secret rule must be re-applied for
-  production before the host goes live there (done for staging on 14 Nov 2026;
-  `docs/operations/cloudflare-proxy.md`, step 3). The Better Stack monitor and
-  DNS are production-only steps too.
+- Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
+  origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
+  `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
+  Report-Only until a clean report window. Before enforcing, confirm that the
+  deployed `STORAGE_ENDPOINT_URL` is `https://nyc3.digitaloceanspaces.com`
+  (owner: the secret is not readable by agents).
+- Production go-live owner steps (#1335, ADR-0057 step 5): `render-env.py` and
+  `deploy.yml` already carry `ACCOUNT_SSO_CLIENT_SECRET` (PR #1360), but the
+  secret value is not set on production yet (owner). The Cloudflare origin-secret
+  rule must be re-applied for production (`scripts/production/cloudflare-origin-header.py
+  --environment production --apply`; the host list already includes `account`, done for
+  staging on 14 Nov 2026; `docs/operations/cloudflare-proxy.md`, step 3). The
+  Better Stack monitor for `account.barrels.gd/api/health` is not in
+  `scripts/monitoring/betterstack.json` (owner-only path; the file records a limit
+  of 10 monitors and already lists 14 URLs, so adding one is an owner plan
+  decision first), and DNS is a production step.
 - No "Join" prompt for this app: `join_prompt=False` in the API registry (#1335).
 
 ## Tests
