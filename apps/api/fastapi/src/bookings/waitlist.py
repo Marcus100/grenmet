@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import String, cast, exists, func, literal, or_, select
+from sqlalchemy import String, cast, exists, func, literal, or_, select, text
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +38,7 @@ from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
 from src.outbox import Outbox, OutboxMessage
+from src.outbox import enqueue as enqueue_message
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
@@ -58,6 +59,7 @@ from .models import (
     WaitlistStatus,
 )
 from .schemas import BookingWaitlistWindow
+from .waitlist_hooks import SLOT_OPENED_TOPIC
 from .waitlist_transitions import move_entry
 
 logger = logging.getLogger(__name__)
@@ -70,8 +72,9 @@ ACTIVE_LIMIT = 3
 PURGE_AFTER = timedelta(days=30)
 #: Rows read per sweep run.
 SWEEP_BATCH = 500
-#: A freed range spanning more local days than this is cut short (time off for
-#: months would otherwise queue a message per day for nothing).
+#: Local days one ``notify_opened`` run covers. A freed range longer than this
+#: continues in a follow-up outbox message from the first day it did not cover, so
+#: no date is skipped and each run stays bounded.
 MAX_DAYS = 62
 NOTICE_PREFIX = "waitlist-slot:"
 #: Minutes after local midnight, by window. ``any`` is the whole day.
@@ -461,19 +464,14 @@ async def set_enabled(
     return enabled
 
 
-def _local_days(
+def _span(
     starts_at: datetime, ends_at: datetime, tz: Any, today: date
-) -> list[date]:
-    """The local days a freed range touches, from today on, at most ``MAX_DAYS``.
-    The cap counts from today, so a long past range cannot use up the days ahead."""
+) -> tuple[date, date] | None:
+    """The first and last local day a freed range touches, from today on (a past part
+    of the range is not news). None when nothing is left."""
     first = max(utc_to_local(starts_at, tz).date(), today)
     last = utc_to_local(ends_at - timedelta(seconds=1), tz).date()
-    days: list[date] = []
-    day = first
-    while day <= last and len(days) < MAX_DAYS:
-        days.append(day)
-        day += timedelta(days=1)
-    return days
+    return (first, last) if first <= last else None
 
 
 def notice_digest(provider_id: uuid.UUID, day: date, from_min: int, to_min: int) -> str:
@@ -499,34 +497,56 @@ async def notify_opened(
     ends_at = datetime.fromisoformat(str(payload["ends_at"]))
     if ends_at <= moment:
         return 0
+    # A shared row lock, held until the caller commits the mails it queues. A switch-off
+    # (an update of this row) waits for it; one that committed first is seen as off here.
     profile = await session.scalar(
-        select(BookingProfile).where(
-            BookingProfile.organisation_id == message.organisation_id
-        )
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == message.organisation_id)
+        .with_for_update(read=True)
     )
     if profile is None or not profile.waitlist_enabled:
         return 0
     tz = zone(profile.timezone)
     today = utc_to_local(moment, tz).date()
+    span = _span(starts_at, ends_at, tz, today)
+    if span is None:
+        return 0
+    first, last = span
+    batch_last = min(last, first + timedelta(days=MAX_DAYS - 1))
     queued = 0
-    for day in _local_days(starts_at, ends_at, tz, today):
+    day = first
+    while day <= batch_last:
         day_start = local_to_utc(day, time(0), tz)
         day_end = local_to_utc(day + timedelta(days=1), time(0), tz)
         clip_from = max(starts_at, day_start)
         clip_to = min(ends_at, day_end)
-        if clip_to <= clip_from:
-            continue
-        from_min = _minutes(clip_from, tz, day)
-        to_min = _minutes(clip_to, tz, day)
-        queued += await _notify_day(
+        if clip_to > clip_from:
+            queued += await _notify_day(
+                session,
+                profile,
+                provider_id=provider_id,
+                service_id=service_id,
+                day=day,
+                from_min=_minutes(clip_from, tz, day),
+                to_min=_minutes(clip_to, tz, day),
+                now=moment,
+            )
+        day += timedelta(days=1)
+    if batch_last < last:
+        # The rest of the range continues in its own message, so no date is dropped.
+        await enqueue_message(
             session,
-            profile,
-            provider_id=provider_id,
-            service_id=service_id,
-            day=day,
-            from_min=from_min,
-            to_min=to_min,
-            now=moment,
+            topic=SLOT_OPENED_TOPIC,
+            organisation_id=message.organisation_id,
+            payload={
+                "provider_id": str(provider_id),
+                "service_id": str(service_id) if service_id else None,
+                "starts_at": local_to_utc(
+                    batch_last + timedelta(days=1), time(0), tz
+                ).isoformat(),
+                "ends_at": ends_at.isoformat(),
+            },
+            dedupe_key=f"bookings-slot-opened:{message.id}:continued",
         )
     return queued
 
@@ -543,6 +563,64 @@ async def _notify_day(
     now: datetime,
 ) -> int:
     digest = notice_digest(provider_id, day, from_min, to_min)
+    if service_id is not None:
+        services = [service_id]
+    else:
+        # Time off frees every service the provider offers; locked in one order so two
+        # runs never wait on each other's services in opposite turns.
+        services = sorted(
+            await session.scalars(
+                select(ProviderService.service_id).where(
+                    ProviderService.provider_id == provider_id
+                )
+            )
+        )
+    queued = 0
+    for svc_id in services:
+        await _lock_slot(session, profile.organisation_id, svc_id, day)
+        queued += await _notify_service_day(
+            session,
+            profile,
+            provider_id=provider_id,
+            service_id=svc_id,
+            day=day,
+            from_min=from_min,
+            to_min=to_min,
+            digest=digest,
+            now=now,
+        )
+    await session.flush()
+    return queued
+
+
+async def _lock_slot(
+    session: AsyncSession, organisation_id: str, service_id: uuid.UUID, day: date
+) -> None:
+    """Serialise the choice of entries for one business, service and local date until
+    the caller commits. Without it, two runs could pass over earlier entries that the
+    other run is about to mail (``FOR UPDATE SKIP LOCKED`` skips rows, it does not
+    order them)."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {
+            "key": f"bookings-waitlist-slot:{organisation_id}:{service_id}:"
+            f"{day.isoformat()}"
+        },
+    )
+
+
+async def _notify_service_day(
+    session: AsyncSession,
+    profile: BookingProfile,
+    *,
+    provider_id: uuid.UUID,
+    service_id: uuid.UUID,
+    day: date,
+    from_min: int,
+    to_min: int,
+    digest: str,
+    now: datetime,
+) -> int:
     # Already mailed for this exact opened time: left out in SQL, so repeats never
     # use up the batch of three.
     notified = exists().where(
@@ -561,6 +639,7 @@ async def _notify_day(
         .join(Service, Service.id == WaitlistEntry.service_id)
         .where(
             WaitlistEntry.organisation_id == profile.organisation_id,
+            WaitlistEntry.service_id == service_id,
             WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
             WaitlistEntry.wanted_on == day,
             WaitlistEntry.expires_at > now,
@@ -577,10 +656,10 @@ async def _notify_day(
         )
         .order_by(WaitlistEntry.created_at, WaitlistEntry.id)
         .limit(NOTIFY_LIMIT)
-        .with_for_update(of=WaitlistEntry, skip_locked=True)
+        # Plain row locks: the slot lock already makes this run the only one choosing
+        # for this date, so waiting on a row a booking holds is short and safe.
+        .with_for_update(of=WaitlistEntry)
     )
-    if service_id is not None:
-        query = query.where(WaitlistEntry.service_id == service_id)
     queued = 0
     for entry, contact, svc in (await session.execute(query)).all():
         if not contact.email:
@@ -598,7 +677,6 @@ async def _notify_day(
             entry.notify_count += 1
             entry.notified_at = now
             queued += 1
-    await session.flush()
     return queued
 
 

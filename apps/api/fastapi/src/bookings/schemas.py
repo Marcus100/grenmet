@@ -2407,7 +2407,8 @@ class BookingWaitlistJoin(BaseModel):
             "Proof from `waitlist/email-code/confirm`, after the code was emailed by "
             "`waitlist/email-code`. Bound to this email, service and date; single "
             "use. A signed-in account that already vouches for `customer_email` needs "
-            "none."
+            "none, but only while Cloudflare Turnstile is reachable; otherwise the "
+            "proof is always needed."
         ),
     )
     turnstile_token: str | None = Field(default=None, max_length=2048)

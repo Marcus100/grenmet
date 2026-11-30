@@ -9,13 +9,15 @@ three per entry, the window), closing on a booking or a leave link, expiry and
 retention, erasure, and the Studio routes' organisation scoping.
 """
 
+import asyncio
 import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox, turnstile
@@ -27,9 +29,11 @@ from src.bookings.models import Booking, WaitlistEntry, WaitlistStatus
 from src.bookings.schemas import BookingWaitlistWindow
 from src.bookings.waitlist_transitions import WaitlistMoveError, move_entry
 from src.contacts import references as contact_references
+from src.database import async_session_factory
 from src.notifications.outbox_handlers import EMAIL_SEND
-from src.outbox import Outbox
-from src.utils.timezones import local_to_utc, zone
+from src.outbox import Outbox, OutboxMessage, OutboxStatus
+from src.utils.datetime import utc_now
+from src.utils.timezones import local_to_utc, utc_to_local, zone
 from tests.bookings.booking_day import DAY
 from tests.bookings.email_code_helpers import get_proof, latest_code
 from tests.bookings.test_public_bookings import (
@@ -815,14 +819,13 @@ def test_a_closed_entry_does_not_reopen() -> None:
     assert entry.status == WaitlistStatus.LEFT.value
 
 
-def test_the_notice_cap_counts_days_from_today_not_from_the_range_start() -> None:
+def test_the_notice_span_counts_from_today_not_from_the_range_start() -> None:
     tz = zone("America/Grenada")
     starts = datetime(2020, 1, 1, 12, 0)
     ends = datetime(2030, 1, 1, 12, 0)
     today = date(2026, 12, 1)
-    days = waitlist._local_days(starts, ends, tz, today)
-    assert days[0] == today
-    assert len(days) == waitlist.MAX_DAYS
+    assert waitlist._span(starts, ends, tz, today) == (today, date(2030, 1, 1))
+    assert waitlist._span(starts, starts, tz, today) is None
 
 
 @pytest.mark.usefixtures("code_store")
@@ -1038,3 +1041,128 @@ async def test_a_signed_in_payer_skips_the_proof_only_while_turnstile_answers(
     )
     assert response.status_code == expected, response.text
     assert len(await _entries(db_async, studio)) == (1 if expected == 201 else 0)
+
+
+# --- review follow-ups (#2171): switch-off race, reach, fair order -------------------
+
+
+async def _pending_openings(db: AsyncSession) -> list[OutboxMessage]:
+    """The queued ``bookings.slot_opened`` messages, as the worker's handler gets them."""
+    rows = await db.scalars(
+        select(Outbox)
+        .where(
+            Outbox.topic == waitlist_hooks.SLOT_OPENED_TOPIC,
+            Outbox.status == OutboxStatus.PENDING.value,
+        )
+        .order_by(Outbox.created_at, Outbox.id)
+    )
+    return [
+        OutboxMessage(
+            id=row.id,
+            organisation_id=row.organisation_id,
+            topic=row.topic,
+            payload=dict(row.payload),
+            dedupe_key=row.dedupe_key,
+            attempts=row.attempts,
+        )
+        for row in rows
+    ]
+
+
+async def _drain_until_quiet(db: AsyncSession) -> None:
+    """Run the opening handler until nothing is due. A continuation is queued for a
+    later time, so each pass looks a few minutes ahead, as the worker's next poll would."""
+    for _ in range(10):
+        done = await outbox.drain(
+            db,
+            only_topics=[waitlist_hooks.SLOT_OPENED_TOPIC],
+            now=utc_now() + timedelta(minutes=5),
+        )
+        await db.commit()
+        if not done:
+            return
+    raise AssertionError("the opening handler did not settle")
+
+
+def _today(now: datetime | None = None) -> date:
+    return utc_to_local(now or utc_now(), GRENADA).date()
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_switch_off_waits_for_the_notices_it_races(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A notice run holds a shared lock on the switch until its mails are queued, so a
+    switch-off (an update of that row) cannot commit in between."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("race"))
+    await _open_day(db_async, async_client, studio)
+    (message,) = await _pending_openings(db_async)
+    assert await waitlist.notify_opened(db_async, message) == 1
+    async with async_session_factory() as other:
+        await other.execute(text("SET lock_timeout = '300ms'"))
+        with pytest.raises(DBAPIError):
+            await waitlist.set_enabled(other, studio.org_id, False)
+            await other.commit()
+    await db_async.rollback()
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_time_off_removal_reaches_a_date_past_the_first_batch(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Time off from today to day 90 is removed on a 120-day business: the entry on
+    day 80 is told, although one run covers at most ``MAX_DAYS`` local days."""
+    studio = await _studio(db_async, async_client, horizon_days=120)
+    await _waitlist_on(async_client, studio)
+    today = _today()
+    email = _email("far")
+    far_day = (today + timedelta(days=80)).isoformat()
+    joined = await _join(db_async, async_client, studio, email, day=far_day)
+    assert joined.status_code == 201, joined.text
+    until = local_to_utc(today + timedelta(days=91), time(0), GRENADA)
+    created = await async_client.post(
+        f"{API}/org/providers/{studio.provider_ids[0]}/exceptions",
+        headers=studio.headers,
+        json={
+            "kind": "time_off",
+            "starts_at": (utc_now() + timedelta(hours=1)).isoformat() + "Z",
+            "ends_at": until.isoformat() + "Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    removed = await async_client.delete(
+        f"{API}/org/exceptions/{created.json()['id']}", headers=studio.headers
+    )
+    assert removed.status_code == 204, removed.text
+    await _drain_until_quiet(db_async)
+    assert [_to(row) for row in await _notices(db_async, studio)] == [email]
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_two_openings_for_one_date_notify_in_join_order(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """While one run is choosing entries for a date, a second run for the same business,
+    service and date waits for it. The second then takes the first three that are still
+    eligible in join order, so the fourth is not told ahead of them."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    for n in range(4):
+        await _join(db_async, async_client, studio, _email(f"fair{n}"))
+    await _open_day(db_async, async_client, studio, count=2)
+    first, second = await _pending_openings(db_async)
+    assert await waitlist.notify_opened(db_async, first) == 3
+    other = async_session_factory()
+    try:
+        task = asyncio.create_task(waitlist.notify_opened(other, second))
+        await asyncio.sleep(0.5)
+        assert not task.done(), "the second run must wait for the first to commit"
+        await db_async.commit()
+        assert await task == 3
+        await other.commit()
+    finally:
+        await other.close()
+    counts = [entry.notify_count for entry in await _entries(db_async, studio)]
+    assert counts == [2, 2, 2, 0]
