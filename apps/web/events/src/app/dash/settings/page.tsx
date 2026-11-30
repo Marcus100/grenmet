@@ -72,6 +72,7 @@ export default async function SettingsPage() {
         <OrganiserLogo
           initialFileId={organiser.logoFileId ?? null}
           organisationId={organiser.organisationId ?? null}
+          organiserSlug={organiser.slug}
         />
       </main>
     </DashShell>

@@ -628,14 +628,23 @@ export async function saveOrganiserProfile(
   });
 }
 
-/** Sets (or, with null, clears) the organiser's logo from a completed upload. */
-export async function saveOrganiserLogo(fileId: string | null) {
-  const organiser = await chosenOrganiser();
-  const query = organiser ? { organiser } : {};
+/**
+ * Sets (or, with null, clears) the organiser's logo from a completed upload.
+ * Bound to the organiser the card was rendered for, like `saveOrganiserProfile`:
+ * refused with nothing sent when another organiser has been picked since.
+ */
+export async function saveOrganiserLogo(
+  organiserSlug: string,
+  fileId: string | null
+): Promise<ActionResult<void>> {
+  const chosen = await chosenOrganiser();
+  if (chosen !== undefined && chosen !== organiserSlug) {
+    return { ok: false, error: ORGANISER_SWITCHED };
+  }
   return await run("events-organiser-logo", async (options) => {
     await eventsSetOrganiserLogo({
       ...options,
-      query,
+      query: { organiser: organiserSlug },
       body: { file_id: fileId },
     });
   });

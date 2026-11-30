@@ -129,6 +129,7 @@ describe("image uploads", () => {
       createUpload,
       completeUpload,
       setLogo,
+      chosen,
     ]) {
       mock.mockReset();
     }
@@ -213,16 +214,32 @@ describe("image uploads", () => {
     );
   });
 
-  it("attaches or clears the organiser logo", async () => {
+  it("attaches or clears the organiser logo of the rendered organiser", async () => {
+    chosen.mockResolvedValue("fete-crew");
     setLogo.mockResolvedValue({});
-    expect((await saveOrganiserLogo("file-1")).ok).toBe(true);
+    expect((await saveOrganiserLogo("fete-crew", "file-1")).ok).toBe(true);
     expect(setLogo).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { file_id: "file-1" } })
+      expect.objectContaining({
+        query: { organiser: "fete-crew" },
+        body: { file_id: "file-1" },
+      })
     );
-    await saveOrganiserLogo(null);
+    chosen.mockResolvedValue(undefined);
+    await saveOrganiserLogo("fete-crew", null);
     expect(setLogo).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { file_id: null } })
+      expect.objectContaining({
+        query: { organiser: "fete-crew" },
+        body: { file_id: null },
+      })
     );
+  });
+
+  it("refuses the logo, sending nothing, when another organiser was picked since render", async () => {
+    chosen.mockResolvedValue("harbour-nights");
+    const result = await saveOrganiserLogo("fete-crew", "file-1");
+    expect(result.ok).toBe(false);
+    expect(result.ok ? null : result.error).toContain("nothing was saved");
+    expect(setLogo).not.toHaveBeenCalled();
   });
 });
 
