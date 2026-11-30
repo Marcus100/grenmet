@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeOrganiser } from "@/test/factories";
 
@@ -82,6 +82,25 @@ describe("Settings page", () => {
       screen.getByRole("link", { name: "View public page" })
     ).toHaveAttribute("href", "/o/fete-crew");
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("drops unsaved edits when the organiser changes", async () => {
+    getManagedOrganiser.mockResolvedValue(workspace());
+    const { rerender } = render(await SettingsPage());
+    const name = screen.getByLabelText("Organiser name");
+    fireEvent.change(name, { target: { value: "Typed for Fete Crew" } });
+    expect(name).toHaveValue("Typed for Fete Crew");
+
+    const other = workspace();
+    other.organiser = makeOrganiser({
+      ...other.organiser,
+      name: "Soca Nights",
+      slug: "soca-nights",
+    });
+    getManagedOrganiser.mockResolvedValue(other);
+    rerender(await SettingsPage());
+
+    expect(screen.getByLabelText("Organiser name")).toHaveValue("Soca Nights");
   });
 
   it("explains why the form is locked before approval", async () => {

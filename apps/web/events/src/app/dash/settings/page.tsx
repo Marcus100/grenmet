@@ -61,9 +61,12 @@ export default async function SettingsPage() {
           </p>
         )}
 
+        {/* Keyed by organiser: switching organisers remounts the editors, so
+            edits typed for one organiser are never saved into another. */}
         <OrganiserSettingsForm
           bio={organiser.bio}
           canEdit={organiser.verified}
+          key={`profile-${organiser.slug}`}
           links={organiser.links}
           name={organiser.name}
           organiserSlug={organiser.slug}
@@ -71,6 +74,7 @@ export default async function SettingsPage() {
 
         <OrganiserLogo
           initialFileId={organiser.logoFileId ?? null}
+          key={`logo-${organiser.slug}`}
           organisationId={organiser.organisationId ?? null}
           organiserSlug={organiser.slug}
         />
