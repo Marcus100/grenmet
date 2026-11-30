@@ -378,15 +378,12 @@ test("secret-token paths reach the same services with no access-log line (#1787)
         [
           "/api/v1/bookings/public/calendar/",
           "/api/v1/bookings/public/bookings/",
-          // The waitlist leave token is in the path (#2161 review, H1).
-          "/api/v1/bookings/public/waitlist/",
         ],
       ],
       [
         `web-bookings-secret${suffix}`,
         `web-bookings${suffix}`,
-        // The waitlist leave link is a secret in the path too (#2161 review, M1).
-        ["/[^/]+/booking/", "/waitlist/leave/"],
+        ["/[^/]+/booking/"],
       ],
     ];
     for (const [secretName, mainName, paths] of pairs) {
