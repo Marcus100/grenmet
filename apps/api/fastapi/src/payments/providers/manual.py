@@ -24,6 +24,7 @@ from .base import (
 
 class ManualProvider:
     key = ProviderKey.MANUAL.value
+    refund_api = True
 
     async def create_payment(
         self,

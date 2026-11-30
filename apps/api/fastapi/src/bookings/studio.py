@@ -506,7 +506,10 @@ async def _accept_for_payment(
     booking.accepted_at = now
     # The hold is fixed before the checkout is made, so a card checkout ends with it.
     hold = deposit_payments.snapshot_accepted_hold(
-        profile, booking, now, online=deposit_payments.stripe_available()
+        profile,
+        booking,
+        now,
+        online=await deposit_payments.online_checkout(session, profile),
     )
     try:
         checkout_url = await deposit_payments.start_deposit(
@@ -641,6 +644,8 @@ async def _cancel(
         now=now,
         defer_refund=defer_refund,
     )
+    if money and deposit_payments.REFUND_BY_HAND in money:
+        await public.refund_refused_notice(session, managed)
     if money:
         public.record_event(
             session,

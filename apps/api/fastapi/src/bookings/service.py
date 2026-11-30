@@ -106,6 +106,7 @@ COVER_PURPOSE = "booking-cover"
 KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
     "add_ons_enabled",
     "payment_at_booking",
+    "deposit_payment_link",
     "pending_expiry_hours",
     "max_open_per_customer",
     "deposit_mode",
