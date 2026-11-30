@@ -42,6 +42,7 @@ const PAY_BY = /^Pay by .*5 January 2027, 9:00 am/u;
 const HELD_FOR_DEPOSIT = /while we wait for your deposit/u;
 const NOT_RECEIVED = /not received yet/u;
 const STAYS_A_REQUEST = /stays a request until they do/u;
+const PAY_BUTTON = /^Pay (online|now|your deposit)$/u;
 const booking: BookingPublicDetail = {
   id: "b1",
   status: "confirmed",
@@ -388,7 +389,7 @@ describe("ManageBooking", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Pay online while a payment is due and remembers the way back", async () => {
+  it("offers Pay now for a full payment due and remembers the way back", async () => {
     const user = userEvent.setup();
     window.history.pushState({}, "", `/salon/booking/${TOKEN}`);
     renderManage({
@@ -399,6 +400,7 @@ describe("ManageBooking", () => {
       payment: {
         status: "due",
         amount_minor: 22_500,
+        payment_kind: "payment",
         paid_minor: 0,
         refunded_minor: 0,
         balance_at_salon_minor: 0,
@@ -407,7 +409,7 @@ describe("ManageBooking", () => {
       },
     });
     expect(screen.getByText(PAYMENT_DUE)).toBeVisible();
-    const pay = screen.getByRole("link", { name: "Pay online" });
+    const pay = screen.getByRole("link", { name: "Pay now" });
     expect(pay).toHaveAttribute(
       "href",
       "https://checkout.stripe.com/c/pay/cs_test_1"
@@ -429,6 +431,7 @@ describe("ManageBooking", () => {
       payment: {
         status: "paid",
         amount_minor: 22_500,
+        payment_kind: "payment",
         paid_minor: 22_500,
         refunded_minor: 0,
         balance_at_salon_minor: 0,
@@ -449,6 +452,7 @@ describe("ManageBooking", () => {
       payment: {
         status: "paid",
         amount_minor: 22_500,
+        payment_kind: "payment",
         paid_minor: 22_500,
         refunded_minor: 0,
         balance_at_salon_minor: 0,
@@ -458,7 +462,7 @@ describe("ManageBooking", () => {
     });
     expect(screen.getByText("Paid EC$225. Thank you.")).toBeVisible();
     expect(
-      screen.queryByRole("link", { name: "Pay online" })
+      screen.queryByRole("link", { name: "Pay now" })
     ).not.toBeInTheDocument();
   });
 
@@ -656,13 +660,13 @@ describe("a request paid after the business accepts", () => {
     payment: null,
   };
 
-  it("asks for nothing before the business accepts: no Pay online, no hold", () => {
+  it("asks for nothing before the business accepts: no pay button, no hold", () => {
     renderManage(request);
     expect(screen.getByText("Waiting for the studio to confirm")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Payment" })).toBeVisible();
     expect(screen.getByText(NOTHING_YET)).toBeVisible();
     expect(screen.getByText(STAYS_A_REQUEST)).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Pay online" })).toBeNull();
+    expect(screen.queryByRole("link", { name: PAY_BUTTON })).toBeNull();
     expect(screen.queryByText(PAY_BY)).toBeNull();
     expect(screen.queryByText(HELD_FOR_DEPOSIT)).toBeNull();
     expect(screen.queryByText(NOT_RECEIVED)).toBeNull();
@@ -677,6 +681,7 @@ describe("a request paid after the business accepts", () => {
       payment: {
         status: "due",
         amount_minor: 5000,
+        payment_kind: "deposit",
         paid_minor: 0,
         refunded_minor: 0,
         balance_at_salon_minor: 17_500,
@@ -688,10 +693,9 @@ describe("a request paid after the business accepts", () => {
       screen.getByText("Accepted, waiting for your payment")
     ).toBeVisible();
     expect(screen.getByText(ACCEPTED_LINE)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Pay online" })).toHaveAttribute(
-      "href",
-      "https://checkout.stripe.com/c/pay/cs_test_2"
-    );
+    expect(
+      screen.getByRole("link", { name: "Pay your deposit" })
+    ).toHaveAttribute("href", "https://checkout.stripe.com/c/pay/cs_test_2");
     expect(screen.getByText(PAY_BY)).toBeVisible();
     expect(screen.queryByText(NOTHING_YET)).toBeNull();
     // It is no longer a request the business still has to answer.

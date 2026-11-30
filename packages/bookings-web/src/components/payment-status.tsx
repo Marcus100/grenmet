@@ -7,6 +7,23 @@ import {
   safeCheckoutUrl,
 } from "../lib/booking-payment";
 
+/**
+ * The pay button's words: "Pay your deposit" for part of the price, "Pay now" for
+ * all of it, and the neutral "Pay online" when the API did not say (an older
+ * response).
+ */
+export function payButtonLabel(payment: BookingPaymentSummary): string {
+  const kind: BookingPaymentSummary["payment_kind"] | undefined =
+    payment.payment_kind;
+  if (kind === "deposit") {
+    return "Pay your deposit";
+  }
+  if (kind === "payment") {
+    return "Pay now";
+  }
+  return "Pay online";
+}
+
 export interface PaymentStatusProps {
   /**
    * Set when the business accepted a request that is paid after acceptance (its
@@ -23,7 +40,7 @@ export interface PaymentStatusProps {
 }
 
 /**
- * Paid or not paid, in words, with a "Pay online" link (the business's
+ * Paid or not paid, in words, with a pay link (`payButtonLabel`) (the business's
  * payment link or WiPay checkout) while an online payment is due. Card payments run in Stripe test mode only.
  */
 export function PaymentStatus({
@@ -58,7 +75,7 @@ export function PaymentStatus({
               )
             }
           >
-            Pay online
+            {payButtonLabel(payment)}
           </a>
         </p>
       )}
