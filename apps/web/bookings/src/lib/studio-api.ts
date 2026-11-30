@@ -41,6 +41,7 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
+  type BookingsCreateExternalCalendarBody,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
@@ -53,6 +54,7 @@ import {
   bookingsCreateCalendarFeed,
   bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateExternalCalendar,
   bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
@@ -60,6 +62,7 @@ import {
   bookingsDeclineStudioBooking,
   bookingsDeleteClosure,
   bookingsDeleteException,
+  bookingsDeleteExternalCalendar,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
   bookingsGetCustomerNoteHistory,
@@ -71,6 +74,7 @@ import {
   bookingsListClosures,
   bookingsListCustomers,
   bookingsListExceptions,
+  bookingsListExternalCalendars,
   bookingsListGallery,
   bookingsListMyOrganisations,
   bookingsListProviderOffers,
@@ -79,6 +83,7 @@ import {
   bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
+  bookingsRefreshExternalCalendar,
   bookingsRemoveGalleryPhoto,
   bookingsReorderGallery,
   bookingsReplaceWorkingHours,
@@ -88,10 +93,13 @@ import {
   bookingsSetCustomerNotes,
   bookingsSetProviderOffer,
   bookingsUndoDepositReceived,
+  bookingsUpdateExternalCalendar,
   bookingsUpdateProvider,
   bookingsUpdateService,
   bookingsUpsertProfile,
   createClient,
+  type ExternalCalendarFeedPublic,
+  type ExternalCalendarFeedUpdate,
   type ManualMethod,
   type MerchantAccountListPublic,
   type MerchantAccountPublic,
@@ -721,6 +729,82 @@ export function rotateCalendarFeed(
 ): Promise<BookingCalendarFeedLink> {
   return bookingsRotateCalendarFeed({
     client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The organisation's external calendar feeds (#1977), one per provider at most.
+ * Members can read them; the address comes back masked to its host.
+ */
+export function listExternalCalendars(
+  accessToken: string,
+  organisationId: string
+): Promise<ExternalCalendarFeedPublic[]> {
+  return bookingsListExternalCalendars({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Connects a provider's ICS calendar. The URL is a secret: it travels only in
+ * this request body and is never echoed back (the response masks it).
+ */
+export function createExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  body: BookingsCreateExternalCalendarBody
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsCreateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Turns a feed on or off (its last busy time keeps blocking while it is stale). */
+export function updateExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string,
+  body: ExternalCalendarFeedUpdate
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsUpdateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+export function deleteExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<void> {
+  return bookingsDeleteExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Reads the calendar now. 409 when it was read in the last minute. */
+export function refreshExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsRefreshExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
   })
     .unwrap()
     .catch(redactRequest);

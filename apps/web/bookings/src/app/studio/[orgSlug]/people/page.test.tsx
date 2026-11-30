@@ -8,6 +8,7 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(() => Promise.resolve(session)),
 }));
 vi.mock("@/lib/studio-api", () => ({
+  listExternalCalendars: vi.fn(),
   findOrganisation: vi.fn(),
   getSettings: vi.fn(),
   listProviderOffers: vi.fn(),
