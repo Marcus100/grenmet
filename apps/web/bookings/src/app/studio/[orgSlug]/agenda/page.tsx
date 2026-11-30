@@ -52,6 +52,7 @@ import { loadBusinessProfile, loadPendingRequests } from "@/lib/studio-pending";
 import {
   type AgendaRange,
   agendaChips,
+  bookingHref,
   canManageBookings,
   DEFAULT_TIMEZONE,
   daysIn,
@@ -93,7 +94,7 @@ async function lookupReference(
   }
   const [match] = found.value;
   if (match) {
-    redirect(`/studio/${orgSlug}/bookings/${match.id}`);
+    redirect(bookingHref(orgSlug, match));
   }
   return { ok: true, missing: reference };
 }
@@ -718,7 +719,7 @@ function BookingRow({
   return (
     <Link
       className={`${FOCUS} hover:bg-muted active:bg-muted grid min-h-14 gap-2 rounded-2xl p-3 transition-colors duration-[120ms] md:grid-cols-[13rem_1fr_auto] md:items-center`}
-      href={{ pathname: `/studio/${orgSlug}/bookings/${booking.id}` }}
+      href={{ pathname: bookingHref(orgSlug, booking) }}
     >
       <span className="text-foreground font-semibold">
         {formatTime(booking.starts_at, timezone)} to{" "}

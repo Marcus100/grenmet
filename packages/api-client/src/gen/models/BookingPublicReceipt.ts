@@ -16,7 +16,7 @@ export type BookingPublicReceipt = {
    */
   booking: BookingPublicDetail;
   /**
-   * @description Secret for the manage, cancel, reschedule and ICS endpoints.
+   * @description Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing.
    * @type string
    */
   manage_token: string;

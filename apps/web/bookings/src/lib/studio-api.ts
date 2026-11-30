@@ -104,7 +104,7 @@ import {
 import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
-import { DEFAULT_TIMEZONE } from "@/lib/studio-view";
+import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
@@ -261,6 +261,27 @@ export function searchBookingsByReference(
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/**
+ * The booking a Studio address names (#1952): its id (older addresses) or its
+ * short reference, found with the reference search inside this business only.
+ * Null when nothing matches; the caller has checked the address's shape.
+ */
+export async function getBookingByAddress(
+  accessToken: string,
+  organisationId: string,
+  address: string
+): Promise<BookingStudioDetail | null> {
+  if (isUuid(address)) {
+    return await getBooking(accessToken, organisationId, address);
+  }
+  const [match] = await searchBookingsByReference(
+    accessToken,
+    organisationId,
+    address
+  );
+  return match ? await getBooking(accessToken, organisationId, match.id) : null;
 }
 
 /** Customers shown on one page of the studio's list. */
