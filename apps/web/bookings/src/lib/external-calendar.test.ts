@@ -6,21 +6,34 @@ import {
   feedErrorMessage,
   feedStatus,
   hostOf,
+  invalidEventsMessage,
   LIMIT_REACHED_MESSAGE,
   lastReadLabel,
   needsHttpsHint,
   REFRESH_COOLDOWN_MESSAGE,
 } from "./external-calendar";
 
-const RE_NOT_ONE_WE_CAN_READ = /not one we can read/u;
-const RE_COULD_NOT_REACH = /could not reach/u;
-const RE_NOT_A_CALENDAR = /not a calendar/u;
-const RE_LAST_READ_FAILED = /last read failed/u;
-const RE_PATTERN = /8/u;
-const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST =
+const RE_NOT_ONE_WE_CAN_READ_2 = /not one we can read/u;
+const RE_COULD_NOT_REACH_2 = /could not reach/u;
+const RE_NOT_A_CALENDAR_2 = /not a calendar/u;
+const RE_LAST_READ_FAILED_2 = /last read failed/u;
+const RE_PATTERN_2 = /8/u;
+const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST_2 =
   /Remove the current calendar first/u;
-const RE_TOO_MANY_REQUESTS = /Too many requests/u;
-const RE_SECRET_EXAMPLE = /secret\.example/u;
+const RE_TOO_MANY_REQUESTS_2 = /Too many requests/u;
+const RE_SECRET_EXAMPLE_2 = /secret\.example/u;
+const RE_ONE_EVENT_IN_THE_LAST = /One event in the last read/u;
+const RE_EVENTS_IN_THE_LAST_READ = /^3 events in the last read/u;
+
+const RE_NOT_ONE_WE_CAN_READ = RE_NOT_ONE_WE_CAN_READ_2;
+const RE_COULD_NOT_REACH = RE_COULD_NOT_REACH_2;
+const RE_NOT_A_CALENDAR = RE_NOT_A_CALENDAR_2;
+const RE_LAST_READ_FAILED = RE_LAST_READ_FAILED_2;
+const RE_PATTERN = RE_PATTERN_2;
+const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST =
+  RE_REMOVE_THE_CURRENT_CALENDAR_FIRST_2;
+const RE_TOO_MANY_REQUESTS = RE_TOO_MANY_REQUESTS_2;
+const RE_SECRET_EXAMPLE = RE_SECRET_EXAMPLE_2;
 
 const FEED_ID = "66666666-6666-4666-8666-666666666666";
 const PROVIDER_ID = "33333333-3333-4333-8333-333333333333";
@@ -38,6 +51,7 @@ function feed(
     last_success_at: "2026-11-30T12:00:00Z",
     last_error: null,
     recurring_skipped: 0,
+    invalid_events: 0,
     stale: false,
     created_at: "2026-11-01T09:00:00Z",
     ...overrides,
@@ -218,5 +232,12 @@ describe("calendarFailure", () => {
       "connect"
     );
     expect(JSON.stringify(failure)).not.toMatch(RE_SECRET_EXAMPLE);
+  });
+});
+
+describe("invalidEventsMessage", () => {
+  it("says how many events were skipped, in the singular and plural", () => {
+    expect(invalidEventsMessage(1)).toMatch(RE_ONE_EVENT_IN_THE_LAST);
+    expect(invalidEventsMessage(3)).toMatch(RE_EVENTS_IN_THE_LAST_READ);
   });
 });

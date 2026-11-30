@@ -2497,6 +2497,9 @@ class ExternalCalendarFeedPublic(BaseModel):
     recurring_skipped: int = Field(
         description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
     )
+    invalid_events: int = Field(
+        description="Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
+    )
     stale: bool = Field(
         description=(
             "True when this enabled feed's last successful read is older than its stale "

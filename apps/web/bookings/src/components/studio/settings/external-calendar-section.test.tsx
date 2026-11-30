@@ -15,28 +15,57 @@ vi.mock(
 
 import { ExternalCalendarSection } from "./external-calendar-section";
 
-const RE_CALENDAR_LINKS_START_WITH_HTTPS =
+const RE_CALENDAR_LINKS_START_WITH_HTTPS_3 =
   /Calendar links start with https:\/\//u;
-const RE_SECRET = /secret/u;
-const RE_CALENDAR_LINKS_START_WITH_HTTPS_2 = /Calendar links start with https/u;
-const RE_CONNECTED_CALENDARS_COULD_NOT_BE =
+const RE_SECRET_2 = /secret/u;
+const RE_CALENDAR_LINKS_START_WITH_HTTPS_4 = /Calendar links start with https/u;
+const RE_CONNECTED_CALENDARS_COULD_NOT_BE_2 =
   /Connected calendars could not be loaded/u;
-const RE_ACUITY_SCHEDULING = /Acuity Scheduling/u;
-const RE_GOOGLE_CALENDAR_HELP = /^Google Calendar: open/u;
-const RE_APPLE_CALENDAR_ON_A_MAC = /Apple Calendar on a Mac/u;
-const RE_LAST_READ_BUSINESS_CLOCK_AMERICA =
+const RE_ACUITY_SCHEDULING_2 = /Acuity Scheduling/u;
+const RE_GOOGLE_CALENDAR_OPEN = /^Google Calendar: open/u;
+const RE_APPLE_CALENDAR_ON_A_MAC_2 = /Apple Calendar on a Mac/u;
+const RE_LAST_READ_BUSINESS_CLOCK_AMERICA_2 =
   /Last read .* \(business clock, America\/Grenada\)/u;
-const RE_BUSY_TIMES_FROM_THE_LAST =
+const RE_BUSY_TIMES_FROM_THE_LAST_2 =
   /Busy times from the last read still block bookings/u;
-const RE_NOT_ONE_WE_CAN_READ = /not one we can read/u;
-const RE_COULD_NOT_REACH_THIS_CALENDAR = /could not reach this calendar/u;
-const RE_NOT_A_CALENDAR = /not a calendar/u;
-const RE_LAST_READ_FAILED = /last read failed/u;
-const RE_REPEATING_EVENTS_AFTER_THE_FIRST = /Repeating events after the first/u;
-const RE_SECRET_TOKEN = /secret-token/u;
-const RE_FEED = /\/feed/u;
-const RE_YOU_CAN_REFRESH_IT_AGAIN =
+const RE_NOT_ONE_WE_CAN_READ_2 = /not one we can read/u;
+const RE_COULD_NOT_REACH_THIS_CALENDAR_2 = /could not reach this calendar/u;
+const RE_NOT_A_CALENDAR_2 = /not a calendar/u;
+const RE_LAST_READ_FAILED_2 = /last read failed/u;
+const RE_REPEATING_EVENTS_AFTER_THE_FIRST_2 =
+  /Repeating events after the first/u;
+const RE_SECRET_TOKEN_2 = /secret-token/u;
+const RE_FEED_2 = /\/feed/u;
+const RE_YOU_CAN_REFRESH_IT_AGAIN_2 =
   /You can refresh it again in about a minute/u;
+const RE_CALENDAR_CONNECTED_ITS_BUSY_TIMES =
+  /Calendar connected\. Its busy times/u;
+const RE_EVENTS_IN_THE_LAST_READ =
+  /2 events in the last read could not be used/u;
+const RE_COULD_NOT_BE_USED_AND = /could not be used and was skipped/u;
+const RE_EVENTS_IN_THE_LAST_READ_2 = /events in the last read/u;
+
+const RE_CALENDAR_LINKS_START_WITH_HTTPS = RE_CALENDAR_LINKS_START_WITH_HTTPS_3;
+const RE_SECRET = RE_SECRET_2;
+const RE_CALENDAR_LINKS_START_WITH_HTTPS_2 =
+  RE_CALENDAR_LINKS_START_WITH_HTTPS_4;
+const RE_CONNECTED_CALENDARS_COULD_NOT_BE =
+  RE_CONNECTED_CALENDARS_COULD_NOT_BE_2;
+const RE_ACUITY_SCHEDULING = RE_ACUITY_SCHEDULING_2;
+const RE_GOOGLE_CALENDAR_HELP = RE_GOOGLE_CALENDAR_OPEN;
+const RE_APPLE_CALENDAR_ON_A_MAC = RE_APPLE_CALENDAR_ON_A_MAC_2;
+const RE_LAST_READ_BUSINESS_CLOCK_AMERICA =
+  RE_LAST_READ_BUSINESS_CLOCK_AMERICA_2;
+const RE_BUSY_TIMES_FROM_THE_LAST = RE_BUSY_TIMES_FROM_THE_LAST_2;
+const RE_NOT_ONE_WE_CAN_READ = RE_NOT_ONE_WE_CAN_READ_2;
+const RE_COULD_NOT_REACH_THIS_CALENDAR = RE_COULD_NOT_REACH_THIS_CALENDAR_2;
+const RE_NOT_A_CALENDAR = RE_NOT_A_CALENDAR_2;
+const RE_LAST_READ_FAILED = RE_LAST_READ_FAILED_2;
+const RE_REPEATING_EVENTS_AFTER_THE_FIRST =
+  RE_REPEATING_EVENTS_AFTER_THE_FIRST_2;
+const RE_SECRET_TOKEN = RE_SECRET_TOKEN_2;
+const RE_FEED = RE_FEED_2;
+const RE_YOU_CAN_REFRESH_IT_AGAIN = RE_YOU_CAN_REFRESH_IT_AGAIN_2;
 
 const PROVIDER = "33333333-3333-4333-8333-333333333333";
 const FEED = "66666666-6666-4666-8666-666666666666";
@@ -56,6 +85,7 @@ function feed(
     last_success_at: "2026-11-30T12:00:00Z",
     last_error: null,
     recurring_skipped: 0,
+    invalid_events: 0,
     stale: false,
     created_at: "2026-11-01T09:00:00Z",
     ...overrides,
@@ -285,6 +315,78 @@ describe("owner controls", () => {
         expect.anything()
       )
     );
+  });
+});
+
+describe("results survive the card changing", () => {
+  it("shows a refused remove inside the confirm step", async () => {
+    actions.removeExternalCalendarAction.mockImplementation(async () => ({
+      status: "error",
+      kind: "forbidden",
+      message: "You need admin access to change calendars.",
+      nextStep: "Ask the business owner to make you an admin, then try again.",
+    }));
+    section({ feed: feed() });
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+    expect(
+      await screen.findByText("You need admin access to change calendars.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows a successful connect, which the card replaces on revalidation", async () => {
+    actions.connectExternalCalendarAction.mockImplementation(async () => ({
+      status: "success",
+      message:
+        "Calendar connected. Its busy times will be read within about 15 minutes, or use Refresh now.",
+    }));
+    section();
+    fireEvent.change(screen.getByLabelText("Calendar link (ICS)"), {
+      target: { value: "https://calendar.example.com/feed/secret-01.ics" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Connect calendar" }));
+    expect(
+      await screen.findByText(RE_CALENDAR_CONNECTED_ITS_BUSY_TIMES)
+    ).toBeInTheDocument();
+    expect(actions.connectExternalCalendarAction).toHaveBeenCalledWith(
+      ORG,
+      PROVIDER,
+      expect.anything(),
+      expect.anything()
+    );
+  });
+});
+
+describe("one switch change at a time", () => {
+  it("sends a single change when the switch is clicked twice before it finishes", async () => {
+    actions.setExternalCalendarEnabledAction.mockImplementation(
+      () => new Promise(() => undefined)
+    );
+    section({ feed: feed({ enabled: true }) });
+    const toggle = screen.getByRole("switch");
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(1)
+    );
+    expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledWith(
+      ORG,
+      FEED,
+      false,
+      expect.anything(),
+      expect.anything()
+    );
+  });
+});
+
+describe("invalid events", () => {
+  it("says how many events were skipped when there are some", () => {
+    const { unmount } = section({ feed: feed({ invalid_events: 2 }) });
+    expect(screen.getByText(RE_EVENTS_IN_THE_LAST_READ)).toBeInTheDocument();
+    unmount();
+    section({ feed: feed({ invalid_events: 0 }) });
+    expect(screen.queryByText(RE_COULD_NOT_BE_USED_AND)).toBeNull();
+    expect(screen.queryByText(RE_EVENTS_IN_THE_LAST_READ_2)).toBeNull();
   });
 });
 

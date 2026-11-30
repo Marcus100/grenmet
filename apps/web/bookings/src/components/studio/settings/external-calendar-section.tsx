@@ -5,6 +5,10 @@
 // remove; members see the status and the last read. The address is typed once
 // and never shown: the API answers with its host only, and the connect form is
 // cleared by React after every submit. Removal asks in place first.
+//
+// Connect and remove change what is on screen (the card appears or goes), so the
+// section owns their action state and shows their result itself: that part of the
+// section stays mounted when the card does not.
 
 import type { ExternalCalendarFeedPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
@@ -18,7 +22,7 @@ import {
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
-import { useActionState, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import {
   connectExternalCalendarAction,
   refreshExternalCalendarAction,
@@ -32,6 +36,7 @@ import {
   feedErrorMessage,
   feedStatus,
   hostOf,
+  invalidEventsMessage,
   lastReadLabel,
   needsHttpsHint,
   RECURRING_SKIPPED_MESSAGE,
@@ -61,6 +66,23 @@ export function ExternalCalendarSection({
   zone,
 }: ExternalCalendarSectionProps) {
   const headingId = useId();
+  const [connected, connectAction, connecting] = useActionState<
+    ExternalCalendarState,
+    FormData
+  >(
+    connectExternalCalendarAction.bind(null, orgSlug, providerId),
+    EXTERNAL_CALENDAR_IDLE
+  );
+  const [removed, removeAction, removing] = useActionState<
+    ExternalCalendarState,
+    FormData
+  >(
+    removeExternalCalendarAction.bind(null, orgSlug, feed?.id ?? ""),
+    EXTERNAL_CALENDAR_IDLE
+  );
+  // The most recent of the two results; each is announced once it changes.
+  const result = removed.status === "idle" ? connected : removed;
+
   return (
     <section
       aria-labelledby={headingId}
@@ -99,12 +121,18 @@ export function ExternalCalendarSection({
           editable={editable}
           feed={feed}
           orgSlug={orgSlug}
+          removeAction={removeAction}
+          removing={removing}
           zone={zone}
         />
       ) : null}
 
       {editable && !unavailable && feed === null ? (
-        <ConnectForm orgSlug={orgSlug} providerId={providerId} />
+        <ConnectForm action={connectAction} pending={connecting} />
+      ) : null}
+
+      {editable ? (
+        <SettingsResult pending={connecting || removing} state={result} />
       ) : null}
 
       <CalendarHelp />
@@ -113,19 +141,12 @@ export function ExternalCalendarSection({
 }
 
 function ConnectForm({
-  orgSlug,
-  providerId,
+  action,
+  pending,
 }: {
-  orgSlug: string;
-  providerId: string;
+  action: (formData: FormData) => void;
+  pending: boolean;
 }) {
-  const [state, action, pending] = useActionState<
-    ExternalCalendarState,
-    FormData
-  >(
-    connectExternalCalendarAction.bind(null, orgSlug, providerId),
-    EXTERNAL_CALENDAR_IDLE
-  );
   const [httpsHint, setHttpsHint] = useState(false);
   const urlId = useId();
   const hintId = useId();
@@ -160,7 +181,6 @@ function ConnectForm({
           {pending ? "Connecting…" : "Connect calendar"}
         </Button>
       </form>
-      <SettingsResult pending={pending} state={state} />
     </div>
   );
 }
@@ -169,11 +189,15 @@ function FeedDetails({
   editable,
   feed,
   orgSlug,
+  removeAction,
+  removing,
   zone,
 }: {
   editable: boolean;
   feed: ExternalCalendarFeedPublic;
   orgSlug: string;
+  removeAction: (formData: FormData) => void;
+  removing: boolean;
   zone: string;
 }) {
   const status = feedStatus(feed);
@@ -209,12 +233,17 @@ function FeedDetails({
           {RECURRING_SKIPPED_MESSAGE}
         </p>
       ) : null}
+      {feed.invalid_events > 0 ? (
+        <p className="text-sm" role="status">
+          {invalidEventsMessage(feed.invalid_events)}
+        </p>
+      ) : null}
 
       {editable ? (
         <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
           <ToggleFeed feed={feed} orgSlug={orgSlug} />
           <RefreshFeed feedId={feed.id} orgSlug={orgSlug} />
-          <RemoveFeed feedId={feed.id} orgSlug={orgSlug} />
+          <RemoveFeed action={removeAction} pending={removing} />
         </div>
       ) : null}
     </div>
@@ -241,7 +270,24 @@ function ToggleFeed({
     EXTERNAL_CALENDAR_IDLE
   );
   const formRef = useRef<HTMLFormElement>(null);
+  // One change at a time: a second switch before the first finishes is ignored,
+  // so the same value is never sent twice.
+  const inFlight = useRef(false);
   const labelId = useId();
+
+  useEffect(() => {
+    if (!pending) {
+      inFlight.current = false;
+    }
+  }, [pending]);
+
+  function toggle() {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    formRef.current?.requestSubmit();
+  }
 
   return (
     <div className="space-y-2">
@@ -251,7 +297,7 @@ function ToggleFeed({
             aria-labelledby={labelId}
             checked={feed.enabled}
             disabled={pending}
-            onCheckedChange={() => formRef.current?.requestSubmit()}
+            onCheckedChange={toggle}
           />
           <span id={labelId}>
             {feed.enabled ? "Calendar on" : "Calendar off"}
@@ -288,34 +334,34 @@ function RefreshFeed({ feedId, orgSlug }: { feedId: string; orgSlug: string }) {
   );
 }
 
-function RemoveFeed({ feedId, orgSlug }: { feedId: string; orgSlug: string }) {
+/**
+ * Remove asks in place. Its result is shown by the section (which stays mounted
+ * when the card goes), so a refused remove is never lost.
+ */
+function RemoveFeed({
+  action,
+  pending,
+}: {
+  action: (formData: FormData) => void;
+  pending: boolean;
+}) {
   const [confirming, setConfirming] = useState(false);
-  const [state, action, pending] = useActionState<
-    ExternalCalendarState,
-    FormData
-  >(
-    removeExternalCalendarAction.bind(null, orgSlug, feedId),
-    EXTERNAL_CALENDAR_IDLE
-  );
 
   if (!confirming) {
     return (
-      <div className="space-y-2">
-        <Button
-          className={TARGET}
-          onClick={() => setConfirming(true)}
-          type="button"
-          variant="ghost"
-        >
-          Remove calendar
-        </Button>
-        <SettingsResult pending={pending} state={state} />
-      </div>
+      <Button
+        className={TARGET}
+        onClick={() => setConfirming(true)}
+        type="button"
+        variant="ghost"
+      >
+        Remove calendar
+      </Button>
     );
   }
 
   return (
-    <div className="border-border space-y-2 rounded-lg border p-3">
+    <div className="border-border w-full space-y-2 rounded-lg border p-3">
       <p className="text-sm font-medium">Remove this calendar?</p>
       <p className="text-muted-foreground text-sm">
         Its busy times stop blocking bookings. You can connect it again later.

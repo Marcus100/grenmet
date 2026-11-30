@@ -83,6 +83,13 @@ export const REFRESH_COOLDOWN_MESSAGE =
 export const RECURRING_SKIPPED_MESSAGE =
   "Repeating events after the first are not blocked yet; block them with time off.";
 
+/** Events in the last read that were skipped; the rest of the calendar still blocks. */
+export function invalidEventsMessage(count: number): string {
+  return count === 1
+    ? "One event in the last read could not be used and was skipped. The other events still block bookings."
+    : `${count} events in the last read could not be used and were skipped. The other events still block bookings.`;
+}
+
 export const LIMIT_REACHED_MESSAGE =
   "This organisation has reached the most external calendars it can connect.";
 

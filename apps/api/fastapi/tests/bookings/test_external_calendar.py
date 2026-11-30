@@ -453,6 +453,32 @@ async def test_recurring_series_are_counted_on_the_feed(
     assert listed[0]["id"] == feed["id"]
 
 
+@pytest.mark.usefixtures("public_dns")
+async def test_unusable_events_are_counted_on_the_feed(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    body = (
+        b"BEGIN:VCALENDAR\r\n"
+        b"BEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDURATION:P1000000000D\r\nEND:VEVENT\r\n"
+        b"BEGIN:VEVENT\r\nDTSTART:20261205T170000Z\r\nDTEND:20261205T180000Z\r\nEND:VEVENT\r\n"
+        b"END:VCALENDAR\r\n"
+    )
+    _feed_client(monkeypatch, body)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    listed = (
+        await async_client.get(f"{API}/org/external-calendars", headers=studio.headers)
+    ).json()
+    assert listed[0]["id"] == feed["id"]
+    assert listed[0]["invalid_events"] == 1
+    assert listed[0]["last_error"] is None
+
+
 # --- Routes: permissions, org scoping, masking, refresh --------------------------
 
 

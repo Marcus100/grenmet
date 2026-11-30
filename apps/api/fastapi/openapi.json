@@ -108171,6 +108171,11 @@
             "title": "Recurring Skipped",
             "description": "Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
           },
+          "invalid_events": {
+            "type": "integer",
+            "title": "Invalid Events",
+            "description": "Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
+          },
           "stale": {
             "type": "boolean",
             "title": "Stale",
@@ -108190,6 +108195,7 @@
           "enabled",
           "stale_after_minutes",
           "recurring_skipped",
+          "invalid_events",
           "stale",
           "created_at"
         ],
