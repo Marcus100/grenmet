@@ -151,12 +151,12 @@ async def test_a_non_xcd_profile_never_routes_to_wipay(
     )
     assert profile is not None
     assert await deposit_payments.deposit_route(db_async, profile) is (
-        deposit_payments.DepositRoute.WIPAY
+        deposit_payments.BookingDepositRoute.WIPAY
     )
     profile.currency = "EUR"
     await db_async.commit()
     assert await deposit_payments.deposit_route(db_async, profile) is (
-        deposit_payments.DepositRoute.PAYMENT_LINK
+        deposit_payments.BookingDepositRoute.PAYMENT_LINK
     )
 
 
@@ -671,12 +671,12 @@ async def test_a_booking_in_another_currency_never_routes_to_wipay_after_a_profi
     route = await deposit_payments.deposit_route(
         db_async, profile, currency=booking_currency
     )
-    assert route is deposit_payments.DepositRoute.PAYMENT_LINK
+    assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK
     assert not await deposit_payments.online_checkout(
         db_async, profile, currency=booking_currency
     )
     # The same profile, a booking in XCD, does route to WiPay.
     assert (
         await deposit_payments.deposit_route(db_async, profile, currency="XCD")
-        is deposit_payments.DepositRoute.WIPAY
+        is deposit_payments.BookingDepositRoute.WIPAY
     )

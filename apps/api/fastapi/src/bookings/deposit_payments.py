@@ -32,7 +32,6 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from enum import Enum
 from urllib.parse import quote, urlencode
 
 from sqlalchemy import select
@@ -60,7 +59,12 @@ from .models import (
     BookingStatus,
     Service,
 )
-from .schemas import BookingPaymentKind, BookingPaymentStatus, BookingPaymentSummary
+from .schemas import (
+    BookingDepositRoute,
+    BookingPaymentKind,
+    BookingPaymentStatus,
+    BookingPaymentSummary,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,15 +79,6 @@ _TEST_KEY_PREFIX = "sk_test_"
 REFUND_BY_HAND = "refund failed; refund it by hand"
 #: Providers whose hosted checkout the customer is sent to (their summary links it).
 ONLINE_PROVIDERS = (ProviderKey.STRIPE, ProviderKey.WIPAY)
-
-
-class DepositRoute(str, Enum):
-    """Which rail takes a booking's deposit online (see the module rules)."""
-
-    WIPAY = "wipay"
-    STRIPE_TEST = "stripe_test"
-    PAYMENT_LINK = "payment_link"
-    NONE = "none"
 
 
 def intent_key(booking_id: object) -> str:
@@ -200,8 +195,8 @@ async def online_checkout(
     which is what caps an unpaid hold (see ``snapshot_accepted_hold``). Pass the
     booking's currency once a booking exists."""
     return await deposit_route(session, profile, currency=currency) in (
-        DepositRoute.WIPAY,
-        DepositRoute.STRIPE_TEST,
+        BookingDepositRoute.WIPAY,
+        BookingDepositRoute.STRIPE_TEST,
     )
 
 
@@ -210,7 +205,7 @@ async def deposit_route(
     profile: BookingProfile,
     *,
     currency: str | None = None,
-) -> DepositRoute:
+) -> BookingDepositRoute:
     """The rail for this business's deposits right now. A WiPay account that is ready
     wins (XCD deposits only: WiPay settles in Grenada dollars, #2124); the Stripe test
     rail comes next; then the business's own payment link; with none of them the
@@ -221,12 +216,12 @@ async def deposit_route(
     if deposit_currency == "XCD" and await payments_service.wipay_ready(
         session, profile.organisation_id
     ):
-        return DepositRoute.WIPAY
+        return BookingDepositRoute.WIPAY
     if stripe_available():
-        return DepositRoute.STRIPE_TEST
+        return BookingDepositRoute.STRIPE_TEST
     if profile.deposit_payment_link:
-        return DepositRoute.PAYMENT_LINK
-    return DepositRoute.NONE
+        return BookingDepositRoute.PAYMENT_LINK
+    return BookingDepositRoute.NONE
 
 
 async def effective_deposit(
@@ -302,7 +297,7 @@ async def amount_due(
     With no online rail at all the booking takes nothing up front (paid in the salon)."""
     if collected_by_business(profile):
         return 0
-    if await deposit_route(session, profile) is DepositRoute.NONE:
+    if await deposit_route(session, profile) is BookingDepositRoute.NONE:
         logger.info(
             "no online deposit route; the booking is paid in the salon",
             extra={"organisation_id": profile.organisation_id},
@@ -338,7 +333,7 @@ async def due_by_service(
     """``amount_due`` for a whole storefront, with one entitlement query."""
     if collected_by_business(profile):
         return {svc.id: 0 for svc in services}
-    if await deposit_route(session, profile) is DepositRoute.NONE:
+    if await deposit_route(session, profile) is BookingDepositRoute.NONE:
         return {svc.id: 0 for svc in services}
     entitled = await organisation_service.is_app_enabled(
         session, organisation_id=profile.organisation_id, app_key="payments"
@@ -643,7 +638,7 @@ async def start_deposit(
         )
         assert profile is not None
     route = await deposit_route(session, profile, currency=booking.currency)
-    if route is DepositRoute.WIPAY:
+    if route is BookingDepositRoute.WIPAY:
         # No fallback to another rail: a failed WiPay checkout fails the booking,
         # and the customer tries again (the amount is the same either way).
         result = await payments_service.create_intent(
@@ -654,7 +649,7 @@ async def start_deposit(
             checkout_title=title,
         )
         return result.checkout_url
-    if route is DepositRoute.PAYMENT_LINK:
+    if route is BookingDepositRoute.PAYMENT_LINK:
         # Staff confirm the payment when it arrives (manual-deposit, method payment_link).
         await payments_service.create_intent(
             session,
@@ -663,7 +658,7 @@ async def start_deposit(
             payload=_payload(booking, ProviderKey.MANUAL, customer_email, title),
         )
         return profile.deposit_payment_link
-    if route is DepositRoute.NONE:
+    if route is BookingDepositRoute.NONE:
         # Asked for an online deposit with no rail (the rail changed after the amount was
         # set): fail the booking. No manual intent is silently created in its place.
         raise BookingConflictError(
@@ -735,6 +730,7 @@ def _summary(
     return BookingPaymentSummary(
         status=status,
         amount_minor=booking.deposit_minor,
+        payment_kind=payment_kind(booking),
         paid_minor=paid,
         refunded_minor=refunded,
         balance_at_salon_minor=balance_at_salon(

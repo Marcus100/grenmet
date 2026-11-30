@@ -1302,6 +1302,8 @@ export { bookingDepositMode } from "./BookingDepositMode.js";
 export type { BookingDepositReceivedCreate } from "./BookingDepositReceivedCreate.js";
 export type { BookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
 export { bookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
+export type { BookingDepositRoute } from "./BookingDepositRoute.js";
+export { bookingDepositRoute } from "./BookingDepositRoute.js";
 export type { BookingEmailCodeConfirm } from "./BookingEmailCodeConfirm.js";
 export type { BookingEmailCodeRequest } from "./BookingEmailCodeRequest.js";
 export type { BookingEmailCodeSent } from "./BookingEmailCodeSent.js";

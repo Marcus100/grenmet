@@ -1,0 +1,75 @@
+---
+title: Deposits paid to the business, hold times and requests for new clients
+summary: Version 1.11.0 is the Bookings launch release. A business can take deposits paid directly to it, mark them received, choose how long a booking is held and take first-visit bookings as requests. It also adds a listings screen to the admin console and moves Studio onto the shared admin layout.
+date: 2026-11-26
+release: 1.11.0
+---
+
+Version 1.11.0 carries the work merged after v1.10.0. Most of it is in Bookings.
+It has 13 database changes, and every one only adds: nothing is deleted or
+renamed, so the previous release still runs against the new schema.
+
+### Deposits paid to the business
+
+- **Paid directly, said plainly:** a business that does not take cards online
+  can still ask for a deposit. The customer sees the amount and the business's
+  own payment instructions, with the line "paid directly to the business, not
+  through Barrels". A business can also set a late fee after a grace period.
+- **Deposit received:** staff record a deposit paid to the business, with the
+  method, an optional reference and the time. They can undo it. Once recorded,
+  the customer's pages and emails say the deposit has been received.
+- **Hold time per business:** each business chooses how long an unpaid booking
+  holds its slot, from 30 minutes to 7 days. An online card checkout is held for
+  at most 2 hours. Each booking keeps the hold it started with, so changing the
+  setting never shortens or extends a booking already made.
+
+### Services and days
+
+- **New clients only:** a service can be limited to first visits. Every online
+  booking of it becomes a request the business confirms. A returning client who
+  books it is flagged to staff only.
+- **Add-ons that stand alone:** a service can be booked on its own and also
+  offered as an add-on to another.
+- **Closed days:** a business can close for a holiday. Bookings already on that
+  day are listed for staff to deal with, not cancelled automatically.
+- **Studio details:** a banner shows when a business is paused, Plan and billing
+  says "Paid plans open soon", and a cancelled booking no longer shows "Payment
+  due".
+- **Moving across:** a one-off import brings future appointments in from an
+  Acuity export, for a business moving from that tool.
+
+### The admin console and Studio
+
+- **Bookings listings:** staff approve or withdraw a business on the Bookings
+  home page from the admin console.
+- **One admin layout:** Studio now uses the shared admin kit, with a tab bar on
+  phones and the sidebar in a sheet.
+
+### Shipped switched off
+
+These are in the release but do nothing until they are turned on:
+
+- **Self-serve sign-up for businesses:** sign-up, listing review, a setup
+  checklist and paused businesses.
+- **Billing:** a Stripe price map loaded at deploy, a live-mode switch for app
+  subscriptions and purchasable plans.
+- **Airport operations:** an operations log, incidents, photos and links between
+  records. They sit behind entitlements no organisation holds yet.
+
+### Safety and reliability
+
+- **Refunds:** a refund that fails at the payment provider is retried, and it is
+  reconciled with the provider before it is sent again.
+- **Content Security Policy:** the browser's list of allowed sources now
+  includes uploaded images and direct uploads to storage.
+- **Error reports:** Sentry keeps our own masked error messages, so reports stay
+  readable without personal data.
+- **Deleted accounts:** queued mail for a deleted account is never sent, and a
+  test proves it.
+- **API image:** takes the libzstd1 security update.
+
+### Under the hood
+
+The CI test slices are now balanced by measured run time, and a flaky Printix
+gate test is fixed. The Babydoll Beauty Bar site's sitemap, robots file and
+canonical links now use babydollbeautybar.com, its official address.

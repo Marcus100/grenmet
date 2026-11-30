@@ -1259,6 +1259,7 @@ export { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema
 export { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 export { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
 export { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
+export { bookingDepositRouteSchema } from "./bookingDepositRouteSchema.js";
 export { bookingEmailCodeConfirmSchema } from "./bookingEmailCodeConfirmSchema.js";
 export { bookingEmailCodeRequestSchema } from "./bookingEmailCodeRequestSchema.js";
 export { bookingEmailCodeSentSchema } from "./bookingEmailCodeSentSchema.js";

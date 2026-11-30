@@ -17776,10 +17776,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -17833,10 +17833,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "requestBody": {
@@ -17909,10 +17909,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -17959,10 +17959,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "requestBody": {
@@ -18036,10 +18036,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -91206,6 +91206,17 @@
         "title": "BookingDepositReceivedMethod",
         "description": "How a deposit paid to the business by hand arrived (staff record it; no money\nmoves through Barrels)."
       },
+      "BookingDepositRoute": {
+        "type": "string",
+        "enum": [
+          "wipay",
+          "stripe_test",
+          "payment_link",
+          "none"
+        ],
+        "title": "BookingDepositRoute",
+        "description": "Which rail takes a booking's deposit online (``deposit_payments`` module\nrules): the business's WiPay account, the Stripe test rail, the business's own\npayment link (staff record the payment), or none (paid at the business)."
+      },
       "BookingEmailCodeConfirm": {
         "properties": {
           "service_id": {
@@ -92028,6 +92039,10 @@
             "title": "Amount Minor",
             "description": "What was due at booking."
           },
+          "payment_kind": {
+            "$ref": "#/components/schemas/BookingPaymentKind",
+            "description": "`deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say \"Pay your deposit\" or \"Pay now\" by it."
+          },
           "paid_minor": {
             "type": "integer",
             "title": "Paid Minor"
@@ -92062,6 +92077,7 @@
         "required": [
           "status",
           "amount_minor",
+          "payment_kind",
           "paid_minor",
           "refunded_minor",
           "balance_at_salon_minor",
@@ -93884,7 +93900,7 @@
           "manage_token": {
             "type": "string",
             "title": "Manage Token",
-            "description": "Secret for the manage, cancel, reschedule and ICS endpoints."
+            "description": "Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing."
           },
           "manage_url": {
             "anyOf": [
@@ -95544,6 +95560,10 @@
             "description": "True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay.",
             "default": false
           },
+          "deposit_route": {
+            "$ref": "#/components/schemas/BookingDepositRoute",
+            "description": "How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only."
+          },
           "deposit_intent_id": {
             "anyOf": [
               {
@@ -95602,6 +95622,7 @@
           "cancel_reason",
           "cancelled_at",
           "created_at",
+          "deposit_route",
           "deposit_intent_id",
           "deposit_captured_minor",
           "deposit_refunded_minor",
