@@ -29,8 +29,8 @@ reviews:
     - "!**/uv.lock"
     - "!**/*.snap"
   # Extra focus where the trial found real defects (29 Nov 2026, issue #2124).
-  # Every AGENTS.md is already read as a code guideline (the knowledge_base
-  # default), so these only point at what matters most in each area.
+  # Every AGENTS.md is read as a code guideline (knowledge_base below), so
+  # these only point at what matters most in each area.
   path_instructions:
     - path: "apps/api/fastapi/**/alembic/versions/**"
       instructions: |
@@ -39,14 +39,34 @@ reviews:
         in short transactions, exactly one Alembic head, and a downgrade that
         is honest about what it cannot undo. Flag anything that rewrites or
         locks a large table.
-    - path: "apps/api/fastapi/src/{payments,billing,bookings}/**"
+    - path: "apps/api/fastapi/src/payments/**"
       instructions: |
         Money and booking correctness first: idempotency keys, double credit
         or double charge, a booking confirmed without payment, holds and
         expiry, refunds, webhook signature checks before any write, credit
         only from a verified source, the merchant configuration used for an
         intent, and currency handling. Style is secondary.
-    - path: "apps/api/fastapi/src/{auth,organisations}/**"
+    - path: "apps/api/fastapi/src/billing/**"
+      instructions: |
+        Money and booking correctness first: idempotency keys, double credit
+        or double charge, a booking confirmed without payment, holds and
+        expiry, refunds, webhook signature checks before any write, credit
+        only from a verified source, the merchant configuration used for an
+        intent, and currency handling. Style is secondary.
+    - path: "apps/api/fastapi/src/bookings/**"
+      instructions: |
+        Money and booking correctness first: idempotency keys, double credit
+        or double charge, a booking confirmed without payment, holds and
+        expiry, refunds, webhook signature checks before any write, credit
+        only from a verified source, the merchant configuration used for an
+        intent, and currency handling. Style is secondary.
+    - path: "apps/api/fastapi/src/auth/**"
+      instructions: |
+        Check permission checks (require_permission and organisation-bound
+        keys), tenant isolation between businesses, and that nothing widens
+        access. Flag any route that skips a permission or trusts client input
+        for identity.
+    - path: "apps/api/fastapi/src/organisations/**"
       instructions: |
         Check permission checks (require_permission and organisation-bound
         keys), tenant isolation between businesses, and that nothing widens
@@ -71,5 +91,7 @@ chat:
 knowledge_base:
   code_guidelines:
     enabled: true
+    filePatterns:
+      - "**/AGENTS.md"
   learnings:
     scope: local
