@@ -5,8 +5,16 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  padding-top: var(--line-height-heading-md);
-  padding-bottom: var(--line-height-heading-md);
+  /* Vertical room is the larger of the design gap and the notch or home
+     indicator inset (every page uses viewport-fit=cover). */
+  padding-top: max(
+    var(--line-height-heading-md),
+    env(safe-area-inset-top, 0px)
+  );
+  padding-bottom: max(
+    var(--line-height-heading-md),
+    env(safe-area-inset-bottom, 0px)
+  );
   /* Fluid side gutters, never less than 24px, and clear of notches and
      rounded corners (every page uses viewport-fit=cover). */
   padding-left: max(
@@ -368,8 +376,14 @@ button:focus-visible {
 }
 @media (max-width: 40rem) {
   body {
-    padding-top: var(--line-height-body-base);
-    padding-bottom: var(--line-height-body-base);
+    padding-top: max(
+      var(--line-height-body-base),
+      env(safe-area-inset-top, 0px)
+    );
+    padding-bottom: max(
+      var(--line-height-body-base),
+      env(safe-area-inset-bottom, 0px)
+    );
   }
   .location,
   .brand > span[aria-hidden] {
@@ -450,7 +464,10 @@ button:focus-visible {
 }
 /* Keep the footer clear of the fixed privacy button. */
 body:has(.privacy-open:not([hidden])) {
-  padding-bottom: calc(var(--line-height-heading-lg) * 3);
+  padding-bottom: max(
+    calc(var(--line-height-heading-lg) * 3),
+    env(safe-area-inset-bottom, 0px)
+  );
 }
 
 #analytics-decline {

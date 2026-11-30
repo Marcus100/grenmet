@@ -915,3 +915,29 @@ test("four-item lists use the four-column grid on the home and products pages", 
     assert.equal(lists.length, 2, `${page} has two four-item lists`);
   }
 });
+
+// Notches and home indicators: with viewport-fit=cover the top and bottom
+// padding must never drop below the device inset.
+test("vertical padding respects the top and bottom safe-area insets", () => {
+  const css = read("style.css");
+  assert.match(
+    css,
+    /padding-top: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    "body top padding clears the status bar"
+  );
+  assert.match(
+    css,
+    /padding-bottom: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    "body bottom padding clears the home indicator"
+  );
+  assert.match(
+    css,
+    /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    "phone top padding clears the status bar"
+  );
+  assert.match(
+    css,
+    /padding-bottom: max\(\s*calc\(var\(--line-height-heading-lg\) \* 3\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    "privacy-open bottom padding clears the home indicator"
+  );
+});
