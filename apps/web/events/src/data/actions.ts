@@ -584,12 +584,22 @@ export async function finishUpload(organisationId: string, uploadId: string) {
   });
 }
 
+/** Settings was opened for one organiser, but another is chosen now (another tab). */
+const ORGANISER_SWITCHED =
+  "You switched organiser in another tab, so nothing was saved. Reload Settings to edit the organiser you are on now.";
+
 /**
  * Saves the organiser's public profile from Settings: name, bio and the public
  * links. A blank link clears it; the API validates and normalises each one and
  * logs only the names of the fields that changed. Brand colour is not sent here.
+ *
+ * `organiserSlug` is the organiser the form was rendered for. When the member
+ * has since picked another organiser (the shared cookie changed in another
+ * tab), the save is refused and nothing is sent, so A's profile never lands on
+ * B. The slug only targets the edit; the API still decides access to it.
  */
 export async function saveOrganiserProfile(
+  organiserSlug: string,
   profile: Required<
     Pick<
       OrganiserProfileUpdate,
@@ -604,11 +614,17 @@ export async function saveOrganiserProfile(
       | "tiktok"
     >
   >
-) {
-  const organiser = await chosenOrganiser();
-  const query = organiser ? { organiser } : {};
+): Promise<ActionResult<void>> {
+  const chosen = await chosenOrganiser();
+  if (chosen !== undefined && chosen !== organiserSlug) {
+    return { ok: false, error: ORGANISER_SWITCHED };
+  }
   return await run("events-organiser-profile", async (options) => {
-    await eventsUpdateOrganiserProfile({ ...options, query, body: profile });
+    await eventsUpdateOrganiserProfile({
+      ...options,
+      query: { organiser: organiserSlug },
+      body: profile,
+    });
   });
 }
 

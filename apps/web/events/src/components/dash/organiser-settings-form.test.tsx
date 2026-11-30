@@ -30,6 +30,7 @@ function form(canEdit = true) {
       canEdit={canEdit}
       links={LINKS}
       name="Fete Crew"
+      organiserSlug="fete-crew"
     />
   );
 }
@@ -70,7 +71,7 @@ describe("OrganiserSettingsForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(saveOrganiserProfile).toHaveBeenCalledWith({
+    expect(saveOrganiserProfile).toHaveBeenCalledWith("fete-crew", {
       name: "Fete Crew Two",
       bio: "Harbour fetes.",
       website_url: "https://crew.gd/",
@@ -98,6 +99,27 @@ describe("OrganiserSettingsForm", () => {
     );
     expect(refresh).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("sends the organiser it was rendered for, from a hidden field", async () => {
+    vi.mocked(saveOrganiserProfile).mockResolvedValue({
+      ok: false,
+      error:
+        "You switched organiser in another tab, so nothing was saved. Reload Settings to edit the organiser you are on now.",
+    });
+    const { container } = form();
+    expect(
+      container.querySelector('input[type="hidden"][name="organiser"]')
+    ).toHaveValue("fete-crew");
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "nothing was saved"
+    );
+    expect(vi.mocked(saveOrganiserProfile).mock.calls[0]?.[0]).toBe(
+      "fete-crew"
+    );
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("is read-only until the organiser is approved", () => {

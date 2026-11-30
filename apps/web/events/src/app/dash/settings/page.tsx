@@ -66,6 +66,7 @@ export default async function SettingsPage() {
           canEdit={organiser.verified}
           links={organiser.links}
           name={organiser.name}
+          organiserSlug={organiser.slug}
         />
 
         <OrganiserLogo

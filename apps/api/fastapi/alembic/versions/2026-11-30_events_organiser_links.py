@@ -9,8 +9,10 @@ them in Settings):
 - ``whatsapp`` (digits with the country code, for ``wa.me``), ``instagram``,
   ``facebook`` and ``tiktok`` (handles without "@").
 
-The checks match what the API stores. The downgrade drops the new columns and
-checks only; nothing else is touched.
+The checks match what the API stores. They are added NOT VALID and validated in
+a separate statement, with a short lock timeout so the upgrade fails fast instead
+of queueing behind traffic. The downgrade drops the new columns and checks only;
+nothing else is touched.
 
 Revision ID: eventsorglinks20261130
 Revises: paymentswipaypin20261129
@@ -34,7 +36,8 @@ COLUMNS = (
     "facebook",
     "tiktok",
 )
-#: Final names (``op.f``): the metadata convention would add the table prefix again.
+#: Final names: the model's short names (``website_url`` and so on) plus the
+#: metadata convention's table prefix and ``_check`` suffix.
 CHECKS = {
     "organisers_website_url_check": "website_url IS NULL OR website_url LIKE 'https://%'",
     "organisers_public_phone_check": (
@@ -51,11 +54,16 @@ def upgrade() -> None:
             "organisers", sa.Column(column, sa.Text(), nullable=True), schema="events"
         )
     for name, condition in CHECKS.items():
-        op.create_check_constraint(op.f(name), "organisers", condition, schema="events")
+        op.execute(
+            f"ALTER TABLE events.organisers ADD CONSTRAINT {name} "
+            f"CHECK ({condition}) NOT VALID"
+        )
+    for name in CHECKS:
+        op.execute(f"ALTER TABLE events.organisers VALIDATE CONSTRAINT {name}")
 
 
 def downgrade() -> None:
     for name in CHECKS:
-        op.drop_constraint(op.f(name), "organisers", schema="events", type_="check")
+        op.execute(f"ALTER TABLE events.organisers DROP CONSTRAINT IF EXISTS {name}")
     for column in reversed(COLUMNS):
         op.drop_column("organisers", column, schema="events")

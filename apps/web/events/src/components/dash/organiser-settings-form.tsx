@@ -100,11 +100,14 @@ export function OrganiserSettingsForm({
   canEdit,
   links,
   name,
+  organiserSlug,
 }: {
   bio: string;
   canEdit: boolean;
   links: OrganiserLinks | null | undefined;
   name: string;
+  /** The organiser this form shows; the save is refused if another is chosen since. */
+  organiserSlug: string;
 }) {
   const router = useRouter();
   const { error, pending, perform } = useMemberAction();
@@ -125,7 +128,7 @@ export function OrganiserSettingsForm({
           return typeof value === "string" ? value.trim() : "";
         };
         const result = await perform(() =>
-          saveOrganiserProfile({
+          saveOrganiserProfile(text("organiser"), {
             name: text("name"),
             bio: text("bio"),
             website_url: text("website"),
@@ -146,6 +149,7 @@ export function OrganiserSettingsForm({
       <h2 className="text-body-base font-semibold" id="profile-heading">
         Public profile
       </h2>
+      <input name="organiser" type="hidden" value={organiserSlug} />
       <fieldset className="space-y-6" disabled={!canEdit || pending}>
         <FieldGroup>
           <Field>
