@@ -1,5 +1,8 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { BookingCalendarFeedStatus } from "@barrelsgd/api-client";
+import type {
+  BookingCalendarFeedStatus,
+  MerchantAccountPublic,
+} from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { CalendarFeedSection } from "@/components/studio/settings/calendar-feed-section";
 import {
@@ -12,6 +15,7 @@ import {
   ServicesSection,
   SettingsJumpMenu,
 } from "@/components/studio/settings/settings-sections";
+import { WipayCard } from "@/components/studio/settings/wipay-card";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD } from "@/components/studio/studio-ui";
 import { exampleServiceFor } from "@/lib/deposit-rule";
@@ -23,12 +27,13 @@ import {
   loadSettings,
   loadTimeOffByProvider,
 } from "@/lib/settings-load";
-import { getCalendarFeedStatus } from "@/lib/studio-api";
+import { getCalendarFeedStatus, listMerchantAccounts } from "@/lib/studio-api";
 import {
   canManageBookings,
   DEFAULT_TIMEZONE,
   todayIn,
 } from "@/lib/studio-view";
+import { wipayAccount, wipayTestNotice } from "@/lib/wipay-account";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -36,6 +41,24 @@ export const metadata: Metadata = {
 
 interface SettingsPageProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ wipay_test?: string | string[] }>;
+}
+
+/**
+ * The stored WiPay account; null when there is none yet. `unavailable` when the
+ * read failed (reported). Only owners and admins are asked: the API refuses members.
+ */
+async function loadWipay(
+  accessToken: string,
+  organisationId: string
+): Promise<{ account: MerchantAccountPublic | null; unavailable: boolean }> {
+  try {
+    const list = await listMerchantAccounts(accessToken, organisationId);
+    return { account: wipayAccount(list.data), unavailable: false };
+  } catch (error) {
+    reportError(error, "studio");
+    return { account: null, unavailable: true };
+  }
 }
 
 /** Null when the status cannot be read; the section then says to reload. */
@@ -56,8 +79,12 @@ async function loadCalendarStatus(
  * Each section has its own form and Save button. Role only decides what is
  * drawn: each action and the API check it again.
  */
-export default async function SettingsPage({ params }: SettingsPageProps) {
+export default async function SettingsPage({
+  params,
+  searchParams,
+}: SettingsPageProps) {
   const { orgSlug } = await params;
+  const { wipay_test: wipayTest } = await searchParams;
   const here = `/studio/${orgSlug}/settings`;
   const session = await requireSession(here);
 
@@ -86,6 +113,9 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
   const calendarStatus = editable
     ? await loadCalendarStatus(session.accessToken, org.id)
     : null;
+  const wipay = editable
+    ? await loadWipay(session.accessToken, org.id)
+    : { account: null, unavailable: false };
 
   return (
     <div className="space-y-6">
@@ -147,6 +177,15 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
           orgSlug={orgSlug}
           profile={data.profile}
           services={data.services}
+          wipay={
+            <WipayCard
+              account={wipay.account}
+              editable={editable}
+              orgSlug={orgSlug}
+              testNotice={wipayTestNotice(wipayTest)}
+              unavailable={wipay.unavailable}
+            />
+          }
         />
         <ContactSection
           editable={editable}

@@ -46,12 +46,20 @@ describe("record deposit", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "Deposit received: EC$25.00"
     );
-    expect(screen.getByLabelText("How was it paid?")).toHaveValue("cash");
+    // No method is pre-selected unless the deposit route is the payment link:
+    // staff choose it.
+    expect(screen.getByLabelText("How was it paid?")).toHaveValue("");
     expect(
       Array.from(screen.getByLabelText("How was it paid?").children).map(
         (option) => option.textContent
       )
-    ).toEqual(["Cash", "Bank transfer", "Cheque", "Payment link"]);
+    ).toEqual([
+      "Choose how it was paid",
+      "Cash",
+      "Bank transfer",
+      "Cheque",
+      "Payment link",
+    ]);
     expect(document.querySelector('input[name="amount"]')).toBeNull();
     expect(key()).toMatch(UUID);
   });
@@ -63,6 +71,9 @@ describe("record deposit", () => {
     });
     const { rerender } = show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );
@@ -86,6 +97,9 @@ describe("record deposit", () => {
     show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
     const first = key();
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );
@@ -122,6 +136,49 @@ describe("record deposit", () => {
     expect(data.has("amount")).toBe(false);
   });
 
+  it("pre-selects the payment link and says Mark for a payment-link deposit", async () => {
+    recordDepositAction.mockResolvedValue({ status: "idle" });
+    render(
+      <RecordDeposit
+        amountLabel="EC$25.00"
+        bookingId={BOOKING_ID}
+        depositRoute="payment_link"
+        due
+        orgSlug="sea-salt"
+        takesDeposit
+      />
+    );
+    expect(screen.queryByRole("button", TRIGGER)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark deposit received" })
+    );
+    expect(await screen.findByLabelText("How was it paid?")).toHaveValue(
+      "payment_link"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Record deposit" }));
+    await waitFor(() => expect(recordDepositAction).toHaveBeenCalled());
+    const data = recordDepositAction.mock.calls[0]?.[3] as FormData;
+    expect(data.get("method")).toBe("payment_link");
+  });
+
+  it.each(["wipay", "stripe_test", "none"] as const)(
+    "leaves the method unchosen for a %s deposit",
+    async (route) => {
+      render(
+        <RecordDeposit
+          amountLabel="EC$25.00"
+          bookingId={BOOKING_ID}
+          depositRoute={route}
+          due
+          orgSlug="sea-salt"
+          takesDeposit
+        />
+      );
+      fireEvent.click(screen.getByRole("button", TRIGGER));
+      expect(await screen.findByLabelText("How was it paid?")).toHaveValue("");
+    }
+  );
+
   it("renders nothing when the booking takes no deposit", () => {
     const { container } = show(true, false);
     expect(container).toBeEmptyDOMElement();
@@ -136,6 +193,9 @@ describe("record deposit", () => {
     });
     const { rerender } = show();
     fireEvent.click(screen.getByRole("button", TRIGGER));
+    fireEvent.change(screen.getByLabelText("How was it paid?"), {
+      target: { value: "cash" },
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Record deposit" })
     );

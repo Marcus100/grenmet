@@ -490,7 +490,7 @@ describe("BookingFlow form", () => {
     expect(screen.getByText(PAY_DEPOSIT)).toBeVisible();
   });
 
-  it("offers Pay now on the confirmation while the payment is due", async () => {
+  it("offers Pay now on the confirmation while a full payment is due", async () => {
     const user = userEvent.setup();
     vi.mocked(submitBooking).mockResolvedValue({
       ok: true,
@@ -503,6 +503,7 @@ describe("BookingFlow form", () => {
           payment: {
             status: "due",
             amount_minor: 22_500,
+            payment_kind: "payment",
             paid_minor: 0,
             refunded_minor: 0,
             balance_at_salon_minor: 0,
@@ -1130,7 +1131,7 @@ describe("BookingFlow for a request paid after the business accepts", () => {
     expect(screen.queryByText(ANY_PAY_NOW)).not.toBeInTheDocument();
   });
 
-  it("confirms the request with nothing to pay: no Pay now and no hold", async () => {
+  it("confirms the request with nothing to pay: no Pay online and no hold", async () => {
     const user = userEvent.setup();
     vi.mocked(submitBooking).mockResolvedValue({
       ok: true,
@@ -1152,7 +1153,7 @@ describe("BookingFlow for a request paid after the business accepts", () => {
       screen.getByRole("button", { name: "Request my booking" })
     );
     expect(await screen.findByText(REQUEST_IN)).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pay online" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Payment" })).toBeNull();
     expect(screen.queryByText(HELD)).toBeNull();
     expect(

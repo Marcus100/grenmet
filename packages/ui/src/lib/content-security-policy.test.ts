@@ -558,6 +558,21 @@ describe("uploaded images and presigned uploads (#1622)", () => {
     }
   });
 
+  it("adds exactly the API and object-store origins to account img-src (no bare https:)", () => {
+    const img = directivesOf(buildContentSecurityPolicy({ app: "account" }))[
+      "img-src"
+    ];
+    expect(img).toEqual([
+      "'self'",
+      "data:",
+      "blob:",
+      "https://api.barrels.gd",
+      "https://api.staging.barrels.gd",
+      OBJECT_STORE,
+    ]);
+    expect(img).not.toContain("https:");
+  });
+
   it("keeps the object store out of apps that upload nothing", () => {
     for (const app of ["docs", "cms", "gmsdash", "babydoll"] as const) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));

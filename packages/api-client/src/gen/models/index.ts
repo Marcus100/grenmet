@@ -1302,6 +1302,8 @@ export { bookingDepositMode } from "./BookingDepositMode.js";
 export type { BookingDepositReceivedCreate } from "./BookingDepositReceivedCreate.js";
 export type { BookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
 export { bookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
+export type { BookingDepositRoute } from "./BookingDepositRoute.js";
+export { bookingDepositRoute } from "./BookingDepositRoute.js";
 export type { BookingEmailCodeConfirm } from "./BookingEmailCodeConfirm.js";
 export type { BookingEmailCodeRequest } from "./BookingEmailCodeRequest.js";
 export type { BookingEmailCodeSent } from "./BookingEmailCodeSent.js";
@@ -1344,6 +1346,8 @@ export type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./Book
 export { bookingProfilePublicPropertiesReminderLeadHoursEnum } from "./BookingProfilePublicPropertiesReminderLeadHoursEnum.js";
 export type { BookingProfileUpdate } from "./BookingProfileUpdate.js";
 export type { BookingProviderCreate } from "./BookingProviderCreate.js";
+export type { BookingProviderOffer } from "./BookingProviderOffer.js";
+export type { BookingProviderOfferUpdate } from "./BookingProviderOfferUpdate.js";
 export type { BookingProviderPublic } from "./BookingProviderPublic.js";
 export type { BookingProviderSettings } from "./BookingProviderSettings.js";
 export type { BookingProviderUpdate } from "./BookingProviderUpdate.js";
@@ -1371,6 +1375,7 @@ export type { BookingSignupCreatePropertiesTemplateAnyOfEnum } from "./BookingSi
 export { bookingSignupCreatePropertiesTemplateAnyOfEnum } from "./BookingSignupCreatePropertiesTemplateAnyOfEnum.js";
 export type { BookingSignupReceipt } from "./BookingSignupReceipt.js";
 export type { BookingSlot } from "./BookingSlot.js";
+export type { BookingSlotOffer } from "./BookingSlotOffer.js";
 export type { BookingSource } from "./BookingSource.js";
 export { bookingSource } from "./BookingSource.js";
 export type { BookingStarterTemplate } from "./BookingStarterTemplate.js";
@@ -1437,6 +1442,20 @@ export type {
   BookingsCancelStudioBookingStatus409,
   BookingsCancelStudioBookingStatus422,
 } from "./BookingsCancelStudioBooking.js";
+export type {
+  BookingsClearProviderOfferHeaders,
+  BookingsClearProviderOfferOptions,
+  BookingsClearProviderOfferPath,
+  BookingsClearProviderOfferResponse,
+  BookingsClearProviderOfferResponses,
+  BookingsClearProviderOfferStatus204,
+  BookingsClearProviderOfferStatus400,
+  BookingsClearProviderOfferStatus401,
+  BookingsClearProviderOfferStatus403,
+  BookingsClearProviderOfferStatus404,
+  BookingsClearProviderOfferStatus409,
+  BookingsClearProviderOfferStatus422,
+} from "./BookingsClearProviderOffer.js";
 export type {
   BookingsCompleteStudioBookingHeaders,
   BookingsCompleteStudioBookingOptions,
@@ -1924,6 +1943,19 @@ export type {
   BookingsListMyOrganisationsStatus422,
 } from "./BookingsListMyOrganisations.js";
 export type {
+  BookingsListProviderOffersHeaders,
+  BookingsListProviderOffersOptions,
+  BookingsListProviderOffersPath,
+  BookingsListProviderOffersResponse,
+  BookingsListProviderOffersResponses,
+  BookingsListProviderOffersStatus200,
+  BookingsListProviderOffersStatus400,
+  BookingsListProviderOffersStatus401,
+  BookingsListProviderOffersStatus403,
+  BookingsListProviderOffersStatus404,
+  BookingsListProviderOffersStatus422,
+} from "./BookingsListProviderOffers.js";
+export type {
   BookingsListProvidersHeaders,
   BookingsListProvidersOptions,
   BookingsListProvidersResponse,
@@ -2166,6 +2198,21 @@ export type {
   BookingsSetCustomerNotesStatus422,
   BookingsSetCustomerNotesStatus429,
 } from "./BookingsSetCustomerNotes.js";
+export type {
+  BookingsSetProviderOfferBody,
+  BookingsSetProviderOfferHeaders,
+  BookingsSetProviderOfferOptions,
+  BookingsSetProviderOfferPath,
+  BookingsSetProviderOfferResponse,
+  BookingsSetProviderOfferResponses,
+  BookingsSetProviderOfferStatus200,
+  BookingsSetProviderOfferStatus400,
+  BookingsSetProviderOfferStatus401,
+  BookingsSetProviderOfferStatus403,
+  BookingsSetProviderOfferStatus404,
+  BookingsSetProviderOfferStatus409,
+  BookingsSetProviderOfferStatus422,
+} from "./BookingsSetProviderOffer.js";
 export type {
   BookingsStopRebookReminderOptions,
   BookingsStopRebookReminderPath,

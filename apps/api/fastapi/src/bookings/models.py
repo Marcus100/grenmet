@@ -497,8 +497,20 @@ class Provider(Base):
 
 
 class ProviderService(Base):
+    """A provider offers a service, optionally at their own price and length (#2054:
+    a senior and a junior stylist). Null in either override means the service's own
+    value; ``offers.effective_offer`` is the one place that reads them."""
+
     __tablename__ = "provider_service"
-    __table_args__ = (SCHEMA,)
+    __table_args__ = (
+        sa.CheckConstraint("price_minor IS NULL OR price_minor >= 0", name="price"),
+        sa.CheckConstraint(
+            "duration_minutes IS NULL"
+            " OR (duration_minutes >= 5 AND duration_minutes <= 720)",
+            name="duration",
+        ),
+        SCHEMA,
+    )
 
     provider_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.provider.id", ondelete="CASCADE"), primary_key=True
@@ -506,6 +518,10 @@ class ProviderService(Base):
     service_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.service.id", ondelete="CASCADE"), primary_key=True
     )
+    #: This provider's price for the service, in minor units. Null: the service's.
+    price_minor: Mapped[int | None] = mapped_column(default=None)
+    #: This provider's length in minutes, before add-ons. Null: the service's.
+    duration_minutes: Mapped[int | None] = mapped_column(default=None)
 
 
 class WorkingHours(Base):
@@ -698,6 +714,13 @@ class Booking(Base):
         sa.Index(
             "ix_booking_org_reference", "organisation_id", "reference", unique=True
         ),
+        # The readable manage link selects by reference across businesses
+        # (``manage_secret``); only rows that hold a secret are indexed.
+        sa.Index(
+            "ix_booking_manage_reference",
+            "reference",
+            postgresql_where=sa.text("manage_secret_hash IS NOT NULL"),
+        ),
         sa.Index(
             "ix_booking_rebook_due",
             "ends_at",
@@ -786,6 +809,10 @@ class Booking(Base):
     currency: Mapped[str] = mapped_column(String(3))
     notes: Mapped[str | None] = mapped_column(sa.Text)
     manage_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    #: SHA-256 of the readable manage link's secret (``manage_secret``), for a
+    #: booking made since that link existed. Null on older bookings (their legacy
+    #: token keeps working) and once retention clears it with ``manage_token_hash``.
+    manage_secret_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     idempotency_key: Mapped[str | None] = mapped_column(String(100))
     cancel_reason: Mapped[str | None] = mapped_column(String(300))
     cancelled_at: Mapped[datetime | None]

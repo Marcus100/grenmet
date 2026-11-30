@@ -1,0 +1,105 @@
+---
+title: From prices, deposit outcomes and access tokens that end with their session
+summary: Version 1.14.0 lets a service show a "From" price, tells Studio what happened to a cancelled booking's deposit, and takes erasure further. Signing out now ends access tokens at once. Self-serve business sign-up ships, switched off.
+date: 2026-11-28
+release: 1.14.0
+---
+
+Version 1.14.0 carries the work merged after v1.13.0. It has five database
+changes, all additive: none deletes or renames anything. The "From" price flag
+defaults to off, so Postgres changes only its catalog and does not rewrite the
+tables.
+
+### "From" prices
+
+Braids, lash sets and colour cost more for longer hair, bigger sets or harder
+styles. A service can now be marked "Starting price" in Studio. It then reads
+"From EC$250" everywhere its price appears: the booking page, the summary bar,
+the add-on total, the confirmation and manage pages, the home page cards, and
+the Studio agenda, booking detail, New booking search and Services list.
+
+Each booking keeps the label it was made with. The flag is display only:
+deposits are worked out exactly as before, and add-ons cannot be marked.
+
+### What happened to the deposit
+
+A cancelled or no-show booking that was paid online now says what became of the
+money: "Refunded", "EC$20 of EC$45 refunded" or "EC$45 taken, not refunded". It
+never says a refund is owed, because a deposit kept inside the cancellation
+cut-off, or for a no-show, is the business's to keep.
+
+The API's list of bookings for a period (`GET /bookings/org/bookings`) used to
+return an error for any period that held a booking. It now returns the same
+full items as the agenda, for at most 62 days at a time.
+
+### Erasure reaches further
+
+When a business erases a customer, more of their data goes with them:
+
+- **Email:** queued email to them is deleted, and sent email is redacted. Each
+  email now records the business it was sent for, so erasure can find it.
+- **Booking history:** notes and cancellation reasons are cleared. The history
+  rows and reason codes stay. Staff can now give a reason code when they decline
+  or cancel a booking.
+- **Walk-in event orders:** cash walk-in buyers are now linked to contacts, so
+  the names and phones copied onto their orders are cleared too.
+- **Unused photos:** an uploaded booking photo that nothing uses any more is
+  deleted after 24 hours, so a removed logo, cover or photo stops being served.
+
+People erased before this release still had some of those copies. A one-off
+job, safe to run more than once, clears them after the deploy.
+
+### Security and reliability
+
+- **Tokens end with the session:** signing out, signing out everywhere,
+  refreshing and resetting a password now end access tokens straight away.
+  Before, a token kept working for up to 15 minutes. A request now checks that
+  its token's session is still live, and a test fails if a new sign-in path
+  forgets that check.
+- **Password reset tells nobody anything:** a reset request no longer reveals
+  whether an address has an account. The email is sent in the background and
+  the answer is always the same.
+- **Private files:** a product's private files need that product's read
+  permission. Airport operations photos are no longer readable by every member
+  of the organisation.
+- **HSTS:** the Babydoll Beauty Bar website now tells browsers to use HTTPS
+  only.
+- **Scheduled jobs:** monitoring now notices when a scheduled worker job stops
+  running.
+- **Refunds:** a refund that keeps failing is retried at most three times, then
+  flagged for a person.
+- **Airport cases:** the module no longer errors when two people make the first
+  change at once.
+
+### Self-serve sign-up, switched off
+
+A business owner who signs in to Studio without a business can now set one up.
+They give a name and an optional town, pick their kind of business, and choose
+a starting list of services with suggested EC$ prices. Beside the form, a
+preview shows the booking page those choices make. The new business starts
+closed and unlisted on a 30-day trial, and the Studio setup checklist takes over
+from there.
+
+New starting lists cover braids, locs and wigs; make-up artists, including mas
+make-up; waxing and threading; and skincare and facials.
+
+This is switched off in production. While it is off, Studio, the home page and
+the new page say that Barrels sets businesses up. Turning it on is a separate
+decision, taken when live billing is ready.
+
+### Under the hood
+
+The API tests run in four parallel slices. The staging smoke test had failed on
+every deploy since 24 November because it still looked for the old sign-in
+buttons. It now follows the one-screen sign-in, and all 21 journeys pass. The
+rollback runbook explains when reverting pay-after-acceptance would lose money.
+
+### Known and not fixed
+
+- With card payment of the full price, a "From" service would still charge its
+  starting price as the full price. Full-price card payment is not live for any
+  Grenada business.
+- Online event buyers are not yet linked to contacts, so erasure does not reach
+  them.
+- The Babydoll Beauty Bar website has no staging copy, so it is checked only
+  after release.

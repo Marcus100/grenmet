@@ -16,6 +16,7 @@ const RELEASED = /after that it is released/u;
 const due: BookingPaymentSummary = {
   status: "due",
   amount_minor: 5000,
+  payment_kind: "deposit",
   paid_minor: 0,
   refunded_minor: 0,
   balance_at_salon_minor: 16_000,

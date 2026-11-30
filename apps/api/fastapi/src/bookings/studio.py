@@ -27,7 +27,7 @@ from src.payments.models import IntentStatus, ProviderKey
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
-from . import deposit_payments, emails, lifecycle, public, references, service
+from . import deposit_payments, emails, lifecycle, offers, public, references, service
 from .exceptions import (
     BookingConflictError,
     BookingDepositRecordError,
@@ -146,6 +146,9 @@ async def _detail(
             and intent.provider is ProviderKey.STRIPE
             and intent.status
             in (IntentStatus.REQUIRES_PAYMENT, IntentStatus.PROCESSING)
+        ),
+        deposit_route=await deposit_payments.deposit_route(
+            session, managed.profile, currency=booking.currency
         ),
         deposit_intent_id=intent.id if intent else None,
         deposit_captured_minor=intent.captured_minor if intent else 0,
@@ -823,16 +826,18 @@ async def create_booking(
     )
     if offered is None:
         raise BookingValidationError(f"{provider.name} does not offer {svc.name}")
+    # The provider's own price and length for this service (#2054).
+    offer = offers.effective_offer(svc, offered)
     if payload.send_confirmation and payload.customer_email is None:
         raise BookingValidationError("A confirmation email needs customer_email")
 
     customer, contact = await _studio_customer(
         session, organisation_id, payload, moment
     )
-    token, token_hash = public.new_manage_token()
     reference = await references.next_reference(session, profile)
+    issued = public.issue_manage_token(reference)
     starts_at = service.as_naive_utc(payload.starts_at)
-    ends_at = starts_at + timedelta(minutes=svc.duration_min)
+    ends_at = starts_at + timedelta(minutes=offer.duration_min)
     booking = Booking(
         organisation_id=organisation_id,
         provider_id=provider.id,
@@ -847,12 +852,13 @@ async def create_booking(
         blocked_until=ends_at + timedelta(minutes=svc.buffer_after_min),
         status=BookingStatus.CONFIRMED.value,
         source=BookingSource.STUDIO.value,
-        price_minor=svc.price_minor,
+        price_minor=offer.price_minor,
         price_varies=svc.price_varies,
         deposit_minor=0,
         currency=profile.currency,
         notes=payload.notes.strip() if payload.notes else None,
-        manage_token_hash=token_hash,
+        manage_token_hash=issued.token_hash,
+        manage_secret_hash=issued.secret_hash,
     )
     try:
         async with session.begin_nested():
@@ -879,7 +885,9 @@ async def create_booking(
         await public.queue_customer_email(
             session,
             managed,
-            emails.customer_received(public.build_mail(managed, token), confirmed=True),
+            emails.customer_received(
+                public.build_mail(managed, issued.token), confirmed=True
+            ),
             f"booking-confirmation:{booking.id}",
         )
     await session.flush()

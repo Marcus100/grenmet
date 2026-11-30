@@ -177,7 +177,7 @@ catalog:
 
   # Analytics
   "posthog-js": ^1.454.3
-  "posthog-node": ^5.74.0
+  "posthog-node": ^6.1.0
 
   # Testing
   vitest: ^5.1.1

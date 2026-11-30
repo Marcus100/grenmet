@@ -850,6 +850,35 @@ class BookingProviderUpdate(BaseModel):
     service_ids: Annotated[list[uuid.UUID], Field(max_length=200)] | None = None
 
 
+class BookingProviderOfferUpdate(BaseModel):
+    """A provider's own price and length for one service (#2054). A null field uses
+    the service's own value; both null clears the offer."""
+
+    price_minor: Minor | None = Field(
+        default=None,
+        description="This provider's price in minor units, or null for the service's.",
+    )
+    duration_min: Annotated[int, Field(ge=5, le=720)] | None = Field(
+        default=None,
+        description="This provider's length in minutes, or null for the service's.",
+    )
+
+
+class BookingProviderOffer(BaseModel):
+    """An override a provider has set for a service, with the values bookings use."""
+
+    provider_id: uuid.UUID
+    service_id: uuid.UUID
+    price_minor: int | None = Field(
+        description="The override, or null when the service's own price applies."
+    )
+    duration_min: int | None = Field(
+        description="The override, or null when the service's own length applies."
+    )
+    effective_price_minor: int
+    effective_duration_min: int
+
+
 class BookingProviderPublic(BaseModel):
     id: uuid.UUID
     name: str
@@ -984,6 +1013,17 @@ class BookingClosureCreated(BookingClosurePublic):
 
 
 # --- organisation agenda -----------------------------------------------------------
+
+
+class BookingDepositRoute(str, Enum):
+    """Which rail takes a booking's deposit online (``deposit_payments`` module
+    rules): the business's WiPay account, the Stripe test rail, the business's own
+    payment link (staff record the payment), or none (paid at the business)."""
+
+    WIPAY = "wipay"
+    STRIPE_TEST = "stripe_test"
+    PAYMENT_LINK = "payment_link"
+    NONE = "none"
 
 
 class BookingPaymentKind(str, Enum):
@@ -1427,6 +1467,13 @@ class BookingStudioDetail(BaseModel):
             "made: the business has to tell the customer how to pay."
         ),
     )
+    deposit_route: BookingDepositRoute = Field(
+        description=(
+            "How this booking's deposit is taken online right now, for its currency "
+            "and business: `wipay`, `stripe_test`, `payment_link` (the business's own "
+            "link; staff mark the deposit received) or `none`. Read-only."
+        ),
+    )
     deposit_intent_id: uuid.UUID | None = Field(
         description="The payments intent for the deposit, to record a manual payment."
     )
@@ -1444,8 +1491,20 @@ class BookingPublicService(BaseModel):
     name: str
     category: str | None
     description: str | None
-    duration_min: int
-    price_minor: int
+    duration_min: int = Field(
+        description="The shortest length, or the only one (see `duration_max_min`)."
+    )
+    duration_max_min: int | None = Field(
+        default=None,
+        description="The longest length when the providers differ, else null.",
+    )
+    price_minor: int = Field(
+        description="The lowest price across the providers, or the only price."
+    )
+    price_max_minor: int | None = Field(
+        default=None,
+        description="The highest price when the providers differ, else null.",
+    )
     price_varies: bool = Field(
         default=False,
         description=(
@@ -1719,10 +1778,36 @@ class BookingPublicBusinessPage(BaseModel):
     )
 
 
+class BookingSlotOffer(BaseModel):
+    """One provider who can take the slot, with their own price and length (#2054)."""
+
+    provider_id: uuid.UUID
+    ends_at: UtcDateTime = Field(
+        description="When this provider's appointment would end (add-ons included)."
+    )
+    price_minor: int = Field(
+        description=(
+            "This provider's price for the main service, in minor units, before any "
+            "add-ons. Add-on prices are added at booking."
+        ),
+    )
+    duration_min: int = Field(
+        description="This provider's length for the main service, before add-ons."
+    )
+
+
 class BookingSlot(BaseModel):
     starts_at: UtcDateTime
-    ends_at: UtcDateTime
+    ends_at: UtcDateTime = Field(
+        description=(
+            "The earliest end among `offers` (each provider's own end is in `offers`)."
+        ),
+    )
     provider_ids: list[uuid.UUID]
+    offers: list[BookingSlotOffer] = Field(
+        default_factory=list,
+        description="The providers who can take this slot, each with their own price.",
+    )
 
 
 class BookingAvailability(BaseModel):
@@ -1888,6 +1973,12 @@ class BookingPaymentSummary(BaseModel):
         )
     )
     amount_minor: int = Field(description="What was due at booking.")
+    payment_kind: BookingPaymentKind = Field(
+        description=(
+            "`deposit` when `amount_minor` is part of the price, `payment` when it is "
+            'the full price. Clients say "Pay your deposit" or "Pay now" by it.'
+        ),
+    )
     paid_minor: int
     refunded_minor: int
     # Clients show balance_at_salon_minor only when status is `paid`.
@@ -2055,7 +2146,12 @@ class BookingPublicReceipt(BaseModel):
 
     booking: BookingPublicDetail
     manage_token: str = Field(
-        description="Secret for the manage, cancel, reschedule and ICS endpoints."
+        description=(
+            "Secret for the manage, cancel, reschedule and ICS endpoints, given "
+            "once. For a booking with a reference it reads `<REFERENCE>-<secret>` "
+            "(such as `BBB-1001-` and 22 characters); the reference alone opens "
+            "nothing."
+        )
     )
     manage_url: str | None = Field(
         description="The business's own manage page, when it configured one."

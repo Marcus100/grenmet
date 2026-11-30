@@ -13,8 +13,24 @@ export type BookingPublicService = {
   name: string;
   category: string | null;
   description: string | null;
+  /**
+   * @description The shortest length, or the only one (see `duration_max_min`).
+   * @type integer
+   */
   duration_min: number;
+  /**
+   * @description The longest length when the providers differ, else null.
+   */
+  duration_max_min?: number | null;
+  /**
+   * @description The lowest price across the providers, or the only price.
+   * @type integer
+   */
   price_minor: number;
+  /**
+   * @description The highest price when the providers differ, else null.
+   */
+  price_max_minor?: number | null;
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false

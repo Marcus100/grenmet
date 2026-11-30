@@ -598,28 +598,39 @@ async def _order_row(events_db: SessionFactory, order_id: uuid.UUID) -> Order:
         return row
 
 
+async def _change_account_elsewhere(
+    events_db: SessionFactory, user_id: uuid.UUID, **values: object
+) -> None:
+    """Commit an account change from a second session, as a concurrent request would."""
+    async with events_db() as other:
+        await other.execute(update(User).where(User.id == user_id).values(**values))
+        await other.commit()
+
+
 @pytest.mark.asyncio
 async def test_backfill_uses_the_email_read_under_the_account_lock(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
-    """The page loaded the buyer with the old email. The email changed before the
-    order was linked: the contact must be for the current email, read under the lock."""
+    """The backfill session loads the buyer (as the page join does) before the email
+    changes in another session. The contact must be for the current email: removing
+    ``populate_existing`` from ``lock_account`` makes this test fail."""
     shop = await _shop(db_async, events_db, linked=True)
     buyer = await make_verified_user(db_async)
     old_email = buyer.email
     new_email = f"moved-{uuid.uuid4().hex[:8]}@example.com"
     order = await _order(events_db, shop, channel="online", user_id=buyer.id)
-    stale = buyer  # the copy the page query loaded, with the old email
-    await db_async.execute(
-        update(User).where(User.id == buyer.id).values(email=new_email)
-    )
-    await db_async.commit()
 
     async with events_db() as events:
+        # The page join loads the User into this session with the old email.
         row = await events.get(Order, order)
         assert row is not None
+        loaded = await events.get(User, buyer.id)
+        assert loaded is not None and loaded.email == old_email
+
+        await _change_account_elsewhere(events_db, buyer.id, email=new_email)
+
         linked = await buyer_contacts.backfill_account_buyer(
-            events, row, stale, shop.organisation_id
+            events, row, loaded, shop.organisation_id
         )
         await events.commit()
 
@@ -637,20 +648,23 @@ async def test_backfill_uses_the_email_read_under_the_account_lock(
 async def test_backfill_refuses_an_account_unverified_after_the_page_was_loaded(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
+    """The backfill session loads the buyer as verified, then the account is
+    unverified in another session. The order must be refused. Removing
+    ``populate_existing`` from ``lock_account`` makes this test fail."""
     shop = await _shop(db_async, events_db, linked=True)
     buyer = await make_verified_user(db_async)
     order = await _order(events_db, shop, channel="online", user_id=buyer.id)
-    stale = buyer  # still shows verified
-    await db_async.execute(
-        update(User).where(User.id == buyer.id).values(email_verified_at=None)
-    )
-    await db_async.commit()
 
     async with events_db() as events:
         row = await events.get(Order, order)
         assert row is not None
+        loaded = await events.get(User, buyer.id)
+        assert loaded is not None and loaded.email_verified_at is not None
+
+        await _change_account_elsewhere(events_db, buyer.id, email_verified_at=None)
+
         linked = await buyer_contacts.backfill_account_buyer(
-            events, row, stale, shop.organisation_id
+            events, row, loaded, shop.organisation_id
         )
         await events.commit()
 

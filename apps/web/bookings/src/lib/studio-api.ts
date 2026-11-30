@@ -88,6 +88,13 @@ import {
   bookingsUpsertProfile,
   createClient,
   type ManualMethod,
+  type MerchantAccountListPublic,
+  type MerchantAccountPublic,
+  type MerchantAccountUpsert,
+  type PaymentCheckoutPublic,
+  paymentsListMerchantAccounts,
+  paymentsSaveMerchantAccount,
+  paymentsStartWipayTestCheckout,
   ResponseError,
   type StoredFile,
   storageCompleteUpload,
@@ -97,7 +104,7 @@ import {
 import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
-import { DEFAULT_TIMEZONE } from "@/lib/studio-view";
+import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
@@ -254,6 +261,27 @@ export function searchBookingsByReference(
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/**
+ * The booking a Studio address names (#1952): its id (older addresses) or its
+ * short reference, found with the reference search inside this business only.
+ * Null when nothing matches; the caller has checked the address's shape.
+ */
+export async function getBookingByAddress(
+  accessToken: string,
+  organisationId: string,
+  address: string
+): Promise<BookingStudioDetail | null> {
+  if (isUuid(address)) {
+    return await getBooking(accessToken, organisationId, address);
+  }
+  const [match] = await searchBookingsByReference(
+    accessToken,
+    organisationId,
+    address
+  );
+  return match ? await getBooking(accessToken, organisationId, match.id) : null;
 }
 
 /** Customers shown on one page of the studio's list. */
@@ -607,6 +635,51 @@ export function saveProfile(
   return bookingsUpsertProfile({
     client: studioClient(accessToken, organisationId),
     body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The business's payment accounts (WiPay). Owners and admins only: the API
+ * answers a member with 403. Secrets are never in the answer.
+ */
+export function listMerchantAccounts(
+  accessToken: string,
+  organisationId: string
+): Promise<MerchantAccountListPublic> {
+  return paymentsListMerchantAccounts({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Saves the WiPay account. A secret left out keeps the stored one; the answer
+ * carries only the public flags.
+ */
+export function saveWipayAccount(
+  accessToken: string,
+  organisationId: string,
+  body: MerchantAccountUpsert
+): Promise<MerchantAccountPublic> {
+  return paymentsSaveMerchantAccount({
+    client: studioClient(accessToken, organisationId),
+    path: { provider: "wipay" },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Starts the sandbox test checkout (1.00 XCD, no booking). Returns WiPay's page. */
+export function startWipayTestCheckout(
+  accessToken: string,
+  organisationId: string
+): Promise<PaymentCheckoutPublic> {
+  return paymentsStartWipayTestCheckout({
+    client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);

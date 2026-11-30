@@ -1,0 +1,77 @@
+---
+title: Pay after the business accepts, service details first and one sign-in screen
+summary: Version 1.12.0 is a Bookings release. The booking page explains a service before the customer commits, a request is paid only after the business accepts it, cover photos appear, Studio gains a customers list and signing in is one screen. It also fixes two messages customers could see.
+date: 2026-11-27
+release: 1.12.0
+---
+
+Version 1.12.0 carries the work merged after v1.11.0. It has 7 database
+changes. Every one only adds: nothing is deleted or renamed and no data is
+rewritten, so the previous release still runs against the new schema.
+
+### Two fixes customers could see
+
+- **Confirmed means confirmed:** a confirmed booking no longer tells the
+  customer "it stays a request until they do". A customer who has paid a
+  deposit is told the booking is confirmed.
+- **A readable timeline:** the Studio timeline reads "Deposit received" instead
+  of "Pending to Pending", and shows times in the business's own time zone
+  instead of a raw timestamp.
+
+### Paying after acceptance
+
+Two facts now decide how a booking is paid: whether the business accepts it by
+hand, and whether the deposit is paid by card or directly to the business.
+
+- **No money before acceptance:** a booking that needs the business's approval
+  is no longer paid for up front. It arrives as a request with no payment and no
+  hold. When the business accepts, the payment and its hold start, and the
+  customer is emailed the amount, the deadline and a pay button. Paying confirms
+  the booking. A request that is not paid in time is cancelled and released, and
+  both sides are told.
+- **When cards stop working:** if a business has lost card payments, accepting
+  confirms the booking with the deposit switched to one paid directly to the
+  business, instead of sending the customer to a checkout that cannot work.
+- **A cut-off:** a request cannot be accepted within 30 minutes of its start.
+
+### The customer's side
+
+- **Service details first:** choosing a service opens its description,
+  duration, price, deposit, cancellation rule and full policy. The page moves on
+  only when the customer presses Continue.
+- **Nothing lost on reload:** the service, day and time are kept in the page
+  address. Name, email and phone are kept in that browser tab and cleared after
+  booking. A signed-in visitor whose saved details belong to another email has
+  them cleared, not shown.
+- **The right details on a second booking:** it shows the name typed on it, not
+  the name from the first. A signed-in customer's profile phone is filled in.
+  The emailed code is asked for up front and plainly, not as a red error after
+  pressing Book.
+- **Cover photos** now show on the home page cards and on each business's
+  booking page, and a shared link has a preview image.
+
+### The business's side
+
+- **A customers list** in Studio.
+- **One notice, not many:** when a business has nobody who can do the work,
+  Studio shows one notice instead of a badge on every service. Studio also
+  fetches only upcoming closures.
+
+### Sign-in and account
+
+- **One sign-in screen:** there is no "join or sign in?" question any more, and
+  the code is in the email subject.
+- **Finish your profile:** a checklist asks for a name and phone.
+- **A shared account menu,** now used in Bookings.
+
+### Privacy
+
+Erasing a contact now also clears the name copied onto each of their bookings.
+It works through a new hook: every part of the platform that keeps its own copy
+of a contact's details must register with it, so erasure can reach that copy.
+
+### Shipped switched off
+
+Airport operations gained incidents with the people and weather involved, daily
+log summaries, the core of case safety and investigations. They sit behind
+entitlements no organisation holds yet.
