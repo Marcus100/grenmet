@@ -739,13 +739,16 @@ describe("#2163 violations stay fixed without loosening the policy", () => {
 
   it("lets www.google.com receive GA4 hits only in the GA4 apps", () => {
     const gaApps = ["docs", "signal", "mbia", "elections", "events", "gms"];
+    const googleOrigin = new URL("https://www.google.com").origin;
     for (const app of CSP_APPS) {
       const connect = directivesOf(buildContentSecurityPolicy({ app }))[
         "connect-src"
       ];
-      expect(connect?.includes("https://www.google.com") ?? false).toBe(
-        gaApps.includes(app)
+      // Exact source match, element by element (not a substring test).
+      const allowsGoogle = (connect ?? []).some(
+        (source) => source === googleOrigin
       );
+      expect(allowsGoogle).toBe(gaApps.includes(app));
     }
   });
 });
