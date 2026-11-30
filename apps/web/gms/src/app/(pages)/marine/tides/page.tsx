@@ -116,8 +116,8 @@ export default async function TidesPage() {
         </p>
         {result.status === "ok" ? (
           <p className="text-gm-text-secondary text-body-sm leading-body-sm mb-4">
-            <span className="font-semibold">Heights:</span> metres relative to
-            mean lower low water (MLLW), a provisional datum.
+            <span className="font-semibold">Heights:</span> measured from mean
+            lower low water (MLLW), a provisional datum.
             {" · "}
             <span className="font-semibold">Times:</span> Grenada time
             (UTC−04:00)

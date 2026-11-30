@@ -21,7 +21,7 @@ const NOTE =
   "Predicted tides for Prickly Bay. Provisional, not for navigation.";
 
 const PROVISIONAL_DATUM_RE =
-  /metres relative to mean lower low water \(MLLW\), a provisional datum\./u;
+  /measured from mean lower low water \(MLLW\), a provisional datum\./u;
 const OWNER_RE = /owner/iu;
 const TIDE_TOOL_RE = /tide tool/iu;
 
