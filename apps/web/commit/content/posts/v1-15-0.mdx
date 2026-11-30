@@ -16,8 +16,8 @@ puzzle. A form without a valid check is refused, which stops automated spam
 before it reaches a business or an inbox. The barrels.gd contact form shows the
 check too.
 
-If it ever blocks real customers, one setting (`TURNSTILE_ENABLED=false`) and a
-redeploy switch it off, with no new code.
+If it ever blocks real customers, one setting and a redeploy switch it off,
+with no new code.
 
 ### Bookings
 
@@ -72,10 +72,8 @@ in place of its "Photo coming soon" tiles.
 
 - **Backup check enforced:** a production deploy now stops if the newest backup
   is too old or cannot be read.
-- **Safer rollbacks:** before it migrates anything, the API checks each of its
-  databases. If any is at a revision this image does not ship, the image is
-  older than the schema. It then refuses to start, with a message that names
-  the database, instead of failing halfway through its migrations.
+- **Safer rollbacks:** the API refuses to start an image that is older than any
+  of its databases, with a clear message, instead of failing halfway through.
 - **Postgres and workers:** Postgres is protected from the out-of-memory killer,
   and workers finish their jobs before shutting down.
 - **Email sends** are bounded, retried safely, sent only after the data is

@@ -20,10 +20,9 @@ would then email that person about an appointment they never made.
 An emailed code is now required when a deposit is due **or** when the address
 already belongs to a customer of that business.
 
-The first version matched the exact address only. That left a gap: a Gmail
-alias, such as `name+anything@gmail.com` or the same address with the dots
-moved, looked like a new customer, while Gmail still delivered the confirmation
-to the real inbox. Each contact now also stores a normalised form of its
+The first version matched the exact address only. That left a gap: a
+Gmail-style alias of the address looked like a new customer, while Gmail still
+delivered the confirmation to the real inbox. Each contact now also stores a normalised form of its
 address, and the check matches on that too. The new column was backfilled for
 existing contacts, and its index was built concurrently so it did not block
 writes while it was created.
