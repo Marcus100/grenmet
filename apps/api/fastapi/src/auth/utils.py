@@ -11,6 +11,34 @@ from src.auth.config import auth_settings
 from src.auth.password_policy import BCRYPT_MAX_BYTES
 
 ALGORITHM = "HS256"
+
+#: ``typ`` claim of an access token (#2185). Every JWT signed with ``SECRET_KEY``
+#: names its type, so a password-reset or subscription token can never pass as one.
+ACCESS_TOKEN_TYPE = "access"
+#: Tokens minted before #2185 have no ``typ``. They are accepted until every one has
+#: expired (one ``ACCESS_TOKEN_EXPIRE_MINUTES`` after the deploy); then set this to
+#: False so a missing ``typ`` is refused too. Any other ``typ`` is refused already.
+ACCEPT_UNTYPED_ACCESS_TOKENS = True
+
+
+def decode_access_token(
+    token: str, *, options: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The verified claims of an access token. Raises ``jwt.InvalidTokenError``.
+
+    The only place ``src`` verifies an access token's signature
+    (``tests/auth/test_token_types.py``): it also refuses a JWT of another type."""
+    claims: dict[str, Any] = jwt.decode(
+        token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM], options=options
+    )
+    token_type = claims.get("typ")
+    if token_type is None and ACCEPT_UNTYPED_ACCESS_TOKENS:
+        return claims
+    if token_type != ACCESS_TOKEN_TYPE:
+        raise jwt.InvalidTokenError("Not an access token")
+    return claims
+
+
 # bcrypt cost factor — 12 is the modern recommended minimum, enforced as a
 # floor outside local by AuthConfig. Bound at import so DUMMY_PASSWORD_HASH
 # below and every issued hash share one cost.
@@ -35,7 +63,11 @@ def create_access_token(
 ) -> str:
     """Create JWT access token. ``app`` scopes it to one self-service app."""
     expire = datetime.now(UTC) + expires_delta
-    to_encode: dict[str, Any] = {"exp": expire, "sub": str(subject)}
+    to_encode: dict[str, Any] = {
+        "exp": expire,
+        "sub": str(subject),
+        "typ": ACCESS_TOKEN_TYPE,
+    }
     if session_id is not None:
         to_encode["sid"] = session_id
     if app is not None:
