@@ -49,6 +49,11 @@ else
 fi
 echo ""
 
+# Refuse before any migration when a newer release already migrated a database this
+# image does not know (a rollback): the migrations below would fail part-way through.
+# Exits 1 with one message naming the databases (src/utils/rollback_preflight.py).
+python -m src.utils.rollback_preflight
+
 # A newer, compatible release has already migrated this database (a rollback, or
 # the old image restarting during a deploy): `alembic upgrade head` would fail on
 # a revision this image does not know, and recording this older lineage would be
