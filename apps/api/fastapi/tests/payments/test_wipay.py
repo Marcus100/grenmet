@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -809,3 +810,33 @@ def test_the_wipay_test_source_has_a_builder_and_no_fallback_is_needed() -> None
         return_urls.resolve(deposit_payments.TEST_SOURCE_TYPE, None, PaymentsConfig())
         is None
     )
+
+
+def test_a_superscript_digit_timestamp_is_refused_not_a_500() -> None:
+    # "²".isdigit() is true but int("²") raises ValueError (#2124 item 5).
+    body, headers = signed_webhook({"id": "e1"}, timestamp=int(NOW))
+    headers["X-WiPay-Webhook-Timestamp"] = "²"
+    with pytest.raises(InvalidCallbackError):
+        wipay.verify_webhook_signature(
+            headers, body, WIPAY_WEBHOOK_SECRET, tolerance_seconds=300, now=NOW
+        )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.example.test/api/v1/payments/public/returns/wipay",
+        "ftp://api.example.test/return",
+        "https:///no-host",
+        "api.example.test/return",
+    ],
+)
+def test_the_return_address_must_be_an_https_url(url: str) -> None:
+    # #2124 item 6: a plain-http or host-less return address is refused at startup.
+    with pytest.raises(ValidationError):
+        PaymentsConfig(WIPAY_RESPONSE_URL=url)
+
+
+def test_an_https_return_address_is_accepted() -> None:
+    config = PaymentsConfig(WIPAY_RESPONSE_URL=WIPAY_RESPONSE_URL)
+    assert config.WIPAY_RESPONSE_URL == WIPAY_RESPONSE_URL

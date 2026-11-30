@@ -138,6 +138,28 @@ async def test_a_disabled_wipay_falls_back_to_the_payment_link(
     assert receipt["checkout_url"] == LINK
 
 
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_non_xcd_profile_never_routes_to_wipay(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    # #2124 item 7: WiPay settles in XCD only; a EUR deposit falls through to the link.
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=LINK)
+    await _enable_wipay(async_client, studio)
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == studio.org_id)
+    )
+    assert profile is not None
+    assert await deposit_payments.deposit_route(db_async, profile) is (
+        deposit_payments.DepositRoute.WIPAY
+    )
+    profile.currency = "EUR"
+    await db_async.commit()
+    assert await deposit_payments.deposit_route(db_async, profile) is (
+        deposit_payments.DepositRoute.PAYMENT_LINK
+    )
+
+
 # --- the payment link ---------------------------------------------------------------------
 
 

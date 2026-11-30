@@ -18,7 +18,7 @@ from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.organisations.support import headers_for
 from tests.payments import wipay_support
 from tests.payments.test_wipay import _charges, _checkout, _intent_row, _org_with_wipay
-from tests.payments.test_wipay_safety import _prove_sandbox, _row, _superuser
+from tests.payments.test_wipay_safety import _prove_sandbox, _row
 from tests.payments.wipay_support import (
     WIPAY_API_KEY,
     WIPAY_WEBHOOK_SECRET,
@@ -61,6 +61,7 @@ def _put(
 async def test_verify_in_sandbox_then_switch_to_live_then_approve(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, _admin, headers = await _org_with_wipay(db_async, async_client)
     await _prove_sandbox(db_async, async_client, org)
@@ -77,7 +78,7 @@ async def test_verify_in_sandbox_then_switch_to_live_then_approve(
 
     approved = await async_client.post(
         f"{ADMIN}/{org.id}/wipay/live-approval",
-        headers=await _superuser(db_async),
+        headers=(await mfa_admin())[1],
         json={"approved": True},
     )
     assert approved.status_code == 200, approved.text
@@ -88,12 +89,13 @@ async def test_verify_in_sandbox_then_switch_to_live_then_approve(
 async def test_a_changed_api_key_clears_the_proof_and_the_approval(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, _admin, headers = await _org_with_wipay(db_async, async_client)
     await _prove_sandbox(db_async, async_client, org)
     await async_client.post(
         f"{ADMIN}/{org.id}/wipay/live-approval",
-        headers=await _superuser(db_async),
+        headers=(await mfa_admin())[1],
         json={"approved": True},
     )
     response = await async_client.put(

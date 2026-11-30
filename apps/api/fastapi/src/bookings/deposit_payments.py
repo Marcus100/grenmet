@@ -203,9 +203,12 @@ async def online_checkout(session: AsyncSession, profile: BookingProfile) -> boo
 
 async def deposit_route(session: AsyncSession, profile: BookingProfile) -> DepositRoute:
     """The rail for this business's deposits right now. A WiPay account that is ready
-    wins; the Stripe test rail comes next; then the business's own payment link; with
-    none of them the booking takes no online deposit."""
-    if await payments_service.wipay_ready(session, profile.organisation_id):
+    wins (XCD deposits only: WiPay settles in Grenada dollars, #2124); the Stripe test
+    rail comes next; then the business's own payment link; with none of them the
+    booking takes no online deposit."""
+    if profile.currency == "XCD" and await payments_service.wipay_ready(
+        session, profile.organisation_id
+    ):
         return DepositRoute.WIPAY
     if stripe_available():
         return DepositRoute.STRIPE_TEST

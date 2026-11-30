@@ -34,6 +34,7 @@ from .config import payments_settings
 from .connect import accounts as connect_accounts
 from .exceptions import (
     IntentNotFoundError,
+    ManualRefundRequiredError,
     PaymentsConflictError,
     PaymentsValidationError,
     ProviderRequestError,
@@ -775,6 +776,11 @@ async def refund_intent(
     failed raises ``RefundFailedAtProvider``, and an incomplete list that does not
     show the id raises ``ProviderRequestError`` without sending anything (#1824)."""
     intent = await _get_owned(session, organisation_id, intent_id, lock=True)
+    if intent.provider == ProviderKey.WIPAY.value:
+        # WiPay has no refund API here (#2124): answer the manual-refund 409 before the
+        # provider is resolved (a disabled account would answer 503) and before any
+        # refund row is written.
+        raise ManualRefundRequiredError()
     if refund_id is not None:
         if await session.get(Refund, refund_id) is None:
             # Our copy is gone (a lost commit, or the key expired at the provider):
