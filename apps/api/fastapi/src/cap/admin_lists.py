@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import require_any_permission, require_permission
-from src.cap import catalogue
+from src.cap import catalogue, webhook_secrets
 from src.cap.common import _record_audit
 from src.cap.exceptions import (
     CapPredefinedAreaInUseError,
@@ -382,7 +382,7 @@ async def create_webhook(
     row = CapWebhook(
         name=payload.name,
         url=payload.url,
-        secret_ref=secret,
+        secret_ref=webhook_secrets.seal_signing_secret(secret),
         status=CapIntegrationStatus.ACTIVE,
     )
     session.add(row)
