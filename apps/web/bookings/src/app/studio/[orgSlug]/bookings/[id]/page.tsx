@@ -208,6 +208,7 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
         <RecordDeposit
           amountLabel={formatMoney(booking.deposit_minor, booking.currency)}
           bookingId={booking.id}
+          depositRoute={booking.deposit_route}
           due={deposit === "due" && booking.status !== "cancelled"}
           kind={kind}
           orgSlug={orgSlug}

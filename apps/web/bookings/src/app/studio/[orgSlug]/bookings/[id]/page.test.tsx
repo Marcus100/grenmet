@@ -44,16 +44,18 @@ vi.mock("@/components/studio/booking-actions", () => ({
 vi.mock("@/components/studio/record-deposit", () => ({
   RecordDeposit: ({
     amountLabel,
+    depositRoute,
     due,
     takesDeposit,
   }: {
     amountLabel: string;
+    depositRoute?: string;
     due: boolean;
     takesDeposit: boolean;
   }) => (
     <button type="button">
       Record deposit {amountLabel} due={String(due)} takes=
-      {String(takesDeposit)}
+      {String(takesDeposit)} route={String(depositRoute)}
     </button>
   ),
 }));
@@ -122,6 +124,7 @@ function detail(
     cancelled_at: null,
     created_at: "2026-10-18T12:00:00Z",
     deposit_intent_id: null,
+    deposit_route: "none",
     deposit_captured_minor: 0,
     deposit_refunded_minor: 0,
     balance_at_salon_minor: 0,
@@ -717,6 +720,17 @@ describe("deposit paid to the business (#1869)", () => {
     render(await StudioBookingPage(props()));
     expect(screen.queryByRole("button", { name: BUSINESS_BUTTON })).toBeNull();
     expect(screen.getByRole("button", { name: RECORD })).toBeInTheDocument();
+  });
+
+  it("passes the booking's deposit route to Record deposit", async () => {
+    asRole("admin");
+    vi.mocked(getBooking).mockResolvedValue(
+      detail({ deposit_route: "payment_link", status: "pending_payment" })
+    );
+    render(await StudioBookingPage(props()));
+    expect(screen.getByRole("button", { name: RECORD })).toHaveTextContent(
+      "route=payment_link"
+    );
   });
 });
 

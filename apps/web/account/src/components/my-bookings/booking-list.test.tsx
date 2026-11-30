@@ -42,6 +42,7 @@ describe("BookingList", () => {
     const payment = {
       status: "paid" as const,
       amount_minor: 1500,
+      payment_kind: "payment" as const,
       paid_minor: 1500,
       refunded_minor: 0,
       balance_at_salon_minor: 0,

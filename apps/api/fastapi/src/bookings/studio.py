@@ -147,6 +147,9 @@ async def _detail(
             and intent.status
             in (IntentStatus.REQUIRES_PAYMENT, IntentStatus.PROCESSING)
         ),
+        deposit_route=await deposit_payments.deposit_route(
+            session, managed.profile, currency=booking.currency
+        ),
         deposit_intent_id=intent.id if intent else None,
         deposit_captured_minor=intent.captured_minor if intent else 0,
         deposit_refunded_minor=intent.refunded_minor if intent else 0,

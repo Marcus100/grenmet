@@ -12,6 +12,7 @@ import {
 const due: BookingPaymentSummary = {
   status: "due",
   amount_minor: 21_000,
+  payment_kind: "payment",
   paid_minor: 0,
   refunded_minor: 0,
   balance_at_salon_minor: 0,
@@ -94,6 +95,7 @@ describe("deposit wording on the manage page", () => {
   const deposit = {
     status: "paid" as const,
     amount_minor: 15_000,
+    payment_kind: "deposit" as const,
     paid_minor: 6000,
     refunded_minor: 0,
     balance_at_salon_minor: 15_000,

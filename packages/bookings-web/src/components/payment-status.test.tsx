@@ -9,7 +9,7 @@ const CHECKOUT = "https://checkout.stripe.com/c/pay/cs_test_123";
 const MANAGE = `/bookings/manage/${BOOKING_ID}`;
 const RETURN_KEY = `barrels.bookings.return.${BOOKING_ID}`;
 const PAYMENT_NAME = /^Payment$/u;
-const PAY_NOW = /Pay online/u;
+const PAY_NOW = /^Pay (online|now|your deposit)$/u;
 const NOT_RECEIVED = /not received yet/u;
 const HOLD = /Your time is held until it arrives/u;
 
@@ -20,6 +20,7 @@ function payment(
 ): BookingPaymentSummary {
   return {
     amount_minor: 5000,
+    payment_kind: "payment",
     paid_minor: 0,
     refunded_minor: 0,
     balance_at_salon_minor: 0,
@@ -57,7 +58,7 @@ describe("PaymentStatus", () => {
       expect(body.getByText(HOLD)).toBeInTheDocument();
     });
 
-    it("offers Pay online to the https checkout page", () => {
+    it("offers the pay button to the https checkout page", () => {
       render(
         <PaymentStatus
           bookingId={BOOKING_ID}
@@ -69,6 +70,41 @@ describe("PaymentStatus", () => {
       expect(
         screen.queryByText("The business will tell you how to pay.")
       ).toBeNull();
+    });
+
+    it.each([
+      ["deposit", "Pay your deposit"],
+      ["payment", "Pay now"],
+    ] as const)("labels a %s due as %s", (kind, label) => {
+      render(
+        <PaymentStatus
+          bookingId={BOOKING_ID}
+          payment={payment({
+            status: "due",
+            checkout_url: CHECKOUT,
+            payment_kind: kind,
+          })}
+        />
+      );
+      expect(
+        within(section()).getByRole("link", { name: label })
+      ).toHaveAttribute("href", CHECKOUT);
+    });
+
+    it("falls back to Pay online when an older response has no payment kind", () => {
+      const { payment_kind: _kind, ...older } = payment({
+        status: "due",
+        checkout_url: CHECKOUT,
+      });
+      render(
+        <PaymentStatus
+          bookingId={BOOKING_ID}
+          payment={older as BookingPaymentSummary}
+        />
+      );
+      expect(
+        within(section()).getByRole("link", { name: "Pay online" })
+      ).toHaveAttribute("href", CHECKOUT);
     });
 
     it("remembers the manage path given by the host before leaving to pay", async () => {
