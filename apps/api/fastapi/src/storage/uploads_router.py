@@ -77,12 +77,15 @@ async def complete_upload(
     session: SessionDep, context: UploadMember, upload_id: uuid.UUID
 ) -> StoredFile:
     try:
-        row = await uploads.complete_upload(session, context, upload_id)
+        row, superseded_key = await uploads.complete_upload(session, context, upload_id)
     except uploads.UploadRejectedError:
         # The mismatching object was deleted; keep the pending row for audit.
         await session.commit()
         raise
     await session.commit()
+    if superseded_key is not None:
+        # Only after the commit: if it failed, the row still points at this key.
+        await uploads.discard_superseded_object(superseded_key)
     return _stored(row)
 
 
@@ -90,7 +93,12 @@ async def complete_upload(
     "/files/{file_id}",
     response_model=FileAccess,
     summary="Get a short-lived link to a file",
-    description="Presigned GET for a completed file of the caller's organisation.",
+    description=(
+        "Presigned GET for a completed file of the caller's organisation. A file a "
+        "platform product owns (operations and incident photos) also needs that "
+        "product's read key, `opslog.entries.read` or `incidents.incidents.read`; "
+        "without it the answer is the same 404 as for a file that does not exist."
+    ),
     responses={**AUTHENTICATED, **NOT_FOUND, **_UNAVAILABLE},
 )
 async def get_file(

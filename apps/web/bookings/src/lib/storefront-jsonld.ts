@@ -32,7 +32,16 @@ export function storefrontJsonLd(
                 ? { description: service.description }
                 : {}),
             },
-            price: (service.price_minor / 100).toFixed(2),
+            // A "From" price is a minimum, not the price (#2054).
+            ...(service.price_varies
+              ? {
+                  priceSpecification: {
+                    "@type": "PriceSpecification",
+                    minPrice: (service.price_minor / 100).toFixed(2),
+                    priceCurrency: storefront.currency,
+                  },
+                }
+              : { price: (service.price_minor / 100).toFixed(2) }),
             priceCurrency: storefront.currency,
           })),
         }

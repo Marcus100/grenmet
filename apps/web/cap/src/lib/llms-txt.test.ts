@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { buildLlmsText } from "./llms-txt";
+import { buildSitemap } from "./sitemap";
+
+const SITE = "https://alerts.weather.gd";
+const alert = {
+  identifier: "GD-2026-11-28-01",
+  headline: "Small craft advisory",
+  sent: "2026-11-28T10:00:00-04:00",
+  areas: ["Grenada coastal waters"],
+};
+
+describe("cap llms.txt", () => {
+  it("links every page the sitemap lists", () => {
+    const text = buildLlmsText(SITE, { active: [alert], past: [] });
+    expect(text.startsWith("# Grenada weather alerts\n\n> ")).toBe(true);
+    for (const { url } of buildSitemap(SITE, [alert.identifier])) {
+      expect(text).toContain(`(${url})`);
+    }
+  });
+
+  it("gives an alert its headline, issue time and areas", () => {
+    const text = buildLlmsText(SITE, { active: [alert], past: [] });
+    expect(text).toContain(
+      "- [Small craft advisory](https://alerts.weather.gd/alerts/GD-2026-11-28-01): Issued 2026-11-28T10:00:00-04:00. Grenada coastal waters"
+    );
+  });
+
+  it("says when no alert is in force, and never says so when the feed failed", () => {
+    expect(buildLlmsText(SITE, { active: [], past: [] })).toContain(
+      "No alert is in force right now."
+    );
+    const failed = buildLlmsText(SITE, { active: null, past: null });
+    expect(failed).toContain("could not be read");
+    expect(failed).not.toContain("No alert is in force");
+  });
+
+  it("never says no alert is in force from an out-of-date feed copy", () => {
+    const text = buildLlmsText(SITE, {
+      active: [],
+      activeStale: true,
+      past: [],
+    });
+    expect(text).not.toContain("No alert is in force");
+    expect(text).toContain("may be out of date");
+  });
+
+  it("lists an alert once even when it is in both feeds, like the sitemap", () => {
+    const text = buildLlmsText(SITE, { active: [alert], past: [alert] });
+    expect(text.split(alert.identifier).length - 1).toBe(1);
+  });
+
+  it("never links the staff desk", () => {
+    expect(
+      buildLlmsText(SITE, { active: [alert], past: [alert] })
+    ).not.toContain("/desk");
+  });
+});

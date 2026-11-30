@@ -554,6 +554,7 @@ async def cancel_order(
         raise EventsConflict("This order is already cancelled")
     outcome: Literal["refunded", "queued", "kept", "not_due"] = "not_due"
     refund_minor = 0
+    queued_minor = 0
     fee_minor = 0
     if order.status == OrderStatus.PENDING_PAYMENT.value:
         unpaid = await order_payments.stop_collecting(
@@ -636,7 +637,7 @@ async def cancel_order(
             if due > 0:
                 # Everything left is refunded as None (the same request as before);
                 # less than that is a partial refund under the same single cancel key.
-                result, _ = await order_refunds.request_refund(
+                result, queued = await order_refunds.request_refund(
                     db,
                     organisation_id=organisation_id,
                     order=order,
@@ -648,6 +649,9 @@ async def cancel_order(
                 )
                 if result == "queued":
                     outcome = "queued"
+                    # The amount the queued refund carries: one fixed by an earlier
+                    # request under this key may differ from what is due now.
+                    queued_minor = queued
                 elif result == "refunded":
                     outcome = "refunded"
                 else:
@@ -655,8 +659,10 @@ async def cancel_order(
                     outcome = "not_due"
             else:
                 outcome = "kept"
-            if outcome in ("refunded", "queued"):
+            if outcome == "refunded":
                 refund_minor = due
+            elif outcome == "queued":
+                refund_minor = queued_minor
     activity.record(
         db,
         actor_id=actor.id,

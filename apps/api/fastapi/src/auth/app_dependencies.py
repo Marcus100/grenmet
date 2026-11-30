@@ -22,7 +22,7 @@ from src.auth.apps import authenticator_required_error, find_app
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import ALGORITHM
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, require_live_token_session
 from src.exceptions import AuthenticationError
 from src.models import TokenPayload
 
@@ -50,6 +50,7 @@ async def user_for_app(
         raise _unauthorized() from None
     if payload.app != app_key:
         raise _unauthorized("Sign in to this app to continue")
+    await require_live_token_session(session, credentials.credentials)
     user = (
         await session.execute(
             select(User)

@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -512,6 +512,7 @@ async def invite(
         to_email=clean,
         subject=f"You are invited to join {context.organisation.name}",
         transactional=True,
+        organisation_id=context.organisation_id,
         template=INVITATION_TEMPLATE,
         props={
             "projectName": email_settings.PROJECT_NAME,
@@ -619,3 +620,26 @@ async def accept_invitation(
     invitation.accepted_by_user_id = user.id
     await session.flush()
     return membership, organisation
+
+
+async def erase_open_invitations_to(session: AsyncSession, *, email: str) -> int:
+    """Delete every open invitation addressed to a deleted account (#1629, owner
+    decision 29 Nov 2026), in every organisation. Runs in the caller's transaction.
+
+    Open means not accepted and not revoked, expired or not: the row holds only the
+    address and a token hash, and nothing else references it. Accepted and revoked
+    invitations are the organisation's membership history and are left alone.
+    Returns the number of rows deleted.
+
+    A Core ``DELETE``, not ``session.delete``: the audit listener snapshots a deleted
+    ``Invitation`` with its address, which would write the address back into the
+    audit log at the moment it is being erased."""
+    clean = notification_service.normalise_email(email)
+    result = await session.execute(
+        delete(Invitation).where(
+            func.lower(func.trim(Invitation.email)) == clean,
+            Invitation.accepted_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        )
+    )
+    return int(getattr(result, "rowcount", 0) or 0)

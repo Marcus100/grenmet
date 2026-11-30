@@ -144,7 +144,8 @@ async def test_payments_queue_succeeded_and_refunded_events(
 
     refund = await async_client.post(
         f"{PAYMENTS}/org/intents/{intent_id}/refunds",
-        headers=headers_for(admin, org.id),
+        # A refund needs an Idempotency-Key (payments idempotency, #2067).
+        headers={**headers_for(admin, org.id), "Idempotency-Key": str(uuid.uuid4())},
         json={"amount_minor": 1000, "reason": "Short stay"},
     )
     assert refund.status_code == 201, refund.text

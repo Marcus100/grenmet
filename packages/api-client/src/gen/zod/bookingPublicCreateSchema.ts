@@ -19,12 +19,26 @@ export const bookingPublicCreateSchema = z
     customer_email: z.email().max(254),
     customer_phone: z.union([z.string().max(40), z.null()]).optional(),
     notes: z.union([z.string().max(1000), z.null()]).optional(),
+    add_on_ids: z
+      .array(z.uuid())
+      .max(5)
+      .optional()
+      .describe(
+        "Add-ons to book with the service, from the storefront's `add_ons`. Prices and lengths are read on the server."
+      ),
     marketing_consent: z.boolean().optional().default(false),
+    rebook_reminder: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none."
+      ),
     email_proof: z
       .union([z.string().max(1024), z.null()])
       .optional()
       .describe(
-        "Proof from `confirm-email-code`. Needed only when a deposit is due and the caller is not a signed-in account that already vouches for `customer_email`. Bound to this email, service and start time; single use."
+        "Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use."
       ),
     turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
     website: z.union([z.string().max(200), z.null()]).optional(),

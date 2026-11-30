@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteUserMe } from "../clients/authDeleteUserMe.js";
 import type {
+  AuthDeleteUserMeOptions,
   AuthDeleteUserMeStatus200,
   AuthDeleteUserMeStatus403,
   AuthDeleteUserMeStatus422,
@@ -29,18 +30,18 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthDeleteUserMeStatus200,
     ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
-    undefined,
+    AuthDeleteUserMeOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async (_) => {
-      return authDeleteUserMe({ ...config, throwOnError: true }).unwrap();
+    mutationFn: async ({ body }) => {
+      return authDeleteUserMe({ ...config, body, throwOnError: true }).unwrap();
     },
   });
 }
 
 /**
- * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first.
+ * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
  * {@link /api/v1/auth/users/me}
  */
@@ -51,7 +52,7 @@ export function useAuthDeleteUserMe<TContext>(
       ResponseErrorConfig<
         AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422
       >,
-      undefined,
+      AuthDeleteUserMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
@@ -69,14 +70,14 @@ export function useAuthDeleteUserMe<TContext>(
   ) as UseMutationOptions<
     AuthDeleteUserMeStatus200,
     ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
-    undefined,
+    AuthDeleteUserMeOptions,
     TContext
   >;
 
   return useMutation<
     AuthDeleteUserMeStatus200,
     ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
-    undefined,
+    AuthDeleteUserMeOptions,
     TContext
   >(
     {
@@ -88,7 +89,7 @@ export function useAuthDeleteUserMe<TContext>(
   ) as UseMutationResult<
     AuthDeleteUserMeStatus200,
     ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
-    undefined,
+    AuthDeleteUserMeOptions,
     TContext
   >;
 }

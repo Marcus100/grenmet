@@ -4,6 +4,8 @@
  */
 
 import * as z from "zod";
+import { bookingAddOnLineSchema } from "./bookingAddOnLineSchema.js";
+import { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
 import { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 import { bookingSourceSchema } from "./bookingSourceSchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
@@ -13,6 +15,12 @@ import { bookingStudioEventSchema } from "./bookingStudioEventSchema.js";
 export const bookingStudioDetailSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference, such as BBB-1001 (null before backfill)."
+      ),
     status: bookingStatusSchema,
     source: bookingSourceSchema,
     service_id: z.uuid(),
@@ -23,8 +31,64 @@ export const bookingStudioDetailSchema = z
     starts_at: z.iso.datetime(),
     ends_at: z.iso.datetime(),
     timezone: z.string(),
+    rebook_reminder: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("The customer asked to be emailed a reminder to book again."),
     price_minor: z.int(),
+    price_varies: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+      ),
     deposit_minor: z.int(),
+    deposit_to_business_minor: z
+      .int()
+      .optional()
+      .default(0)
+      .describe(
+        "The deposit the customer was told to pay the business by hand, outside Barrels (0 = none)."
+      ),
+    deposit_non_refundable: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "This booking's deposit terms: true when a confirmed booking keeps its deposit on cancellation. Set when the booking was made; later profile changes do not change it."
+      ),
+    returning_client: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "A returning client (a confirmed or completed booking with the business) requested a new-clients-only service. Staff only; never shown to the customer."
+      ),
+    deposit_received_at: z
+      .union([z.iso.datetime(), z.null()])
+      .optional()
+      .describe(
+        "When staff marked the deposit paid to the business as received."
+      ),
+    pay_after_acceptance: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts."
+      ),
+    accepted_at: z
+      .union([z.iso.datetime(), z.null()])
+      .optional()
+      .describe(
+        "When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay."
+      ),
+    deposit_received_method: z
+      .union([bookingDepositReceivedMethodSchema, z.null()])
+      .optional(),
+    deposit_received_reference: z.union([z.string(), z.null()]).optional(),
     payment_kind: bookingPaymentKindSchema.describe(
       '`deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.'
     ),
@@ -38,6 +102,20 @@ export const bookingStudioDetailSchema = z
     cancel_reason: z.union([z.string(), z.null()]),
     cancelled_at: z.union([z.iso.datetime(), z.null()]),
     created_at: z.iso.datetime(),
+    accepted_without_payment: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "True only in the response to Confirm on a request that was to be paid online, when online payment was off by then (the payments entitlement or the collection changed). The booking is confirmed with no payment requested; the business agrees how the deposit is paid."
+      ),
+    deposit_payment_link: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay."
+      ),
     deposit_intent_id: z
       .union([z.uuid(), z.null()])
       .describe(
@@ -46,6 +124,7 @@ export const bookingStudioDetailSchema = z
     deposit_captured_minor: z.int(),
     deposit_refunded_minor: z.int(),
     events: z.array(bookingStudioEventSchema),
+    add_ons: z.array(bookingAddOnLineSchema).optional(),
   })
   .describe(
     "A booking as the business sees it, with the customer's contact details."

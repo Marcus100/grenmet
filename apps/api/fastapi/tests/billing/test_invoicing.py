@@ -11,10 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.billing import calc, invoices, reminders
+from src.billing import calc, emails, invoices, reminders
 from src.billing.models import InvoiceReminder, ReminderStage
 from src.billing.schemas import InvoiceDraftWrite, InvoiceLineInput
 from src.database import async_session_factory
+from src.notifications import address_log
 from src.notifications.models import OutboundEmail
 from tests.email_payload import payload_html
 from tests.factories import assign_role, make_role_with_permission, make_user
@@ -29,6 +30,11 @@ def _frozen_grenada_today(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pin the API's notion of today to TODAY so a run crossing Grenada midnight stays consistent."""
     monkeypatch.setattr(invoices, "today_grenada", lambda: TODAY)
     monkeypatch.setattr(reminders, "today_grenada", lambda: TODAY)
+
+
+def _keyed(headers: dict[str, str], key: str | None = None) -> dict[str, str]:
+    """``headers`` with an ``Idempotency-Key`` (a fresh one unless given)."""
+    return {**headers, "Idempotency-Key": key or uuid.uuid4().hex}
 
 
 async def _customer(
@@ -266,6 +272,8 @@ async def test_issue_assigns_number_dates_pdf_and_queues_email(
     assert emails[0].transactional is True
     assert emails[0].template == "card"
     assert emails[0].html is None
+    # The billing address is the customer organisation's contact: erasure must reach it.
+    assert emails[0].organisation_id == customer["organisation_id"]
     issued_html = payload_html({"props": emails[0].props})
     assert "XCD 1,150.00" in issued_html
     assert "Due date" in issued_html
@@ -426,7 +434,7 @@ async def test_void_requires_reason_blocks_paid_and_is_audited(
     paid = await _issued(async_client, headers, customer["id"])
     await async_client.post(
         f"{API}/invoices/{paid['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 100, "paid_date": TODAY.isoformat()},
     )
     assert (
@@ -454,7 +462,7 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     def pay(amount: int, method: str = "bank_transfer", day: date = TODAY):
         return async_client.post(
             url,
-            headers=headers,
+            headers=_keyed(headers),
             json={
                 "method": method,
                 "reference": "TT-1",
@@ -475,7 +483,7 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     assert future.status_code == 422
     bad_method = await async_client.post(
         url,
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "card", "amount_minor": 1, "paid_date": TODAY.isoformat()},
     )
     assert bad_method.status_code == 422
@@ -492,6 +500,58 @@ async def test_partial_then_full_payment_and_overpayment_rejected(
     assert (await pay(1)).status_code == 409  # already paid
 
 
+async def test_a_retried_payment_is_recorded_once(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Retry Co")
+    issued = await _issued(async_client, headers, customer["id"])  # 115_000
+    url = f"{API}/invoices/{issued['id']}/payments"
+    body = {
+        "method": "bank_transfer",
+        "reference": "TT-9",
+        "amount_minor": 40_000,
+        "paid_date": TODAY.isoformat(),
+    }
+
+    missing = await async_client.post(url, headers=headers, json=body)
+    assert missing.status_code == 400
+
+    key = uuid.uuid4().hex
+    first = await async_client.post(url, headers=_keyed(headers, key), json=body)
+    again = await async_client.post(url, headers=_keyed(headers, key), json=body)
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.headers["Idempotency-Replayed"] == "true"
+    assert again.json() == first.json()
+    assert len(again.json()["payments"]) == 1
+    assert again.json()["paid_minor"] == 40_000
+
+    other = await async_client.post(
+        url, headers=_keyed(headers, key), json={**body, "amount_minor": 1}
+    )
+    assert other.status_code == 409
+
+    # Two clicks at once still record one payment.
+    twin = _keyed(headers)
+    one, two = await asyncio.gather(
+        async_client.post(url, headers=twin, json=body),
+        async_client.post(url, headers=twin, json=body),
+    )
+    assert one.status_code == two.status_code == 201, (one.text, two.text)
+    detail = (
+        await async_client.get(url.removesuffix("/payments"), headers=headers)
+    ).json()
+    assert detail["paid_minor"] == 80_000
+    assert len(detail["payments"]) == 2
+
+    unknown = await async_client.post(
+        f"{API}/invoices/{uuid.uuid4()}/payments", headers=_keyed(headers), json=body
+    )
+    assert unknown.status_code == 404
+
+
 async def test_draft_and_void_invoices_take_no_payments(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
@@ -502,7 +562,7 @@ async def test_draft_and_void_invoices_take_no_payments(
     draft = await _draft(async_client, headers, customer["id"])
     resp = await async_client.post(
         f"{API}/invoices/{draft['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 1, "paid_date": TODAY.isoformat()},
     )
     assert resp.status_code == 409
@@ -554,12 +614,12 @@ async def test_list_filters_and_receivables_ageing(
     paid = await _issued(async_client, headers, customer["id"], lines=line)
     await async_client.post(
         f"{API}/invoices/{paid['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 10_000, "paid_date": TODAY.isoformat()},
     )
     await async_client.post(
         f"{API}/invoices/{d5['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 4_000, "paid_date": TODAY.isoformat()},
     )
     await _draft(async_client, headers, customer["id"])
@@ -634,7 +694,7 @@ async def test_reminders_are_idempotent_per_invoice_and_stage(
     )
     await async_client.post(
         f"{API}/invoices/{other['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={
             "method": "cash",
             "amount_minor": 115_000,
@@ -663,6 +723,7 @@ async def test_reminders_are_idempotent_per_invoice_and_stage(
     ).all()
     reminder_mails = mails[baseline:]
     assert len(reminder_mails) == 3
+    assert {m.organisation_id for m in reminder_mails} == {customer["organisation_id"]}
     assert "due in 7 days" in reminder_mails[0].subject
     assert "due today" in reminder_mails[1].subject
     assert "7 days ago" in reminder_mails[2].subject
@@ -693,6 +754,82 @@ async def test_no_reminder_for_voided_or_paid_invoices(
             session, today=date.fromisoformat(issued["due_date"])
         )
     assert sent == 0
+
+
+async def test_reminder_crash_after_marking_commits_neither_stage_nor_mail(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker that dies after the stage row is written but before the mail is queued
+    leaves neither behind, so the next run sends the stage once."""
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Crash Co")
+    issued = await _issued(
+        async_client, headers, customer["id"], issue_date=date(2038, 5, 1)
+    )
+    due = date.fromisoformat(issued["due_date"])
+    day = due - timedelta(days=7)
+    invoice_id = uuid.UUID(issued["id"])
+    baseline = len((await db_async.scalars(select(OutboundEmail))).all())
+
+    real_queue = emails.queue_reminder_email
+
+    def crash(*_: object, **__: object) -> None:
+        raise RuntimeError("worker died between marking and queueing")
+
+    monkeypatch.setattr(emails, "queue_reminder_email", crash)
+    async with async_session_factory() as session:
+        with pytest.raises(RuntimeError):
+            await reminders.send_due_reminders(session, today=day)
+    stage_rows = await db_async.scalars(
+        select(InvoiceReminder).where(InvoiceReminder.invoice_id == invoice_id)
+    )
+    assert stage_rows.all() == []
+    assert len((await db_async.scalars(select(OutboundEmail))).all()) == baseline
+
+    monkeypatch.setattr(emails, "queue_reminder_email", real_queue)
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 1
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 0
+    assert len((await db_async.scalars(select(OutboundEmail))).all()) == baseline + 1
+
+
+async def test_erased_reminder_mail_is_not_queued_again(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    """Erasure anonymises a queued reminder mail and clears its dedupe key. The stage
+    row is what stops the next run (same day or a later day inside grace) from mailing
+    the erased billing address again."""
+    headers = superuser_token_headers_async
+    customer = await _customer(async_client, headers, db_async, "Erased Co")
+    issued = await _issued(
+        async_client, headers, customer["id"], issue_date=date(2039, 5, 1)
+    )
+    due = date.fromisoformat(issued["due_date"])
+    day = due - timedelta(days=7)
+    invoice_id = uuid.UUID(issued["id"])
+
+    async with async_session_factory() as session:
+        assert await reminders.send_due_reminders(session, today=day) == 1
+    async with async_session_factory() as session:
+        changed = await address_log.clear_address(
+            session, email="accounts@example.com", placeholder="erased@invalid"
+        )
+        await session.commit()
+    assert changed >= 1
+
+    for later in (day, day + timedelta(days=1)):
+        async with async_session_factory() as session:
+            assert await reminders.send_due_reminders(session, today=later) == 0
+    stage_rows = await db_async.scalars(
+        select(InvoiceReminder).where(InvoiceReminder.invoice_id == invoice_id)
+    )
+    assert [row.stage for row in stage_rows.all()] == [ReminderStage.BEFORE_DUE_7.value]
 
 
 # --- Access and audit ---------------------------------------------------------------
@@ -793,7 +930,7 @@ async def test_invoice_changes_are_audited(
     issued = await _issued(async_client, headers, customer["id"])
     await async_client.post(
         f"{API}/invoices/{issued['id']}/payments",
-        headers=headers,
+        headers=_keyed(headers),
         json={"method": "cash", "amount_minor": 500, "paid_date": TODAY.isoformat()},
     )
     entries = (

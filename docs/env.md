@@ -234,9 +234,9 @@ the API image and the local source mount contain the same migration assets.
 | `GMSDASH_APP_URL` | Public URL of the GMS Dashboard web app (app-scoped sign-in). Default `http://localhost:3013`. |
 | `GMSDASH_SSO_CLIENT_SECRET` | Secret the GMS Dashboard web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Set the same value for the API and `apps/web/gmsdash`. |
 | `NEXT_PUBLIC_SITE_URL` (bookings) | `apps/web/bookings` only: its own public address (`docker-compose.deploy.yml` sets `https://bookings.${BASE_DOMAIN}`; read at run time). The booking page's sign-up link tells auth to return a new account to `<this address>/signin?returnTo=/<slug>`; auth accepts it only if that origin is in `AUTH_ALLOWED_RETURN_HOSTS`. Unset (local default): the link is the plain sign-up page with no return target. |
-| `BOOKINGS_APP_URL` | Public URL of the Barrels Bookings web app (app-scoped sign-in). Also read by the account app (`web-account`) to link each business on the My bookings page, and by the Babydoll seed for the manage link. Default `http://localhost:3015`. |
+| `BOOKINGS_APP_URL` | Public URL of the Barrels Bookings web app (app-scoped sign-in). Also read by the account app (`web-account`) to link each business on the My bookings page, by the admin console (`web-admin`) to link each business on the listing review page, and by the Babydoll seed for the manage link. Default `http://localhost:3015`. |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Secret the Bookings web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/bookings`. |
-| `ACCOUNT_APP_URL` | Public URL of the Barrels account web app (`account.barrels.gd`, ADR-0057; app-scoped sign-in). Default `http://localhost:3018`. |
+| `ACCOUNT_APP_URL` | Public URL of the Barrels account web app (`account.barrels.gd`, ADR-0057; app-scoped sign-in). Default `http://localhost:3018`. `apps/web/bookings` (server env only) also reads it: the account menu's "Manage your Barrels account" link. |
 | `PRINTIX_APP_URL` | Public URL of the Printix scanner and organiser app (`scan.barrels.gd`, ADR-0061; browser-only app with no client secret, sign-in by emailed code). Default `https://scan.barrels.gd`; `docker-compose.deploy.yml` sets `https://scan.${BASE_DOMAIN}` (so `https://scan.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
@@ -264,7 +264,7 @@ the API image and the local source mount contain the same migration assets.
 | `MBIA_CONTACT_RECIPIENT` | Inbox that receives MBIA website contact messages (`site: "mbia"`). Unset: messages are stored and logged only, nothing is emailed. Sent through the worker outbox as transactional mail |
 | `BARRELS_CONTACT_RECIPIENT` | Inbox that receives Barrels Grenada website contact messages (`site: "barrels"`). Same behaviour as `MBIA_CONTACT_RECIPIENT`; each site has its own inbox and a message is never sent to another site's inbox |
 | `GMS_DATA_REQUEST_RECIPIENT` | Inbox that receives GMS climate data requests (`POST /api/v1/contact/data-requests`). Unset: requests are stored and logged only; the requester's confirmation email is still queued. Transactional mail through the worker outbox |
-| `TURNSTILE_ENABLED` | Default `false`. When `true`, contact messages, data requests, subscribe and page feedback require a valid Cloudflare Turnstile token (`turnstile_token`), verified server-side by `src/turnstile.py`: a missing or rejected token is 400 "Verification failed". A Cloudflare outage or timeout (5 s) also fails closed with 400, because every protected form sends email or stores visitor data. Enabled without `TURNSTILE_SECRET_KEY` is 503 and an error log |
+| `TURNSTILE_ENABLED` | Default `false`. When `true`, contact messages, data requests, subscribe and page feedback require a valid Cloudflare Turnstile token (`turnstile_token`), verified server-side by `src/turnstile.py`: a missing or rejected token is 400 "Verification failed". A Cloudflare outage or timeout (5 s) also fails closed with 400, because every protected form sends email or stores visitor data. Enabled without `TURNSTILE_SECRET_KEY` is 503 and an error log |. Public booking creation and its emailed code always check Turnstile, whatever a site's `turnstile_mode` says, so this switch is also the emergency off for bookings; a Cloudflare outage there is accepted only with a verified emailed-code proof, else 503 "try again"
 | `TURNSTILE_SECRET_KEY` | Turnstile widget secret (free Cloudflare account). Secret: environment secret store only, never a committed file |
 | `AUTH_TURNSTILE_SECRET_KEY` | Turnstile secret for the emailed sign-in code start (`POST /api/v1/auth/email-code/start`, issue #959). Separate from `TURNSTILE_ENABLED`, which never turns it on. Unset (default): no check. Set: a missing or rejected `turnstile_token` is 400 "Verification failed" before any account lookup, the same for every address; the rate limits and resend cooldown still apply, and the retired `POST /api/v1/auth/users/signup` (which cannot carry a token) answers the same 400. Per-app sign-in (`/auth/apps/{app}/email-code/start`, Events) is not checked. Pairs with the auth app's `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`: set the site key first, then this secret, or every code request is refused |
 | `EMAIL_HASH_PEPPER` | Secret key for the HMAC-SHA256 hash of suppressed and unsubscribed email addresses (`src/utils/email_hash.py`). Generate with `openssl rand -base64 32 | tr -d '\n'` and store it without a trailing newline (`gh secret set EMAIL_HASH_PEPPER --env <env> < pepper-file`); the deploy's render-config step rejects a multi-line value. Never reuse `SECRET_KEY`. Unset is allowed only when `ENVIRONMENT=local` (a fixed dev key is used); elsewhere hashing raises `EmailHashPepperMissingError` and the subscribe, suppression and email-dispatch paths fail, so set it in staging and production before this release. Rotating or losing it makes every stored hash unmatchable, so keep a copy with the other backed-up secrets. |
@@ -286,12 +286,14 @@ the API image and the local source mount contain the same migration assets.
 | `SUBSCRIPTIONS_API_BASE_URL` | Public API origin used in confirmation-email links (falls back to `API_BASE_URL`, then `http://localhost:8000`) |
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`, `SUBSCRIPTIONS_RESEND_MINUTES` | Confirmation link lifetime (7) and the window in which a pending address is not mailed again (10) |
 | `NEWSLETTER_DIGEST_ENABLED` | Worker: the daily climate newsletter at 07:30 Grenada (ADR-0052, `src/worker/newsletter_digest.py`; default `false`, the job then queues nothing). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `worker` service only. Switch off by setting it to `false` (or deleting it) and redeploying |
+| `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally |
 | `BILLING_STRIPE_WEBHOOK_SECRET` | Stripe endpoint signing secret; locally use the `whsec_...` value printed by `stripe listen` |
 | `BILLING_STRIPE_PRICE_ID` | Recurring Stripe Price used by subscription Checkout Sessions |
 | `BILLING_STRIPE_PRICES` | JSON object of app subscription prices (ADR-0065): `{"bookings-monthly:XCD": "price_..."}`. A plan with no entry answers 503 at checkout. Test-mode price ids only until the owner approves live mode |
+| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done |
 | `BILLING_CHECKOUT_SUCCESS_URL` | Stripe-hosted Checkout success redirect; may contain the literal `{CHECKOUT_SESSION_ID}` placeholder |
 | `BILLING_CHECKOUT_CANCEL_URL` | Stripe-hosted Checkout cancellation redirect |
 | `BILLING_INVOICE_LEGAL_ENTITY_NAME` | **Provisional.** Name printed on invoices and snapshotted onto each invoice when it is issued (default `Barrels Grenada`) |
@@ -344,6 +346,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `ORG_SECRET_ENCRYPTION_KEYS`, `PAYSLIP_HMAC_KEYS` | Dedicated key sets; see "Organisation secrets" and "Payslip signing keys" |
 | `SOCIAL_TOKEN_ENCRYPTION_KEYS` | JSON array of Fernet keys (newest first) for sealing platform tokens at rest (`src/utils/secret_box.py`). Secret. Stays empty until a token is stored that way; malformed keys fail at startup |
 | `BOOKINGS_DEPOSIT_HOLD_MINUTES` | How long an unpaid deposit booking holds its slot before the sweeper releases it (default 30) |
+| `BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION` | Bookings access follows the subscription (ADR-0066 item 6; default `false`). While on, a business whose grant is `trial` or `subscription` and has no trial, no active or past-due subscription and no grace left (7 days) is paused: public booking is refused, nothing is deleted. Off clears every pause. Turn on only when live billing is ready |
 | `WXWATCH_DATABASE_URL`, `EREGISTER_DATABASE_URL`, `JANITORIAL_DATABASE_URL`, `TRANSPORT_DATABASE_URL` | PostgreSQL URLs of the other FastAPI-owned databases (with `WXPRODUCTS_DATABASE_URL` above). Local examples use the `grenmet-postgres` host; deployment derives them (`WXWATCH_DB_URL`, `WXPRODUCTS_DB_URL`, `JANITORIAL_DB_URL`, `TRANSPORT_DB_URL`, `EREGISTER_DATABASE_URL`) from the committed names and the GitHub passwords. Missing configuration returns 503 for that domain |
 | `EREGISTER_DB_NAME` | Expected eRegister database name for its Alembic guard and the import scripts (default `eregister`) |
 | `WXWATCH_INGEST_TOKEN`, `WXWATCH_LOCAL_IMAGES_DIR`, `WXWATCH_LOCAL_ASSET_ROOTS`, `WXWATCH_NHC_ROOT` | Collector ingest secret (32+ characters; also set for the collector), local image directory, JSON map of local asset roots, and the NHC archive root (set by the local `nhc-worker` compose service) |
@@ -641,7 +644,7 @@ No environment variables. The site is a static export with no server code
 (owner, 13 Nov 2026); the booking address is `ONLINE_BOOKING_URL` in
 `src/data/site.ts`.
 
-FastAPI: `BOOKINGS_BABYDOLL_SITE_URL` (default `https://babydoll.barrels.gd`) is read only by the on-demand Babydoll seed (`src/bookings/seed.py`) for the public site row. The seed builds the booking manage link from `BOOKINGS_APP_URL` (`<app>/<public slug>/booking/{token}`), because the manage page lives in the bookings app.
+FastAPI: `BOOKINGS_BABYDOLL_SITE_URL` (default `https://babydollbeautybar.com`) is read only by the on-demand Babydoll seed (`src/bookings/seed.py`) for the public site row. The seed builds the booking manage link from `BOOKINGS_APP_URL` (`<app>/<public slug>/booking/{token}`), because the manage page lives in the bookings app.
 
 ### Staging demo seed (`apps/api/fastapi/scripts/seed_staging_demo.py`)
 
@@ -839,9 +842,11 @@ Add credentials independently to **Settings → Environments → staging / produ
 credentials into staging.
 
 - PostHog: `NEXT_PUBLIC_POSTHOG_KEY`, optionally `NEXT_PUBLIC_POSTHOG_HOST`. **Not wired today:** `deploy.yml` does not pass either name and `build-web-images.yml` sends no PostHog build argument, so a value stored in GitHub has no effect and deployed web images run with analytics off. Wiring it means adding the build argument (the key is build-time).
-- Stripe: `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET`,
-  `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`,
-  `BILLING_CHECKOUT_CANCEL_URL`. Supply the complete bundle together.
+- Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
+  `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
+  refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
+  the fallback `BILLING_CHECKOUT_SUCCESS_URL` / `_CANCEL_URL` are optional; set
+  URLs must be HTTPS.
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - Single sign-on (ADR-0017): `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`,
   `BARRELS_ADMIN_SSO_CLIENT_SECRET` (required); `EVENTS_SSO_CLIENT_SECRET`,
@@ -932,7 +937,7 @@ but they are not all deployment prerequisites:
 - Google OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - PostHog: `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`.
 - Google Analytics: `NEXT_PUBLIC_GA_MEASUREMENT_ID` (read by the gms app, which has a build argument for it, but no workflow passes a value, so it is not wired).
-- Stripe billing: the complete `BILLING_STRIPE_*` and checkout URL bundle.
+- Stripe billing: `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together; the price id and checkout URLs are optional.
 - Resend webhooks and email rendering: `RESEND_WEBHOOK_SECRET`,
   `EMAIL_RENDER_SECRET`, `EMAIL_RENDER_URL`.
 - CAP XML signing: `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY`,
@@ -1195,11 +1200,12 @@ when the value is empty.
 | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_CONTACT` | variables | API and worker |
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
+| `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |
 | `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` | secrets | API |
-| `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API |
+| `BILLING_STRIPE_PRICES`, `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API |
 | `META_PAGE_ID`, `META_INSTAGRAM_ACCOUNT_ID` | variables | worker only |
 | `META_PAGE_ACCESS_TOKEN` | secret | worker only |
 | `SOCIAL_LINK_HOSTS`, `SOCIAL_IMAGE_HOSTS` | variables | API only |
@@ -1218,6 +1224,7 @@ when the value is empty.
 | `STORAGE_*` (`ENDPOINT_URL`, `REGION`, `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `PUBLIC_BASE_URL`) | secrets | API, worker and nhc-worker, in every environment. Staging alone falls back to `DO_SPACES_*` (all but `STORAGE_PUBLIC_BASE_URL`) with a deprecation notice until its `STORAGE_*` are set; the renderer rejects a partial bundle |
 | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_REGION` | secrets | The backup store for the backup, restore, monitoring and weather workflows and the deploy backup gate; on staging also the temporary storage fallback (above). The write key is separate from the read-only `DO_SPACES_READ_*` pair |
 | `WXWATCH_INGEST_TOKEN` | secret | API; the collector uses the same value |
+| `MONITORING_PROBE_TOKEN` | secret | API. Bearer secret (32+ characters, `openssl rand -hex 32`) for `GET /api/v1/monitoring/admin/freshness/probe`, sent by Better Stack as an `Authorization: Bearer` request header. Unset or shorter than 32 characters, the route answers 404. Rotate by setting a new value and redeploying the API |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | variable, secret | API, worker and prestart. See "Privileged MFA rollout" |
 | `*_SSO_CLIENT_SECRET` (`GAA_ADMIN`, `CMS`, `EVENTS`, `BARRELS_ADMIN`, `CAP`, `MBIA`, `SIGNAL`, `DOCS`, `GMSDASH`, `BOOKINGS`, `ACCOUNT`, `WEATHER`) | secrets | The API and the matching web app. Each 32 or more characters, different per app and different from `TRUSTED_WEB_SECRET` and `SECRET_KEY` |
 | `TRUSTED_WEB_SECRET` | secret | API, `web-events`, `web-gms`, `web-mbia`, `web-bookings`; at least 32 characters |

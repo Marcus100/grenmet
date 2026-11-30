@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Protocol
 
@@ -98,9 +99,17 @@ class ProviderStatus:
 
 class PaymentProvider(Protocol):
     key: str
+    #: False when the provider has no refund call here (WiPay): no refund id is ever
+    #: held there, so a refund under one is never adopted from its listing.
+    refund_api: bool
 
     async def create_payment(
-        self, intent: Intent, /, *, title: str | None = None
+        self,
+        intent: Intent,
+        /,
+        *,
+        title: str | None = None,
+        expires_at: datetime | None = None,
     ) -> PaymentStart: ...
 
     def verify_callback(

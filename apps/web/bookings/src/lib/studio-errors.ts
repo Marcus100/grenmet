@@ -128,6 +128,10 @@ const VALIDATION_FALLBACK = "Validation error";
  * (the app's own validation handler). Nothing else is matched.
  */
 export function detailText(data: unknown): string {
+  // A plain-text body (a proxy's 403 or 409) is the message itself.
+  if (typeof data === "string") {
+    return data;
+  }
   if (typeof data !== "object" || data === null) {
     return "";
   }
@@ -150,6 +154,16 @@ export function detailText(data: unknown): string {
 }
 
 const RULES: ReadonlyArray<{ match: RegExp; failure: StudioFailure }> = [
+  {
+    match: /cannot become an add-on/iu,
+    failure: {
+      kind: "conflict",
+      message:
+        "This service has upcoming bookings, so it cannot become an add-on yet.",
+      nextStep:
+        "Move or cancel those bookings, or keep it as a main service, then save again.",
+    },
+  },
   {
     match: /already in use/iu,
     failure: {
@@ -186,8 +200,8 @@ const RULES: ReadonlyArray<{ match: RegExp; failure: StudioFailure }> = [
     match: /finished upload/iu,
     failure: {
       kind: "conflict",
-      message: "That logo did not finish uploading for this business.",
-      nextStep: "Upload the logo again, then save the profile.",
+      message: "That image did not finish uploading for this business.",
+      nextStep: "Upload the image again, then save the profile.",
     },
   },
   {
@@ -256,10 +270,13 @@ export function settingsFailure(error: unknown): StudioFailure {
  * API's own sentences are already plain ("The image has too many pixels"), so a
  * 409 or 422 shows them; anything else is a generic retry.
  */
-export function logoUploadFailure(error: unknown): StudioFailure {
+export function logoUploadFailure(
+  error: unknown,
+  what: "logo" | "cover photo" | "photograph" = "logo"
+): StudioFailure {
   const retry: StudioFailure = {
     kind: "unavailable",
-    message: "The logo could not be uploaded.",
+    message: `The ${what} could not be uploaded.`,
     nextStep: "Try again in a moment.",
   };
   if (!ResponseError.is(error)) {
@@ -289,10 +306,19 @@ export function logoUploadFailure(error: unknown): StudioFailure {
       };
     }
     case 503:
+      // A gallery photograph is its own record, saved the moment it is added, so
+      // "save the profile without it" would be wrong advice for one.
+      if (what === "photograph") {
+        return {
+          kind: "unavailable",
+          message: "Photo uploads are not available right now.",
+          nextStep: "Try again later. Your other settings are not affected.",
+        };
+      }
       return {
         kind: "unavailable",
-        message: "Logo uploads are not available right now.",
-        nextStep: "Save the profile without a new logo, or try again later.",
+        message: `${what === "logo" ? "Logo" : "Cover photo"} uploads are not available right now.`,
+        nextStep: `Save the profile without a new ${what}, or try again later.`,
       };
     default:
       return retry;

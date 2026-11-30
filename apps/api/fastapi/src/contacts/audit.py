@@ -1,9 +1,10 @@
 """Contact change history, grouped under the organisation's history subject.
 
 Readable by that organisation's admins and owners (the ``platform_organisation``
-read check). Email, hash, name and phone are personal data and never copied. The account link
+read check). Email, hash, variant hash, name and phone are personal data and never copied. The account link
 (``user_id``) is excluded too: it is the one Barrels identity every business would
-see (ADR-0058); link and unlink write value-free markers instead.
+see (ADR-0058); link and unlink write value-free markers instead. ``former_user_id``,
+the handle a deleted account leaves (#2007), is excluded for the same reason.
 """
 
 from src.audit import registry
@@ -19,7 +20,17 @@ def register() -> None:
         record_type="contact",
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
-        exclude=("email", "email_hash", "name", "phone", "user_id"),
+        exclude=(
+            "email",
+            "email_hash",
+            "email_variant_hash",
+            "name",
+            "phone",
+            "user_id",
+            # The deleted account's id (#2007): the same identifier, so the same
+            # rule. In history it would let two businesses link one person.
+            "former_user_id",
+        ),
         label="Contact",
     )
     registry.track(

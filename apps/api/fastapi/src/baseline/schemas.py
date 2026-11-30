@@ -62,6 +62,13 @@ class GradeSetup(GradeInput):
     id: str
 
 
+class DepartmentSetup(BaseModel):
+    id: str
+    organisation_id: str
+    code: str
+    name: str
+
+
 class StaffInput(BaseModel):
     organisation_id: str | None = None
     department_id: str

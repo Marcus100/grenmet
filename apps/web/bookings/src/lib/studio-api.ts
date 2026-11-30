@@ -8,10 +8,20 @@ import "server-only";
 
 import {
   type AppSubscriptionCheckoutPublic,
-  type AppSubscriptionPublic,
+  type AppSubscriptionListPublic,
   type BookingAgenda,
+  type BookingCalendarFeedLink,
+  type BookingCalendarFeedStatus,
+  type BookingClosureCreate,
+  type BookingClosureCreated,
+  type BookingClosurePublic,
+  type BookingCustomerList,
+  type BookingCustomerNoteHistory,
+  type BookingCustomerNotes,
+  type BookingDepositReceivedMethod,
   type BookingExceptionCreate,
   type BookingExceptionPublic,
+  type BookingGalleryPhotoPublic,
   type BookingMyOrganisation,
   type BookingProfilePublic,
   type BookingProfileUpdate,
@@ -22,6 +32,9 @@ import {
   type BookingServicePublic,
   type BookingServiceUpdate,
   type BookingSettings,
+  type BookingSignupCreate,
+  type BookingSignupReceipt,
+  type BookingStarterTemplate,
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
@@ -29,27 +42,45 @@ import {
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
   billingListAppSubscriptions,
+  bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
   bookingsCompleteStudioBooking,
   bookingsConfirmStudioBooking,
+  bookingsCreateCalendarFeed,
+  bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
   bookingsCreateStudioBooking,
   bookingsDeclineStudioBooking,
+  bookingsDeleteClosure,
   bookingsDeleteException,
   bookingsGetAgenda,
+  bookingsGetCalendarFeedStatus,
+  bookingsGetCustomerNoteHistory,
+  bookingsGetCustomerNotes,
   bookingsGetProfile,
   bookingsGetSettings,
   bookingsGetStudioBooking,
+  bookingsListBusinessTemplates,
+  bookingsListClosures,
+  bookingsListCustomers,
   bookingsListExceptions,
+  bookingsListGallery,
   bookingsListMyOrganisations,
   bookingsListProviders,
   bookingsListServices,
+  bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
+  bookingsRemoveGalleryPhoto,
+  bookingsReorderGallery,
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
+  bookingsRotateCalendarFeed,
+  bookingsSetCustomerNotes,
+  bookingsUndoDepositReceived,
   bookingsUpdateProvider,
   bookingsUpdateService,
   bookingsUpsertProfile,
@@ -63,21 +94,28 @@ import {
 } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
-import { redactRequest } from "@/lib/redact-request";
+import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
 import { DEFAULT_TIMEZONE } from "@/lib/studio-view";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
 const LOGO_PURPOSE = "booking-logo";
+const COVER_PURPOSE = "booking-cover";
+const GALLERY_PURPOSE = "booking-gallery";
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const TIMEOUT_MS = 10_000;
 
-function studioClient(accessToken: string, organisationId?: string) {
+function studioClient(
+  accessToken: string,
+  organisationId?: string,
+  extraHeaders: Record<string, string> = {}
+) {
   const config = getAuthConfig();
   // An isolated instance keeps one user's bearer token out of shared server state.
   const client = createClient({
     baseURL: config.authApiBaseUrl,
     headers: {
+      ...extraHeaders,
       Authorization: `Bearer ${accessToken}`,
       ...(organisationId ? { "X-Barrels-Organisation": organisationId } : {}),
     },
@@ -99,6 +137,33 @@ export const listMyOrganisations = cache(
       .catch(redactRequest)
 );
 
+/** The fixed starter templates a new business can begin from (ADR-0066). */
+export function listBusinessTemplates(
+  accessToken: string
+): Promise<BookingStarterTemplate[]> {
+  return bookingsListBusinessTemplates({ client: studioClient(accessToken) })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The person signs their own business up (ADR-0066). The key makes a retry
+ * safe: the same key and body replay the first answer.
+ */
+export function createMyBusiness(
+  accessToken: string,
+  idempotencyKey: string,
+  body: BookingSignupCreate
+): Promise<BookingSignupReceipt> {
+  return bookingsCreateMyOrganisation({
+    client: studioClient(accessToken),
+    headers: { "Idempotency-Key": idempotencyKey },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 /**
  * The organisation behind a URL slug, taken from the person's own list. The id
  * is never read from the URL, so a guessed slug for another business is null.
@@ -113,19 +178,20 @@ export async function findOrganisation(
 
 /**
  * The organisation's Barrels app subscriptions (ADR-0065), newest first. The list
- * also holds other apps' rows, so callers pick their own app. Organisation admins
- * and owners only (FastAPI decides).
+ * also holds other apps' rows, so callers pick their own app. The whole body is
+ * returned: `purchasable` lists the `plan_key:currency` pairs a checkout can start
+ * now (empty until billing is configured). Organisation admins and owners only
+ * (FastAPI decides).
  */
-export async function listAppSubscriptions(
+export function listAppSubscriptions(
   accessToken: string,
   organisationId: string
-): Promise<AppSubscriptionPublic[]> {
-  const result = await billingListAppSubscriptions({
+): Promise<AppSubscriptionListPublic> {
+  return billingListAppSubscriptions({
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);
-  return result.data;
 }
 
 /**
@@ -172,6 +238,42 @@ export function getAgenda(
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/** Customers shown on one page of the studio's list. */
+export const CUSTOMERS_PAGE_SIZE = 50;
+
+interface CustomersQuery {
+  offset?: number;
+  /** Part of a name, email or phone; blank lists everyone. */
+  search?: string;
+  /**
+   * The visitor headers (`visitorHeaders`), so the API's rate limit (30 a
+   * minute) counts the person, not this server.
+   */
+  visitor?: Record<string, string>;
+}
+
+/**
+ * One page of the business's customers (who has a booking coming up first).
+ * The search is personal data, so a failure drops the query string from the
+ * error before it travels anywhere.
+ */
+export function listCustomers(
+  accessToken: string,
+  organisationId: string,
+  query: CustomersQuery = {}
+): Promise<BookingCustomerList> {
+  return bookingsListCustomers({
+    client: studioClient(accessToken, organisationId, query.visitor),
+    query: {
+      limit: CUSTOMERS_PAGE_SIZE,
+      offset: query.offset ?? 0,
+      ...(query.search ? { q: query.search } : {}),
+    },
+  })
+    .unwrap()
+    .catch(redactRequestAndQuery);
 }
 
 /** The business's providers, for the agenda filter and names. */
@@ -425,6 +527,46 @@ export function recordManualDeposit(
     .catch(redactRequest);
 }
 
+/**
+ * Marks a deposit paid to the business as received (#1869). The amount is the
+ * booking's own; no money moves through Barrels. `receivedAt` (UTC ISO) is left
+ * out for "now".
+ */
+export function markDepositReceived(
+  accessToken: string,
+  organisationId: string,
+  bookingId: string,
+  input: {
+    method: BookingDepositReceivedMethod;
+    receivedAt?: string;
+    reference?: string;
+  }
+): Promise<BookingStudioDetail> {
+  return bookingsMarkDepositReceived({
+    ...actionTarget(accessToken, organisationId, bookingId),
+    body: {
+      method: input.method,
+      ...(input.reference ? { reference: input.reference } : {}),
+      ...(input.receivedAt ? { received_at: input.receivedAt } : {}),
+    },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Takes back a deposit receipt recorded in error (audited by the API). */
+export function undoDepositReceived(
+  accessToken: string,
+  organisationId: string,
+  bookingId: string
+): Promise<BookingStudioDetail> {
+  return bookingsUndoDepositReceived(
+    actionTarget(accessToken, organisationId, bookingId)
+  )
+    .unwrap()
+    .catch(redactRequest);
+}
+
 // --- settings ----------------------------------------------------------------
 // Owners and admins change them; FastAPI answers 403 to anyone else.
 
@@ -454,6 +596,42 @@ export function saveProfile(
     .catch(redactRequest);
 }
 
+/** Whether the business has a calendar feed (owners and admins only; no address). */
+export function getCalendarFeedStatus(
+  accessToken: string,
+  organisationId: string
+): Promise<BookingCalendarFeedStatus> {
+  return bookingsGetCalendarFeedStatus({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Makes the calendar feed. The address comes back here and nowhere else. */
+export function createCalendarFeed(
+  accessToken: string,
+  organisationId: string
+): Promise<BookingCalendarFeedLink> {
+  return bookingsCreateCalendarFeed({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Replaces the feed's address; the old one stops working at once. */
+export function rotateCalendarFeed(
+  accessToken: string,
+  organisationId: string
+): Promise<BookingCalendarFeedLink> {
+  return bookingsRotateCalendarFeed({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 /** Step 1 of a logo upload: a presigned PUT for a `booking-logo` of this business. */
 export function createLogoUpload(
   accessToken: string,
@@ -468,7 +646,93 @@ export function createLogoUpload(
     .catch(redactRequest);
 }
 
-/** Step 3 of a logo upload: the API confirms the bytes arrived; returns the file. */
+/** The business's gallery photographs, in the order it arranged them. */
+export function listGallery(
+  accessToken: string,
+  organisationId: string
+): Promise<BookingGalleryPhotoPublic[]> {
+  return bookingsListGallery({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Puts one finished `booking-gallery` upload at the end of the gallery. */
+export function addGalleryPhoto(
+  accessToken: string,
+  organisationId: string,
+  fileId: string
+): Promise<BookingGalleryPhotoPublic> {
+  return bookingsAddGalleryPhoto({
+    client: studioClient(accessToken, organisationId),
+    body: { file_id: fileId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Sets the gallery order: each photograph's `sort_order` becomes its position. */
+export function reorderGallery(
+  accessToken: string,
+  organisationId: string,
+  ids: string[]
+): Promise<BookingGalleryPhotoPublic[]> {
+  return bookingsReorderGallery({
+    client: studioClient(accessToken, organisationId),
+    body: { ids },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Takes one photograph out; the API closes the gap it leaves in the order. */
+export function removeGalleryPhoto(
+  accessToken: string,
+  organisationId: string,
+  photoId: string
+): Promise<void> {
+  return bookingsRemoveGalleryPhoto({
+    client: studioClient(accessToken, organisationId),
+    path: { photo_id: photoId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Step 1 of a gallery photograph upload: a presigned PUT for `booking-gallery`. */
+export function createGalleryUpload(
+  accessToken: string,
+  organisationId: string,
+  body: { content_type: string; size_bytes: number }
+): Promise<UploadTicket> {
+  return storageCreateUpload({
+    client: studioClient(accessToken, organisationId),
+    body: { app: "bookings", purpose: GALLERY_PURPOSE, ...body },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Step 1 of a cover photo upload: a presigned PUT for a `booking-cover` of this business. */
+export function createCoverUpload(
+  accessToken: string,
+  organisationId: string,
+  body: { content_type: string; size_bytes: number }
+): Promise<UploadTicket> {
+  return storageCreateUpload({
+    client: studioClient(accessToken, organisationId),
+    body: { app: "bookings", purpose: COVER_PURPOSE, ...body },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Step 3 of a logo or cover photo upload: the API confirms the bytes arrived;
+ * returns the file. (The confirm call is the same for every purpose.)
+ */
 export function completeLogoUpload(
   accessToken: string,
   organisationId: string,
@@ -554,21 +818,75 @@ export function replaceHours(
     .catch(redactRequest);
 }
 
+// --- closed days (whole-business closures, BK-20) ----------------------------------
+// Every provider is closed on these local days. Existing bookings inside a new
+// closure are reported back, never cancelled.
+
+/** The business's closures, earliest first. `size` is the API's page limit (1000 at most). */
+export function listClosures(
+  accessToken: string,
+  organisationId: string,
+  size: number,
+  endsOnFrom?: string
+): Promise<BookingClosurePublic[]> {
+  return bookingsListClosures({
+    client: studioClient(accessToken, organisationId),
+    query:
+      endsOnFrom === undefined ? { size } : { size, ends_on_from: endsOnFrom },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+export function createClosure(
+  accessToken: string,
+  organisationId: string,
+  body: BookingClosureCreate
+): Promise<BookingClosureCreated> {
+  return bookingsCreateClosure({
+    client: studioClient(accessToken, organisationId),
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+export function deleteClosure(
+  accessToken: string,
+  organisationId: string,
+  closureId: string
+): Promise<void> {
+  return bookingsDeleteClosure({
+    client: studioClient(accessToken, organisationId),
+    path: { closure_id: closureId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
 // --- time off (provider exceptions) --------------------------------------------
 // Time off blocks bookings and extra hours open times outside the weekly plan.
 // The API has no update: a change is a delete and a new add.
 
-/** One provider's time off and extra hours that end after `startsFrom` (ISO). */
+/**
+ * One provider's time off and extra hours that end after `startsFrom` and
+ * start before `endsBefore` (both ISO instants; `endsBefore` is optional).
+ */
 export function listExceptions(
   accessToken: string,
   organisationId: string,
   providerId: string,
-  startsFrom: string
+  startsFrom: string,
+  endsBefore?: string
 ): Promise<BookingExceptionPublic[]> {
   return bookingsListExceptions({
     client: studioClient(accessToken, organisationId),
     path: { provider_id: providerId },
-    query: { starts_from: startsFrom },
+    query: {
+      starts_from: startsFrom,
+      ...(endsBefore ? { ends_before: endsBefore } : {}),
+    },
   })
     .unwrap()
     .catch(redactRequest);
@@ -600,5 +918,52 @@ export function deleteException(
   })
     .unwrap()
     .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/**
+ * The business's private notes about a customer (#2054). Signed-in members only;
+ * the API refuses keys. The text is never logged or reported.
+ */
+export function getCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNotes> {
+  return bookingsGetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Replaces the notes; blank clears them. */
+export function setCustomerNotes(
+  accessToken: string,
+  organisationId: string,
+  customerId: string,
+  staffNotes: string
+): Promise<BookingCustomerNotes> {
+  return bookingsSetCustomerNotes({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+    body: { staff_notes: staffNotes },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Every saved version of a customer's notes, newest first (at most 50). */
+export function getCustomerNoteHistory(
+  accessToken: string,
+  organisationId: string,
+  customerId: string
+): Promise<BookingCustomerNoteHistory> {
+  return bookingsGetCustomerNoteHistory({
+    client: studioClient(accessToken, organisationId),
+    path: { customer_id: customerId },
+  })
+    .unwrap()
     .catch(redactRequest);
 }

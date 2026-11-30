@@ -216,7 +216,11 @@ async def _get_owned(
         Intent.id == intent_id, Intent.organisation_id == organisation_id
     )
     if lock:
-        statement = statement.with_for_update()
+        # Refresh a copy this session already holds: callers check the status
+        # after taking the lock, and a stale one would let them act twice.
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
     intent = (await session.execute(statement)).scalar_one_or_none()
     if intent is None:
         raise IntentNotFoundError()
@@ -287,6 +291,7 @@ async def create_intent(
     payload: schemas.PaymentIntentCreate,
     checkout_title: str | None = None,
     allow_sandbox_test: bool = False,
+    checkout_expires_at: datetime | None = None,
 ) -> schemas.PaymentCheckoutPublic:
     """Create an intent (idempotent per organisation and ``idempotency_key``).
 
@@ -295,6 +300,7 @@ async def create_intent(
     or ``None`` when the system acts for an anonymous customer (a public booking
     deposit): ``created_by_user_id`` is then NULL. ``checkout_title`` is the human
     name the buyer sees on the hosted checkout (not stored; no personal data).
+    ``checkout_expires_at`` (naive UTC) ends the hosted checkout at that moment.
     """
     # A repeat with the same key returns the original, even after the rail was
     # switched off: the replay is looked up before the provider is resolved.
@@ -353,7 +359,9 @@ async def create_intent(
             raise
         return await _replay(session, existing, payload)
 
-    start = await provider.create_payment(intent, title=checkout_title)
+    start = await provider.create_payment(
+        intent, title=checkout_title, expires_at=checkout_expires_at
+    )
     intent.provider_ref = start.provider_ref
     intent.checkout_url = start.checkout_url
     if start.checkout_url is not None:
@@ -758,9 +766,17 @@ async def refund_intent(
     ``refund_id`` lets a caller that retries (an outbox handler) derive the refund's
     id from its own request: a refund with that id on this intent is returned as it
     is, and the provider (Stripe uses ``refund-<id>`` as its idempotency key) never
-    sees a second refund for the same request."""
+    sees a second refund for the same request. When our row for that id is missing
+    (a lost commit, or the provider's key expired), the provider's refund list is read
+    first: a copy it already holds is recorded instead of sent again, a copy it marked
+    failed raises ``RefundFailedAtProvider``, and an incomplete list that does not
+    show the id raises ``ProviderRequestError`` without sending anything (#1824)."""
     intent = await _get_owned(session, organisation_id, intent_id, lock=True)
     if refund_id is not None:
+        if await session.get(Refund, refund_id) is None:
+            # Our copy is gone (a lost commit, or the key expired at the provider):
+            # the provider may still hold this refund, so ask before sending it again.
+            await _adopt_provider_refund(session, intent, refund_id)
         existing = await session.get(Refund, refund_id)
         if existing is not None:
             if existing.intent_id != intent.id:
@@ -827,6 +843,40 @@ async def refund_intent(
         extra={"intent_id": str(intent.id), "refund_id": str(refund.id)},
     )
     return _refund_public(refund)
+
+
+async def _adopt_provider_refund(
+    session: AsyncSession, intent: Intent, refund_id: uuid.UUID
+) -> None:
+    """Before a refund under ``refund_id`` is sent (again), record the copy the provider
+    already holds under that id, so no second refund is made. A copy the provider
+    marked failed is not recorded and not sent again: the caller gets
+    ``RefundFailedAtProvider``. Nothing is written for a failed copy, so a refund
+    attempt that failed leaves no row behind. Only the refund under this id is read
+    from the listing: other refunds are the reconciliation job's business."""
+    provider = await registry.provider_for(
+        session, organisation_id=intent.organisation_id, key=intent.provider
+    )
+    if not provider.refund_api:
+        # No refund call here, so the provider never holds a refund under this id:
+        # there is nothing to adopt (the refund itself is then refused, 409).
+        return
+    listing = await provider.list_refunds(intent)
+    ours = [refund for refund in listing.refunds if refund.refund_id == refund_id]
+    if any(
+        transitions.PROVIDER_REFUND_STATE.get(refund.status) is RefundStatus.FAILED
+        for refund in ours
+    ):
+        raise RefundFailedAtProvider("That refund failed at the provider; refund again")
+    if not ours and not listing.complete:
+        # The listing stopped early, so it cannot show whether this refund exists.
+        raise ProviderRequestError(
+            "The provider's refund list is incomplete; the refund was not sent"
+        )
+    for refund in ours:
+        await _reconcile_listed_refund(
+            session, intent, refund, provider=intent.provider, event_id=None
+        )
 
 
 async def _totals(session: AsyncSession, intent_id: uuid.UUID) -> tuple[int, int]:
@@ -910,10 +960,15 @@ async def apply_event(
             extra={"intent_id": str(intent.id), "event_id": event.event_id},
         )
         return "ignored"
-    # Lock the row so concurrent deliveries of one event are serialised.
+    # Lock the row so concurrent deliveries of one event are serialised. ``_locate``
+    # already loaded it, so refresh it: after waiting on the lock, a stale status
+    # would let a twin event for the same sale credit it a second time.
     intent = (
         await session.execute(
-            select(Intent).where(Intent.id == intent.id).with_for_update()
+            select(Intent)
+            .where(Intent.id == intent.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one()
     if await _ledger_event_exists(session, event.provider, event.event_id):

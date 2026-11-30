@@ -5,10 +5,14 @@ import {
   type CapFeedImportUpdate,
   type CapPredefinedAreaCreate,
   type CapSettingsUpdate,
+  type CapWebhookCreate,
+  type CapWebhookUpdate,
   capAlertPublicSchema,
   capFeedImportPublicSchema,
   capPredefinedAreaPublicSchema,
   capSettingsPublicSchema,
+  capWebhookCreatedSchema,
+  capWebhookPublicSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
@@ -66,6 +70,30 @@ export async function deleteCapFeed(accessToken: string, feedId: string) {
     getAuthConfig(),
     `/cap/feeds/${encodeURIComponent(feedId)}`,
     { accessToken, cache: "no-store", method: "DELETE" }
+  );
+}
+
+/** Returns the signing secret once. Only the create response carries it. */
+export function createCapWebhook(accessToken: string, body: CapWebhookCreate) {
+  return authApiFetch(
+    getAuthConfig(),
+    "/cap/webhooks",
+    capWebhookCreatedSchema,
+    { accessToken, body, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Rename, retarget or disable (status INACTIVE). Never returns the secret. */
+export function updateCapWebhook(
+  accessToken: string,
+  webhookId: string,
+  body: CapWebhookUpdate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/webhooks/${encodeURIComponent(webhookId)}`,
+    capWebhookPublicSchema,
+    { accessToken, body, cache: "no-store", method: "PATCH" }
   );
 }
 

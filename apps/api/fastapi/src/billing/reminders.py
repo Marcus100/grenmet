@@ -29,7 +29,7 @@ async def send_due_reminders(
     latest = day + timedelta(days=7)
     rows = (
         await session.execute(
-            select(Invoice, Customer.billing_email)
+            select(Invoice, Customer.billing_email, Customer.organisation_id)
             .join(Customer, Customer.id == Invoice.customer_id)
             .where(
                 Invoice.status.in_(OPEN_STATUSES),
@@ -39,7 +39,7 @@ async def send_due_reminders(
         )
     ).all()
     sent = 0
-    for invoice, email in rows:
+    for invoice, email, organisation_id in rows:
         assert invoice.due_date is not None
         stage = calc.due_reminder_stage(invoice.due_date, day, grace)
         if stage is None:
@@ -52,12 +52,16 @@ async def send_due_reminders(
         )
         if inserted is None:
             continue
+        # The stage row and the outbox mail are written in this one session and
+        # committed once below. Do not commit between them: a stage marked on its
+        # own would be recorded as sent with no mail behind it (issue #2015).
         emails.queue_reminder_email(
             session,
             invoice=invoice,
             stage=stage,
             to_email=email,
             pdf_url=download_url(invoice),
+            organisation_id=organisation_id,
         )
         sent += 1
     await session.commit()

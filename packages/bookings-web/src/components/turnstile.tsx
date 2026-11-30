@@ -59,7 +59,7 @@ interface TurnstileProps {
   onToken: (token: string | null) => void;
   /** Change to reset the widget: tokens are single-use. */
   resetKey?: number;
-  /** Public site key. Empty: renders nothing and never loads the script. */
+  /** Public site key. Empty: the container stays empty and no script loads. */
   siteKey: string;
 }
 
@@ -109,8 +109,5 @@ export function Turnstile({ onToken, resetKey = 0, siteKey }: TurnstileProps) {
     }
   }, [resetKey]);
 
-  if (!siteKey) {
-    return null;
-  }
   return <div ref={containerRef} />;
 }

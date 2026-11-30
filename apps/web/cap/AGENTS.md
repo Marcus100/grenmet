@@ -41,6 +41,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (settings, areas, feeds, import, audit) are under `/desk`; GAA Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
+- **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.integrations.manage`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
 - **Hazard profiles (`/desk/profiles`).** Parity with GAA Admin's editor for
   one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
   gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),
@@ -61,8 +62,11 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   `/alerts.geojson`, `/rss.xml`, `/{id}.xml`). No database access, no warning
   rules. GMS owns warning policy; this app displays it.
 - Do not import `apps/web/gms` code. Shared presentation comes from
-  `@barrelsgd/gms`. The severity-to-level mapping in `src/lib/alerts.ts`
-  mirrors `apps/web/gms/src/lib/cap-alerts.ts` and must stay in step with it.
+  `@barrelsgd/gms`. Both public apps read the one severity-to-level mapping in
+  `@barrelsgd/gms/warning-levels`: the public sees the issued colour (Minor
+  Green, Moderate Yellow "Be aware", Severe Orange "Be prepared", Extreme Red
+  "Take action now"). An ended or replaced alert is a grey "Ended · <time>" strip with
+  the colour as a small tag; no stated severity is grey "Severity not stated".
 - No sample data, ever. An empty feed and an unreachable feed are different
   states and must never look alike.
 
@@ -75,8 +79,9 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   all-clear. Expired alerts are filtered at render time, so last-known-good can
   never resurrect an ended warning. 404 is "not found", never a fallback.
 - **Staleness.** `FeedStatus` shows "Last updated HH:MM" in Grenada time.
-  `StaleGuard` (the only client component besides the print button and error
-  boundaries) warns in the browser when a cached page is five minutes old,
+  `StaleGuard` (the only client component besides the print button, the alert share
+  button and error boundaries; the share button uses the Web Share API with a
+  copy-link fallback and loads no third-party script) warns in the browser when a cached page is five minutes old,
   because an edge-cached page cannot know its own age.
 - **Edge caching.** Pages are `force-dynamic` (a build never bakes in a feed
   answer) and `next.config.ts` sets `s-maxage=60, stale-while-revalidate=300,

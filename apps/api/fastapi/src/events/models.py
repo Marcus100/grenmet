@@ -11,11 +11,22 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any, cast
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Text
+import sqlalchemy as sa
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine.default import DefaultExecutionContext
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from src.contacts import references as contact_references
 from src.orm import Base
 from src.utils.datetime import utc_now
 
@@ -45,7 +56,7 @@ class Organiser(EventsModel):
     # Platform ``org.organisation.id`` (main database, no cross-DB FK); NULL = legacy.
     organisation_id: Mapped[str | None] = mapped_column(Text, unique=True)
     #: Completed organisation upload (purpose organiser-logo); no cross-DB FK.
-    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: Accent for the organiser's mail: ``#rrggbb``, lower case, or NULL for navy.
     brand_color: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
@@ -153,7 +164,7 @@ class Listing(EventsModel):
     group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("events.groups.id"))
     featured: Mapped[bool] = mapped_column(default=False)
     #: Completed organisation upload (purpose listing-image); no cross-DB FK.
-    image_file_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    image_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     recurrence: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     status: Mapped[str] = mapped_column(Text, default="draft")
@@ -348,6 +359,12 @@ class Order(EventsModel):
     collected_minor: Mapped[int] = mapped_column(Integer, default=0)
     buyer_name: Mapped[str | None] = mapped_column(Text)
     buyer_phone: Mapped[str | None] = mapped_column(Text)
+    #: The walk-in contact of a cash buyer (``org.contact``, #1986). NULL for online
+    #: orders and for cash orders with no name or phone. buyer_name and buyer_phone
+    #: stay the copy the reads use until the contract slice; erasure clears them.
+    contact_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey("org.contact.id"), index=True
+    )
     sold_by: Mapped[uuid.UUID | None]
     till_session_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("events.till_sessions.id")
@@ -430,3 +447,19 @@ class Refund(EventsModel):
     till_session_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("events.till_sessions.id")
     )
+
+
+# Scope (#1986): erasure clears the walk-in copies on cash orders. Online orders
+# hold no buyer copy; they are reached through contact_id (slice 2 links new ones).
+async def _erase_walk_in_copies(session: AsyncSession, contact_id: str) -> None:
+    """Erasure of a walk-in clears the name and phone kept on its cash orders (#1986)."""
+    await session.execute(
+        sa.update(cast(sa.Table, Order.__table__))
+        .where(cast(sa.Table, Order.__table__).c.contact_id == contact_id)
+        .values(buyer_name=None, buyer_phone=None)
+    )
+
+
+contact_references.register(
+    cast(sa.Table, Order.__table__), erase=_erase_walk_in_copies
+)

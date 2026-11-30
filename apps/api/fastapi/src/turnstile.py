@@ -7,9 +7,11 @@ work is done. Behaviour:
 - Enabled but ``TURNSTILE_SECRET_KEY`` unset: fail closed with 503 and a log line.
 - Enabled and the token is missing or rejected: 400 "Verification failed"
   (no detail about why).
-- Cloudflare unreachable, slow or answering with an error: fail closed with 400.
-  Every protected form sends email or stores visitor data, so an outage blocks
-  submissions instead of letting bots through; visitors can retry.
+- Cloudflare unreachable (connection error, timeout), answering 5xx or 429: fail
+  closed with 400. Every protected form sends email or stores visitor data, so an
+  outage blocks submissions instead of letting bots through; visitors can retry.
+  Bookings treat this outcome as UNREACHABLE (see ``check_turnstile``).
+- Any other 4xx answer, or a malformed body, is REJECTED: the check failed.
 
 A public site (``org.public_site``, ADR-0025 N2) may override this with a
 ``TurnstilePolicy``: ``inherit`` keeps the global behaviour, ``off`` skips the
@@ -23,6 +25,7 @@ public forms and sign-in can be enabled separately.
 
 import logging
 from dataclasses import dataclass
+from enum import Enum
 from typing import Protocol
 
 import httpx
@@ -71,6 +74,17 @@ class VerificationUnavailableError(AppException):
         )
 
 
+class VerificationRetryError(AppException):
+    """Cloudflare could not be reached, so the check could not be completed."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "We could not check this request just now. Please try again in a few "
+            "minutes.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
 class SitePolicy(Protocol):
     """A per-site override; ``src.organisations.sites.TurnstilePolicy`` fits it."""
 
@@ -95,6 +109,51 @@ def auth_turnstile_policy() -> FixedPolicy:
     return FixedPolicy("enforce", secret) if secret else FixedPolicy("off")
 
 
+class TurnstileOutcome(Enum):
+    """What Cloudflare said, kept apart so a caller can tell a rejected token from an
+    outage (the bookings fallback needs that difference)."""
+
+    PASSED = "passed"
+    REJECTED = "rejected"
+    UNREACHABLE = "unreachable"
+
+
+async def _siteverify(
+    token: str | None, remote_ip: str | None, secret: str
+) -> TurnstileOutcome:
+    """Ask Cloudflare and classify the answer. Never raises.
+
+    UNREACHABLE: a transport error (connect, timeout), HTTP 5xx or 429.
+    REJECTED: any other non-2xx answer, a malformed body, or ``success`` not true.
+    PASSED: a 2xx answer whose JSON says ``success: true``."""
+    data = {"secret": secret, "response": token or ""}
+    if remote_ip:
+        data["remoteip"] = remote_ip
+    try:
+        async with httpx.AsyncClient(
+            timeout=_TIMEOUT_SECONDS, transport=_transport
+        ) as client:
+            response = await client.post(SITEVERIFY_URL, data=data)
+    except httpx.TransportError as exc:
+        provider_health.record_failure("turnstile", "siteverify", exc)
+        return TurnstileOutcome.UNREACHABLE
+    status_code = response.status_code
+    if status_code >= 500 or status_code == 429:
+        provider_health.record_failure("turnstile", "siteverify", f"HTTP {status_code}")
+        return TurnstileOutcome.UNREACHABLE
+    if not 200 <= status_code < 300:
+        provider_health.record_failure("turnstile", "siteverify", f"HTTP {status_code}")
+        return TurnstileOutcome.REJECTED
+    try:
+        body = response.json()
+    except ValueError:
+        provider_health.record_failure("turnstile", "siteverify", "malformed body")
+        return TurnstileOutcome.REJECTED
+    provider_health.record_success("turnstile", "siteverify")
+    passed = isinstance(body, dict) and body.get("success") is True
+    return TurnstileOutcome.PASSED if passed else TurnstileOutcome.REJECTED
+
+
 async def verify_turnstile(
     token: str | None, remote_ip: str | None, secret: str | None = None
 ) -> bool:
@@ -104,22 +163,45 @@ async def verify_turnstile(
     secret = secret or turnstile_settings.TURNSTILE_SECRET_KEY
     if not secret:
         return False
-    data = {"secret": secret, "response": token or ""}
-    if remote_ip:
-        data["remoteip"] = remote_ip
-    try:
-        async with httpx.AsyncClient(
-            timeout=_TIMEOUT_SECONDS, transport=_transport
-        ) as client:
-            response = await client.post(SITEVERIFY_URL, data=data)
-        response.raise_for_status()
-        body = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        # Fails closed. A rejected token is a normal outcome, not a provider failure.
-        provider_health.record_failure("turnstile", "siteverify", exc)
-        return False
-    provider_health.record_success("turnstile", "siteverify")
-    return isinstance(body, dict) and body.get("success") is True
+    return await _siteverify(token, remote_ip, secret) is TurnstileOutcome.PASSED
+
+
+def _secret_for(policy: SitePolicy | None) -> str | None:
+    """The secret to verify with, or None when the check is off.
+
+    Raises ``VerificationUnavailableError`` when the check is on but cannot run."""
+    mode = policy.mode if policy else "inherit"
+    if mode == "off":
+        return None
+    if mode == "enforce":
+        secret = policy.secret if policy else None
+        if not secret:
+            logger.error("Public site enforces Turnstile but has no usable secret")
+            raise VerificationUnavailableError
+        return secret
+    if not turnstile_settings.TURNSTILE_ENABLED:
+        return None
+    secret = turnstile_settings.TURNSTILE_SECRET_KEY
+    if not secret:
+        logger.error("TURNSTILE_ENABLED is true but TURNSTILE_SECRET_KEY is not set")
+        raise VerificationUnavailableError
+    return secret
+
+
+async def check_turnstile(
+    request: Request, token: str | None, policy: SitePolicy | None = None
+) -> TurnstileOutcome:
+    """Ask Cloudflare about the token and classify the outcome (see ``_siteverify``).
+
+    PASSED when the check is off. A missing token is REJECTED without a network
+    call. Raises ``VerificationUnavailableError`` when the check is on but has no
+    secret (fail closed)."""
+    secret = _secret_for(policy)
+    if secret is None:
+        return TurnstileOutcome.PASSED
+    if not token:
+        return TurnstileOutcome.REJECTED
+    return await _siteverify(token, visitor_ip(request), secret)
 
 
 async def require_turnstile(
@@ -128,25 +210,6 @@ async def require_turnstile(
     """Raise unless the request passes Turnstile (no-op when disabled).
 
     ``policy`` is the public site's override; None or ``inherit`` uses the
-    global settings."""
-    mode = policy.mode if policy else "inherit"
-    if mode == "off":
-        return
-    if mode == "enforce":
-        secret = policy.secret if policy else None
-        if not secret:
-            logger.error("Public site enforces Turnstile but has no usable secret")
-            raise VerificationUnavailableError
-    else:
-        if not turnstile_settings.TURNSTILE_ENABLED:
-            return
-        secret = turnstile_settings.TURNSTILE_SECRET_KEY
-        if not secret:
-            logger.error(
-                "TURNSTILE_ENABLED is true but TURNSTILE_SECRET_KEY is not set"
-            )
-            raise VerificationUnavailableError
-    if not token:
-        raise VerificationFailedError
-    if not await verify_turnstile(token, visitor_ip(request), secret):
+    global settings. An unreachable Cloudflare is refused like a rejected token."""
+    if await check_turnstile(request, token, policy) is not TurnstileOutcome.PASSED:
         raise VerificationFailedError

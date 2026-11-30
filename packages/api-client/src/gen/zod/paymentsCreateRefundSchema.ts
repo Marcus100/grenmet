@@ -18,6 +18,13 @@ export const paymentsCreateRefundHeaderXBarrelsOrganisationSchema = z
     "Id of the organisation the request acts for. The caller must be an active member."
   );
 
+export const paymentsCreateRefundHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null()])
+  .optional()
+  .describe(
+    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
+  );
+
 export const paymentsCreateRefundStatus201Schema = paymentRefundPublicSchema;
 
 export const paymentsCreateRefundStatus400Schema = apiErrorSchema.describe(
@@ -75,5 +82,11 @@ export const paymentsCreateRefundHeadersSchema = z.object({
     .optional()
     .describe(
       "Id of the organisation the request acts for. The caller must be an active member."
+    ),
+  "Idempotency-Key": z
+    .union([z.string().max(255), z.null()])
+    .optional()
+    .describe(
+      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
     ),
 });

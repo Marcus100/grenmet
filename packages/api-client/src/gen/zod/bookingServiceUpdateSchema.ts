@@ -13,7 +13,22 @@ export const bookingServiceUpdateSchema = z.object({
   buffer_before_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
   buffer_after_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
   price_minor: z.union([z.int().min(0).max(100000000), z.null()]).optional(),
+  price_varies: z.union([z.boolean(), z.null()]).optional(),
   deposit_minor: z.union([z.int().min(0).max(100000000), z.null()]).optional(),
   active: z.union([z.boolean(), z.null()]).optional(),
   sort_order: z.union([z.int().min(0).max(10000), z.null()]).optional(),
+  is_add_on: z.union([z.boolean(), z.null()]).optional(),
+  also_add_on: z.union([z.boolean(), z.null()]).optional(),
+  add_on_categories: z
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .optional(),
+  new_clients_only: z.union([z.boolean(), z.null()]).optional(),
+  first_visit_lead_days: z.union([z.int().min(0).max(60), z.null()]).optional(),
+  first_visit_categories: z
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .optional(),
+  rebook_after_days: z
+    .union([z.int().min(1).max(365), z.null()])
+    .optional()
+    .describe("Null switches the offer off; leave it out to keep it."),
 });

@@ -12,7 +12,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +22,7 @@ from src.auth.email_verification import is_email_verified
 from src.auth.models import User
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
-from src.utils.email_hash import hash_email, normalise_email
+from src.utils.email_hash import hash_email, hash_email_variant, normalise_email
 from src.webhooks_out import service as webhook_service
 
 from . import references
@@ -61,6 +61,36 @@ async def find_by_email(
         )
     )
     return found
+
+
+async def is_known_address(
+    session: AsyncSession, organisation_id: str, email: str
+) -> bool:
+    """True when ``email`` is a contact of this organisation, or may be its mailbox.
+
+    Matches the exact email hash, or the variant hash (``email_variant_hash``), so
+    ``victim+x@gmail.com`` and ``vic.tim@gmail.com`` count as ``victim@gmail.com``.
+    This is the only use of the variant hash. It is read-only, runs one SQL query
+    scoped to ``organisation_id``, and includes erased contacts. Over-matching is
+    deliberate: a provider that treats ``+`` as a real character may see a new
+    address counted as known, which costs its owner one emailed code.
+    Under-matching would leave the look-alike hole open.
+
+    An erased contact keeps only its exact ``email_hash`` tombstone (erasure clears
+    ``email_variant_hash``), so it matches on its exact address alone.
+    """
+    found = await session.scalar(
+        select(Contact.id)
+        .where(
+            Contact.organisation_id == organisation_id,
+            or_(
+                Contact.email_hash == hash_email(email),
+                Contact.email_variant_hash == hash_email_variant(email),
+            ),
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def current_consents(
@@ -154,6 +184,7 @@ async def upsert_contact(
         contact = Contact(
             organisation_id=organisation_id,
             email_hash=hash_email(email),
+            email_variant_hash=hash_email_variant(email),
             email=email.strip(),
             name=name,
             phone=phone,
@@ -176,6 +207,7 @@ async def upsert_contact(
             contact.phone = None
             contact.source = source
         contact.email = email.strip()
+        contact.email_variant_hash = hash_email_variant(email)
         if name and not contact.name:
             contact.name = name
         if phone and not contact.phone:
@@ -187,7 +219,7 @@ async def upsert_contact(
 
 
 @contextmanager
-def _system_actor(session: AsyncSession) -> Iterator[None]:
+def system_actor(session: AsyncSession) -> Iterator[None]:
     """Attribute the writes inside to no user, then restore the caller's actor.
 
     The account link is not a change anyone in the business made, and the actor
@@ -274,8 +306,11 @@ async def link_verified_account(
         return False
     if normalise_email(account.email) != normalise_email(booking_email):
         return False
-    with _system_actor(session):
+    with system_actor(session):
         contact.user_id = user_id
+        # Linked to an account again: the old deleted-account handle no longer
+        # describes this record (#2007), and must not let that deletion erase it.
+        contact.former_user_id = None
         await _record_account_marker(
             session, contact, "link_account", {"account": (None, "linked")}
         )
@@ -283,8 +318,14 @@ async def link_verified_account(
     return True
 
 
-async def unlink_account(session: AsyncSession, user_id: uuid.UUID) -> int:
+async def unlink_account(
+    session: AsyncSession, user_id: uuid.UUID, *, account_deleted: bool = False
+) -> int:
     """Clear the account link on every contact of ``user_id``; returns how many.
+
+    ``account_deleted`` keeps a pseudonymous handle (``former_user_id``) so a later
+    erasure request still finds the person's contacts (#2007); an email change
+    keeps none, because the account lives on.
 
     Called when the account's email changes or the account is deleted: a link
     earned by an address the person no longer holds must not keep their past
@@ -303,9 +344,11 @@ async def unlink_account(session: AsyncSession, user_id: uuid.UUID) -> int:
             .with_for_update()
         )
     ).all()
-    with _system_actor(session):
+    with system_actor(session):
         for contact in contacts:
             contact.user_id = None
+            if account_deleted:
+                contact.former_user_id = user_id
             await _record_account_marker(
                 session, contact, "unlink_account", {"account": ("linked", "unlinked")}
             )
@@ -386,13 +429,23 @@ async def merge_contacts(
     keep.name = keep.name or drop.name
     keep.phone = keep.phone or drop.phone
     keep.user_id = keep.user_id or drop.user_id
+    # A merge must not lose the handle a deleted account left (#2007).
+    keep.former_user_id = keep.former_user_id or drop.former_user_id
+    if keep.user_id is not None:
+        # A live link wins: a stale handle beside it would let deleting the old
+        # account (with its opt-in) erase the new owner's record.
+        keep.former_user_id = None
     # An address-less contact (a walk-in) takes the other record's address. The
     # unique (organisation, email_hash) means the dropped row must go first.
-    inherit = (drop.email, drop.email_hash) if keep.email_hash is None else None
+    inherit = (
+        (drop.email, drop.email_hash, drop.email_variant_hash)
+        if keep.email_hash is None
+        else None
+    )
     await session.delete(drop)
     if inherit is not None:
         await session.flush()
-        keep.email, keep.email_hash = inherit
+        keep.email, keep.email_hash, keep.email_variant_hash = inherit
     await audit_service.record_change(
         session,
         entity_type=SUBJECT,
@@ -408,22 +461,78 @@ async def merge_contacts(
     return keep
 
 
+async def erase_account_contacts(
+    session: AsyncSession, user_id: uuid.UUID, *, actor: User | None = None
+) -> int:
+    """Erase every business contact of one Barrels ID: those still linked to it and
+    those linked before the account was deleted (``former_user_id``). Account
+    deletion runs this when the person asks businesses to erase their details
+    (#2007), and support can run it for a later request. Returns how many contacts
+    were erased now; already-erased ones are re-run (``erase_contact``) but not
+    counted. The caller commits."""
+    contacts = (
+        await session.scalars(
+            select(Contact)
+            .where(or_(Contact.user_id == user_id, Contact.former_user_id == user_id))
+            .order_by(Contact.id)
+            .with_for_update()
+        )
+    ).all()
+    erased = 0
+    for contact in contacts:
+        if contact.erased_at is None:
+            erased += 1
+        await erase_contact(session, contact, actor=actor)
+    return erased
+
+
 async def erase_contact(
     session: AsyncSession, contact: Contact, *, actor: User | None = None
 ) -> Contact:
-    """Blank personal details, keep the hash tombstone, revoke all consent."""
+    """Blank personal details, keep the hash tombstone, revoke all consent.
+
+    Safe to call again on an erased contact: it re-runs every registered domain's
+    erase hook, so rules added since the first erasure apply as well.
+
+    Registered domains clear their own copies of those details in the same
+    transaction (``references.erase_all``), and the mail addressed to the contact
+    is deleted (queued) or redacted (sent) by ``address_log.clear_contact_mail``.
+    """
     if contact.erased_at is not None:
+        # Erasing again applies today's rules: a domain hook registered after this
+        # contact was erased must reach its copies too (#2028). The hooks are
+        # idempotent; the original erasure keeps its time, audit row and webhook.
+        await references.erase_all(session, contact_id=contact.id)
+        await session.flush()
         return contact
     audit_service.set_actor(session, actor.id if actor else None)
     current = await current_consents(session, contact.id)
     for purpose, consent in current.items():
         if consent.granted:
             await set_consent(session, contact, purpose, False, source=ERASURE_SOURCE)
+    if contact.email is not None:
+        # The queued and sent mail is found by the address, so it must run before the
+        # address is blanked below (#1963). Imported here: notifications sits above
+        # contacts in the import graph.
+        from src.notifications import address_log
+
+        await address_log.clear_contact_mail(
+            session, organisation_id=contact.organisation_id, email=contact.email
+        )
     contact.email = None
+    # The variant hash is a second derived identifier that links a forgotten
+    # person's address variants together. Erasure keeps only the exact tombstone
+    # (``email_hash``), so an erased contact matches on its exact address alone.
+    contact.email_variant_hash = None
     contact.name = None
     contact.phone = None
     contact.user_id = None
+    contact.former_user_id = None
     contact.erased_at = utc_now()
+    # A domain may hold a copy of these details beside its role row (bookings
+    # keeps the name typed on each booking, which its views prefer), so the
+    # copies go in the same transaction: blanking the contact is not enough.
+    await references.erase_all(session, contact_id=contact.id)
     await audit_service.record_change(
         session,
         entity_type=SUBJECT,

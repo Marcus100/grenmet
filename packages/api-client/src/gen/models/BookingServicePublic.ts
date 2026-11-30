@@ -17,7 +17,31 @@ export type BookingServicePublic = {
   buffer_before_min: number;
   buffer_after_min: number;
   price_minor: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
   active: boolean;
   sort_order: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  is_add_on?: boolean;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  also_add_on?: boolean;
+  add_on_categories?: string[] | null;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  new_clients_only?: boolean;
+  first_visit_lead_days?: number | null;
+  first_visit_categories?: string[] | null;
+  rebook_after_days?: number | null;
 };

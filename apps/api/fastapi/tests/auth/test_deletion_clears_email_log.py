@@ -17,7 +17,7 @@ from sqlalchemy.types import String
 
 from src import outbox
 from src.audit.models import AuditEntry
-from src.auth import service
+from src.auth import email_cards, service
 from src.auth.models import User
 from src.database import async_session_factory
 from src.email_config import email_settings
@@ -25,6 +25,7 @@ from src.notifications import address_log, dispatch, outbox_handlers
 from src.notifications import service as notification_service
 from src.notifications.models import (
     EmailSuppression,
+    Notification,
     OutboundEmail,
     OutboundEmailStatus,
     SuppressionReason,
@@ -32,6 +33,8 @@ from src.notifications.models import (
 from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+
+NOTICE_KEY = "account-deleted:"
 
 
 @pytest.fixture
@@ -73,10 +76,23 @@ async def _leaks(db: AsyncSession, needle: str) -> int:
         .select_from(Outbox)
         .where(
             cast(Outbox.payload, String).contains(needle)
-            | Outbox.dedupe_key.contains(needle)
+            | Outbox.dedupe_key.contains(needle),
+            # The deletion notice must reach the address, so it holds it until sent;
+            # test_the_deletion_notice_leaves_no_address_once_handled covers it.
+            ~Outbox.dedupe_key.like(f"{NOTICE_KEY}%"),
         )
     )
-    return int(log or 0) + int(queue or 0)
+    audit = await db.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(cast(AuditEntry.changes, String).contains(needle))
+    )
+    notices = await db.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(Notification.title.contains(needle) | Notification.body.contains(needle))
+    )
+    return int(log or 0) + int(queue or 0) + int(audit or 0) + int(notices or 0)
 
 
 async def _queue_person_mail(
@@ -209,6 +225,53 @@ async def test_deletion_clears_the_address_and_content_from_the_delivery_log(
     assert rows["retrying"].attempts == 1
     # The queued mail is never sent to the placeholder.
     assert rows["queued"].status == OutboundEmailStatus.SKIPPED.value
+
+
+@pytest.mark.usefixtures("mail_configured")
+async def test_a_queued_mail_is_never_sent_after_deletion(
+    db_async: AsyncSession, outbound_email_calls: list[dict[str, str]]
+) -> None:
+    """Deletion leaves nothing for the outbox drain to send. The real drain runs both
+    email topics after the deletion, with every queued mail due, and the provider is
+    never called for the deleted person's address or its placeholder."""
+    local, first_name = _names()
+    address = f"{local}@example.com"
+    user = await make_user(db_async, email=address)
+    await db_async.commit()
+    ids = await _queue_person_mail(db_async, address, first_name)
+
+    await service.delete_user(session=db_async, user=user)
+    await outbox.drain(
+        db_async,
+        only_topics={outbox_handlers.EMAIL_SEND, notification_service.EMAIL_DELIVER},
+        now=utc_now() + timedelta(days=1),
+    )
+
+    # Only the deletion notice goes out, to the real address; nothing else queued to
+    # the person, and nothing to the placeholder.
+    assert [(c["email_to"], c["subject"]) for c in outbound_email_calls] == [
+        (address, email_cards.DELETED_SUBJECT)
+    ]
+    queued = await db_async.get(OutboundEmail, ids["queued"], populate_existing=True)
+    assert queued is not None
+    assert queued.status == OutboundEmailStatus.SKIPPED.value
+    assert queued.sent_at is None
+    retrying = await db_async.get(
+        OutboundEmail, ids["retrying"], populate_existing=True
+    )
+    assert retrying is not None
+    assert retrying.status == OutboundEmailStatus.SKIPPED.value
+    pending = await db_async.scalar(
+        select(func.count())
+        .select_from(Outbox)
+        .where(
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.topic.in_(
+                [outbox_handlers.EMAIL_SEND, notification_service.EMAIL_DELIVER]
+            ),
+        )
+    )
+    assert pending == 0
 
 
 @pytest.mark.usefixtures("db_async")
@@ -470,7 +533,10 @@ async def test_padded_and_capitalised_stored_addresses_are_matched(
     left_in_queue = await db_async.scalar(
         select(func.count())
         .select_from(Outbox)
-        .where(cast(Outbox.payload, String).ilike(f"%{local}%"))
+        .where(
+            cast(Outbox.payload, String).ilike(f"%{local}%"),
+            ~Outbox.dedupe_key.like(f"{NOTICE_KEY}%"),
+        )
     )
     assert left_in_queue == 0
 
@@ -576,3 +642,70 @@ async def test_dedupe_keys_that_carry_the_address_are_erased(
     assert address not in keys[0]
     assert address not in queue_keys[0]
     assert keys[0] != queue_keys[0]
+
+
+@pytest.mark.usefixtures("mail_configured")
+@pytest.mark.parametrize("outcome", ["sent", "dead"])
+async def test_the_deletion_notice_leaves_no_address_once_handled(
+    db_async: AsyncSession,
+    outbound_email_calls: list[dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+) -> None:
+    """Deletion sends one notice to the address (#1629). Once the outbox handles it,
+    sent or dead, neither its payload nor its delivery-log row holds the address."""
+    local, _ = _names()
+    address = f"{local}@example.com"
+    user = await make_user(db_async, email=address)
+    await db_async.commit()
+    user_id = user.id
+
+    await service.delete_user(session=db_async, user=user)
+
+    notice = await db_async.scalar(
+        select(Outbox).where(Outbox.dedupe_key == f"{NOTICE_KEY}{user_id}")
+    )
+    assert notice is not None
+    assert notice.status == OutboxStatus.PENDING.value
+    assert notice.payload["to_email"] == address
+    placeholder = notice.payload["log_as"]
+    assert placeholder.startswith("deleted-")
+    if outcome == "dead":
+
+        async def refuse(*_args: object, **_kwargs: object) -> None:
+            raise outbox.TerminalFailure("provider down")
+
+        monkeypatch.setattr(dispatch, "send_outbound_row", refuse)
+
+    await outbox.drain(
+        db_async,
+        only_topics={outbox_handlers.EMAIL_SEND},
+        now=utc_now() + timedelta(minutes=1),
+    )
+
+    sent = [c["email_to"] for c in outbound_email_calls]
+    assert sent == ([address] if outcome == "sent" else [])
+    handled = await db_async.get(Outbox, notice.id, populate_existing=True)
+    assert handled is not None
+    assert handled.payload == {}
+    rows = (
+        await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.to_email == placeholder)
+        )
+    ).all()
+    assert len(rows) == 1
+    expected = (
+        OutboundEmailStatus.SENT if outcome == "sent" else OutboundEmailStatus.FAILED
+    )
+    assert rows[0].status == expected.value
+    assert rows[0].subject == address_log.DELETED_SUBJECT
+    assert rows[0].props == {}
+    assert rows[0].html is None
+    # Nothing anywhere, the notice included, still names the person.
+    left = await db_async.scalar(
+        select(func.count())
+        .select_from(Outbox)
+        .where(cast(Outbox.payload, String).contains(address))
+    )
+    assert left == 0
+    assert await _leaks(db_async, address) == 0

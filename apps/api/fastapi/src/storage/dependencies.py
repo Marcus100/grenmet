@@ -16,7 +16,11 @@ from fastapi import Depends, Header
 from src.audit import service as audit_service
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.models import User
-from src.dependencies import SessionDep, get_authenticated_user
+from src.dependencies import (
+    SessionDep,
+    get_authenticated_user,
+    require_live_token_session,
+)
 from src.organisations.dependencies import (
     ORGANISATION_HEADER,
     OrgContext,
@@ -45,6 +49,7 @@ async def resolve_caller(
     payload = decode_bearer(credentials)
     user_id = uuid.UUID(payload.sub or "")
     if payload.app is None:
+        await require_live_token_session(session, credentials.credentials)
         user = await get_authenticated_user(session, user_id, allow_unapproved=True)
         return user, None
     user = await user_for_app(session, credentials, payload.app)

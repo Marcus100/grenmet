@@ -17,10 +17,18 @@ vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
   getAgenda: vi.fn(),
   getBusinessProfile: vi.fn(),
+  getProfile: vi.fn(),
   getSettings: vi.fn(),
+  listExceptions: vi.fn(),
   listProviders: vi.fn(),
 }));
+vi.mock("@/lib/studio-pending", () => ({
+  loadBusinessProfile: (token: string, organisationId: string) =>
+    getBusinessProfile(token, organisationId),
+  loadPendingRequests: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -34,8 +42,10 @@ import {
   getAgenda,
   getBusinessProfile,
   getSettings,
+  listExceptions,
   listProviders,
 } from "@/lib/studio-api";
+import { loadPendingRequests } from "@/lib/studio-pending";
 import AgendaPage from "./page";
 
 /** A business with nothing set up yet: every checklist step is open. */
@@ -61,6 +71,9 @@ const ADA = /Ada Lovelace/u;
 const GRACE = /Grace Hopper/u;
 const RETIRED = /with Retired Rae/u;
 const CHECKLIST = /Complete your setup/u;
+const BLOCKED = /Time blocked for Maya/u;
+const BLOCK_THIS = /^Block this time$/u;
+const NO_BOOKINGS_ON = /No bookings on/u;
 const BOOKING = "22222222-2222-4222-8222-222222222222";
 
 function item(overrides: Partial<BookingAgendaItem> = {}): BookingAgendaItem {
@@ -112,6 +125,13 @@ beforeEach(() => {
     role: "member",
   });
   vi.mocked(getAgenda).mockReset();
+  vi.mocked(listExceptions).mockReset();
+  vi.mocked(listExceptions).mockResolvedValue([]);
+  vi.mocked(loadPendingRequests).mockReset();
+  vi.mocked(loadPendingRequests).mockResolvedValue({
+    ...agenda([]),
+    total: 0,
+  });
   vi.mocked(getSettings).mockReset();
   vi.mocked(getSettings).mockResolvedValue({
     ...NOTHING_SET_UP,
@@ -219,26 +239,6 @@ describe("studio agenda", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("offers New booking to admins only", async () => {
-    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
-    render(await AgendaPage({ params, searchParams: search() }));
-    expect(
-      screen.queryByRole("link", { name: "New booking" })
-    ).not.toBeInTheDocument();
-    cleanup();
-    vi.mocked(findOrganisation).mockResolvedValue({
-      id: ORG_ID,
-      name: "Sea Salt Spa",
-      slug: "sea-salt",
-      role: "admin",
-    });
-    render(await AgendaPage({ params, searchParams: search() }));
-    expect(screen.getByRole("link", { name: "New booking" })).toHaveAttribute(
-      "href",
-      "/studio/sea-salt/bookings/new"
-    );
   });
 
   it("says what to do when the day is empty", async () => {
@@ -510,5 +510,340 @@ describe("studio agenda", () => {
     render(await AgendaPage({ params, searchParams: search() }));
     expect(screen.getByRole("alert")).toHaveTextContent("Choose another day");
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe("returning client", () => {
+  it("tags a returning client's booking on the agenda, in words", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [
+            item({ returning_client: true, status: "pending" }),
+            item({
+              id: "77777777-7777-4777-8777-777777777777",
+              customer_name: "Grace Hopper",
+            }),
+          ],
+        },
+      ])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ date: "2026-10-21" }),
+      })
+    );
+    const flagged = screen.getByRole("link", { name: ADA });
+    expect(within(flagged).getByText("Returning client")).toBeVisible();
+    const plain = screen.getByRole("link", { name: GRACE });
+    expect(within(plain).queryByText("Returning client")).toBeNull();
+  });
+});
+
+describe("needs confirming", () => {
+  const pendingItem = item({
+    id: "99999999-9999-4999-8999-999999999999",
+    customer_name: "Grace Hopper",
+    status: "pending",
+  });
+
+  it("says nothing is waiting, keeping the heading, when there are none", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    render(await AgendaPage({ params, searchParams: search() }));
+    expect(
+      screen.getByRole("heading", { name: "Needs confirming" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nothing waiting.")).toBeInTheDocument();
+  });
+
+  it("lists waiting bookings above everything else, with the count and a link to each", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    vi.mocked(loadPendingRequests).mockResolvedValue({
+      ...agenda([{ day: "2026-10-21", bookings: [pendingItem] }]),
+      total: 1,
+    });
+    render(await AgendaPage({ params, searchParams: search() }));
+    const block = screen.getByRole("region", {
+      name: "Needs confirming (1)",
+    });
+    const row = within(block).getByRole("link", { name: GRACE });
+    expect(row).toHaveAttribute(
+      "href",
+      "/studio/sea-salt/bookings/99999999-9999-4999-8999-999999999999"
+    );
+    expect(row).toHaveTextContent("Deep tissue massage");
+    const headings = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(headings.indexOf("Needs confirming (1)")).toBeLessThan(
+      headings.indexOf("Your booking page")
+    );
+  });
+
+  it("reads the waiting list on the business's own calendar", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    await AgendaPage({ params, searchParams: search() });
+    expect(loadPendingRequests).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "America/Grenada"
+    );
+  });
+
+  it("keeps the agenda and explains when the waiting list cannot be read", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    vi.mocked(loadPendingRequests).mockRejectedValue(apiError(500));
+    render(await AgendaPage({ params, searchParams: search() }));
+    expect(
+      screen.getByRole("heading", { name: "Needs confirming" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledWith(expect.anything(), "studio");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Agenda"
+    );
+  });
+});
+
+describe("cancelled booking with an unpaid payment (#1849)", () => {
+  it("shows no payment chip on a cancelled online payment nothing was taken for", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [
+            item({
+              status: "cancelled",
+              payment_kind: "payment",
+              deposit_minor: 2500,
+            }),
+          ],
+        },
+      ])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ date: "2026-10-21" }),
+      })
+    );
+    const row = screen.getByRole("link", { name: ADA });
+    expect(within(row).getByText("Cancelled")).toBeVisible();
+    expect(row).not.toHaveTextContent("Payment EC$25");
+    expect(row).not.toHaveTextContent("Payment due");
+    expect(row).not.toHaveTextContent("Deposit due");
+    expect(row).not.toHaveTextContent("Payment cancelled");
+  });
+
+  it("shows no deposit chip on a cancelled online deposit nothing was taken for", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [item({ status: "cancelled", deposit_minor: 2500 })],
+        },
+      ])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ date: "2026-10-21" }),
+      })
+    );
+    const row = screen.getByRole("link", { name: ADA });
+    expect(row).not.toHaveTextContent("Deposit EC$25");
+    expect(row).not.toHaveTextContent("Deposit due");
+    expect(row).not.toHaveTextContent("Payment due");
+  });
+
+  it("says the money was taken and not refunded on a cancelled booking", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [
+            item({
+              status: "cancelled",
+              deposit_minor: 2500,
+              deposit_captured_minor: 2500,
+            }),
+          ],
+        },
+      ])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ date: "2026-10-21" }),
+      })
+    );
+    const row = screen.getByRole("link", { name: ADA });
+    expect(within(row).getByText("EC$25 taken, not refunded")).toBeVisible();
+    expect(row).not.toHaveTextContent("Deposit EC$25");
+  });
+
+  it("does not show the returning-client tag once the booking is cancelled", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [item({ status: "cancelled", returning_client: true })],
+        },
+      ])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ date: "2026-10-21" }),
+      })
+    );
+    expect(screen.queryByText("Returning client")).toBeNull();
+  });
+});
+
+describe("blocked time on the agenda", () => {
+  const BLOCK = "77777777-7777-4777-8777-777777777778";
+  // 13:00 UTC is 09:00 on 21 Oct in America/Grenada (UTC-4 all year).
+  const block = {
+    id: BLOCK,
+    provider_id: PROVIDER_ID,
+    kind: "time_off" as const,
+    starts_at: "2026-10-21T13:00:00Z",
+    ends_at: "2026-10-21T14:00:00Z",
+    reason: "Staff meeting",
+  };
+
+  it("shows the block in place, between the bookings around it, as blocked time", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([
+        {
+          day: "2026-10-21",
+          bookings: [
+            item({ starts_at: "2026-10-21T12:00:00Z" }),
+            item({
+              id: "88888888-8888-4888-8888-888888888888",
+              customer_name: "Grace Hopper",
+              starts_at: "2026-10-21T15:00:00Z",
+              ends_at: "2026-10-21T16:00:00Z",
+            }),
+          ],
+        },
+      ])
+    );
+    vi.mocked(listExceptions).mockImplementation((_token, _org, providerId) =>
+      Promise.resolve(providerId === PROVIDER_ID ? [block] : [])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    expect(screen.getByText(BLOCKED)).toBeVisible();
+    expect(screen.getByText("Staff meeting")).toBeVisible();
+    const list = screen.getByText(BLOCKED).closest("ul");
+    const names = within(list as HTMLElement).queryAllByRole("listitem");
+    expect(names.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Ada Lovelace"),
+      expect.stringContaining("Time blocked"),
+      expect.stringContaining("Grace Hopper"),
+    ]);
+  });
+
+  it("reads blocks for the day on the business clock, once per active provider", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    // Maya and Kofi are active; the retired provider's blocks are not read.
+    expect(listExceptions).toHaveBeenCalledTimes(2);
+    expect(listExceptions).not.toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "88888888-8888-4888-8888-888888888888",
+      expect.anything(),
+      expect.anything()
+    );
+    expect(listExceptions).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      PROVIDER_ID,
+      "2026-10-21T04:00:00.000Z",
+      "2026-10-22T04:00:00.000Z"
+    );
+  });
+
+  it("shows a block on an empty day instead of the no-bookings note", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    vi.mocked(listExceptions).mockImplementation((_token, _org, providerId) =>
+      Promise.resolve(providerId === PROVIDER_ID ? [block] : [])
+    );
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    expect(screen.getByText(BLOCKED)).toBeVisible();
+    expect(screen.queryByText(NO_BOOKINGS_ON)).not.toBeInTheDocument();
+  });
+
+  it("offers Block this time to an owner on the day view, and not to a member", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    vi.mocked(findOrganisation).mockResolvedValue({
+      id: ORG_ID,
+      name: "Sea Salt Spa",
+      slug: "sea-salt",
+      role: "owner",
+    });
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    expect(
+      screen.getByRole("button", { name: BLOCK_THIS })
+    ).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(findOrganisation).mockResolvedValue({
+      id: ORG_ID,
+      name: "Sea Salt Spa",
+      slug: "sea-salt",
+      role: "member",
+    });
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    expect(
+      screen.queryByRole("button", { name: BLOCK_THIS })
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the bookings and says so when blocked time cannot be read", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(
+      agenda([{ day: "2026-10-21", bookings: [item()] }])
+    );
+    vi.mocked(listExceptions).mockRejectedValue(apiError(500));
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ view: "day", date: "2026-10-21" }),
+      })
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Blocked times could not be loaded"
+    );
+    expect(screen.getByText(ADA)).toBeVisible();
+    expect(reportError).toHaveBeenCalledWith(expect.anything(), "studio");
   });
 });

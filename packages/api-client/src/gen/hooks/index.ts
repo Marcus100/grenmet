@@ -204,6 +204,11 @@ export {
   useAuthGetEffectiveAccess,
 } from "./useAuthGetEffectiveAccess.js";
 export {
+  authGetMyProfileQueryKey,
+  authGetMyProfileQueryOptions,
+  useAuthGetMyProfile,
+} from "./useAuthGetMyProfile.js";
+export {
   authGetOnboardingStatusQueryKey,
   authGetOnboardingStatusQueryOptions,
   useAuthGetOnboardingStatus,
@@ -414,6 +419,11 @@ export {
   useAuthTwofaStatus,
 } from "./useAuthTwofaStatus.js";
 export {
+  authUpdateMyProfileMutationKey,
+  authUpdateMyProfileMutationOptions,
+  useAuthUpdateMyProfile,
+} from "./useAuthUpdateMyProfile.js";
+export {
   authUpdatePasswordMeMutationKey,
   authUpdatePasswordMeMutationOptions,
   useAuthUpdatePasswordMe,
@@ -524,6 +534,16 @@ export {
   useBillingVoidInvoice,
 } from "./useBillingVoidInvoice.js";
 export {
+  bookingsAddGalleryPhotoMutationKey,
+  bookingsAddGalleryPhotoMutationOptions,
+  useBookingsAddGalleryPhoto,
+} from "./useBookingsAddGalleryPhoto.js";
+export {
+  bookingsApproveListingMutationKey,
+  bookingsApproveListingMutationOptions,
+  useBookingsApproveListing,
+} from "./useBookingsApproveListing.js";
+export {
   bookingsCancelPublicBookingMutationKey,
   bookingsCancelPublicBookingMutationOptions,
   useBookingsCancelPublicBooking,
@@ -549,6 +569,11 @@ export {
   useBookingsConfirmStudioBooking,
 } from "./useBookingsConfirmStudioBooking.js";
 export {
+  bookingsCreateCalendarFeedMutationKey,
+  bookingsCreateCalendarFeedMutationOptions,
+  useBookingsCreateCalendarFeed,
+} from "./useBookingsCreateCalendarFeed.js";
+export {
   bookingsCreateClosureMutationKey,
   bookingsCreateClosureMutationOptions,
   useBookingsCreateClosure,
@@ -558,6 +583,11 @@ export {
   bookingsCreateExceptionMutationOptions,
   useBookingsCreateException,
 } from "./useBookingsCreateException.js";
+export {
+  bookingsCreateMyOrganisationMutationKey,
+  bookingsCreateMyOrganisationMutationOptions,
+  useBookingsCreateMyOrganisation,
+} from "./useBookingsCreateMyOrganisation.js";
 export {
   bookingsCreateProviderMutationKey,
   bookingsCreateProviderMutationOptions,
@@ -604,6 +634,31 @@ export {
   useBookingsGetAvailability,
 } from "./useBookingsGetAvailability.js";
 export {
+  bookingsGetBusinessSignupStatusQueryKey,
+  bookingsGetBusinessSignupStatusQueryOptions,
+  useBookingsGetBusinessSignupStatus,
+} from "./useBookingsGetBusinessSignupStatus.js";
+export {
+  bookingsGetCalendarFeedStatusQueryKey,
+  bookingsGetCalendarFeedStatusQueryOptions,
+  useBookingsGetCalendarFeedStatus,
+} from "./useBookingsGetCalendarFeedStatus.js";
+export {
+  bookingsGetCustomerNoteHistoryQueryKey,
+  bookingsGetCustomerNoteHistoryQueryOptions,
+  useBookingsGetCustomerNoteHistory,
+} from "./useBookingsGetCustomerNoteHistory.js";
+export {
+  bookingsGetCustomerNotesQueryKey,
+  bookingsGetCustomerNotesQueryOptions,
+  useBookingsGetCustomerNotes,
+} from "./useBookingsGetCustomerNotes.js";
+export {
+  bookingsGetListingReviewQueryKey,
+  bookingsGetListingReviewQueryOptions,
+  useBookingsGetListingReview,
+} from "./useBookingsGetListingReview.js";
+export {
   bookingsGetMyChoicesQueryKey,
   bookingsGetMyChoicesQueryOptions,
   useBookingsGetMyChoices,
@@ -624,10 +679,20 @@ export {
   useBookingsGetPublicBookingIcs,
 } from "./useBookingsGetPublicBookingIcs.js";
 export {
+  bookingsGetPublicCalendarFeedQueryKey,
+  bookingsGetPublicCalendarFeedQueryOptions,
+  useBookingsGetPublicCalendarFeed,
+} from "./useBookingsGetPublicCalendarFeed.js";
+export {
   bookingsGetSettingsQueryKey,
   bookingsGetSettingsQueryOptions,
   useBookingsGetSettings,
 } from "./useBookingsGetSettings.js";
+export {
+  bookingsGetSetupChecklistQueryKey,
+  bookingsGetSetupChecklistQueryOptions,
+  useBookingsGetSetupChecklist,
+} from "./useBookingsGetSetupChecklist.js";
 export {
   bookingsGetStorefrontQueryKey,
   bookingsGetStorefrontQueryOptions,
@@ -644,15 +709,35 @@ export {
   useBookingsGetWorkingHours,
 } from "./useBookingsGetWorkingHours.js";
 export {
+  bookingsListBusinessTemplatesQueryKey,
+  bookingsListBusinessTemplatesQueryOptions,
+  useBookingsListBusinessTemplates,
+} from "./useBookingsListBusinessTemplates.js";
+export {
   bookingsListClosuresQueryKey,
   bookingsListClosuresQueryOptions,
   useBookingsListClosures,
 } from "./useBookingsListClosures.js";
 export {
+  bookingsListCustomersQueryKey,
+  bookingsListCustomersQueryOptions,
+  useBookingsListCustomers,
+} from "./useBookingsListCustomers.js";
+export {
   bookingsListExceptionsQueryKey,
   bookingsListExceptionsQueryOptions,
   useBookingsListExceptions,
 } from "./useBookingsListExceptions.js";
+export {
+  bookingsListGalleryQueryKey,
+  bookingsListGalleryQueryOptions,
+  useBookingsListGallery,
+} from "./useBookingsListGallery.js";
+export {
+  bookingsListListingReviewsQueryKey,
+  bookingsListListingReviewsQueryOptions,
+  useBookingsListListingReviews,
+} from "./useBookingsListListingReviews.js";
 export {
   bookingsListMyBookingsQueryKey,
   bookingsListMyBookingsQueryOptions,
@@ -684,6 +769,11 @@ export {
   useBookingsListStudioBookings,
 } from "./useBookingsListStudioBookings.js";
 export {
+  bookingsMarkDepositReceivedMutationKey,
+  bookingsMarkDepositReceivedMutationOptions,
+  useBookingsMarkDepositReceived,
+} from "./useBookingsMarkDepositReceived.js";
+export {
   bookingsNoShowStudioBookingMutationKey,
   bookingsNoShowStudioBookingMutationOptions,
   useBookingsNoShowStudioBooking,
@@ -693,6 +783,16 @@ export {
   bookingsRecordManualDepositMutationOptions,
   useBookingsRecordManualDeposit,
 } from "./useBookingsRecordManualDeposit.js";
+export {
+  bookingsRemoveGalleryPhotoMutationKey,
+  bookingsRemoveGalleryPhotoMutationOptions,
+  useBookingsRemoveGalleryPhoto,
+} from "./useBookingsRemoveGalleryPhoto.js";
+export {
+  bookingsReorderGalleryMutationKey,
+  bookingsReorderGalleryMutationOptions,
+  useBookingsReorderGallery,
+} from "./useBookingsReorderGallery.js";
 export {
   bookingsReorderProvidersMutationKey,
   bookingsReorderProvidersMutationOptions,
@@ -724,6 +824,31 @@ export {
   useBookingsRescheduleStudioBooking,
 } from "./useBookingsRescheduleStudioBooking.js";
 export {
+  bookingsRotateCalendarFeedMutationKey,
+  bookingsRotateCalendarFeedMutationOptions,
+  useBookingsRotateCalendarFeed,
+} from "./useBookingsRotateCalendarFeed.js";
+export {
+  bookingsSearchStudioBookingsQueryKey,
+  bookingsSearchStudioBookingsQueryOptions,
+  useBookingsSearchStudioBookings,
+} from "./useBookingsSearchStudioBookings.js";
+export {
+  bookingsSetCustomerNotesMutationKey,
+  bookingsSetCustomerNotesMutationOptions,
+  useBookingsSetCustomerNotes,
+} from "./useBookingsSetCustomerNotes.js";
+export {
+  bookingsStopRebookReminderMutationKey,
+  bookingsStopRebookReminderMutationOptions,
+  useBookingsStopRebookReminder,
+} from "./useBookingsStopRebookReminder.js";
+export {
+  bookingsUndoDepositReceivedMutationKey,
+  bookingsUndoDepositReceivedMutationOptions,
+  useBookingsUndoDepositReceived,
+} from "./useBookingsUndoDepositReceived.js";
+export {
   bookingsUpdateProviderMutationKey,
   bookingsUpdateProviderMutationOptions,
   useBookingsUpdateProvider,
@@ -738,6 +863,11 @@ export {
   bookingsUpsertProfileMutationOptions,
   useBookingsUpsertProfile,
 } from "./useBookingsUpsertProfile.js";
+export {
+  bookingsWithdrawListingMutationKey,
+  bookingsWithdrawListingMutationOptions,
+  useBookingsWithdrawListing,
+} from "./useBookingsWithdrawListing.js";
 export {
   capApproveAlertMutationKey,
   capApproveAlertMutationOptions,
@@ -774,10 +904,20 @@ export {
   useCapCreatePredefinedArea,
 } from "./useCapCreatePredefinedArea.js";
 export {
+  capCreateWebhookMutationKey,
+  capCreateWebhookMutationOptions,
+  useCapCreateWebhook,
+} from "./useCapCreateWebhook.js";
+export {
   capDeleteFeedMutationKey,
   capDeleteFeedMutationOptions,
   useCapDeleteFeed,
 } from "./useCapDeleteFeed.js";
+export {
+  capDeletePredefinedAreaMutationKey,
+  capDeletePredefinedAreaMutationOptions,
+  useCapDeletePredefinedArea,
+} from "./useCapDeletePredefinedArea.js";
 export {
   capDownloadPublicAttachmentQueryKey,
   capDownloadPublicAttachmentQueryOptions,
@@ -974,10 +1114,125 @@ export {
   useCapUpdateFeed,
 } from "./useCapUpdateFeed.js";
 export {
+  capUpdatePredefinedAreaMutationKey,
+  capUpdatePredefinedAreaMutationOptions,
+  useCapUpdatePredefinedArea,
+} from "./useCapUpdatePredefinedArea.js";
+export {
+  capUpdateWebhookMutationKey,
+  capUpdateWebhookMutationOptions,
+  useCapUpdateWebhook,
+} from "./useCapUpdateWebhook.js";
+export {
   capValidateAlertMutationKey,
   capValidateAlertMutationOptions,
   useCapValidateAlert,
 } from "./useCapValidateAlert.js";
+export {
+  casesAcceptRiskMutationKey,
+  casesAcceptRiskMutationOptions,
+  useCasesAcceptRisk,
+} from "./useCasesAcceptRisk.js";
+export {
+  casesApproveInvestigationMutationKey,
+  casesApproveInvestigationMutationOptions,
+  useCasesApproveInvestigation,
+} from "./useCasesApproveInvestigation.js";
+export {
+  casesChangeActionStatusMutationKey,
+  casesChangeActionStatusMutationOptions,
+  useCasesChangeActionStatus,
+} from "./useCasesChangeActionStatus.js";
+export {
+  casesChangeCaseStatusMutationKey,
+  casesChangeCaseStatusMutationOptions,
+  useCasesChangeCaseStatus,
+} from "./useCasesChangeCaseStatus.js";
+export {
+  casesCreateActionMutationKey,
+  casesCreateActionMutationOptions,
+  useCasesCreateAction,
+} from "./useCasesCreateAction.js";
+export {
+  casesCreateCaseMutationKey,
+  casesCreateCaseMutationOptions,
+  useCasesCreateCase,
+} from "./useCasesCreateCase.js";
+export {
+  casesCreateContributingFactorMutationKey,
+  casesCreateContributingFactorMutationOptions,
+  useCasesCreateContributingFactor,
+} from "./useCasesCreateContributingFactor.js";
+export {
+  casesCreateRiskAssessmentMutationKey,
+  casesCreateRiskAssessmentMutationOptions,
+  useCasesCreateRiskAssessment,
+} from "./useCasesCreateRiskAssessment.js";
+export {
+  casesGetCaseQueryKey,
+  casesGetCaseQueryOptions,
+  useCasesGetCase,
+} from "./useCasesGetCase.js";
+export {
+  casesGetInvestigationQueryKey,
+  casesGetInvestigationQueryOptions,
+  useCasesGetInvestigation,
+} from "./useCasesGetInvestigation.js";
+export {
+  casesGetRiskGridQueryKey,
+  casesGetRiskGridQueryOptions,
+  useCasesGetRiskGrid,
+} from "./useCasesGetRiskGrid.js";
+export {
+  casesListCasesQueryKey,
+  casesListCasesQueryOptions,
+  useCasesListCases,
+} from "./useCasesListCases.js";
+export {
+  casesListContributingFactorsQueryKey,
+  casesListContributingFactorsQueryOptions,
+  useCasesListContributingFactors,
+} from "./useCasesListContributingFactors.js";
+export {
+  casesReturnInvestigationMutationKey,
+  casesReturnInvestigationMutationOptions,
+  useCasesReturnInvestigation,
+} from "./useCasesReturnInvestigation.js";
+export {
+  casesSetRiskGridMutationKey,
+  casesSetRiskGridMutationOptions,
+  useCasesSetRiskGrid,
+} from "./useCasesSetRiskGrid.js";
+export {
+  casesSubmitInvestigationMutationKey,
+  casesSubmitInvestigationMutationOptions,
+  useCasesSubmitInvestigation,
+} from "./useCasesSubmitInvestigation.js";
+export {
+  casesUpdateActionMutationKey,
+  casesUpdateActionMutationOptions,
+  useCasesUpdateAction,
+} from "./useCasesUpdateAction.js";
+export {
+  casesUpdateCaseMutationKey,
+  casesUpdateCaseMutationOptions,
+  useCasesUpdateCase,
+} from "./useCasesUpdateCase.js";
+export {
+  casesUpdateContributingFactorMutationKey,
+  casesUpdateContributingFactorMutationOptions,
+  useCasesUpdateContributingFactor,
+} from "./useCasesUpdateContributingFactor.js";
+export {
+  casesUpdateInvestigationMutationKey,
+  casesUpdateInvestigationMutationOptions,
+  useCasesUpdateInvestigation,
+} from "./useCasesUpdateInvestigation.js";
+export {
+  casesWaiveInvestigationMutationKey,
+  casesWaiveInvestigationMutationOptions,
+  useCasesWaiveInvestigation,
+} from "./useCasesWaiveInvestigation.js";
 export {
   contactSendContactMessageMutationKey,
   contactSendContactMessageMutationOptions,
@@ -2059,6 +2314,11 @@ export {
   useHrGetRoleConfiguration,
 } from "./useHrGetRoleConfiguration.js";
 export {
+  hrGetSetupDepartmentsQueryKey,
+  hrGetSetupDepartmentsQueryOptions,
+  useHrGetSetupDepartments,
+} from "./useHrGetSetupDepartments.js";
+export {
   hrGetSetupGradesQueryKey,
   hrGetSetupGradesQueryOptions,
   useHrGetSetupGrades,
@@ -2609,6 +2869,111 @@ export {
   useHrValidateGrid,
 } from "./useHrValidateGrid.js";
 export {
+  incidentsCloseIncidentMutationKey,
+  incidentsCloseIncidentMutationOptions,
+  useIncidentsCloseIncident,
+} from "./useIncidentsCloseIncident.js";
+export {
+  incidentsCreateAttachmentMutationKey,
+  incidentsCreateAttachmentMutationOptions,
+  useIncidentsCreateAttachment,
+} from "./useIncidentsCreateAttachment.js";
+export {
+  incidentsCreateCategoryMutationKey,
+  incidentsCreateCategoryMutationOptions,
+  useIncidentsCreateCategory,
+} from "./useIncidentsCreateCategory.js";
+export {
+  incidentsCreateChecklistItemMutationKey,
+  incidentsCreateChecklistItemMutationOptions,
+  useIncidentsCreateChecklistItem,
+} from "./useIncidentsCreateChecklistItem.js";
+export {
+  incidentsCreateDamageMutationKey,
+  incidentsCreateDamageMutationOptions,
+  useIncidentsCreateDamage,
+} from "./useIncidentsCreateDamage.js";
+export {
+  incidentsCreateIncidentMutationKey,
+  incidentsCreateIncidentMutationOptions,
+  useIncidentsCreateIncident,
+} from "./useIncidentsCreateIncident.js";
+export {
+  incidentsCreateNoteMutationKey,
+  incidentsCreateNoteMutationOptions,
+  useIncidentsCreateNote,
+} from "./useIncidentsCreateNote.js";
+export {
+  incidentsCreatePartyMutationKey,
+  incidentsCreatePartyMutationOptions,
+  useIncidentsCreateParty,
+} from "./useIncidentsCreateParty.js";
+export {
+  incidentsCreateResourceMutationKey,
+  incidentsCreateResourceMutationOptions,
+  useIncidentsCreateResource,
+} from "./useIncidentsCreateResource.js";
+export {
+  incidentsCreateTimelineEntryMutationKey,
+  incidentsCreateTimelineEntryMutationOptions,
+  useIncidentsCreateTimelineEntry,
+} from "./useIncidentsCreateTimelineEntry.js";
+export {
+  incidentsGetIncidentQueryKey,
+  incidentsGetIncidentQueryOptions,
+  useIncidentsGetIncident,
+} from "./useIncidentsGetIncident.js";
+export {
+  incidentsListCategoriesQueryKey,
+  incidentsListCategoriesQueryOptions,
+  useIncidentsListCategories,
+} from "./useIncidentsListCategories.js";
+export {
+  incidentsListIncidentsQueryKey,
+  incidentsListIncidentsQueryOptions,
+  useIncidentsListIncidents,
+} from "./useIncidentsListIncidents.js";
+export {
+  incidentsOpenIncidentMutationKey,
+  incidentsOpenIncidentMutationOptions,
+  useIncidentsOpenIncident,
+} from "./useIncidentsOpenIncident.js";
+export {
+  incidentsReopenIncidentMutationKey,
+  incidentsReopenIncidentMutationOptions,
+  useIncidentsReopenIncident,
+} from "./useIncidentsReopenIncident.js";
+export {
+  incidentsSetWeatherMutationKey,
+  incidentsSetWeatherMutationOptions,
+  useIncidentsSetWeather,
+} from "./useIncidentsSetWeather.js";
+export {
+  incidentsUpdateCategoryMutationKey,
+  incidentsUpdateCategoryMutationOptions,
+  useIncidentsUpdateCategory,
+} from "./useIncidentsUpdateCategory.js";
+export {
+  incidentsUpdateCheckMutationKey,
+  incidentsUpdateCheckMutationOptions,
+  useIncidentsUpdateCheck,
+} from "./useIncidentsUpdateCheck.js";
+export {
+  incidentsUpdateChecklistItemMutationKey,
+  incidentsUpdateChecklistItemMutationOptions,
+  useIncidentsUpdateChecklistItem,
+} from "./useIncidentsUpdateChecklistItem.js";
+export {
+  incidentsUpdateIncidentMutationKey,
+  incidentsUpdateIncidentMutationOptions,
+  useIncidentsUpdateIncident,
+} from "./useIncidentsUpdateIncident.js";
+export {
+  incidentsUpdatePartyMutationKey,
+  incidentsUpdatePartyMutationOptions,
+  useIncidentsUpdateParty,
+} from "./useIncidentsUpdateParty.js";
+export {
   janitorialCreateAreaMutationKey,
   janitorialCreateAreaMutationOptions,
   useJanitorialCreateArea,
@@ -2779,6 +3144,11 @@ export {
   useMonitoringGetFreshness,
 } from "./useMonitoringGetFreshness.js";
 export {
+  monitoringGetProbeQueryKey,
+  monitoringGetProbeQueryOptions,
+  useMonitoringGetProbe,
+} from "./useMonitoringGetProbe.js";
+export {
   notificationsCreateNotificationSnoozeMutationKey,
   notificationsCreateNotificationSnoozeMutationOptions,
   useNotificationsCreateNotificationSnooze,
@@ -2833,6 +3203,76 @@ export {
   notificationsUpdateNotificationSettingMutationOptions,
   useNotificationsUpdateNotificationSetting,
 } from "./useNotificationsUpdateNotificationSetting.js";
+export {
+  opslogCreateAttachmentMutationKey,
+  opslogCreateAttachmentMutationOptions,
+  useOpslogCreateAttachment,
+} from "./useOpslogCreateAttachment.js";
+export {
+  opslogCreateCategoryMutationKey,
+  opslogCreateCategoryMutationOptions,
+  useOpslogCreateCategory,
+} from "./useOpslogCreateCategory.js";
+export {
+  opslogCreateCommentMutationKey,
+  opslogCreateCommentMutationOptions,
+  useOpslogCreateComment,
+} from "./useOpslogCreateComment.js";
+export {
+  opslogCreateEntryMutationKey,
+  opslogCreateEntryMutationOptions,
+  useOpslogCreateEntry,
+} from "./useOpslogCreateEntry.js";
+export {
+  opslogCreateLogMutationKey,
+  opslogCreateLogMutationOptions,
+  useOpslogCreateLog,
+} from "./useOpslogCreateLog.js";
+export {
+  opslogGetEntryQueryKey,
+  opslogGetEntryQueryOptions,
+  useOpslogGetEntry,
+} from "./useOpslogGetEntry.js";
+export {
+  opslogGetSummarySubscriptionQueryKey,
+  opslogGetSummarySubscriptionQueryOptions,
+  useOpslogGetSummarySubscription,
+} from "./useOpslogGetSummarySubscription.js";
+export {
+  opslogListCategoriesQueryKey,
+  opslogListCategoriesQueryOptions,
+  useOpslogListCategories,
+} from "./useOpslogListCategories.js";
+export {
+  opslogListEntriesQueryKey,
+  opslogListEntriesQueryOptions,
+  useOpslogListEntries,
+} from "./useOpslogListEntries.js";
+export {
+  opslogListLogsQueryKey,
+  opslogListLogsQueryOptions,
+  useOpslogListLogs,
+} from "./useOpslogListLogs.js";
+export {
+  opslogSetSummarySubscriptionMutationKey,
+  opslogSetSummarySubscriptionMutationOptions,
+  useOpslogSetSummarySubscription,
+} from "./useOpslogSetSummarySubscription.js";
+export {
+  opslogUpdateCategoryMutationKey,
+  opslogUpdateCategoryMutationOptions,
+  useOpslogUpdateCategory,
+} from "./useOpslogUpdateCategory.js";
+export {
+  opslogUpdateEntryMutationKey,
+  opslogUpdateEntryMutationOptions,
+  useOpslogUpdateEntry,
+} from "./useOpslogUpdateEntry.js";
+export {
+  opslogUpdateLogMutationKey,
+  opslogUpdateLogMutationOptions,
+  useOpslogUpdateLog,
+} from "./useOpslogUpdateLog.js";
 export {
   organisationsAcceptInvitationMutationKey,
   organisationsAcceptInvitationMutationOptions,

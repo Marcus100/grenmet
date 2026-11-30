@@ -9,11 +9,19 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/studio-api", () => ({
+  addGalleryPhoto: vi.fn(),
   completeLogoUpload: vi.fn(),
+  createCoverUpload: vi.fn(),
+  createGalleryUpload: vi.fn(),
+  listGallery: vi.fn(),
+  removeGalleryPhoto: vi.fn(),
+  reorderGallery: vi.fn(),
   createLogoUpload: vi.fn(),
+  createClosure: vi.fn(),
   createException: vi.fn(),
   createProvider: vi.fn(),
   createService: vi.fn(),
+  deleteClosure: vi.fn(),
   deleteException: vi.fn(),
   findOrganisation: vi.fn(),
   getBusinessTimezone: vi.fn(),
@@ -28,28 +36,46 @@ import { redirect } from "next/navigation";
 import { CONTACT_MESSAGES } from "@/lib/business-contact";
 import { getSession } from "@/lib/session";
 import {
+  addGalleryPhoto,
   completeLogoUpload,
+  createClosure,
+  createCoverUpload,
   createException,
+  createGalleryUpload,
   createLogoUpload,
   createProvider,
   createService,
+  deleteClosure,
   deleteException,
   findOrganisation,
   getBusinessTimezone,
   getProfile,
+  listGallery,
+  removeGalleryPhoto,
+  reorderGallery,
   replaceHours,
   saveProfile,
   updateProvider,
   updateService,
 } from "@/lib/studio-api";
 import {
+  addGalleryPhotoAction,
+  finishCoverUploadAction,
+  finishGalleryUploadAction,
   finishLogoUploadAction,
+  loadGalleryAction,
+  removeGalleryPhotoAction,
   removeTimeOffAction,
+  reopenClosureAction,
+  reorderGalleryAction,
+  saveClosureAction,
   saveHoursAction,
   saveProfileAction,
   saveProviderAction,
   saveServiceAction,
   saveTimeOffAction,
+  startCoverUploadAction,
+  startGalleryUploadAction,
   startLogoUploadAction,
 } from "./actions";
 
@@ -58,6 +84,12 @@ const ADMIN_ACCESS = /admin access/u;
 const IDLE = { status: "idle" } as const;
 const SERVICE_ID = "44444444-4444-4444-8444-444444444444";
 const EXCEPTION_ID = "55555555-5555-4555-8555-555555555555";
+const CLOSURE_ID = "66666666-6666-4666-8666-666666666666";
+const CHRISTMAS = {
+  startsOn: "2026-12-25",
+  endsOn: "2026-12-25",
+  reason: "Christmas",
+};
 const LEAVE = {
   providerId: PROVIDER_ID,
   startsAt: "2026-11-20T09:00",
@@ -207,8 +239,11 @@ describe("profile", () => {
       contact_whatsapp: null,
       contact_instagram: null,
       contact_email: null,
+      about: null,
       brand_color: null,
       logo_file_id: null,
+      cover_file_id: null,
+      business_type: null,
       listed: false,
       category: null,
       short_description: null,
@@ -623,7 +658,7 @@ describe("brand", () => {
     expect(result).toMatchObject({
       status: "error",
       kind: "conflict",
-      message: "That logo did not finish uploading for this business.",
+      message: "That image did not finish uploading for this business.",
     });
   });
 
@@ -737,8 +772,149 @@ describe("services", () => {
       buffer_before_min: 0,
       buffer_after_min: 10,
       price_minor: 15_000,
+      price_varies: false,
       deposit_minor: 2550,
       active: true,
+      rebook_after_days: null,
+      is_add_on: false,
+      also_add_on: false,
+      add_on_categories: null,
+      new_clients_only: false,
+      first_visit_lead_days: null,
+      first_visit_categories: null,
+    });
+  });
+
+  it("saves a reminder to book again in days (#2054)", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, rebookAfterDays: " 42 " })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ rebook_after_days: 42 })
+    );
+  });
+
+  it.each(["0", "366", "4.5", "six"])(
+    "refuses %s reminder days before the API",
+    async (days) => {
+      expect(
+        await saveServiceAction(
+          SLUG,
+          IDLE,
+          form({ ...SERVICE, rebookAfterDays: days })
+        )
+      ).toMatchObject({
+        status: "error",
+        message: "Reminder days are a whole number from 1 to 365.",
+      });
+      expect(createService).not.toHaveBeenCalled();
+    }
+  );
+
+  it("never saves a reminder on an add-on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", rebookAfterDays: "30" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, rebook_after_days: null })
+    );
+  });
+
+  it("saves a starting price when the box is ticked (#2054)", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, priceVaries: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ price_minor: 15_000, price_varies: true })
+    );
+  });
+
+  it("never saves a starting price on an add-on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", priceVaries: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, price_varies: false })
+    );
+  });
+
+  it("saves an add-on with the categories it follows", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", addOnCategory: ["Lashes", " Brows "] })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        is_add_on: true,
+        add_on_categories: ["Lashes", "Brows"],
+      })
+    );
+  });
+
+  it("offers an add-on with every main service when no category is ticked", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(SLUG, IDLE, form({ ...SERVICE, isAddOn: "on" }));
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, add_on_categories: null })
+    );
+  });
+
+  it("ignores ticked categories on a main service", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, addOnCategory: ["Lashes"] })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: false, add_on_categories: null })
+    );
+  });
+
+  it("says plainly that a service with upcoming bookings cannot become an add-on (409)", async () => {
+    vi.mocked(updateService).mockRejectedValue(
+      apiError(409, {
+        detail:
+          "This service has upcoming bookings, so it cannot become an add-on yet",
+      })
+    );
+    const result = await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, serviceId: SERVICE_ID, isAddOn: "on" })
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      message:
+        "This service has upcoming bookings, so it cannot become an add-on yet.",
     });
   });
 
@@ -990,5 +1166,1520 @@ describe("time off", () => {
       await removeTimeOffAction(SLUG, EXCEPTION_ID, IDLE, form({}))
     ).toMatchObject({ status: "error", kind: "not_found" });
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe("deposit rule", () => {
+  it("saves the rule and keeps every other stored field as it is", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_mode: "none",
+      deposit_percent: null,
+      deposit_fixed_minor: null,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "percent",
+        depositPercent: "50",
+      })
+    );
+    expect(result).toMatchObject({
+      status: "success",
+      message: "Deposit rule saved.",
+    });
+    expect(saveProfile).toHaveBeenCalledWith("tok", ORG_ID, {
+      ...(STORED as object),
+      deposit_mode: "percent",
+      deposit_percent: 50,
+      deposit_fixed_minor: null,
+      deposit_min_price_minor: null,
+      deposit_non_refundable: false,
+    });
+  });
+
+  it("saves a changed deposit hold in minutes", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositHoldMinutes: "1440" })
+    );
+    expect(result).toMatchObject({ status: "success" });
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_hold_minutes: 1440 })
+    );
+  });
+
+  it("clears the deposit hold to null when the default is chosen", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_hold_minutes: 120,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositHoldMinutes: "default" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_hold_minutes: null })
+    );
+  });
+
+  it("keeps the stored hold when the field is not sent (unchanged)", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_hold_minutes: 2880,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositMode: "percent", depositPercent: "10" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_hold_minutes: 2880 })
+    );
+  });
+
+  it("refuses a hold outside 1 to 10080 minutes without saving", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    for (const depositHoldMinutes of ["0", "10081", "1.5", "soon"]) {
+      const result = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ section: "deposit", depositHoldMinutes })
+      );
+      expect(result).not.toMatchObject({ status: "success" });
+    }
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's own refusal of the hold as an error, not a success", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockRejectedValue(
+      apiError(422, {
+        detail: "Validation error",
+        errors: [
+          {
+            loc: ["body", "deposit_hold_minutes"],
+            msg: "Input should be less than or equal to 10080",
+          },
+        ],
+      })
+    );
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositHoldMinutes: "1440" })
+    );
+    expect(result).not.toMatchObject({ status: "success" });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("saves a fixed amount in minor units and keeps the payment choice", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "fixed",
+        depositFixed: "25.50",
+      })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_mode: "fixed",
+        deposit_percent: null,
+        deposit_fixed_minor: 2550,
+        payment_at_booking: "full_price",
+        contact_phone: "+14734401234",
+      })
+    );
+  });
+
+  it("switches the rule off as none with no amounts when the switch is left off", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_mode: "percent",
+      deposit_percent: 50,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositMode: "percent", depositPercent: "50" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_mode: "none",
+        deposit_percent: null,
+        deposit_fixed_minor: null,
+      })
+    );
+  });
+
+  it("refuses a percentage or amount outside the rules without calling the API", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    const percent = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "percent",
+        depositPercent: "101",
+      })
+    );
+    expect(percent).toMatchObject({ status: "error", kind: "invalid" });
+    const amount = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "fixed",
+        depositFixed: "0",
+      })
+    );
+    expect(amount).toMatchObject({ status: "error", kind: "invalid" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a deposit before the business has a profile", async () => {
+    vi.mocked(getProfile).mockResolvedValue(null);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "percent",
+        depositPercent: "50",
+      })
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      message: "Save the business profile first, then set a deposit.",
+    });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member before any deposit is saved", async () => {
+    org("member");
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "percent",
+        depositPercent: "50",
+      })
+    );
+    expect(result).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("deposit options and booking policy", () => {
+  const RULE = {
+    section: "deposit",
+    depositRequired: "on",
+    depositMode: "fixed",
+    depositFixed: "40",
+  };
+
+  it("saves the non-refundable switch and the lowest price that takes a deposit", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        ...RULE,
+        depositNonRefundable: "on",
+        depositMinPrice: "50",
+      })
+    );
+    expect(result).toMatchObject({ status: "success" });
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_fixed_minor: 4000,
+        deposit_non_refundable: true,
+        deposit_min_price_minor: 5000,
+      })
+    );
+  });
+
+  it("turns the non-refundable switch off when it is left unticked (the default)", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_non_refundable: true,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(SLUG, IDLE, form(RULE));
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_non_refundable: false })
+    );
+  });
+
+  it("clears the minimum when the field is blank and keeps it when the rule is off", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_min_price_minor: 5000,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(SLUG, IDLE, form({ ...RULE, depositMinPrice: "" }));
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_min_price_minor: null })
+    );
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "deposit", depositNonRefundable: "on" })
+    );
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_mode: "none",
+        deposit_min_price_minor: 5000,
+        deposit_non_refundable: true,
+      })
+    );
+  });
+
+  it("refuses a bad minimum price without calling the API", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ ...RULE, depositMinPrice: "0" })
+    );
+    expect(result).toMatchObject({ status: "error", kind: "invalid" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("switches add-ons on and off, keeping the rest of the profile", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const on = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "addons", addOnsEnabled: "on" })
+    );
+    expect(on).toMatchObject({
+      status: "success",
+      message: "Add-ons setting saved.",
+    });
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        add_ons_enabled: true,
+        payment_at_booking: "full_price",
+      })
+    );
+    await saveProfileAction(SLUG, IDLE, form({ section: "addons" }));
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ add_ons_enabled: false })
+    );
+  });
+
+  it("saves the booking policy as plain text with its line breaks", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "policy",
+        bookingPolicy: "  Late fee: EC$20.\r\n\r\nNo-shows pay in full.  ",
+      })
+    );
+    expect(result).toMatchObject({
+      status: "success",
+      message: "Booking policy saved.",
+    });
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        booking_policy: "Late fee: EC$20.\n\nNo-shows pay in full.",
+        payment_at_booking: "full_price",
+      })
+    );
+  });
+
+  it("clears the policy when it is blank, and keeps the deposit rule as stored", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      booking_policy: "Old text",
+      deposit_mode: "percent",
+      deposit_percent: 20,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: " " })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        booking_policy: null,
+        deposit_mode: "percent",
+        deposit_percent: 20,
+      })
+    );
+  });
+
+  it("refuses a policy over 1000 characters and accepts exactly 1000", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const over = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "a".repeat(1001) })
+    );
+    expect(over).toMatchObject({ status: "error", kind: "invalid" });
+    expect(saveProfile).not.toHaveBeenCalled();
+    const exact = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "a".repeat(1000) })
+    );
+    expect(exact).toMatchObject({ status: "success" });
+  });
+
+  it("asks for the profile before a policy is saved", async () => {
+    vi.mocked(getProfile).mockResolvedValue(null);
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "Text" })
+    );
+    expect(result).toMatchObject({ status: "error", kind: "invalid" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("business type and cover photo", () => {
+  const COVER = "7a1c2a3e-1b2c-4d5e-8f90-a1b2c3d4e5f7";
+
+  it("saves the type and the cover photo with the profile", async () => {
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ ...PROFILE, businessType: "home_services", coverFileId: COVER })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        business_type: "home_services",
+        cover_file_id: COVER,
+      })
+    );
+  });
+
+  it("clears both when they are blank", async () => {
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ ...PROFILE, businessType: "", coverFileId: "" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ business_type: null, cover_file_id: null })
+    );
+  });
+
+  it("refuses an unknown type or a malformed cover id before the API", async () => {
+    expect(
+      await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...PROFILE, businessType: "spa" })
+      )
+    ).toMatchObject({ status: "error" });
+    expect(
+      await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...PROFILE, coverFileId: "nope" })
+      )
+    ).toMatchObject({ status: "error" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("starts a booking-cover upload with the 5 MB limit", async () => {
+    vi.mocked(createCoverUpload).mockResolvedValue({
+      id: COVER,
+      url: "https://storage.test/put",
+      headers: {},
+    } as never);
+    expect(
+      await startCoverUploadAction(SLUG, {
+        contentType: "image/jpeg",
+        sizeBytes: 4 * 1024 * 1024,
+      })
+    ).toMatchObject({ ok: true, target: { id: COVER } });
+    expect(createCoverUpload).toHaveBeenCalledWith("tok", ORG_ID, {
+      content_type: "image/jpeg",
+      size_bytes: 4 * 1024 * 1024,
+    });
+    expect(
+      await startCoverUploadAction(SLUG, {
+        contentType: "image/jpeg",
+        sizeBytes: 6 * 1024 * 1024,
+      })
+    ).toMatchObject({ ok: false });
+    expect(
+      await startCoverUploadAction(SLUG, {
+        contentType: "image/svg+xml",
+        sizeBytes: 10,
+      })
+    ).toMatchObject({ ok: false });
+    expect(createCoverUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a member before any cover upload starts", async () => {
+    org("member");
+    expect(
+      await startCoverUploadAction(SLUG, {
+        contentType: "image/png",
+        sizeBytes: 10,
+      })
+    ).toEqual({ ok: false, message: expect.stringMatching(ADMIN_ACCESS) });
+    expect(createCoverUpload).not.toHaveBeenCalled();
+  });
+
+  it("words a refused cover photo plainly, naming the cover photo", async () => {
+    vi.mocked(createCoverUpload).mockRejectedValue(apiError(503, {}));
+    expect(
+      await startCoverUploadAction(SLUG, {
+        contentType: "image/png",
+        sizeBytes: 10,
+      })
+    ).toEqual({
+      ok: false,
+      message:
+        "Cover photo uploads are not available right now. Save the profile without a new cover photo, or try again later.",
+    });
+  });
+
+  it("confirms a finished cover upload and refuses a malformed id", async () => {
+    vi.mocked(completeLogoUpload).mockResolvedValue({ id: COVER } as never);
+    expect(await finishCoverUploadAction(SLUG, COVER)).toEqual({
+      ok: true,
+      fileId: COVER,
+    });
+    expect(await finishCoverUploadAction(SLUG, "x")).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("explains a 409 on save as an upload that did not finish", async () => {
+    vi.mocked(saveProfile).mockRejectedValue(
+      apiError(409, { detail: "Cover photo must be a finished upload" })
+    );
+    expect(
+      await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...PROFILE, coverFileId: COVER })
+      )
+    ).toMatchObject({
+      kind: "conflict",
+      message: "That image did not finish uploading for this business.",
+    });
+  });
+
+  it("posts the stored cover and type unchanged when another section is saved", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      cover_file_id: COVER,
+      business_type: "tours",
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "contact", contactPhone: "+14734401234" })
+    );
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "payments", paymentAtBooking: "deposit" })
+    );
+    for (const call of vi.mocked(saveProfile).mock.calls) {
+      expect(call[2]).toMatchObject({
+        cover_file_id: COVER,
+        business_type: "tours",
+      });
+    }
+    expect(saveProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("posts null for both when the profile form clears them over a stored value", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      cover_file_id: COVER,
+      business_type: "tours",
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ ...PROFILE, businessType: "", coverFileId: "" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ cover_file_id: null, business_type: null })
+    );
+  });
+});
+
+describe("booking request hygiene", () => {
+  const REQUESTS = {
+    section: "requests",
+    expiryMode: "hours",
+    pendingExpiryHours: "48",
+    maxOpenPerCustomer: "4",
+  };
+
+  it("saves the window and the limit and keeps every other stored field", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    const result = await saveProfileAction(SLUG, IDLE, form(REQUESTS));
+    expect(result).toMatchObject({
+      status: "success",
+      message: "Booking request settings saved.",
+    });
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        pending_expiry_hours: 48,
+        max_open_per_customer: 4,
+        display_name: "Sea Salt Spa",
+      })
+    );
+  });
+
+  it("sends null for Only at the start time", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ ...REQUESTS, expiryMode: "start", pendingExpiryHours: "" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ pending_expiry_hours: null })
+    );
+  });
+
+  it("accepts the bounds and refuses values outside them before any save", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    for (const values of [
+      { pendingExpiryHours: "1", maxOpenPerCustomer: "1" },
+      { pendingExpiryHours: "168", maxOpenPerCustomer: "20" },
+    ]) {
+      const ok = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REQUESTS, ...values })
+      );
+      expect(ok).toMatchObject({ status: "success" });
+    }
+    vi.mocked(saveProfile).mockClear();
+    for (const values of [
+      { pendingExpiryHours: "0" },
+      { pendingExpiryHours: "169" },
+      { pendingExpiryHours: "2.5" },
+      { pendingExpiryHours: "" },
+      { maxOpenPerCustomer: "0" },
+      { maxOpenPerCustomer: "21" },
+      { maxOpenPerCustomer: "" },
+    ]) {
+      const bad = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REQUESTS, ...values })
+      );
+      expect(bad).toMatchObject({ status: "error", kind: "invalid" });
+    }
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps both stored values when another section saves", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      pending_expiry_hours: null,
+      max_open_per_customer: 7,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "No late arrivals." })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        pending_expiry_hours: null,
+        max_open_per_customer: 7,
+      })
+    );
+  });
+
+  it("refuses a member before any save", async () => {
+    org("member");
+    const result = await saveProfileAction(SLUG, IDLE, form(REQUESTS));
+    expect(result).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("deposit collection and instructions", () => {
+  beforeEach(() => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_collection: "online",
+      deposit_instructions: "Old note",
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+  });
+
+  it("saves paid-to-me with trimmed plain-text instructions and keeps the card choice as stored", async () => {
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "payments",
+        depositCollection: "business",
+        depositInstructions: "  Send it to account 1234.\r\nThen reply.  ",
+      })
+    );
+    expect(result).toMatchObject({ status: "success" });
+    const body = vi.mocked(saveProfile).mock.calls[0]?.[2] as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({
+      deposit_collection: "business",
+      deposit_instructions: "Send it to account 1234.\nThen reply.",
+      payment_at_booking: "full_price",
+    });
+  });
+
+  it("clears the instructions when the box is blank", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "payments",
+        depositCollection: "business",
+        depositInstructions: "   ",
+      })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_instructions: null })
+    );
+  });
+
+  it("keeps the stored instructions when switching to online, where the box is not on the page", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "payments",
+        depositCollection: "online",
+        paymentAtBooking: "deposit",
+      })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_collection: "online",
+        deposit_instructions: "Old note",
+        payment_at_booking: "deposit",
+      })
+    );
+  });
+
+  it("keeps everything stored when a payments save names neither field", async () => {
+    await saveProfileAction(SLUG, IDLE, form({ section: "payments" }));
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_collection: "online",
+        deposit_instructions: "Old note",
+        payment_at_booking: "full_price",
+      })
+    );
+  });
+
+  it("ignores an unknown collection value instead of sending it", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "payments", depositCollection: "cheque" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ deposit_collection: "online" })
+    );
+  });
+
+  it("refuses instructions over 500 characters and accepts exactly 500", async () => {
+    const over = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "payments",
+        depositCollection: "business",
+        depositInstructions: "a".repeat(501),
+      })
+    );
+    expect(over).toMatchObject({ status: "error", kind: "invalid" });
+    expect(saveProfile).not.toHaveBeenCalled();
+    const exact = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "payments",
+        depositCollection: "business",
+        depositInstructions: "a".repeat(500),
+      })
+    );
+    expect(exact).toMatchObject({ status: "success" });
+  });
+
+  it("maps a refusal from the API to plain wording", async () => {
+    vi.mocked(saveProfile).mockRejectedValue(
+      apiError(403, { detail: "Forbidden" })
+    );
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "payments", depositCollection: "business" })
+    );
+    expect(result).toMatchObject({ status: "error", kind: "forbidden" });
+  });
+
+  it("leaves the instructions and collection alone when another section saves", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "deposit",
+        depositRequired: "on",
+        depositMode: "percent",
+        depositPercent: "20",
+      })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        deposit_collection: "online",
+        deposit_instructions: "Old note",
+      })
+    );
+  });
+});
+
+describe("late fee", () => {
+  beforeEach(() => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      late_fee_minor: 2000,
+      late_grace_min: 15,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+  });
+
+  it("saves the fee in minor units and the grace in minutes with the policy", async () => {
+    const result = await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "policy",
+        bookingPolicy: "Be kind",
+        lateFee: "25.50",
+        lateGrace: "10",
+      })
+    );
+    expect(result).toMatchObject({ status: "success" });
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        booking_policy: "Be kind",
+        late_fee_minor: 2550,
+        late_grace_min: 10,
+      })
+    );
+  });
+
+  it("sends null for a blank or zero fee (no late fee) and 0 for a blank grace", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "", lateFee: "", lateGrace: "" })
+    );
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ late_fee_minor: null, late_grace_min: 0 })
+    );
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({
+        section: "policy",
+        bookingPolicy: "",
+        lateFee: "0",
+        lateGrace: "0",
+      })
+    );
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ late_fee_minor: null, late_grace_min: 0 })
+    );
+  });
+
+  it("keeps the stored fee and grace when the form does not carry them", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "Text" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ late_fee_minor: 2000, late_grace_min: 15 })
+    );
+  });
+
+  it("keeps the stored fee when another section saves", async () => {
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "addons", addOnsEnabled: "on" })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ late_fee_minor: 2000, late_grace_min: 15 })
+    );
+  });
+
+  it.each([
+    ["abc", "15"],
+    ["-5", "15"],
+    ["20.555", "15"],
+    ["2000000", "15"],
+    ["20", "241"],
+    ["20", "-1"],
+    ["20", "1.5"],
+  ])(
+    "refuses fee %s with grace %s without calling the API",
+    async (fee, grace) => {
+      const result = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({
+          section: "policy",
+          bookingPolicy: "",
+          lateFee: fee,
+          lateGrace: grace,
+        })
+      );
+      expect(result).toMatchObject({ status: "error", kind: "invalid" });
+      expect(saveProfile).not.toHaveBeenCalled();
+    }
+  );
+
+  it("accepts the grace limits 0 and 240", async () => {
+    for (const grace of ["0", "240"]) {
+      const result = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({
+          section: "policy",
+          bookingPolicy: "",
+          lateFee: "20",
+          lateGrace: grace,
+        })
+      );
+      expect(result).toMatchObject({ status: "success" });
+    }
+  });
+});
+
+describe("also offer as an add-on", () => {
+  it("sends also_add_on with the categories", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, alsoAddOn: "on", addOnCategory: ["Lashes"] })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        is_add_on: false,
+        also_add_on: true,
+        add_on_categories: ["Lashes"],
+      })
+    );
+  });
+
+  it("sends also_add_on with no categories as null (every main service)", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(SLUG, IDLE, form({ ...SERVICE, alsoAddOn: "on" }));
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ also_add_on: true, add_on_categories: null })
+    );
+  });
+
+  it("never sends both: add-on only wins", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, isAddOn: "on", alsoAddOn: "on" })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ is_add_on: true, also_add_on: false })
+    );
+  });
+
+  it("sends false, never null, for a plain main service so it can be switched off", async () => {
+    vi.mocked(updateService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, serviceId: SERVICE_ID })
+    );
+    expect(updateService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      SERVICE_ID,
+      expect.objectContaining({ also_add_on: false, is_add_on: false })
+    );
+  });
+});
+
+describe("new clients only (services)", () => {
+  const NEW_CLIENTS = { newClientsOnly: "on" };
+
+  it("sends the lead time and categories when the switch is on", async () => {
+    vi.mocked(createService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({
+        ...SERVICE,
+        ...NEW_CLIENTS,
+        firstVisitLeadDays: "2",
+        firstVisitCategory: ["Lashes", " Brows "],
+      })
+    );
+    expect(createService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({
+        new_clients_only: true,
+        first_visit_lead_days: 2,
+        first_visit_categories: ["Lashes", "Brows"],
+      })
+    );
+  });
+
+  it("sends null for a blank lead time and no categories", async () => {
+    vi.mocked(updateService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({
+        ...SERVICE,
+        serviceId: SERVICE_ID,
+        ...NEW_CLIENTS,
+        firstVisitLeadDays: " ",
+      })
+    );
+    expect(updateService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      SERVICE_ID,
+      expect.objectContaining({
+        new_clients_only: true,
+        first_visit_lead_days: null,
+        first_visit_categories: null,
+      })
+    );
+  });
+
+  it("sends the switch off with null lead time and categories, even if fields were sent", async () => {
+    vi.mocked(updateService).mockResolvedValue({} as never);
+    await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({
+        ...SERVICE,
+        serviceId: SERVICE_ID,
+        firstVisitLeadDays: "5",
+        firstVisitCategory: ["Lashes"],
+      })
+    );
+    expect(updateService).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      SERVICE_ID,
+      expect.objectContaining({
+        new_clients_only: false,
+        first_visit_lead_days: null,
+        first_visit_categories: null,
+      })
+    );
+  });
+
+  it("refuses a lead time outside 0 to 60 without calling the API", async () => {
+    const result = await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, ...NEW_CLIENTS, firstVisitLeadDays: "61" })
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      message: "Book-ahead days are a whole number from 0 to 60.",
+    });
+    expect(createService).not.toHaveBeenCalled();
+  });
+
+  it("refuses a fractional lead time", async () => {
+    const result = await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, ...NEW_CLIENTS, firstVisitLeadDays: "2.5" })
+    );
+    expect(result).toMatchObject({ status: "error" });
+    expect(createService).not.toHaveBeenCalled();
+  });
+
+  it("refuses new-clients-only together with an add-on, without calling the API", async () => {
+    const result = await saveServiceAction(
+      SLUG,
+      IDLE,
+      form({ ...SERVICE, ...NEW_CLIENTS, isAddOn: "on" })
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      message:
+        "A service for new clients only cannot also be an add-on. Turn one of them off.",
+    });
+    expect(createService).not.toHaveBeenCalled();
+  });
+});
+
+describe("closed days", () => {
+  it("refuses a member before any add or reopen", async () => {
+    org("member");
+    expect(await saveClosureAction(SLUG, IDLE, form(CHRISTMAS))).toMatchObject({
+      status: "error",
+      kind: "forbidden",
+    });
+    expect(
+      await reopenClosureAction(SLUG, CLOSURE_ID, IDLE, form({}))
+    ).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(createClosure).not.toHaveBeenCalled();
+    expect(deleteClosure).not.toHaveBeenCalled();
+  });
+
+  it("closes the typed days as whole local days, with the reason", async () => {
+    org("admin");
+    vi.mocked(createClosure).mockResolvedValue({
+      id: CLOSURE_ID,
+      starts_on: CHRISTMAS.startsOn,
+      ends_on: CHRISTMAS.endsOn,
+      reason: "Christmas",
+      created_at: "2026-11-01T12:00:00Z",
+      affected_bookings: [],
+    });
+    expect(await saveClosureAction(SLUG, IDLE, form(CHRISTMAS))).toEqual({
+      status: "success",
+      message: "Closed days added.",
+      affected: [],
+    });
+    expect(createClosure).toHaveBeenCalledWith("tok", ORG_ID, {
+      starts_on: "2026-12-25",
+      ends_on: "2026-12-25",
+      reason: "Christmas",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/studio/${SLUG}/settings`);
+  });
+
+  it("sends a null reason when none is typed, and returns the bookings the API reports", async () => {
+    org("owner");
+    vi.mocked(createClosure).mockResolvedValue({
+      id: CLOSURE_ID,
+      starts_on: "2026-12-30",
+      ends_on: "2027-01-02",
+      reason: null,
+      created_at: "2026-11-01T12:00:00Z",
+      affected_bookings: [
+        {
+          id: "99999999-9999-4999-8999-999999999999",
+          starts_at: "2026-12-31T13:00:00Z",
+          customer_first_name: "Ana",
+        },
+      ],
+    });
+    const result = await saveClosureAction(
+      SLUG,
+      IDLE,
+      form({ startsOn: "2026-12-30", endsOn: "2027-01-02", reason: "  " })
+    );
+    expect(createClosure).toHaveBeenCalledWith("tok", ORG_ID, {
+      starts_on: "2026-12-30",
+      ends_on: "2027-01-02",
+      reason: null,
+    });
+    expect(result).toMatchObject({
+      status: "success",
+      affected: [
+        {
+          id: "99999999-9999-4999-8999-999999999999",
+          startsAt: "2026-12-31T13:00:00Z",
+          customerFirstName: "Ana",
+        },
+      ],
+    });
+  });
+
+  it("refuses an end before the start, or a missing day, without calling the API", async () => {
+    org("admin");
+    expect(
+      await saveClosureAction(
+        SLUG,
+        IDLE,
+        form({ ...CHRISTMAS, endsOn: "2026-12-24" })
+      )
+    ).toMatchObject({
+      status: "error",
+      kind: "invalid",
+      fields: { endsOn: "The end date can't be before the start date." },
+    });
+    expect(
+      await saveClosureAction(SLUG, IDLE, form({ ...CHRISTMAS, startsOn: "" }))
+    ).toMatchObject({
+      fields: { startsOn: "Choose the first closed day." },
+    });
+    expect(createClosure).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reason over the API's limit without calling the API", async () => {
+    org("admin");
+    expect(
+      await saveClosureAction(
+        SLUG,
+        IDLE,
+        form({ ...CHRISTMAS, reason: "x".repeat(201) })
+      )
+    ).toMatchObject({
+      status: "error",
+      kind: "invalid",
+      fields: { reason: "Keep the reason to 200 characters or fewer." },
+    });
+    expect(createClosure).not.toHaveBeenCalled();
+  });
+
+  it("maps the API's own 422 to the field it names, without reporting it", async () => {
+    org("admin");
+    vi.mocked(createClosure).mockRejectedValue(
+      apiError(422, {
+        detail: "Validation error",
+        errors: [
+          {
+            type: "value_error",
+            loc: ["body"],
+            msg: "Value error, ends_on must not be before starts_on",
+          },
+        ],
+      })
+    );
+    expect(await saveClosureAction(SLUG, IDLE, form(CHRISTMAS))).toMatchObject({
+      status: "error",
+      kind: "invalid",
+      message: "Check the highlighted fields.",
+      fields: { endsOn: "The end date can't be before the start date." },
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a server fault from the save", async () => {
+    org("admin");
+    const fault = apiError(500);
+    vi.mocked(createClosure).mockRejectedValue(fault);
+    expect(await saveClosureAction(SLUG, IDLE, form(CHRISTMAS))).toMatchObject({
+      status: "error",
+      kind: "unavailable",
+    });
+    expect(reportError).toHaveBeenCalledWith(fault, "studio");
+  });
+
+  it("reopens one closure for the resolved organisation", async () => {
+    org("owner");
+    vi.mocked(deleteClosure).mockResolvedValue(undefined);
+    expect(await reopenClosureAction(SLUG, CLOSURE_ID, IDLE, form({}))).toEqual(
+      { status: "success", message: "Closed days reopened." }
+    );
+    expect(deleteClosure).toHaveBeenCalledWith("tok", ORG_ID, CLOSURE_ID);
+  });
+
+  it("treats a closure already gone (404) as reopened, revalidates and reports nothing", async () => {
+    org("admin");
+    vi.mocked(deleteClosure).mockRejectedValue(apiError(404, { detail: "x" }));
+    expect(await reopenClosureAction(SLUG, CLOSURE_ID, IDLE, form({}))).toEqual(
+      { status: "success", message: "Closed days reopened." }
+    );
+    expect(revalidatePath).toHaveBeenCalledWith(`/studio/${SLUG}/settings`);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("still reports a server fault from the reopen", async () => {
+    org("admin");
+    const fault = apiError(500);
+    vi.mocked(deleteClosure).mockRejectedValue(fault);
+    expect(
+      await reopenClosureAction(SLUG, CLOSURE_ID, IDLE, form({}))
+    ).toMatchObject({ status: "error", kind: "unavailable" });
+    expect(reportError).toHaveBeenCalledWith(fault, "studio");
+  });
+});
+
+describe("gallery", () => {
+  const PHOTO = "88888888-8888-4888-8888-888888888888";
+  const FILE = "99999999-9999-4999-8999-999999999999";
+  const STORED_PHOTO = { id: PHOTO, file_id: FILE };
+
+  beforeEach(() => {
+    org("admin");
+  });
+
+  it("starts a booking-gallery upload with the 5 MB limit", async () => {
+    vi.mocked(createGalleryUpload).mockResolvedValue({
+      id: FILE,
+      url: "https://storage.test/put",
+      headers: {},
+    } as never);
+
+    expect(
+      await startGalleryUploadAction(SLUG, {
+        contentType: "image/webp",
+        sizeBytes: 4 * 1024 * 1024,
+      })
+    ).toMatchObject({ ok: true, target: { id: FILE } });
+    expect(createGalleryUpload).toHaveBeenCalledWith("tok", ORG_ID, {
+      content_type: "image/webp",
+      size_bytes: 4 * 1024 * 1024,
+    });
+    expect(
+      await startGalleryUploadAction(SLUG, {
+        contentType: "image/webp",
+        sizeBytes: 6 * 1024 * 1024,
+      })
+    ).toMatchObject({ ok: false, message: expect.stringContaining("5 MB") });
+    expect(
+      await startGalleryUploadAction(SLUG, {
+        contentType: "image/svg+xml",
+        sizeBytes: 10,
+      })
+    ).toMatchObject({ ok: false });
+    expect(createGalleryUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it("words a refused photograph without pointing at the profile save", async () => {
+    vi.mocked(createGalleryUpload).mockRejectedValue(apiError(503, {}));
+    expect(
+      await startGalleryUploadAction(SLUG, {
+        contentType: "image/png",
+        sizeBytes: 10,
+      })
+    ).toEqual({
+      ok: false,
+      message:
+        "Photo uploads are not available right now. Try again later. Your other settings are not affected.",
+    });
+  });
+
+  it("confirms a finished photograph upload and refuses a malformed id", async () => {
+    vi.mocked(completeLogoUpload).mockResolvedValue({ id: FILE } as never);
+    expect(await finishGalleryUploadAction(SLUG, FILE)).toEqual({
+      ok: true,
+      fileId: FILE,
+    });
+    expect(await finishGalleryUploadAction(SLUG, "nope")).toMatchObject({
+      ok: false,
+    });
+    vi.mocked(completeLogoUpload).mockRejectedValue(apiError(409, {}));
+    expect(await finishGalleryUploadAction(SLUG, FILE)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("adds a photograph and answers the stored gallery", async () => {
+    vi.mocked(addGalleryPhoto).mockResolvedValue(STORED_PHOTO as never);
+    vi.mocked(listGallery).mockResolvedValue([STORED_PHOTO] as never);
+
+    expect(await addGalleryPhotoAction(SLUG, FILE)).toEqual({
+      ok: true,
+      photos: [{ id: PHOTO, fileId: FILE }],
+    });
+    expect(addGalleryPhoto).toHaveBeenCalledWith("tok", ORG_ID, FILE);
+    expect(revalidatePath).toHaveBeenCalledWith(`/studio/${SLUG}/settings`);
+  });
+
+  it("refuses a malformed file id or photograph id before any call", async () => {
+    expect(await addGalleryPhotoAction(SLUG, "nope")).toMatchObject({
+      ok: false,
+    });
+    expect(await removeGalleryPhotoAction(SLUG, "nope")).toMatchObject({
+      ok: false,
+    });
+    expect(await reorderGalleryAction(SLUG, [])).toMatchObject({ ok: false });
+    expect(await reorderGalleryAction(SLUG, [PHOTO, "nope"])).toMatchObject({
+      ok: false,
+    });
+    expect(addGalleryPhoto).not.toHaveBeenCalled();
+    expect(removeGalleryPhoto).not.toHaveBeenCalled();
+    expect(reorderGallery).not.toHaveBeenCalled();
+  });
+
+  it("removes a photograph and answers what is left", async () => {
+    vi.mocked(removeGalleryPhoto).mockResolvedValue(undefined as never);
+    vi.mocked(listGallery).mockResolvedValue([] as never);
+
+    expect(await removeGalleryPhotoAction(SLUG, PHOTO)).toEqual({
+      ok: true,
+      photos: [],
+    });
+    expect(removeGalleryPhoto).toHaveBeenCalledWith("tok", ORG_ID, PHOTO);
+  });
+
+  it("saves the order and answers it", async () => {
+    vi.mocked(reorderGallery).mockResolvedValue([STORED_PHOTO] as never);
+
+    expect(await reorderGalleryAction(SLUG, [PHOTO])).toEqual({
+      ok: true,
+      photos: [{ id: PHOTO, fileId: FILE }],
+    });
+    expect(reorderGallery).toHaveBeenCalledWith("tok", ORG_ID, [PHOTO]);
+    expect(revalidatePath).toHaveBeenCalledWith(`/studio/${SLUG}/settings`);
+  });
+
+  it("words a stale photograph in a reorder as not found", async () => {
+    vi.mocked(reorderGallery).mockRejectedValue(apiError(404, {}));
+    expect(await reorderGalleryAction(SLUG, [PHOTO])).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("reads the stored gallery back, and words a failed read", async () => {
+    vi.mocked(listGallery).mockResolvedValue([STORED_PHOTO] as never);
+    expect(await loadGalleryAction(SLUG)).toEqual({
+      ok: true,
+      photos: [{ id: PHOTO, fileId: FILE }],
+    });
+
+    vi.mocked(listGallery).mockRejectedValue(apiError(500));
+    expect(await loadGalleryAction(SLUG)).toMatchObject({ ok: false });
+  });
+
+  it("refuses a member before any gallery call", async () => {
+    org("member");
+    for (const result of [
+      await startGalleryUploadAction(SLUG, {
+        contentType: "image/png",
+        sizeBytes: 10,
+      }),
+      await finishGalleryUploadAction(SLUG, FILE),
+      await addGalleryPhotoAction(SLUG, FILE),
+      await removeGalleryPhotoAction(SLUG, PHOTO),
+      await reorderGalleryAction(SLUG, [PHOTO]),
+      await loadGalleryAction(SLUG),
+    ]) {
+      expect(result).toEqual({
+        ok: false,
+        message: expect.stringMatching(ADMIN_ACCESS),
+      });
+    }
+    expect(createGalleryUpload).not.toHaveBeenCalled();
+    expect(addGalleryPhoto).not.toHaveBeenCalled();
+    expect(listGallery).not.toHaveBeenCalled();
+  });
+
+  it("answers the refusal when adding or removing is refused", async () => {
+    vi.mocked(addGalleryPhoto).mockRejectedValue(apiError(409, {}));
+    expect(await addGalleryPhotoAction(SLUG, FILE)).toMatchObject({
+      ok: false,
+    });
+    vi.mocked(removeGalleryPhoto).mockRejectedValue(apiError(404, {}));
+    expect(await removeGalleryPhotoAction(SLUG, PHOTO)).toMatchObject({
+      ok: false,
+    });
   });
 });

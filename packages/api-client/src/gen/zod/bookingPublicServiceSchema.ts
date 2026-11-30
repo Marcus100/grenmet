@@ -12,12 +12,53 @@ export const bookingPublicServiceSchema = z.object({
   description: z.union([z.string(), z.null()]),
   duration_min: z.int(),
   price_minor: z.int(),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+    ),
   deposit_minor: z.int(),
+  deposit_to_business_minor: z
+    .int()
+    .optional()
+    .default(0)
+    .describe(
+      "With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise."
+    ),
   due_at_booking_minor: z
     .int()
     .optional()
     .default(0)
     .describe(
       "What an online booking of this service pays when it is made: the deposit, the full price (business setting, card payments on), or 0. More than 0 means the emailed-code step comes first."
+    ),
+  new_clients_only: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "First-time clients only: every booking of it is a request the business confirms."
+    ),
+  pay_after_acceptance: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "A booking of this service is a request the business accepts by hand, and any payment (`due_at_booking_minor` by card, or `deposit_to_business_minor` to the business) is made only after it accepts: nothing is asked when the request is made."
+    ),
+  first_visit_lead_days: z
+    .union([z.int(), z.null()])
+    .optional()
+    .describe(
+      "With `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories`. Informational."
+    ),
+  first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  rebook_after_days: z
+    .union([z.int(), z.null()])
+    .optional()
+    .describe(
+      "Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit."
     ),
 });

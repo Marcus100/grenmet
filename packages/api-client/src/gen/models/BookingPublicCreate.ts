@@ -41,12 +41,23 @@ export type BookingPublicCreate = {
   customer_phone?: string | null;
   notes?: string | null;
   /**
+   * @description Add-ons to book with the service, from the storefront's `add_ons`. Prices and lengths are read on the server.
+   * @type array | undefined
+   */
+  add_on_ids?: string[];
+  /**
    * @default false
    * @type boolean | undefined
    */
   marketing_consent?: boolean;
   /**
-   * @description Proof from `confirm-email-code`. Needed only when a deposit is due and the caller is not a signed-in account that already vouches for `customer_email`. Bound to this email, service and start time; single use.
+   * @description The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none.
+   * @default false
+   * @type boolean | undefined
+   */
+  rebook_reminder?: boolean;
+  /**
+   * @description Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use.
    */
   email_proof?: string | null;
   turnstile_token?: string | null;

@@ -295,7 +295,9 @@ async def test_event_cancel_queues_card_refunds_and_the_outbox_sends_them_once(
     shop = await _shop_with_events(db_async, events_db, allocation=5)
     order_id, _ = await _pending(db_async, shop)
     await _pay_stripe(db_async, async_client, order_id)
-    refunds_before = sum(r.url.path == "/v1/refunds" for r in stripe_env.requests)
+    refunds_before = sum(
+        r.method == "POST" and r.url.path == "/v1/refunds" for r in stripe_env.requests
+    )
 
     async with await _desk() as client:
         response = await client.post(
@@ -308,7 +310,10 @@ async def test_event_cancel_queues_card_refunds_and_the_outbox_sends_them_once(
         assert (body["orders_queued"], body["orders_refunded"]) == (1, 0)
         # Nothing was sent to the provider inside the request.
         assert (
-            sum(r.url.path == "/v1/refunds" for r in stripe_env.requests)
+            sum(
+                r.method == "POST" and r.url.path == "/v1/refunds"
+                for r in stripe_env.requests
+            )
             == refunds_before
         )
         detail = await client.get(f"{ORG}/orders/{order_id}", headers=_h(shop))
@@ -389,7 +394,13 @@ async def test_the_same_refund_id_never_reaches_the_provider_twice(
             refund_id=refund_id,
         )
         await db_async.commit()
-    assert sum(r.url.path == "/v1/refunds" for r in stripe_env.requests) == 1
+    assert (
+        sum(
+            r.method == "POST" and r.url.path == "/v1/refunds"
+            for r in stripe_env.requests
+        )
+        == 1
+    )
     assert await _refund_rows(db_async, order_id) == 1
 
 
@@ -786,6 +797,68 @@ async def test_a_queued_refund_reports_its_real_state_and_rearms_a_dead_row(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
+async def test_a_re_arm_past_the_cap_is_refused_with_a_reason(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+) -> None:
+    from src.auth.models import User
+
+    shop = await _shop_with_events(db_async, events_db)
+    order_id, _ = await _pending(db_async, shop)
+    await _pay_stripe(db_async, async_client, order_id)
+    order = await db_async.get(Order, uuid.UUID(order_id))
+    actor = await db_async.get(User, shop.owner.id)
+    assert order is not None
+    assert actor is not None
+
+    async def ask() -> str:
+        outcome, _ = await order_refunds.request_refund(
+            db_async,
+            organisation_id=shop.organisation_id,
+            order=order,
+            actor=actor,
+            reason="Organiser words",
+            reason_code="order_cancelled",
+            key=order_refunds.CANCEL_KEY,
+        )
+        await db_async.commit()
+        return outcome
+
+    async def row() -> outbox.Outbox:
+        found = await db_async.scalar(
+            select(outbox.Outbox)
+            .where(outbox.Outbox.topic == order_refunds.REQUESTED_TOPIC)
+            .execution_options(populate_existing=True)
+        )
+        assert found is not None
+        return found
+
+    assert await ask() == "queued"
+    for _ in range(outbox.MAX_REARMS):
+        dead = await row()
+        dead.status = "dead"
+        dead.attempts = 5
+        await db_async.commit()
+        assert await ask() == "queued"
+
+    dead = await row()
+    dead.status = "dead"
+    dead.attempts = 5
+    await db_async.commit()
+    with pytest.raises(EventsConflict) as refused:
+        await ask()
+    await db_async.rollback()
+    assert str(refused.value) == (
+        f"This refund has been retried {outbox.MAX_REARMS} times and has not "
+        "succeeded, it needs looking at."
+    )
+    kept = await row()
+    assert (kept.status, kept.rearms) == ("dead", outbox.MAX_REARMS)
+
+
+@pytest.mark.asyncio
 async def test_a_second_card_refund_waits_for_the_first_and_status_trusts_the_ledger(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
@@ -811,7 +884,10 @@ async def test_a_second_card_refund_waits_for_the_first_and_status_trusts_the_le
         )
         assert second.status_code == 409  # 3000 + 3000 > 5000 would race
         # Nothing reached the provider inside either request.
-        assert not any(r.url.path == "/v1/refunds" for r in stripe_env.requests)
+        assert not any(
+            r.method == "POST" and r.url.path == "/v1/refunds"
+            for r in stripe_env.requests
+        )
 
         # The outbox gives up on the request; the order is then refunded another way
         # (the ledger now says everything is back): the status must say refunded.
@@ -934,7 +1010,13 @@ async def test_a_retried_refund_in_full_reuses_the_refund_id(
         uuid.UUID(order_id), order_payments.FULL_REFUND_KEY
     )
     assert sent == [expected, expected]
-    assert sum(r.url.path == "/v1/refunds" for r in stripe_env.requests) == 1
+    assert (
+        sum(
+            r.method == "POST" and r.url.path == "/v1/refunds"
+            for r in stripe_env.requests
+        )
+        == 1
+    )
     assert await _refund_rows(db_async, order_id) == 1
 
 
@@ -1047,7 +1129,11 @@ async def test_a_card_refund_lost_before_commit_is_counted_once_through_the_outb
         only_topics={REQUEST_TOPIC, order_payments.REFUNDED_TOPIC},
     )
 
-    sent = [i for i, r in enumerate(stripe_env.requests) if r.url.path == "/v1/refunds"]
+    sent = [
+        i
+        for i, r in enumerate(stripe_env.requests)
+        if r.method == "POST" and r.url.path == "/v1/refunds"
+    ]
     assert len(sent) == 1
     assert stripe_env.form(sent[0])["metadata[refund_id]"] == str(refund_id)
     assert await _refund_rows(db_async, order_id) == 1
@@ -1203,6 +1289,95 @@ async def test_a_dead_refund_rearmed_after_the_money_moved_keeps_its_amount(
     await outbox.drain(db_async, only_topics={order_refunds.REQUESTED_TOPIC})
     assert await _ledger_refunds(db_async, order_id) == [-1000]
     assert await _refund_rows(db_async, order_id) == 1
+
+
+async def _cancel_refund_asker(db: AsyncSession, shop: Any, order_id: str) -> Any:
+    """``ask(amount_minor)``: the order cancel's request under its one key. Ids are
+    read up front and the rows reloaded per call, so a rollback in the test does not
+    leave an expired instance to lazy-load outside the session's greenlet."""
+    organisation_id = shop.organisation_id
+    owner_id = shop.owner.id
+
+    async def ask(amount_minor: int | None = None) -> tuple[str, int]:
+        actor = await db.get(User, owner_id)
+        assert actor is not None
+        order = await db.get(Order, uuid.UUID(order_id))
+        assert order is not None
+        outcome = await order_refunds.request_refund(
+            db,
+            organisation_id=organisation_id,
+            order=order,
+            actor=actor,
+            reason="Order cancelled by the organiser",
+            reason_code="order_cancelled",
+            key=order_refunds.CANCEL_KEY,
+            amount_minor=amount_minor,
+        )
+        await db.commit()
+        return outcome
+
+    return ask
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
+async def test_a_repeat_under_the_same_key_cannot_change_the_queued_amount(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+) -> None:
+    """#517 L4: the queued refund keeps the amount fixed at request. A repeat under
+    the same key that asks for another amount is refused; it is not answered as
+    queued for an amount the outbox will not send."""
+    shop = await _shop_with_events(db_async, events_db)
+    order_id, _ = await _pending(db_async, shop)
+    await _pay_stripe(db_async, async_client, order_id)
+    ask = await _cancel_refund_asker(db_async, shop, order_id)
+
+    assert await ask() == ("queued", PRICE)
+    with pytest.raises(EventsConflict, match="already queued"):
+        await ask(1000)
+    await db_async.rollback()
+
+    row = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == order_refunds.REQUESTED_TOPIC
+        )
+    )
+    assert row is not None
+    assert (row.status, row.payload["amount_minor"]) == ("pending", PRICE)
+    assert await ask() == ("queued", PRICE)  # the same request is still a repeat
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("stripe_env")
+async def test_re_arming_a_dead_refund_twice_re_arms_it_once(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+) -> None:
+    """#517 L4: a re-cancel re-arms a dead refund once. Repeating the request finds
+    the re-armed row pending and changes nothing (no second re-arm is counted)."""
+    shop = await _shop_with_events(db_async, events_db)
+    order_id, _ = await _pending(db_async, shop)
+    await _pay_stripe(db_async, async_client, order_id)
+    ask = await _cancel_refund_asker(db_async, shop, order_id)
+
+    assert await ask() == ("queued", PRICE)
+    row = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == order_refunds.REQUESTED_TOPIC
+        )
+    )
+    assert row is not None
+    row.status = "dead"
+    row.attempts = 5
+    await db_async.commit()
+
+    for _ in range(3):
+        assert await ask() == ("queued", PRICE)
+        await db_async.refresh(row)
+        assert (row.status, row.rearms) == ("pending", 1)
 
 
 @pytest.mark.asyncio

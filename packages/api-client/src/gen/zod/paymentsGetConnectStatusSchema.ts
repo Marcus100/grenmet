@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { connectStatusPublicSchema } from "./connectStatusPublicSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const paymentsGetConnectStatusHeaderXBarrelsOrganisationSchema = z
@@ -33,6 +34,11 @@ export const paymentsGetConnectStatusStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const paymentsGetConnectStatusStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const paymentsGetConnectStatusStatus503Schema = z.unknown();
 
 export const paymentsGetConnectStatusResponseSchema =
@@ -42,6 +48,7 @@ export const paymentsGetConnectStatusErrorSchema = z.union([
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,
+  paymentsGetConnectStatusStatus429Schema,
   paymentsGetConnectStatusStatus503Schema,
 ]);
 

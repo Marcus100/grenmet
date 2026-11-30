@@ -11,17 +11,19 @@ import hashlib
 import logging
 import secrets
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import turnstile
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -30,6 +32,7 @@ from src.contacts.models import ConsentPurpose, Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
 from src.organisations import sites
+from src.organisations.models import TurnstileMode
 from src.rewards import service as rewards_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import utc_to_local, zone
@@ -41,6 +44,7 @@ from . import (
     emails,
     ics,
     manage_link,
+    references,
     service,
     transitions,
 )
@@ -49,7 +53,9 @@ from .exceptions import BookingConflictError, BookingNotFoundError
 from .models import (
     ACTIVE_STATUSES,
     Booking,
+    BookingAddOn,
     BookingEvent,
+    BookingEventReason,
     BookingProfile,
     BookingSource,
     BookingStatus,
@@ -58,6 +64,7 @@ from .models import (
     Service,
 )
 from .schemas import (
+    BookingAddOnLine,
     BookingBusinessContact,
     BookingEmailCodeConfirm,
     BookingEmailCodeRequest,
@@ -85,6 +92,20 @@ class Managed:
     customer: Customer
     #: The customer's contact-book record: the only home of name, email and phone.
     contact: Contact
+    #: The booking's add-on lines (``add_on_lines``); empty when it has none.
+    add_ons: tuple[BookingAddOn, ...] = ()
+
+
+def total_minutes(managed: Managed) -> int:
+    """The booking's length as sold: the main service plus its add-ons."""
+    return managed.service.duration_min + sum(a.duration_min for a in managed.add_ons)
+
+
+async def add_on_lines(
+    session: AsyncSession, booking_id: uuid.UUID
+) -> tuple[BookingAddOn, ...]:
+    lines = await service.booking_add_on_lines(session, [booking_id])
+    return tuple(lines.get(booking_id, []))
 
 
 def new_manage_token() -> tuple[str, str]:
@@ -125,19 +146,23 @@ def my_manage_url(slug: str, booking: Booking, now: datetime) -> str | None:
     return f"{base}/{quote(slug, safe='')}/booking/{token}"
 
 
-def hold_ends_at(booking: Booking) -> datetime | None:
+def hold_ends_at(booking: Booking, hold_minutes: int | None) -> datetime | None:
     """When an unpaid hold is released: the same clock the expiry sweeper uses
-    (``created_at`` plus the deposit hold). None for a booking not waiting for payment."""
+    (``deposit_payments.hold_started_at`` plus this booking's hold). None for a
+    booking not waiting for payment."""
     if booking.status != BookingStatus.PENDING_PAYMENT.value:
         return None
-    if booking.created_at is None:
+    started = deposit_payments.hold_started_at(booking)
+    if started is None or hold_minutes is None:
         return None
-    return booking.created_at + timedelta(
-        minutes=bookings_settings.DEPOSIT_HOLD_MINUTES
-    )
+    return started + timedelta(minutes=hold_minutes)
 
 
-def _single_line(value: str) -> str:
+def single_line(value: str) -> str:
+    """One line of whitespace-collapsed text, for a name typed into a form.
+
+    Shared: ``studio.py`` cleans a staff-entered name the same way.
+    """
     return " ".join(value.split())
 
 
@@ -151,9 +176,15 @@ async def transition(
     *,
     actor_user_id: uuid.UUID | None = None,
     note: str | None = None,
+    reason: BookingEventReason | None = None,
     now: datetime | None = None,
+    earns_reward: bool = True,
 ) -> None:
-    """Move a booking along ``transitions.TRANSITIONS`` and record a BookingEvent."""
+    """Move a booking along ``transitions.TRANSITIONS`` and record a BookingEvent.
+
+    Completing a booking earns the customer's reward (``bookings.completed``) unless
+    ``earns_reward`` is false: the system's own completion (``lifecycle``) passes
+    false, so only a completion the business marks by hand earns."""
     current = BookingStatus(booking.status)
     if not transitions.can_transition(current, target):
         raise BookingConflictError(
@@ -165,10 +196,16 @@ async def transition(
     if target is BookingStatus.CANCELLED:
         booking.cancelled_at = moment
     record_event(
-        session, booking, current, target, actor_user_id=actor_user_id, note=note
+        session,
+        booking,
+        current,
+        target,
+        actor_user_id=actor_user_id,
+        note=note,
+        reason=reason,
     )
     await session.flush()
-    if target is BookingStatus.COMPLETED:
+    if target is BookingStatus.COMPLETED and earns_reward:
         await _emit_completed_reward(session, booking)
 
 
@@ -236,9 +273,12 @@ def record_event(
     *,
     actor_user_id: uuid.UUID | None = None,
     note: str | None = None,
+    staff_note: bool = False,
+    reason: BookingEventReason | None = None,
 ) -> BookingEvent:
     """Add a history row and return it. Its id exists at once, so a caller can
-    key an email or webhook to this one change."""
+    key an email or webhook to this one change. A ``staff_note`` row is left out
+    of the customer calendar's SEQUENCE count (see ``booking_ics``)."""
     event = BookingEvent(
         id=uuid.uuid4(),
         booking_id=booking.id,
@@ -247,6 +287,8 @@ def record_event(
         to_status=to_status.value,
         actor_user_id=actor_user_id,
         note=note[:300] if note else None,
+        staff_note=staff_note,
+        reason=reason.value if reason else None,
     )
     session.add(event)
     return event
@@ -255,14 +297,13 @@ def record_event(
 # --- turnstile -------------------------------------------------------------------------
 
 
-async def turnstile_policy(
+async def _site_turnstile_policy(
     session: AsyncSession, profile: BookingProfile
 ) -> sites.TurnstilePolicy | None:
-    """The organisation's Turnstile policy, or None to use the global setting.
+    """The organisation's site policy for these forms, or None when there is none.
 
     The public site named like the profile's slug wins; otherwise the
-    organisation's only site. Several unrelated sites make the choice ambiguous,
-    so the global setting applies."""
+    organisation's only site. Several unrelated sites make the choice ambiguous."""
     keys = [
         site.key
         for site in await sites.list_sites(
@@ -277,6 +318,29 @@ async def turnstile_policy(
         return None
     resolved = await sites.resolve_public_site(session, key)
     return resolved.turnstile if resolved else None
+
+
+async def booking_turnstile_policy(
+    session: AsyncSession, profile: BookingProfile
+) -> turnstile.FixedPolicy:
+    """Turnstile for public booking creation and the emailed code (owner decision,
+    29 Nov 2026): always required. The stronger of the two settings applies:
+
+    - the global switch on: the platform secret (the widget's site key is the
+      platform's), whatever the site says;
+    - the global switch off (the emergency switch): the site's own enforcement
+      with its own secret, when the site enforces; otherwise the check is off.
+
+    A site set to ``off`` or ``inherit`` cannot turn the check off while the global
+    switch is on."""
+    if turnstile.turnstile_settings.TURNSTILE_ENABLED:
+        return turnstile.FixedPolicy(
+            "enforce", turnstile.turnstile_settings.TURNSTILE_SECRET_KEY
+        )
+    site = await _site_turnstile_policy(session, profile)
+    if site is not None and site.mode is TurnstileMode.ENFORCE:
+        return turnstile.FixedPolicy("enforce", site.secret)
+    return turnstile.FixedPolicy("off")
 
 
 # --- views -----------------------------------------------------------------------------
@@ -294,7 +358,10 @@ async def full_detail(
     session: AsyncSession, managed: Managed, now: datetime
 ) -> BookingPublicDetail:
     """``detail`` plus what the customer paid at booking (needs the payments rows)."""
-    result = detail(managed, now)
+    held = await deposit_payments.hold_minutes_for_bookings(
+        session, managed.profile, [managed.booking]
+    )
+    result = detail(managed, now, hold_minutes=held.get(managed.booking.id))
     result.payment = await deposit_payments.payment_summary(
         session,
         managed.booking,
@@ -303,11 +370,18 @@ async def full_detail(
     return result
 
 
-def detail(managed: Managed, now: datetime) -> BookingPublicDetail:
+def detail(
+    managed: Managed, now: datetime, *, hold_minutes: int | None = None
+) -> BookingPublicDetail:
+    """The customer's view of a booking. ``hold_minutes`` is the unpaid hold for
+    this booking (``deposit_payments.hold_minutes_for_bookings``), None when it is
+    not waiting for a deposit."""
     booking, profile = managed.booking, managed.profile
     return BookingPublicDetail(
         id=booking.id,
+        reference=booking.reference,
         status=BookingStatus(booking.status),
+        business_name=profile.display_name,
         service_id=booking.service_id,
         service_name=managed.service.name,
         provider_id=booking.provider_id,
@@ -315,15 +389,45 @@ def detail(managed: Managed, now: datetime) -> BookingPublicDetail:
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
         timezone=profile.timezone,
-        customer_name=display_name(managed.contact),
+        customer_name=booked_name(managed.booking, managed.contact),
         price_minor=booking.price_minor,
+        price_varies=booking.price_varies,
         deposit_minor=booking.deposit_minor,
         currency=booking.currency,
         cancel_cutoff_hours=profile.cancel_cutoff_hours,
+        deposit_non_refundable=booking.deposit_non_refundable,
+        booking_policy=profile.booking_policy,
+        deposit_to_business_minor=booking.deposit_to_business_minor,
+        deposit_instructions=(
+            profile.deposit_instructions
+            if booking.deposit_to_business_minor > 0
+            and booking.deposit_received_at is None
+            # Only once the business accepted: a request is not asked to pay.
+            and booking.status == BookingStatus.CONFIRMED.value
+            else None
+        ),
+        deposit_received=booking.deposit_received_at is not None,
+        late_fee=service.late_fee_of(profile),
+        new_clients_only=managed.service.new_clients_only,
+        first_visit_lead_days=managed.service.first_visit_lead_days,
+        first_visit_categories=managed.service.first_visit_categories,
+        rebook_reminder_days=(
+            managed.service.rebook_after_days if booking.rebook_reminder else None
+        ),
         can_cancel=_can_cancel(booking, profile, now),
         contact=BookingBusinessContact(**service.business_contact(profile)),
         account_invite_url=account_invite_for(profile, managed.contact),
-        hold_ends_at=hold_ends_at(booking),
+        hold_ends_at=hold_ends_at(booking, hold_minutes),
+        hold_minutes=hold_minutes,
+        pay_after_acceptance=booking.pay_after_acceptance,
+        add_ons=[
+            BookingAddOnLine(
+                name=line.name,
+                duration_min=line.duration_min,
+                price_minor=line.price_minor,
+            )
+            for line in managed.add_ons
+        ],
     )
 
 
@@ -336,7 +440,13 @@ def decoy_receipt(
     return BookingPublicReceipt(
         booking=BookingPublicDetail(
             id=uuid.uuid4(),
+            # Looks like a real reference, so a bot cannot tell the decoy by it.
+            reference=references.format_reference(
+                references.prefix_for_slug(profile.public_slug),
+                references.FIRST_NUMBER + secrets.randbelow(9000),
+            ),
             status=BookingStatus.PENDING,
+            business_name=profile.display_name,
             service_id=payload.service_id,
             service_name="Appointment",
             provider_id=payload.provider_id or uuid.uuid4(),
@@ -344,11 +454,16 @@ def decoy_receipt(
             starts_at=starts_at,
             ends_at=starts_at + timedelta(hours=1),
             timezone=profile.timezone,
-            customer_name=_single_line(payload.customer_name),
+            customer_name=single_line(payload.customer_name),
             price_minor=0,
             deposit_minor=0,
             currency=profile.currency,
             cancel_cutoff_hours=profile.cancel_cutoff_hours,
+            deposit_non_refundable=profile.deposit_non_refundable,
+            booking_policy=profile.booking_policy,
+            deposit_to_business_minor=0,
+            deposit_instructions=None,
+            late_fee=service.late_fee_of(profile),
             can_cancel=False,
             contact=BookingBusinessContact(**service.business_contact(profile)),
             account_invite_url=account_signup_url(profile.public_slug),
@@ -390,7 +505,7 @@ def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmai
     profile = managed.profile
     return emails.BookingEmail(
         business=profile.display_name,
-        customer_name=display_name(managed.contact),
+        customer_name=booked_name(managed.booking, managed.contact),
         service_name=managed.service.name,
         provider_name=managed.provider.name,
         starts_at=managed.booking.starts_at,
@@ -402,14 +517,25 @@ def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmai
         customer_phone=managed.contact.phone,
         notes=managed.booking.notes,
         account_invite_url=account_invite_for(profile, managed.contact),
-        duration_min=managed.service.duration_min,
+        duration_min=total_minutes(managed),
+        add_ons=tuple(line.name for line in managed.add_ons),
         reference=str(managed.booking.id).replace("-", "")[:8].upper(),
         cancel_cutoff_hours=profile.cancel_cutoff_hours,
+        booking_policy=profile.booking_policy,
+        deposit_non_refundable=managed.booking.deposit_non_refundable,
+        deposit_to_business_minor=managed.booking.deposit_to_business_minor,
+        deposit_instructions=profile.deposit_instructions,
+        deposit_received=managed.booking.deposit_received_at is not None,
+        late_fee_minor=profile.late_fee_minor,
+        late_grace_min=profile.late_grace_min or 0,
+        currency=managed.booking.currency,
+        booking_confirmed=managed.booking.status == BookingStatus.CONFIRMED.value,
         business_email=profile.contact_email,
         business_phone=profile.contact_phone,
         accent=profile.brand_color,
         logo=emails.business_logo(profile.display_name, profile.logo_file_id),
         payment_line=deposit_payments.payment_line(managed.booking),
+        pay_after_acceptance=deposit_payments.awaits_acceptance(managed.booking),
     )
 
 
@@ -488,6 +614,8 @@ async def _candidate_providers(
     starts_at: datetime,
     now: datetime,
     exclude_booking_id: uuid.UUID | None = None,
+    add_on_ids: Sequence[uuid.UUID] = (),
+    extra_minutes: int = 0,
 ) -> list[uuid.UUID]:
     """Providers whose open slots include exactly ``starts_at``; availability is
     recomputed inside the booking transaction, never trusted from the client."""
@@ -501,6 +629,8 @@ async def _candidate_providers(
         last_day=day,
         now=now,
         exclude_booking_id=exclude_booking_id,
+        add_on_ids=add_on_ids,
+        extra_minutes=extra_minutes,
     )
     for slot in slots:
         if slot.starts_at == starts_at:
@@ -546,6 +676,18 @@ def display_name(contact: Contact) -> str:
     return contact.name or ""
 
 
+def booked_name(booking: Booking, contact: Contact) -> str:
+    """The name one booking shows: the name typed on it, else the contact's.
+
+    A second booking under the same email must show the name typed on it, not
+    the first booking's (issue #1951, item 7). The contact keeps its own
+    curated name for matching and the customer list, so a public form never
+    rewrites it. A row made before the column existed falls back to the
+    contact, so nothing already booked changes.
+    """
+    return booking.booked_name or display_name(contact)
+
+
 async def _upsert_customer(
     session: AsyncSession,
     profile: BookingProfile,
@@ -559,7 +701,7 @@ async def _upsert_customer(
         session,
         profile.organisation_id,
         email=str(payload.customer_email).strip(),
-        name=_single_line(payload.customer_name),
+        name=single_line(payload.customer_name),
         phone=phone,
         source="bookings",
         consents={ConsentPurpose.MARKETING: payload.marketing_consent},
@@ -570,16 +712,52 @@ async def _upsert_customer(
     return customer, contact
 
 
-async def deposit_due(
-    session: AsyncSession, profile: BookingProfile, service_id: uuid.UUID
-) -> int:
-    """What a booking of this service would pay at booking now (0 = nothing)."""
+@dataclass(frozen=True)
+class PricedBooking:
+    """A bookable service priced with the add-ons a customer chose."""
+
+    service: Service
+    add_ons: list[Service]
+    price_minor: int
+    due_minor: int
+    #: Display only: the deposit paid to the business by hand (``business`` mode).
+    to_business_minor: int = 0
+
+    @property
+    def email_code_required(self) -> bool:
+        """An anonymous booker must pass the emailed code whenever something is
+        due; a signed-in booker whose email is verified or admin-activated may skip
+        it (``email_code.is_exempt``), so this is the anonymous answer."""
+        return self.due_minor > 0
+
+
+async def price_booking(
+    session: AsyncSession,
+    profile: BookingProfile,
+    *,
+    service_id: uuid.UUID,
+    add_on_ids: Sequence[uuid.UUID],
+) -> PricedBooking:
+    """The one pricing path for a booking: the service and add-ons are checked on
+    the server, and ``due_minor`` is what the booking charges at booking (0 =
+    nothing). Create, the emailed-code request and availability all call it."""
     svc = await service.get_service(
         session, service_id, organisation_id=profile.organisation_id
     )
-    if not svc.active:
+    if not svc.active or svc.is_add_on:
         raise BookingNotFoundError("Service")
-    return await deposit_payments.amount_due(session, profile, svc)
+    chosen = await service.resolve_add_ons(session, profile, svc, add_on_ids)
+    price_minor = svc.price_minor + sum(a.price_minor for a in chosen)
+    due = await deposit_payments.amount_due(
+        session, profile, svc, price_minor=price_minor
+    )
+    return PricedBooking(
+        svc,
+        chosen,
+        price_minor,
+        due,
+        deposit_payments.deposit_to_business(profile, svc, price_minor),
+    )
 
 
 def _binding(
@@ -590,6 +768,24 @@ def _binding(
     )
 
 
+# #1969: a free booking from an address the business already has needs the emailed
+# code (see create_booking). The rule is recorded here, not in src/bookings/AGENTS.md,
+# because that file is at the Codex byte budget (issue #1971). Test:
+# tests/bookings/test_known_email_proof.py.
+async def _is_known_contact(
+    session: AsyncSession, profile: BookingProfile, email: str
+) -> bool:
+    """True when ``email`` already belongs to a contact of this business (#1969).
+
+    The contacts domain's known-address check (#1982): the exact email hash or the
+    variant hash, so ``victim+x@gmail.com`` is known from ``victim@gmail.com``.
+    Read only: it never creates or changes a contact, so a refused booking leaves
+    no trace."""
+    return await contacts_service.is_known_address(
+        session, profile.organisation_id, email
+    )
+
+
 async def request_email_code(
     session: AsyncSession,
     profile: BookingProfile,
@@ -597,10 +793,18 @@ async def request_email_code(
     *,
     payer: User | None,
 ) -> BookingEmailCodeSent:
-    """Email a code when a deposit is due and the caller is not exempt; else do
-    nothing (bookings without a deposit have no step)."""
+    """Email a code when a deposit is due, or the address is already a contact of
+    this business (#1969), and the caller is not exempt; else do nothing."""
     email = str(payload.customer_email)
-    if await deposit_due(session, profile, payload.service_id) <= 0:
+    priced = await price_booking(
+        session,
+        profile,
+        service_id=payload.service_id,
+        add_on_ids=payload.add_on_ids,
+    )
+    if not priced.email_code_required and not await _is_known_contact(
+        session, profile, email
+    ):
         return BookingEmailCodeSent(required=False)
     if await email_code.is_exempt(session, payer, email):
         return BookingEmailCodeSent(required=False)
@@ -637,38 +841,143 @@ async def create_booking(
     *,
     payer: User | None = None,
     now: datetime | None = None,
+    email_only: bool = False,
 ) -> tuple[int, dict[str, Any]]:
-    """Book a slot. When a deposit is due the caller needs an emailed-code proof
+    """Book a slot. When a deposit is due, or the booking email is already a contact
+    of this business (#1969), the caller needs an emailed-code proof
     (``payload.email_proof``) unless a signed-in ``payer`` already vouches for the
     booking email (ADR-0018, #471); otherwise 403 ``email_verification_required``
-    and nothing is stored. Returns ``(201, receipt as JSON)`` for ``run_idempotent``."""
+    and nothing is stored. ``email_only`` (Cloudflare unreachable, 29 Nov 2026) asks
+    for the proof for every booking, free or new address alike. Returns
+    ``(201, receipt as JSON)`` for ``run_idempotent``."""
     # A signed-in payer must not be recorded as the actor of the business's contact
     # history: readers see the actor's name (ADR-0058, account UUID never shared).
     audit_service.set_actor(session, None)
-    svc = await service.get_service(
-        session, payload.service_id, organisation_id=profile.organisation_id
+    priced = await price_booking(
+        session,
+        profile,
+        service_id=payload.service_id,
+        add_on_ids=payload.add_on_ids,
     )
-    if not svc.active:
-        raise BookingNotFoundError("Service")
-    deposit = await deposit_payments.amount_due(session, profile, svc)
+    svc, chosen, deposit = priced.service, priced.add_ons, priced.due_minor
+    to_business = priced.to_business_minor
     use = email_code.ProofUse(None)
-    if deposit > 0:
-        email = str(payload.customer_email)
+    email = str(payload.customer_email)
+    # A free booking needs the proof only for an address the business already has
+    # (#1969): otherwise anyone could book a slot in a stranger's name. The refusal
+    # is the same 403 and body for every such address, whatever its history, and
+    # it carries nothing about the address. It cannot be a second channel for
+    # "is this a customer": a new address still books in one pass (owner decision,
+    # #1969), so the 201/403 split is accepted, and this code must not add to it.
+    if email_only or deposit > 0 or await _is_known_contact(session, profile, email):
         use = await email_code.require_proof(
             session,
             _binding(profile, email, svc.id, payload.starts_at),
             payer=payer,
             email=email,
             proof=payload.email_proof,
+            action="pay a deposit" if deposit > 0 else "book this appointment",
+            allow_exempt=not email_only,
         )
     try:
         return await _create_booking(
-            session, profile, payload, svc, deposit, payer=payer, now=now
+            session,
+            profile,
+            payload,
+            svc,
+            deposit,
+            chosen,
+            payer=payer,
+            now=now,
+            to_business=to_business,
         )
     except BaseException:
         # The proof is single use, but a booking that never happened must not burn it.
         await use.release()
         raise
+
+
+#: Statuses that count towards a customer's open-request cap (future bookings only).
+OPEN_CAP_STATUSES = tuple(
+    status.value
+    for status in (
+        BookingStatus.PENDING_PAYMENT,
+        BookingStatus.PENDING,
+        BookingStatus.CONFIRMED,
+    )
+)
+
+
+#: The refusal for a customer who already holds the business's
+#: ``max_open_per_customer`` future bookings. It says what to do next (owner
+#: decision, 27 Nov 2026: the old wording left a legitimate customer with nothing to
+#: act on) and still keeps one text whatever the count (security review, MEDIUM-2).
+#:
+#: Naming the count was tried and withdrawn on review: it would disclose bookings
+#: staff entered by phone above the cap, and a count equal to the cap discloses the
+#: cap itself. Neither is needed to tell the customer what to do. The cap limits
+#: careless repeat bookings; it is not abuse protection (the rate limit and
+#: Turnstile are).
+OPEN_CAP_MESSAGE = (
+    "This email address already has as many upcoming bookings with this business "
+    "as we can hold online. To book another time, change or cancel one from the "
+    "link in your booking email, or contact the business."
+)
+
+
+async def _require_under_open_cap(
+    session: AsyncSession,
+    profile: BookingProfile,
+    customer: Customer,
+    now: datetime,
+) -> None:
+    """Refuse a public booking when the customer already holds the business's
+    ``max_open_per_customer`` future bookings. The customer row is locked first, so
+    two racing requests from one person are counted one after the other."""
+    await session.execute(
+        select(Customer.id).where(Customer.id == customer.id).with_for_update()
+    )
+    open_count = await session.scalar(
+        select(func.count(Booking.id)).where(
+            Booking.customer_id == customer.id,
+            Booking.organisation_id == profile.organisation_id,
+            Booking.status.in_(OPEN_CAP_STATUSES),
+            Booking.starts_at > now,
+        )
+    )
+    if (open_count or 0) >= profile.max_open_per_customer:
+        raise BookingConflictError(OPEN_CAP_MESSAGE)
+
+
+#: A booking that makes its customer a returning client of the business.
+RETURNING_STATUSES = (BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value)
+
+
+async def _is_returning_client(
+    session: AsyncSession, profile: BookingProfile, contact: Contact
+) -> bool:
+    """True for a returning client of the business: the business's
+    contact (matched by email in ``upsert_contact``, ADR-0058) or another contact of
+    the same organisation linked to the same account has a confirmed or completed
+    booking. Cancelled, expired, declined and unpaid or pending bookings do not count.
+    Only staff ever see the answer (never the customer), so a caller cannot learn
+    whether an email has booked."""
+    same_person = Contact.id == contact.id
+    if contact.user_id is not None:
+        same_person = or_(same_person, Contact.user_id == contact.user_id)
+    returning = await session.scalar(
+        select(Booking.id)
+        .join(Customer, Customer.id == Booking.customer_id)
+        .join(Contact, Contact.id == Customer.contact_id)
+        .where(
+            Booking.organisation_id == profile.organisation_id,
+            Booking.status.in_(RETURNING_STATUSES),
+            Contact.organisation_id == profile.organisation_id,
+            same_person,
+        )
+        .limit(1)
+    )
+    return returning is not None
 
 
 async def _create_booking(
@@ -677,9 +986,11 @@ async def _create_booking(
     payload: BookingPublicCreate,
     svc: Service,
     deposit: int,
+    chosen: list[Service],
     *,
     payer: User | None,
     now: datetime | None,
+    to_business: int = 0,
 ) -> tuple[int, dict[str, Any]]:
     moment = now or utc_now()
     starts_at = service.as_naive_utc(payload.starts_at)
@@ -690,11 +1001,13 @@ async def _create_booking(
         provider_id=payload.provider_id,
         starts_at=starts_at,
         now=moment,
+        add_on_ids=[a.id for a in chosen],
     )
     if not candidates:
         raise BookingConflictError(SLOT_TAKEN)
 
     customer, contact = await _upsert_customer(session, profile, payload, moment)
+    await _require_under_open_cap(session, profile, customer, moment)
     if payer is not None:
         # Ties the organisation's contact to the account that booked with it,
         # only on a verified email match (contacts owns the rule).
@@ -704,39 +1017,68 @@ async def _create_booking(
             booking_email=str(payload.customer_email),
             user_id=payer.id,
         )
-        # The name typed on the booking is the name the booking, the confirmation
-        # and My bookings show. A stored name would otherwise win over it.
+        # A verified account owns its own contact's name, so the contact book
+        # follows what the person last called themselves. What each booking
+        # shows is its own ``booked_name``, set below.
         contacts_service.take_name_from_linked_account(
-            contact, name=_single_line(payload.customer_name), user_id=payer.id
+            contact, name=single_line(payload.customer_name), user_id=payer.id
         )
+    flag_returning = svc.new_clients_only and await _is_returning_client(
+        session, profile, contact
+    )
     token, token_hash = new_manage_token()
-    ends_at = starts_at + timedelta(minutes=svc.duration_min)
-    if deposit > 0:
+    ends_at = starts_at + timedelta(
+        minutes=svc.duration_min + sum(a.duration_min for a in chosen)
+    )
+    price_minor = svc.price_minor + sum(a.price_minor for a in chosen)
+    # A new-clients-only service is always a request staff confirm, so every
+    # client gets the same answer whatever their history.
+    request = deposit_payments.needs_acceptance(profile, svc)
+    if request:
+        # A request first: nothing is asked and no payment hold starts until the
+        # business accepts it (``studio.confirm``), whatever is due.
+        initial = BookingStatus.PENDING
+    elif deposit > 0:
         # The exclusion constraint already holds the slot while the deposit is
         # paid; the expiry sweeper releases it if it is not.
         initial = BookingStatus.PENDING_PAYMENT
-    elif profile.requires_confirmation:
-        initial = BookingStatus.PENDING
     else:
         initial = BookingStatus.CONFIRMED
+    # One number for the booking whichever provider takes it. A losing attempt rolls
+    # back only its own savepoint, so the number is simply not used by that attempt.
+    reference = await references.next_reference(session, profile)
     booking: Booking | None = None
+    lines: list[BookingAddOn] = []
     for provider_id in candidates:
         attempt = Booking(
             organisation_id=profile.organisation_id,
             provider_id=provider_id,
             service_id=svc.id,
             customer_id=customer.id,
+            reference=reference,
+            # What this booking shows, whatever name the contact already holds.
+            booked_name=single_line(payload.customer_name) or None,
             starts_at=starts_at,
             ends_at=ends_at,
             blocked_from=starts_at - timedelta(minutes=svc.buffer_before_min),
             blocked_until=ends_at + timedelta(minutes=svc.buffer_after_min),
             status=initial.value,
             source=BookingSource.ONLINE.value,
-            price_minor=svc.price_minor,
+            price_minor=price_minor,
+            price_varies=svc.price_varies,
+            # Only a service that offers the reminder can be asked for one.
+            rebook_reminder=payload.rebook_reminder
+            and svc.rebook_after_days is not None,
             deposit_minor=deposit,
+            deposit_to_business_minor=to_business,
+            deposit_non_refundable=profile.deposit_non_refundable,
+            pay_after_acceptance=request and deposit > 0,
             currency=profile.currency,
             notes=payload.notes.strip() if payload.notes else None,
             manage_token_hash=token_hash,
+            returning_client_flagged_at=(
+                service.as_naive_utc(moment) if flag_returning else None
+            ),
         )
         try:
             # A savepoint: losing a race to the exclusion constraint rolls back
@@ -744,22 +1086,40 @@ async def _create_booking(
             async with session.begin_nested():
                 session.add(attempt)
                 await session.flush()
+                # The lines need the booking's id, which the flush above assigned.
+                attempt_lines = [
+                    BookingAddOn(
+                        booking_id=attempt.id,
+                        organisation_id=profile.organisation_id,
+                        service_id=add_on_service.id,
+                        name=add_on_service.name,
+                        duration_min=add_on_service.duration_min,
+                        price_minor=add_on_service.price_minor,
+                    )
+                    for add_on_service in chosen
+                ]
+                session.add_all(attempt_lines)
+                await session.flush()
         except DBAPIError as error:
             if not service.is_overlap_violation(error):
                 raise
             continue
         booking = attempt
+        lines = attempt_lines
         break
     if booking is None:
         raise BookingConflictError(SLOT_TAKEN)
 
+    # No extra history event for a returning client: the event count feeds the
+    # public ICS SEQUENCE, so one more row would tell the requester the email has
+    # booked here before. The flag column alone marks it for staff.
     record_event(session, booking, None, initial, note="Booked online")
     await emit_webhook(
         session, booking, "booking.created", event_id=f"booking.created:{booking.id}"
     )
     provider = await session.get(Provider, booking.provider_id)
     assert provider is not None
-    managed = Managed(booking, profile, svc, provider, customer, contact)
+    managed = Managed(booking, profile, svc, provider, customer, contact, tuple(lines))
     checkout_url: str | None = None
     if initial is BookingStatus.PENDING_PAYMENT:
         # No emails yet: they are queued when the deposit is paid
@@ -771,6 +1131,9 @@ async def _create_booking(
             title=deposit_payments.checkout_title(booking, svc, profile, deposit),
             profile=profile,
         )
+        # Fix the hold now, from the route the deposit took: a later profile change
+        # must not move a hold the customer was already told about.
+        await deposit_payments.snapshot_hold(session, profile, booking)
     else:
         mail = build_mail(managed, token)
         confirmed = initial is BookingStatus.CONFIRMED
@@ -830,7 +1193,8 @@ async def load_by_token(
         raise BookingNotFoundError("Booking")
     booking, profile, svc, provider, customer, contact = row
     await service.require_bookings_entitlement(session, profile, what="Booking")
-    return Managed(booking, profile, svc, provider, customer, contact)
+    lines = await add_on_lines(session, booking.id)
+    return Managed(booking, profile, svc, provider, customer, contact, lines)
 
 
 async def load_by_id(
@@ -857,7 +1221,8 @@ async def load_by_id(
     if row is None:
         raise BookingNotFoundError("Booking")
     booking, profile, svc, provider, customer, contact = row
-    return Managed(booking, profile, svc, provider, customer, contact)
+    lines = await add_on_lines(session, booking.id)
+    return Managed(booking, profile, svc, provider, customer, contact, lines)
 
 
 async def get_booking(session: AsyncSession, token: str) -> BookingPublicDetail:
@@ -876,6 +1241,41 @@ def _require_before_cutoff(managed: Managed, now: datetime, action: str) -> None
             f"Bookings can be {action} online up to {profile.cancel_cutoff_hours} "
             f"hours before they start. Please contact {profile.display_name}."
         )
+
+
+async def stop_rebook_reminder(session: AsyncSession, token: str) -> None:
+    """Switch off reminders to book again for this customer at this business
+    (#2075): every booking of theirs that asked. ``token`` is the stop link
+    from the reminder mail (purpose ``rebook-stop``, valid long after the visit) or
+    a manage token from the manage page. Idempotent; unknown, expired and tampered
+    tokens give the same 404 as every manage route. The caller commits."""
+    booking_id = (
+        manage_link.verify(
+            token, now=utc_now(), purpose=manage_link.PURPOSE_REBOOK_STOP
+        )
+        if manage_link.is_signed(token)
+        else None
+    )
+    if booking_id is not None:
+        booking = await session.scalar(
+            select(Booking).where(Booking.id == booking_id).with_for_update()
+        )
+        if booking is None:
+            raise BookingNotFoundError("Booking")
+    else:
+        booking = (await load_by_token(session, token, lock=True)).booking
+    # The customer at this business stops them all: the reminder is one mail per
+    # booking, so a stop that touched only the booking just reminded would stop
+    # nothing anyone could feel.
+    await session.execute(
+        update(Booking)
+        .where(
+            Booking.customer_id == booking.customer_id,
+            Booking.rebook_reminder.is_(True),
+        )
+        .values(rebook_reminder=False)
+    )
+    await session.flush()
 
 
 async def cancel_booking(
@@ -943,6 +1343,9 @@ async def cancel_booking(
     return await full_detail(session, managed, moment)
 
 
+PAY_BEFORE_CHANGING = "Pay first, then you can change the time"
+
+
 async def move_booking(
     session: AsyncSession, booking: Booking, svc: Service, starts_at: datetime
 ) -> None:
@@ -951,7 +1354,10 @@ async def move_booking(
     The ``booking_no_overlap`` constraint is the last word: a clash (or the
     deadlock two racing moves can end in) is a 409 and leaves the booking as it
     was. The caller records the event and queues the mail."""
-    ends_at = starts_at + timedelta(minutes=svc.duration_min)
+    # The booking keeps its add-ons, so its length is the main service's plus
+    # the add-on lines it already has (stored at booking time).
+    extra = await service.booking_add_on_minutes(session, booking.id)
+    ends_at = starts_at + timedelta(minutes=svc.duration_min + extra)
     try:
         async with session.begin_nested():
             booking.starts_at = starts_at
@@ -977,6 +1383,10 @@ async def reschedule_booking(
     managed = await load_by_token(session, token, lock=True)
     booking, svc = managed.booking, managed.service
     _require_active(booking)
+    if deposit_payments.accepted_awaiting_payment(booking):
+        # The business accepted this time and is waiting for the money: a move
+        # now would change what it agreed to before it is paid for.
+        raise BookingConflictError(PAY_BEFORE_CHANGING)
     _require_before_cutoff(managed, moment, "changed")
     starts_at = service.as_naive_utc(new_starts_at)
     if starts_at == booking.starts_at:
@@ -989,6 +1399,7 @@ async def reschedule_booking(
         starts_at=starts_at,
         now=moment,
         exclude_booking_id=booking.id,
+        extra_minutes=sum(a.duration_min for a in managed.add_ons),
     )
     if booking.provider_id not in open_providers:
         raise BookingConflictError(SLOT_TAKEN)
@@ -1032,6 +1443,14 @@ async def reschedule_booking(
     return await full_detail(session, managed, moment)
 
 
+def _ics_description(managed: Managed) -> str:
+    text = f"With {managed.provider.name}."
+    if managed.add_ons:
+        names = ", ".join(line.name for line in managed.add_ons)
+        text += f" Add-ons: {names}."
+    return text
+
+
 async def booking_ics(
     session: AsyncSession, token: str, *, now: datetime | None = None
 ) -> str:
@@ -1040,7 +1459,10 @@ async def booking_ics(
     changes = await session.scalar(
         select(func.count())
         .select_from(BookingEvent)
-        .where(BookingEvent.booking_id == booking.id)
+        .where(
+            BookingEvent.booking_id == booking.id,
+            BookingEvent.staff_note.is_(False),
+        )
     )
     status = BookingStatus(booking.status)
     ics_status: ics.IcsStatus = "CONFIRMED"
@@ -1053,7 +1475,7 @@ async def booking_ics(
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
         summary=f"{managed.service.name} at {managed.profile.display_name}",
-        description=f"With {managed.provider.name}.",
+        description=_ics_description(managed),
         stamp=now or utc_now(),
         status=ics_status,
         sequence=max((changes or 1) - 1, 0),

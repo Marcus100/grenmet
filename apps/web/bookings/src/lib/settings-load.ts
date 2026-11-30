@@ -1,6 +1,7 @@
 import "server-only";
 
 import type {
+  BookingClosurePublic,
   BookingExceptionPublic,
   BookingMyOrganisation,
   BookingProviderSettings,
@@ -8,9 +9,15 @@ import type {
 } from "@barrelsgd/api-client";
 import { ResponseError } from "@barrelsgd/api-client";
 import { redirect } from "next/navigation";
+import type { GalleryPhotoView } from "@/lib/gallery-photo";
 import { reportError } from "@/lib/report-error";
 import type { StudioSession } from "@/lib/session";
-import { getSettings, listExceptions } from "@/lib/studio-api";
+import {
+  getSettings,
+  listClosures,
+  listExceptions,
+  listGallery,
+} from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 
@@ -107,14 +114,65 @@ async function loadTimeOff(
       startsFrom
     );
   } catch (error) {
-    if (ResponseError.is(error) && error.status === 401) {
-      redirect(`/signin?${new URLSearchParams({ returnTo })}`);
-    }
-    const clientRefusal =
-      ResponseError.is(error) && error.status >= 400 && error.status < 500;
-    if (!clientRefusal) {
-      reportError(error, "studio");
-    }
+    readFailed(error, returnTo);
     return null;
+  }
+}
+
+/**
+ * The business's closed days that have not ended yet (every provider), earliest
+ * first, or null when they cannot be read. The API filters by `today` (the
+ * business's own date), so a long history cannot push upcoming closures off the
+ * page; the largest page it allows is requested as a safety margin.
+ */
+export async function loadClosures(
+  session: StudioSession,
+  organisationId: string,
+  returnTo: string,
+  today: string
+): Promise<BookingClosurePublic[] | null> {
+  try {
+    return await listClosures(
+      session.accessToken,
+      organisationId,
+      CLOSURES_PAGE_SIZE,
+      today
+    );
+  } catch (error) {
+    readFailed(error, returnTo);
+    return null;
+  }
+}
+
+/**
+ * The business's gallery photographs for the Profile section. A failed read
+ * answers an empty gallery, so the rest of Settings stays editable.
+ */
+export async function loadGallery(
+  session: StudioSession,
+  organisationId: string,
+  returnTo: string
+): Promise<GalleryPhotoView[]> {
+  try {
+    const photos = await listGallery(session.accessToken, organisationId);
+    return photos.map((photo) => ({ id: photo.id, fileId: photo.file_id }));
+  } catch (error) {
+    readFailed(error, returnTo);
+    return [];
+  }
+}
+
+/** The API's largest page (`size` is 1 to 1000). */
+const CLOSURES_PAGE_SIZE = 1000;
+
+/** A 401 goes to sign-in; a server fault or a non-API error is reported. Other refusals are not. */
+function readFailed(error: unknown, returnTo: string): void {
+  if (ResponseError.is(error) && error.status === 401) {
+    redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+  }
+  const clientRefusal =
+    ResponseError.is(error) && error.status >= 400 && error.status < 500;
+  if (!clientRefusal) {
+    reportError(error, "studio");
   }
 }

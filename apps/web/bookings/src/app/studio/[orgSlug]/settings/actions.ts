@@ -17,23 +17,60 @@ import {
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { cleanAbout } from "@/lib/about-text";
+import {
+  BOOKING_POLICY_MAX,
+  cleanPolicy,
+  policyLength,
+} from "@/lib/booking-policy-text";
+import { COVER_MAX_BYTES } from "@/lib/brand-cover";
 import { isLogoFileId, LOGO_MAX_BYTES, LOGO_TYPES } from "@/lib/brand-logo";
 import { checkContacts, contactFieldErrors } from "@/lib/business-contact";
+import { parseBusinessType } from "@/lib/business-types";
+import type { CalendarFeedState } from "@/lib/calendar-feed";
+import {
+  affectedBookings,
+  CLOSURE_REASON_MAX,
+  type ClosureFieldErrors,
+  type ClosureState,
+  closureFieldErrors,
+  closureWindow,
+} from "@/lib/closures";
+import { depositHoldField } from "@/lib/deposit-hold";
+import { DEPOSIT_INSTRUCTIONS_MAX } from "@/lib/deposit-instructions";
+import { depositRuleFields, minimumPriceFields } from "@/lib/deposit-rule";
+import {
+  GALLERY_MAX_BYTES,
+  GALLERY_MAX_LABEL,
+  type GalleryPhotoView,
+} from "@/lib/gallery-photo";
+import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
 import { reportError } from "@/lib/report-error";
+import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
 import { getSession } from "@/lib/session";
 import { parseHours, parseMoney } from "@/lib/settings-view";
 import type { ActionState, ProfileState } from "@/lib/studio-action-state";
 import {
+  addGalleryPhoto,
   completeLogoUpload,
+  createCalendarFeed,
+  createClosure,
+  createCoverUpload,
   createException,
+  createGalleryUpload,
   createLogoUpload,
   createProvider,
   createService,
+  deleteClosure,
   deleteException,
   findOrganisation,
   getBusinessTimezone,
   getProfile,
+  listGallery,
+  removeGalleryPhoto,
+  reorderGallery,
   replaceHours,
+  rotateCalendarFeed,
   saveProfile,
   updateProvider,
   updateService,
@@ -63,6 +100,10 @@ const WHOLE = /^\d+$/u;
 const CONTACT_INVALID = "Check the highlighted contact options.";
 const BRAND_INVALID = "Use a colour like #0b63ee: a # and six hex digits.";
 const LOGO_INVALID = "That logo is not a valid upload. Upload it again.";
+const COVER_INVALID =
+  "That cover photo is not a valid upload. Upload it again.";
+const GALLERY_INVALID = "That photograph is not valid. Upload it again.";
+const TYPE_INVALID = "That type of business is not one we offer. Choose again.";
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/u;
 
 const NOT_FOUND: StudioFailure = {
@@ -247,6 +288,17 @@ function logoFileField(text: string): string | null | undefined {
   return isLogoFileId(value) ? value : undefined;
 }
 
+/** The business type: empty clears it, else it must be one the API knows. */
+function businessTypeField(
+  text: string
+): BookingProfileUpdate["business_type"] | undefined {
+  const value = text.trim();
+  if (value === "") {
+    return null;
+  }
+  return parseBusinessType(value);
+}
+
 /** The minor-unit amount in a money field; empty means 0. */
 function moneyField(text: string): number | null {
   return text.trim() === "" ? 0 : parseMoney(text);
@@ -257,11 +309,25 @@ function moneyField(text: string): number | null {
  * replaces the whole profile on every write, so a section sends the stored
  * values for everything it does not own (see `keptFields`).
  */
-type ProfileSection = "profile" | "contact" | "payments";
+type ProfileSection =
+  | "profile"
+  | "contact"
+  | "payments"
+  | "deposit"
+  | "policy"
+  | "addons"
+  | "requests";
 
 function profileSection(formData: FormData): ProfileSection {
   const value = field(formData, "section");
-  return value === "contact" || value === "payments" ? value : "profile";
+  return value === "contact" ||
+    value === "payments" ||
+    value === "deposit" ||
+    value === "policy" ||
+    value === "addons" ||
+    value === "requests"
+    ? value
+    : "profile";
 }
 
 /**
@@ -313,6 +379,10 @@ const SECTION_SAVED: Record<ProfileSection, string> = {
   profile: "Business profile saved.",
   contact: "Contact options saved.",
   payments: "Payment choice saved.",
+  deposit: "Deposit rule saved.",
+  policy: "Booking policy saved.",
+  addons: "Add-ons setting saved.",
+  requests: "Booking request settings saved.",
 };
 
 /**
@@ -334,6 +404,18 @@ export async function saveProfileAction(
 
   if (section === "payments") {
     return savePaymentsSection(orgSlug, auth, formData);
+  }
+  if (section === "deposit") {
+    return saveDepositSection(orgSlug, auth, formData);
+  }
+  if (section === "policy") {
+    return savePolicySection(orgSlug, auth, formData);
+  }
+  if (section === "addons") {
+    return saveAddOnsSection(orgSlug, auth, formData);
+  }
+  if (section === "requests") {
+    return saveRequestsSection(orgSlug, auth, formData);
   }
   if (section === "contact") {
     return saveContactSection(orgSlug, auth, formData);
@@ -379,6 +461,14 @@ async function saveProfileSection(
   if (logoFileId === undefined) {
     return invalid(LOGO_INVALID);
   }
+  const coverFileId = logoFileField(field(formData, "coverFileId"));
+  if (coverFileId === undefined) {
+    return invalid(COVER_INVALID);
+  }
+  const businessType = businessTypeField(field(formData, "businessType"));
+  if (businessType === undefined) {
+    return invalid(TYPE_INVALID);
+  }
   try {
     const current = await currentProfile(auth);
     await saveProfile(auth.accessToken, auth.organisationId, {
@@ -395,8 +485,11 @@ async function saveProfileSection(
       requires_confirmation: formData.get("requiresConfirmation") === "on",
       notify_email: input.notifyEmail || null,
       manage_url_template: input.manageUrlTemplate || null,
+      about: cleanAbout(field(formData, "about")),
       brand_color: brandColor,
       logo_file_id: logoFileId,
+      cover_file_id: coverFileId,
+      business_type: businessType,
       listed: formData.get("listed") === "on",
       category: field(formData, "category").trim() || null,
       short_description: field(formData, "shortDescription").trim() || null,
@@ -457,6 +550,15 @@ async function savePaymentsSection(
   auth: Granted,
   formData: FormData
 ): Promise<ProfileState> {
+  // Fields the form leaves out (the instructions box is on the page only in
+  // "paid to me" mode; the card choice only in online mode) keep what is stored.
+  const instructions = field(formData, "depositInstructions");
+  if (policyLength(instructions) > DEPOSIT_INSTRUCTIONS_MAX) {
+    return invalid(
+      `The payment instructions are at most ${DEPOSIT_INSTRUCTIONS_MAX} characters.`
+    );
+  }
+  const collection = formData.get("depositCollection");
   try {
     const current = await currentProfile(auth);
     if (!current) {
@@ -466,12 +568,183 @@ async function savePaymentsSection(
     }
     await saveProfile(auth.accessToken, auth.organisationId, {
       ...storedFields(current),
-      payment_at_booking: paymentAtBooking(formData),
+      ...(formData.has("paymentAtBooking")
+        ? { payment_at_booking: paymentAtBooking(formData) }
+        : {}),
+      ...(collection === "online" || collection === "business"
+        ? { deposit_collection: collection }
+        : {}),
+      ...(formData.has("depositInstructions")
+        ? { deposit_instructions: cleanPolicy(instructions) }
+        : {}),
     });
   } catch (error) {
     return failed(orgSlug, error);
   }
   return saved(orgSlug, SECTION_SAVED.payments);
+}
+
+/**
+ * The business-wide deposit rule. Off saves `none` with no amounts; the API
+ * refuses an incomplete rule, so the form's own checks run first.
+ */
+async function saveDepositSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const on = formData.get("depositRequired") === "on";
+  const rule = depositRuleFields({
+    on,
+    mode: formData.get("depositMode") === "fixed" ? "fixed" : "percent",
+    percentText: field(formData, "depositPercent"),
+    fixedText: field(formData, "depositFixed"),
+  });
+  if (!rule.ok) {
+    return invalid(rule.message);
+  }
+  // The minimum is only on the form while the rule is on, so a rule switched off
+  // keeps the stored minimum (it is not on the page to be changed).
+  const minimum = on
+    ? minimumPriceFields(field(formData, "depositMinPrice"))
+    : null;
+  if (minimum && !minimum.ok) {
+    return invalid(minimum.message);
+  }
+  // The hold is on the form only for a deposit not paid to the business, and is
+  // named only when changed (see DepositHoldField), so an absent field keeps the stored hold.
+  const hold = formData.has("depositHoldMinutes")
+    ? depositHoldField(field(formData, "depositHoldMinutes"))
+    : null;
+  if (hold && !hold.ok) {
+    return invalid(hold.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid("Save the business profile first, then set a deposit.");
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...storedFields(current),
+      ...rule.value,
+      ...(minimum?.ok ? { deposit_min_price_minor: minimum.value } : {}),
+      ...(hold?.ok ? { deposit_hold_minutes: hold.value } : {}),
+      deposit_non_refundable: formData.get("depositNonRefundable") === "on",
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.deposit);
+}
+
+/** The one switch that offers add-ons on the booking page; off by default. */
+async function saveAddOnsSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then switch add-ons on or off."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...storedFields(current),
+      add_ons_enabled: formData.get("addOnsEnabled") === "on",
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.addons);
+}
+
+/**
+ * Booking requests: how long an unconfirmed request waits (1 to 168 hours, or
+ * null for only at the start time) and how many upcoming bookings one customer
+ * can hold online (1 to 20). The API enforces both; this checks first.
+ */
+async function saveRequestsSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const expiry = checkExpiry(
+    field(formData, "expiryMode"),
+    field(formData, "pendingExpiryHours")
+  );
+  if (!expiry.ok) {
+    return invalid(expiry.message);
+  }
+  const maxOpen = checkMaxOpen(field(formData, "maxOpenPerCustomer"));
+  if (!maxOpen.ok) {
+    return invalid(maxOpen.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then set how requests are handled."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...storedFields(current),
+      pending_expiry_hours: expiry.value,
+      max_open_per_customer: maxOpen.value,
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.requests);
+}
+
+/**
+ * The booking policy: plain text, at most 1000 characters, shown before the
+ * customer confirms and in the confirmation. Blank clears it.
+ */
+async function savePolicySection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const text = field(formData, "bookingPolicy");
+  if (policyLength(text) > BOOKING_POLICY_MAX) {
+    return invalid(
+      `The booking policy is at most ${BOOKING_POLICY_MAX} characters.`
+    );
+  }
+  // The late fee fields are on the form together; a form without them keeps
+  // the stored fee and grace period.
+  const lateFee = formData.has("lateFee")
+    ? lateFeeMinor(field(formData, "lateFee"))
+    : null;
+  if (lateFee && !lateFee.ok) {
+    return invalid(lateFee.message);
+  }
+  const grace = formData.has("lateGrace")
+    ? graceMinutes(field(formData, "lateGrace"))
+    : null;
+  if (grace && !grace.ok) {
+    return invalid(grace.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then add a booking policy."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...storedFields(current),
+      booking_policy: cleanPolicy(text),
+      ...(lateFee?.ok ? { late_fee_minor: lateFee.value } : {}),
+      ...(grace?.ok ? { late_grace_min: grace.value } : {}),
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.policy);
 }
 
 export interface LogoTarget {
@@ -553,18 +826,368 @@ export async function finishLogoUploadAction(
   }
 }
 
+const COVER_UPLOAD = z.object({
+  contentType: LOGO_UPLOAD.shape.contentType,
+  sizeBytes: z.number().int().positive().max(COVER_MAX_BYTES),
+});
+
+/** Step 1 of a cover photo upload: the presigned PUT (purpose `booking-cover`). */
+export async function startCoverUploadAction(
+  orgSlug: string,
+  upload: { contentType: string; sizeBytes: number }
+): Promise<LogoStart> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  const parsed = COVER_UPLOAD.safeParse(upload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Choose a JPEG, PNG or WebP image up to 5 MB.",
+    };
+  }
+  try {
+    const ticket = await createCoverUpload(
+      auth.accessToken,
+      auth.organisationId,
+      {
+        content_type: parsed.data.contentType,
+        size_bytes: parsed.data.sizeBytes,
+      }
+    );
+    return {
+      ok: true,
+      target: { id: ticket.id, url: ticket.url, headers: ticket.headers },
+    };
+  } catch (error) {
+    return { ok: false, message: logoFailed(orgSlug, error, "cover photo") };
+  }
+}
+
+/** Step 3 of a cover photo upload: the API confirms the file and returns its id. */
+export async function finishCoverUploadAction(
+  orgSlug: string,
+  uploadId: string
+): Promise<LogoFinish> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  if (!isUuid(uploadId)) {
+    return { ok: false, message: "That upload is not valid. Upload it again." };
+  }
+  try {
+    const stored = await completeLogoUpload(
+      auth.accessToken,
+      auth.organisationId,
+      uploadId
+    );
+    return { ok: true, fileId: stored.id };
+  } catch (error) {
+    return { ok: false, message: logoFailed(orgSlug, error, "cover photo") };
+  }
+}
+
+const GALLERY_UPLOAD = z.object({
+  contentType: LOGO_UPLOAD.shape.contentType,
+  sizeBytes: z.number().int().positive().max(GALLERY_MAX_BYTES),
+});
+
+export type GalleryResult =
+  | { ok: true; photos: GalleryPhotoView[] }
+  | { ok: false; message: string };
+
+const galleryView = (
+  photos: { id: string; file_id: string }[]
+): GalleryPhotoView[] =>
+  photos.map((photo) => ({ id: photo.id, fileId: photo.file_id }));
+
+/** A gallery step's failure as one line for the section. */
+function galleryFailed(orgSlug: string, error: unknown): string {
+  return logoFailed(orgSlug, error, "photograph");
+}
+
+/** Step 1 of a gallery upload: the presigned PUT (purpose `booking-gallery`). */
+export async function startGalleryUploadAction(
+  orgSlug: string,
+  upload: { contentType: string; sizeBytes: number }
+): Promise<LogoStart> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  const parsed = GALLERY_UPLOAD.safeParse(upload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: `Choose a JPEG, PNG or WebP image up to ${GALLERY_MAX_LABEL}.`,
+    };
+  }
+  try {
+    const ticket = await createGalleryUpload(
+      auth.accessToken,
+      auth.organisationId,
+      {
+        content_type: parsed.data.contentType,
+        size_bytes: parsed.data.sizeBytes,
+      }
+    );
+    return {
+      ok: true,
+      target: { id: ticket.id, url: ticket.url, headers: ticket.headers },
+    };
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
+/** Step 3 of a gallery upload: the API confirms the file and returns its id. */
+export async function finishGalleryUploadAction(
+  orgSlug: string,
+  uploadId: string
+): Promise<LogoFinish> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  if (!isUuid(uploadId)) {
+    return { ok: false, message: "That upload is not valid. Upload it again." };
+  }
+  try {
+    const stored = await completeLogoUpload(
+      auth.accessToken,
+      auth.organisationId,
+      uploadId
+    );
+    return { ok: true, fileId: stored.id };
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
+/**
+ * Step 4 of a gallery upload: the finished file joins the end of the gallery.
+ * The gallery saves straight away, so each change answers the new order.
+ */
+export async function addGalleryPhotoAction(
+  orgSlug: string,
+  fileId: string
+): Promise<GalleryResult> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  if (!isUuid(fileId)) {
+    return { ok: false, message: GALLERY_INVALID };
+  }
+  try {
+    await addGalleryPhoto(auth.accessToken, auth.organisationId, fileId);
+    return await currentGallery(orgSlug, auth);
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
+/** Takes one photograph out; the API closes the gap it leaves in the order. */
+export async function removeGalleryPhotoAction(
+  orgSlug: string,
+  photoId: string
+): Promise<GalleryResult> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  if (!isUuid(photoId)) {
+    return { ok: false, message: GALLERY_INVALID };
+  }
+  try {
+    await removeGalleryPhoto(auth.accessToken, auth.organisationId, photoId);
+    return await currentGallery(orgSlug, auth);
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
+/** Saves the order the business arranged. */
+export async function reorderGalleryAction(
+  orgSlug: string,
+  ids: string[]
+): Promise<GalleryResult> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  if (ids.length === 0 || !ids.every((id) => isUuid(id))) {
+    return { ok: false, message: GALLERY_INVALID };
+  }
+  try {
+    const photos = await reorderGallery(
+      auth.accessToken,
+      auth.organisationId,
+      ids
+    );
+    revalidatePath(`/studio/${orgSlug}/settings`);
+    return { ok: true, photos: galleryView(photos) };
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
+/**
+ * The stored gallery after a change, so the section and the page agree. Only the
+ * studio path is revalidated: the public booking page is `force-dynamic` and
+ * reads the storefront on every request, so a new photograph is there at once.
+ */
+async function currentGallery(
+  orgSlug: string,
+  auth: Granted
+): Promise<GalleryResult> {
+  const photos = await listGallery(auth.accessToken, auth.organisationId);
+  revalidatePath(`/studio/${orgSlug}/settings`);
+  return { ok: true, photos: galleryView(photos) };
+}
+
+/**
+ * The stored gallery, for the section to fall back to when a write is refused
+ * (a stale id makes the whole reorder 404, and the person must see what is
+ * really there). A failed read answers nothing, and the section keeps what it has.
+ */
+export async function loadGalleryAction(
+  orgSlug: string
+): Promise<GalleryResult> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return { ok: false, message: refusalMessage(auth.state) };
+  }
+  try {
+    const photos = await listGallery(auth.accessToken, auth.organisationId);
+    return { ok: true, photos: galleryView(photos) };
+  } catch (error) {
+    return { ok: false, message: galleryFailed(orgSlug, error) };
+  }
+}
+
 /** The refusal a logo step shows when the session or role check fails first. */
 function refusalMessage(state: ActionState): string {
   return state.status === "error" ? state.message : "Try again in a moment.";
 }
 
 /** A logo step's failure as one line for the form; sign-in and faults as usual. */
-function logoFailed(orgSlug: string, error: unknown): string {
+function logoFailed(
+  orgSlug: string,
+  error: unknown,
+  what: "logo" | "cover photo" | "photograph" = "logo"
+): string {
   // `failed` ends a lapsed session (redirect) and reports faults; it is called
   // for those effects, and the upload's own wording is shown.
   failed(orgSlug, error);
-  const failure = logoUploadFailure(error);
+  const failure = logoUploadFailure(error, what);
   return `${failure.message} ${failure.nextStep}`;
+}
+
+/**
+ * "This is an add-on" (only as an add-on), "Also offer as an add-on" (booked
+ * alone and as an add-on) and the categories it is offered with. Categories are
+ * sent only for an add-on or an also-add-on service; none ticked means every main service.
+ */
+function addOnFields(formData: FormData): {
+  add_on_categories: string[] | null;
+  also_add_on: boolean;
+  is_add_on: boolean;
+} {
+  // The API lets an add-on-only service win over "also an add-on"; the form
+  // never sends both, and this keeps a hand-made request to the same rule.
+  const isAddOn = formData.get("isAddOn") === "on";
+  const alsoAddOn = !isAddOn && formData.get("alsoAddOn") === "on";
+  const categories = formData
+    .getAll("addOnCategory")
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return {
+    is_add_on: isAddOn,
+    also_add_on: alsoAddOn,
+    add_on_categories:
+      (isAddOn || alsoAddOn) && categories.length > 0 ? categories : null,
+  };
+}
+
+interface NewClientFields {
+  first_visit_categories: string[] | null;
+  first_visit_lead_days: number | null;
+  new_clients_only: boolean;
+}
+
+/**
+ * "New clients only" and its lead time. The lead time and categories go only
+ * while the switch is on; with it off both are null, so a service that was
+ * new-clients-only goes back to an ordinary one.
+ */
+function newClientFields(
+  formData: FormData
+): { ok: true; value: NewClientFields } | { message: string; ok: false } {
+  if (formData.get("newClientsOnly") !== "on") {
+    return {
+      ok: true,
+      value: {
+        first_visit_categories: null,
+        first_visit_lead_days: null,
+        new_clients_only: false,
+      },
+    };
+  }
+  const raw = field(formData, "firstVisitLeadDays").trim();
+  let leadDays: number | null = null;
+  if (raw !== "") {
+    const value = WHOLE.test(raw) ? Number(raw) : Number.NaN;
+    if (!(value >= 0 && value <= 60)) {
+      return {
+        message: "Book-ahead days are a whole number from 0 to 60.",
+        ok: false,
+      };
+    }
+    leadDays = value;
+  }
+  const categories = [
+    ...new Set(
+      formData
+        .getAll("firstVisitCategory")
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ),
+  ];
+  return {
+    ok: true,
+    value: {
+      first_visit_categories: categories.length > 0 ? categories : null,
+      first_visit_lead_days: leadDays,
+      new_clients_only: true,
+    },
+  };
+}
+
+/**
+ * "Remind customers to book again after N days": empty switches it off (null).
+ * An add-on is never booked alone, so it never offers one.
+ */
+function rebookField(
+  formData: FormData,
+  isAddOn: boolean
+): { ok: true; value: number | null } | { message: string; ok: false } {
+  const raw = field(formData, "rebookAfterDays").trim();
+  if (isAddOn || raw === "") {
+    return { ok: true, value: null };
+  }
+  const value = WHOLE.test(raw) ? Number(raw) : Number.NaN;
+  if (!(value >= 1 && value <= 365)) {
+    return {
+      message: "Reminder days are a whole number from 1 to 365.",
+      ok: false,
+    };
+  }
+  return { ok: true, value };
 }
 
 export async function saveServiceAction(
@@ -605,6 +1228,24 @@ export async function saveServiceAction(
   if (deposit > price) {
     return invalid("The deposit cannot exceed the price.");
   }
+  const newClients = newClientFields(formData);
+  if (!newClients.ok) {
+    return invalid(newClients.message);
+  }
+  const addOn = addOnFields(formData);
+  if (
+    newClients.value.new_clients_only &&
+    (addOn.is_add_on || addOn.also_add_on)
+  ) {
+    // The form never sends both; a hand-made request gets a plain refusal, not a silent pick.
+    return invalid(
+      "A service for new clients only cannot also be an add-on. Turn one of them off."
+    );
+  }
+  const rebook = rebookField(formData, addOn.is_add_on);
+  if (!rebook.ok) {
+    return invalid(rebook.message);
+  }
   const body = {
     name: input.name,
     category: input.category || null,
@@ -613,8 +1254,13 @@ export async function saveServiceAction(
     buffer_before_min: input.bufferBeforeMin,
     buffer_after_min: input.bufferAfterMin,
     price_minor: price,
+    // An add-on's price is shown as exact, so it never carries a "From" price.
+    price_varies: !addOn.is_add_on && formData.get("priceVaries") === "on",
     deposit_minor: deposit,
     active: formData.get("active") === "on",
+    rebook_after_days: rebook.value,
+    ...addOn,
+    ...newClients.value,
   };
   try {
     if (input.serviceId === "") {
@@ -821,4 +1467,161 @@ export async function removeTimeOffAction(
     return failed(orgSlug, error);
   }
   return saved(orgSlug, "Time off removed.");
+}
+
+// --- closed days (whole-business closures, Settings > Closed days) ------------------------------
+// Owners and admins close and reopen the business for whole local days. The days
+// are sent as typed (already on the business clock), so no timezone is read here.
+// A save reports the bookings inside the new closure: they are not cancelled.
+
+function closureRefusal(
+  message: string,
+  nextStep: string,
+  fields?: ClosureFieldErrors
+): ClosureState {
+  return {
+    status: "error",
+    kind: "invalid",
+    message,
+    nextStep,
+    ...(fields ? { fields } : {}),
+  };
+}
+
+/** Closes the business for the typed days, for every provider. */
+export async function saveClosureAction(
+  orgSlug: string,
+  _previous: ClosureState,
+  formData: FormData
+): Promise<ClosureState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  const reason = field(formData, "reason").trim();
+  if (reason.length > CLOSURE_REASON_MAX) {
+    return closureRefusal(
+      "The reason is too long.",
+      `Keep the reason to ${CLOSURE_REASON_MAX} characters or fewer.`,
+      {
+        reason: `Keep the reason to ${CLOSURE_REASON_MAX} characters or fewer.`,
+      }
+    );
+  }
+  const window = closureWindow(
+    field(formData, "startsOn"),
+    field(formData, "endsOn")
+  );
+  if (!window.ok) {
+    return closureRefusal(
+      window.message,
+      "Fix the highlighted fields.",
+      window.fields
+    );
+  }
+  try {
+    const created = await createClosure(auth.accessToken, auth.organisationId, {
+      starts_on: window.startsOn,
+      ends_on: window.endsOn,
+      reason: reason || null,
+    });
+    revalidatePath(`/studio/${orgSlug}/settings`);
+    return {
+      status: "success",
+      message: "Closed days added.",
+      affected: affectedBookings(created),
+    };
+  } catch (error) {
+    const state = failed(orgSlug, error);
+    const fields = ResponseError.is(error)
+      ? closureFieldErrors(error.data)
+      : undefined;
+    if (state.status !== "error" || !fields) {
+      return state;
+    }
+    return { ...state, message: "Check the highlighted fields.", fields };
+  }
+}
+
+/** Reopens the business for one closure. A closure already removed answers 404 and the page says so. */
+export async function reopenClosureAction(
+  orgSlug: string,
+  closureId: string,
+  _previous: ClosureState,
+  _formData: FormData
+): Promise<ClosureState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  if (!isUuid(closureId)) {
+    return closureRefusal(
+      "Those closed days no longer exist.",
+      "Reload the settings and try again."
+    );
+  }
+  try {
+    await deleteClosure(auth.accessToken, auth.organisationId, closureId);
+  } catch (error) {
+    // The DELETE is idempotent in intent: a closure already gone (404, for
+    // example removed in another tab) is the result the person asked for.
+    if (!(ResponseError.is(error) && error.status === 404)) {
+      return failed(orgSlug, error);
+    }
+  }
+  return saved(orgSlug, "Closed days reopened.");
+}
+
+// --- calendar feed (Settings > Calendar) ---------------------------------------------------
+// The address is returned by the API once. It is handed back in this action's
+// state for the owner to copy, and is not logged, stored or revalidated into
+// the page. Owners and admins only; FastAPI answers 403 to anyone else.
+
+const CALENDAR_ADDED =
+  "Calendar link made. Add it to your phone now: this is the only time the address is shown.";
+const CALENDAR_RESET =
+  "Calendar link reset. The old address no longer works. Add the new one to your phone now: it is shown only this once.";
+
+/** Makes the business's calendar feed and hands its address back once. */
+export async function createCalendarFeedAction(
+  orgSlug: string,
+  _previous: CalendarFeedState,
+  _formData: FormData
+): Promise<CalendarFeedState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  try {
+    const link = await createCalendarFeed(
+      auth.accessToken,
+      auth.organisationId
+    );
+    revalidatePath(`/studio/${orgSlug}/settings`);
+    return { status: "success", message: CALENDAR_ADDED, url: link.url };
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+}
+
+/** Replaces the calendar feed's address; the old one stops working at once. */
+export async function rotateCalendarFeedAction(
+  orgSlug: string,
+  _previous: CalendarFeedState,
+  _formData: FormData
+): Promise<CalendarFeedState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  try {
+    const link = await rotateCalendarFeed(
+      auth.accessToken,
+      auth.organisationId
+    );
+    revalidatePath(`/studio/${orgSlug}/settings`);
+    return { status: "success", message: CALENDAR_RESET, url: link.url };
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
 }

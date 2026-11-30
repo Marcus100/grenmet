@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { BookingBusinessType } from "./BookingBusinessType.js";
+import type { BookingDepositCollection } from "./BookingDepositCollection.js";
 import type { BookingDepositMode } from "./BookingDepositMode.js";
 import type { BookingPaymentMode } from "./BookingPaymentMode.js";
 
@@ -68,6 +70,19 @@ export type BookingProfilePublic = {
    * @type boolean | undefined
    */
   requires_confirmation?: boolean;
+  /**
+   * @description Hours a booking request waits for the business to confirm it before it expires (the customer is told and the slot is released). Null means it expires only at its start time. A request whose start has passed always expires. Left out, the stored value is kept.
+   * @default 24
+   */
+  pending_expiry_hours?: number | null;
+  /**
+   * @description How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.
+   * @minimum 1
+   * @maximum 20
+   * @default 3
+   * @type integer | undefined
+   */
+  max_open_per_customer?: number;
   notify_email?: string | null;
   manage_url_template?: string | null;
   /**
@@ -86,6 +101,12 @@ export type BookingProfilePublic = {
    * @description Email address customers can write to; blank clears it.
    */
   contact_email?: string | null;
+  /**
+   * @description Offer add-on services (for example a brow wax with a lash set) on the booking page. Off by default; while off, add-ons are neither shown nor accepted. Left out, the stored value is kept.
+   * @default false
+   * @type boolean | undefined
+   */
+  add_ons_enabled?: boolean;
   /**
    * @description What an online booking pays when it is made. `deposit`: each service's own deposit (none when it is 0). `full_price`: the service price by card, only while online card payments are available on the platform; otherwise it acts as `deposit`. Left out, the stored value is kept.
    * @default 'deposit'
@@ -107,13 +128,61 @@ export type BookingProfilePublic = {
    */
   deposit_fixed_minor?: number | null;
   /**
+   * @description The lowest service price (minor units) that takes the business-wide deposit rule. Cheaper services take no deposit from it. Null means no minimum. A service's own deposit is never affected. Left out, the stored value is kept.
+   */
+  deposit_min_price_minor?: number | null;
+  /**
+   * @description When true, a paid deposit is kept when the booking is cancelled, by the customer or by the business without a refund choice. A move keeps it with the booking. Declines still refund. Left out, the stored value is kept.
+   * @default false
+   * @type boolean | undefined
+   */
+  deposit_non_refundable?: boolean;
+  /**
+   * @description Plain-text booking policy, such as a late fee, up to 1000 characters. Shown on the booking page before the customer confirms and in the confirmation. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
+  booking_policy?: string | null;
+  /**
+   * @description What the business says about itself, up to 1000 characters of plain text. Shown above the services on its public booking page. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
+  about?: string | null;
+  /**
+   * @description Who collects the deposit. `online` (the default): Barrels, through payments, as before. `business`: the customer pays the business by hand (PayPal, bank transfer, cash), outside Barrels. Booking then shows the amount and `deposit_instructions`, takes no online payment and needs no payments entitlement. The amount follows the usual deposit rules. Left out, the stored value is kept.
+   * @default 'online'
+   * @type string | undefined
+   */
+  deposit_collection?: BookingDepositCollection;
+  /**
+   * @description How long an unpaid deposit holds the slot, in minutes (1 to 10080, seven days), for payment-link and manual deposits such as a bank transfer. An online card checkout is held at most 120 minutes whatever is set. Null means 30 minutes. Business-collected deposits are never held, so it has no effect there. Left out, the stored value is kept.
+   */
+  deposit_hold_minutes?: number | null;
+  /**
+   * @description Plain text, up to 500 characters: how the customer pays the deposit to the business (a payment link, bank details, cash). Shown on the booking page, the confirmation and the request and confirmation emails when a deposit is due to the business. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
+  deposit_instructions?: string | null;
+  /**
+   * @description The fee in minor units for arriving late, paid at the appointment. Null means no late fee. Left out, the stored value is kept.
+   */
+  late_fee_minor?: number | null;
+  /**
+   * @description Minutes of lateness allowed before `late_fee_minor` applies (0 to 240). Null counts as 0. Left out, the stored value is kept.
+   */
+  late_grace_min?: number | null;
+  /**
    * @description The business's accent colour in its emails, as `#rrggbb`. Blank clears it. Mail uses the Barrels navy instead when the colour is too pale for white text. Left out, the stored value is kept.
    */
   brand_color?: string | null;
   /**
-   * @description A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it. Left out, the stored logo is kept.
+   * @description A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored logo is kept.
    */
   logo_file_id?: string | null;
+  /**
+   * @description A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored photo is kept.
+   */
+  cover_file_id?: string | null;
+  /**
+   * @description The business's type for the home page filter: one of a fixed list (beauty, hair, health, fitness, auto, home_services, lessons, professional, tours, events, other). Null clears it. Left out, the stored value is kept.
+   */
+  business_type?: BookingBusinessType | null;
   /**
    * @description Show this business on the Barrels Bookings home page. Off by default. Only an enabled business that is open for booking is listed. Left out, the stored value is kept.
    * @default false
@@ -143,6 +212,10 @@ export type BookingProfilePublic = {
    */
   id: string;
   organisation_id: string;
+  /**
+   * @description Set while the business is paused (ADR-0066): public booking is refused until its subscription is in order; Studio writes stay allowed in this slice.
+   */
+  paused_at?: string | null;
   /**
    * @description
    * Format: `date-time`

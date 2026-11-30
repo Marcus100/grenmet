@@ -47,6 +47,7 @@ from src.auth.roles import (
     update_role,
 )
 from src.auth.schemas import (
+    AccountProfileUpdate,
     UserCreate,
     UserUpdate,
     UserUpdateMe,
@@ -266,6 +267,44 @@ async def update_user_me(
     return current_user
 
 
+def name_is_placeholder(user: User) -> bool:
+    """True while the account has no name the person gave.
+
+    A sign-up with no name (``app_service._create_member``) stores the part of the
+    email before the @ as the first name and an empty last name. A blank first name
+    counts too. Any first name that differs from that part of the email is a real
+    name, with or without a last name (one-word names are allowed).
+    """
+    first = (user.first_name or "").strip()
+    if not first:
+        return True
+    if first.lower() != user.email.split("@", 1)[0][:100].lower():
+        return False
+    return not (user.last_name or "").strip()
+
+
+async def update_account_profile(
+    *, session: AsyncSession, user: User, profile_in: AccountProfileUpdate
+) -> User:
+    """Save the person's own name and contact phone (the account app's checklist).
+
+    The number goes in ``contact_phone``: a contact detail, not unique and never
+    verified. The sign-in number (``phone_e164``, ``phone_verified_at``) is not
+    read or written here.
+    """
+    fields = profile_in.model_fields_set
+    if "first_name" in fields and profile_in.first_name is not None:
+        user.first_name = profile_in.first_name
+    if "last_name" in fields and profile_in.last_name is not None:
+        user.last_name = profile_in.last_name
+    if "phone" in fields:
+        user.contact_phone = profile_in.phone
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
 async def set_password(*, session: AsyncSession, user: User, new_password: str) -> None:
     user.hashed_password = await get_password_hash_async(new_password)
     user.password_changed_at = utc_now()
@@ -327,12 +366,17 @@ async def verify_disable_proof(
     await factor_lockout.reset(str(user.id))
 
 
-async def _unlink_business_contacts(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Drop the account link on every business contact (ADR-0058). Lazy import:
-    the contacts domain sits above auth in the import graph."""
+async def _unlink_business_contacts(
+    session: AsyncSession, user_id: uuid.UUID, *, account_deleted: bool = False
+) -> None:
+    """Drop the account link on every business contact (ADR-0058). On deletion a
+    pseudonymous handle stays (#2007). Lazy import: the contacts domain sits above
+    auth in the import graph."""
     from src.contacts import service as contacts_service
 
-    await contacts_service.unlink_account(session, user_id)
+    await contacts_service.unlink_account(
+        session, user_id, account_deleted=account_deleted
+    )
 
 
 async def _end_access_links(
@@ -492,6 +536,7 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.title = None
     user.phone_e164 = None
     user.phone_verified_at = None
+    user.contact_phone = None
     user.email_verified_at = None
     user.email_verification_required = False
     user.password_setup_pending = False
@@ -510,7 +555,11 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
 
 
 async def delete_user(
-    *, session: AsyncSession, user: User, actor: User | None = None
+    *,
+    session: AsyncSession,
+    user: User,
+    actor: User | None = None,
+    erase_business_contacts: bool = False,
 ) -> None:
     """Anonymise an account instead of deleting its row (ADR-0058 section 7, #1375).
 
@@ -522,6 +571,11 @@ async def delete_user(
     memberships, notification history, the photo and any open redemption code. The
     account is deactivated, which every token check refuses. The deletion is audited
     with no personal value.
+
+    Business contact records are the businesses' own (#2007, owner decision 29 Nov
+    2026): they stay, unlinked, under a pseudonymous ``former_user_id`` so a later
+    erasure request reaches them. ``erase_business_contacts`` (the person's opt-in)
+    erases them now instead.
     """
     from src.audit import service as audit
     from src.auth.app_service import revoke_access_material
@@ -567,7 +621,11 @@ async def delete_user(
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None
     await session.execute(delete(UserImage).where(UserImage.user_id == user_id))
-    await _unlink_business_contacts(session, user_id)
+    if erase_business_contacts:
+        from src.contacts import service as contacts_service
+
+        await contacts_service.erase_account_contacts(session, user_id, actor=actor)
+    await _unlink_business_contacts(session, user_id, account_deleted=True)
     # Sessions, Google sign-ins, remembered devices and API keys the account created.
     await revoke_access_material(session, user)
     await rewards_service.cancel_open_redemptions(session, account=user)
@@ -578,6 +636,12 @@ async def delete_user(
         organisation_id: await printix_app_role.holders_of(session, organisation_id)
         for organisation_id in locked_organisations
     }
+    # A self-created Bookings business whose last owner this is closes online booking
+    # and is flagged for staff (ADR-0066 item 7). Before the memberships end, so the
+    # owner check still sees this account. Local import: bookings imports auth.
+    from src.bookings import owner_leaves as bookings_owner_leaves
+
+    await bookings_owner_leaves.on_owner_leaves(session, user_id=user_id, now=now)
     await _end_organisation_access(session, user_id, now)
     # Grants the account handed to others end too (#1496). Runs after its memberships
     # are removed, which the cascade relies on.
@@ -595,6 +659,32 @@ async def delete_user(
         session,
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
+    )
+    # Mailing lists and open invitations addressed to the person go too (owner
+    # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import members as organisation_members
+    from src.subscriptions import service as subscription_service
+
+    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await organisation_members.erase_open_invitations_to(session, email=user.email)
+    await superuser_invitation.erase_open_to(session, email=user.email)
+    # One last notice to the address (#1629). Queued after the log was cleared so the
+    # clearing does not erase it; its log row is written under the placeholder and
+    # the outbox clears its payload once sent, so it leaves no copy of the address.
+    from src import email_layout as layout
+    from src.auth import email_cards
+    from src.notifications import outbox_handlers
+
+    notice = email_cards.account_deleted()
+    await outbox_handlers.enqueue_email(
+        session,
+        to_email=user.email,
+        subject=notice.subject,
+        dedupe_key=f"account-deleted:{user_id}",
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(notice),
+        log_as=placeholders.placeholder_email(token),
     )
     await session.execute(
         update(StaffCredential)

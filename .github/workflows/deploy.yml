@@ -107,6 +107,8 @@ jobs:
           SENTRY_CRONS_ENABLED: ${{ vars.SENTRY_CRONS_ENABLED }}
           # Daily climate newsletter digest at 07:30 Grenada (ADR-0052). Unset is off.
           NEWSLETTER_DIGEST_ENABLED: ${{ vars.NEWSLETTER_DIGEST_ENABLED }}
+          # Businesses sign themselves up on Bookings (ADR-0066). Unset is off.
+          BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
           TELEMETRY_WORKER_HEARTBEAT_URL: ${{ secrets.WORKER_HEARTBEAT_URL }}
           # Cloudflare proxy edge (docs/operations/cloudflare-proxy.md). Unset is off.
           CLOUDFLARE_PROXY_ENABLED: ${{ vars.CLOUDFLARE_PROXY_ENABLED }}
@@ -132,6 +134,7 @@ jobs:
           FIRST_SUPERUSER: ${{ secrets.FIRST_SUPERUSER }}
           FIRST_SUPERUSER_PASSWORD: ${{ secrets.FIRST_SUPERUSER_PASSWORD }}
           WXWATCH_INGEST_TOKEN: ${{ secrets.WXWATCH_INGEST_TOKEN }}
+          MONITORING_PROBE_TOKEN: ${{ secrets.MONITORING_PROBE_TOKEN }}
           WXWATCH_DB_PASSWORD: ${{ secrets.WXWATCH_DB_PASSWORD }}
           WXPRODUCTS_DB_PASSWORD: ${{ secrets.WXPRODUCTS_DB_PASSWORD }}
           EREGISTER_DB_PASSWORD: ${{ secrets.EREGISTER_DB_PASSWORD }}
@@ -186,6 +189,7 @@ jobs:
           BILLING_STRIPE_SECRET_KEY: ${{ secrets.BILLING_STRIPE_SECRET_KEY }}
           BILLING_STRIPE_WEBHOOK_SECRET: ${{ secrets.BILLING_STRIPE_WEBHOOK_SECRET }}
           BILLING_STRIPE_PRICE_ID: ${{ secrets.BILLING_STRIPE_PRICE_ID || vars.BILLING_STRIPE_PRICE_ID }}
+          BILLING_STRIPE_PRICES: ${{ secrets.BILLING_STRIPE_PRICES || vars.BILLING_STRIPE_PRICES }}
           BILLING_CHECKOUT_SUCCESS_URL: ${{ secrets.BILLING_CHECKOUT_SUCCESS_URL || vars.BILLING_CHECKOUT_SUCCESS_URL }}
           BILLING_CHECKOUT_CANCEL_URL: ${{ secrets.BILLING_CHECKOUT_CANCEL_URL || vars.BILLING_CHECKOUT_CANCEL_URL }}
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}

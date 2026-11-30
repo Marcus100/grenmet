@@ -11,7 +11,12 @@ from fastapi.concurrency import run_in_threadpool
 from shapely.geometry import shape
 from shapely.validation import explain_validity
 
-from src.cap.exceptions import CapFeedUrlError, CapHostRefusedError, CapImportError
+from src.cap.exceptions import (
+    CapFeedUrlError,
+    CapHostRefusedError,
+    CapImportError,
+    CapWebhookUrlError,
+)
 from src.cap.levels import validate_level, validate_sectors
 from src.cap.models import CapMessageType, CapScope, CapStatus
 from src.cap.schemas import (
@@ -21,6 +26,7 @@ from src.cap.schemas import (
     CapValidationResult,
 )
 from src.utils.datetime import utc_now
+from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +91,20 @@ def validate_feed_url(url: str) -> None:
     except (CapImportError, ValueError) as exc:
         logger.info("CAP feed URL refused at save", extra={"reason": str(exc)})
         raise CapFeedUrlError() from exc
+
+
+async def validate_webhook_url(url: str) -> None:
+    """Save-time SSRF check for a CAP webhook target: https, public addresses only.
+
+    Reuses the outbound-webhook guard (``src.webhooks_out.ssrf``): https only, no
+    credentials or fragment, and every resolved address must be globally routable.
+    Refusal is a generic 422; the reason is logged, never returned.
+    """
+    try:
+        await check_url(url)
+    except UnsafeTargetError as exc:
+        logger.info("CAP webhook URL refused at save", extra={"reason": str(exc)})
+        raise CapWebhookUrlError() from exc
 
 
 async def ensure_public_host(host: str) -> str:

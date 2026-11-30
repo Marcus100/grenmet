@@ -10,6 +10,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
+import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import { BrandColour, BrandLogo, BrandSection } from "./brand-section";
 import { ProfileForm } from "./profile-form";
 
@@ -46,10 +47,7 @@ function hiddenLogo(container: HTMLElement) {
 }
 
 function pick(file: File) {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
-  if (!input) {
-    throw new Error("no file input");
-  }
+  const input = screen.getByLabelText(CHOOSE_FILE);
   fireEvent.change(input, { target: { files: [file] } });
 }
 
@@ -245,7 +243,9 @@ describe("logo", () => {
     expect(hiddenLogo(container)).toHaveValue("");
     expect(screen.getByText("No logo yet.")).toBeInTheDocument();
     expect(
-      screen.getByText("Logo removed. Save the profile to apply it.")
+      screen.getByText(
+        `Logo removed. Save the profile to apply it. ${SAVED_REMOVAL_NOTE}`
+      )
     ).toBeInTheDocument();
   });
 

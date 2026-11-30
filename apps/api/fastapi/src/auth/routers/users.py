@@ -10,11 +10,11 @@ This router handles:
 - Password changes
 """
 
+import logging
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
 from src.auth import app_service, email_change, service
 from src.auth import superuser_invitation as invitations
@@ -30,8 +30,11 @@ from src.auth.constants import (
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import User
 from src.auth.schemas import (
+    AccountProfilePublic,
+    AccountProfileUpdate,
     UpdatePassword,
     UserCreate,
+    UserDeleteMe,
     UserPublic,
     UserRegister,
     UserUpdate,
@@ -40,13 +43,15 @@ from src.auth.schemas import (
 from src.dependencies import (
     AccountUser,
     CurrentUser,
+    OwnAccountUser,
     RateLimitedAccountUser,
+    RateLimitedOwnAccountUser,
     SessionDep,
     TokenDep,
     get_current_user_manager,
     is_user_manager,
 )
-from src.email import generate_new_account_email, send_email
+from src.email import generate_new_account_email, run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.models import ApiError, Message
@@ -54,6 +59,8 @@ from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationParams, get_pagination_params
 from src.rate_limit import account_address, limiter, mail_limit_address
 from src.turnstile import auth_turnstile_policy, require_turnstile
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth/users", tags=["users"])
 
@@ -111,6 +118,7 @@ async def create_user(
     session: SessionDep,
     user_in: UserCreate,
     current_user: Annotated[User, Depends(get_current_user_manager)],
+    background_tasks: BackgroundTasks,
 ) -> Any:
     """
     Create new user.
@@ -124,17 +132,30 @@ async def create_user(
         raise AppException(ERROR_USER_EXISTS, 400)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
+        # Send after the reply: the account is already committed, so a mail
+        # provider refusal or outage must not answer 500 for it.
+        background_tasks.add_task(_deliver_welcome_email, email_to=user_in.email)
+    return user
+
+
+async def _deliver_welcome_email(*, email_to: str) -> None:
+    try:
         email_data = await generate_new_account_email(
-            email_to=user_in.email,
-            username=user_in.email,
+            email_to=email_to, username=email_to
         )
-        await run_in_threadpool(
+        await run_send(
             send_email,
-            email_to=user_in.email,
+            email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
-    return user
+    except Exception as exc:
+        # The reply has already gone out. Only the class: the message or
+        # traceback could carry the address.
+        logger.warning(
+            "Welcome email could not be sent",
+            extra={"error_type": type(exc).__name__},
+        )
 
 
 @router.get(
@@ -182,6 +203,69 @@ async def update_user_me(
     return await service.update_user_me(
         session=session, current_user=current_user, user_in=user_in
     )
+
+
+def _account_profile(user: User) -> AccountProfilePublic:
+    return AccountProfilePublic(
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        name_is_placeholder=service.name_is_placeholder(user),
+        phone=user.contact_phone,
+    )
+
+
+@router.get(
+    "/me/profile",
+    response_model=AccountProfilePublic,
+    summary="Get my profile",
+    description=(
+        "The signed-in person's own name, email and phone number, for the account "
+        "app's profile checklist. Accepts an account token or the account app's "
+        "session; other apps' tokens are refused."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Profile returned"},
+    },
+)
+async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
+    return _account_profile(current_user)
+
+
+@router.patch(
+    "/me/profile",
+    response_model=AccountProfilePublic,
+    summary="Update my profile",
+    description=(
+        "Save the signed-in person's own first name, last name and phone number. A "
+        "field left out is not changed. The phone number is a contact detail: it is "
+        "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
+        "blank or null phone removes it. "
+        "Accepts an account token or the account app's session."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Profile saved"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many changes; try again later",
+        },
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def update_my_profile(
+    *,
+    request: Request,
+    session: SessionDep,
+    profile_in: AccountProfileUpdate,
+    current_user: RateLimitedOwnAccountUser,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    user = await service.update_account_profile(
+        session=session, user=current_user, profile_in=profile_in
+    )
+    return _account_profile(user)
 
 
 @router.post(
@@ -279,7 +363,9 @@ async def request_staff_access(
     summary="Delete current user",
     description=(
         "Delete currently authenticated user account. The account is anonymised, not "
-        "removed. Refused with 403 while the person is still employed: contact HR first."
+        "removed. Refused with 403 while the person is still employed: contact HR first. "
+        "Businesses keep their own contact records of the person, unlinked; send "
+        "`erase_business_contacts: true` to ask that every one be erased now as well."
     ),
     responses={
         status.HTTP_200_OK: {"description": "User deleted"},
@@ -292,11 +378,19 @@ async def request_staff_access(
         },
     },
 )
-async def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
+async def delete_user_me(
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
+) -> Any:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
     await service.require_no_live_employment(session, current_user)
-    await service.delete_user(session=session, user=current_user)
+    await service.delete_user(
+        session=session,
+        user=current_user,
+        erase_business_contacts=payload.erase_business_contacts,
+    )
     return Message(message=SUCCESS_USER_DELETED)
 
 

@@ -88,7 +88,18 @@ TRACKED_SCHEMAS: set[str | None] = {
 # Tables kept in the database with no model. ``userimage`` is the baseline
 # migration's first user-image table, superseded by ``user_image`` (2026-09-20,
 # ``src.auth.models.UserImage``); the owner asked to keep it untouched.
-UNMODELLED_TABLES: frozenset[str] = frozenset({"userimage"})
+# ``schema_release_head``, ``schema_known_revision`` and ``schema_contract_floor``
+# record which release last migrated, every revision any release shipped and the
+# contract floor (``src/utils/schema_release.py``); raw SQL only, like
+# alembic_version.
+UNMODELLED_TABLES: frozenset[str] = frozenset(
+    {
+        "userimage",
+        "schema_release_head",
+        "schema_known_revision",
+        "schema_contract_floor",
+    }
+)
 
 # PostGIS installs its own tables (spatial_ref_sys, topology, the tiger
 # geocoder). Their schemas are on the search path, so reflection lists them

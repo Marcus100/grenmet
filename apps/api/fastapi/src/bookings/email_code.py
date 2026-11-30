@@ -1,8 +1,10 @@
 """Emailed-code verification before a booking deposit (ADR-0018, issue #471).
 
 A person who pays a deposit proves they control the booking email with a
-6-digit code. Sign-in and browsing are never gated, and a booking without a
-deposit has no step.
+6-digit code. Sign-in and browsing are never gated. A booking without a deposit
+needs the same proof only when its email is already a contact of the business
+(#1969), so nobody can book a slot in a stranger's name; a new address books in
+one pass.
 
 Flow: ``request_code`` (emails a code) -> ``confirm_code`` (returns a signed
 proof) -> ``require_proof`` at booking create. Rules:
@@ -14,8 +16,10 @@ proof) -> ``require_proof`` at booking create. Rules:
   code exists (junk confirms cannot lock anyone out). The ``MAX_ATTEMPTS``-th
   attempt for one (organisation, email) locks the pair for ``LOCK_TTL`` seconds. A resend does not reset the count, so
   asking for fresh codes cannot extend the guessing budget.
-- At most ``SEND_LIMIT`` codes per (organisation, email) per hour, on top of
-  the per-visitor route limits.
+- At most ``SEND_LIMIT`` codes per (organisation, email) per hour, and at most
+  ``ADDRESS_SEND_LIMIT`` per email across all businesses, on top of the
+  per-visitor route limits. Both refusals look the same, so they say nothing
+  about where else the address is known.
 - The proof is a short-lived HMAC-signed token bound to organisation, email,
   service and start time. It is single use (its nonce is marked used when the
   booking is created and released if that booking fails), so it is not a
@@ -68,6 +72,9 @@ MAX_ATTEMPTS = 5
 LOCK_TTL = 900
 SEND_LIMIT = 5
 SEND_WINDOW = 3600
+#: Codes one address may receive per ``SEND_WINDOW`` across every business (#1981),
+#: so one address cannot be flooded by asking each business in turn.
+ADDRESS_SEND_LIMIT = 10
 _PREFIX = "bk:ec:"
 # Per command. Longer than the 0.5 s of the fail-open request-path clients: this
 # is an authentication check that fails closed, so a briefly slow Redis should
@@ -293,6 +300,10 @@ async def request_code(
     sent = await store.incr(f"{_PREFIX}sent:{binding.who}", SEND_WINDOW)
     if sent > SEND_LIMIT:
         raise CodeRateLimitedError
+    # Keyed by the address hash only: the same address at any business.
+    anywhere = await store.incr(f"{_PREFIX}sent-any:{binding.email_hash}", SEND_WINDOW)
+    if anywhere > ADDRESS_SEND_LIMIT:
+        raise CodeRateLimitedError
     code = f"{secrets.randbelow(10**6):06d}"
     await store.put(
         f"{_PREFIX}code:{binding.slot}", _mac("code", binding.slot, code), CODE_TTL
@@ -374,22 +385,26 @@ async def require_proof(
     payer: User | None,
     email: str,
     proof: str | None,
+    action: str = "pay a deposit",
     now: float | None = None,
+    allow_exempt: bool = True,
 ) -> ProofUse:
-    """Allow a deposit booking: exempt payer, or a valid unused proof (consumed).
+    """Allow a booking: exempt payer, or a valid unused proof (consumed).
 
     Raises ``EmailNotVerifiedError`` (403, ``email_verification_required``)
-    otherwise."""
-    if await is_exempt(session, payer, email):
+    otherwise. ``action`` completes "verify your email address before you ...".
+    ``allow_exempt=False`` (Cloudflare unreachable, 29 Nov 2026) always demands the
+    proof, even from a verified signed-in payer."""
+    if allow_exempt and await is_exempt(session, payer, email):
         return ProofUse(None)
     if not proof:
-        raise EmailNotVerifiedError("pay a deposit")
+        raise EmailNotVerifiedError(action)
     moment = now if now is not None else time.time()
     nonce = _read_proof(proof, binding, moment)
     if nonce is None:
-        raise EmailNotVerifiedError("pay a deposit")
+        raise EmailNotVerifiedError(action)
     if not await _Current.store.put_if_absent(
         f"{_PREFIX}used:{nonce}", "1", PROOF_TTL + 60
     ):
-        raise EmailNotVerifiedError("pay a deposit")
+        raise EmailNotVerifiedError(action)
     return ProofUse(nonce)

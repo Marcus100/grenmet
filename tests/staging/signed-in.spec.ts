@@ -4,7 +4,8 @@ const AUTH_HOST = /auth\./u;
 const EMAIL = /email/iu;
 const PASSWORD = /password/iu;
 const SIGN_IN = /^sign in$/iu;
-const USE_PASSWORD = /use password instead/iu;
+const MORE_WAYS = /more ways to sign in/iu;
+const WITH_PASSWORD = /sign in with a password/iu;
 const PORTAL_HOST = /gms\./u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
@@ -25,8 +26,10 @@ test("a staff member signs in and reaches the products desk and the register", a
   const errors = watchPageErrors(page);
   await page.goto(host(stagingDomain, "gms"));
   await expect(page).toHaveURL(AUTH_HOST);
-  // The page opens on the emailed code; the test account signs in by password.
-  await page.getByRole("link", { name: USE_PASSWORD }).click();
+  // The page opens on the emailed code; the test account signs in by password,
+  // which sits behind "More ways to sign in" on the one-screen sign-in.
+  await page.getByText(MORE_WAYS).click();
+  await page.getByRole("link", { name: WITH_PASSWORD }).click();
   await expect(page.getByLabel(PASSWORD).first()).toBeVisible();
   await page.getByLabel(EMAIL).first().fill(account.email);
   await page.getByLabel(PASSWORD).first().fill(account.password);

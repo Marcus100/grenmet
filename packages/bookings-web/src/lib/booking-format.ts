@@ -79,6 +79,17 @@ export function formatDateTime(
 }
 
 /**
+ * The same moment with a short date ("Thu 26 Nov, 2:00 pm"): for a line that
+ * must keep the time on a phone, where the long date would push it out.
+ */
+export function formatDateTimeShort(
+  instant: Date | string,
+  timeZone: string
+): string {
+  return `${formatDay(localDay(instant, timeZone))}, ${formatTime(instant, timeZone)}`;
+}
+
+/**
  * Short prefixes for the currencies these bookings use, so a bare "$" never
  * reads as the wrong dollar. Other codes print as the code.
  */
@@ -106,6 +117,29 @@ const CENTS_AMOUNT = new Intl.NumberFormat("en-US", {
  * separators ("EC$1,250"); a negative amount reads "-EC$210". The currency is required so no caller can fall
  * back to a hidden default.
  */
+/**
+ * The short prefix a money figure starts with, for a label or sentence:
+ * "EC$" for XCD, otherwise the code itself ("GBP"). Use it where an amount is
+ * named without a figure, so the studio says EC$ everywhere a symbol is meant.
+ */
+export function currencyPrefix(currency: string): string {
+  const code = currency.trim().toUpperCase();
+  return CURRENCY_PREFIX[code] ?? code;
+}
+
+/**
+ * A price as shown to a customer: "EC$150", or "From EC$150" when the business marked
+ * it as a starting price that length, size or style can raise (#2054).
+ */
+export function formatPrice(
+  minor: number,
+  currency: string,
+  varies = false
+): string {
+  const amount = formatMoney(minor, currency);
+  return varies ? `From ${amount}` : amount;
+}
+
 export function formatMoney(minor: number, currency: string): string {
   const code = currency.trim().toUpperCase();
   // The sign goes before the currency: "-EC$210", never "EC$-210".
@@ -139,4 +173,16 @@ export function formatHours(hours: number): string {
  */
 export function timeZonePlace(timeZone: string): string {
   return (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
+}
+
+/**
+ * A reminder gap in words, as the email says it: whole weeks as weeks
+ * ("6 weeks"), else days ("10 days").
+ */
+export function rebookInterval(days: number): string {
+  if (days % 7 === 0) {
+    const weeks = days / 7;
+    return weeks === 1 ? "a week" : `${weeks} weeks`;
+  }
+  return days === 1 ? "a day" : `${days} days`;
 }

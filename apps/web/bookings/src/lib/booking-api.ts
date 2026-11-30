@@ -25,6 +25,7 @@ import {
   bookingsGetStorefront,
   bookingsRequestEmailCode,
   bookingsReschedulePublicBooking,
+  bookingsStopRebookReminder,
   createClient,
   ResponseError,
 } from "@barrelsgd/api-client";
@@ -111,7 +112,8 @@ export async function getAvailability(
   slug: string,
   serviceId: string,
   firstDay: string,
-  providerId?: string
+  providerId?: string,
+  addOnIds: readonly string[] = []
 ): Promise<BookingAvailability> {
   const { lastDay } = windowFrom(firstDay);
   return bookingsGetAvailability({
@@ -122,6 +124,7 @@ export async function getAvailability(
       first_day: firstDay,
       last_day: lastDay,
       ...(providerId ? { provider_id: providerId } : {}),
+      ...(addOnIds.length > 0 ? { add_on_ids: [...addOnIds] } : {}),
     },
   })
     .unwrap()
@@ -129,12 +132,14 @@ export async function getAvailability(
 }
 
 export interface NewBooking {
+  add_on_ids?: string[];
   customer_email: string;
   customer_name: string;
   customer_phone?: string;
   email_proof?: string;
   marketing_consent: boolean;
   notes?: string;
+  rebook_reminder?: boolean;
   service_id: string;
   starts_at: string;
   turnstile_token?: string;
@@ -211,6 +216,16 @@ export async function cancelBooking(
     ...(await options()),
     path: { token },
     body: reason ? { reason } : {},
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Switch off the reminder to book again for the booking's customer (#2075). */
+export async function stopRebookReminder(token: string): Promise<void> {
+  await bookingsStopRebookReminder({
+    ...(await options()),
+    path: { token },
   })
     .unwrap()
     .catch(redactRequest);

@@ -58,11 +58,17 @@ function serviceBlock(name) {
 }
 
 const block = serviceBlock("web-bookings");
+const BOOKINGS_ACCOUNT_URL =
+  /ACCOUNT_APP_URL: https:\/\/account\.\$\{BASE_DOMAIN\}/u;
 
 test("the API service is told the bookings URL and the optional SSO secret", () => {
   const api = serviceBlock("api");
   assert.match(api, API_BOOKINGS_URL);
   assert.match(api, SSO_SECRET);
+});
+
+test("web-bookings links the account menu to the account app, not localhost", () => {
+  assert.match(block, BOOKINGS_ACCOUNT_URL);
 });
 
 test("web-bookings runs the bookings image on port 3015", () => {
@@ -91,7 +97,10 @@ test("web-bookings is a rolling, routed service: no host ports or container name
 
 test("the bookings host is claimed only by web-bookings", () => {
   const hosts = compose.match(BOOKINGS_HOST) ?? [];
-  assert.equal(hosts.length, 1);
+  const own = block.match(BOOKINGS_HOST) ?? [];
+  // Its main router and the no-access-log router for manage links (#1787).
+  assert.equal(own.length, 2);
+  assert.equal(hosts.length, own.length, "no other service claims the host");
 });
 
 test("sign-in secret is optional and Sentry uses the catalogue secret name", () => {

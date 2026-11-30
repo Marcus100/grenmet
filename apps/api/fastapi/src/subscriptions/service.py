@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 import jwt
 from jwt.exceptions import InvalidTokenError
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -442,3 +442,36 @@ async def preferences_url(
 ) -> str:
     """Preferences link for one row (one database lookup for the origin)."""
     return preferences_link(await site_url_for(session, list_key), subscription_id)
+
+
+async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int:
+    """End every mailing-list subscription of a deleted account's address (#1629,
+    owner decision 29 Nov 2026). Runs in the caller's transaction; does not commit.
+
+    A pending row is deleted: it was never confirmed, so there is no consent to
+    prove. A confirmed row is unsubscribed the normal way, which drops the plaintext
+    address and keeps only ``email_hash`` as the consent record. Rows already
+    unsubscribed hold no address. Returns the number of rows changed."""
+    clean = notification_service.normalise_email(email)
+    address_hash = hash_email(clean)
+    rows = (
+        await session.scalars(
+            select(ListSubscription)
+            .where(
+                or_(
+                    ListSubscription.email_hash == address_hash,
+                    # Legacy rows may predate the hash and normalisation.
+                    func.lower(func.trim(ListSubscription.email)) == clean,
+                ),
+                ListSubscription.status != SubscriptionStatus.UNSUBSCRIBED.value,
+            )
+            .with_for_update()
+        )
+    ).all()
+    now = utc_now()
+    for row in rows:
+        if row.status == SubscriptionStatus.PENDING.value:
+            await session.delete(row)
+        else:
+            _mark_unsubscribed(row, now)
+    return len(rows)

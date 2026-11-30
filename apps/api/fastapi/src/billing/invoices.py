@@ -421,6 +421,7 @@ async def issue(
         invoice=invoice,
         to_email=invoice.customer.billing_email,
         pdf_url=download_url(invoice),
+        organisation_id=invoice.customer.organisation_id,
     )
     await session.flush()
     logger.info(
@@ -458,6 +459,19 @@ async def void(
     )
     await session.flush()
     return await detail_view(session, invoice)
+
+
+async def customer_organisation_id(session: AsyncSession, invoice_id: uuid.UUID) -> str:
+    """The platform organisation an invoice is billed to (404 for an unknown invoice).
+    Payment requests are made idempotent per that organisation."""
+    organisation_id = await session.scalar(
+        select(Customer.organisation_id)
+        .join(Invoice, Invoice.customer_id == Customer.id)
+        .where(Invoice.id == invoice_id)
+    )
+    if organisation_id is None:
+        raise InvoiceNotFoundError
+    return organisation_id
 
 
 async def record_payment(

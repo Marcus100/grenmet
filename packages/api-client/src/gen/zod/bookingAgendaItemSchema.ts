@@ -10,6 +10,10 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
 export const bookingAgendaItemSchema = z.object({
   id: z.uuid(),
+  reference: z
+    .union([z.string(), z.null()])
+    .optional()
+    .describe("The short reference, such as BBB-1001 (null before backfill)."),
   provider_id: z.uuid(),
   service_id: z.uuid(),
   service_name: z.string(),
@@ -20,9 +24,83 @@ export const bookingAgendaItemSchema = z.object({
   status: bookingStatusSchema,
   source: bookingSourceSchema,
   price_minor: z.int(),
+  price_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
+    ),
   deposit_minor: z.int(),
+  deposit_to_business_minor: z
+    .int()
+    .optional()
+    .default(0)
+    .describe(
+      "The deposit the customer pays the business by hand (`deposit_collection` `business`), 0 otherwise. Unpaid until `deposit_received_at` is set. Show it as due only while `status` is `pending` or `confirmed`: the UI must check the status too, since a cancelled booking owes nothing."
+    ),
   payment_kind: bookingPaymentKindSchema.describe(
     '`deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.'
   ),
   currency: z.string(),
+  add_on_names: z.array(z.string()).optional(),
+  deposit_received_at: z
+    .union([z.iso.datetime(), z.null()])
+    .optional()
+    .describe(
+      "When staff marked the deposit paid to the business as received."
+    ),
+  pay_after_acceptance: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts."
+    ),
+  accepted_at: z
+    .union([z.iso.datetime(), z.null()])
+    .optional()
+    .describe(
+      "When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay."
+    ),
+  returning_client: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "Staff only: a returning client requested a new-clients-only service."
+    ),
+  deposit_captured_minor: z
+    .int()
+    .optional()
+    .default(0)
+    .describe(
+      "Money actually taken online for the deposit, in minor units; the same meaning as on the booking detail. 0 for a booking with no online deposit (none due, or paid to the business by hand). With `deposit_refunded_minor` it tells staff, without opening the booking, whether a cancelled booking still holds a customer's money."
+    ),
+  deposit_refunded_minor: z
+    .int()
+    .optional()
+    .default(0)
+    .describe(
+      "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit."
+    ),
+  expires_at: z
+    .union([z.iso.datetime(), z.null()])
+    .optional()
+    .describe(
+      "For a request waiting for confirmation (`pending`): when it cancels itself if not confirmed, the earlier of `pending_expiry_hours` after it was made and its start. Null for any other status."
+    ),
+  hold_expires_at: z
+    .union([z.iso.datetime(), z.null()])
+    .optional()
+    .describe(
+      "While `status` is `pending_payment`: when the unpaid deposit hold releases the slot if the payment has not arrived. Null otherwise."
+    ),
+  hold_expires_soon: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "True for a booking waiting for its deposit whose hold releases within two hours of now. Staff use it to see who to chase; the action is the same."
+    ),
 });

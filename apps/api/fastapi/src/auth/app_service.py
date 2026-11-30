@@ -16,7 +16,6 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -72,7 +71,7 @@ from src.auth.modern_schemas import (
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
 from src.auth.sessions import revoke_user_app_sessions
 from src.auth.utils import get_password_hash_async
-from src.email import send_email
+from src.email import run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.models import Message
@@ -395,7 +394,7 @@ async def _deliver_code_email(
     *, email: str, app_label: str, code: str, subject: str = "Your sign-in code"
 ) -> None:
     try:
-        await run_in_threadpool(
+        await run_send(
             send_email,
             email_to=email,
             subject=subject,
@@ -408,7 +407,10 @@ async def _deliver_code_email(
     except Exception as exc:
         # The reply already went out; the person can ask for a new code.
         # Only the class: the message or traceback could carry the address.
-        logger.warning("Sign-in code email could not be sent (%s)", type(exc).__name__)
+        logger.warning(
+            "Sign-in code email could not be sent",
+            extra={"error_type": type(exc).__name__},
+        )
 
 
 async def _retire_unverified_password(session: AsyncSession, user: User) -> None:
@@ -503,7 +505,14 @@ async def email_code_start(
     await session.commit()
     if email_settings.EMAILS_ENABLED:
         # Sent in the background so the reply never waits on the mail provider.
-        _schedule_code_email(email=email, app_label=app.label, code=code)
+        # The subject starts with the code so a mail app can offer "Copy code"
+        # (owner decision, 26 Nov 2026). It is never logged: see send_email.
+        _schedule_code_email(
+            email=email,
+            app_label=app.label,
+            code=code,
+            subject=f"{code} is your Barrels code",
+        )
     elif auth_settings.ENVIRONMENT == "local":
         logger.warning("Email code for %s (%s): %s", email, app.key, code)
     return Message(message=GENERIC_SENT)

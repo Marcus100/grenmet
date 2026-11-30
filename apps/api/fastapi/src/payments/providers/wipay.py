@@ -26,6 +26,7 @@ import uuid
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -300,6 +301,8 @@ class WiPayProvider:
     """One business's WiPay account in one environment. Built by ``load_provider``."""
 
     key = KEY
+    # Refunds are made in WiPay's dashboard (ManualRefundRequiredError).
+    refund_api = False
 
     def __init__(
         self,
@@ -327,8 +330,11 @@ class WiPayProvider:
         /,
         *,
         title: str | None = None,
+        expires_at: datetime | None = None,
     ) -> PaymentStart:
-        del title  # WiPay has no line-item name; the checkout shows the order only
+        # WiPay has no line-item name; the checkout shows the order only. Its hosted
+        # checkout cannot be ended at a set time, so ``expires_at`` is not sent.
+        del title, expires_at
         response_url = self._config.WIPAY_RESPONSE_URL
         if not response_url:
             raise ProviderUnavailableError("WiPay return address is not configured")

@@ -7,6 +7,11 @@ either ``html`` or ``template`` with ``props``). Its handler sends it and writes
 an ``OutboundEmail`` delivery-log row (sent, skipped or, once dead, failed; never a
 body). The outbox clears the payload when the row is done.
 
+An ``email.send`` payload may carry ``log_as``: a placeholder address. The mail
+goes to ``to_email``, but its delivery-log row is written with ``log_as`` and no
+subject, props or html, and a dead row's payload is erased (account deletion's
+confirmation, #1629: the mail must leave no copy of the deleted address).
+
 ``email.deliver`` (``service.EMAIL_DELIVER``) is queued by ``service.enqueue_email``
 and ``enqueue_email_once``: the payload is only the id of an ``OutboundEmail`` row
 that holds the content and doubles as the delivery log. The handler sends it, and
@@ -23,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.utils.datetime import utc_now
 
 from . import dispatch, service
 from .models import OutboundEmail, OutboundEmailStatus
@@ -44,6 +50,7 @@ async def enqueue_email(
     run_at: datetime | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
+    log_as: str | None = None,
 ) -> bool:
     """Queue an email through the outbox; no commit. Returns False for a repeat.
 
@@ -60,6 +67,8 @@ async def enqueue_email(
         "template": template,
         "props": props or {},
     }
+    if log_as:
+        payload["log_as"] = log_as
     if from_name:
         payload["from_name"] = from_name
     if reply_to:
@@ -74,7 +83,8 @@ async def enqueue_email(
     )
 
 
-def _log_row(payload: dict[str, Any]) -> OutboundEmail:
+def _log_row(message: outbox.OutboxMessage) -> OutboundEmail:
+    payload = message.payload
     return OutboundEmail(
         id=uuid.uuid4(),
         to_email=service.normalise_email(payload["to_email"]),
@@ -83,31 +93,58 @@ def _log_row(payload: dict[str, Any]) -> OutboundEmail:
         props=payload.get("props") or {},
         html=payload.get("html"),
         transactional=bool(payload.get("transactional", False)),
+        # The business that queued the mail (#1963): the outbox row carries it.
+        organisation_id=message.organisation_id,
     )
+
+
+def _scrub_if_logged_as(row: OutboundEmail, message: outbox.OutboxMessage) -> None:
+    """Write the delivery-log row under ``log_as`` with nothing that names the
+    person, the same shape ``address_log.clear_address`` leaves."""
+    placeholder = message.payload.get("log_as")
+    if not placeholder:
+        return
+    from .address_log import DELETED_SUBJECT  # address_log imports this module
+
+    row.to_email = str(placeholder)
+    row.subject = DELETED_SUBJECT
+    row.props = {}
+    row.html = None
+    row.last_error = None
 
 
 async def _email_send_dead(
     session: AsyncSession, message: outbox.OutboxMessage, error: Exception
 ) -> None:
-    row = _log_row(message.payload)
+    row = _log_row(message)
     row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
     row.last_error = f"Delivery failed: {type(error).__name__}"
     row.props = {}
     row.html = None
+    _scrub_if_logged_as(row, message)
     session.add(row)
+    if message.payload.get("log_as"):
+        # A dead row keeps its payload for an operator's retry; this one holds a
+        # deleted account's address, so it goes now.
+        queued = await session.get(outbox.Outbox, message.id)
+        if queued is not None:
+            outbox.erase_payload(queued, utc_now())
 
 
 @outbox.handler(EMAIL_SEND, on_dead=_email_send_dead)
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
-    row = _log_row(message.payload)
+    row = _log_row(message)
     await dispatch.send_outbound_row(
         session,
         row,
         attempts=message.attempts + 1,
         from_name=message.payload.get("from_name"),
         reply_to=message.payload.get("reply_to"),
+        # Each attempt logs a new row, so the outbox message is the stable id.
+        idempotency_key=f"outbox/{message.id}",
     )
+    _scrub_if_logged_as(row, message)
     session.add(row)
     await session.flush()
 

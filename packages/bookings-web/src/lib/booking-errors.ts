@@ -11,13 +11,17 @@ export type FailureCode =
   | "rate_limited"
   | "invalid"
   | "unavailable"
+  // Add-ons were switched off or removed while the customer was booking (422).
+  | "add_ons_unavailable"
   // The emailed-code step before a deposit booking (#471, #495).
   | "email_unverified"
   | "code_rejected"
   | "code_locked"
   | "code_limited"
   | "code_unavailable"
-  | "code_send_failed";
+  | "code_send_failed"
+  // The business is paused (409 BUSINESS_PAUSED): no new online bookings.
+  | "paused";
 
 export interface Failure {
   code: FailureCode;
@@ -47,6 +51,13 @@ const CUTOFF_MARK = "hours before they start";
 /** The stable code the API puts first in the 403 for a deposit with no proof. */
 const EMAIL_UNVERIFIED_MARK = "email_verification_required";
 
+/** The stable `code` the API puts on the 409 while a business is paused. */
+export const BUSINESS_PAUSED_CODE = "BUSINESS_PAUSED";
+
+/** Said when a business is not taking online bookings (the API's own sentence, plus where to go). */
+export const PAUSED_MESSAGE =
+  "This business is not taking online bookings right now. Please contact the business.";
+
 /** How a message sends people to the business; the links follow it on screen. */
 const CONTACT_PHRASE = "contact the business";
 /** Our own wording and the API's cutoff text ("Please contact the studio."). */
@@ -72,6 +83,14 @@ export function detailOf(data: unknown): string | undefined {
   }
 }
 
+/** The API's `{ "code": "..." }` marker, when it sent one. */
+export function codeOf(data: unknown): string | undefined {
+  if (typeof data === "object" && data !== null && "code" in data) {
+    const { code } = data;
+    return typeof code === "string" ? code : undefined;
+  }
+}
+
 /**
  * The emailed-code calls. Wrong and expired codes share one answer (400) so
  * the wording covers both; 429 on confirm is the 15-minute lock, on request it
@@ -79,8 +98,13 @@ export function detailOf(data: unknown): string | undefined {
  */
 function classifyEmailCode(
   status: number,
-  action: "email-code" | "email-confirm"
+  action: "email-code" | "email-confirm",
+  code: string | undefined
 ): Failure {
+  const paused = pausedRefusal(status, code);
+  if (paused) {
+    return paused;
+  }
   if (status === 404) {
     return failure(
       "not_found",
@@ -146,12 +170,64 @@ function emailUnverified(
     action === "create" &&
     detail?.includes(EMAIL_UNVERIFIED_MARK)
   ) {
+    // Not a failure to show as one: the flow turns this into the neutral ask
+    // above the book button (issue #1951, item 4). The wording is kept for any
+    // other caller that only has the message.
     return failure(
       "email_unverified",
-      "We need to confirm your email again before booking. Press the button below and we will email you a new code."
+      "Confirming your email is the next step. Press Email me a verification code and type in the code we send you."
     );
   }
   return null;
+}
+
+/** Said when add-ons were refused or cannot be used with the chosen service. */
+export const ADD_ONS_GONE_MESSAGE =
+  "Add-ons are not available for this booking any more, so we removed them. Check the total, pick a time again, then book.";
+
+/** Said when times could not be loaded with the ticked add-ons (404 or bad request). */
+export const ADD_ONS_TIMES_MESSAGE =
+  "We couldn't load times with those add-ons, so we removed them. Pick a time again, then book.";
+
+/** The API's 422 sentences about add-ons (switched off, gone, not offered here). */
+const ADD_ON_REFUSAL =
+  /does not offer add-ons|add-ons is not available|is not offered with this service/iu;
+
+function addOnRefusal(
+  status: number,
+  detail: string | undefined
+): Failure | null {
+  if (status !== 422 || detail === undefined || !ADD_ON_REFUSAL.test(detail)) {
+    return null;
+  }
+  return failure("add_ons_unavailable", ADD_ONS_GONE_MESSAGE);
+}
+
+/**
+ * A paused business refuses availability, email-code and create alike. The
+ * stable code wins over any wording, so the page can swap the form for a notice.
+ */
+function pausedRefusal(
+  status: number,
+  code: string | undefined
+): Failure | null {
+  return status === 409 && code === BUSINESS_PAUSED_CODE
+    ? failure("paused", PAUSED_MESSAGE)
+    : null;
+}
+
+/** The refusals that need no further reading of the status: paused, no proof, add-ons gone. */
+function earlyRefusal(
+  status: number,
+  detail: string | undefined,
+  action: BookingAction,
+  code: string | undefined
+): Failure | null {
+  return (
+    pausedRefusal(status, code) ??
+    emailUnverified(status, detail, action) ??
+    addOnRefusal(status, detail)
+  );
 }
 
 /**
@@ -162,14 +238,15 @@ function emailUnverified(
 export function classifyFailure(
   status: number,
   detail: string | undefined,
-  action: BookingAction
+  action: BookingAction,
+  code?: string
 ): Failure {
   if (action === "email-code" || action === "email-confirm") {
-    return classifyEmailCode(status, action);
+    return classifyEmailCode(status, action, code);
   }
-  const unverified = emailUnverified(status, detail, action);
-  if (unverified) {
-    return unverified;
+  const early = earlyRefusal(status, detail, action, code);
+  if (early) {
+    return early;
   }
   if (status === 409) {
     if (detail?.includes(SLOT_TAKEN_MARK)) {
@@ -180,6 +257,12 @@ export function classifyFailure(
     }
     if (detail?.includes(CUTOFF_MARK)) {
       return failure("cutoff", detail);
+    }
+    // The API's own refusal that sends people to the business (for example
+    // the limit on open bookings per email) is shown as written, so the
+    // business's contact links appear under it.
+    if (action === "create" && detail && tellsToContact(detail)) {
+      return failure("conflict", detail);
     }
     if (action === "create") {
       return failure(

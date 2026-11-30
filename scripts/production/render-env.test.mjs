@@ -15,6 +15,8 @@ const SENTRY_CRONS_FROM_VARS =
   /^\s+SENTRY_CRONS_ENABLED: \$\{\{ vars\.SENTRY_CRONS_ENABLED \}\}$/mu;
 const NEWSLETTER_DIGEST_FROM_VARS =
   /^\s+NEWSLETTER_DIGEST_ENABLED: \$\{\{ vars\.NEWSLETTER_DIGEST_ENABLED \}\}$/mu;
+const SELF_SIGNUP_FROM_VARS =
+  /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
 
 // A well-formed (not real) htpasswd bcrypt line, as `htpasswd -nbB` prints it.
 const HTPASSWD_ENTRY = (user) => `${user}:$2y$05$${"a".repeat(53)}`;
@@ -189,6 +191,7 @@ test("staging and production pass integrations to the intended services", () => 
             : "sk_live_fixture",
         BILLING_STRIPE_WEBHOOK_SECRET: "whsec_fixture",
         BILLING_STRIPE_PRICE_ID: "price_fixture",
+        BILLING_STRIPE_PRICES: '{"bookings-monthly:XCD": "price_fixture"}',
         BILLING_CHECKOUT_SUCCESS_URL:
           "https://auth.example.test/?checkout=success",
         BILLING_CHECKOUT_CANCEL_URL:
@@ -200,6 +203,7 @@ test("staging and production pass integrations to the intended services", () => 
         TELEMETRY_ENABLED: "true",
         SENTRY_CRONS_ENABLED: "true",
         NEWSLETTER_DIGEST_ENABLED: "true",
+        BOOKINGS_SELF_SIGNUP_ENABLED: "true",
         AUTH_PRIVILEGED_MFA_MODE: "enforce",
         AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([
           `${Buffer.alloc(32, 3).toString("base64url")}=`,
@@ -298,6 +302,10 @@ test("staging and production pass integrations to the intended services", () => 
         env.BILLING_STRIPE_SECRET_KEY
       );
       assert.equal(
+        api.BILLING_STRIPE_PRICES,
+        '{"bookings-monthly:XCD":"price_fixture"}'
+      );
+      assert.equal(
         api.SENTRY_DSN,
         env[`SENTRY_DSN_${deploymentEnvironment.toUpperCase()}`]
       );
@@ -392,6 +400,19 @@ test("staging and production pass integrations to the intended services", () => 
         if (name !== "worker")
           assert.equal(
             service.environment?.NEWSLETTER_DIGEST_ENABLED,
+            undefined,
+            name
+          );
+      }
+      // Business self sign-up is an API route: only the api service reads it.
+      assert.equal(
+        model.services.api.environment.BOOKINGS_SELF_SIGNUP_ENABLED,
+        "true"
+      );
+      for (const [name, service] of Object.entries(model.services)) {
+        if (name !== "api")
+          assert.equal(
+            service.environment?.BOOKINGS_SELF_SIGNUP_ENABLED,
             undefined,
             name
           );
@@ -791,6 +812,43 @@ test("the payments Stripe settings are set together and return over https", () =
     assert.notEqual(insecure.result.status, 0, name);
     assert.ok(insecure.result.stderr.includes("https"));
   }
+});
+
+test("app subscription Stripe settings need the key, webhook secret and price map together", () => {
+  const full = {
+    BILLING_STRIPE_SECRET_KEY: "sk_test_fixture",
+    BILLING_STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+    BILLING_STRIPE_PRICES: '{ "bookings-monthly:XCD": "price_fixture" }',
+  };
+  const ok = render(full);
+  assert.equal(ok.result.status, 0, ok.result.stderr);
+  assert.equal(
+    GENERATED_LINE(ok.output, "BILLING_STRIPE_PRICES"),
+    'BILLING_STRIPE_PRICES="{\\"bookings-monthly:XCD\\":\\"price_fixture\\"}"'
+  );
+  for (const name of Object.keys(full)) {
+    const { [name]: _omitted, ...partial } = full;
+    const half = render(partial);
+    assert.notEqual(half.result.status, 0, `${name} missing`);
+    assert.equal(half.result.stderr.includes("sk_test_fixture"), false);
+  }
+  for (const prices of [
+    "not json",
+    "[]",
+    "{}",
+    '{"bookings-monthly:XCD": "sk_test_DO-NOT-ECHO"}',
+    '{"Bookings Monthly": "price_fixture"}',
+  ]) {
+    const bad = render({ ...full, BILLING_STRIPE_PRICES: prices });
+    assert.notEqual(bad.result.status, 0, prices);
+    assert.equal(bad.result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+  const unset = render();
+  assert.equal(unset.result.status, 0, unset.result.stderr);
+  assert.equal(
+    GENERATED_LINE(unset.output, "BILLING_STRIPE_PRICES"),
+    'BILLING_STRIPE_PRICES=""'
+  );
 });
 
 test("the deploy workflow and compose file pass the new variables to the API and worker", () => {
@@ -1254,6 +1312,36 @@ test("the newsletter digest switch refuses anything but true or false", () => {
 test("deploy.yml passes the newsletter digest switch from the GitHub environment", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   assert.match(workflow, NEWSLETTER_DIGEST_FROM_VARS);
+});
+
+test("the business self sign-up switch renders true only for true, false when unset or empty", () => {
+  for (const [value, expected] of [
+    [undefined, "false"],
+    ["", "false"],
+    ["false", "false"],
+    ["true", "true"],
+  ]) {
+    const { result, output } = render({ BOOKINGS_SELF_SIGNUP_ENABLED: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "BOOKINGS_SELF_SIGNUP_ENABLED"),
+      `BOOKINGS_SELF_SIGNUP_ENABLED="${expected}"`,
+      String(value)
+    );
+  }
+});
+
+test("the business self sign-up switch refuses anything but true or false", () => {
+  for (const value of ["yes", "1", "TRUE", "on", " true"]) {
+    const { result } = render({ BOOKINGS_SELF_SIGNUP_ENABLED: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("BOOKINGS_SELF_SIGNUP_ENABLED"));
+  }
+});
+
+test("deploy.yml passes the business self sign-up switch from the GitHub environment", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, SELF_SIGNUP_FROM_VARS);
 });
 
 test("deploy.yml passes the Cloudflare switch from the GitHub environment", () => {

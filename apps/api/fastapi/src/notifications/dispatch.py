@@ -6,11 +6,9 @@ when the render service is unavailable. Delivery itself goes through
 :func:`src.email.send_email` (Resend in deployed environments, SMTP locally).
 """
 
-import asyncio
 import logging
 from collections.abc import Callable
 from datetime import timedelta
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +23,7 @@ from src.email_config import email_settings
 from src.outbox import Outbox
 from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
+from src.utils.retry_state import backoff_seconds
 
 from . import service
 from .config import notification_settings
@@ -52,8 +51,22 @@ _templates = Environment(
 )
 
 
+def failure_reason(exc: BaseException) -> str:
+    """What ``last_error`` keeps of a failed send: the class only, because the
+    message can carry the address (a provider refusal often quotes it)."""
+    return f"Delivery failed: {type(exc).__name__}"
+
+
+def outbound_idempotency_key(row: OutboundEmail) -> str:
+    """Resend idempotency key for an ``outbound_email`` row that keeps its id
+    across retries (``email.deliver`` and the legacy drain)."""
+    return f"outbound-email/{row.id}"
+
+
 def _retry_delay_seconds(attempts: int) -> int:
-    return min(_RETRY_BASE_SECONDS << max(attempts - 1, 0), _RETRY_MAX_SECONDS)
+    return backoff_seconds(
+        attempts, base_seconds=_RETRY_BASE_SECONDS, max_seconds=_RETRY_MAX_SECONDS
+    )
 
 
 def link_url(link_path: str | None) -> str | None:
@@ -116,12 +129,16 @@ async def _deliver(
     assert notification is not None and user is not None
     try:
         subject, html = await render_email(notification)
-        await asyncio.to_thread(
-            sender, email_to=user.email, subject=subject, html_content=html
+        await email_module.run_send(
+            sender,
+            email_to=user.email,
+            subject=subject,
+            html_content=html,
+            idempotency_key=f"notification-delivery/{delivery.id}",
         )
     except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
         delivery.status = DeliveryStatus.FAILED.value
-        delivery.last_error = str(exc)[:1000]
+        delivery.last_error = failure_reason(exc)
         delivery.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(delivery.attempts)
         )
@@ -192,12 +209,18 @@ _OUTBOUND_JINJA = {
 }
 
 
+#: Templates whose ``unsubscribeLink`` prop is a one-click (POST) target.
+UNSUBSCRIBE_TEMPLATES = frozenset({NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE})
+
+
 def _list_headers(row: OutboundEmail) -> dict[str, str] | None:
-    """One-click unsubscribe headers for the newsletter (RFC 2369, RFC 8058).
+    """One-click unsubscribe headers (RFC 2369, RFC 8058) for non-transactional mail
+    that carries an ``unsubscribeLink`` prop: the newsletter, and the reminder to
+    book again (#2075), whose link is a POST endpoint that accepts any body.
 
     Mail clients show their own unsubscribe button from these, so readers do not
-    need to find the footer link. Only the newsletter sends them for now."""
-    if row.transactional or row.template != NEWSLETTER_TEMPLATE:
+    need to find the footer link."""
+    if row.transactional or row.template not in UNSUBSCRIBE_TEMPLATES:
         return None
     link = (row.props or {}).get("unsubscribeLink")
     if not isinstance(link, str) or not link:
@@ -243,6 +266,7 @@ async def send_outbound_row(
     sender: Sender | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
+    idempotency_key: str | None = None,
 ) -> None:
     """Send one email for the outbox handlers (``outbox_handlers``).
 
@@ -252,7 +276,8 @@ async def send_outbound_row(
     caller's transaction (including this row) is then rolled back. Whatever the
     outcome, the content (props, html) is cleared once the row is final.
     ``from_name`` and ``reply_to`` (business mail) are passed to the sender only
-    when given, so the default sender is unchanged.
+    when given, so the default sender is unchanged. ``idempotency_key`` must stay
+    the same across retries of one mail; it defaults to the row's id.
     """
     send = sender or email_module.send_email
     row.attempts = attempts
@@ -278,14 +303,13 @@ async def send_outbound_row(
             extra["from_name"] = from_name
         if reply_to:
             extra["reply_to"] = reply_to
-        await asyncio.to_thread(
-            partial(
-                send,
-                email_to=row.to_email,
-                subject=subject,
-                html_content=html,
-                **extra,
-            )
+        await email_module.run_send(
+            send,
+            email_to=row.to_email,
+            subject=subject,
+            html_content=html,
+            idempotency_key=idempotency_key or outbound_idempotency_key(row),
+            **extra,
         )
         row.status = OutboundEmailStatus.SENT.value
         row.sent_at = utc_now()
@@ -314,12 +338,16 @@ async def _deliver_outbound(
         return
     try:
         subject, html, _text = await _render_outbound(row)
-        await asyncio.to_thread(
-            sender, email_to=row.to_email, subject=subject, html_content=html
+        await email_module.run_send(
+            sender,
+            email_to=row.to_email,
+            subject=subject,
+            html_content=html,
+            idempotency_key=outbound_idempotency_key(row),
         )
     except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
         row.status = OutboundEmailStatus.FAILED.value
-        row.last_error = str(exc)[:1000]
+        row.last_error = failure_reason(exc)
         row.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(row.attempts)
         )

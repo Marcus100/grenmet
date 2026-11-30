@@ -245,6 +245,16 @@ class GrantConflictError(AppException):
         )
 
 
+class MemberRemovalConflictError(AppException):
+    """Another request changed the same member while they were being removed."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This member changed at the same time; try again",
+            status.HTTP_409_CONFLICT,
+        )
+
+
 class GrantCascadeTooLargeError(AppException):
     """The change would end more grants than the cascade may end in one action."""
 

@@ -5,16 +5,65 @@
 
 import * as z from "zod";
 import { bookingBusinessContactSchema } from "./bookingBusinessContactSchema.js";
+import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
+import { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
+import { bookingGalleryImageSchema } from "./bookingGalleryImageSchema.js";
+import { bookingLateFeeSchema } from "./bookingLateFeeSchema.js";
+import { bookingPublicAddOnSchema } from "./bookingPublicAddOnSchema.js";
 import { bookingPublicProviderSchema } from "./bookingPublicProviderSchema.js";
 import { bookingPublicServiceSchema } from "./bookingPublicServiceSchema.js";
 
 export const bookingStorefrontSchema = z
   .object({
+    accepting_bookings: z
+      .boolean()
+      .optional()
+      .default(true)
+      .describe(
+        "False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`."
+      ),
     slug: z.string(),
     display_name: z.string(),
     timezone: z.string(),
     currency: z.string(),
     cancel_cutoff_hours: z.int(),
+    deposit_non_refundable: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("True when a paid deposit is never refunded on cancellation."),
+    booking_policy: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The business's plain-text booking policy, or null when it has none."
+      ),
+    about: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "What the business says about itself, as plain text, or null when it has written nothing. Show it above the services, with its line breaks kept and escaped as text; it is never HTML."
+      ),
+    gallery: z
+      .array(bookingGalleryImageSchema)
+      .optional()
+      .describe(
+        "The business's photographs of its work, at most 12, in its own order. Empty when it has uploaded none: show no gallery at all then."
+      ),
+    deposit_collection: bookingDepositCollectionSchema
+      .optional()
+      .default("online")
+      .describe(
+        "`business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it."
+      ),
+    deposit_instructions: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe("Plain text: how to pay the deposit to the business, or null."),
+    late_fee: z
+      .union([bookingLateFeeSchema, z.null()])
+      .optional()
+      .describe("The late-arrival fee rule, or null when none."),
     contact: bookingBusinessContactSchema.describe(
       "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
     ),
@@ -28,7 +77,21 @@ export const bookingStorefrontSchema = z
       .describe(
         "Public https address of the business logo, or null when there is no logo or no public API address is configured. Load it as an image."
       ),
+    cover_url: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "Public https address of the cover photo, or null when there is no complete booking-cover upload or no public API address is configured."
+      ),
+    business_type: z
+      .union([bookingBusinessTypeSchema, z.null()])
+      .optional()
+      .describe("The business's type for the home page filter, or null."),
     services: z.array(bookingPublicServiceSchema),
     providers: z.array(bookingPublicProviderSchema),
+    add_ons: z
+      .array(bookingPublicAddOnSchema)
+      .optional()
+      .describe("Empty unless the business offers add-ons."),
   })
   .describe("What a client site needs to render its booking page.");

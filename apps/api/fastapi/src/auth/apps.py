@@ -310,12 +310,13 @@ def authenticator_required_error(
     """
     if verify_again:
         message = (
-            f"Sign in to account.barrels.gd with your authenticator, then open "
+            f"Sign in on auth.barrels.gd with your authenticator, then open "
             f"{app.label} again."
         )
     else:
         message = (
-            f"Add an authenticator on account.barrels.gd to sign in to {app.label}."
+            f"Add an authenticator at auth.barrels.gd/security to sign in to "
+            f"{app.label}."
         )
     error = AppException(message, 403)
     error.extra = {"code": AUTHENTICATOR_REQUIRED_CODE}
@@ -329,6 +330,15 @@ def get_app(key: str) -> AppDefinition:
     return app
 
 
+class SignInMethodUnavailableError(AppException):
+    """503: the app does not offer this sign-in method (a setting, not an outage)."""
+
+    report_to_sentry = False
+
+    def __init__(self) -> None:
+        super().__init__("This sign-in method is not available", 503)
+
+
 def require_method(app: AppDefinition, method: SignInMethod) -> None:
     if method not in app.methods:
-        raise AppException("This sign-in method is not available", 503)
+        raise SignInMethodUnavailableError()

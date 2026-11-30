@@ -40,4 +40,6 @@ export const leaveRequestPublicSchema = z.object({
   workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
+  organisation_id: z.union([z.string(), z.null()]).optional(),
+  department_name: z.union([z.string(), z.null()]).optional(),
 });

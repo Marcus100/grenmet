@@ -745,7 +745,7 @@ async def test_a_wipay_refund_is_refused_and_records_nothing(
     )
     response = await async_client.post(
         f"{API}/org/intents/{intent_id}/refunds",
-        headers=headers,
+        headers={**headers, "Idempotency-Key": "wipay-refund-refused-1"},
         json={"reason": "Booking cancelled"},
     )
     assert response.status_code == 409

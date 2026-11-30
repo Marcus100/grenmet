@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { BookingAddOnLine } from "./BookingAddOnLine.js";
+import type { BookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
 import type { BookingPaymentKind } from "./BookingPaymentKind.js";
 import type { BookingSource } from "./BookingSource.js";
 import type { BookingStatus } from "./BookingStatus.js";
@@ -20,6 +22,10 @@ export type BookingStudioDetail = {
    * @type string
    */
   id: string;
+  /**
+   * @description The short reference, such as BBB-1001 (null before backfill).
+   */
+  reference?: string | null;
   status: BookingStatus;
   source: BookingSource;
   /**
@@ -50,8 +56,54 @@ export type BookingStudioDetail = {
    */
   ends_at: string;
   timezone: string;
+  /**
+   * @description The customer asked to be emailed a reminder to book again.
+   * @default false
+   * @type boolean | undefined
+   */
+  rebook_reminder?: boolean;
   price_minor: number;
+  /**
+   * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   * @default false
+   * @type boolean | undefined
+   */
+  price_varies?: boolean;
   deposit_minor: number;
+  /**
+   * @description The deposit the customer was told to pay the business by hand, outside Barrels (0 = none).
+   * @default 0
+   * @type integer | undefined
+   */
+  deposit_to_business_minor?: number;
+  /**
+   * @description This booking's deposit terms: true when a confirmed booking keeps its deposit on cancellation. Set when the booking was made; later profile changes do not change it.
+   * @default false
+   * @type boolean | undefined
+   */
+  deposit_non_refundable?: boolean;
+  /**
+   * @description A returning client (a confirmed or completed booking with the business) requested a new-clients-only service. Staff only; never shown to the customer.
+   * @default false
+   * @type boolean | undefined
+   */
+  returning_client?: boolean;
+  /**
+   * @description When staff marked the deposit paid to the business as received.
+   */
+  deposit_received_at?: string | null;
+  /**
+   * @description A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts.
+   * @default false
+   * @type boolean | undefined
+   */
+  pay_after_acceptance?: boolean;
+  /**
+   * @description When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay.
+   */
+  accepted_at?: string | null;
+  deposit_received_method?: BookingDepositReceivedMethod | null;
+  deposit_received_reference?: string | null;
   /**
    * @description `deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.
    * @type string
@@ -73,10 +125,23 @@ export type BookingStudioDetail = {
    */
   created_at: string;
   /**
+   * @description True only in the response to Confirm on a request that was to be paid online, when online payment was off by then (the payments entitlement or the collection changed). The booking is confirmed with no payment requested; the business agrees how the deposit is paid.
+   * @default false
+   * @type boolean | undefined
+   */
+  accepted_without_payment?: boolean;
+  /**
+   * @description True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay.
+   * @default false
+   * @type boolean | undefined
+   */
+  deposit_payment_link?: boolean;
+  /**
    * @description The payments intent for the deposit, to record a manual payment.
    */
   deposit_intent_id: string | null;
   deposit_captured_minor: number;
   deposit_refunded_minor: number;
   events: BookingStudioEvent[];
+  add_ons?: BookingAddOnLine[];
 };
