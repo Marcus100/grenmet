@@ -172,7 +172,7 @@ function AccountForm({
   hasSecrets: boolean;
   orgSlug: string;
 }) {
-  const [state, action] = useActionState(
+  const [state, action, pending] = useActionState(
     saveWipayAccountAction.bind(null, orgSlug),
     IDLE
   );
@@ -255,15 +255,15 @@ function AccountForm({
           {savedText(account?.has_webhook_secret === true)}
         </p>
       </div>
-      <SettingsResult pending={false} state={state} />
+      <SettingsResult pending={pending} state={state} />
       <div>
         <Button
           className={TARGET}
-          disabled={!hydrated}
+          disabled={pending || !hydrated}
           size="touch"
           type="submit"
         >
-          Save WiPay account
+          {pending ? "Saving..." : "Save WiPay account"}
         </Button>
       </div>
     </form>

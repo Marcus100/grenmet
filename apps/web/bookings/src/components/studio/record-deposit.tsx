@@ -63,11 +63,6 @@ export interface RecordDepositProps {
   /** Whether the booking asks for a deposit or the full payment. */
   kind?: PaymentKind;
   orgSlug: string;
-  /**
-   * The deposit is paid on the business's own payment link: the dialog reads
-   * "Mark deposit received" and pre-selects Payment link.
-   */
-  paymentLink?: boolean;
   /** The booking asks for a deposit and is not closed. */
   takesDeposit: boolean;
 }
@@ -77,7 +72,6 @@ export function RecordDeposit({
   bookingId,
   due,
   orgSlug,
-  paymentLink = false,
   takesDeposit,
   kind,
 }: RecordDepositProps) {
@@ -144,7 +138,7 @@ export function RecordDeposit({
               <Button className={TARGET} size="touch" variant="outline" />
             }
           >
-            {paymentLink ? "Mark deposit received" : "Record deposit received"}
+            Record deposit received
           </AlertDialogTrigger>
           <AlertDialogContent>
             <DepositForm
@@ -154,7 +148,6 @@ export function RecordDeposit({
               key={opened}
               onResult={result}
               orgSlug={orgSlug}
-              paymentLink={paymentLink}
               word={word}
             />
           </AlertDialogContent>
@@ -194,7 +187,6 @@ function DepositForm({
   idempotencyKey,
   onResult,
   orgSlug,
-  paymentLink,
   word,
 }: {
   amountLabel: string;
@@ -202,7 +194,6 @@ function DepositForm({
   idempotencyKey: string;
   onResult: (state: ActionState) => void;
   orgSlug: string;
-  paymentLink: boolean;
   word: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -223,12 +214,7 @@ function DepositForm({
     }
   }, [state, onResult]);
 
-  let submitLabel = `Record ${word.toLowerCase()}`;
-  if (pending) {
-    submitLabel = "Saving...";
-  } else if (paymentLink) {
-    submitLabel = "Mark deposit received";
-  }
+  const submitLabel = pending ? "Saving..." : `Record ${word.toLowerCase()}`;
 
   return (
     <form className="grid gap-4" onSubmit={keepValuesOnSubmit(formAction)}>
@@ -251,11 +237,14 @@ function DepositForm({
         </Label>
         <NativeSelect
           className="w-full [&_select]:h-11"
-          defaultValue={paymentLink ? "payment_link" : "cash"}
+          defaultValue=""
           id={methodId}
           name="method"
           required
         >
+          <NativeSelectOption disabled value="">
+            Choose how it was paid
+          </NativeSelectOption>
           {METHODS.map((method) => (
             <NativeSelectOption key={method} value={method}>
               {METHOD_LABEL[method]}

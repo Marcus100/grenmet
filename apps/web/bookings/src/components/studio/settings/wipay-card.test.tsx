@@ -1,5 +1,5 @@
 import type { MerchantAccountPublic } from "@barrelsgd/api-client";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/studio/[orgSlug]/settings/wipay-actions", () => ({
@@ -8,6 +8,7 @@ vi.mock("@/app/studio/[orgSlug]/settings/wipay-actions", () => ({
   startWipayTestCheckoutAction: vi.fn(),
 }));
 
+import { saveWipayAccountAction } from "@/app/studio/[orgSlug]/settings/wipay-actions";
 import { WipayCard, type WipayCardProps } from "./wipay-card";
 
 const SWITCH_OFF = /Take WiPay deposits: off/u;
@@ -163,5 +164,16 @@ describe("WipayCard", () => {
     expect(
       within(region).getByRole("switch", SWITCH("Take WiPay deposits: off"))
     ).toBeTruthy();
+  });
+
+  it("disables Save and says Saving while the save is in flight", async () => {
+    vi.mocked(saveWipayAccountAction).mockImplementation(
+      () => new Promise(() => undefined)
+    );
+    card({ account: account() });
+    const save = screen.getByRole("button", { name: "Save WiPay account" });
+    fireEvent.click(save);
+    const saving = await screen.findByRole("button", { name: "Saving..." });
+    expect(saving).toBeDisabled();
   });
 });

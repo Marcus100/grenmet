@@ -210,7 +210,6 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
           due={deposit === "due" && booking.status !== "cancelled"}
           kind={kind}
           orgSlug={orgSlug}
-          paymentLink={booking.deposit_payment_link === true}
           takesDeposit={takesDeposit(booking)}
         />
       ) : null}

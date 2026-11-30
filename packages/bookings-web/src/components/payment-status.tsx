@@ -23,7 +23,7 @@ export interface PaymentStatusProps {
 }
 
 /**
- * Paid or not paid, in words, with a "Pay your deposit" link (the business's
+ * Paid or not paid, in words, with a "Pay online" link (the business's
  * payment link or WiPay checkout) while an online payment is due. Card payments run in Stripe test mode only.
  */
 export function PaymentStatus({
@@ -58,7 +58,7 @@ export function PaymentStatus({
               )
             }
           >
-            Pay your deposit
+            Pay online
           </a>
         </p>
       )}
