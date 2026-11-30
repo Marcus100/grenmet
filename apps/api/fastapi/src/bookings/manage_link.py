@@ -35,6 +35,9 @@ PURPOSE_MANAGE = "manage"
 #: A link that can only switch off the reminder to book again (#2075). It outlives
 #: the manage link, because that mail is sent weeks after the visit.
 PURPOSE_REBOOK_STOP = "rebook-stop"
+#: The leave link in a waitlist mail (#2054). Valid until the waitlist date ends,
+#: and never accepted as a manage or stop link (the purpose is in the tag).
+PURPOSE_WAITLIST_LEAVE = "waitlist-leave"
 CURRENT_VERSION = "v1"
 #: How long a signed link works after its booking ends.
 GRACE = timedelta(days=7)

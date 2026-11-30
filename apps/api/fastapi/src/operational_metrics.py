@@ -80,6 +80,7 @@ JOBS = frozenset(
         "expire_unpaid_bookings",
         "expire_pending_bookings",
         "complete_finished_bookings",
+        "sweep_booking_waitlist",
         "evaluate_paused_businesses",
         "sweep_booking_uploads",
     }

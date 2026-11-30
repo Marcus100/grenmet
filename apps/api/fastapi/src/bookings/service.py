@@ -44,6 +44,7 @@ from . import (
     gallery,
     go_live,
     offers,
+    waitlist_hooks,
 )
 from .exceptions import (
     BookingConflictError,
@@ -59,6 +60,7 @@ from .models import (
     BookingBusinessType,
     BookingDepositCollection,
     BookingDepositMode,
+    BookingExceptionKind,
     BookingProfile,
     BookingStatus,
     BusinessClosure,
@@ -790,8 +792,21 @@ async def delete_exception(
     )
     if row is None:
         raise BookingNotFoundError("Time off or extra hours")
+    freed = row.kind == BookingExceptionKind.TIME_OFF.value
+    provider_id, starts_at, ends_at = row.provider_id, row.starts_at, row.ends_at
     await session.delete(row)
     await session.flush()
+    if freed:
+        # Time off removed: the provider's services may have a slot now (#2054).
+        await waitlist_hooks.slot_freed(
+            session,
+            organisation_id,
+            provider_id=provider_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            service_id=None,
+            event_key=f"exception:{exception_id}:{uuid.uuid4()}",
+        )
 
 
 # --- business closures (BK-20) ----------------------------------------------------------
