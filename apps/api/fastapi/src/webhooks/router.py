@@ -187,20 +187,21 @@ async def resend_webhook(request: Request, session: SessionDep) -> JSONResponse:
     # Svix re-sends the same id on retries; fall back to the email id locally.
     source_event_id = request.headers.get("svix-id") or email_id or None
 
+    # Never log the address: the email id finds the message in Resend.
     logger.info(
-        "Resend webhook received: type=%s email_id=%s to=%s",
+        "Resend webhook received: type=%s email_id=%s recipients=%d",
         event_type,
         email_id,
-        to_address,
+        len(recipients),
     )
 
     # ── Handle specific events ─────────────────────────────────────────────
     match event_type:
         case "email.bounced":
             logger.warning(
-                "Email bounced: email_id=%s to=%s bounce_type=%s",
+                "Email bounced: email_id=%s recipients=%d bounce_type=%s",
                 email_id,
-                to_address,
+                len(recipients),
                 data.get("bounce", {}).get("type"),
             )
             # Only permanent (hard) bounces suppress; transient and undetermined
@@ -212,9 +213,9 @@ async def resend_webhook(request: Request, session: SessionDep) -> JSONResponse:
 
         case "email.complained":
             logger.warning(
-                "Spam complaint: email_id=%s to=%s",
+                "Spam complaint: email_id=%s recipients=%d",
                 email_id,
-                to_address,
+                len(recipients),
             )
             await _suppress(
                 session,

@@ -27,7 +27,15 @@ from src.auth.models import User
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
-from .. import order_payments, outbox, rewards_hook, schemas, tickets, transitions
+from .. import (
+    buyer_contacts,
+    order_payments,
+    outbox,
+    rewards_hook,
+    schemas,
+    tickets,
+    transitions,
+)
 from ..config import events_settings
 from ..exceptions import EventsConflict, EventsNotFound
 from ..models import (
@@ -201,6 +209,12 @@ async def _create_order(
                 unit_price_minor=tier.price_minor,
             )
         )
+    await buyer_contacts.link_account_buyer(
+        db,
+        order,
+        user,
+        await buyer_contacts.organisation_for_listing(db, listing.id),
+    )
     issued: list[Ticket] = []
     if not paid:
         for tier in tiers:

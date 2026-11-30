@@ -477,7 +477,7 @@ async def test_public_routes_404_without_the_bookings_entitlement(
     assert unknown.status_code == 404
 
 
-async def test_turnstile_applies_and_a_site_policy_can_turn_it_off(
+async def test_turnstile_always_applies_and_a_site_policy_cannot_turn_it_off(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -505,7 +505,8 @@ async def test_turnstile_applies_and_a_site_policy_can_turn_it_off(
         await _book(async_client, studio, slots[0], turnstile_token="good")
     ).status_code == 201
 
-    # The organisation's own site (named like the booking slug) switches it off.
+    # The organisation's own site (named like the booking slug) cannot switch it off
+    # (owner decision, 29 Nov 2026): a rejected token is still refused.
     db_async.add(
         PublicSite(
             id=new_public_site_id(),
@@ -523,7 +524,15 @@ async def test_turnstile_applies_and_a_site_policy_can_turn_it_off(
         "_transport",
         httpx.MockTransport(lambda _: httpx.Response(200, json={"success": False})),
     )
-    assert (await _book(async_client, studio, slots[-1])).status_code == 201
+    assert (await _book(async_client, studio, slots[-1])).status_code == 400
+    monkeypatch.setattr(
+        turnstile,
+        "_transport",
+        httpx.MockTransport(lambda _: httpx.Response(200, json={"success": True})),
+    )
+    assert (
+        await _book(async_client, studio, slots[-1], turnstile_token="good")
+    ).status_code == 201
 
 
 async def test_a_replay_does_not_need_a_second_turnstile_token(

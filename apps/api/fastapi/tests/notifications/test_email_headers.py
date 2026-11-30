@@ -91,3 +91,34 @@ def test_smtp_fallback_adds_the_list_headers(monkeypatch: pytest.MonkeyPatch) ->
     )
     assert messages[0]["List-Unsubscribe"] == _HEADERS["List-Unsubscribe"]
     assert messages[0]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+
+
+def test_card_mail_with_an_unsubscribe_link_gets_one_click_headers() -> None:
+    """#2075: the reminder to book again is card mail; its stop link becomes the
+    List-Unsubscribe target. Transactional mail and mail without a link get none."""
+    from src import email_layout
+    from src.notifications import dispatch
+    from src.notifications.models import OutboundEmail
+
+    link = "https://api.example.test/api/v1/bookings/public/rebook-reminders/t/stop"
+
+    def row(*, transactional: bool, props: dict[str, Any]) -> OutboundEmail:
+        return OutboundEmail(
+            to_email="a@example.com",
+            subject="s",
+            template=email_layout.CARD_TEMPLATE,
+            props=props,
+            transactional=transactional,
+        )
+
+    assert dispatch._list_headers(
+        row(transactional=False, props={"unsubscribeLink": link})
+    ) == {
+        "List-Unsubscribe": f"<{link}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+    assert (
+        dispatch._list_headers(row(transactional=True, props={"unsubscribeLink": link}))
+        is None
+    )
+    assert dispatch._list_headers(row(transactional=False, props={})) is None

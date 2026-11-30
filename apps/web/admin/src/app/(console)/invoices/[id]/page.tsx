@@ -19,7 +19,9 @@ import { getInvoice, listCustomers } from "@/lib/billing-api";
 import {
   isOpenInvoice,
   noticeFor,
+  PAYMENT_KEY_PARAM,
   parseId,
+  paymentKeyForView,
   todayInGrenada,
 } from "@/lib/invoice-form";
 import { requireGate } from "@/lib/staff-gate";
@@ -39,7 +41,8 @@ export default async function InvoicePage({
   if (!id) notFound();
   const gate = await requireGate(`/invoices/${id}`);
   if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
-  const { notice: rawNotice } = await searchParams;
+  const query = await searchParams;
+  const rawNotice = query.notice;
   const notice = noticeFor(Array.isArray(rawNotice) ? rawNotice[0] : rawNotice);
 
   let invoice: Awaited<ReturnType<typeof getInvoice>>;
@@ -113,7 +116,11 @@ export default async function InvoicePage({
 
       {isDraft ? <IssuePanel invoice={invoice} /> : null}
       {isOpen ? (
-        <PaymentPanel invoice={invoice} today={todayInGrenada()} />
+        <PaymentPanel
+          idempotencyKey={paymentKeyForView(query[PAYMENT_KEY_PARAM])}
+          invoice={invoice}
+          today={todayInGrenada()}
+        />
       ) : null}
       {invoice.status === "issued" ? <VoidPanel invoice={invoice} /> : null}
     </>

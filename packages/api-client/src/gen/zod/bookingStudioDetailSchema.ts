@@ -15,6 +15,12 @@ import { bookingStudioEventSchema } from "./bookingStudioEventSchema.js";
 export const bookingStudioDetailSchema = z
   .object({
     id: z.uuid(),
+    reference: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The short reference, such as BBB-1001 (null before backfill)."
+      ),
     status: bookingStatusSchema,
     source: bookingSourceSchema,
     service_id: z.uuid(),
@@ -25,6 +31,11 @@ export const bookingStudioDetailSchema = z
     starts_at: z.iso.datetime(),
     ends_at: z.iso.datetime(),
     timezone: z.string(),
+    rebook_reminder: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("The customer asked to be emailed a reminder to book again."),
     price_minor: z.int(),
     price_varies: z
       .boolean()

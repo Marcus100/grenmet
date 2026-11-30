@@ -474,6 +474,7 @@ export type {
   AuthDeleteUserStatus422,
 } from "./AuthDeleteUser.js";
 export type {
+  AuthDeleteUserMeBody,
   AuthDeleteUserMeOptions,
   AuthDeleteUserMeResponse,
   AuthDeleteUserMeResponses,
@@ -1065,6 +1066,8 @@ export type { BalanceImportRow } from "./BalanceImportRow.js";
 export type { BalanceImportRowPropertiesStatusEnum } from "./BalanceImportRowPropertiesStatusEnum.js";
 export { balanceImportRowPropertiesStatusEnum } from "./BalanceImportRowPropertiesStatusEnum.js";
 export type { BalanceInput } from "./BalanceInput.js";
+export type { BaseUnit } from "./BaseUnit.js";
+export { baseUnit } from "./BaseUnit.js";
 export type {
   BillingCreateAppSubscriptionCheckoutBody,
   BillingCreateAppSubscriptionCheckoutHeaders,
@@ -1214,11 +1217,13 @@ export type {
 } from "./BillingListInvoices.js";
 export type {
   BillingRecordPaymentBody,
+  BillingRecordPaymentHeaders,
   BillingRecordPaymentOptions,
   BillingRecordPaymentPath,
   BillingRecordPaymentResponse,
   BillingRecordPaymentResponses,
   BillingRecordPaymentStatus201,
+  BillingRecordPaymentStatus400,
   BillingRecordPaymentStatus401,
   BillingRecordPaymentStatus403,
   BillingRecordPaymentStatus404,
@@ -1286,6 +1291,10 @@ export type { BookingClosureCreated } from "./BookingClosureCreated.js";
 export type { BookingClosurePublic } from "./BookingClosurePublic.js";
 export type { BookingCustomerList } from "./BookingCustomerList.js";
 export type { BookingCustomerListItem } from "./BookingCustomerListItem.js";
+export type { BookingCustomerNoteHistory } from "./BookingCustomerNoteHistory.js";
+export type { BookingCustomerNotes } from "./BookingCustomerNotes.js";
+export type { BookingCustomerNotesUpdate } from "./BookingCustomerNotesUpdate.js";
+export type { BookingCustomerNoteVersion } from "./BookingCustomerNoteVersion.js";
 export type { BookingDepositCollection } from "./BookingDepositCollection.js";
 export { bookingDepositCollection } from "./BookingDepositCollection.js";
 export type { BookingDepositMode } from "./BookingDepositMode.js";
@@ -1320,6 +1329,8 @@ export type { BookingMyBookingList } from "./BookingMyBookingList.js";
 export type { BookingMyChoice } from "./BookingMyChoice.js";
 export type { BookingMyChoices } from "./BookingMyChoices.js";
 export type { BookingMyOrganisation } from "./BookingMyOrganisation.js";
+export type { BookingNoteSource } from "./BookingNoteSource.js";
+export { bookingNoteSource } from "./BookingNoteSource.js";
 export type { BookingOrder } from "./BookingOrder.js";
 export type { BookingPaymentKind } from "./BookingPaymentKind.js";
 export { bookingPaymentKind } from "./BookingPaymentKind.js";
@@ -1549,6 +1560,7 @@ export type {
   BookingsCreatePublicBookingStatus404,
   BookingsCreatePublicBookingStatus409,
   BookingsCreatePublicBookingStatus422,
+  BookingsCreatePublicBookingStatus503,
 } from "./BookingsCreatePublicBooking.js";
 export type {
   BookingsCreateServiceBody,
@@ -1666,6 +1678,34 @@ export type {
   BookingsGetCalendarFeedStatusStatus404,
   BookingsGetCalendarFeedStatusStatus422,
 } from "./BookingsGetCalendarFeedStatus.js";
+export type {
+  BookingsGetCustomerNoteHistoryHeaders,
+  BookingsGetCustomerNoteHistoryOptions,
+  BookingsGetCustomerNoteHistoryPath,
+  BookingsGetCustomerNoteHistoryResponse,
+  BookingsGetCustomerNoteHistoryResponses,
+  BookingsGetCustomerNoteHistoryStatus200,
+  BookingsGetCustomerNoteHistoryStatus400,
+  BookingsGetCustomerNoteHistoryStatus401,
+  BookingsGetCustomerNoteHistoryStatus403,
+  BookingsGetCustomerNoteHistoryStatus404,
+  BookingsGetCustomerNoteHistoryStatus422,
+  BookingsGetCustomerNoteHistoryStatus429,
+} from "./BookingsGetCustomerNoteHistory.js";
+export type {
+  BookingsGetCustomerNotesHeaders,
+  BookingsGetCustomerNotesOptions,
+  BookingsGetCustomerNotesPath,
+  BookingsGetCustomerNotesResponse,
+  BookingsGetCustomerNotesResponses,
+  BookingsGetCustomerNotesStatus200,
+  BookingsGetCustomerNotesStatus400,
+  BookingsGetCustomerNotesStatus401,
+  BookingsGetCustomerNotesStatus403,
+  BookingsGetCustomerNotesStatus404,
+  BookingsGetCustomerNotesStatus422,
+  BookingsGetCustomerNotesStatus429,
+} from "./BookingsGetCustomerNotes.js";
 export type {
   BookingsGetListingReviewOptions,
   BookingsGetListingReviewPath,
@@ -2096,6 +2136,44 @@ export type {
   BookingsRotateCalendarFeedStatus422,
 } from "./BookingsRotateCalendarFeed.js";
 export type {
+  BookingsSearchStudioBookingsHeaders,
+  BookingsSearchStudioBookingsOptions,
+  BookingsSearchStudioBookingsQuery,
+  BookingsSearchStudioBookingsResponse,
+  BookingsSearchStudioBookingsResponses,
+  BookingsSearchStudioBookingsStatus200,
+  BookingsSearchStudioBookingsStatus400,
+  BookingsSearchStudioBookingsStatus401,
+  BookingsSearchStudioBookingsStatus403,
+  BookingsSearchStudioBookingsStatus404,
+  BookingsSearchStudioBookingsStatus422,
+} from "./BookingsSearchStudioBookings.js";
+export type {
+  BookingsSetCustomerNotesBody,
+  BookingsSetCustomerNotesHeaders,
+  BookingsSetCustomerNotesOptions,
+  BookingsSetCustomerNotesPath,
+  BookingsSetCustomerNotesResponse,
+  BookingsSetCustomerNotesResponses,
+  BookingsSetCustomerNotesStatus200,
+  BookingsSetCustomerNotesStatus400,
+  BookingsSetCustomerNotesStatus401,
+  BookingsSetCustomerNotesStatus403,
+  BookingsSetCustomerNotesStatus404,
+  BookingsSetCustomerNotesStatus409,
+  BookingsSetCustomerNotesStatus422,
+  BookingsSetCustomerNotesStatus429,
+} from "./BookingsSetCustomerNotes.js";
+export type {
+  BookingsStopRebookReminderOptions,
+  BookingsStopRebookReminderPath,
+  BookingsStopRebookReminderResponse,
+  BookingsStopRebookReminderResponses,
+  BookingsStopRebookReminderStatus204,
+  BookingsStopRebookReminderStatus404,
+  BookingsStopRebookReminderStatus422,
+} from "./BookingsStopRebookReminder.js";
+export type {
   BookingsUndoDepositReceivedHeaders,
   BookingsUndoDepositReceivedOptions,
   BookingsUndoDepositReceivedPath,
@@ -2284,8 +2362,19 @@ export type {
   CapCreatePredefinedAreaStatus201,
   CapCreatePredefinedAreaStatus401,
   CapCreatePredefinedAreaStatus403,
+  CapCreatePredefinedAreaStatus409,
   CapCreatePredefinedAreaStatus422,
 } from "./CapCreatePredefinedArea.js";
+export type {
+  CapCreateWebhookBody,
+  CapCreateWebhookOptions,
+  CapCreateWebhookResponse,
+  CapCreateWebhookResponses,
+  CapCreateWebhookStatus201,
+  CapCreateWebhookStatus401,
+  CapCreateWebhookStatus403,
+  CapCreateWebhookStatus422,
+} from "./CapCreateWebhook.js";
 export type {
   CapDeleteFeedOptions,
   CapDeleteFeedPath,
@@ -2297,6 +2386,18 @@ export type {
   CapDeleteFeedStatus404,
   CapDeleteFeedStatus422,
 } from "./CapDeleteFeed.js";
+export type {
+  CapDeletePredefinedAreaOptions,
+  CapDeletePredefinedAreaPath,
+  CapDeletePredefinedAreaResponse,
+  CapDeletePredefinedAreaResponses,
+  CapDeletePredefinedAreaStatus204,
+  CapDeletePredefinedAreaStatus401,
+  CapDeletePredefinedAreaStatus403,
+  CapDeletePredefinedAreaStatus404,
+  CapDeletePredefinedAreaStatus409,
+  CapDeletePredefinedAreaStatus422,
+} from "./CapDeletePredefinedArea.js";
 export type {
   CapDownloadPublicAttachmentOptions,
   CapDownloadPublicAttachmentPath,
@@ -2613,6 +2714,7 @@ export type { CapNameValue } from "./CapNameValue.js";
 export type { CapParishPublic } from "./CapParishPublic.js";
 export type { CapPredefinedAreaCreate } from "./CapPredefinedAreaCreate.js";
 export type { CapPredefinedAreaPublic } from "./CapPredefinedAreaPublic.js";
+export type { CapPredefinedAreaUpdate } from "./CapPredefinedAreaUpdate.js";
 export type { CapProductRulePublic } from "./CapProductRulePublic.js";
 export type { CapProfileCellText } from "./CapProfileCellText.js";
 export type { CapProfileCellTextPropertiesImpactEnum } from "./CapProfileCellTextPropertiesImpactEnum.js";
@@ -2750,6 +2852,31 @@ export type {
   CapUpdateFeedStatus404,
   CapUpdateFeedStatus422,
 } from "./CapUpdateFeed.js";
+export type {
+  CapUpdatePredefinedAreaBody,
+  CapUpdatePredefinedAreaOptions,
+  CapUpdatePredefinedAreaPath,
+  CapUpdatePredefinedAreaResponse,
+  CapUpdatePredefinedAreaResponses,
+  CapUpdatePredefinedAreaStatus200,
+  CapUpdatePredefinedAreaStatus401,
+  CapUpdatePredefinedAreaStatus403,
+  CapUpdatePredefinedAreaStatus404,
+  CapUpdatePredefinedAreaStatus409,
+  CapUpdatePredefinedAreaStatus422,
+} from "./CapUpdatePredefinedArea.js";
+export type {
+  CapUpdateWebhookBody,
+  CapUpdateWebhookOptions,
+  CapUpdateWebhookPath,
+  CapUpdateWebhookResponse,
+  CapUpdateWebhookResponses,
+  CapUpdateWebhookStatus200,
+  CapUpdateWebhookStatus401,
+  CapUpdateWebhookStatus403,
+  CapUpdateWebhookStatus404,
+  CapUpdateWebhookStatus422,
+} from "./CapUpdateWebhook.js";
 export type { CapUrgency } from "./CapUrgency.js";
 export { capUrgency } from "./CapUrgency.js";
 export type {
@@ -2764,6 +2891,10 @@ export type {
   CapValidateAlertStatus422,
 } from "./CapValidateAlert.js";
 export type { CapValidationResult } from "./CapValidationResult.js";
+export type { CapWebhookCreate } from "./CapWebhookCreate.js";
+export type { CapWebhookCreated } from "./CapWebhookCreated.js";
+export type { CapWebhookPublic } from "./CapWebhookPublic.js";
+export type { CapWebhookUpdate } from "./CapWebhookUpdate.js";
 export type { CaseActionCreate } from "./CaseActionCreate.js";
 export type { CaseActionPublic } from "./CaseActionPublic.js";
 export type { CaseActionStatus } from "./CaseActionStatus.js";
@@ -3123,6 +3254,72 @@ export type { ClockSiteCreate } from "./ClockSiteCreate.js";
 export type { ClockSiteIssued } from "./ClockSiteIssued.js";
 export type { ClockSitePublic } from "./ClockSitePublic.js";
 export type { ClockSitesPublic } from "./ClockSitesPublic.js";
+export type {
+  CommerceOrgAddPriceBody,
+  CommerceOrgAddPriceHeaders,
+  CommerceOrgAddPriceOptions,
+  CommerceOrgAddPricePath,
+  CommerceOrgAddPriceResponse,
+  CommerceOrgAddPriceResponses,
+  CommerceOrgAddPriceStatus201,
+  CommerceOrgAddPriceStatus400,
+  CommerceOrgAddPriceStatus401,
+  CommerceOrgAddPriceStatus403,
+  CommerceOrgAddPriceStatus404,
+  CommerceOrgAddPriceStatus409,
+  CommerceOrgAddPriceStatus422,
+} from "./CommerceOrgAddPrice.js";
+export type {
+  CommerceOrgCreateProductBody,
+  CommerceOrgCreateProductHeaders,
+  CommerceOrgCreateProductOptions,
+  CommerceOrgCreateProductResponse,
+  CommerceOrgCreateProductResponses,
+  CommerceOrgCreateProductStatus201,
+  CommerceOrgCreateProductStatus400,
+  CommerceOrgCreateProductStatus401,
+  CommerceOrgCreateProductStatus403,
+  CommerceOrgCreateProductStatus404,
+  CommerceOrgCreateProductStatus409,
+  CommerceOrgCreateProductStatus422,
+} from "./CommerceOrgCreateProduct.js";
+export type {
+  CommerceOrgGetProductHeaders,
+  CommerceOrgGetProductOptions,
+  CommerceOrgGetProductPath,
+  CommerceOrgGetProductResponse,
+  CommerceOrgGetProductResponses,
+  CommerceOrgGetProductStatus200,
+  CommerceOrgGetProductStatus401,
+  CommerceOrgGetProductStatus403,
+  CommerceOrgGetProductStatus404,
+  CommerceOrgGetProductStatus422,
+} from "./CommerceOrgGetProduct.js";
+export type {
+  CommerceOrgListPricesHeaders,
+  CommerceOrgListPricesOptions,
+  CommerceOrgListPricesPath,
+  CommerceOrgListPricesQuery,
+  CommerceOrgListPricesResponse,
+  CommerceOrgListPricesResponses,
+  CommerceOrgListPricesStatus200,
+  CommerceOrgListPricesStatus401,
+  CommerceOrgListPricesStatus403,
+  CommerceOrgListPricesStatus404,
+  CommerceOrgListPricesStatus422,
+} from "./CommerceOrgListPrices.js";
+export type {
+  CommerceOrgListProductsHeaders,
+  CommerceOrgListProductsOptions,
+  CommerceOrgListProductsQuery,
+  CommerceOrgListProductsResponse,
+  CommerceOrgListProductsResponses,
+  CommerceOrgListProductsStatus200,
+  CommerceOrgListProductsStatus401,
+  CommerceOrgListProductsStatus403,
+  CommerceOrgListProductsStatus404,
+  CommerceOrgListProductsStatus422,
+} from "./CommerceOrgListProducts.js";
 export type { ConnectFeePublic } from "./ConnectFeePublic.js";
 export type { ConnectionCreate } from "./ConnectionCreate.js";
 export type { ConnectionPublic } from "./ConnectionPublic.js";
@@ -3325,6 +3522,8 @@ export type { ContractorUpdate } from "./ContractorUpdate.js";
 export type { ContributingFactorCreate } from "./ContributingFactorCreate.js";
 export type { ContributingFactorPublic } from "./ContributingFactorPublic.js";
 export type { ContributingFactorUpdate } from "./ContributingFactorUpdate.js";
+export type { Currency } from "./Currency.js";
+export { currency } from "./Currency.js";
 export type { CurrentOrganisationPublic } from "./CurrentOrganisationPublic.js";
 export type { CustomerCreate } from "./CustomerCreate.js";
 export type { CustomerListPublic } from "./CustomerListPublic.js";
@@ -3361,6 +3560,7 @@ export type { DepartmentCreate } from "./DepartmentCreate.js";
 export type { DepartmentMemberPublic } from "./DepartmentMemberPublic.js";
 export type { DepartmentMembersPublic } from "./DepartmentMembersPublic.js";
 export type { DepartmentPublic } from "./DepartmentPublic.js";
+export type { DepartmentSetup } from "./DepartmentSetup.js";
 export type { DepartmentsPublic } from "./DepartmentsPublic.js";
 export type { DepartmentUpdate } from "./DepartmentUpdate.js";
 export type { DerivationInput } from "./DerivationInput.js";
@@ -5615,6 +5815,7 @@ export type {
   HrGetMyLeaveRequestsStatus200,
   HrGetMyLeaveRequestsStatus401,
   HrGetMyLeaveRequestsStatus403,
+  HrGetMyLeaveRequestsStatus404,
   HrGetMyLeaveRequestsStatus422,
 } from "./HrGetMyLeaveRequests.js";
 export type {
@@ -5808,6 +6009,17 @@ export type {
   HrGetRoleConfigurationStatus409,
   HrGetRoleConfigurationStatus422,
 } from "./HrGetRoleConfiguration.js";
+export type {
+  HrGetSetupDepartmentsOptions,
+  HrGetSetupDepartmentsQuery,
+  HrGetSetupDepartmentsResponse,
+  HrGetSetupDepartmentsResponses,
+  HrGetSetupDepartmentsStatus200,
+  HrGetSetupDepartmentsStatus403,
+  HrGetSetupDepartmentsStatus404,
+  HrGetSetupDepartmentsStatus409,
+  HrGetSetupDepartmentsStatus422,
+} from "./HrGetSetupDepartments.js";
 export type {
   HrGetSetupGradesOptions,
   HrGetSetupGradesQuery,
@@ -7846,6 +8058,12 @@ export type { MembershipRole } from "./MembershipRole.js";
 export { membershipRole } from "./MembershipRole.js";
 export type { MembershipStatus } from "./MembershipStatus.js";
 export { membershipStatus } from "./MembershipStatus.js";
+export type { MerchantAccountListPublic } from "./MerchantAccountListPublic.js";
+export type { MerchantAccountPublic } from "./MerchantAccountPublic.js";
+export type { MerchantAccountUpsert } from "./MerchantAccountUpsert.js";
+export type { MerchantEnvironment } from "./MerchantEnvironment.js";
+export { merchantEnvironment } from "./MerchantEnvironment.js";
+export type { MerchantLiveApproval } from "./MerchantLiveApproval.js";
 export type { Message } from "./Message.js";
 export type { MessageCreate } from "./MessageCreate.js";
 export type { MessagePublic } from "./MessagePublic.js";
@@ -8903,6 +9121,8 @@ export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNot
 export type { PaginatedResponseOrgAttendee } from "./PaginatedResponseOrgAttendee.js";
 export type { PaginatedResponseOrgOrderRow } from "./PaginatedResponseOrgOrderRow.js";
 export type { PaginatedResponsePermissionPublic } from "./PaginatedResponsePermissionPublic.js";
+export type { PaginatedResponsePricePublic } from "./PaginatedResponsePricePublic.js";
+export type { PaginatedResponseProductPublic } from "./PaginatedResponseProductPublic.js";
 export type { PaginatedResponseRolePublic } from "./PaginatedResponseRolePublic.js";
 export type { PaginatedResponseStaffEventRow } from "./PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./PaginatedResponseStaffOrganiserRow.js";
@@ -9026,6 +9246,18 @@ export type {
   PaymentsAdminListLedgerStatus422,
 } from "./PaymentsAdminListLedger.js";
 export type {
+  PaymentsAdminSetLiveApprovalBody,
+  PaymentsAdminSetLiveApprovalOptions,
+  PaymentsAdminSetLiveApprovalPath,
+  PaymentsAdminSetLiveApprovalResponse,
+  PaymentsAdminSetLiveApprovalResponses,
+  PaymentsAdminSetLiveApprovalStatus200,
+  PaymentsAdminSetLiveApprovalStatus401,
+  PaymentsAdminSetLiveApprovalStatus403,
+  PaymentsAdminSetLiveApprovalStatus409,
+  PaymentsAdminSetLiveApprovalStatus422,
+} from "./PaymentsAdminSetLiveApproval.js";
+export type {
   PaymentsAdminSetPlatformFeeBody,
   PaymentsAdminSetPlatformFeeOptions,
   PaymentsAdminSetPlatformFeePath,
@@ -9047,6 +9279,7 @@ export type {
   PaymentsCreateConnectOnboardingLinkStatus401,
   PaymentsCreateConnectOnboardingLinkStatus403,
   PaymentsCreateConnectOnboardingLinkStatus422,
+  PaymentsCreateConnectOnboardingLinkStatus429,
   PaymentsCreateConnectOnboardingLinkStatus502,
   PaymentsCreateConnectOnboardingLinkStatus503,
 } from "./PaymentsCreateConnectOnboardingLink.js";
@@ -9102,6 +9335,7 @@ export type {
   PaymentsGetConnectStatusStatus401,
   PaymentsGetConnectStatusStatus403,
   PaymentsGetConnectStatusStatus422,
+  PaymentsGetConnectStatusStatus429,
   PaymentsGetConnectStatusStatus503,
 } from "./PaymentsGetConnectStatus.js";
 export type {
@@ -9139,6 +9373,16 @@ export type {
   PaymentsListIntentsStatus422,
 } from "./PaymentsListIntents.js";
 export type {
+  PaymentsListMerchantAccountsHeaders,
+  PaymentsListMerchantAccountsOptions,
+  PaymentsListMerchantAccountsResponse,
+  PaymentsListMerchantAccountsResponses,
+  PaymentsListMerchantAccountsStatus200,
+  PaymentsListMerchantAccountsStatus401,
+  PaymentsListMerchantAccountsStatus403,
+  PaymentsListMerchantAccountsStatus422,
+} from "./PaymentsListMerchantAccounts.js";
+export type {
   PaymentsRecordManualPaymentBody,
   PaymentsRecordManualPaymentHeaders,
   PaymentsRecordManualPaymentOptions,
@@ -9153,6 +9397,36 @@ export type {
   PaymentsRecordManualPaymentStatus409,
   PaymentsRecordManualPaymentStatus422,
 } from "./PaymentsRecordManualPayment.js";
+export type {
+  PaymentsSaveMerchantAccountBody,
+  PaymentsSaveMerchantAccountHeaders,
+  PaymentsSaveMerchantAccountOptions,
+  PaymentsSaveMerchantAccountPath,
+  PaymentsSaveMerchantAccountResponse,
+  PaymentsSaveMerchantAccountResponses,
+  PaymentsSaveMerchantAccountStatus200,
+  PaymentsSaveMerchantAccountStatus400,
+  PaymentsSaveMerchantAccountStatus401,
+  PaymentsSaveMerchantAccountStatus403,
+  PaymentsSaveMerchantAccountStatus404,
+  PaymentsSaveMerchantAccountStatus409,
+  PaymentsSaveMerchantAccountStatus422,
+  PaymentsSaveMerchantAccountStatus503,
+} from "./PaymentsSaveMerchantAccount.js";
+export type {
+  PaymentsStartWipayTestCheckoutHeaders,
+  PaymentsStartWipayTestCheckoutOptions,
+  PaymentsStartWipayTestCheckoutResponse,
+  PaymentsStartWipayTestCheckoutResponses,
+  PaymentsStartWipayTestCheckoutStatus201,
+  PaymentsStartWipayTestCheckoutStatus400,
+  PaymentsStartWipayTestCheckoutStatus401,
+  PaymentsStartWipayTestCheckoutStatus403,
+  PaymentsStartWipayTestCheckoutStatus404,
+  PaymentsStartWipayTestCheckoutStatus409,
+  PaymentsStartWipayTestCheckoutStatus422,
+  PaymentsStartWipayTestCheckoutStatus503,
+} from "./PaymentsStartWipayTestCheckout.js";
 export type { PayPeriodAmountsPublic } from "./PayPeriodAmountsPublic.js";
 export type { PayPeriodCreate } from "./PayPeriodCreate.js";
 export type { PayPeriodDetail } from "./PayPeriodDetail.js";
@@ -9192,6 +9466,8 @@ export type { PostIn } from "./PostIn.js";
 export type { PostponeEvent } from "./PostponeEvent.js";
 export type { PostponeResult } from "./PostponeResult.js";
 export type { PreferencesUnsubscribeRequest } from "./PreferencesUnsubscribeRequest.js";
+export type { PriceCreate } from "./PriceCreate.js";
+export type { PricePublic } from "./PricePublic.js";
 export type { PrincipalPhase } from "./PrincipalPhase.js";
 export type { PrincipalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
 export { principalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
@@ -9670,11 +9946,13 @@ export type { ProbeReport } from "./ProbeReport.js";
 export type { ProductAccessCurrent } from "./ProductAccessCurrent.js";
 export type { ProductAccessInput } from "./ProductAccessInput.js";
 export type { ProductAccessPublic } from "./ProductAccessPublic.js";
+export type { ProductCreate } from "./ProductCreate.js";
 export type { ProductFeedError } from "./ProductFeedError.js";
 export type { ProductGuidance } from "./ProductGuidance.js";
 export type { ProductHistory } from "./ProductHistory.js";
 export type { ProductHistoryEntry } from "./ProductHistoryEntry.js";
 export type { ProductPreviewBody } from "./ProductPreviewBody.js";
+export type { ProductPublic } from "./ProductPublic.js";
 export type { ProductWriteBody } from "./ProductWriteBody.js";
 export type { ProfAppointmentType } from "./ProfAppointmentType.js";
 export { profAppointmentType } from "./ProfAppointmentType.js";
@@ -11354,6 +11632,7 @@ export type { UpdatePassword } from "./UpdatePassword.js";
 export type { UploadRequest } from "./UploadRequest.js";
 export type { UploadTicket } from "./UploadTicket.js";
 export type { UserCreate } from "./UserCreate.js";
+export type { UserDeleteMe } from "./UserDeleteMe.js";
 export type { UserProfilePublic } from "./UserProfilePublic.js";
 export type { UserProfileUpdateMe } from "./UserProfileUpdateMe.js";
 export type { UserPublic } from "./UserPublic.js";

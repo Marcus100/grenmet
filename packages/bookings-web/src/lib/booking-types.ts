@@ -35,6 +35,8 @@ export interface BookingInput {
   name: string;
   notes: string;
   phone: string;
+  /** The visitor ticked "remind me to book again" (only offered when the service has `rebook_after_days`). */
+  rebookReminder?: boolean;
   serviceId: string;
   startsAt: string;
   turnstileToken: string;
@@ -106,4 +108,6 @@ export interface ManageBookingActions {
     token: string,
     startsAt: string
   ) => Promise<Outcome<BookingPublicDetail>>;
+  /** Switch off the reminder to book again (#2075); hosts without it show no button. */
+  stopRebookReminder?: (token: string) => Promise<Outcome<BookingPublicDetail>>;
 }

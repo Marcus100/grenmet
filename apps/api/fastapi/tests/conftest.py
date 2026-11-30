@@ -261,6 +261,7 @@ _APPEND_ONLY = (
     ("hr.pay_line", "pay_line_locked"),
     ("hr.pay_deduction_line", "pay_deduction_line_locked"),
     ("hr.payslip", "payslip_append_only"),
+    ("commerce.price", "price_append_only"),
 )
 _clear_sql: str | None = None
 
@@ -614,7 +615,10 @@ def stub_email_sender(
         text_content: str | None = None,
         from_name: str | None = None,
         reply_to: str | None = None,
+        idempotency_key: str | None = None,
     ) -> None:
+        # Not recorded: tests that check the key capture the sender themselves.
+        del idempotency_key
         call: EmailSendCall = {
             "email_to": email_to,
             "subject": subject,

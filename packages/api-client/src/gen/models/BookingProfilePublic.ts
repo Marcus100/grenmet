@@ -172,11 +172,11 @@ export type BookingProfilePublic = {
    */
   brand_color?: string | null;
   /**
-   * @description A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored logo is kept.
+   * @description A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored logo is kept.
    */
   logo_file_id?: string | null;
   /**
-   * @description A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it, and the old file is permanently deleted within 25 hours; until then its address still opens it. Left out, the stored photo is kept.
+   * @description A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored photo is kept.
    */
   cover_file_id?: string | null;
   /**
@@ -201,6 +201,10 @@ export type BookingProfilePublic = {
    * @description Town or city for the home page card. Blank clears it. Left out, the stored value is kept.
    */
   city?: string | null;
+  /**
+   * @description The business's own https payment link (for example a bank's e-commerce page or a PayPal.me address). Used as the deposit checkout while no online provider is ready; staff record the payment when it arrives. Blank clears it; left out, the stored link is kept.
+   */
+  deposit_payment_link?: string | null;
   /**
    * @description
    * Format: `uuid`

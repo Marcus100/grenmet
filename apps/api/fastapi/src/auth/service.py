@@ -366,12 +366,17 @@ async def verify_disable_proof(
     await factor_lockout.reset(str(user.id))
 
 
-async def _unlink_business_contacts(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Drop the account link on every business contact (ADR-0058). Lazy import:
-    the contacts domain sits above auth in the import graph."""
+async def _unlink_business_contacts(
+    session: AsyncSession, user_id: uuid.UUID, *, account_deleted: bool = False
+) -> None:
+    """Drop the account link on every business contact (ADR-0058). On deletion a
+    pseudonymous handle stays (#2007). Lazy import: the contacts domain sits above
+    auth in the import graph."""
     from src.contacts import service as contacts_service
 
-    await contacts_service.unlink_account(session, user_id)
+    await contacts_service.unlink_account(
+        session, user_id, account_deleted=account_deleted
+    )
 
 
 async def _end_access_links(
@@ -550,7 +555,11 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
 
 
 async def delete_user(
-    *, session: AsyncSession, user: User, actor: User | None = None
+    *,
+    session: AsyncSession,
+    user: User,
+    actor: User | None = None,
+    erase_business_contacts: bool = False,
 ) -> None:
     """Anonymise an account instead of deleting its row (ADR-0058 section 7, #1375).
 
@@ -562,6 +571,11 @@ async def delete_user(
     memberships, notification history, the photo and any open redemption code. The
     account is deactivated, which every token check refuses. The deletion is audited
     with no personal value.
+
+    Business contact records are the businesses' own (#2007, owner decision 29 Nov
+    2026): they stay, unlinked, under a pseudonymous ``former_user_id`` so a later
+    erasure request reaches them. ``erase_business_contacts`` (the person's opt-in)
+    erases them now instead.
     """
     from src.audit import service as audit
     from src.auth.app_service import revoke_access_material
@@ -607,7 +621,11 @@ async def delete_user(
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None
     await session.execute(delete(UserImage).where(UserImage.user_id == user_id))
-    await _unlink_business_contacts(session, user_id)
+    if erase_business_contacts:
+        from src.contacts import service as contacts_service
+
+        await contacts_service.erase_account_contacts(session, user_id, actor=actor)
+    await _unlink_business_contacts(session, user_id, account_deleted=True)
     # Sessions, Google sign-ins, remembered devices and API keys the account created.
     await revoke_access_material(session, user)
     await rewards_service.cancel_open_redemptions(session, account=user)
@@ -641,6 +659,32 @@ async def delete_user(
         session,
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
+    )
+    # Mailing lists and open invitations addressed to the person go too (owner
+    # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import members as organisation_members
+    from src.subscriptions import service as subscription_service
+
+    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await organisation_members.erase_open_invitations_to(session, email=user.email)
+    await superuser_invitation.erase_open_to(session, email=user.email)
+    # One last notice to the address (#1629). Queued after the log was cleared so the
+    # clearing does not erase it; its log row is written under the placeholder and
+    # the outbox clears its payload once sent, so it leaves no copy of the address.
+    from src import email_layout as layout
+    from src.auth import email_cards
+    from src.notifications import outbox_handlers
+
+    notice = email_cards.account_deleted()
+    await outbox_handlers.enqueue_email(
+        session,
+        to_email=user.email,
+        subject=notice.subject,
+        dedupe_key=f"account-deleted:{user_id}",
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(notice),
+        log_as=placeholders.placeholder_email(token),
     )
     await session.execute(
         update(StaffCredential)

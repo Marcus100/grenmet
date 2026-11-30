@@ -94,6 +94,7 @@ export function fingerprint(
   fields: BookingFields & {
     addOnIds?: readonly string[];
     marketing: boolean;
+    rebook?: boolean;
   }
 ): string {
   return JSON.stringify([
@@ -106,5 +107,7 @@ export function fingerprint(
     fields.marketing,
     // Add-ons change what is booked, so a retry with other add-ons is a new request.
     [...(fields.addOnIds ?? [])].sort(),
+    // Asking for a reminder to book again changes the request too.
+    fields.rebook ?? false,
   ]);
 }

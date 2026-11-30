@@ -2,6 +2,7 @@ import uuid
 from datetime import date, time
 from enum import Enum
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import EmailStr, Field, RootModel, field_validator, model_validator
 
@@ -36,6 +37,8 @@ AddOnCategories = Annotated[
     Field(max_length=20),
 ]
 FirstVisitLeadDays = Annotated[int, Field(ge=0, le=60)] | None
+#: Days after a visit to remind a customer who asked to book again (1 to 365).
+RebookAfterDays = Annotated[int, Field(ge=1, le=365)] | None
 #: Path words of this domain's public routes that a business may not take as its
 #: slug: ``/bookings/public/businesses`` is the home page listing, not a storefront.
 LISTING_PATH_WORDS = frozenset({"businesses"})
@@ -140,6 +143,13 @@ class BookingMyBooking(BaseModel):
     email carries."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description=(
+            "The short reference the business quotes, such as BBB-1001. It does not "
+            "open the booking; `manage_url` does."
+        ),
+    )
     status: BookingStatus
     starts_at: UtcDateTime
     ends_at: UtcDateTime
@@ -207,6 +217,30 @@ class BookingMyBookingList(BaseModel):
 
 
 # --- profile ---------------------------------------------------------------------
+
+_PAYMENT_LINK_MAX = 2000
+
+
+def normalise_payment_link(value: object) -> str | None:
+    """The business's deposit payment link: https only, no spaces, no login in the
+    address, a real host. Blank clears it (21 Nov 2026)."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("A payment link is text")
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) > _PAYMENT_LINK_MAX:
+        raise ValueError("A payment link is at most 2000 characters")
+    if any(character.isspace() for character in text):
+        raise ValueError("A payment link must not contain spaces")
+    parts = urlsplit(text)
+    if parts.scheme != "https" or not parts.hostname:
+        raise ValueError("A payment link must be an https address")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("A payment link must not contain a login")
+    return text
 
 
 def normalise_policy(value: object) -> object:
@@ -431,8 +465,8 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-logo` upload of this business (see "
             "`POST /storage/uploads`), shown at the top of its emails. Null clears "
-            "it, and the old file is permanently deleted within 25 hours; until then "
-            "its address still opens it. Left out, the stored logo is kept."
+            "it: the old file stops opening within about an hour and is permanently "
+            "deleted within 25 hours. Left out, the stored logo is kept."
         ),
     )
     cover_file_id: uuid.UUID | None = Field(
@@ -440,9 +474,9 @@ class BookingProfileUpdate(BaseModel):
         description=(
             "A completed `booking-cover` upload of this business (see "
             "`POST /storage/uploads`): the wide photo on its home page card and "
-            "storefront. Null clears it, and the old file is permanently deleted "
-            "within 25 hours; until then its address still opens it. Left out, the "
-            "stored photo is kept."
+            "storefront. Null clears it: the old file stops opening within about an hour "
+            "and is permanently deleted within 25 hours. Left out, the stored photo "
+            "is kept."
         ),
     )
     business_type: BookingBusinessType | None = Field(
@@ -499,6 +533,22 @@ class BookingProfileUpdate(BaseModel):
         if isinstance(value, str):
             return value.strip() or None
         return value
+
+    deposit_payment_link: str | None = Field(
+        default=None,
+        max_length=_PAYMENT_LINK_MAX,
+        description=(
+            "The business's own https payment link (for example a bank's e-commerce "
+            "page or a PayPal.me address). Used as the deposit checkout while no online "
+            "provider is ready; staff record the payment when it arrives. Blank clears "
+            "it; left out, the stored link is kept."
+        ),
+    )
+
+    @field_validator("deposit_payment_link", mode="before")
+    @classmethod
+    def _payment_link(cls, value: object) -> str | None:
+        return normalise_payment_link(value)
 
     @field_validator("booking_policy", "deposit_instructions", "about", mode="before")
     @classmethod
@@ -660,6 +710,14 @@ class BookingServiceCreate(BaseModel):
         default=None,
         description="Categories the lead time refers to. Only with `new_clients_only`.",
     )
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description=(
+            "Offer customers who book this service one email reminder to book "
+            "again this many days after the visit (1 to 365). Null: no offer. "
+            "Ignored for an add-on."
+        ),
+    )
 
     @model_validator(mode="after")
     def _deposit_within_price(self) -> Self:
@@ -686,6 +744,10 @@ class BookingServiceUpdate(BaseModel):
     new_clients_only: bool | None = None
     first_visit_lead_days: FirstVisitLeadDays = None
     first_visit_categories: AddOnCategories = None
+    rebook_after_days: RebookAfterDays = Field(
+        default=None,
+        description="Null switches the offer off; leave it out to keep it.",
+    )
 
     @field_validator(
         "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
@@ -718,6 +780,7 @@ class BookingServicePublic(BaseModel):
     new_clients_only: bool = False
     first_visit_lead_days: int | None = None
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = None
 
 
 # --- providers and hours ---------------------------------------------------------
@@ -888,6 +951,10 @@ _PAYMENT_KIND_DESCRIPTION = (
 
 class BookingAgendaItem(BaseModel):
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description="The short reference, such as BBB-1001 (null before backfill).",
+    )
     provider_id: uuid.UUID
     service_id: uuid.UUID
     service_name: str
@@ -1049,6 +1116,74 @@ class BookingCustomerList(BaseModel):
     customers: list[BookingCustomerListItem]
 
 
+#: Longest private customer note, after line endings are normalised.
+STAFF_NOTES_MAX = 2000
+
+
+class BookingCustomerNotes(BaseModel):
+    """The business's private notes about one customer (#2054). Staff only: never
+    on a public page, an API-key read or an email."""
+
+    customer_id: uuid.UUID
+    staff_notes: str | None = Field(
+        description="Plain text; render it as text with its line breaks, never as HTML."
+    )
+    updated_at: UtcDateTime | None = Field(
+        description="When the notes last changed; null when there are none."
+    )
+    updated_by_name: str | None = Field(
+        default=None,
+        description=(
+            "Who last saved them, as their account names them; null when there are "
+            "no notes, the last change was a merge, or that account has no name or "
+            "was deleted."
+        ),
+    )
+
+
+class BookingNoteSource(str, Enum):
+    """How a version of a customer's notes came about."""
+
+    EDIT = "edit"
+    MERGE = "merge"
+
+
+class BookingCustomerNoteVersion(BaseModel):
+    staff_notes: str | None = Field(
+        description="The text as saved; null when the notes were cleared."
+    )
+    source: BookingNoteSource = Field(
+        description="`edit`: a team member saved it. `merge`: two customers were joined."
+    )
+    changed_by_name: str | None = Field(
+        description="Who saved it; null for a merge, or a deleted or unnamed account."
+    )
+    changed_at: UtcDateTime
+
+
+class BookingCustomerNoteHistory(BaseModel):
+    """Every saved version of a customer's notes, newest first (at most 50)."""
+
+    customer_id: uuid.UUID
+    versions: list[BookingCustomerNoteVersion]
+
+
+class BookingCustomerNotesUpdate(BaseModel):
+    staff_notes: str | None = Field(
+        max_length=STAFF_NOTES_MAX,
+        description=(
+            "Colour formula, allergies, preferences: anything staff should know. "
+            "Plain text: line endings become `\\n`, control characters are dropped, "
+            "blank clears it."
+        ),
+    )
+
+    @field_validator("staff_notes", mode="before")
+    @classmethod
+    def _plain(cls, value: object) -> object:
+        return normalise_policy(value)
+
+
 # --- studio actions (B5) -------------------------------------------------------------
 
 
@@ -1146,6 +1281,10 @@ class BookingStudioDetail(BaseModel):
     """A booking as the business sees it, with the customer's contact details."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description="The short reference, such as BBB-1001 (null before backfill).",
+    )
     status: BookingStatus
     source: BookingSource
     service_id: uuid.UUID
@@ -1156,6 +1295,10 @@ class BookingStudioDetail(BaseModel):
     starts_at: UtcDateTime
     ends_at: UtcDateTime
     timezone: str
+    rebook_reminder: bool = Field(
+        default=False,
+        description="The customer asked to be emailed a reminder to book again.",
+    )
     price_minor: int
     price_varies: bool = Field(
         default=False,
@@ -1298,6 +1441,14 @@ class BookingPublicService(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_after_days: int | None = Field(
+        default=None,
+        description=(
+            "Set when the business offers a reminder to book again: the booking "
+            "form shows an unticked box (`rebook_reminder`) for an email this many "
+            "days after the visit."
+        ),
+    )
 
 
 class BookingPublicAddOn(BaseModel):
@@ -1572,13 +1723,22 @@ class BookingPublicCreate(BaseModel):
         ),
     )
     marketing_consent: bool = False
+    rebook_reminder: bool = Field(
+        default=False,
+        description=(
+            "The customer ticked the box to be emailed a reminder to book again "
+            "(`rebook_after_days` of the service). Ignored when the service offers "
+            "none."
+        ),
+    )
     email_proof: str | None = Field(
         default=None,
         max_length=1024,
         description=(
-            "Proof from `confirm-email-code`. Needed only when a deposit is due "
-            "and the caller is not a signed-in account that already vouches for "
-            "`customer_email`. Bound to this email, service and start time; "
+            "Proof from `confirm-email-code`. Needed when a deposit is due, when the "
+            "address is already a contact of the business, or when Cloudflare cannot "
+            "be reached (then it is the only check), unless a signed-in account "
+            "already vouches for `customer_email`. Bound to this email, service and start time; "
             "single use."
         ),
     )
@@ -1705,6 +1865,13 @@ class BookingPublicDetail(BaseModel):
     """A booking as its customer sees it."""
 
     id: uuid.UUID
+    reference: str | None = Field(
+        default=None,
+        description=(
+            "The short reference, such as BBB-1001, to quote to the business. It "
+            "does not open the booking."
+        ),
+    )
     status: BookingStatus
     business_name: str = Field(
         default="",
@@ -1794,6 +1961,14 @@ class BookingPublicDetail(BaseModel):
         ),
     )
     first_visit_categories: list[str] | None = None
+    rebook_reminder_days: int | None = Field(
+        default=None,
+        description=(
+            "The customer asked for a reminder to book again: it is emailed about "
+            "this many days after the visit. Null when not asked, or the business "
+            "has switched the offer off."
+        ),
+    )
     hold_ends_at: UtcDateTime | None = Field(
         default=None,
         description=(

@@ -22,6 +22,10 @@ export type PaymentsCreateRefundHeaders = {
    * @description Id of the organisation the request acts for. The caller must be an active member.
    */
   "X-Barrels-Organisation"?: string | null;
+  /**
+   * @description Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+   */
+  "Idempotency-Key"?: string | null;
 };
 
 export type PaymentsCreateRefundStatus201 = PaymentRefundPublic;

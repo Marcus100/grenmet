@@ -406,17 +406,18 @@ async def _check_enrolment_code(
 
 
 async def _send_enrolment_code(*, email: str, code: str) -> None:
-    from starlette.concurrency import run_in_threadpool
-
+    """Email the code. Bounded (``email.run_send``): at most ``SEND_SLOT_WAIT_SECONDS``
+    for a send slot, then the provider's 10 s timeout, while the caller holds the
+    account lock."""
     from src.auth import app_service
     from src.auth.config import auth_settings
-    from src.email import send_email
+    from src.email import run_send, send_email
     from src.email_config import email_settings
     from src.exceptions import AppException
 
     if email_settings.EMAILS_ENABLED:
         try:
-            await run_in_threadpool(
+            await run_send(
                 send_email,
                 email_to=email,
                 subject=f"Your two-step verification code: {code}",

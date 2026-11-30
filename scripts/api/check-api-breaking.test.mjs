@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { compareSpecs, resolveBase, typeSet } from "./check-api-breaking.mjs";
 
 const json = (schema) => ({ content: { "application/json": { schema } } });
@@ -249,6 +255,8 @@ test("the checked-in spec is compatible with itself (CLI, exit 0)", () => {
   );
   assert.equal(result.status, 0, result.stdout + result.stderr);
   contains(result.stdout, "No breaking API changes");
+  // A local pass must never read as CI's verdict (#2043).
+  contains(result.stdout, "CI's oasdiff gate checks more rules");
 });
 
 test("CLI requires --base", () => {
@@ -283,7 +291,10 @@ test("CLI: an operation added to the base branch after the branch point is not '
     JSON.stringify({
       openapi: "3.1.0",
       paths: Object.fromEntries(
-        paths.map((path) => [path, { get: { operationId: path, responses: {} } }])
+        paths.map((path) => [
+          path,
+          { get: { operationId: path, responses: {} } },
+        ])
       ),
     });
   const file = join(dir, "apps/api/fastapi/openapi.json");
@@ -305,7 +316,10 @@ test("CLI: an operation added to the base branch after the branch point is not '
     const cli = (...args) =>
       spawnSync(
         process.execPath,
-        [fileURLToPath(new URL("./check-api-breaking.mjs", import.meta.url)), ...args],
+        [
+          fileURLToPath(new URL("./check-api-breaking.mjs", import.meta.url)),
+          ...args,
+        ],
         { cwd: dir, encoding: "utf8" }
       );
     // Against the tip of dev, /theirs looks removed; against the merge base it is fine.
@@ -321,12 +335,19 @@ test("CLI: --head-spec ignores changes that dev landed and merged into the check
   const run = (...args) =>
     execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
   const spec = (paths) =>
-    JSON.stringify({
-      openapi: "3.1.0",
-      paths: Object.fromEntries(
-        paths.map((path) => [path, { get: { operationId: path, responses: {} } }])
-      ),
-    }, null, 2);
+    JSON.stringify(
+      {
+        openapi: "3.1.0",
+        paths: Object.fromEntries(
+          paths.map((path) => [
+            path,
+            { get: { operationId: path, responses: {} } },
+          ])
+        ),
+      },
+      null,
+      2
+    );
   const file = join(dir, "apps/api/fastapi/openapi.json");
   try {
     run("init", "-q", "-b", "dev");
@@ -347,11 +368,21 @@ test("CLI: --head-spec ignores changes that dev landed and merged into the check
     run("checkout", "-q", "-b", "merge", "dev");
     run("merge", "-q", "--no-edit", featureTip);
     const headSpec = join(dir, "head-openapi.json");
-    writeFileSync(headSpec, run("show", `${featureTip}:apps/api/fastapi/openapi.json`));
+    writeFileSync(
+      headSpec,
+      run("show", `${featureTip}:apps/api/fastapi/openapi.json`)
+    );
     const cli = (...args) =>
       spawnSync(
         process.execPath,
-        [fileURLToPath(new URL("./check-api-breaking.mjs", import.meta.url)), "--base", "dev", "--head", featureTip, ...args],
+        [
+          fileURLToPath(new URL("./check-api-breaking.mjs", import.meta.url)),
+          "--base",
+          "dev",
+          "--head",
+          featureTip,
+          ...args,
+        ],
         { cwd: dir, encoding: "utf8" }
       );
     // The merged working tree lacks /b only because dev removed it.

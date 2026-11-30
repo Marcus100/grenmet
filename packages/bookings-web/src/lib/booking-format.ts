@@ -174,3 +174,15 @@ export function formatHours(hours: number): string {
 export function timeZonePlace(timeZone: string): string {
   return (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
 }
+
+/**
+ * A reminder gap in words, as the email says it: whole weeks as weeks
+ * ("6 weeks"), else days ("10 days").
+ */
+export function rebookInterval(days: number): string {
+  if (days % 7 === 0) {
+    const weeks = days / 7;
+    return weeks === 1 ? "a week" : `${weeks} weeks`;
+  }
+  return days === 1 ? "a day" : `${days} days`;
+}

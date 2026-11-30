@@ -665,6 +665,22 @@ async def read_setup_grades(
     return list((await session.execute(statement)).scalars().all())
 
 
+async def read_setup_departments(
+    *, session: AsyncSession, current_user: User, organisation_id: str | None = None
+) -> list[Department]:
+    """Department names for HR setup admins, without the roster.view filter.
+
+    Needs ``hr.setup.manage`` for every organisation named, like the grades read.
+    """
+    await require_setup_organisation(session, current_user, organisation_id)
+    statement = select(Department).order_by(Department.name)
+    if organisation_id is not None:
+        if await session.get(Organisation, organisation_id) is None:
+            raise AppException("Organisation not found", 404)
+        statement = statement.where(Department.organisation_id == organisation_id)
+    return list((await session.execute(statement)).scalars().all())
+
+
 async def read_setup_policies(
     *, session: AsyncSession, current_user: User, organisation_id: str | None = None
 ) -> list[ApprovalPolicy]:

@@ -10,10 +10,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import deposit_payments
 from src.bookings.models import BookingPaymentMode
+from tests.bookings import test_public_bookings as public_tests
 from tests.bookings.booking_day import DAY
 from tests.bookings.email_code_helpers import get_proof
 from tests.bookings.test_add_ons import ADD_ON_PRICE, PRICE, _addon
-from tests.bookings.test_public_bookings import API, Studio, _book, _studio
+from tests.bookings.test_deposits import DEPOSIT_LINK
+from tests.bookings.test_public_bookings import (
+    API,
+    Studio,
+    _book,
+)
+
+
+async def _studio(
+    db: AsyncSession, client: httpx.AsyncClient, **profile: object
+) -> Studio:
+    """A studio with the business's own payment link, so its deposits have a route
+    (a business with no online rail takes no deposit, 21 Nov 2026)."""
+    profile.setdefault("deposit_payment_link", DEPOSIT_LINK)
+    return await public_tests._studio(db, client, **profile)
 
 
 async def _due(

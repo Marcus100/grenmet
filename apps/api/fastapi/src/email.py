@@ -2,17 +2,22 @@ import logging
 import re
 import smtplib
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import anyio
+import anyio.to_thread
 import httpx
 import jwt
 import resend
+from anyio.lowlevel import RunVar
 from jinja2 import Template
 from jwt.exceptions import InvalidTokenError
 from resend.exceptions import ResendError
@@ -26,6 +31,24 @@ logger = logging.getLogger(__name__)
 
 # A hung SMTP server must not hold a caller (and any lock it holds) indefinitely.
 SMTP_TIMEOUT_SECONDS = 10.0
+# The same bound for Resend (the SDK default is 30 s). Connect and read timeout.
+RESEND_TIMEOUT_SECONDS = 10
+# Sends running at once per event loop (``run_send``). Their threads come from the
+# shared pool that password hashing and S3 also use, so a hung provider can hold at
+# most this many of them.
+MAX_CONCURRENT_SENDS = 8
+# How long ``run_send`` waits for a free slot (without holding a thread) before
+# giving up with EmailBusyError.
+SEND_SLOT_WAIT_SECONDS = 5.0
+# Resend answers 409 with this type when an idempotency key was already used by a
+# successful send with a different body (a retry re-rendered by the fallback, or a
+# grouped notification whose text changed). Failed sends are not stored, so the
+# mail was accepted the first time.
+RESEND_IDEMPOTENCY_REUSED = "invalid_idempotent_request"
+# Prefixes callers use for idempotency keys (src/notifications); logged as key_kind.
+IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "outbox"})
+
+resend.default_http_client = resend.RequestsClient(timeout=RESEND_TIMEOUT_SECONDS)
 # Other React Email renders; the card path passes a shorter timeout (email_layout).
 RENDER_TIMEOUT_SECONDS = 10.0
 
@@ -281,6 +304,28 @@ def safe_reply_to(value: str | None) -> str | None:
 # ── Sending ───────────────────────────────────────────────────────────────────
 
 
+def _key_kind(idempotency_key: str | None) -> str:
+    """The key's prefix (``notification-delivery``, ``outbound-email``, ``outbox``),
+    never its id, so it is safe to log."""
+    kind = (idempotency_key or "").partition("/")[0]
+    return kind if kind in IDEMPOTENCY_KEY_KINDS else "other"
+
+
+def _resend_send(
+    params: resend.Emails.SendParams, idempotency_key: str | None
+) -> str | None:
+    """Send through Resend; the email id, or None when the key was already used."""
+    if not idempotency_key:
+        return str(resend.Emails.send(params).get("id"))
+    try:
+        result = resend.Emails.send(params, {"idempotency_key": idempotency_key})
+    except ResendError as exc:
+        if exc.error_type != RESEND_IDEMPOTENCY_REUSED:
+            raise
+        return None
+    return str(result.get("id"))
+
+
 def send_email(
     *,
     email_to: str,
@@ -290,6 +335,7 @@ def send_email(
     text_content: str | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
+    idempotency_key: str | None = None,
 ) -> None:
     """Send an email via Resend (primary) or SMTP fallback (local dev / Mailpit).
 
@@ -299,7 +345,12 @@ def send_email(
     ``text_content`` is an optional plain-text part sent beside the HTML; without
     it the message is HTML only, as before. ``from_name`` replaces the sender's
     display name and ``reply_to`` sets the Reply-To address (both optional; the
-    defaults are the configured sender).
+    defaults are the configured sender). ``idempotency_key`` (1 to 256 characters,
+    Resend only) makes a retry within 24 hours of an accepted send a no-op, so a
+    send that timed out after Resend took it is not delivered twice.
+
+    Blocking: call it from async code through :func:`run_send`. Never log the
+    address or the subject (the sign-in code email's subject starts with the code).
     """
     if not email_settings.emails_enabled:
         raise RuntimeError(
@@ -328,8 +379,20 @@ def send_email(
         with provider_health.watch(
             "resend", "send", errors=(ResendError, httpx.HTTPError, OSError)
         ):
-            result = resend.Emails.send(params)
-        logger.info("Email sent via Resend to %s (id=%s)", email_to, result.get("id"))
+            email_id = _resend_send(params, idempotency_key)
+        if email_id is None:
+            # Treated as sent on the reading that Resend keeps keys only for
+            # accepted sends; WARNING so a wrong reading shows up in Sentry Logs.
+            logger.warning(
+                "Resend refused a reused idempotency key; treating the email as sent",
+                extra={
+                    "area": "email.resend_idempotent_replay",
+                    "event": "resend_idempotent_replay",
+                    "key_kind": _key_kind(idempotency_key),
+                },
+            )
+        else:
+            logger.info("Email sent via Resend (id=%s)", email_id)
         return
 
     # ── SMTP fallback (local dev / Mailpit) ────────────────────────────────────
@@ -374,7 +437,46 @@ def send_email(
 
     server.send_message(msg)
     server.quit()
-    logger.info("Email sent via SMTP to %s", email_to)
+    logger.info("Email sent via SMTP")
+
+
+class EmailBusyError(RuntimeError):
+    """Every send slot stayed busy for ``SEND_SLOT_WAIT_SECONDS``."""
+
+
+# One limiter per event loop (the API's, the worker's, each test's).
+_send_slots: RunVar[anyio.CapacityLimiter] = RunVar("email_send_slots")
+
+
+def _slots() -> anyio.CapacityLimiter:
+    try:
+        return _send_slots.get()
+    except LookupError:
+        limiter = anyio.CapacityLimiter(MAX_CONCURRENT_SENDS)
+        _send_slots.set(limiter)
+        return limiter
+
+
+async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
+    """Run the blocking ``send`` (normally :func:`send_email`) on a worker thread.
+
+    At most ``MAX_CONCURRENT_SENDS`` run at once, so a slow or hung provider cannot
+    take every thread of the shared pool. A caller waits for a slot on the event
+    loop, not on a thread, for at most ``SEND_SLOT_WAIT_SECONDS``, then gets
+    EmailBusyError and nothing is sent. Callers pass their own ``send`` name so
+    tests can replace it per module.
+    """
+    slots = _slots()
+    borrower = object()
+    try:
+        with anyio.fail_after(SEND_SLOT_WAIT_SECONDS):
+            await slots.acquire_on_behalf_of(borrower)
+    except TimeoutError as exc:
+        raise EmailBusyError("Every email send slot is busy") from exc
+    try:
+        await anyio.to_thread.run_sync(partial(send, **kwargs))
+    finally:
+        slots.release_on_behalf_of(borrower)
 
 
 # ── React Email remote rendering ──────────────────────────────────────────────

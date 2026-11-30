@@ -66,6 +66,14 @@ describe("alert page", () => {
     expect(screen.queryByText(ENDED)).toBeNull();
   });
 
+  it("offers a share button on an active warning", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(ok(alert()));
+    await renderPage();
+    expect(
+      screen.getByRole("button", { name: "Share this alert" })
+    ).toBeVisible();
+  });
+
   it("opens an expired warning with a grey Ended strip and the colour as a tag", async () => {
     vi.mocked(fetchAlert).mockResolvedValue(
       ok(alert({}, { expires: "2026-10-18T13:00:00Z" }))

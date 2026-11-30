@@ -12,6 +12,7 @@ import {
   formatDateTime,
   formatHours,
   formatPrice,
+  rebookInterval,
 } from "../lib/booking-format";
 import {
   acceptedAwaitingPayment,
@@ -172,6 +173,53 @@ function ViewActions({
 
 type Mode = "view" | "reschedule" | "confirm-cancel";
 
+/**
+ * The reminder to book again the customer asked for, in days, while it can
+ * still be sent: a cancelled or missed visit gets none.
+ */
+function rebookReminderDays(booking: BookingPublicDetail): number | null {
+  const days = booking.rebook_reminder_days ?? null;
+  if (booking.status === "cancelled" || booking.status === "no_show") {
+    return null;
+  }
+  return days;
+}
+
+function RebookLine({
+  busy,
+  days,
+  onStop,
+}: {
+  busy: boolean;
+  days: number | null;
+  onStop?: () => void;
+}) {
+  if (days === null) {
+    return null;
+  }
+  return (
+    <div>
+      <dt>Reminder</dt>
+      <dd>
+        We will email you about {rebookInterval(days)} after your visit, so you
+        can book again.{" "}
+        {onStop ? (
+          <button
+            className="link-button"
+            disabled={busy}
+            onClick={onStop}
+            type="button"
+          >
+            Stop the reminder
+          </button>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
+const REMINDER_STOPPED = "Done. We will not send you a reminder to book again.";
+
 export function ManageBooking({
   actions,
   booking: initial,
@@ -226,6 +274,11 @@ export function ManageBooking({
   const load = (firstDay: string): Promise<Outcome<SlotList>> =>
     actions.loadSlots(token, firstDay);
 
+  const stop = actions.stopRebookReminder;
+  const stopReminder = stop
+    ? () => run(() => stop(token), REMINDER_STOPPED)
+    : undefined;
+
   return (
     <article className="manage">
       <h2>
@@ -258,6 +311,11 @@ export function ManageBooking({
             )}
           </dd>
         </div>
+        <RebookLine
+          busy={busy}
+          days={rebookReminderDays(booking)}
+          onStop={stopReminder}
+        />
       </dl>
       <BookingPayment booking={booking} />
       <BookedExtras

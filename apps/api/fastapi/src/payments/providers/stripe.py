@@ -279,6 +279,7 @@ def normalise_event(event: dict[str, Any]) -> ProviderEvent:
 
 class StripeProvider:
     key = ProviderKey.STRIPE.value
+    refund_api = True
 
     def __init__(self, config: PaymentsConfig | None = None) -> None:
         self._config = config or payments_settings

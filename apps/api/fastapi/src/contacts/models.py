@@ -75,6 +75,12 @@ class Contact(Base):
     #: Optional Barrels ID link. Deliberately not a foreign key: deleting an
     #: account must never cascade into an organisation's contact book.
     user_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    #: The Barrels ID this contact was linked to before that account was deleted
+    #: (#2007). The account row is anonymised but kept, so this pseudonymous id still
+    #: finds every contact a deleted person had, for a later erasure request. Not a
+    #: live link: nothing signs in, earns rewards or lists bookings through it.
+    #: Erasure clears it.
+    former_user_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: Free-text key of the first system that knew this person.
     source: Mapped[str] = mapped_column(String(40))
     erased_at: Mapped[datetime | None]

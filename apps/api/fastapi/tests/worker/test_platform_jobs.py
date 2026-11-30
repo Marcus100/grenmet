@@ -68,9 +68,14 @@ async def test_booking_reminder_job_records_metrics(
     async def queued(_: object) -> int:
         return 2
 
+    async def rebook(_: object) -> int:
+        return 1
+
     monkeypatch.setattr(operational_metrics, "record_job", record)
     monkeypatch.setattr(reminders, "enqueue_due_reminders", queued)
-    assert await main.enqueue_booking_reminders({"job_id": "t"}) == 2
+    monkeypatch.setattr(reminders, "enqueue_due_rebook_reminders", rebook)
+    # The job counts both kinds: reminders before a visit and to book again.
+    assert await main.enqueue_booking_reminders({"job_id": "t"}) == 3
     assert recorded == [("enqueue_booking_reminders", True)]
 
 

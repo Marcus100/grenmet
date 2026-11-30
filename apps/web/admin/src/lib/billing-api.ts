@@ -127,9 +127,14 @@ export function voidInvoice(
   );
 }
 
+/**
+ * Records a manual payment. The key makes a retry or double click safe: the
+ * same key and body replays the first answer instead of recording it twice.
+ */
 export function recordPayment(
   accessToken: string,
   invoiceId: string,
+  idempotencyKey: string,
   body: {
     amount_minor: number;
     method: string;
@@ -141,7 +146,7 @@ export function recordPayment(
     getAuthConfig(),
     invoicePath(invoiceId, "/payments"),
     invoiceDetailPublicSchema,
-    { accessToken, method: "POST", body }
+    { accessToken, method: "POST", body, idempotencyKey }
   );
 }
 

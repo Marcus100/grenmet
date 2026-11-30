@@ -100,15 +100,42 @@ function filesIn(range, filter) {
     .filter(Boolean);
 }
 
-// Light mode: the files the pushed commits add or change (never deletions). An
-// unreadable range contributes nothing: CI covers it.
+// Light mode keeps only the files the branch still owns: a file the push touched
+// that is now byte-identical to the base came in with a merge of the base (#2033).
+// Linting it would hold the branch to errors in code it did not write, under a
+// stricter configuration than CI applies. `differsFromBase` is the set of paths
+// that differ between the base and the pushed commit, or null when the base is
+// unreadable (then nothing is dropped).
+export function ownFiles(files, differsFromBase) {
+  if (!differsFromBase) return [...files];
+  return [...files].filter((file) => differsFromBase.has(file));
+}
+
+function differingFromBase(base, to) {
+  try {
+    return new Set(
+      git(["diff", "--name-only", base, to]).split("\n").filter(Boolean)
+    );
+  } catch {
+    return null;
+  }
+}
+
+// Light mode: the files the pushed commits add or change (never deletions), less
+// any a merge of the base brought in unchanged. An unreadable range contributes
+// nothing: CI covers it.
 function changedFiles(stdin) {
   const all = new Set();
   for (const line of stdin.split("\n").filter(Boolean)) {
     const range = rangeFor(line, "origin/dev");
     if (!range) continue;
     try {
-      for (const file of filesIn(range, "ACMR")) all.add(file);
+      const touched = filesIn(range, "ACMR");
+      for (const file of ownFiles(
+        touched,
+        differingFromBase("origin/dev", range.to)
+      ))
+        all.add(file);
     } catch {
       // No readable base: nothing to lint locally.
     }

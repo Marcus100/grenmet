@@ -215,6 +215,24 @@ export function ServiceForm({
           name="priceVaries"
         />
       )}
+      {isAddOn ? null : (
+        <SettingsField
+          hint="Customers see an unticked box when they book. If they tick it, we email them once, this many days after the visit. Leave empty for no reminder."
+          id={`${prefix}-rebookAfterDays`}
+          label="Remind customers to book again after (days, optional)"
+        >
+          {(describedBy) => (
+            <Input
+              aria-describedby={describedBy}
+              className={INPUT}
+              defaultValue={service?.rebook_after_days ?? ""}
+              id={`${prefix}-rebookAfterDays`}
+              inputMode="numeric"
+              name="rebookAfterDays"
+            />
+          )}
+        </SettingsField>
+      )}
       <NewClientsFields
         categories={serviceCategories}
         disabled={isAddOn || alsoAddOn}

@@ -288,6 +288,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   page action: it lives in the shell's top bar. Lists are rows with a 56 px tap area
   inside a card. Press feedback is a 120 ms colour change
   and nothing else; no animation.
+- **Blocked time** (agenda, #1978). A block is a time-off exception, not a booking: a dashed outline on the muted surface, the words "Time blocked for <person>", the reason (or "No reason given. Customers cannot book this time."), no status badge and no link. Owners and admins block a time from "Block this time" (the day view, and each day in week view) and undo it with "Remove block". The dialog says that a block stops new bookings only: existing bookings in that time stay where they are, and the owner moves or cancels them by hand. It lists the bookings on this agenda that overlap the typed time for the chosen person (cancelled ones are left out) and updates as the times change. A block over several days reads per day: "All day" on a day wholly inside it, "From 6:00 PM" on its first day, "Until 9:00 AM" on its last. Blocks are shown for active people only.
 - **Booking requests** (Settings > Profile area, its own Save): "Unconfirmed
   requests expire after" (1 to 168 hours, or "Only at the start time", saved as
   null; default 24) and "Most upcoming bookings one customer can hold online"
@@ -391,6 +392,21 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   yet" with "Want online bookings for your business?" (Barrels support's
   address as a link and as text). Both states end with a "Joining a business
   that is already here?" card.
+- **Client notes** (#2054). A card titled "Client notes" on the Studio booking
+  page, directly under the status notices and above the actions, so an allergy
+  is read before the appointment. One plain line says "Only your team sees
+  these: formulas, allergies, preferences." The notes are plain text with
+  their line breaks kept, then "Updated <date and time> by <name>". Under them, a
+  native `<details>` "History (n)" lists every saved version, newest first: the
+  time, then "By <name>" ("By a team member" when the account has no name or was deleted, "Joined
+  from two customer records" for a merge), then the text or "Notes cleared.", each
+  with a thin left rule. With none it reads "No changes saved yet." When there are no
+  notes the card reads "No notes about this customer yet." "Add notes" or "Edit notes" (a secondary
+  button, every member) opens the card in place: a labelled text box
+  ("Notes about <customer>", five rows, a live "n of 2000" count, "Leave it empty
+  to remove the notes."), then Save notes (primary) and Cancel. A refusal is a
+  focused `role="alert"` line and keeps what was typed; a save says "Notes
+  saved." If the notes cannot be read the card says so and offers no editing. Notes merged from two contacts can run past 2000 characters: they read in full, and saving asks to shorten them. An erased customer's card refuses new notes with "This customer's details were erased."
 - **Starting prices** (#2054). A service marked "Starting price" in its
   Studio form (one checkbox under the money fields) shows "From EC$250"
   wherever its price appears: the booking page's rows and details, the sticky

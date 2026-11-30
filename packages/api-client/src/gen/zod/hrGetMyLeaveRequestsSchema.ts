@@ -8,6 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { leaveRequestListPublicSchema } from "./leaveRequestListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+export const hrGetMyLeaveRequestsQueryOrganisationIdSchema = z
+  .union([z.string(), z.null()])
+  .optional();
+
 export const hrGetMyLeaveRequestsQueryPageSchema = z
   .int()
   .min(1)
@@ -34,6 +38,10 @@ export const hrGetMyLeaveRequestsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrGetMyLeaveRequestsStatus404Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetMyLeaveRequestsStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -45,10 +53,12 @@ export const hrGetMyLeaveRequestsResponseSchema =
 export const hrGetMyLeaveRequestsErrorSchema = z.union([
   hrGetMyLeaveRequestsStatus401Schema,
   hrGetMyLeaveRequestsStatus403Schema,
+  hrGetMyLeaveRequestsStatus404Schema,
   hrGetMyLeaveRequestsStatus422Schema,
 ]);
 
 export const hrGetMyLeaveRequestsQuerySchema = z.object({
+  organisation_id: z.union([z.string(), z.null()]).optional(),
   page: z
     .int()
     .min(1)

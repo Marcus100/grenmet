@@ -21,4 +21,8 @@ export type BookingServiceUpdate = {
   new_clients_only?: boolean | null;
   first_visit_lead_days?: number | null;
   first_visit_categories?: string[] | null;
+  /**
+   * @description Null switches the offer off; leave it out to keep it.
+   */
+  rebook_after_days?: number | null;
 };

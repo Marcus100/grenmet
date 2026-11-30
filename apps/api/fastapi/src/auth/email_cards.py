@@ -31,3 +31,27 @@ def setup_completed() -> layout.EmailCard:
         ),
     )
     return layout.with_subject(COMPLETED_SUBJECT, card)
+
+
+DELETED_SUBJECT = "Your Barrels account was deleted"
+
+
+def account_deleted() -> layout.EmailCard:
+    """Sent once when an account is deleted (#1629). Carries no link and no name, and
+    its delivery-log row is written under the anonymised placeholder, so the mail
+    leaves no copy of the address behind."""
+    card = layout.EmailCard(
+        title=DELETED_SUBJECT,
+        paragraphs=(
+            "Your account and the personal details in it have been deleted, and you "
+            "are signed out everywhere.",
+            "Records the law requires us to keep, such as payments, invoices and "
+            "employment records, stay for as long as the law says, and nothing more.",
+            "If you did not ask for this, email support@barrels.gd straight away.",
+        ),
+        footer=(
+            "You are getting this email because the Barrels account at this address "
+            "was deleted. It is the last email we send about that account."
+        ),
+    )
+    return layout.with_subject(DELETED_SUBJECT, card)

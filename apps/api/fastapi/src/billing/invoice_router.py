@@ -9,8 +9,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 
+from src import idempotency
 from src.dependencies import SessionDep
-from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.utils.pdf_response import pdf_response
 
@@ -262,20 +263,39 @@ async def void_invoice(
     description=(
         "Record a bank transfer, cash or cheque payment. Partial payments move "
         "the invoice to partially paid; paying the balance marks it paid. A "
-        "payment above the outstanding balance is rejected (422)."
+        "payment above the outstanding balance is rejected (422). Requires an "
+        "`Idempotency-Key` header: the same key and body replays the first answer "
+        "with `Idempotency-Replayed: true` instead of recording the payment twice; "
+        "the same key with another body is 409."
     ),
-    responses={**WRITE_ERRORS},
+    responses={**WRITE_ERRORS, **BAD_REQUEST},
 )
 async def record_payment(
     *,
+    response: Response,
     session: SessionDep,
     manager: BillingManager,
     invoice_id: uuid.UUID,
     payload: PaymentCreate,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
-    result = await invoices.record_payment(session, manager, invoice_id, payload)
+    async def record_once() -> tuple[int, dict[str, Any]]:
+        detail = await invoices.record_payment(session, manager, invoice_id, payload)
+        return status.HTTP_201_CREATED, detail.model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope="billing.invoice-payment",
+        organisation_id=await invoices.customer_organisation_id(session, invoice_id),
+        key=idempotency_key,
+        request_body={"invoice_id": str(invoice_id), **payload.model_dump(mode="json")},
+        handler=record_once,
+    )
     await session.commit()
-    return result
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
 
 
 @router.get(

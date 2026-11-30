@@ -16,6 +16,7 @@ import type {
   CapCreatePredefinedAreaStatus201,
   CapCreatePredefinedAreaStatus401,
   CapCreatePredefinedAreaStatus403,
+  CapCreatePredefinedAreaStatus409,
   CapCreatePredefinedAreaStatus422,
 } from "../models/CapCreatePredefinedArea.js";
 
@@ -33,6 +34,7 @@ export function capCreatePredefinedAreaMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | CapCreatePredefinedAreaStatus401
       | CapCreatePredefinedAreaStatus403
+      | CapCreatePredefinedAreaStatus409
       | CapCreatePredefinedAreaStatus422
     >,
     CapCreatePredefinedAreaOptions,
@@ -50,7 +52,7 @@ export function capCreatePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Creates a reusable geographic area for future CAP alerts.
+ * @description Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).
  * @summary Create a predefined CAP area
  * {@link /api/v1/cap/areas/predefined}
  */
@@ -61,6 +63,7 @@ export function useCapCreatePredefinedArea<TContext>(
       ResponseErrorConfig<
         | CapCreatePredefinedAreaStatus401
         | CapCreatePredefinedAreaStatus403
+        | CapCreatePredefinedAreaStatus409
         | CapCreatePredefinedAreaStatus422
       >,
       CapCreatePredefinedAreaOptions,
@@ -83,6 +86,7 @@ export function useCapCreatePredefinedArea<TContext>(
     ResponseErrorConfig<
       | CapCreatePredefinedAreaStatus401
       | CapCreatePredefinedAreaStatus403
+      | CapCreatePredefinedAreaStatus409
       | CapCreatePredefinedAreaStatus422
     >,
     CapCreatePredefinedAreaOptions,
@@ -94,6 +98,7 @@ export function useCapCreatePredefinedArea<TContext>(
     ResponseErrorConfig<
       | CapCreatePredefinedAreaStatus401
       | CapCreatePredefinedAreaStatus403
+      | CapCreatePredefinedAreaStatus409
       | CapCreatePredefinedAreaStatus422
     >,
     CapCreatePredefinedAreaOptions,
@@ -110,6 +115,7 @@ export function useCapCreatePredefinedArea<TContext>(
     ResponseErrorConfig<
       | CapCreatePredefinedAreaStatus401
       | CapCreatePredefinedAreaStatus403
+      | CapCreatePredefinedAreaStatus409
       | CapCreatePredefinedAreaStatus422
     >,
     CapCreatePredefinedAreaOptions,

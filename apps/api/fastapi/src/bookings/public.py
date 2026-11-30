@@ -17,12 +17,13 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import turnstile
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -31,6 +32,7 @@ from src.contacts.models import ConsentPurpose, Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
 from src.organisations import sites
+from src.organisations.models import TurnstileMode
 from src.rewards import service as rewards_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import utc_to_local, zone
@@ -42,6 +44,7 @@ from . import (
     emails,
     ics,
     manage_link,
+    references,
     service,
     transitions,
 )
@@ -294,14 +297,13 @@ def record_event(
 # --- turnstile -------------------------------------------------------------------------
 
 
-async def turnstile_policy(
+async def _site_turnstile_policy(
     session: AsyncSession, profile: BookingProfile
 ) -> sites.TurnstilePolicy | None:
-    """The organisation's Turnstile policy, or None to use the global setting.
+    """The organisation's site policy for these forms, or None when there is none.
 
     The public site named like the profile's slug wins; otherwise the
-    organisation's only site. Several unrelated sites make the choice ambiguous,
-    so the global setting applies."""
+    organisation's only site. Several unrelated sites make the choice ambiguous."""
     keys = [
         site.key
         for site in await sites.list_sites(
@@ -316,6 +318,29 @@ async def turnstile_policy(
         return None
     resolved = await sites.resolve_public_site(session, key)
     return resolved.turnstile if resolved else None
+
+
+async def booking_turnstile_policy(
+    session: AsyncSession, profile: BookingProfile
+) -> turnstile.FixedPolicy:
+    """Turnstile for public booking creation and the emailed code (owner decision,
+    29 Nov 2026): always required. The stronger of the two settings applies:
+
+    - the global switch on: the platform secret (the widget's site key is the
+      platform's), whatever the site says;
+    - the global switch off (the emergency switch): the site's own enforcement
+      with its own secret, when the site enforces; otherwise the check is off.
+
+    A site set to ``off`` or ``inherit`` cannot turn the check off while the global
+    switch is on."""
+    if turnstile.turnstile_settings.TURNSTILE_ENABLED:
+        return turnstile.FixedPolicy(
+            "enforce", turnstile.turnstile_settings.TURNSTILE_SECRET_KEY
+        )
+    site = await _site_turnstile_policy(session, profile)
+    if site is not None and site.mode is TurnstileMode.ENFORCE:
+        return turnstile.FixedPolicy("enforce", site.secret)
+    return turnstile.FixedPolicy("off")
 
 
 # --- views -----------------------------------------------------------------------------
@@ -337,7 +362,11 @@ async def full_detail(
         session, managed.profile, [managed.booking]
     )
     result = detail(managed, now, hold_minutes=held.get(managed.booking.id))
-    result.payment = await deposit_payments.payment_summary(session, managed.booking)
+    result.payment = await deposit_payments.payment_summary(
+        session,
+        managed.booking,
+        payment_link=managed.profile.deposit_payment_link,
+    )
     return result
 
 
@@ -350,6 +379,7 @@ def detail(
     booking, profile = managed.booking, managed.profile
     return BookingPublicDetail(
         id=booking.id,
+        reference=booking.reference,
         status=BookingStatus(booking.status),
         business_name=profile.display_name,
         service_id=booking.service_id,
@@ -381,6 +411,9 @@ def detail(
         new_clients_only=managed.service.new_clients_only,
         first_visit_lead_days=managed.service.first_visit_lead_days,
         first_visit_categories=managed.service.first_visit_categories,
+        rebook_reminder_days=(
+            managed.service.rebook_after_days if booking.rebook_reminder else None
+        ),
         can_cancel=_can_cancel(booking, profile, now),
         contact=BookingBusinessContact(**service.business_contact(profile)),
         account_invite_url=account_invite_for(profile, managed.contact),
@@ -407,6 +440,11 @@ def decoy_receipt(
     return BookingPublicReceipt(
         booking=BookingPublicDetail(
             id=uuid.uuid4(),
+            # Looks like a real reference, so a bot cannot tell the decoy by it.
+            reference=references.format_reference(
+                references.prefix_for_slug(profile.public_slug),
+                references.FIRST_NUMBER + secrets.randbelow(9000),
+            ),
             status=BookingStatus.PENDING,
             business_name=profile.display_name,
             service_id=payload.service_id,
@@ -526,6 +564,21 @@ async def queue_customer_email(
         organisation_id=managed.booking.organisation_id,
         from_name=sender.from_name,
         reply_to=sender.reply_to,
+    )
+
+
+async def refund_refused_notice(session: AsyncSession, managed: Managed) -> None:
+    """Tell the studio, by email, that a deposit refund must be made by hand (WiPay has
+    no refund call). The history note is written by the caller. Once per booking and
+    deposit intent: a repeat refusal for the same deposit queues nothing new."""
+    mail = build_mail(managed)
+    intent = await deposit_payments.find_deposit(session, managed.booking)
+    intent_part = str(intent.id) if intent is not None else "none"
+    await queue_studio_email(
+        session,
+        managed,
+        emails.studio_notice(mail, event="refund"),
+        f"booking-refund-refused:{managed.booking.id}:{intent_part}",
     )
 
 
@@ -788,12 +841,15 @@ async def create_booking(
     *,
     payer: User | None = None,
     now: datetime | None = None,
+    email_only: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Book a slot. When a deposit is due, or the booking email is already a contact
     of this business (#1969), the caller needs an emailed-code proof
     (``payload.email_proof``) unless a signed-in ``payer`` already vouches for the
     booking email (ADR-0018, #471); otherwise 403 ``email_verification_required``
-    and nothing is stored. Returns ``(201, receipt as JSON)`` for ``run_idempotent``."""
+    and nothing is stored. ``email_only`` (Cloudflare unreachable, 29 Nov 2026) asks
+    for the proof for every booking, free or new address alike. Returns
+    ``(201, receipt as JSON)`` for ``run_idempotent``."""
     # A signed-in payer must not be recorded as the actor of the business's contact
     # history: readers see the actor's name (ADR-0058, account UUID never shared).
     audit_service.set_actor(session, None)
@@ -813,7 +869,7 @@ async def create_booking(
     # it carries nothing about the address. It cannot be a second channel for
     # "is this a customer": a new address still books in one pass (owner decision,
     # #1969), so the 201/403 split is accepted, and this code must not add to it.
-    if deposit > 0 or await _is_known_contact(session, profile, email):
+    if email_only or deposit > 0 or await _is_known_contact(session, profile, email):
         use = await email_code.require_proof(
             session,
             _binding(profile, email, svc.id, payload.starts_at),
@@ -821,6 +877,7 @@ async def create_booking(
             email=email,
             proof=payload.email_proof,
             action="pay a deposit" if deposit > 0 else "book this appointment",
+            allow_exempt=not email_only,
         )
     try:
         return await _create_booking(
@@ -987,6 +1044,9 @@ async def _create_booking(
         initial = BookingStatus.PENDING_PAYMENT
     else:
         initial = BookingStatus.CONFIRMED
+    # One number for the booking whichever provider takes it. A losing attempt rolls
+    # back only its own savepoint, so the number is simply not used by that attempt.
+    reference = await references.next_reference(session, profile)
     booking: Booking | None = None
     lines: list[BookingAddOn] = []
     for provider_id in candidates:
@@ -995,6 +1055,7 @@ async def _create_booking(
             provider_id=provider_id,
             service_id=svc.id,
             customer_id=customer.id,
+            reference=reference,
             # What this booking shows, whatever name the contact already holds.
             booked_name=single_line(payload.customer_name) or None,
             starts_at=starts_at,
@@ -1005,6 +1066,9 @@ async def _create_booking(
             source=BookingSource.ONLINE.value,
             price_minor=price_minor,
             price_varies=svc.price_varies,
+            # Only a service that offers the reminder can be asked for one.
+            rebook_reminder=payload.rebook_reminder
+            and svc.rebook_after_days is not None,
             deposit_minor=deposit,
             deposit_to_business_minor=to_business,
             deposit_non_refundable=profile.deposit_non_refundable,
@@ -1065,6 +1129,7 @@ async def _create_booking(
             booking,
             contact.email,
             title=deposit_payments.checkout_title(booking, svc, profile, deposit),
+            profile=profile,
         )
         # Fix the hold now, from the route the deposit took: a later profile change
         # must not move a hold the customer was already told about.
@@ -1178,6 +1243,41 @@ def _require_before_cutoff(managed: Managed, now: datetime, action: str) -> None
         )
 
 
+async def stop_rebook_reminder(session: AsyncSession, token: str) -> None:
+    """Switch off reminders to book again for this customer at this business
+    (#2075): every booking of theirs that asked. ``token`` is the stop link
+    from the reminder mail (purpose ``rebook-stop``, valid long after the visit) or
+    a manage token from the manage page. Idempotent; unknown, expired and tampered
+    tokens give the same 404 as every manage route. The caller commits."""
+    booking_id = (
+        manage_link.verify(
+            token, now=utc_now(), purpose=manage_link.PURPOSE_REBOOK_STOP
+        )
+        if manage_link.is_signed(token)
+        else None
+    )
+    if booking_id is not None:
+        booking = await session.scalar(
+            select(Booking).where(Booking.id == booking_id).with_for_update()
+        )
+        if booking is None:
+            raise BookingNotFoundError("Booking")
+    else:
+        booking = (await load_by_token(session, token, lock=True)).booking
+    # The customer at this business stops them all: the reminder is one mail per
+    # booking, so a stop that touched only the booking just reminded would stop
+    # nothing anyone could feel.
+    await session.execute(
+        update(Booking)
+        .where(
+            Booking.customer_id == booking.customer_id,
+            Booking.rebook_reminder.is_(True),
+        )
+        .values(rebook_reminder=False)
+    )
+    await session.flush()
+
+
 async def cancel_booking(
     session: AsyncSession,
     token: str,
@@ -1218,6 +1318,8 @@ async def cancel_booking(
             BookingStatus.CANCELLED,
             note=money,
         )
+        if deposit_payments.REFUND_BY_HAND in money:
+            await refund_refused_notice(session, managed)
     await emit_webhook(
         session,
         booking,

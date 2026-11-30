@@ -298,7 +298,7 @@ class IncidentAttachment(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
     )
-    file_id: Mapped[uuid.UUID]
+    file_id: Mapped[uuid.UUID] = mapped_column(index=True)
     caption: Mapped[str | None] = mapped_column(String(200))
     added_by: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

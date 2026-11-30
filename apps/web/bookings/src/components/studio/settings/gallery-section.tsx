@@ -20,6 +20,7 @@ import {
   type GalleryPhotoView,
   galleryPhotoProblem,
   moved,
+  REMOVED_IMAGE_NOTE,
 } from "@/lib/gallery-photo";
 import { reportError } from "@/lib/report-error";
 
@@ -144,7 +145,7 @@ export function GallerySection({
     try {
       await apply(
         await removeGalleryPhotoAction(orgSlug, photo.id),
-        "Photograph removed."
+        `Photograph removed. ${REMOVED_IMAGE_NOTE}`
       );
     } catch (error) {
       reportError(error, "studio-gallery");

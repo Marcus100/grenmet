@@ -6,6 +6,7 @@ column in the schema is checked, whatever the file's purpose, so a file that any
 feature still points at is never taken. The fake store only records deletions.
 """
 
+import re
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import timedelta
@@ -650,6 +651,55 @@ def test_every_upload_id_column_in_the_schema_is_a_registered_reference() -> Non
         if column.name.endswith("file_id")
     }
     assert found == registered
+
+
+#: UUID columns whose names look file-like but that do not store an upload id.
+NOT_UPLOAD_IDS = {
+    ("hr.employee_document", "uploaded_by_user_id"): "the uploader's user id",
+    ("hr.signed_document", "supersedes_document_id"): "links two signed documents",
+    ("hr.signed_document", "signature_version"): "a version id, not a file",
+}
+FILE_LIKE = re.compile(
+    r"upload|image|photo|logo|cover|avatar|attachment|file|document|picture|scan"
+    r"|signature|banner|thumb|media|icon|asset|pdf|receipt",
+    re.I,
+)
+
+
+def _holds_uuid(column: Any) -> bool:
+    """Any UUID column, whether typed generically or as Postgres's own UUID.
+
+    Limits: an upload id kept in an ARRAY, as text (``as_uuid=False``) or inside
+    JSON is not seen here. None exists today; do not store upload ids that way."""
+    try:
+        return column.type.python_type is uuid.UUID
+    except NotImplementedError:
+        return False
+
+
+def test_no_upload_reference_hides_under_another_name() -> None:
+    """#2016: the name rule alone would miss an upload id stored as, say,
+    ``photo_id``, and the sweep would delete those files for good. Every UUID column
+    with a file-like name is a registered reference or declared not-an-upload."""
+    import_all_models()
+    registered = {
+        (column.table.fullname, column.name)
+        for column in (attr.property.columns[0] for attr in sweep.reference_columns())
+    }
+    suspicious = {
+        (table.fullname, column.name)
+        for table in Base.metadata.sorted_tables
+        for column in table.columns
+        if _holds_uuid(column)
+        and not column.primary_key
+        and FILE_LIKE.search(column.name)
+    }
+    unexplained = suspicious - registered - set(NOT_UPLOAD_IDS)
+    assert not unexplained, (
+        f"register these in sweep.reference_columns(): {unexplained}"
+    )
+    # The allow list stays honest: each entry still exists.
+    assert set(NOT_UPLOAD_IDS) <= suspicious
 
 
 def test_the_sweep_job_is_scheduled_hourly_and_monitored() -> None:

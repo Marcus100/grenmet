@@ -184,7 +184,11 @@ class TropicalSystemEntry(WeatherModel):
 
 
 class TropicalSystemChange(WeatherModel):
-    """Append-only record of one edit to a system's identity (migration 0004)."""
+    """Append-only record of one edit to a system's identity (migrations 0004, 0006).
+
+    Rows are refused UPDATE, DELETE and TRUNCATE by a trigger. New rows keep the
+    user id only; ``actor_name`` is the legacy column for rows written before 0006.
+    """
 
     __tablename__ = "tropical_system_changes"
     __table_args__ = (
@@ -195,7 +199,7 @@ class TropicalSystemChange(WeatherModel):
         ForeignKey("tropical_systems.id"), nullable=False
     )
     actor_id: Mapped[str] = mapped_column(Text, nullable=False)
-    actor_name: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_name: Mapped[str | None] = mapped_column(Text)
     before: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     after: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     reason: Mapped[str | None] = mapped_column(Text)

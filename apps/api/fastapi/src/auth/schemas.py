@@ -46,6 +46,19 @@ class UserUpdate(BaseModel):
     is_superuser: bool | None = None
 
 
+class UserDeleteMe(BaseModel):
+    """Optional choices when deleting your own account (#2007)."""
+
+    erase_business_contacts: bool = Field(
+        default=False,
+        description=(
+            "Also erase your details from the contact list of every business you "
+            "booked or bought from on Barrels. Without it they keep their own record, "
+            "unlinked from your account."
+        ),
+    )
+
+
 class UserUpdateMe(BaseModel):
     email: EmailStr | None = None
     username: str | None = Field(default=None, min_length=3, max_length=255)

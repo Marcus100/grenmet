@@ -31,29 +31,25 @@ export function PortfolioGallery() {
           </button>
         ))}
       </fieldset>
-      <ul className="gallery">
-        {shots.map((shot) => (
-          <li className={`shot ${shot.size ?? ""}`} key={shot.label}>
-            {shot.image ? (
+      {shots.length > 0 ? (
+        <ul className="gallery">
+          {shots.map((shot) => (
+            <li className={`shot ${shot.size ?? ""}`} key={shot.image}>
               <Image
-                alt={shot.alt ?? shot.label}
+                alt={shot.alt}
                 fill
                 sizes="(max-width: 860px) 50vw, 33vw"
                 src={shot.image}
               />
-            ) : (
-              <div className="ph">
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <rect height="14" rx="2" width="18" x="3" y="5" />
-                  <circle cx="12" cy="12" r="3.5" />
-                </svg>
-                <small>Photo coming soon</small>
-              </div>
-            )}
-            <span className="caption">{shot.label}</span>
-          </li>
-        ))}
-      </ul>
+              <span className="caption">{shot.label}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="gallery-empty">
+          No photos here yet. Skin photos are coming soon.
+        </p>
+      )}
     </>
   );
 }
