@@ -81,14 +81,17 @@ export function smallTargets(page: Page): Promise<string[]> {
       return control.closest("label");
     };
 
-    // An inline label (a time chip) has a line box, not the 44 px control
-    // inside it: measure the control.
+    // A native choice's label is measured by its visible part: the first child
+    // that is not the (invisible, absolutely positioned) input. Other controls
+    // are measured by their own box.
     const boxOf = (target: HTMLElement): DOMRect => {
-      const first = target.firstElementChild;
-      const inline = getComputedStyle(target).display === "inline";
-      return (
-        inline && first instanceof HTMLElement ? first : target
-      ).getBoundingClientRect();
+      const visible =
+        target.tagName === "LABEL"
+          ? Array.from(target.children).find(
+              (child) => !(child instanceof HTMLInputElement)
+            )
+          : undefined;
+      return (visible ?? target).getBoundingClientRect();
     };
 
     const isInlineLinkInText = (control: HTMLElement): boolean =>
@@ -113,7 +116,9 @@ export function smallTargets(page: Page): Promise<string[]> {
         continue;
       }
       const box = boxOf(target);
-      if (box.width === 0 || box.height === 0) {
+      // Zero or 1 px: visually hidden (sr-only, or a skip link before focus).
+      // A skip link is checked by its focused size in the spec instead.
+      if (box.width <= 1 || box.height <= 1) {
         continue;
       }
       if (box.width < MIN_PX || box.height < MIN_PX) {

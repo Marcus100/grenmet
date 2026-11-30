@@ -40,7 +40,9 @@ async function expectPhoneReady(page: Page, state: string) {
         () =>
           document
             .querySelector('.book-pane[data-active="true"]')
-            ?.getAnimations().length ?? 0
+            ?.getAnimations()
+            .filter((animation) => animation.playState !== "finished").length ??
+          0
       )
     )
     .toBe(0);
@@ -57,6 +59,21 @@ test("the storefront at 375 px: no sideways scroll, 44 px controls, no axe viola
   const form = await openStorefront(page);
   await expect(form.getByRole("radio", { name: SERVICE })).toBeVisible();
   await expectPhoneReady(page, "storefront");
+});
+
+test("the skip link is a 44 px target once keyboard focus reaches it", async ({
+  page,
+}) => {
+  // Hidden until focused (a 1 px sr-only box before that), so it is checked
+  // here, where a keyboard user first meets it.
+  await page.goto(`/${SLUG}`, { waitUntil: "domcontentloaded" });
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  const box = await skip.boundingBox();
+  expect(box?.height ?? 0, "focused skip link height").toBeGreaterThanOrEqual(
+    44
+  );
 });
 
 test("each booking step moves focus to its heading and announces it", async ({
