@@ -563,6 +563,35 @@ See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 Application rollback does not reverse database migrations or restore data.
 Assess migration compatibility before reverting application code.
 
+## Docs static export (Cloudflare Pages)
+
+`apps/web/docs` (docs.barrels.gd) is a static export (`output: "export"`), like Elections.
+Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving the same
+`out/` until its removal release.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-docs...' && pnpm --filter '@barrelsgd/web-docs^...' run --if-present build && pnpm --filter @barrelsgd/web-docs build` |
+| Build output directory | `apps/web/docs/out` |
+| `NODE_VERSION` | `24` |
+| Production branch | `main` (docs.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/docs/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://docs.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `SENTRY_PROJECT` |
+
+The API address is chosen at build time (`apps/web/docs/scripts/static-export.mjs`):
+`CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`; every other build,
+including previews, against `https://api.staging.barrels.gd`. `NEXT_PUBLIC_API_URL`
+overrides both. Preview origins are not on the staging API's CORS list, so feedback
+from a preview deployment is refused until they are added (`infra/docker/staging.env`).
+
+`pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
+and `scripts/verify-static-export.mjs`, which fails the build when a page or header is
+missing or a sign-in or runtime-config route was produced. Sign-in is removed for now
+(owner decision, 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the
+environments after the Pages switch.
+
 ## Manual deploy (fallback — no CI)
 
 Use a checkout of the release being deployed on the target server. Authenticate

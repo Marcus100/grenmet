@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { headerEntries, resolveStaticFile } from "./serve-out.mjs";
+
+function fixture() {
+  const root = mkdtempSync(path.join(tmpdir(), "docs-out-"));
+  writeFileSync(path.join(root, "index.html"), "home");
+  writeFileSync(path.join(root, "quickstart.html"), "quickstart");
+  writeFileSync(path.join(root, "404.html"), "missing");
+  mkdirSync(path.join(root, "appendix"));
+  writeFileSync(path.join(root, "appendix", "index.html"), "appendix");
+  mkdirSync(path.join(root, "_next"));
+  writeFileSync(path.join(root, "_next", "app.js"), "js");
+  writeFileSync(path.join(root, "secret.txt"), "outside-of-the-site");
+  return root;
+}
+
+test("maps / and /page to the exported HTML files", () => {
+  const root = fixture();
+  assert.equal(resolveStaticFile(root, "/"), path.join(root, "index.html"));
+  assert.equal(
+    resolveStaticFile(root, "/quickstart"),
+    path.join(root, "quickstart.html")
+  );
+  assert.equal(
+    resolveStaticFile(root, "/appendix/"),
+    path.join(root, "appendix", "index.html")
+  );
+});
+
+test("serves assets and ignores query strings", () => {
+  const root = fixture();
+  assert.equal(
+    resolveStaticFile(root, "/_next/app.js?v=1"),
+    path.join(root, "_next", "app.js")
+  );
+});
+
+test("returns null for unknown paths and for paths that leave the export", () => {
+  const root = fixture();
+  assert.equal(resolveStaticFile(root, "/nothing-here"), null);
+  assert.equal(resolveStaticFile(root, "/../secret.txt"), null);
+  assert.equal(resolveStaticFile(root, "/%E0%A4%A"), null);
+});
+
+test("reads the indented header lines of _headers", () => {
+  const entries = headerEntries(
+    "/*\n  X-Frame-Options: DENY\n  Content-Security-Policy-Report-Only: default-src 'self'; img-src data:\n"
+  );
+  assert.deepEqual(entries, [
+    ["X-Frame-Options", "DENY"],
+    [
+      "Content-Security-Policy-Report-Only",
+      "default-src 'self'; img-src data:",
+    ],
+  ]);
+});

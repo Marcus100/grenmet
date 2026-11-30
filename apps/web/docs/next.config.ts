@@ -1,8 +1,7 @@
-import { fileURLToPath } from "node:url";
-import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { withContentCollections } from "@content-collections/next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { apiBaseUrl } from "./scripts/static-export.mjs";
 
 const nextConfig: NextConfig = {
   // Link hrefs are checked against the app's routes at build time.
@@ -10,27 +9,18 @@ const nextConfig: NextConfig = {
   // Do not advertise the framework in every response.
   poweredByHeader: false,
   reactCompiler: true,
-  output: "standalone",
-  ...(process.env.NODE_ENV === "production" && {
-    outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
-    outputFileTracingIncludes: {
-      "/**/*": ["./src/content/**/*.mdx"],
-    },
-  }),
-  pageExtensions: ["js", "jsx", "ts", "tsx"],
-  // CSP is Report-Only until a clean 7-day report window (docs/security.md).
-  // Outside production the helper returns no headers, and Next rejects an empty rule.
-  headers() {
-    const headers = contentSecurityPolicyHeaders({
-      app: "docs",
-      dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-      environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
-      isProduction: process.env.NODE_ENV === "production",
-    });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+  // A static site on Cloudflare Pages (out/). Nothing here may run on a server:
+  // no route handlers except the prerendered llms.txt, no server actions, no
+  // cookies. Response headers live in public/_headers, which scripts/pages-headers.mjs
+  // adds the Sentry report endpoint after the build).
+  output: "export",
+  images: { unoptimized: true },
+  // The FastAPI origin is inlined into the client bundle, so it is chosen here,
+  // at build time (scripts/static-export.mjs).
+  env: {
+    NEXT_PUBLIC_API_URL: apiBaseUrl(process.env),
   },
+  pageExtensions: ["js", "jsx", "ts", "tsx"],
 };
 
 export default withContentCollections(nextConfig).then((config) =>

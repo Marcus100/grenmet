@@ -3,13 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": [
-        "AUTH_API_URL",
-        "AUTH_API_V1_STR",
-        "SESSION_COOKIE_NAME",
-        "SESSION_COOKIE_DOMAIN",
-        "AUTH_ALLOWED_RETURN_HOSTS"
-      ]
+      "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"]
     }
   }
 }

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/generate-sections.mjs && next dev --turbopack --port 3002",
-    "build": "node scripts/generate-sections.mjs && next build",
+    "build": "node scripts/generate-sections.mjs && next build && node scripts/pages-headers.mjs && node scripts/verify-static-export.mjs",
     "start": "next start --port 3002",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
@@ -12,7 +12,7 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
-    "test": "content-collections build && vitest run",
+    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit"
   },
   "type": "module",

@@ -61,6 +61,10 @@ ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT="production"
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+# The static export calls this API from the browser (feedback form). Until the
+# Cloudflare Pages build takes over, the container builds against production.
+ARG NEXT_PUBLIC_API_URL="https://api.barrels.gd"
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV SENTRY_PROJECT=$SENTRY_PROJECT
 ENV NEXT_PUBLIC_POSTHOG_KEY=$NEXT_PUBLIC_POSTHOG_KEY
 ENV NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST
@@ -87,12 +91,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/.next/static ./apps/web/docs/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/public ./apps/web/docs/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/out ./apps/web/docs/out
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/scripts/serve-out.mjs ./apps/web/docs/scripts/serve-out.mjs
 
 USER nextjs
 EXPOSE 3002
 ENV PORT=3002
 ENV HOSTNAME=0.0.0.0
-CMD ["node", "apps/web/docs/server.js"]
+CMD ["node", "apps/web/docs/scripts/serve-out.mjs"]
