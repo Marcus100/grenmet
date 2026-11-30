@@ -176,7 +176,7 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 
 | Site | Production |
 | --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | `barrels.gd`; `www.barrels.gd` still answers 200 until the owner adds the redirect rule (`docs/deployment.md`, "www.barrels.gd redirect", #1657) |
+| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") |
 | elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` |
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |

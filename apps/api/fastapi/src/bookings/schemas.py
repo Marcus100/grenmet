@@ -282,9 +282,10 @@ class BookingProfileUpdate(BaseModel):
 
     public_slug: Slug = Field(
         description=(
-            "Address under the bookings host. Must not be a platform reserved "
-            "name such as studio, signin, auth or api (docs/ports.md); a "
-            "reserved name is refused with 422."
+            "Address under the bookings host. A new or changed address must not "
+            "be a platform reserved name such as studio, signin, auth or api "
+            "(docs/ports.md); a reserved name is refused with 422. The address "
+            "the profile already has is kept even if it was reserved later."
         )
     )
     display_name: Name

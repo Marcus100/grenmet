@@ -643,7 +643,7 @@ staging host. Re-run the loop at the end of this section after a host change.
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Barrels company homepage (`apps/web/barrels`) | Static | https://barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages (`barrels`) | Live: 200 |
-| Homepage alias | Static | https://www.barrels.gd | None | Barrels | Cloudflare Pages custom domain | 200; should be a 301 to the apex: [owner step below](#wwwbarrelsgd-redirect-owner-step) |
+| Homepage alias | Static | https://www.barrels.gd | None | Barrels | Cloudflare Redirect Rule in the `barrels.gd` zone | 301 to the apex since 30 Nov 2026 ([how it is configured](#wwwbarrelsgd-redirect)) |
 | Barrels ID sign-in (`apps/web/auth`) | 3000 | https://auth.barrels.gd | https://auth.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels account (`apps/web/account`) | 3018 | https://account.barrels.gd | https://account.staging.barrels.gd | Barrels | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Barrels staff and superuser console (`apps/web/admin`) | 3012 | https://admin.barrels.gd | https://admin.staging.barrels.gd | Barrels | DigitalOcean, behind Cloudflare Access | Live: 302 to the Cloudflare Access sign-in; staging 401 |
@@ -700,31 +700,29 @@ for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.c
 done
 ```
 
-### www.barrels.gd redirect (owner step)
+### www.barrels.gd redirect
 
-`www.barrels.gd` serves the homepage with 200 instead of redirecting to the apex,
-so search engines and links see two copies of the site. It cannot be fixed in
-the repository: Cloudflare Pages' `_redirects` file does not support
-domain-level (host-based) redirects, and a Pages Function would turn every
-static request into a Worker run. The fix is one free Cloudflare Single Redirect
-rule in the `barrels.gd` zone:
+`www.barrels.gd` redirects to the apex with a 301, keeping the path and query
+string. The owner added the rule on 30 Nov 2026 (issue #1657); before that `www`
+served a second copy of the homepage with 200. It is not in the repository:
+Cloudflare Pages' `_redirects` file does not support domain-level (host-based)
+redirects, and a Pages Function would turn every static request into a Worker
+run. It is one free Cloudflare Single Redirect rule in the `barrels.gd` zone,
+recorded here so it can be rebuilt:
 
 1. Cloudflare dashboard → `barrels.gd` → **Rules** → **Overview** →
-   **Create rule** → **Redirect Rule** (the "Redirect from WWW to root"
-   template fills in the same values).
-2. **Rule name:** `www to apex (barrels.gd)`.
-3. **If incoming requests match:** Custom filter expression, edit expression:
-   `(http.host eq "www.barrels.gd")`.
-4. **Then:** URL redirect, **Type** Dynamic, **Expression**
-   `concat("https://barrels.gd", http.request.uri.path)`, **Status code** 301,
-   **Preserve query string** on.
-5. **Deploy.** Keep the `www` DNS record proxied (orange cloud), or the rule
-   never runs. The `www` custom domain can stay on the Pages project.
-6. Check: `curl -sSI 'https://www.barrels.gd/contact/?x=1'` answers 301 with
-   `location: https://barrels.gd/contact/?x=1`, and `curl -sSI https://barrels.gd/`
-   still answers 200. Keep `https://www.barrels.gd` in production
-   `BACKEND_CORS_ORIGINS` until the rule has been live for a while; a cached old
-   page may still post from it.
+   **Create rule** → **Redirect Rule**, from the **Redirect from WWW to root**
+   template.
+2. **Request URL** (wildcard pattern): `https://www.*`.
+3. **Target URL:** `https://${1}`, **Status code** 301, **Preserve query
+   string** on.
+4. **Deploy.** The `www` DNS record must stay proxied (orange cloud), or the
+   rule never runs. The `www` custom domain can stay on the Pages project.
+5. Check: `curl -sSI 'https://www.barrels.gd/contact/?x=1'` answers 301 with
+   `location: https://barrels.gd/contact/?x=1` (verified 30 Nov 2026), and
+   `curl -sSI https://barrels.gd/` still answers 200. Keep
+   `https://www.barrels.gd` in production `BACKEND_CORS_ORIGINS` for a while; a
+   cached old page may still post from it.
 
 ### hr.barrels.gd answers 403
 
