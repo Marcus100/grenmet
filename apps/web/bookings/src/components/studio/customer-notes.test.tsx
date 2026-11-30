@@ -1,5 +1,11 @@
 import type { BookingCustomerNoteVersion } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/studio/[orgSlug]/bookings/[id]/actions", () => ({
@@ -96,7 +102,9 @@ describe("CustomerNotes", () => {
       nextStep: "Try again in a moment; what you typed is kept.",
     });
     fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
-    expect(await screen.findByRole("alert")).toHaveFocus();
+    const alert = await screen.findByRole("alert");
+    // Focus moves in an effect after the notice renders, so wait for it.
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByLabelText("Notes about Ada Lovelace")).toHaveValue(
       "Formula 7N"
     );

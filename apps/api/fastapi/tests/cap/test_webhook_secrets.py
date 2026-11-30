@@ -147,7 +147,7 @@ async def test_delivery_signs_a_boxed_row(
 
 @pytest.mark.usefixtures("keys")
 async def test_delivery_skips_a_boxed_row_it_cannot_unseal_without_posting(
-    db_async: AsyncSession,
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     other = [Fernet.generate_key().decode()]
     await _hook(db_async, secret_box.encrypt(PLAIN, other))
@@ -158,9 +158,15 @@ async def test_delivery_skips_a_boxed_row_it_cannot_unseal_without_posting(
         received.append(request)
         return httpx.Response(200)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+    def factory() -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    # publish_webhooks ignores the shared client and POSTs through
+    # webhook_client_factory, so that is the client this test watches.
+    monkeypatch.setattr(publishers, "webhook_client_factory", factory)
+    async with factory() as shared:
         with pytest.raises(PublishError) as raised:
-            await publish_webhooks(session=db_async, job=job, http_client=client)
+            await publish_webhooks(session=db_async, job=job, http_client=shared)
     assert received == []
     assert raised.value.details["failures"][0]["error"] == "signing secret unreadable"
 

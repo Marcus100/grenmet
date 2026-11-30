@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
@@ -465,14 +465,17 @@ own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200
 Two limits:
 
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. Before any migration,
-  prestart runs a preflight (`src/utils/rollback_preflight.py`, #2073). If one of
-  those databases is at a revision the older image does not ship, prestart exits
-  before migrating anything and logs one message that names the database and its
-  revision ids. The rollback is refused up front, so nothing is half-migrated, and
-  the recovery is to roll forward or restore from backup (this section). Per-database
-  lineage, which would let such a rollback start, is later work. Check the release's
-  migration list before rolling back.
+  janitorial and transport databases migrate unconditionally. In images that
+  include the preflight (PR #2120, for #2073), prestart runs it before any
+  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  revision the older image does not ship, prestart exits before migrating anything
+  and logs one message that names the database and its revision ids. The rollback
+  is refused up front, so nothing is half-migrated, and the recovery is to roll
+  forward or restore from backup (this section). An image from before #2120 has no
+  preflight: its prestart fails part-way, on an Alembic error for the first
+  database that is ahead, instead of this message; the recovery is the same.
+  Per-database lineage, which would let such a rollback start, is later work.
+  Check the release's migration list before rolling back.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
