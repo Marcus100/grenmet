@@ -12,11 +12,12 @@ Trust rules:
   Sentry and never echoed back (responses show the host only, see ``mask_url``).
 - Every fetch goes through the outbound guard: https only, no credentials, every
   resolved address public (``src.webhooks_out.ssrf``), connection pinned to the
-  checked address, redirects refused, a fixed timeout and a size cap
-  (``src.cap.safe_fetch``). The fetch never runs inside a database transaction.
+  checked address, redirects refused, a per-read timeout, a total deadline and a
+  size cap (``src.cap.safe_fetch``). No database transaction is open during a fetch.
 - A failed read keeps the last known busy periods and records a short error code.
   Availability keeps subtracting them, and Studio shows the feed as ``stale``. A
   stale feed is never treated as all free.
+- One feed's failure never stops the others in the same worker run.
 """
 
 import asyncio
@@ -29,7 +30,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.exceptions import CapImportError
@@ -43,6 +44,7 @@ from .exceptions import (
     BookingConflictError,
     BookingNotFoundError,
     BookingValidationError,
+    ExternalCalendarLimitError,
 )
 from .models import (
     BookingProfile,
@@ -51,18 +53,25 @@ from .models import (
     Provider,
 )
 
+logger = logging.getLogger(__name__)
+
 # httpx logs every request line, with its full URL, at INFO. A feed URL is a secret
 # token, so httpx's own request lines stay at WARNING for the whole process.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 MAX_FEED_BYTES = 2 * 1024 * 1024
+#: Total time for one feed read, from connect to the last byte (httpx's own timeout
+#: is per read, so it does not bound a slow-drip response).
+FETCH_DEADLINE_SECONDS = 20.0
 #: Busy time is read from one day ago to this far ahead: beyond the longest booking
 #: horizon (365 days) plus a month, so no bookable day lacks its busy time.
 HORIZON_BEFORE = timedelta(days=1)
 HORIZON_AFTER = timedelta(days=400)
 #: "Refresh now" is refused this soon after the last attempt.
 REFRESH_COOLDOWN = timedelta(minutes=1)
+MAX_FEEDS_PER_ORGANISATION = 50
 WORKER_CONCURRENCY = 5
+DEFAULT_ZONE = "America/Grenada"
 
 #: Short error codes stored in ``last_error``. Never the remote text.
 ERROR_UNSAFE_URL = "unsafe_url"
@@ -96,12 +105,20 @@ class FeedView:
 
 
 @dataclass(frozen=True)
-class _Target:
-    """What the worker needs to read one feed. ``url`` is kept out of ``repr``."""
+class RefreshClaim:
+    """A refresh attempt won by ``claim_refresh``. ``url`` is kept out of ``repr``."""
 
     feed_id: uuid.UUID
     url: str = field(repr=False)
     zone_name: str
+
+
+@dataclass(frozen=True)
+class ReadOutcome:
+    """The result of reading one feed, before it is stored."""
+
+    reading: ics_reader.FeedReading | None
+    error: str | None
 
 
 def mask_url(url: str) -> str:
@@ -185,6 +202,13 @@ async def create_feed(
     )
     if provider is None:
         raise BookingNotFoundError("Provider")
+    count = await session.scalar(
+        select(func.count())
+        .select_from(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.organisation_id == organisation_id)
+    )
+    if (count or 0) >= MAX_FEEDS_PER_ORGANISATION:
+        raise ExternalCalendarLimitError(MAX_FEEDS_PER_ORGANISATION)
     _check_shape(url)
     existing = await session.scalar(
         select(ExternalCalendarFeed.id).where(
@@ -236,6 +260,49 @@ async def delete_feed(
     await session.flush()
 
 
+async def claim_refresh(
+    session: AsyncSession,
+    feed_id: uuid.UUID,
+    *,
+    organisation_id: str,
+    now: datetime | None = None,
+) -> RefreshClaim:
+    """Win the right to read a feed now, atomically, before any network call.
+
+    One UPDATE sets ``last_attempt_at`` only when the cooldown has passed, so two
+    concurrent requests cannot both win: the second waits on the row lock and then
+    matches nothing. The caller commits right after, so no transaction is open
+    while the feed is fetched.
+    """
+    moment = now or utc_now()
+    zone_name = await session.scalar(
+        select(BookingProfile.timezone).where(
+            BookingProfile.organisation_id == organisation_id
+        )
+    )
+    claimed = (
+        await session.execute(
+            update(ExternalCalendarFeed)
+            .where(
+                ExternalCalendarFeed.id == feed_id,
+                ExternalCalendarFeed.organisation_id == organisation_id,
+                or_(
+                    ExternalCalendarFeed.last_attempt_at.is_(None),
+                    ExternalCalendarFeed.last_attempt_at < moment - REFRESH_COOLDOWN,
+                ),
+            )
+            .values(last_attempt_at=moment)
+            .returning(ExternalCalendarFeed.id, ExternalCalendarFeed.url)
+            .execution_options(synchronize_session=False)
+        )
+    ).one_or_none()
+    if claimed is None:
+        # Not found (404) or read a moment ago (409). Nothing was changed.
+        await get_feed(session, feed_id, organisation_id=organisation_id)
+        raise BookingConflictError("This calendar was refreshed a moment ago")
+    return RefreshClaim(claimed.id, claimed.url, zone_name or DEFAULT_ZONE)
+
+
 async def _fetch_body(url: str, client: httpx.AsyncClient) -> bytes:
     """GET the feed through the outbound guard. Raises ``FeedFetchError``."""
     try:
@@ -244,7 +311,11 @@ async def _fetch_body(url: str, client: httpx.AsyncClient) -> bytes:
         raise FeedFetchError(ERROR_UNSAFE_URL) from None
     try:
         fetched = await fetch_pinned(
-            client, url, address=addresses[0], max_bytes=MAX_FEED_BYTES
+            client,
+            url,
+            address=addresses[0],
+            max_bytes=MAX_FEED_BYTES,
+            total_timeout=FETCH_DEADLINE_SECONDS,
         )
     except CapImportError:
         # The guard's message can name the URL's parts: never pass it on.
@@ -264,73 +335,77 @@ def _read_busy(body: bytes, zone_name: str, now: datetime) -> ics_reader.FeedRea
         raise FeedFetchError(ERROR_NOT_CALENDAR) from None
 
 
-async def _read_feed(
-    target: _Target, client: httpx.AsyncClient, now: datetime
-) -> ics_reader.FeedReading:
-    """Fetch and parse with no database session open. Raises ``FeedFetchError``."""
-    body = await _fetch_body(target.url, client)
-    return _read_busy(body, target.zone_name, now)
+async def read_target(
+    url: str, zone_name: str, client: httpx.AsyncClient, now: datetime
+) -> ReadOutcome:
+    """Fetch and parse one feed with no database session open.
+
+    Never raises: an unexpected failure is recorded as ``fetch_failed`` (its type
+    name is logged, never the URL or the remote text), so one feed cannot stop
+    the others.
+    """
+    try:
+        body = await _fetch_body(url, client)
+        return ReadOutcome(_read_busy(body, zone_name, now), None)
+    except FeedFetchError as exc:
+        return ReadOutcome(None, exc.code)
+    except Exception as exc:
+        logger.warning(
+            "External calendar read failed unexpectedly",
+            extra={"error_type": type(exc).__name__},
+        )
+        return ReadOutcome(None, ERROR_FETCH_FAILED)
 
 
 async def _store_result(
     session: AsyncSession,
     feed_id: uuid.UUID,
     *,
-    reading: ics_reader.FeedReading | None,
-    error: str | None,
+    outcome: ReadOutcome,
     now: datetime,
 ) -> None:
     """Record one attempt. Busy periods are replaced only on success, in one transaction."""
-    feed = await session.get(ExternalCalendarFeed, feed_id)
+    feed = await session.get(ExternalCalendarFeed, feed_id, populate_existing=True)
     if feed is None:
         return  # deleted while it was being read
     feed.last_attempt_at = now
-    if reading is None:
-        feed.last_error = error
+    if outcome.reading is None:
+        feed.last_error = outcome.error
     else:
         feed.last_success_at = now
         feed.last_error = None
-        feed.recurring_skipped = reading.recurring_skipped
+        feed.recurring_skipped = outcome.reading.recurring_skipped
         await session.execute(
             delete(ExternalBusyPeriod).where(ExternalBusyPeriod.feed_id == feed_id)
         )
         session.add_all(
             ExternalBusyPeriod(feed_id=feed_id, starts_at=start, ends_at=end)
-            for start, end in reading.busy
+            for start, end in outcome.reading.busy
         )
     await session.flush()
 
 
-async def refresh_one(
+async def store_refresh(
     session: AsyncSession,
-    feed: ExternalCalendarFeed,
+    claim: RefreshClaim,
+    outcome: ReadOutcome,
     *,
-    http_client: httpx.AsyncClient,
-    now: datetime | None = None,
+    now: datetime,
 ) -> FeedView:
-    """Refresh now for one feed, with a short cooldown. The route commits."""
-    moment = now or utc_now()
-    if feed.last_attempt_at and moment - feed.last_attempt_at < REFRESH_COOLDOWN:
-        raise BookingConflictError("This calendar was refreshed a moment ago")
-    zone_name = await session.scalar(
-        select(BookingProfile.timezone).where(
-            BookingProfile.organisation_id == feed.organisation_id
-        )
+    """Store a claimed attempt's result and return the feed's view. The route commits."""
+    await _store_result(session, claim.feed_id, outcome=outcome, now=now)
+    feed = await session.get(
+        ExternalCalendarFeed, claim.feed_id, populate_existing=True
     )
-    target = _Target(feed.id, feed.url, zone_name or "America/Grenada")
-    try:
-        reading = await _read_feed(target, http_client, moment)
-        await _store_result(session, feed.id, reading=reading, error=None, now=moment)
-    except FeedFetchError as exc:
-        await _store_result(session, feed.id, reading=None, error=exc.code, now=moment)
-    await session.refresh(feed)
-    return to_view(feed, moment)
+    if feed is None:
+        raise BookingNotFoundError("External calendar")
+    return to_view(feed, now)
 
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 
-async def _targets(session_factory: SessionFactory) -> list[_Target]:
+async def _targets(session_factory: SessionFactory) -> list[RefreshClaim]:
     async with session_factory() as session:
         rows = await session.execute(
             select(
@@ -345,7 +420,7 @@ async def _targets(session_factory: SessionFactory) -> list[_Target]:
             .where(ExternalCalendarFeed.enabled.is_(True))
         )
         return [
-            _Target(feed_id, url, timezone or "America/Grenada")
+            RefreshClaim(feed_id, url, timezone or DEFAULT_ZONE)
             for feed_id, url, timezone in rows.all()
         ]
 
@@ -359,28 +434,39 @@ async def refresh_due_feeds(
     """Read every enabled feed (ARQ ``refresh_external_calendars``). Returns successes.
 
     Each feed is read with no session open, then stored in its own short
-    transaction, so one slow or broken feed never holds up the others.
+    transaction. Each feed is isolated: a failure is recorded against that feed
+    and the run goes on. Only counts are logged.
     """
     moment = now or utc_now()
     targets = await _targets(session_factory)
     gate = asyncio.Semaphore(WORKER_CONCURRENCY)
 
-    async def one(target: _Target) -> bool:
+    async def one(target: RefreshClaim) -> bool:
         async with gate:
-            error: str | None = None
+            outcome = await read_target(
+                target.url, target.zone_name, http_client, moment
+            )
             try:
-                reading = await _read_feed(target, http_client, moment)
-            except FeedFetchError as exc:
-                reading, error = None, exc.code
-            async with session_factory() as session:
-                await _store_result(
-                    session, target.feed_id, reading=reading, error=error, now=moment
+                async with session_factory() as session:
+                    await _store_result(
+                        session, target.feed_id, outcome=outcome, now=moment
+                    )
+                    await session.commit()
+            except Exception as exc:
+                logger.warning(
+                    "External calendar result could not be stored",
+                    extra={"error_type": type(exc).__name__},
                 )
-                await session.commit()
-            return reading is not None
+                return False
+            return outcome.reading is not None
 
-    results = await asyncio.gather(*(one(target) for target in targets))
-    return sum(results)
+    results = await asyncio.gather(
+        *(one(target) for target in targets), return_exceptions=True
+    )
+    succeeded = sum(1 for result in results if result is True)
+    failed = len(results) - succeeded
+    logger.info("External calendars read: %d succeeded, %d failed", succeeded, failed)
+    return succeeded
 
 
 async def busy_exceptions(

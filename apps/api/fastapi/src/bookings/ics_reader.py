@@ -42,6 +42,8 @@ class IcsReadError(Exception):
 class FeedReading:
     busy: list[Interval] = field(default_factory=list)
     recurring_skipped: int = 0
+    #: Events whose dates cannot be represented (out of range, overflow): skipped.
+    invalid_events: int = 0
 
 
 @dataclass(frozen=True)
@@ -51,13 +53,15 @@ class _Prop:
 
 
 def _unfold(text: str) -> list[str]:
-    lines: list[str] = []
+    """Join folded lines. Fragments are collected and joined once, so a body with
+    many continuation lines stays linear (no repeated string concatenation)."""
+    pieces: list[list[str]] = []
     for raw in re.split(r"\r\n|\r|\n", text):
-        if raw[:1] in (" ", "\t") and lines:
-            lines[-1] += raw[1:]
+        if raw[:1] in (" ", "\t") and pieces:
+            pieces[-1].append(raw[1:])
         elif raw:
-            lines.append(raw)
-    return lines
+            pieces.append([raw])
+    return ["".join(parts) for parts in pieces]
 
 
 def _parse_line(line: str) -> tuple[str, _Prop]:
@@ -174,6 +178,7 @@ def read_busy(
 
     busy: list[Interval] = []
     recurring = 0
+    invalid = 0
     in_event = False
     props: dict[str, _Prop] = {}
     for line in lines:
@@ -188,10 +193,18 @@ def read_busy(
             elif props.get("TRANSP", _Prop({}, "")).value.upper() != "TRANSPARENT" and (
                 props.get("STATUS", _Prop({}, "")).value.upper() != "CANCELLED"
             ):
-                span = _span(props, zone)
-                if span and span[0] < window_end and span[1] > window_start:
-                    busy.append(span)
+                try:
+                    span = _span(props, zone)
+                except OverflowError, ValueError:
+                    # A date outside what Python can represent: skip this event only.
+                    invalid += 1
+                    span = None
+                if span is not None:
+                    # Clip to the horizon: busy time outside it is not needed.
+                    start, end = max(span[0], window_start), min(span[1], window_end)
+                    if end > start:
+                        busy.append((start, end))
             continue
         if in_event and name not in props:
             props[name] = prop
-    return FeedReading(busy=busy, recurring_skipped=recurring)
+    return FeedReading(busy=busy, recurring_skipped=recurring, invalid_events=invalid)

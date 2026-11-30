@@ -991,9 +991,15 @@ async def list_external_calendars(*, session: SessionDep, org: BookingsOrgRead) 
     operation_id="bookingsCreateExternalCalendar",
     responses=WRITE_ERRORS,
 )
+@limiter.limit("20/minute")
 async def create_external_calendar(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: ExternalCalendarFeedCreate
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    payload: ExternalCalendarFeedCreate,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     feed = await external_calendar.create_feed(
         session,
         organisation_id=org.organisation_id,
@@ -1016,13 +1022,16 @@ async def create_external_calendar(
     operation_id="bookingsUpdateExternalCalendar",
     responses=WRITE_ERRORS,
 )
+@limiter.limit("20/minute")
 async def update_external_calendar(
     *,
+    request: Request,
     session: SessionDep,
     org: BookingsOrgAdmin,
     feed_id: uuid.UUID,
     payload: ExternalCalendarFeedUpdate,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     feed = await external_calendar.update_feed(
         session,
         feed_id,
@@ -1063,17 +1072,29 @@ async def delete_external_calendar(
     operation_id="bookingsRefreshExternalCalendar",
     responses=WRITE_ERRORS,
 )
+@limiter.limit("10/minute")
 async def refresh_external_calendar(
-    *, session: SessionDep, org: BookingsOrgAdmin, feed_id: uuid.UUID
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    feed_id: uuid.UUID,
 ) -> Any:
-    feed = await external_calendar.get_feed(
+    _ = request  # the rate limiter reads it
+    # The attempt is claimed and committed before the outbound fetch, so no database
+    # transaction is held during the network call, and a concurrent request gets 409.
+    claim = await external_calendar.claim_refresh(
         session, feed_id, organisation_id=org.organisation_id
     )
+    await session.commit()
     http = external_calendar.client()
     try:
-        view = await external_calendar.refresh_one(session, feed, http_client=http)
+        outcome = await external_calendar.read_target(
+            claim.url, claim.zone_name, http, utc_now()
+        )
     finally:
         await http.aclose()
+    view = await external_calendar.store_refresh(session, claim, outcome, now=utc_now())
     await session.commit()
     return view
 

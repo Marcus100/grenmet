@@ -5,6 +5,7 @@ import logging
 import os
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from sentry_sdk.integrations.logging import LoggingIntegration
 
@@ -232,6 +233,34 @@ def _logs_enabled() -> bool:
     }
 
 
+def _origin(url: str) -> str:
+    """The scheme and host of a URL: no userinfo, path, query or fragment."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "<url>"
+    if not parts.scheme or not parts.netloc:
+        return "<url>"
+    return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}"
+
+
+def scrub_sentry_breadcrumb(
+    crumb: dict[str, Any], _hint: dict[str, Any]
+) -> dict[str, Any]:
+    """Keep a request's scheme and host in breadcrumbs, never its path or query.
+
+    The HTTP client integrations record the full request URL, and a path or query
+    can carry a secret token (for example an external calendar address, #1977).
+    """
+    data = crumb.get("data")
+    if isinstance(data, dict) and isinstance(data.get("url"), str):
+        data["url"] = _origin(data["url"])
+    message = crumb.get("message")
+    if isinstance(message, str) and "://" in message:
+        crumb["message"] = _URL_TEXT.sub(lambda match: _origin(match.group(0)), message)
+    return crumb
+
+
 def sentry_options() -> dict[str, Any]:
     return {
         "send_default_pii": False,
@@ -240,6 +269,7 @@ def sentry_options() -> dict[str, Any]:
         "traces_sample_rate": 0.0,
         "before_send": scrub_sentry_event,
         "before_send_transaction": lambda _event, _hint: None,
+        "before_breadcrumb": scrub_sentry_breadcrumb,
         "release": os.environ.get("SENTRY_RELEASE"),
         "enable_logs": _logs_enabled(),
         "before_send_log": scrub_sentry_log,

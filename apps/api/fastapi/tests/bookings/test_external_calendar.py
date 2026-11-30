@@ -7,10 +7,13 @@ successfully recently is shown as ``stale`` in Studio; its last known busy time 
 blocking slots. Its address is secret: responses show the host only.
 """
 
+import asyncio
 import logging
+import time
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -643,3 +646,169 @@ async def test_the_provider_must_belong_to_the_organisation(
         json={"provider_id": str(uuid.uuid4()), "url": URL},
     )
     assert response.status_code == 404, response.text
+
+
+# --- Security review (#1977): isolation, atomic claim, deadline, cap ------------
+
+
+class _SlowDrip(httpx.AsyncByteStream):
+    """A response that sends a little and then stalls, like a slow-drip server."""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b"BEGIN:VCALENDAR\n"
+        await asyncio.sleep(5)
+        yield b"END:VCALENDAR\n"
+
+
+def _routed_client(monkeypatch: pytest.MonkeyPatch, bodies: dict[str, bytes]) -> None:
+    """Serve a body per path, so several feeds on one host can differ."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=bodies[request.url.path])
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(
+        external_calendar,
+        "client",
+        lambda: httpx.AsyncClient(transport=transport, trust_env=False),
+    )
+
+
+async def _second_provider(client: httpx.AsyncClient, studio: Studio) -> str:
+    response = await client.post(
+        f"{API}/org/providers",
+        headers=studio.headers,
+        json={"name": "Keisha", "service_ids": [studio.service_id]},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_slow_drip_response_hits_the_total_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, stream=_SlowDrip())
+    )
+    async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
+        started = time.perf_counter()
+        with pytest.raises(external_calendar.FeedFetchError) as caught:
+            await external_calendar._fetch_body(URL, http)
+        elapsed = time.perf_counter() - started
+    assert caught.value.code == external_calendar.ERROR_FETCH_FAILED
+    assert elapsed < 3.0, f"the deadline did not bound the read ({elapsed:.2f}s)"
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_one_poison_feed_does_not_stop_the_others(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.bookings.models import ExternalCalendarFeed
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    good = await _connect(async_client, studio, url=f"https://{HOST}/ics/good.ics")
+    other = await _second_provider(async_client, studio)
+    bad = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": other, "url": f"https://{HOST}/ics/poison.ics"},
+    )
+    assert bad.status_code == 201, bad.text
+    _routed_client(
+        monkeypatch,
+        {
+            "/ics/good.ics": _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))),
+            "/ics/poison.ics": b"POISON",
+        },
+    )
+    original = external_calendar._read_busy
+
+    def read(body: bytes, zone_name: str, now: datetime) -> Any:
+        if b"POISON" in body:
+            raise RuntimeError("unexpected parser failure")
+        return original(body, zone_name, now)
+
+    monkeypatch.setattr(external_calendar, "_read_busy", read)
+    async with external_calendar.client() as http:
+        succeeded = await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    assert succeeded == 1
+    db_async.expire_all()
+    good_row = await db_async.get(ExternalCalendarFeed, uuid.UUID(good["id"]))
+    bad_row = await db_async.get(ExternalCalendarFeed, uuid.UUID(bad.json()["id"]))
+    assert good_row is not None and bad_row is not None
+    assert good_row.last_success_at is not None and good_row.last_error is None
+    assert bad_row.last_attempt_at is not None
+    assert bad_row.last_error == external_calendar.ERROR_FETCH_FAILED
+    assert bad_row.last_success_at is None
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_an_unexpected_read_error_is_a_recorded_failure_not_a_500(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    _routed_client(
+        monkeypatch, {SECRET_PATH: _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))}
+    )
+
+    def boom(_body: bytes, _zone_name: str, _now: datetime) -> Any:
+        raise RuntimeError("secret detail that must not leak")
+
+    monkeypatch.setattr(external_calendar, "_read_busy", boom)
+    response = await async_client.post(
+        f"{API}/org/external-calendars/{feed['id']}/refresh", headers=studio.headers
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["last_error"] == external_calendar.ERROR_FETCH_FAILED
+    assert "secret detail" not in response.text
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_two_concurrent_refreshes_fetch_once_and_one_is_refused(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    seen = _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
+
+    first, second = await asyncio.gather(
+        async_client.post(
+            f"{API}/org/external-calendars/{feed['id']}/refresh", headers=studio.headers
+        ),
+        async_client.post(
+            f"{API}/org/external-calendars/{feed['id']}/refresh", headers=studio.headers
+        ),
+    )
+    assert sorted([first.status_code, second.status_code]) == [200, 409]
+    assert len(seen) == 1
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_an_organisation_has_a_limit_on_external_calendars(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(external_calendar, "MAX_FEEDS_PER_ORGANISATION", 1)
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio)
+    other = await _second_provider(async_client, studio)
+    response = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": other, "url": URL},
+    )
+    assert response.status_code == 409, response.text
+    assert "EXTERNAL_CALENDAR_LIMIT" in response.text
