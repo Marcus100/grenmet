@@ -450,7 +450,7 @@ class Refund(EventsModel):
 
 
 # Scope (#1986): erasure clears the walk-in copies on cash orders. Online orders
-# hold no buyer copy; they are reached through contact_id (slice 2 links new ones).
+# hold no buyer copy; they are reached through contact_id (claims and the backfill link them).
 async def _erase_walk_in_copies(session: AsyncSession, contact_id: str) -> None:
     """Erasure of a walk-in clears the name and phone kept on its cash orders (#1986)."""
     await session.execute(

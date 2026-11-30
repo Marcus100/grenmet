@@ -11,7 +11,12 @@ account's email (exact hash, ``contacts_service.upsert_contact``), in the claim'
 transaction. Still no marketing consent. Unverified accounts get no contact. The
 contact is written under ``contacts_service.system_actor``, so its history never
 names the buyer, and the order is linked only when the contact ends up linked to
-this account. Existing online orders are not linked yet (a later backfill slice).
+this account.
+
+Backfill (#1986 slice 3): ``backfill_batch`` links every order still holding no
+contact, in bounded batches run by the worker. Cash walk-ins as above; online
+orders of a verified account through the same rule as slice 2, except that an
+erased contact is never revived by an old order (see ``backfill_account_buyer``).
 """
 
 from typing import cast
@@ -109,13 +114,26 @@ async def link_account_buyer(
         order.contact_id = contact.id
 
 
-async def backfill_batch(db: AsyncSession, *, limit: int) -> int:
-    """Link up to ``limit`` unlinked cash walk-ins; returns how many were linked.
+async def backfill_account_buyer(
+    db: AsyncSession, order: Order, buyer: User, organisation_id: str
+) -> None:
+    """Link an old online order to its buyer's contact (#1986 slice 3). Flushes.
 
-    Idempotent: only orders with no ``contact_id`` are selected, and each order's
-    contact and link are written together. The caller commits the batch, so a
-    batch that dies before its commit leaves nothing behind and a rerun picks it up.
+    Unlike a new claim, a backfill never revives an erased contact: an old order
+    must not write a forgotten person's details back. An order whose buyer was
+    erased is linked to the erased tombstone instead, which holds no details, so
+    the order leaves the backlog and a rerun skips it.
     """
+    existing = await contacts_service.find_by_email(db, organisation_id, buyer.email)
+    if existing is not None and existing.erased_at is not None:
+        order.contact_id = existing.id
+        await db.flush()
+        return
+    await link_account_buyer(db, order, buyer, organisation_id)
+
+
+async def _backfill_walk_ins(db: AsyncSession, *, limit: int) -> int:
+    """Link up to ``limit`` unlinked cash walk-ins; returns how many were linked."""
     rows = (
         await db.execute(
             select(Order, Organiser.organisation_id)
@@ -138,3 +156,48 @@ async def backfill_batch(db: AsyncSession, *, limit: int) -> int:
     for order, organisation_id in rows:
         await link_walk_in(db, order, cast(str, organisation_id))
     return len(rows)
+
+
+async def _backfill_account_buyers(db: AsyncSession, *, limit: int) -> int:
+    """Link up to ``limit`` unlinked online orders of verified accounts."""
+    rows = (
+        await db.execute(
+            select(Order, Organiser.organisation_id, User)
+            .join(Listing, Listing.id == Order.listing_id)
+            .join(Organiser, Organiser.id == Listing.organiser_id)
+            .join(User, User.id == Order.user_id)
+            .where(
+                Order.channel == "online",
+                Order.user_id.is_not(None),
+                Order.contact_id.is_(None),
+                Organiser.organisation_id.is_not(None),
+                User.email_verified_at.is_not(None),
+            )
+            .order_by(Order.id)
+            .limit(limit)
+            .with_for_update(of=Order, skip_locked=True)
+        )
+    ).all()
+    linked = 0
+    for order, organisation_id, buyer in rows:
+        await backfill_account_buyer(db, order, buyer, cast(str, organisation_id))
+        if order.contact_id is not None:
+            linked += 1
+    return linked
+
+
+async def backfill_batch(db: AsyncSession, *, limit: int) -> int:
+    """Link up to ``limit`` orders of each kind; returns how many were linked.
+
+    Idempotent: only orders with no ``contact_id`` are selected, and each order's
+    contact and link are written together. The caller commits the batch, so a
+    batch that dies before its commit leaves nothing behind and a rerun picks it up.
+    Orders that can never be linked (a cash sale with no name or phone, an
+    unverified account, a legacy organiser with no organisation) are filtered out
+    in SQL, so they never fill a batch. The one refusal left after that is a
+    contact already linked to another account, which needs two accounts on one
+    verified email; such an order stays unlinked and is retried each run.
+    """
+    walk_ins = await _backfill_walk_ins(db, limit=limit)
+    accounts = await _backfill_account_buyers(db, limit=limit)
+    return walk_ins + accounts
