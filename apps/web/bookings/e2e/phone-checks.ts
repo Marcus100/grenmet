@@ -106,6 +106,8 @@ export function smallTargets(page: Page): Promise<string[]> {
       if (
         target === null ||
         control.closest(".book-sr-only") ||
+        // The honeypot is off-screen and inert: people never reach it.
+        control.closest("[data-honeypot]") ||
         isInlineLinkInText(control) ||
         seen.has(target)
       ) {
