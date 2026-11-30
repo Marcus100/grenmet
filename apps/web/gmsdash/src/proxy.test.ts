@@ -33,6 +33,12 @@ describe("proxy", () => {
     expect(response.status).toBe(200);
   });
 
+  it("keeps a failed sign-in on the page instead of looping back to auth", () => {
+    const response = proxy(request("/signin?sign_in=expired"));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
   it("sends signed-out /signin visitors to auth in one hop, with state and return path", () => {
     const response = proxy(
       request("/signin?returnTo=%2Fmeteogram%3Fpoint%3Dmbia")
