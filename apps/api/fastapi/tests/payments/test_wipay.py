@@ -76,6 +76,7 @@ def _provider(
         account_number=WIPAY_ACCOUNT_NUMBER,
         api_key=WIPAY_API_KEY,
         webhook_secret=WIPAY_WEBHOOK_SECRET,
+        config_version=1,
         config=config or PaymentsConfig(WIPAY_RESPONSE_URL=WIPAY_RESPONSE_URL),
     )
 
@@ -279,7 +280,10 @@ def test_a_verified_success_webhook_credits_our_amount_under_the_transaction_key
     assert event.amount_minor == 5000
 
 
-def test_a_success_webhook_without_a_verifiable_hash_is_not_credited() -> None:
+def test_a_success_webhook_without_a_hash_is_refused_so_wipay_retries() -> None:
+    # Decision (#2124 item 4): the docs read so far do not say the hash may be absent
+    # from a webhook, so it is not credited on the HMAC alone. A 503 makes WiPay retry
+    # and keeps the payment open; the owner confirms WiPay's behaviour before live.
     intent = _intent()
     envelope = payment_webhook(
         "payment.success",
@@ -288,10 +292,8 @@ def test_a_success_webhook_without_a_verifiable_hash_is_not_credited() -> None:
         amount_minor=5000,
         with_hash=False,
     )
-    assert (
-        wipay.webhook_event(intent, envelope, api_key=WIPAY_API_KEY).kind
-        is EventKind.IGNORED
-    )
+    with pytest.raises(ProviderUnavailableError):
+        wipay.webhook_event(intent, envelope, api_key=WIPAY_API_KEY)
 
 
 def test_a_success_webhook_with_a_forged_hash_is_not_credited() -> None:

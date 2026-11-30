@@ -319,13 +319,22 @@ async def test_the_live_switch_needs_the_payments_live_approve_permission(
     )
     assert refused.status_code == 403
 
-    # Granted through a role: that user can switch live on.
+    # Granted through a role: still refused. Live approval is the owner's (superuser)
+    # act, so the permission key alone does not open it (#2124, ADR-0027).
     approver = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "payments.live.approve")
     await assign_role(db_async, user=approver, role=role)
-    approved = await async_client.post(
+    held = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
         headers=headers_for(approver),
+        json={"approved": True},
+    )
+    assert held.status_code == 403
+    # The owner (a superuser) switches live on.
+    owner = await make_user(db_async, superuser=True)
+    approved = await async_client.post(
+        f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
+        headers=headers_for(owner),
         json={"approved": True},
     )
     assert approved.status_code == 200, approved.text
@@ -392,12 +401,12 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
     calls = {"count": 0}
 
     async def first_look_misses(
-        session: AsyncSession, organisation_id: str
+        session: AsyncSession, organisation_id: str, *, for_update: bool = False
     ) -> MerchantAccount | None:
         calls["count"] += 1
         if calls["count"] == 1:
             return None  # another request has just inserted the row
-        return await real_row(session, organisation_id)
+        return await real_row(session, organisation_id, for_update=for_update)
 
     monkeypatch.setattr(merchant_accounts, "_row", first_look_misses)
     response = await async_client.put(

@@ -3,9 +3,10 @@
 - Credentials are one encrypted blob under the organisation keys
   (``ORG_SECRET_ENCRYPTION_KEYS``); with no keys saving is the existing 503.
 - Responses never carry a secret. A blank secret on save keeps the stored one.
-- Changing the environment, or any credential (account number, API key or webhook
-  secret), starts again: no sandbox proof and no live approval carry over, so
-  live -> sandbox -> live needs a new approval.
+- Changing the environment clears the live approval (the owner gives it again). Changing
+  any credential (account number, API key or webhook secret) also clears the sandbox
+  proof, which is bound to the credentials, not to the environment label. Either change
+  bumps ``config_version``, so earlier payments are not verified with the new settings.
 - The sandbox proof comes from a verified sandbox payment: the business's own sandbox
   checkout (``start_test_checkout``, the only way to test in production).
 Service functions flush; routers commit.
@@ -15,7 +16,7 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,13 +48,22 @@ def _keys() -> list[str]:
     return keys
 
 
-async def _row(session: AsyncSession, organisation_id: str) -> MerchantAccount | None:
-    rows = await session.scalars(
-        select(MerchantAccount).where(
-            MerchantAccount.organisation_id == organisation_id,
-            MerchantAccount.provider == _PROVIDER,
-        )
+def _row_query(
+    organisation_id: str, *, for_update: bool = False
+) -> Select[tuple[MerchantAccount]]:
+    query = select(MerchantAccount).where(
+        MerchantAccount.organisation_id == organisation_id,
+        MerchantAccount.provider == _PROVIDER,
     )
+    # Writers lock the row so concurrent saves cannot both read the same
+    # config_version and commit it twice with different settings (#2124).
+    return query.with_for_update() if for_update else query
+
+
+async def _row(
+    session: AsyncSession, organisation_id: str, *, for_update: bool = False
+) -> MerchantAccount | None:
+    rows = await session.scalars(_row_query(organisation_id, for_update=for_update))
     return rows.first()
 
 
@@ -110,7 +120,7 @@ async def save(
     _retry: bool = True,
 ) -> schemas.MerchantAccountPublic:
     keys = _keys()  # 503 before anything is read or written
-    row = await _row(session, organisation_id)
+    row = await _row(session, organisation_id, for_update=True)
     stored = _read(row) if row is not None else {}
 
     account_number = payload.account_number or stored.get("account_number")
@@ -168,10 +178,15 @@ async def save(
         if credentials_changed:
             changes["credentials"] = ("stored", "replaced")
         if credentials_changed or environment_changed:
-            # A new environment or new secrets start again: live needs a new approval.
-            row.sandbox_verified_at = None
+            # Earlier payments stop verifying against this configuration (#2124).
+            row.config_version += 1
+            # A new environment needs a new live approval; the owner gives it again.
             row.live_approved_at = None
             row.live_approved_by_user_id = None
+        if credentials_changed:
+            # The sandbox proof is bound to the credentials: new secrets start it again.
+            # An environment switch keeps it, so verify -> switch to live -> approve works.
+            row.sandbox_verified_at = None
         row.updated_at = utc_now()
     await session.flush()
     moved = {name: pair for name, pair in changes.items() if pair[0] != pair[1]}
@@ -202,7 +217,7 @@ async def set_live_approval(
     actor: User,
 ) -> schemas.MerchantAccountPublic:
     """The owner's live switch. Approval needs a verified sandbox payment first."""
-    row = await _row(session, organisation_id)
+    row = await _row(session, organisation_id, for_update=True)
     if row is None:
         raise PaymentsConflictError("This business has no WiPay account")
     if approved and row.sandbox_verified_at is None:
