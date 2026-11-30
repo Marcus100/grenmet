@@ -14,11 +14,12 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.payments.models import MerchantAccount
+from src.payments.providers import wipay
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.organisations.support import headers_for
 from tests.payments import wipay_support
 from tests.payments.test_wipay import _charges, _checkout, _intent_row, _org_with_wipay
-from tests.payments.test_wipay_safety import _prove_sandbox, _row, _superuser
+from tests.payments.test_wipay_safety import _prove_sandbox, _row
 from tests.payments.wipay_support import (
     WIPAY_API_KEY,
     WIPAY_WEBHOOK_SECRET,
@@ -61,6 +62,7 @@ def _put(
 async def test_verify_in_sandbox_then_switch_to_live_then_approve(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, _admin, headers = await _org_with_wipay(db_async, async_client)
     await _prove_sandbox(db_async, async_client, org)
@@ -77,7 +79,7 @@ async def test_verify_in_sandbox_then_switch_to_live_then_approve(
 
     approved = await async_client.post(
         f"{ADMIN}/{org.id}/wipay/live-approval",
-        headers=await _superuser(db_async),
+        headers=(await mfa_admin())[1],
         json={"approved": True},
     )
     assert approved.status_code == 200, approved.text
@@ -88,12 +90,13 @@ async def test_verify_in_sandbox_then_switch_to_live_then_approve(
 async def test_a_changed_api_key_clears_the_proof_and_the_approval(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, _admin, headers = await _org_with_wipay(db_async, async_client)
     await _prove_sandbox(db_async, async_client, org)
     await async_client.post(
         f"{ADMIN}/{org.id}/wipay/live-approval",
-        headers=await _superuser(db_async),
+        headers=(await mfa_admin())[1],
         json={"approved": True},
     )
     response = await async_client.put(
@@ -274,3 +277,30 @@ def test_writers_lock_the_merchant_row_and_readers_do_not() -> None:
     unlocked = str(merchant_accounts._row_query("org-1").compile(dialect=dialect))
     assert "FOR UPDATE" in locked
     assert "FOR UPDATE" not in unlocked
+    # A locked read refreshes a row already loaded in the session.
+    assert (
+        merchant_accounts._row_query("org-1", for_update=True)
+        .get_execution_options()
+        .get("populate_existing")
+        is True
+    )
+
+
+@pytest.mark.usefixtures("wipay_env", "org_secret_keys")
+async def test_a_save_between_the_check_and_the_capture_records_no_sandbox_proof(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    # #2124 review: the return checked the configuration version before the capture,
+    # and a credential save can commit in between. The proof is recorded only under
+    # the lock, and only for the version the payment was made under.
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
+    intent_id, _ = await _checkout(db_async, org)
+    row = await _intent_row(db_async, intent_id)
+    account = await _row(db_async, org.id)
+    account.config_version += 1  # a save committed after the payment was checked
+    await db_async.commit()
+
+    await wipay.note_capture(db_async, row)
+
+    assert (await _row(db_async, org.id)).sandbox_verified_at is None

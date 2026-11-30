@@ -155,7 +155,8 @@ def verify_webhook_signature(
     """Raise ``InvalidCallbackError`` unless the signature and timestamp are valid."""
     signature = _header(headers, SIGNATURE_HEADER)
     stamp = _header(headers, TIMESTAMP_HEADER)
-    if not signature or not stamp or not stamp.isdigit():
+    # ASCII only: str.isdigit() accepts superscripts that int() then rejects (#2124).
+    if not signature or not stamp or not (stamp.isascii() and stamp.isdigit()):
         raise InvalidCallbackError()
     scheme, _, received = signature.partition("=")
     if scheme != "sha256" or len(received) != 64:
@@ -488,8 +489,11 @@ async def _has_connected_account(session: AsyncSession, organisation_id: str) ->
 async def is_ready(session: AsyncSession, organisation_id: str) -> bool:
     """Can this business take WiPay payments now? Enabled, and live only when the owner
     has approved it and the webhook secret is stored: without it a live customer's
-    payment could never be credited. A sandbox account needs no stored secret here."""
+    payment could never be credited. A sandbox account needs no stored secret here.
+    Checkout also needs the return address (#2124), so without it nothing is ready."""
     if await _has_connected_account(session, organisation_id):
+        return False
+    if not payments_settings.WIPAY_RESPONSE_URL:
         return False
     account = await _merchant(session, organisation_id)
     if account is None or not account.enabled:
@@ -637,13 +641,26 @@ async def note_capture(session: AsyncSession, intent: Intent) -> None:
         or intent.provider_environment != MerchantEnvironment.SANDBOX.value
     ):
         return
-    account = await _merchant(session, intent.organisation_id)
+    # Locked like the other writers of the account row (#2124): a concurrent save must
+    # not interleave with the proof write. Imported here: merchant_accounts imports this
+    # package's service, which imports this module.
+    from ..merchant_accounts import _row
+
+    account = await _row(session, intent.organisation_id, for_update=True)
     # Only the sandbox account's own payments count as the test: a payment taken in the
     # sandbox while the account is now live proves nothing about the live account.
-    if (
-        account is not None
-        and account.environment == MerchantEnvironment.SANDBOX.value
-        and account.sandbox_verified_at is None
-    ):
-        account.sandbox_verified_at = utc_now()
-        await session.flush()
+    # And only the configuration the payment was made under: a save committed after the
+    # return's check (before this lock) changed the credentials, so the proof stands for
+    # nothing (#2124 review).
+    if account is None or account.environment != MerchantEnvironment.SANDBOX.value:
+        return
+    if account.sandbox_verified_at is not None:
+        return
+    if intent.merchant_config_version != account.config_version:
+        logger.info(
+            "sandbox payment made under other settings; no proof recorded",
+            extra={"intent_id": str(intent.id)},
+        )
+        return
+    account.sandbox_verified_at = utc_now()
+    await session.flush()

@@ -1,4 +1,5 @@
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,17 @@ class PaymentsConfig(BaseSettings):
     #: the Payment System and Services Act 2025 is in. Turning it on is refused here:
     #: nothing implements it yet, so it cannot be switched on by configuration.
     GRENADA_PLATFORM_FEE_ENABLED: bool = False
+
+    @model_validator(mode="after")
+    def _wipay_return_is_https(self) -> PaymentsConfig:
+        # WiPay sends the customer back here; a plain-http or host-less address would
+        # be refused by the browser or leak the return (#2124).
+        url = self.WIPAY_RESPONSE_URL
+        if url is not None:
+            parts = urlsplit(url)
+            if parts.scheme != "https" or not parts.hostname:
+                raise ValueError("PAYMENTS_WIPAY_RESPONSE_URL must be an https:// URL")
+        return self
 
     @model_validator(mode="after")
     def _no_platform_fee_yet(self) -> PaymentsConfig:

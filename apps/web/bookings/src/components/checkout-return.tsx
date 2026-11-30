@@ -38,7 +38,7 @@ export function CheckoutReturn({
   return (
     <>
       <h1 className="text-2xl font-semibold">
-        {paid ? "Thank you for your payment" : "Payment not finished"}
+        {paid ? "We're confirming your payment" : "Payment not finished"}
       </h1>
       <p className="text-muted-foreground" role="status">
         {message}
