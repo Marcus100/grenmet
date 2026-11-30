@@ -33,8 +33,10 @@ import {
   eventsUnsaveListing,
   eventsUpdateManagedListing,
   eventsUpdateMyProfile,
+  eventsUpdateOrganiserProfile,
   type ListingUpsert,
   type OrganiserCreate,
+  type OrganiserProfileUpdate,
   type ProfileUpdate,
   type ReportCreate,
   ResponseError,
@@ -582,14 +584,67 @@ export async function finishUpload(organisationId: string, uploadId: string) {
   });
 }
 
-/** Sets (or, with null, clears) the organiser's logo from a completed upload. */
-export async function saveOrganiserLogo(fileId: string | null) {
-  const organiser = await chosenOrganiser();
-  const query = organiser ? { organiser } : {};
+/** Settings was opened for one organiser, but another is chosen now (another tab). */
+const ORGANISER_SWITCHED =
+  "You switched organiser in another tab, so nothing was saved. Reload Settings to edit the organiser you are on now.";
+
+/**
+ * Saves the organiser's public profile from Settings: name, bio and the public
+ * links. A blank link clears it; the API validates and normalises each one and
+ * logs only the names of the fields that changed. Brand colour is not sent here.
+ *
+ * `organiserSlug` is the organiser the form was rendered for. When the member
+ * has since picked another organiser (the shared cookie changed in another
+ * tab), the save is refused and nothing is sent, so A's profile never lands on
+ * B. The slug only targets the edit; the API still decides access to it.
+ */
+export async function saveOrganiserProfile(
+  organiserSlug: string,
+  profile: Required<
+    Pick<
+      OrganiserProfileUpdate,
+      | "name"
+      | "bio"
+      | "website_url"
+      | "public_email"
+      | "public_phone"
+      | "whatsapp"
+      | "instagram"
+      | "facebook"
+      | "tiktok"
+    >
+  >
+): Promise<ActionResult<void>> {
+  const chosen = await chosenOrganiser();
+  if (chosen !== undefined && chosen !== organiserSlug) {
+    return { ok: false, error: ORGANISER_SWITCHED };
+  }
+  return await run("events-organiser-profile", async (options) => {
+    await eventsUpdateOrganiserProfile({
+      ...options,
+      query: { organiser: organiserSlug },
+      body: profile,
+    });
+  });
+}
+
+/**
+ * Sets (or, with null, clears) the organiser's logo from a completed upload.
+ * Bound to the organiser the card was rendered for, like `saveOrganiserProfile`:
+ * refused with nothing sent when another organiser has been picked since.
+ */
+export async function saveOrganiserLogo(
+  organiserSlug: string,
+  fileId: string | null
+): Promise<ActionResult<void>> {
+  const chosen = await chosenOrganiser();
+  if (chosen !== undefined && chosen !== organiserSlug) {
+    return { ok: false, error: ORGANISER_SWITCHED };
+  }
   return await run("events-organiser-logo", async (options) => {
     await eventsSetOrganiserLogo({
       ...options,
-      query,
+      query: { organiser: organiserSlug },
       body: { file_id: fileId },
     });
   });

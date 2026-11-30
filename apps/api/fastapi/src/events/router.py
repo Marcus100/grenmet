@@ -149,7 +149,7 @@ async def get_listing(
     response_model=schemas.OrganiserPublic,
     status_code=status.HTTP_200_OK,
     summary="Get an organiser",
-    description="Public organiser profile with follower count.",
+    description="Public organiser profile with follower count and public links.",
     responses=_NOT_FOUND,
 )
 async def get_organiser(
@@ -686,8 +686,10 @@ async def resubmit_organiser(
     status_code=status.HTTP_200_OK,
     summary="Edit my approved organiser's profile",
     description=(
-        "Owners and admins of an approved organiser change its public name, bio and "
-        "brand colour (`brand_color`, null clears it). "
+        "Owners and admins of an approved organiser change its public name, bio, "
+        "brand colour and public links (website, email, phone, WhatsApp, Instagram, "
+        "Facebook, TikTok); null or blank clears a colour or link. Links are "
+        "validated and stored normalised (https website, E.164 phone, handles). "
         "Send only the fields to change; the slug is fixed and the approval stays. "
         "Each real change is logged. Pass ?organiser=<slug> when you manage several."
     ),

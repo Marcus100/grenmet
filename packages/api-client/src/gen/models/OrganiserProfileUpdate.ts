@@ -8,11 +8,40 @@
  *
  * The slug is not editable here, so an unknown field (such as ``slug``) is a 422.
  * Null is refused for name and bio; leave a field out to keep it. Null or blank
- * clears ``brand_color``.
+ * clears ``brand_color`` and each public link. Links are stored normalised (see
+ * ``src.utils.social``), so a changed spelling of the same handle is no change.
  * @type object
  */
 export type OrganiserProfileUpdate = {
   name?: string | null;
   bio?: string | null;
   brand_color?: string | null;
+  /**
+   * @description The organiser's own site; https only.
+   */
+  website_url?: string | null;
+  /**
+   * @description Public contact email for buyers.
+   */
+  public_email?: string | null;
+  /**
+   * @description Public contact phone with its country code; stored in E.164.
+   */
+  public_phone?: string | null;
+  /**
+   * @description WhatsApp number with its country code; stored as digits.
+   */
+  whatsapp?: string | null;
+  /**
+   * @description Instagram handle, with or without @, or an https instagram.com profile address; stored as the handle.
+   */
+  instagram?: string | null;
+  /**
+   * @description Facebook username or an https facebook.com profile address; stored as the username (or the numeric id of a profile.php address).
+   */
+  facebook?: string | null;
+  /**
+   * @description TikTok handle, with or without @, or an https tiktok.com/@ address; stored as the handle.
+   */
+  tiktok?: string | null;
 };

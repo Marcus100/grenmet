@@ -509,7 +509,9 @@ async def _accept_for_payment(
         profile,
         booking,
         now,
-        online=await deposit_payments.online_checkout(session, profile),
+        online=await deposit_payments.online_checkout(
+            session, profile, currency=booking.currency
+        ),
     )
     try:
         checkout_url = await deposit_payments.start_deposit(

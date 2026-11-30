@@ -8,6 +8,7 @@ import {
   toGroup,
   toManagedEvent,
   toMyTicketDetail,
+  toOrganiser,
   toThread,
 } from "./api-mappers";
 
@@ -222,5 +223,45 @@ describe("tickets and the door", () => {
         admitted_at: "2026-10-30T22:30:00Z",
       }).repeat
     ).toBe(false);
+  });
+});
+
+describe("toOrganiser", () => {
+  const organiser = {
+    id: "o1",
+    slug: "crew",
+    name: "Crew",
+    bio: "",
+    verified: true,
+    follower_count: 0,
+  };
+
+  it("maps the public links", () => {
+    expect(
+      toOrganiser({
+        ...organiser,
+        website_url: "https://crew.gd/",
+        public_email: "hello@crew.gd",
+        public_phone: "+14734401234",
+        whatsapp: "14734405678",
+        instagram: "crew.gd",
+        facebook: "crew.events",
+        tiktok: "crew_gd",
+      }).links
+    ).toEqual({
+      website: "https://crew.gd/",
+      email: "hello@crew.gd",
+      phone: "+14734401234",
+      whatsapp: "14734405678",
+      instagram: "crew.gd",
+      facebook: "crew.events",
+      tiktok: "crew_gd",
+    });
+  });
+
+  it("maps missing links to null", () => {
+    expect(Object.values(toOrganiser(organiser).links ?? {})).toEqual(
+      new Array(7).fill(null)
+    );
   });
 });

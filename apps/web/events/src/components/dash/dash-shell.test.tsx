@@ -9,6 +9,7 @@ const RE_DOOR_BOX_OFFICE = /Door & box office/u;
 const RE_FINANCE = /Finance/u;
 const RE_TICKETS_CAPACITY = /Tickets & capacity/u;
 const RE_LATER_STEP = /later step/u;
+const RE_SETTINGS = /^Settings$/u;
 const RE_HARBOUR_FETE = /Harbour Fete/u;
 const RE_FEEL_FREE_PROMOTIONS = /Feel Free Promotions/u;
 const RE_NOTIFICATIONS = /notifications/iu;
@@ -125,14 +126,13 @@ describe("DashShell navigation", () => {
     expect(orders).not.toHaveAttribute("title");
   });
 
-  it("marks Settings Coming soon with disabled styling and no misleading title", () => {
+  it("links Settings to the organiser profile page", () => {
     shell({ event: ticketed });
-    const settings = within(workspace())
-      .getByText("Settings")
-      .closest('[aria-disabled="true"]');
-    expect(settings).toHaveAttribute("aria-disabled", "true");
-    expect(settings).toHaveTextContent("Coming soon");
-    expect(settings).not.toHaveAttribute("title");
+    const settings = within(workspace()).getByRole("link", {
+      name: RE_SETTINGS,
+    });
+    expect(settings).toHaveAttribute("href", "/dash/settings");
+    expect(settings).not.toHaveAttribute("aria-disabled");
     expect(screen.queryByText(RE_LATER_STEP)).toBeNull();
   });
 

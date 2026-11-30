@@ -17,7 +17,7 @@ from fastapi.responses import RedirectResponse
 
 from src import idempotency
 from src.auth.policy import require_permission
-from src.dependencies import AdminUser, CurrentUser, SessionDep
+from src.dependencies import AdminUser, CurrentUser, MfaAdminUser, SessionDep
 from src.feature_flags.dependencies import require_org_flag
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.models import ApiError
@@ -530,10 +530,13 @@ async def admin_set_live_approval(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    _owner: MfaAdminUser,
     organisation_id: str,
     provider: MerchantProvider,
     payload: schemas.MerchantLiveApproval,
 ) -> Any:
+    # #2124: the owner's switch is superuser-only and needs an MFA-verified session
+    # (ADR-0027). The permission key alone is not enough: any role could be granted it.
     del provider  # the path names the provider; WiPay is the only one
     require_permission(
         current_user=current_user, permission_key="payments.live.approve"

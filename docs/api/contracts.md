@@ -1448,12 +1448,16 @@ carry `paused_at`. Studio writes are not refused yet (slice 4b).
 Deposits: when a service has a deposit (its own, or the business `deposit_mode` rule
 when the service has none) and the organisation holds the `payments`
 entitlement, `POST /bookings/public/{slug}/bookings` answers a booking in
-`pending_payment` with `payment_required: true` and a `checkout_url` (21 Nov 2026: the
+`pending_payment` (a deposit booking only; the slot is held meanwhile) with `payment_required: true` and a `checkout_url` (21 Nov 2026: the
 business's WiPay checkout when its account is ready; else the Stripe test checkout when
 configured; else the business's own `deposit_payment_link` (profile field, https only);
 else no online deposit, so the booking is made with `deposit_minor` 0 and paid in the
 salon). Staff confirm a payment-link deposit with `manual-deposit`. Unpaid bookings are
-cancelled and their slot released after `BOOKINGS_DEPOSIT_HOLD_MINUTES` (30). The business-wide
+cancelled and their slot released after the business's `deposit_hold_minutes` (profile field;
+null means 30). A hosted online checkout (WiPay or the Stripe test checkout) is held at most the online cap
+whatever is stored (120 minutes for a booking made online; 23 hours for a request the business
+accepts; see the profile row above), so its hold can be shorter than the stored value.
+A payment link or a salon-paid booking keeps the stored value. The business-wide
 deposit rule (`deposit_mode`, `deposit_percent`, `deposit_fixed_minor` on the profile) applies
 when a service has no deposit of its own and a payment route exists. `BookingPaymentSummary`
 and the studio detail carry `balance_at_salon_minor` (the price less the deposit); the customer
@@ -3390,6 +3394,8 @@ Events stores the resulting file ids: `ListingUpsert.image_file_id`,
 completed upload of that organiser's organisation and purpose, else 409.
 
 Brand (#1622): `PATCH /events/manage/organiser` takes `brand_color` (`#rrggbb`, null or blank clears; returned as `OrganiserPublic.brand_color`). Booking profiles take `brand_color` and `logo_file_id` (a completed `booking-logo` upload of the business, else 409) on `PUT /bookings/org/profile`; left out keeps the stored value. Booking and event mail use both; see `docs/email-design.md`.
+
+Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` (https only), `public_email`, `public_phone` (stored E.164), `whatsapp` (stored as digits for `wa.me`) and `instagram`, `facebook`, `tiktok` (a handle or an https profile address on that network's host, stored as the handle; a Facebook `profile.php?id=` address stores the numeric id). Null or blank clears a link; any other scheme, host or shape is 422. The activity row lists changed field names only. Every `OrganiserPublic` (including `GET /events/organisers/{slug}`) returns the seven fields, null when unset. Paid ticket receipts and event reminders show "Contact the organiser" with the public email or phone when set.
 
 ## Own profile (account app checklist)
 

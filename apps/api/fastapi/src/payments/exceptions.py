@@ -29,6 +29,18 @@ class ManualRefundRequiredError(PaymentsConflictError):
         )
 
 
+class MerchantConfigChangedError(PaymentsConflictError):
+    """The payment was started under an earlier WiPay environment or credentials. It is
+    not verified with the current ones (#2124): nothing is credited and the error is
+    logged for the owner to reconcile by hand."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This payment was started under earlier WiPay settings and cannot be "
+            "verified with the current ones; it is not credited"
+        )
+
+
 class PaymentsValidationError(AppException):
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_422_UNPROCESSABLE_CONTENT)

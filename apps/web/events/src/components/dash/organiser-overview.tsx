@@ -14,7 +14,6 @@ import type { ShellEvent } from "@/lib/dash-navigation";
 import { formatEventDate } from "@/lib/datetime";
 import { LISTING_STATUS_BADGE as STATUS_BADGE } from "@/lib/listing-status";
 import { DashShell } from "./dash-shell";
-import { OrganiserLogo } from "./organiser-logo";
 
 export interface ListingCounts {
   drafts: number;
@@ -289,11 +288,6 @@ export function OrganiserOverview({
             New event
           </Link>
         </div>
-
-        <OrganiserLogo
-          initialFileId={organiser.logoFileId ?? null}
-          organisationId={organiser.organisationId ?? null}
-        />
 
         <section aria-labelledby="listings-heading" className="space-y-3">
           <h2 className="text-body-base font-semibold" id="listings-heading">

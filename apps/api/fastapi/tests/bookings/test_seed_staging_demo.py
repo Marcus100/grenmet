@@ -194,6 +194,27 @@ async def test_seed_builds_the_demo_and_a_second_run_adds_nothing(
 
 
 @pytest.mark.asyncio
+async def test_an_existing_studio_profile_gets_the_demo_payment_link(
+    db_async: AsyncSession,
+) -> None:
+    # #2124 item 12: a staging database seeded before the link existed must get it on
+    # the next run, or its deposits have no online route.
+    await seed.seed_demo(db_async)
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == seed.STUDIO_ID)
+    )
+    assert profile is not None
+    profile.deposit_payment_link = None
+    await db_async.commit()
+
+    again = await seed.seed_demo(db_async)
+    await db_async.refresh(profile)
+
+    assert profile.deposit_payment_link == seed.DEMO_DEPOSIT_LINK
+    assert "studio:payment-link" in again.created
+
+
+@pytest.mark.asyncio
 async def test_nothing_is_left_to_email_a_demo_address(db_async: AsyncSession) -> None:
     await seed.seed_demo(db_async)
     waiting = await db_async.scalars(select(Outbox).where(Outbox.status == "pending"))

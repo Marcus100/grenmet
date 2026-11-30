@@ -7,6 +7,7 @@ import { CheckoutReturn } from "./checkout-return";
 const BOOKING = "8c7d3f0e-1111-4c53-9e0f-9d8f2b2f6c10";
 const CONFIRMING = /We are confirming your payment/u;
 const STILL_HELD = /Your time stays held for a short while/u;
+const THANK_YOU = /Thank you/u;
 
 const replace = vi.fn();
 
@@ -26,9 +27,13 @@ describe("CheckoutReturn", () => {
     rememberManagePath(BOOKING, "/salon/booking/tok");
     render(<CheckoutReturn bookingId={BOOKING} paid />);
     expect(replace).toHaveBeenCalledWith("/salon/booking/tok");
+    // The return is not the payment's proof: it is credited only by WiPay's webhook.
     expect(
-      screen.getByRole("heading", { name: "Thank you for your payment" })
+      screen.getByRole("heading", { name: "We're confirming your payment" })
     ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: THANK_YOU })
+    ).not.toBeInTheDocument();
   });
 
   it("explains where to find the booking after a payment from another browser", async () => {

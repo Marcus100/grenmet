@@ -10,6 +10,7 @@ import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
   type BookingAgenda,
+  type BookingAgendaItem,
   type BookingCalendarFeedLink,
   type BookingCalendarFeedStatus,
   type BookingClosureCreate,
@@ -79,6 +80,7 @@ import {
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
   bookingsRotateCalendarFeed,
+  bookingsSearchStudioBookings,
   bookingsSetCustomerNotes,
   bookingsUndoDepositReceived,
   bookingsUpdateProvider,
@@ -235,6 +237,20 @@ export function getAgenda(
       ...(query.providerId ? { provider_id: query.providerId } : {}),
       ...(query.statuses?.length ? { status: query.statuses } : {}),
     },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** The booking whose short reference is `reference` (case and spaces ignored), as a list of at most one. */
+export function searchBookingsByReference(
+  accessToken: string,
+  organisationId: string,
+  reference: string
+): Promise<BookingAgendaItem[]> {
+  return bookingsSearchStudioBookings({
+    client: studioClient(accessToken, organisationId),
+    query: { reference },
   })
     .unwrap()
     .catch(redactRequest);

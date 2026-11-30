@@ -65,6 +65,22 @@ const SOURCE_LABEL: Record<string, string> = {
   studio: "Entered by staff",
 };
 
+/** The short reference staff quote to a customer, shown in the header. */
+function ReferenceBadge({
+  reference,
+}: {
+  reference: string | null | undefined;
+}) {
+  if (!reference) {
+    return null;
+  }
+  return (
+    <span className="text-muted-foreground border-border inline-flex items-center rounded-full border px-3 text-sm">
+      {`Reference ${reference}`}
+    </span>
+  );
+}
+
 /** Read-only booking detail: customer, deposit and the status timeline. */
 export default async function StudioBookingPage({ params }: BookingPageProps) {
   const { id, orgSlug } = await params;
@@ -133,6 +149,7 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
         <div className="flex flex-wrap gap-2">
           <StatusBadge kind={kind} status={booking.status} />
           <HeaderDepositBadge booking={booking} kind={kind} state={deposit} />
+          <ReferenceBadge reference={booking.reference} />
         </div>
       </div>
 

@@ -180,10 +180,27 @@ export type Parish =
 /** Free walk-in, free with RSVP, or a paid ticket. */
 export type Admission = "free" | "rsvp" | "ticketed";
 
+/**
+ * An organiser's public contact and social links, as the API stores them:
+ * an https website, an email, an E.164 phone, WhatsApp digits and handles
+ * without "@" (a Facebook numeric id counts as a handle). Null when not set.
+ */
+export interface OrganiserLinks {
+  readonly email: string | null;
+  readonly facebook: string | null;
+  readonly instagram: string | null;
+  readonly phone: string | null;
+  readonly tiktok: string | null;
+  readonly website: string | null;
+  readonly whatsapp: string | null;
+}
+
 export interface Organiser {
   readonly bio: string;
   readonly followerCount: number;
   readonly id: string;
+  /** Public links (#1623); absent on hand-built test organisers means none. */
+  readonly links?: OrganiserLinks;
   /** Stored logo (an organisation upload); render it with `storedImageUrl`. */
   readonly logoFileId?: string | null;
   readonly name: string;

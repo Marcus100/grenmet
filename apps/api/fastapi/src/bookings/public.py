@@ -498,6 +498,15 @@ def account_signup_url(slug: str) -> str:
     )
 
 
+def _mail_reference(booking: Booking) -> str:
+    """The reference a customer quotes: the short one (``BBB-1001``). Only a
+    booking made before references existed has none, and it shows the first eight
+    characters of its id, as it always did (#1952)."""
+    if booking.reference:
+        return booking.reference
+    return str(booking.id).replace("-", "")[:8].upper()
+
+
 def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmail:
     """The mail's facts. ``token`` is the legacy random token, given only where it
     is still at hand (the create that minted it). Otherwise the mail carries a
@@ -519,7 +528,7 @@ def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmai
         account_invite_url=account_invite_for(profile, managed.contact),
         duration_min=total_minutes(managed),
         add_ons=tuple(line.name for line in managed.add_ons),
-        reference=str(managed.booking.id).replace("-", "")[:8].upper(),
+        reference=_mail_reference(managed.booking),
         cancel_cutoff_hours=profile.cancel_cutoff_hours,
         booking_policy=profile.booking_policy,
         deposit_non_refundable=managed.booking.deposit_non_refundable,
