@@ -52,7 +52,6 @@ export interface DashNavItem {
 
 export const PICK_EVENT_HINT = "Pick an event";
 export const TICKETED_ONLY_HINT = "Ticketed events only";
-export const COMING_SOON_HINT = "Coming soon";
 
 /**
  * The organiser nav. Event-scoped items link into the selected event; with no
@@ -95,7 +94,7 @@ export function dashNavigation(event: ShellEvent | null): DashNavItem[] {
     scoped("door", "Door & box office", path("/door"), true),
     scoped("finance", "Finance", path("/settlement"), true),
     { key: "team", label: "Team and roles", href: "/dash/team" },
-    { key: "settings", label: "Settings", href: null, hint: COMING_SOON_HINT },
+    { key: "settings", label: "Settings", href: "/dash/settings" },
   ];
 }
 

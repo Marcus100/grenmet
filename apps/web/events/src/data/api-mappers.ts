@@ -108,6 +108,15 @@ export function toOrganiser(organiser: OrganiserPublic): Organiser {
     verified: organiser.verified,
     organisationId: organiser.organisation_id ?? null,
     logoFileId: organiser.logo_file_id ?? null,
+    links: {
+      website: organiser.website_url ?? null,
+      email: organiser.public_email ?? null,
+      phone: organiser.public_phone ?? null,
+      whatsapp: organiser.whatsapp ?? null,
+      instagram: organiser.instagram ?? null,
+      facebook: organiser.facebook ?? null,
+      tiktok: organiser.tiktok ?? null,
+    },
     followerCount: organiser.follower_count,
     viewerFollowing: organiser.viewer_following ?? null,
   };

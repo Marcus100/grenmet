@@ -25,15 +25,39 @@ class Brand:
     name: str | None = None
     accent: str | None = None
     logo: layout.Logo | None = None
+    #: The organiser's public email and phone (#1623), shown to ticket holders.
+    email: str | None = None
+    phone: str | None = None
 
 
 def brand(
-    name: str | None, brand_color: str | None, logo_file_id: uuid.UUID | None
+    name: str | None,
+    brand_color: str | None,
+    logo_file_id: uuid.UUID | None,
+    *,
+    email: str | None = None,
+    phone: str | None = None,
 ) -> Brand:
     """The organiser's brand. The logo needs a public API address and the name (alt text)."""
     url = public_file_url(logo_file_id)
     logo = layout.Logo(url, alt=name) if url and name else None
-    return Brand(name=name or None, accent=brand_color, logo=logo)
+    return Brand(
+        name=name or None,
+        accent=brand_color,
+        logo=logo,
+        email=email or None,
+        phone=phone or None,
+    )
+
+
+def contact_line(look: Brand) -> str | None:
+    """ "Contact the organiser: <email> or <phone>." from the organiser's public
+    contact, or None when it has set neither. Plain text: mail clients link the
+    address and number themselves, and the layout only links http(s) addresses."""
+    ways = [way for way in (look.email, look.phone) if way]
+    if not ways:
+        return None
+    return f"Contact the organiser: {' or '.join(ways)}."
 
 
 def _money(minor: int, currency: str) -> str:
@@ -137,6 +161,7 @@ def order_confirmation(
         else ()
     )
     look = brand or Brand()
+    contact = contact_line(look)
     card = layout.EmailCard(
         accent=safe_accent(look.accent),
         logo=look.logo,
@@ -158,10 +183,15 @@ def order_confirmation(
         primary=layout.Action("View tickets", tickets_url),
         secondary=_calendar(title, starts_at, ends_at, venue),
         policy=policy,
+        quiet=contact,
         footer=(
-            "You are getting this email because you bought tickets on Barrels Events. "
-            f"Questions about this event: contact {organiser or 'the organiser'} through "
-            "Barrels Events."
+            "You are getting this email because you bought tickets on Barrels Events."
+            + (
+                ""
+                if contact
+                else " Questions about this event: contact "
+                f"{organiser or 'the organiser'} through Barrels Events."
+            )
         ),
     )
     return layout.with_subject(f"Your tickets for {title}", card)
@@ -260,6 +290,7 @@ def event_reminder(
         primary=layout.Action("View tickets", tickets_url),
         secondary=_calendar(title, starts_at, ends_at, venue),
         policy=("Show your QR code at the door from My tickets.",),
+        quiet=contact_line(look),
         footer="You are getting this email because you hold a ticket for this event.",
     )
     return layout.with_subject(f"Reminder: {title} is coming up", card)

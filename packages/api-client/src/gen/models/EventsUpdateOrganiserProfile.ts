@@ -54,7 +54,8 @@ export type EventsUpdateOrganiserProfileStatus429 = ApiError | ErrorMessage;
  *
  * The slug is not editable here, so an unknown field (such as ``slug``) is a 422.
  * Null is refused for name and bio; leave a field out to keep it. Null or blank
- * clears ``brand_color``.
+ * clears ``brand_color`` and each public link. Links are stored normalised (see
+ * ``src.utils.social``), so a changed spelling of the same handle is no change.
  * @type object
  */
 export type EventsUpdateOrganiserProfileBody = OrganiserProfileUpdate;

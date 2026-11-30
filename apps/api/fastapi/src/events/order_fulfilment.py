@@ -132,7 +132,13 @@ def _brand(organiser: Organiser | None) -> emails.Brand:
     """The organiser's accent and logo for a buyer's mail; the Barrels look if unknown."""
     if organiser is None:
         return emails.Brand()
-    return emails.brand(organiser.name, organiser.brand_color, organiser.logo_file_id)
+    return emails.brand(
+        organiser.name,
+        organiser.brand_color,
+        organiser.logo_file_id,
+        email=organiser.public_email,
+        phone=organiser.public_phone,
+    )
 
 
 async def _queue_receipt(
