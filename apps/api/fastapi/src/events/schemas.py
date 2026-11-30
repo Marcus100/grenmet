@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     ConfigDict,
+    EmailStr,
     Field,
     StringConstraints,
     field_validator,
@@ -15,10 +16,13 @@ from pydantic import (
 from src.email_colour import normalise_hex
 from src.models import BaseModel, UtcDateTime
 from src.payments.models import IntentStatus, ProviderKey
+from src.utils import social
+from src.utils.phone import blank_to_none, normalise_phone
 
 from .refund_policy import CUTOFF_HOURS_MAX
 from .refund_policy import FeeType as FeeTypeName
 from .refund_policy import RefundPolicy as RefundPolicyName
+from .urls import normalise_https_url
 
 Category = Literal[
     "fete",
@@ -129,6 +133,20 @@ class OrganiserPublic(BaseModel):
     logo_file_id: uuid.UUID | None = None
     #: Accent colour for the organiser's mail (`#rrggbb`), null for the Barrels navy.
     brand_color: str | None = None
+    #: The organiser's own site, an https address.
+    website_url: str | None = None
+    #: Public contact email for buyers.
+    public_email: str | None = None
+    #: Public contact phone in E.164 (`+14734401234`).
+    public_phone: str | None = None
+    #: WhatsApp number as digits with the country code, for `https://wa.me/<digits>`.
+    whatsapp: str | None = None
+    #: Instagram handle without `@`, for `https://www.instagram.com/<handle>`.
+    instagram: str | None = None
+    #: Facebook username, or a numeric profile id (`profile.php?id=<id>`).
+    facebook: str | None = None
+    #: TikTok handle without `@`, for `https://www.tiktok.com/@<handle>`.
+    tiktok: str | None = None
     follower_count: int
     viewer_following: bool | None = None
 
@@ -449,7 +467,8 @@ class OrganiserProfileUpdate(BaseModel):
 
     The slug is not editable here, so an unknown field (such as ``slug``) is a 422.
     Null is refused for name and bio; leave a field out to keep it. Null or blank
-    clears ``brand_color``."""
+    clears ``brand_color`` and each public link. Links are stored normalised (see
+    ``src.utils.social``), so a changed spelling of the same handle is no change."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -465,6 +484,43 @@ class OrganiserProfileUpdate(BaseModel):
     ) = None
     #: `#rrggbb`. Unlike name and bio, null (or blank) clears it: the navy is the default.
     brand_color: str | None = Field(default=None, max_length=7)
+    # Public links (#1623). Like brand_color, null or blank clears each one.
+    website_url: str | None = Field(
+        default=None,
+        max_length=500,
+        description="The organiser's own site; https only.",
+    )
+    public_email: EmailStr | None = Field(
+        default=None, max_length=254, description="Public contact email for buyers."
+    )
+    public_phone: str | None = Field(
+        default=None,
+        max_length=32,
+        description="Public contact phone with its country code; stored in E.164.",
+    )
+    whatsapp: str | None = Field(
+        default=None,
+        max_length=32,
+        description="WhatsApp number with its country code; stored as digits.",
+    )
+    instagram: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Instagram handle, with or without @, or an https instagram.com "
+        "profile address; stored as the handle.",
+    )
+    facebook: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Facebook username or an https facebook.com profile address; "
+        "stored as the username (or the numeric id of a profile.php address).",
+    )
+    tiktok: str | None = Field(
+        default=None,
+        max_length=200,
+        description="TikTok handle, with or without @, or an https tiktok.com/@ "
+        "address; stored as the handle.",
+    )
 
     @field_validator("name", "bio")
     @classmethod
@@ -477,6 +533,42 @@ class OrganiserProfileUpdate(BaseModel):
     @classmethod
     def _brand_color(cls, value: object) -> str | None:
         return normalise_hex(value)
+
+    @field_validator("website_url", mode="before")
+    @classmethod
+    def _website(cls, value: object) -> str | None:
+        text = blank_to_none(value)
+        return None if text is None else normalise_https_url(text)
+
+    @field_validator("public_email", mode="before")
+    @classmethod
+    def _email(cls, value: object) -> str | None:
+        return blank_to_none(value)
+
+    @field_validator("public_phone", mode="before")
+    @classmethod
+    def _phone(cls, value: object) -> str | None:
+        return normalise_phone(value)
+
+    @field_validator("whatsapp", mode="before")
+    @classmethod
+    def _whatsapp(cls, value: object) -> str | None:
+        return social.normalise_whatsapp(value)
+
+    @field_validator("instagram", mode="before")
+    @classmethod
+    def _instagram(cls, value: object) -> str | None:
+        return social.normalise_instagram(value, schemes=("https",))
+
+    @field_validator("facebook", mode="before")
+    @classmethod
+    def _facebook(cls, value: object) -> str | None:
+        return social.normalise_facebook(value)
+
+    @field_validator("tiktok", mode="before")
+    @classmethod
+    def _tiktok(cls, value: object) -> str | None:
+        return social.normalise_tiktok(value)
 
 
 class OrganiserReview(BaseModel):

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeManagedEvent } from "@/test/factories";
 import {
-  COMING_SOON_HINT,
   dashNavigation,
   initialsOf,
   PICK_EVENT_HINT,
@@ -46,10 +45,10 @@ describe("dashNavigation with a selected ticketed event", () => {
     expect(item(nav, "team").href).toBe("/dash/team");
   });
 
-  it("leaves Settings unlinked and marked Coming soon, with no badge", () => {
+  it("links Settings to the organiser profile page, with no hint", () => {
     const settings = item(nav, "settings");
-    expect(settings.href).toBeNull();
-    expect(settings.hint).toBe(COMING_SOON_HINT);
+    expect(settings.href).toBe("/dash/settings");
+    expect(settings.hint).toBeUndefined();
   });
 
   it("has no hard-coded badge text on any item", () => {

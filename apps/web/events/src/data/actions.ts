@@ -33,8 +33,10 @@ import {
   eventsUnsaveListing,
   eventsUpdateManagedListing,
   eventsUpdateMyProfile,
+  eventsUpdateOrganiserProfile,
   type ListingUpsert,
   type OrganiserCreate,
+  type OrganiserProfileUpdate,
   type ProfileUpdate,
   type ReportCreate,
   ResponseError,
@@ -579,6 +581,34 @@ export async function finishUpload(organisationId: string, uploadId: string) {
       path: { upload_id: uploadId },
     }).unwrap();
     return stored.id;
+  });
+}
+
+/**
+ * Saves the organiser's public profile from Settings: name, bio and the public
+ * links. A blank link clears it; the API validates and normalises each one and
+ * logs only the names of the fields that changed. Brand colour is not sent here.
+ */
+export async function saveOrganiserProfile(
+  profile: Required<
+    Pick<
+      OrganiserProfileUpdate,
+      | "name"
+      | "bio"
+      | "website_url"
+      | "public_email"
+      | "public_phone"
+      | "whatsapp"
+      | "instagram"
+      | "facebook"
+      | "tiktok"
+    >
+  >
+) {
+  const organiser = await chosenOrganiser();
+  const query = organiser ? { organiser } : {};
+  return await run("events-organiser-profile", async (options) => {
+    await eventsUpdateOrganiserProfile({ ...options, query, body: profile });
   });
 }
 
