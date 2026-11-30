@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-22
+**Last updated:** 2026-11-30
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -176,12 +176,12 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 
 | Site | Production |
 | --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects) |
+| Barrels company homepage (`apps/web/barrels`) | `barrels.gd`; `www.barrels.gd` still answers 200 until the owner adds the redirect rule (`docs/deployment.md`, "www.barrels.gd redirect", #1657) |
 | elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` |
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md`.
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026).
 
 ### Planned host changes and new hosts
 
@@ -192,17 +192,19 @@ the Status says so.
 | --- | --- | --- | --- |
 | `admin.barrels.gd` | Barrels staff and superuser console (`apps/web/admin`) | 3012 | Live: the Barrels console (`apps/web/admin`) |
 | `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
-| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move |
+| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Answers 403 from the origin gate until it joins the `unused-planned` router (owner step, `docs/deployment.md`, "hr.barrels.gd answers 403") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
-| `bus.barrels.gd` | Sector product (Mobility cluster) | 3038 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
+| `bus.barrels.gd` | Sector product (Mobility cluster); the GAA bus PWA (3062) may take the host instead (#1656) | 3038 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
 | `park.barrels.gd` | Sector product (Mobility cluster) | 3039 | Reserved; building is gated on validated demand |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved |
 | `status.barrels.gd` | Status page | 3021 | Reserved; redirects to the homepage until built (#1657) |
+| `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
+| `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; answers Cloudflare 526 until it gets a router and an origin certificate (#1657) |
 
 ### Host classes and rules
 
@@ -216,7 +218,8 @@ the Status says so.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
   owner exception; `sales` stays retired. The host moves out of the retired
-  table when the app is built.
+  table when the app is built. Until then `salesbus.barrels.gd` answers
+  Cloudflare 526 (no router or origin certificate; #1657).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -288,7 +291,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
-- **Product and client hosts:** bookings, events, hr, shop, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms.
+- **Product and client hosts:** bookings, events, hr, shop, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, salesbus, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders.

@@ -1269,8 +1269,9 @@ services:
       #    must also be in PRIVATE_HOSTS (scripts/production/cloudflare_rulesets.py)
       #    and the docs/ports.md domain table, and the origin-header rule must be
       #    re-applied, or the origin gate answers 403. salesbus (a retired label
-      #    until ADR-0063's app) and janitor (not a reserved name yet) are left
-      #    out: scripts/ci/check-ports.mjs refuses to route them.
+      #    until ADR-0063's app) is left out: scripts/ci/check-ports.mjs
+      #    refuses to route it. janitor and hr are not here yet: adding either
+      #    needs PRIVATE_HOSTS first (owner-merge; docs/deployment.md, #1657).
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`) || Host(`status.${BASE_DOMAIN}`)"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.priority=2"

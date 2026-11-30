@@ -627,34 +627,139 @@ ssh -L 8080:127.0.0.1:8080 <user>@<droplet>   # then open http://localhost:8080/
 
 ## Canonical app domains
 
-The active release pipelines use `docker-compose.deploy.yml` with
-`production.env` or `staging.env`. This table describes repository configuration, not proof of a completed deployment.
-The following routes replace the prototype
-hurricane/spice hosts; no legacy redirects are installed.
+Every live and planned host, in one table. Hosting is either **Cloudflare
+Pages** (static sites, production only, each with its own DNS record) or
+**DigitalOcean** (the Traefik stack in `infra/docker/docker-compose.deploy.yml`,
+run with `production.env` or `staging.env`, reached through the `*.barrels.gd`
+and `*.staging.barrels.gd` wildcard records). Barrels Grenada builds and runs
+every app; the Owner column is whose product or data it is (ADR-0033). Ports,
+reserved names and the Traefik router check live in [docs/ports.md](ports.md).
 
-| App | Local port | Production | Staging |
-| --- | --- | --- | --- |
-| Barrels homepage | Static | https://barrels.gd (Cloudflare Pages; www redirects here) | Cloudflare Pages branch previews |
-| Auth | 3000 | https://auth.barrels.gd | https://auth.staging.barrels.gd |
-| Barrels admin (staff console) | 3012 | https://admin.barrels.gd | https://admin.staging.barrels.gd |
-| GAA Admin (GMS/GAA portal) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd |
-| Docs | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd |
-| Weather | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd |
-| Signal | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd |
-| MBIA | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd |
-| Events | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd |
-| CAP alert hub | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd |
-| GMS Dashboard | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd |
-| Bookings | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd |
-| Account | 3018 | https://account.barrels.gd | https://account.staging.barrels.gd |
-| Elections | 3007 | https://elections.barrels.gd (Cloudflare Pages) | Cloudflare Pages branch previews |
-| CMS (Payload) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd |
-| Commit (engineering blog) | 3019 | https://commit.barrels.gd (Cloudflare Pages) | Cloudflare Pages branch previews |
-| Printix scanner (PWA) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd |
-| HR (Barrels Human Resource) | 3016 | https://hr.barrels.gd (not deployed; answers 403 from Traefik's origin gate because `hr` has no router and is not in the Cloudflare origin-header host list, issue #1657) | https://hr.staging.barrels.gd |
-| FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd |
+Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
+30 Nov 2026 (issue #1657), production first, then staging. Every staging web
+host behind Traefik answers 401 (basic auth) by design; the Pages sites have no
+staging host. Re-run the loop at the end of this section after a host change.
 
-Planned hosts with no app yet: `shop`, `bus`, `status` and `mail` have Traefik's `unused-planned` router and their own certificates and send a temporary redirect to `https://barrels.gd/` (issue #1657; behind the Cloudflare origin gate they answer 403 until the origin-header rule is re-applied with them, `docs/operations/cloudflare-proxy.md` step 3). `salesbus` and `janitor` (and any other unrouted name under the wildcard) still answer Cloudflare error 526: the lowest-priority `unused-host` router redirects them too, but only on Traefik's default certificate, which Cloudflare Full (strict) rejects until the owner chooses a certificate option (issue #1657). Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to `janitor.barrels.gd` (a PWA) and bus to its own app or PWA. Domains held by others, not controlled by Barrels yet: `weather.gd`, `gaa.gd` and the Babydoll salon's own domain. Live check on 22 Nov 2026: `www.barrels.gd` answers 200 where this document says it redirects to the apex (issue #1657).
+| Host | App (local port) | Owner | Hosting | Status, 30 Nov 2026 |
+| --- | --- | --- | --- | --- |
+| `barrels.gd` | Barrels company homepage (`apps/web/barrels`, static) | Barrels | Cloudflare Pages (`barrels`) | Live: 200 |
+| `www.barrels.gd` | Alias of the homepage | Barrels | Cloudflare Pages custom domain | 200; should be a 301 to the apex: [owner step below](#wwwbarrelsgd-redirect-owner-step) |
+| `auth.barrels.gd` | Barrels ID sign-in (`apps/web/auth`, 3000) | Barrels | DigitalOcean | Live: 200; staging 401 |
+| `account.barrels.gd` | Barrels account (`apps/web/account`, 3018) | Barrels | DigitalOcean | Live: 307 to `/signin`; staging 401 |
+| `admin.barrels.gd` | Barrels staff and superuser console (`apps/web/admin`, 3012) | Barrels | DigitalOcean, behind Cloudflare Access | Live: 302 to the Cloudflare Access sign-in; staging 401 |
+| `api.barrels.gd` | FastAPI (8000) | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
+| `bookings.barrels.gd` | Barrels Bookings (`apps/web/bookings`, 3015) | Barrels | DigitalOcean | Live: 200; staging 401 |
+| `events.barrels.gd` | Barrels Events (`apps/web/events`, 3009) | Barrels | DigitalOcean | Live: 200; staging 401 |
+| `signal.barrels.gd` | Signal (`apps/web/signal`, 3004) | Barrels | DigitalOcean | Live: 200; staging 401 |
+| `elections.barrels.gd` | Elections Grenada (`apps/web/elections`, 3007) | Barrels | Cloudflare Pages | Live: 200 |
+| `commit.barrels.gd` | Commit, the engineering blog (`apps/web/commit`, 3019) | Barrels | Cloudflare Pages | Live: 200 |
+| `scan.barrels.gd` | Printix ticket scanner PWA (`apps/pwa/printix`, 3064) | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; `scan.staging.barrels.gd` also answers 200 from Pages |
+| `gms.barrels.gd` | GMS/GAA staff portal (`apps/web/gaa-admin`, 3001) | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
+| `weather.barrels.gd` | Public weather site (`apps/web/gms`, 3003) | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| `cap.barrels.gd` | Public CAP alert hub (`apps/web/cap`, 3010) | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| `gmsdash.barrels.gd` | GMS Dashboard (`apps/web/gmsdash`, 3013) | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| `cms.barrels.gd` | Payload CMS for GMS editorial content (`apps/web/cms`, 3006) | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| `docs.barrels.gd` | Docs (`apps/web/docs`, 3002) | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| `mbia.barrels.gd` | MBIA airport site (`apps/web/mbia`, 3005) | GAA (client) | DigitalOcean | Live: 200; staging 401 |
+| `babydollbeautybar.com` | Babydoll Beauty Bar site (`apps/web/babydoll`, 3014) | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
+| `babydoll.barrels.gd` | Same Pages project as the Babydoll site | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
+| `adminer.barrels.gd` | Adminer database browser (8080) | Barrels | DigitalOcean, staging profile only | Staging 401 (basic auth). Production has no Adminer: 302 to the homepage from the `unused-host` router |
+| `hr.barrels.gd` | Barrels HR (`apps/web/hr`, 3016), scaffolded | Barrels | DigitalOcean, planned | Not deployed: 403 on production and staging (the origin gate, [below](#hrbarrelsgd-answers-403)) |
+| `shop.barrels.gd` | Shopkeeping (3008), reserved | Barrels | DigitalOcean, `unused-planned` router | Planned: 302 to the homepage; staging 401 |
+| `bus.barrels.gd` | Bus app or PWA (3038 sector product, 3062 GAA bus PWA) | To be decided (issue #1656) | DigitalOcean, `unused-planned` router | Planned: 302 to the homepage; staging 401 |
+| `status.barrels.gd` | Status page (3021), reserved | Barrels | DigitalOcean, `unused-planned` router | Planned: 302 to the homepage; staging 401 |
+| `mail.barrels.gd` | Reserved mail name, no app | Barrels | DigitalOcean, `unused-planned` router | Reserved: 302 to the homepage; staging 401 |
+| `salesbus.barrels.gd` | Salesbus app (`apps/pwa/salesbus`, 3030, ADR-0063), not built | Barrels | Planned | 526 on production and staging (no certificate on the origin) |
+| `janitor.barrels.gd` | Janitor PWA (3061), not built | GAA (client) | Planned (a PWA) | 526 on production and staging (no certificate on the origin) |
+| `developers.barrels.gd` | Developer portal (3020), reserved | Barrels | Planned | 526 |
+| Any other `*.barrels.gd` name | None | — | DigitalOcean wildcard, `unused-host` router | 526 (Traefik's default certificate) |
+
+Planned hosts with no app yet: `shop`, `bus`, `status` and `mail` have
+Traefik's `unused-planned` router and their own certificates and send a
+temporary redirect to `https://barrels.gd/` (issue #1657). `salesbus`,
+`janitor`, `developers` and any other unrouted name under the wildcard answer
+Cloudflare error 526: the lowest-priority `unused-host` router redirects them
+too, but only on Traefik's default certificate, which Cloudflare Full (strict)
+rejects until the owner chooses a certificate option (issue #1657, item 1).
+Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
+moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
+`janitor.barrels.gd` (a PWA) and bus to its own app or PWA. Domains held by
+others, not controlled by Barrels yet: `weather.gd` (timed out on 30 Nov 2026)
+and `gaa.gd` (answers 200 from a host Barrels does not run).
+
+Re-check every host with:
+
+```bash
+for h in barrels.gd www.barrels.gd auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia adminer hr shop bus status mail salesbus janitor developers; do
+  case $h in *.*) host=$h ;; *) host=$h.barrels.gd ;; esac
+  printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
+done
+```
+
+### www.barrels.gd redirect (owner step)
+
+`www.barrels.gd` serves the homepage with 200 instead of redirecting to the apex,
+so search engines and links see two copies of the site. It cannot be fixed in
+the repository: Cloudflare Pages' `_redirects` file does not support
+domain-level (host-based) redirects, and a Pages Function would turn every
+static request into a Worker run. The fix is one free Cloudflare Single Redirect
+rule in the `barrels.gd` zone:
+
+1. Cloudflare dashboard → `barrels.gd` → **Rules** → **Overview** →
+   **Create rule** → **Redirect Rule** (the "Redirect from WWW to root"
+   template fills in the same values).
+2. **Rule name:** `www to apex (barrels.gd)`.
+3. **If incoming requests match:** Custom filter expression, edit expression:
+   `(http.host eq "www.barrels.gd")`.
+4. **Then:** URL redirect, **Type** Dynamic, **Expression**
+   `concat("https://barrels.gd", http.request.uri.path)`, **Status code** 301,
+   **Preserve query string** on.
+5. **Deploy.** Keep the `www` DNS record proxied (orange cloud), or the rule
+   never runs. The `www` custom domain can stay on the Pages project.
+6. Check: `curl -sSI 'https://www.barrels.gd/contact/?x=1'` answers 301 with
+   `location: https://barrels.gd/contact/?x=1`, and `curl -sSI https://barrels.gd/`
+   still answers 200. Keep `https://www.barrels.gd` in production
+   `BACKEND_CORS_ORIGINS` until the rule has been live for a while; a cached old
+   page may still post from it.
+
+### hr.barrels.gd answers 403
+
+`hr.barrels.gd` and `hr.staging.barrels.gd` answer `403` with the body
+`Forbidden` and Traefik's security headers (30-day HSTS, `SAMEORIGIN`), so the
+response comes from the origin, not from Cloudflare or the HR app. Cause: the
+HR app is scaffolded but not deployed, so Compose has no `hr` router, and `hr`
+is in neither host list of `scripts/production/cloudflare_rulesets.py`. The
+Cloudflare origin-header rule therefore never adds the `X-Barrels-Origin`
+header for `hr`, and Traefik's `origin-gate` router (priority 1000000) refuses
+the request with 403 before any other router. (The TLS handshake still works,
+most likely because Traefik's certificate store still holds and renews the
+certificate of the old `web-hr` router removed in June 2026; that is why `hr`
+shows 403 where `salesbus` shows 526.)
+
+The gate is not an intended HR restriction: nothing in ADR-0043 or
+`apps/web/hr/AGENTS.md` asks for one, and it leaks nothing because no app sits
+behind it. To make `hr` behave like the other planned hosts (302 to the
+homepage until the HR app ships), one owner-merge change and one Cloudflare
+run are needed:
+
+1. In one pull request: add `"hr"` to `PRIVATE_HOSTS` in
+   `scripts/production/cloudflare_rulesets.py` (owner-merge path) and add
+   ``Host(`hr.${BASE_DOMAIN}`)`` plus a `tls.domains[4].main=hr.${BASE_DOMAIN}`
+   label to the `unused-planned` router in `docker-compose.deploy.yml`; move the
+   `hr` row of `docs/ports.md` into the `unused-planned` row of "Served by the
+   DigitalOcean stack". `scripts/production/cloudflare-proxy.test.mjs` fails if
+   only the router half lands.
+2. After the release that carries it, re-apply the origin header for each
+   environment (`docs/operations/cloudflare-proxy.md`, step 3):
+   `python3 scripts/production/cloudflare-origin-header.py --environment staging --apply`,
+   then `--environment production --apply`.
+3. Check: `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://hr.barrels.gd/`
+   prints `302 https://barrels.gd/`.
+
+When the HR app is deployed instead, it gets its own `web-hr` router and moves
+`hr` from `PRIVATE_HOSTS`' planned block to its class in the same change.
+
+### DNS, certificates and rollout
 
 Cloudflare wildcard A records point `*.barrels.gd` to the production droplet and
 `*.staging.barrels.gd` to the staging droplet (IPs: see the DigitalOcean dashboard). Staging has been behind the Cloudflare proxy since 1 Nov 2026 and production since 17 Nov 2026
