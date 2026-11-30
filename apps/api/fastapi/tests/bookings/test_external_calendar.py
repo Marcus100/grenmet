@@ -1164,3 +1164,71 @@ async def test_a_control_character_in_the_address_is_refused_without_echo(
     assert response.status_code == 422, response.text
     assert HOST not in response.text
     assert "ics/a" not in response.text
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_claim_matches_only_an_enabled_feed_with_no_newer_attempt(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    feed_id = uuid.UUID(feed["id"])
+    now = utc_now()
+    assert await external_calendar._claim_attempt(async_session_factory, feed_id, now)
+    # The same attempt time is not strictly newer than the recorded one.
+    assert not await external_calendar._claim_attempt(
+        async_session_factory, feed_id, now
+    )
+    await db_async.execute(
+        update(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.id == feed_id)
+        .values(enabled=False)
+    )
+    await db_async.commit()
+    later = now + timedelta(seconds=5)
+    assert not await external_calendar._claim_attempt(
+        async_session_factory, feed_id, later
+    )
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_one_failed_store_does_not_stop_the_other_feeds(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    first = await _connect(async_client, studio, url=f"https://{HOST}/ics/a.ics")
+    other = await _second_provider(async_client, studio)
+    second = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": other, "url": f"https://{HOST}/ics/b.ics"},
+    )
+    assert second.status_code == 201, second.text
+    _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
+    failing_id = first["id"]
+    original = external_calendar._store_result
+
+    async def selective(
+        session: AsyncSession, feed_id: uuid.UUID, **kwargs: Any
+    ) -> bool:
+        if str(feed_id) == failing_id:
+            raise RuntimeError("database unavailable")
+        return await original(session, feed_id, **kwargs)
+
+    monkeypatch.setattr(external_calendar, "_store_result", selective)
+    with pytest.raises(external_calendar.ExternalCalendarStoreError):
+        await external_calendar.refresh_due_feeds(async_session_factory)
+    db_async.expire_all()
+    stored = await db_async.scalar(
+        select(func.count())
+        .select_from(ExternalBusyPeriod)
+        .where(ExternalBusyPeriod.feed_id == uuid.UUID(second.json()["id"]))
+    )
+    assert stored == 1, "the other feed is still processed and stored"

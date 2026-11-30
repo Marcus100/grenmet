@@ -355,3 +355,43 @@ def test_a_huge_duration_is_skipped_and_counted() -> None:
     )
     assert reading.invalid_events == 1
     assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+
+
+def test_a_quoted_parameter_value_may_contain_a_colon() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                'DTSTART;X-SOURCE="urn:example:feed":20261205T130000Z',
+                "DTEND:20261205T140000Z",
+            )
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_a_quoted_parameter_value_may_contain_a_semicolon() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                'DTSTART;X-NOTE="a;b":20261205T090000',
+                'DTEND;TZID="America/New_York":20261205T100000',
+            )
+        )
+    )
+    # Floating 09:00 is the business zone (Grenada, UTC-4): 13:00 UTC. 10:00 in New
+    # York in December (UTC-5) is 15:00 UTC.
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 15))]
+
+
+def test_an_rdate_series_is_counted_and_its_first_occurrence_still_blocks() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE:20261210T130000Z,20261215T130000Z",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]

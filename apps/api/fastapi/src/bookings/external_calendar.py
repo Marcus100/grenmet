@@ -506,16 +506,32 @@ async def _targets(session_factory: SessionFactory) -> list[_Target]:
 
 async def _claim_attempt(
     session_factory: SessionFactory, feed_id: uuid.UUID, attempted_at: datetime
-) -> None:
-    """Record that this run is reading the feed now, before the read starts."""
+) -> bool:
+    """Record that this run is reading the feed now, if that is still true.
+
+    Matches only an enabled feed whose recorded attempt is older than ``attempted_at``
+    (or none). Returns False, with nothing changed, when the feed was deleted or
+    disabled or a newer attempt is already recorded, so no read starts for it.
+    """
     async with session_factory() as session:
-        await session.execute(
-            update(ExternalCalendarFeed)
-            .where(ExternalCalendarFeed.id == feed_id)
-            .values(last_attempt_at=attempted_at)
-            .execution_options(synchronize_session=False)
+        result = cast(
+            CursorResult[Any],
+            await session.execute(
+                update(ExternalCalendarFeed)
+                .where(
+                    ExternalCalendarFeed.id == feed_id,
+                    ExternalCalendarFeed.enabled.is_(True),
+                    or_(
+                        ExternalCalendarFeed.last_attempt_at.is_(None),
+                        ExternalCalendarFeed.last_attempt_at < attempted_at,
+                    ),
+                )
+                .values(last_attempt_at=attempted_at)
+                .execution_options(synchronize_session=False)
+            ),
         )
         await session.commit()
+    return result.rowcount == 1
 
 
 async def refresh_due_feeds(
@@ -532,34 +548,34 @@ async def refresh_due_feeds(
     - an organisation has at most one read in flight, so its slow feeds never
       occupy more than one of the ``WORKER_CONCURRENCY`` slots.
 
-    Each feed's attempt time is taken when its slot is acquired, so feeds read in the
-    same run get distinct times. The attempt is recorded before the read; the result
-    is stored only while that attempt is still the feed's current one. If results were
-    to be stored and none could be, the run raises ``ExternalCalendarStoreError``.
-    Only counts are logged.
+    Each feed's attempt time is taken when its slot is acquired and recorded with a
+    conditional claim; a feed whose claim does not match is not read. The result is
+    stored only while that attempt is still the feed's current one. Every feed is
+    processed even when some stores fail; if any store failed, the run then raises
+    ``ExternalCalendarStoreError``. Only counts are logged.
     """
     targets = await _targets(session_factory)
     started = clock()
     gate = asyncio.Semaphore(WORKER_CONCURRENCY)
     org_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
-    attempted_stores = 0
-    committed_stores = 0
 
     async def one(target: _Target) -> str:
-        nonlocal attempted_stores, committed_stores
         async with org_locks[target.org_id], gate:
             if clock() - started > RUN_BUDGET_SECONDS:
                 return "deferred"
             attempted_at = utc_now()
-            attempted_stores += 1
             try:
-                await _claim_attempt(session_factory, target.feed_id, attempted_at)
+                claimed = await _claim_attempt(
+                    session_factory, target.feed_id, attempted_at
+                )
             except Exception as exc:
                 logger.warning(
                     "External calendar attempt could not be recorded",
                     extra={"error_type": type(exc).__name__},
                 )
                 return "store_error"
+            if not claimed:
+                return "skipped"
             outcome = await read_target(target.url, target.zone_name, utc_now())
             try:
                 async with session_factory() as session:
@@ -576,7 +592,6 @@ async def refresh_due_feeds(
                     extra={"error_type": type(exc).__name__},
                 )
                 return "store_error"
-            committed_stores += 1
             if not stored:
                 return "superseded"
             return "ok" if outcome.reading is not None else "failed"
@@ -589,16 +604,17 @@ async def refresh_due_feeds(
     )
     logger.info(
         "External calendars read: %d succeeded, %d failed, %d deferred, "
-        "%d superseded, %d store errors",
+        "%d skipped, %d superseded, %d store errors",
         outcomes["ok"],
         outcomes["failed"],
         outcomes["deferred"],
+        outcomes["skipped"],
         outcomes["superseded"],
         outcomes["store_error"],
     )
-    if attempted_stores and not committed_stores:
+    if outcomes["store_error"]:
         raise ExternalCalendarStoreError(
-            f"none of {attempted_stores} external calendar results could be stored"
+            f"{outcomes['store_error']} external calendar results could not be stored"
         )
     return outcomes["ok"]
 

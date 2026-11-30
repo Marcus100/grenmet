@@ -28,6 +28,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # The foreign keys below take a lock on bookings.provider: fail fast rather than
+    # queue behind live traffic. Transaction-scoped, so it ends with the migration.
+    op.execute("SET LOCAL lock_timeout = '5s'")
     # Offline (``--sql``) there is no database to inspect: both tables are emitted.
     if context.is_offline_mode():
         missing_feed = missing_busy = True

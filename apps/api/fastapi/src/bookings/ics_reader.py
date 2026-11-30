@@ -19,7 +19,8 @@ Rules:
   change is still one day; its time part is exact. With neither, an all-day event is
   one day and a timed event is zero length (dropped).
 - ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are not busy.
-- A recurring event (``RRULE``) is counted in ``recurring_skipped``. Its first
+- A recurring event (``RRULE``, or ``RDATE`` extra dates) is counted in
+  ``recurring_skipped``. Its first
   occurrence (``DTSTART``..``DTEND``) still blocks; its later occurrences are not
   expanded, which Studio reports.
 - An event whose dates cannot be represented is skipped and counted in
@@ -85,9 +86,32 @@ def _unfold(text: str) -> list[str]:
     return ["".join(parts) for parts in pieces]
 
 
+def _split_unquoted(text: str, separator: str, limit: int = -1) -> list[str]:
+    """Split ``text`` on ``separator`` outside double quotes (RFC 5545 parameter
+    values may be quoted and then contain ``:``, ``;`` or ``,``). At most ``limit``
+    splits when ``limit`` is positive."""
+    parts: list[str] = []
+    current: list[str] = []
+    quoted = False
+    splits = 0
+    for char in text:
+        if char == '"':
+            quoted = not quoted
+        elif char == separator and not quoted and (limit < 0 or splits < limit):
+            parts.append("".join(current))
+            current = []
+            splits += 1
+            continue
+        current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
 def _parse_line(line: str) -> tuple[str, _Prop]:
-    head, _, value = line.partition(":")
-    name, *raw_params = head.split(";")
+    """A content line: ``NAME;PARAM=value;...:VALUE``, quote-aware throughout."""
+    head, *rest = _split_unquoted(line, ":", limit=1)
+    value = rest[0] if rest else ""
+    name, *raw_params = _split_unquoted(head, ";")
     params: dict[str, str] = {}
     for raw in raw_params:
         key, _, param = raw.partition("=")
@@ -197,8 +221,9 @@ def _finish(
     counts: list[int],
 ) -> None:
     """Record one top-level VEVENT: its busy span, and whether it recurs."""
-    if "RRULE" in props:
-        counts[0] += 1  # the series is counted; its first occurrence still blocks
+    if "RRULE" in props or "RDATE" in props:
+        # The series is counted; its DTSTART occurrence still blocks.
+        counts[0] += 1
     if props.get("TRANSP", _Prop({}, "")).value.upper() == "TRANSPARENT":
         return
     if props.get("STATUS", _Prop({}, "")).value.upper() == "CANCELLED":

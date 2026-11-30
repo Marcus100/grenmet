@@ -37,7 +37,8 @@ def test_a_breadcrumb_message_with_a_url_is_reduced() -> None:
 
 def test_a_breadcrumb_without_a_url_is_unchanged() -> None:
     crumb = {"category": "query", "message": "SELECT 1", "data": {"rows": 1}}
-    assert telemetry.scrub_sentry_breadcrumb(crumb, {}) == crumb
+    expected = {"category": "query", "message": "SELECT 1", "data": {"rows": 1}}
+    assert telemetry.scrub_sentry_breadcrumb(crumb, {}) == expected
 
 
 def test_the_hook_is_installed_in_the_sentry_options() -> None:
