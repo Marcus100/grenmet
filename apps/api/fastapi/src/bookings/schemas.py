@@ -254,6 +254,10 @@ def normalise_policy(value: object) -> object:
     return kept.strip() or None
 
 
+#: The reminder lead times a business can choose (#1377); 24 is the default.
+ReminderLeadHours = Literal[2, 12, 24, 48]
+
+
 class BookingProfileUpdate(BaseModel):
     """Create or replace the organisation's booking profile."""
 
@@ -289,6 +293,15 @@ class BookingProfileUpdate(BaseModel):
             "customer may hold with this business. A public booking beyond it is "
             "refused with 409. Staff entries are not refused. Left out, the stored "
             "value is kept."
+        ),
+    )
+    reminder_lead_hours: ReminderLeadHours = Field(
+        default=24,
+        description=(
+            "Hours before the appointment the customer's reminder email goes out: "
+            "2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings "
+            "are reminded once; a booking already reminded is not reminded again "
+            "when this changes. Left out, the stored value is kept."
         ),
     )
     notify_email: EmailStr | None = None

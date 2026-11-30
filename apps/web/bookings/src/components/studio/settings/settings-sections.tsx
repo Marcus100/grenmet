@@ -38,6 +38,7 @@ import { HoursForm } from "@/components/studio/settings/hours-form";
 import { PaymentsPanel } from "@/components/studio/settings/payments-panel";
 import { ProfileForm } from "@/components/studio/settings/profile-form";
 import { ProviderForm } from "@/components/studio/settings/provider-form";
+import { ReminderForm } from "@/components/studio/settings/reminder-form";
 import { ServiceForm } from "@/components/studio/settings/service-form";
 import { NobodyDoesNotice } from "@/components/studio/settings/settings-ui";
 import { TimeOffSection } from "@/components/studio/settings/time-off";
@@ -563,6 +564,9 @@ export function PaymentsSection({
       ) : null}
       {profile !== null && editable ? (
         <BookingRequestsForm orgSlug={orgSlug} profile={profile} />
+      ) : null}
+      {profile !== null && editable ? (
+        <ReminderForm orgSlug={orgSlug} profile={profile} />
       ) : null}
       {profile !== null && !editable ? (
         <PaymentsSummary currency={currency} profile={profile} />

@@ -7,6 +7,7 @@ import type { BookingBusinessType } from "./BookingBusinessType.js";
 import type { BookingDepositCollection } from "./BookingDepositCollection.js";
 import type { BookingDepositMode } from "./BookingDepositMode.js";
 import type { BookingPaymentMode } from "./BookingPaymentMode.js";
+import type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./BookingProfilePublicPropertiesReminderLeadHoursEnum.js";
 
 export type BookingProfilePublic = {
   /**
@@ -83,6 +84,12 @@ export type BookingProfilePublic = {
    * @type integer | undefined
    */
   max_open_per_customer?: number;
+  /**
+   * @description Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.
+   * @default 24
+   * @type number | undefined
+   */
+  reminder_lead_hours?: BookingProfilePublicPropertiesReminderLeadHoursEnum;
   notify_email?: string | null;
   manage_url_template?: string | null;
   /**

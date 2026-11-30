@@ -1340,6 +1340,8 @@ export type { BookingPaymentStatus } from "./BookingPaymentStatus.js";
 export { bookingPaymentStatus } from "./BookingPaymentStatus.js";
 export type { BookingPaymentSummary } from "./BookingPaymentSummary.js";
 export type { BookingProfilePublic } from "./BookingProfilePublic.js";
+export type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./BookingProfilePublicPropertiesReminderLeadHoursEnum.js";
+export { bookingProfilePublicPropertiesReminderLeadHoursEnum } from "./BookingProfilePublicPropertiesReminderLeadHoursEnum.js";
 export type { BookingProfileUpdate } from "./BookingProfileUpdate.js";
 export type { BookingProviderCreate } from "./BookingProviderCreate.js";
 export type { BookingProviderPublic } from "./BookingProviderPublic.js";

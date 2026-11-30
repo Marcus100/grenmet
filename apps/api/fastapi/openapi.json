@@ -91585,6 +91585,9 @@
             "description": "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.",
             "default": 3
           },
+          "reminder_lead_hours": {
+            "$ref": "#/components/schemas/BookingProfilePublicPropertiesReminderLeadHoursEnum"
+          },
           "notify_email": {
             "anyOf": [
               {
@@ -92051,6 +92054,9 @@
             "title": "Max Open Per Customer",
             "description": "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.",
             "default": 3
+          },
+          "reminder_lead_hours": {
+            "$ref": "#/components/schemas/BookingProfilePublicPropertiesReminderLeadHoursEnum"
           },
           "notify_email": {
             "anyOf": [
@@ -148239,6 +148245,17 @@
           "OK",
           "ERROR"
         ]
+      },
+      "BookingProfilePublicPropertiesReminderLeadHoursEnum": {
+        "type": "integer",
+        "enum": [
+          2,
+          12,
+          24,
+          48
+        ],
+        "description": "Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.",
+        "default": 24
       },
       "BookingSignupCreatePropertiesTemplateAnyOfEnum": {
         "type": "string",
