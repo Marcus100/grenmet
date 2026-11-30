@@ -234,6 +234,9 @@ def link_host_allowed(link: str | None) -> bool:
     ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
     if not link:
         return True
+    if "\\" in link:
+        # Browsers read a backslash as a slash, so the host they reach can differ.
+        return False
     return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
 
 
@@ -641,9 +644,9 @@ class BookingProfilePublic(BookingProfileUpdate):
     @computed_field(  # type: ignore[prop-decorator]
         description=(
             "False when the stored payment link is on no accepted provider (it was saved "
-            "before the allowlist, or the list changed). The link is kept but is not "
+            "before the allowlist, or the list changed). The link is kept and is still "
             "offered to customers; the business should replace it. True when there is "
-            "no link."
+            "no link or it is on the list."
         )
     )
     @property

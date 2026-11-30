@@ -21,6 +21,14 @@ REFUSED = [
     "https://paypal.com.evil.com/salon",
     "https://pay.example.test/deposit/salon",
     "https://checkout.stripe.com/c/pay/cs_test",
+    # Browsers treat a backslash as a slash, so the host reached can be evil.com.
+    "https://evil.com\\.paypal.com/pay",
+    "https://paypal.com\\@evil.com/pay",
+    "https://evil.com/\\paypal.com",
+    "https://evil.com;.paypal.com/pay",
+    "https://evil.com%2f.paypal.com/pay",
+    "https://evil.com%5c.paypal.com/pay",
+    "https://evil.com\t.paypal.com/pay",
 ]
 
 
@@ -39,11 +47,19 @@ async def _put_link(
 
 
 @pytest.mark.parametrize("link", REFUSED)
-async def test_a_new_link_off_the_allowlist_answers_422_naming_the_providers(
+async def test_a_new_link_off_the_allowlist_is_refused_with_422(
     db_async: AsyncSession, async_client: httpx.AsyncClient, link: str
 ) -> None:
     studio = await _studio(db_async, async_client)
     response = await _put_link(async_client, studio, link)
+    assert response.status_code == 422, response.text
+
+
+async def test_a_refused_host_answers_422_naming_the_providers(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    response = await _put_link(async_client, studio, "https://evilpaypal.com/salon")
     assert response.status_code == 422, response.text
     for provider in (
         "wipayfinancial.com",
@@ -93,6 +109,7 @@ async def _store_link(db: AsyncSession, organisation_id: str, link: str | None) 
         ("https://buy.stripe.com/test_abc", True),
         (None, True),  # nothing to warn about
         (STORED_OFF_LIST, False),  # stored before the allowlist, or the list changed
+        ("https://evil.com\\.paypal.com/pay", False),  # stored, and not a plain host
     ],
 )
 async def test_the_studio_profile_flags_a_stored_link_off_the_list(

@@ -82,3 +82,18 @@ def test_an_allowlist_entry_must_be_a_bare_hostname(
     monkeypatch.setenv("PAYMENTS_PAYMENT_LINK_HOSTS", value)
     with pytest.raises(ValidationError):
         PaymentsConfig()
+
+
+@pytest.mark.parametrize(
+    "hostname",
+    [
+        "evil.com\\.paypal.com",  # a backslash read as a slash by browsers
+        "evil.com;.paypal.com",
+        "evil.com%2f.paypal.com",
+        "evil.com%5c.paypal.com",
+        "evil.com\t.paypal.com",
+        "paypal.com%2e.evil.com",
+    ],
+)
+def test_a_host_that_is_not_plain_labels_is_refused(hostname: str) -> None:
+    assert host_is_listed(hostname, DEFAULT_HOSTS) is False

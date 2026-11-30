@@ -523,7 +523,7 @@ async def wipay_return(*, session: SessionDep, request: Request) -> Any:
         # address and carries no personal data.
         return HTMLResponse(
             "<!doctype html><meta charset=utf-8><title>Payment received</title>"
-            "<p>Your payment was received. You can close this page.</p>"
+            "<p>We're confirming your payment. You can close this page.</p>"
         )
     raise ProviderUnavailableError("The return addresses for this payment are not set")
 

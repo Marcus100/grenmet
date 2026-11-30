@@ -117,6 +117,10 @@ def host_is_listed(hostname: str | None, hosts: Iterable[str]) -> bool:
     if not hostname:
         return False
     name = hostname.lower()
+    # The whole name must be plain labels: a backslash, ';', '%' or a space is never a
+    # host a browser reaches the listed provider on (``evil.com\.paypal.com``).
+    if _HOSTNAME.fullmatch(name) is None:
+        return False
     return any(name == host or name.endswith("." + host) for host in hosts)
 
 
