@@ -15,7 +15,7 @@ Additive: no table, column or constraint changes. The downgrade does nothing, be
 an index that is valid is the correct state for the previous schema too.
 
 Revision ID: bookingrefindexrepair20261129
-Revises: paymentswipay20261121
+Revises: eventsorglinks20261130
 """
 
 import sqlalchemy as sa
@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "bookingrefindexrepair20261129"
-down_revision = "paymentswipay20261121"
+down_revision = "eventsorglinks20261130"
 branch_labels = None
 depends_on = None
 

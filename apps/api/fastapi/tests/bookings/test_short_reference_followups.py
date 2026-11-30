@@ -172,7 +172,7 @@ def _scalar(query: str) -> object:
 
 
 def test_repair_migration_sits_on_the_current_head() -> None:
-    assert _migration_module(REPAIR).down_revision == "paymentswipay20261121"
+    assert _migration_module(REPAIR).down_revision == "eventsorglinks20261130"
 
 
 def test_repair_leaves_a_valid_index_alone() -> None:
