@@ -139,6 +139,39 @@ def test_upgrade_adds_the_column_with_default_24_and_a_validated_check(
     assert "36" not in definition
 
 
+def test_a_rerun_after_a_failed_validation_completes(
+    before_migration: tuple[Connection, ModuleType],
+) -> None:
+    # A deploy that failed on VALIDATE (lock timeout) leaves the column and the
+    # NOT VALID check committed, with the revision unstamped. The next deploy
+    # runs upgrade() again; it must skip what exists and finish the validation.
+    connection, migration = before_migration
+    connection.execute(
+        text(
+            f"ALTER TABLE bookings.profile ADD COLUMN {COLUMN} integer "
+            "NOT NULL DEFAULT 24"
+        )
+    )
+    connection.execute(
+        text(
+            f"ALTER TABLE bookings.profile ADD CONSTRAINT {CHECK} "
+            f"CHECK ({COLUMN} IN (2, 12, 24, 48)) NOT VALID"
+        )
+    )
+    connection.commit()
+    partial = _check(connection)
+    assert partial is not None
+    assert partial[1] is False
+
+    _run(connection, migration.upgrade)
+    check = _check(connection)
+    assert check is not None
+    assert check[1] is True
+    # Running it once more is also harmless.
+    _run(connection, migration.upgrade)
+    assert COLUMN in _profile_columns(connection)
+
+
 def test_the_validation_runs_after_the_add_has_committed() -> None:
     # The VALIDATE sits in autocommit_block, which commits the ALTER TABLE first,
     # so the scan never holds the ACCESS EXCLUSIVE lock.
