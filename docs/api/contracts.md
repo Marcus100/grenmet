@@ -1448,12 +1448,13 @@ carry `paused_at`. Studio writes are not refused yet (slice 4b).
 Deposits: when a service has a deposit (its own, or the business `deposit_mode` rule
 when the service has none) and the organisation holds the `payments`
 entitlement, `POST /bookings/public/{slug}/bookings` answers a booking in
-`pending_payment` with `payment_required: true` and a `checkout_url` (21 Nov 2026: the
+`pending_payment` (a deposit booking only; the slot is held meanwhile) with `payment_required: true` and a `checkout_url` (21 Nov 2026: the
 business's WiPay checkout when its account is ready; else the Stripe test checkout when
 configured; else the business's own `deposit_payment_link` (profile field, https only);
 else no online deposit, so the booking is made with `deposit_minor` 0 and paid in the
 salon). Staff confirm a payment-link deposit with `manual-deposit`. Unpaid bookings are
-cancelled and their slot released after `BOOKINGS_DEPOSIT_HOLD_MINUTES` (30). The business-wide
+cancelled and their slot released after the business's `deposit_hold_minutes` (profile field;
+null means 30). The business-wide
 deposit rule (`deposit_mode`, `deposit_percent`, `deposit_fixed_minor` on the profile) applies
 when a service has no deposit of its own and a payment route exists. `BookingPaymentSummary`
 and the studio detail carry `balance_at_salon_minor` (the price less the deposit); the customer
