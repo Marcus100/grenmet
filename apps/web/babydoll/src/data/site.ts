@@ -324,24 +324,93 @@ export const REVIEWS = [
 ] as const;
 
 export type PortfolioCategory = "lashes" | "brows" | "skin";
-// Photo slots. Add `image: "/portfolio/<file>.jpg"` and `alt` once the client
-// sends consented photos; tiles without an image show a placeholder.
+// Studio photos, sent by the client with her clients' consent (29 Nov 2026).
+// Files live in public/portfolio/ (resized, camera metadata removed). Captions
+// are generic until the client names the service behind each photo; do not
+// guess a service name. Every entry needs a unique `image`.
 export const PORTFOLIO: {
   label: string;
   category: PortfolioCategory;
   size?: "tall" | "wide";
-  image?: string;
-  alt?: string;
+  image: string;
+  alt: string;
 }[] = [
-  { label: "Volume full set", category: "lashes", size: "tall" },
-  { label: "Brow lamination", category: "brows" },
-  { label: "Classic full set", category: "lashes" },
-  { label: "Hybrid full set", category: "lashes", size: "wide" },
-  { label: "Custom facial glow", category: "skin", size: "tall" },
-  { label: "Sculpt & tint", category: "brows" },
-  { label: "Refill, before & after", category: "lashes" },
-  { label: "Hybrid tint & wax", category: "brows", size: "wide" },
-  { label: "Textured hybrid", category: "lashes" },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    size: "tall",
+    image: "/portfolio/lashes-01.jpg",
+    alt: "Client with full lash extensions and a gold chain, looking at the camera",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    size: "tall",
+    image: "/portfolio/lashes-02.jpg",
+    alt: "Smiling client with soft lash extensions and a gold name necklace",
+  },
+  {
+    label: "Brows and lashes",
+    category: "brows",
+    image: "/portfolio/brows-01.jpg",
+    alt: "Client on the pink studio bed with shaped brows and lash extensions",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-03.jpg",
+    alt: "Close-up of lash extensions on a client with twisted braids",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    size: "wide",
+    image: "/portfolio/lashes-04.jpg",
+    alt: "Client lying on the studio bed after a lash set, hands framing her face",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-05.jpg",
+    alt: "Client with a curly bun and lash extensions, sitting on the studio bed",
+  },
+  {
+    label: "Shaped brows",
+    category: "brows",
+    image: "/portfolio/brows-02.jpg",
+    alt: "Client in a blue head scarf framing her shaped brows with her hands",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-06.jpg",
+    alt: "Client with curly hair and lash extensions on the studio bed",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-07.jpg",
+    alt: "Lash extensions seen from above on a client with twisted braids",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    size: "wide",
+    image: "/portfolio/lashes-08.jpg",
+    alt: "Smiling client with curly hair after her lash appointment",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-09.jpg",
+    alt: "Client with a finished lash set, photographed from above",
+  },
+  {
+    label: "Lash extensions",
+    category: "lashes",
+    image: "/portfolio/lashes-10.jpg",
+    alt: "Close-up of a lash set and glowing skin",
+  },
 ];
 
 // DRAFT: course names and outlines await the client's confirmation.
