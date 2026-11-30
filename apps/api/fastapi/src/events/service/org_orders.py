@@ -196,7 +196,7 @@ async def list_orders(
     ).all()
     orders = [row[0] for row in rows]
     names = await _buyer_names(db, orders)
-    contacts = await buyer_contacts.load_buyer_contacts(db, orders)
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
     return PaginatedResponse(
         data=[
             schemas.OrgOrderRow(**_row(order, int(n), int(valid), names, contacts))
@@ -234,7 +234,7 @@ async def _detail(
         )
     ).all()
     names = await _buyer_names(db, [order])
-    contacts = await buyer_contacts.load_buyer_contacts(db, [order])
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, [order])
     view = buyer_contacts.buyer_view(order, contacts)
     if view.linked:
         email = view.email if show_email else None
@@ -277,7 +277,8 @@ async def _detail(
         ),
         listing_title=listing.title,
         buyer_email=email,
-        buyer_phone=view.phone,
+        # The phone goes to the same roles as the email (`show_email`).
+        buyer_phone=view.phone if show_email else None,
         payment_expires_at=order.payment_expires_at,
         cancellation_fee_kept_minor=order.cancellation_fee_kept_minor,
         items=[
@@ -382,7 +383,9 @@ async def list_attendees(
             .offset((page - 1) * size)
         )
     ).all()
-    contacts = await buyer_contacts.load_buyer_contacts(db, [row[2] for row in rows])
+    contacts = await buyer_contacts.load_buyer_contacts(
+        db, organisation_id, [row[2] for row in rows]
+    )
     return PaginatedResponse(
         data=[
             schemas.OrgAttendee(

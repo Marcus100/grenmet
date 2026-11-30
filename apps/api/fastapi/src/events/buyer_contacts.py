@@ -76,20 +76,21 @@ class BuyerView:
 
 
 async def load_buyer_contacts(
-    db: AsyncSession, orders: Iterable[Order]
+    db: AsyncSession, organisation_id: str | None, orders: Iterable[Order]
 ) -> dict[str, BuyerContact]:
     """The contacts of the given orders, in one query (none when no order is linked).
 
-    Only the columns a buyer view needs are read, and only for the orders given:
-    the caller loads the page, this loads its contacts.
+    Only contacts of ``organisation_id`` are read: a linked order whose contact is
+    another organisation's is not returned, so it shows blank (fail closed). Only the
+    columns a buyer view needs are read, and only for the orders given.
     """
     ids = {order.contact_id for order in orders if order.contact_id is not None}
-    if not ids:
+    if not ids or organisation_id is None:
         return {}
     rows = await db.execute(
         select(
             Contact.id, Contact.name, Contact.phone, Contact.email, Contact.erased_at
-        ).where(Contact.id.in_(ids))
+        ).where(Contact.id.in_(ids), Contact.organisation_id == organisation_id)
     )
     return {
         row.id: BuyerContact(

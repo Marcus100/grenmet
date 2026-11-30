@@ -23,13 +23,15 @@ from src.contacts.models import Contact
 from src.database import async_engine
 from src.events import buyer_contacts
 from src.events.models import Order, Organiser
-from src.organisations.models import MembershipRole
+from src.organisations import service as org_service
+from src.organisations.models import Membership, MembershipGrant, MembershipRole
 from tests.events.support import BASE, SessionFactory, client_with_real_roles
 from tests.events.test_buyer_contacts import _contact_id_of, _run_backfill
 from tests.events.test_buyer_contacts import _order as outlet_order
-from tests.events.test_org_orders import ORG, _desk, _h
+from tests.events.test_online_buyer_contacts import make_verified_user
+from tests.events.test_org_orders import ORG, _desk, _h, _pending, _shop_with_events
 from tests.events.test_outlet import cash_event, open_till, outlet, sell
-from tests.events.test_paid_orders import _shop
+from tests.events.test_paid_orders import _shop, make_user
 from tests.organisations.support import headers_for, make_org
 
 COLUMN_NAME = "Column Name"
@@ -351,3 +353,137 @@ def test_an_unlinked_order_reads_its_columns() -> None:
     view = buyer_contacts.buyer_view(order, {})
     assert not view.linked and not view.erased
     assert (view.name, view.phone, view.email) == (COLUMN_NAME, COLUMN_PHONE, None)
+
+
+# --- who sees what (security review of #2158) -------------------------------------------
+
+
+async def _grant_member(db: AsyncSession, shop: Any) -> dict[str, str]:
+    """A plain member holding the events manager and refunds grants, no admin role."""
+    staff = await make_user(db)
+    membership = await org_service.add_member(
+        db,
+        organisation_id=shop.organisation_id,
+        user_id=staff.id,
+        role=MembershipRole.MEMBER,
+    )
+    assert isinstance(membership, Membership)
+    for role_key in ("events-manager", "events-refunds"):
+        db.add(
+            MembershipGrant(
+                id=f"grant_{uuid.uuid4().hex}",
+                membership_id=membership.id,
+                organisation_id=shop.organisation_id,
+                role_key=role_key,
+                granted_by=shop.owner.id,
+            )
+        )
+    await db.commit()
+    return headers_for(staff, shop.organisation_id)
+
+
+@pytest.mark.asyncio
+async def test_a_member_grant_sees_no_buyer_phone_or_email_but_an_admin_sees_both(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db, allocation=20)
+    walk_in = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
+    buyer = await make_verified_user(db_async)
+    online = await outlet_order(
+        events_db, shop, channel="online", user_id=buyer.id, name="Ben"
+    )
+    assert await _run_backfill(events_db) == 2
+    member = await _grant_member(db_async, shop)
+
+    async with await _desk() as client:
+        for order_id in (walk_in, online):
+            as_member = await client.get(f"{ORG}/orders/{order_id}", headers=member)
+            assert as_member.status_code == 200, as_member.text
+            assert as_member.json()["buyer_phone"] is None
+            assert as_member.json()["buyer_email"] is None
+
+        admin_walk_in = await client.get(f"{ORG}/orders/{walk_in}", headers=_h(shop))
+        assert admin_walk_in.json()["buyer_phone"] == COLUMN_PHONE
+        admin_online = await client.get(f"{ORG}/orders/{online}", headers=_h(shop))
+        assert admin_online.json()["buyer_email"] == buyer.email
+
+
+@pytest.mark.asyncio
+async def test_a_linked_order_pointing_at_another_organisations_contact_is_blank(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db, allocation=20)
+    order_id = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
+    assert await _run_backfill(events_db) == 1
+    other = await make_org(db_async, f"Other Co {uuid.uuid4().hex[:6]}")
+    foreign = await contacts_service.create_without_email(
+        db_async,
+        other.id,
+        name="Other Person",
+        phone="473-555-0300",
+        source="events",
+    )
+    await db_async.commit()
+    async with events_db() as events:
+        row = await events.get(Order, order_id)
+        assert row is not None
+        row.contact_id = foreign.id
+        await events.commit()
+
+    async with await _desk() as client:
+        listed = await client.get(
+            f"{ORG}/events/{shop.listing_id}/orders", headers=_h(shop)
+        )
+        row_json = next(r for r in listed.json()["data"] if r["id"] == str(order_id))
+        assert row_json["buyer_name"] is None
+        detail = await client.get(f"{ORG}/orders/{order_id}", headers=_h(shop))
+        assert detail.json()["buyer_name"] is None
+        assert detail.json()["buyer_phone"] is None
+
+    assert "Other Person" not in listed.text + detail.text
+    assert "473-555-0300" not in detail.text
+
+
+@pytest.mark.asyncio
+async def test_a_replayed_payment_after_erasure_shows_no_buyer_details(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop_with_events(db_async, events_db, allocation=8)
+    order_id, _ = await _pending(db_async, shop)
+    contact = await contacts_service.create_without_email(
+        db_async,
+        shop.organisation_id,
+        name="Before Erasure",
+        phone=COLUMN_PHONE,
+        source="events",
+    )
+    await db_async.commit()
+    async with events_db() as events:
+        row = await events.get(Order, uuid.UUID(order_id))
+        assert row is not None
+        row.contact_id = contact.id
+        await events.commit()
+    headers = {**_h(shop), "Idempotency-Key": f"replay-{order_id}"}
+    body = {"method": "cash"}
+
+    async with await _desk() as client:
+        first = await client.post(
+            f"{ORG}/orders/{order_id}/manual-payments", headers=headers, json=body
+        )
+        assert first.status_code == 201, first.text
+        assert first.json()["buyer_name"] == "Before Erasure"
+
+        erased = await db_async.get(Contact, contact.id)
+        assert erased is not None
+        await contacts_service.erase_contact(db_async, erased)
+        await db_async.commit()
+
+        replay = await client.post(
+            f"{ORG}/orders/{order_id}/manual-payments", headers=headers, json=body
+        )
+    assert replay.status_code == 201, replay.text
+    assert replay.headers.get("Idempotency-Replayed") == "true"
+    assert replay.json()["buyer_name"] is None
+    assert replay.json()["buyer_phone"] is None
+    assert replay.json()["buyer_email"] is None
+    assert "Before Erasure" not in replay.text

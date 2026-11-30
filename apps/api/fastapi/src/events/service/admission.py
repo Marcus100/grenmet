@@ -124,8 +124,10 @@ async def admit_ticket(
     order = await db.get(Order, ticket.order_id)
     assert tier is not None
     assert order is not None
+    organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
     view = buyer_contacts.buyer_view(
-        order, await buyer_contacts.load_buyer_contacts(db, [order])
+        order,
+        await buyer_contacts.load_buyer_contacts(db, organisation_id, [order]),
     )
     existing = await db.scalar(
         select(Admission).where(Admission.ticket_id == ticket.id)
@@ -232,7 +234,10 @@ async def manifest(
         or 0
     )
     names = await _names(db, {row[0].user_id for row in rows})
-    contacts = await buyer_contacts.load_buyer_contacts(db, [row[3] for row in rows])
+    organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
+    contacts = await buyer_contacts.load_buyer_contacts(
+        db, organisation_id, [row[3] for row in rows]
+    )
     entries = sorted(
         (
             schemas.ManifestRow(

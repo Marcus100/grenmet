@@ -310,7 +310,8 @@ async def sale_views(
 ) -> list[schemas.OutletSale]:
     if not orders:
         return []
-    contacts = await buyer_contacts.load_buyer_contacts(db, orders)
+    organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
     rows: list[Any] = list(
         (
             await db.execute(
