@@ -464,10 +464,15 @@ that a newer, compatible release already migrated the main database and skips it
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
 Two limits:
 
-- **Main database only.** The weather products, wxwatch, eRegister, janitorial and
-  transport databases migrate unconditionally. If the newer release migrated one of
-  them, the older image's prestart fails on the unknown revision and the rollback
-  does not start. Check the release's migration list before rolling back.
+- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
+  janitorial and transport databases migrate unconditionally. Before any migration,
+  prestart runs a preflight (`src/utils/rollback_preflight.py`, #2073). If one of
+  those databases is at a revision the older image does not ship, prestart exits
+  before migrating anything and logs one message that names the database and its
+  revision ids. The rollback is refused up front, so nothing is half-migrated, and
+  the recovery is to roll forward or restore from backup (this section). Per-database
+  lineage, which would let such a rollback start, is later work. Check the release's
+  migration list before rolling back.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
