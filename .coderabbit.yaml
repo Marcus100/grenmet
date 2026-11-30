@@ -28,8 +28,48 @@ reviews:
     - "!pnpm-lock.yaml"
     - "!**/uv.lock"
     - "!**/*.snap"
+  # Extra focus where the trial found real defects (29 Nov 2026, issue #2124).
+  # Every AGENTS.md is already read as a code guideline (the knowledge_base
+  # default), so these only point at what matters most in each area.
+  path_instructions:
+    - path: "apps/api/fastapi/**/alembic/versions/**"
+      instructions: |
+        Focus on production safety: lock_timeout set, CHECK constraints added
+        NOT VALID then validated, indexes built CONCURRENTLY, backfills batched
+        in short transactions, exactly one Alembic head, and a downgrade that
+        is honest about what it cannot undo. Flag anything that rewrites or
+        locks a large table.
+    - path: "apps/api/fastapi/src/{payments,billing,bookings}/**"
+      instructions: |
+        Money and booking correctness first: idempotency keys, double credit
+        or double charge, a booking confirmed without payment, holds and
+        expiry, refunds, webhook signature checks before any write, credit
+        only from a verified source, the merchant configuration used for an
+        intent, and currency handling. Style is secondary.
+    - path: "apps/api/fastapi/src/{auth,organisations}/**"
+      instructions: |
+        Check permission checks (require_permission and organisation-bound
+        keys), tenant isolation between businesses, and that nothing widens
+        access. Flag any route that skips a permission or trusts client input
+        for identity.
+    - path: "apps/api/fastapi/src/**"
+      instructions: |
+        No personal data or secrets in logs, Sentry, exceptions or audit
+        payloads (ADR-0037). No synchronous network calls inside async
+        functions. Thin routers; logic in service.py.
+    - path: "apps/api/fastapi/tests/**"
+      instructions: |
+        Check that each test can actually fail: assertions on the real client
+        or response, not on a mock the code never calls.
+    - path: "apps/web/**"
+      instructions: |
+        No `any`, no process.env outside the app's env module, no personal
+        data sent to Sentry, and types from @barrelsgd/api-client rather than
+        hand-written response types.
 chat:
   auto_reply: false
 knowledge_base:
+  code_guidelines:
+    enabled: true
   learnings:
     scope: local
