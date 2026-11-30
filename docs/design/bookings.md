@@ -299,6 +299,10 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   ("Expiring now" once past) only when it is certain: agenda items carry no
   request time, so a set window shows nothing and only "Only at the start
   time" counts down to the start.
+- **Appointment reminders** (Settings > Payments, under Booking requests, its
+  own Save): a "Reminder" select, "2 hours before", "12 hours before", "24
+  hours before" (default) or "48 hours before", with one help line (one
+  reminder per booking; a booking already reminded is not reminded again).
 - **Agenda** opens with "Needs confirming (n)": bookings with status `pending`
   (the business has to answer) from two weeks back to 47 days ahead, each row
   customer, service, day and time, linking to the booking where Confirm,

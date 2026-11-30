@@ -6,7 +6,18 @@ from urllib.parse import urlsplit
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_HOSTNAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
+_LABEL = re.compile(r"[a-z0-9-]{1,63}")
+_MAX_HOSTNAME = 253
+
+
+def is_plain_hostname(name: str) -> bool:
+    """A DNS name of at least two labels, each 1 to 63 of ``a-z 0-9 -``, at most 253 in
+    all. Checked label by label, with no nested repetition, so the time it takes grows
+    with the length of the name (a long run of hyphens is not a slow match)."""
+    if not name or len(name) > _MAX_HOSTNAME:
+        return False
+    labels = name.split(".")
+    return len(labels) >= 2 and all(_LABEL.fullmatch(label) for label in labels)
 
 
 class PaymentsConfig(BaseSettings):
@@ -94,7 +105,7 @@ class PaymentsConfig(BaseSettings):
     @model_validator(mode="after")
     def _payment_link_hosts_are_hostnames(self) -> PaymentsConfig:
         for host in self.payment_link_hosts:
-            if _HOSTNAME.fullmatch(host) is None:
+            if not is_plain_hostname(host):
                 raise ValueError(
                     "PAYMENTS_PAYMENT_LINK_HOSTS takes bare hostnames such as "
                     "paypal.com, separated by commas"
@@ -119,7 +130,7 @@ def host_is_listed(hostname: str | None, hosts: Iterable[str]) -> bool:
     name = hostname.lower()
     # The whole name must be plain labels: a backslash, ';', '%' or a space is never a
     # host a browser reaches the listed provider on (``evil.com\.paypal.com``).
-    if _HOSTNAME.fullmatch(name) is None:
+    if not is_plain_hostname(name):
         return False
     return any(name == host or name.endswith("." + host) for host in hosts)
 

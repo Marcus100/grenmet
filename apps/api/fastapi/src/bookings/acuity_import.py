@@ -75,6 +75,7 @@ from .models import (
     BookingProfile,
     BookingSource,
     BookingStatus,
+    Customer,
     Provider,
     Service,
 )
@@ -525,9 +526,13 @@ class _Importer:
         since: datetime,
         now: datetime,
         already: set[str],
+        block: tuple[str, int] | None = None,
     ) -> None:
         self.session = session
         self.profile = profile
+        # (prefix, first number) reserved before any row was written, or None for a
+        # dry run, which writes nothing that keeps its references.
+        self.block = block
         self.zone = ZoneInfo(profile.timezone)
         self.providers = providers
         self.options = options
@@ -537,6 +542,8 @@ class _Importer:
         self.seen: set[str] = set()
         self.services = _ServiceMatcher(services, options.service_map)
         self.report = ImportReport(notify=options.notify)
+        # Created bookings, numbered and mailed in _finish, after the loop.
+        self.pending: list[tuple[Booking, Service, Provider, Customer, Contact]] = []
 
     async def run(
         self, reader: csv.DictReader[str], mapping: Mapping[str, str]
@@ -562,7 +569,45 @@ class _Importer:
             await self._row(number, values)
         if self.options.strict and self.report.overlaps:
             self.report.aborted = True
+        if not self.report.aborted:
+            await self._finish()
         return self.report
+
+    async def _finish(self) -> None:
+        """Number the created bookings from the reserved block and queue their mail.
+
+        No profile lock is taken here: the block was reserved before the first row
+        (see :func:`import_csv`). A savepoint rolled back by a later row can expire
+        the objects an earlier row kept, so each one is reloaded before it is read."""
+        if not self.pending:
+            return
+        # Reload first: a refresh would discard an unflushed reference.
+        seen: set[int] = set()
+        for row in self.pending:
+            for obj in row:
+                if id(obj) not in seen:
+                    seen.add(id(obj))
+                    await self.session.refresh(obj)
+        await self.session.refresh(self.profile)
+        if self.block is not None:
+            prefix, first = self.block
+            for offset, (booking, *_rest) in enumerate(self.pending):
+                booking.reference = references.format_reference(prefix, first + offset)
+        await self.session.flush()
+        for booking, svc, provider, customer, contact in self.pending:
+            if self.options.notify and contact.email:
+                managed = public.Managed(
+                    booking, self.profile, svc, provider, customer, contact
+                )
+                await public.queue_customer_email(
+                    self.session,
+                    managed,
+                    emails.customer_received(
+                        public.build_mail(managed), confirmed=True
+                    ),
+                    f"booking-confirmation:{booking.id}",
+                )
+                self.report.emails_queued += 1
 
     async def _row(self, number: int, values: dict[str, str]) -> None:
         report = self.report
@@ -650,11 +695,9 @@ class _Importer:
                 customer = await public.customer_for_contact(
                     self.session, self.profile.organisation_id, contact, self.now
                 )
-                reference = await references.next_reference(self.session, self.profile)
                 _token, token_hash = public.new_manage_token()
                 booking = Booking(
                     organisation_id=self.profile.organisation_id,
-                    reference=reference,
                     provider_id=provider.id,
                     service_id=svc.id,
                     customer_id=customer.id,
@@ -693,17 +736,7 @@ class _Importer:
             self.session, booking, None, BookingStatus.CONFIRMED, note=HISTORY_NOTE
         )
         report.created_rows.append(number)
-        if self.options.notify and contact.email:
-            managed = public.Managed(
-                booking, self.profile, svc, provider, customer, contact
-            )
-            await public.queue_customer_email(
-                self.session,
-                managed,
-                emails.customer_received(public.build_mail(managed), confirmed=True),
-                f"booking-confirmation:{booking.id}",
-            )
-            report.emails_queued += 1
+        self.pending.append((booking, svc, provider, customer, contact))
 
     async def _overlaps(
         self, provider_id: uuid.UUID, start: datetime, end: datetime
@@ -804,10 +837,16 @@ async def import_csv(
     csv_text: str,
     options: ImportOptions,
     now: datetime | None = None,
+    apply: bool = False,
 ) -> ImportReport:
     """Read the export and write what it can, in the session's transaction.
 
     Flushes only. :func:`run_import` decides whether the transaction is kept.
+
+    When ``apply`` is set, the references for every data row are reserved first, in
+    a separate committed transaction (:func:`references.reserve_committed`). The
+    reservation is an upper bound: one number per data row. Rows that are skipped
+    leave their numbers unused, which leaves gaps. A dry run reserves nothing.
     """
     moment = now or utc_now()
     profile = await session.scalar(
@@ -836,8 +875,13 @@ async def import_csv(
         )
     )
     already = {key for key in imported_keys if key is not None}
+    block = None
+    if apply:
+        rows = sum(1 for _ in csv.DictReader(io.StringIO(csv_text.replace("\x00", ""))))
+        if rows:
+            block = await references.reserve_committed(profile, rows)
     importer = _Importer(
-        session, profile, services, providers, options, since, moment, already
+        session, profile, services, providers, options, since, moment, already, block
     )
     importer.report.unknown_headers = unknown
     importer.report.column_map = dict(mapping)
@@ -868,21 +912,39 @@ async def run_import(
     run would create (pass the number from the dry run). ``announce`` receives the
     target line before anything is saved.
     """
+    # Checked before the import: an apply run reserves its reference block in a
+    # separate committed transaction (references.reserve_committed), which a
+    # later rollback cannot undo, so a refused production run must not reach it.
+    if apply and settings.ENVIRONMENT != "local" and not confirm_production:
+        # A dry run still names the target, and reserves nothing.
+        preview = await import_csv(
+            session,
+            business_slug=business_slug,
+            csv_text=csv_text,
+            options=options,
+            now=now,
+            apply=False,
+        )
+        await session.rollback()
+        if announce is not None:
+            announce(f"Target: {preview.target}")
+        raise AcuityImportError(
+            f"This is the {settings.ENVIRONMENT} database. Add --confirm-production "
+            "to save here; nothing was saved."
+        )
     report = await import_csv(
         session,
         business_slug=business_slug,
         csv_text=csv_text,
         options=options,
         now=now,
+        apply=apply,
     )
     if announce is not None:
         announce(f"Target: {report.target}")
     try:
-        if apply and settings.ENVIRONMENT != "local" and not confirm_production:
-            raise AcuityImportError(
-                f"This is the {settings.ENVIRONMENT} database. Add --confirm-production "
-                "to save here; nothing was saved."
-            )
+        # A mismatched count is only known after the import, so its reserved
+        # numbers stay unused (a gap; references stay unique).
         if apply and expect_count is not None and report.created != expect_count:
             raise AcuityImportError(
                 f"--expect-count is {expect_count} but this run would create "

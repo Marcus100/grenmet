@@ -8,6 +8,7 @@ import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema.js";
 import { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 import { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
+import { bookingProfilePublicPropertiesReminderLeadHoursEnumSchema } from "./bookingProfilePublicPropertiesReminderLeadHoursEnumSchema.js";
 
 export const bookingProfilePublicSchema = z.object({
   public_slug: z
@@ -44,6 +45,12 @@ export const bookingProfilePublicSchema = z.object({
     .default(3)
     .describe(
       "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept."
+    ),
+  reminder_lead_hours: bookingProfilePublicPropertiesReminderLeadHoursEnumSchema
+    .optional()
+    .default(24)
+    .describe(
+      "Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept."
     ),
   notify_email: z.union([z.email(), z.null()]).optional(),
   manage_url_template: z
@@ -226,6 +233,8 @@ export const bookingProfilePublicSchema = z.object({
   updated_at: z.iso.datetime(),
   payment_link_host_allowed: z
     .boolean()
+    .optional()
+    .default(true)
     .describe(
       "False when the stored payment link is on no accepted provider (it was saved before the allowlist, or the list changed). The link is kept and is still offered to customers; the business should replace it. True when there is no link or it is on the list."
     ),

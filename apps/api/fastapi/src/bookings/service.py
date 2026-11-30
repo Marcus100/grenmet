@@ -111,6 +111,7 @@ KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
     "deposit_payment_link",
     "pending_expiry_hours",
     "max_open_per_customer",
+    "reminder_lead_hours",
     "deposit_mode",
     "deposit_percent",
     "deposit_fixed_minor",

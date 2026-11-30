@@ -2,10 +2,12 @@
 accepted only on a listed provider host, or a subdomain of one. Matching is on the
 whole host label, so look-alike names are refused."""
 
+import time
+
 import pytest
 from pydantic import ValidationError
 
-from src.payments.config import PaymentsConfig, host_is_listed
+from src.payments.config import PaymentsConfig, host_is_listed, is_plain_hostname
 
 DEFAULT_HOSTS = (
     "wipayfinancial.com",
@@ -97,3 +99,21 @@ def test_an_allowlist_entry_must_be_a_bare_hostname(
 )
 def test_a_host_that_is_not_plain_labels_is_refused(hostname: str) -> None:
     assert host_is_listed(hostname, DEFAULT_HOSTS) is False
+
+
+def test_a_long_run_of_hyphens_is_refused_quickly() -> None:
+    """The host check is linear: a pathological name is refused in well under a second
+    (no nested repetition to backtrack through)."""
+    hostile = "-" * 200_000 + ".example"
+    started = time.perf_counter()
+    assert is_plain_hostname(hostile) is False
+    assert host_is_listed(hostile, DEFAULT_HOSTS) is False
+    assert time.perf_counter() - started < 0.5
+
+
+def test_label_and_length_limits() -> None:
+    assert is_plain_hostname("a" + "-" * 61 + "b.example") is True  # 63 characters
+    assert is_plain_hostname("a" * 64 + ".example") is False  # label over 63
+    assert is_plain_hostname(".".join(["a" * 63] * 4)) is False  # over 253 in all
+    assert is_plain_hostname("paypal.com.") is False  # an empty last label
+    assert is_plain_hostname("paypal") is False  # a single label

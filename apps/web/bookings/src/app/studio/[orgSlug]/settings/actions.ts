@@ -45,6 +45,8 @@ import {
   type GalleryPhotoView,
 } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
+import { KEPT_BY_API_UNLESS_NAMED } from "@/lib/profile-kept-fields";
+import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
 import { getSession } from "@/lib/session";
@@ -316,7 +318,8 @@ type ProfileSection =
   | "deposit"
   | "policy"
   | "addons"
-  | "requests";
+  | "requests"
+  | "reminders";
 
 function profileSection(formData: FormData): ProfileSection {
   const value = field(formData, "section");
@@ -325,7 +328,8 @@ function profileSection(formData: FormData): ProfileSection {
     value === "deposit" ||
     value === "policy" ||
     value === "addons" ||
-    value === "requests"
+    value === "requests" ||
+    value === "reminders"
     ? value
     : "profile";
 }
@@ -357,6 +361,22 @@ function storedFields(current: BookingProfilePublic): BookingProfileUpdate {
 }
 
 /**
+ * The stored fields the API would reset if a write left them out, and nothing
+ * else: the body of a section that owns only fields the API keeps. The
+ * payment, contact and other kept settings are not in it, so a concurrent
+ * change to them survives this section's save.
+ */
+function requiredStoredFields(
+  current: BookingProfilePublic
+): BookingProfileUpdate {
+  const body: Record<string, unknown> = { ...storedFields(current) };
+  for (const key of KEPT_BY_API_UNLESS_NAMED) {
+    delete body[key];
+  }
+  return body as BookingProfileUpdate;
+}
+
+/**
  * The values a section keeps when it does not own them: the stored profile, or
  * for a business with no profile yet, blank contacts and the deposit default.
  */
@@ -383,6 +403,7 @@ const SECTION_SAVED: Record<ProfileSection, string> = {
   policy: "Booking policy saved.",
   addons: "Add-ons setting saved.",
   requests: "Booking request settings saved.",
+  reminders: "Reminder setting saved.",
 };
 
 /**
@@ -416,6 +437,9 @@ export async function saveProfileAction(
   }
   if (section === "requests") {
     return saveRequestsSection(orgSlug, auth, formData);
+  }
+  if (section === "reminders") {
+    return saveRemindersSection(orgSlug, auth, formData);
   }
   if (section === "contact") {
     return saveContactSection(orgSlug, auth, formData);
@@ -697,6 +721,38 @@ async function saveRequestsSection(
     return failed(orgSlug, error);
   }
   return saved(orgSlug, SECTION_SAVED.requests);
+}
+
+/**
+ * When the customer's reminder email goes out: 2, 12, 24 or 48 hours before
+ * the appointment. The API takes only those; this checks first. The body
+ * names only `reminder_lead_hours` and the fields the API would otherwise
+ * reset, so it never writes back a stored payment or contact setting.
+ */
+async function saveRemindersSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const lead = checkReminderLead(field(formData, "reminderLeadHours"));
+  if (!lead.ok) {
+    return invalid(lead.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then choose when reminders go out."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...requiredStoredFields(current),
+      reminder_lead_hours: lead.value,
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.reminders);
 }
 
 /**

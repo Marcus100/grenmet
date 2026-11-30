@@ -8,7 +8,6 @@ from pydantic import (
     EmailStr,
     Field,
     RootModel,
-    computed_field,
     field_validator,
     model_validator,
 )
@@ -275,6 +274,10 @@ def normalise_policy(value: object) -> object:
     return kept.strip() or None
 
 
+#: The reminder lead times a business can choose (#1377); 24 is the default.
+ReminderLeadHours = Literal[2, 12, 24, 48]
+
+
 class BookingProfileUpdate(BaseModel):
     """Create or replace the organisation's booking profile."""
 
@@ -310,6 +313,15 @@ class BookingProfileUpdate(BaseModel):
             "customer may hold with this business. A public booking beyond it is "
             "refused with 409. Staff entries are not refused. Left out, the stored "
             "value is kept."
+        ),
+    )
+    reminder_lead_hours: ReminderLeadHours = Field(
+        default=24,
+        description=(
+            "Hours before the appointment the customer's reminder email goes out: "
+            "2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings "
+            "are reminded once; a booking already reminded is not reminded again "
+            "when this changes. Left out, the stored value is kept."
         ),
     )
     notify_email: EmailStr | None = None
@@ -641,17 +653,21 @@ class BookingProfilePublic(BookingProfileUpdate):
     created_at: UtcDateTime
     updated_at: UtcDateTime
 
-    @computed_field(  # type: ignore[prop-decorator]
+    payment_link_host_allowed: bool = Field(
+        default=True,
         description=(
             "False when the stored payment link is on no accepted provider (it was saved "
             "before the allowlist, or the list changed). The link is kept and is still "
             "offered to customers; the business should replace it. True when there is "
             "no link or it is on the list."
-        )
+        ),
     )
-    @property
-    def payment_link_host_allowed(self) -> bool:
-        return link_host_allowed(self.deposit_payment_link)
+
+    @model_validator(mode="after")
+    def _flag_payment_link(self) -> Self:
+        # Read from the stored link when the response is built (no input field).
+        self.payment_link_host_allowed = link_host_allowed(self.deposit_payment_link)
+        return self
 
 
 # --- gallery ---------------------------------------------------------------------

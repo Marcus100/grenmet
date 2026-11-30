@@ -816,21 +816,24 @@ def test_the_wipay_test_source_has_a_builder_and_no_fallback_is_needed() -> None
 
 
 def test_the_test_checkout_builder_is_registered_once_the_app_is_built() -> None:
-    """Building the app imports the bookings domain, which registers the return address
-    for the sandbox test checkout. Checked in a fresh interpreter, so an import made by
-    an earlier test cannot stand in for it (#1671, round 3). The source type is defined
-    once, in payments, and bookings imports it."""
-    code = (
-        "import src.main\n"
-        "from src.payments import return_urls\n"
-        "from src.payments.merchant_accounts import TEST_SOURCE_TYPE\n"
-        "from src.bookings import deposit_payments\n"
-        "assert TEST_SOURCE_TYPE in return_urls._builders, sorted(return_urls._builders)\n"
-        "assert deposit_payments.TEST_SOURCE_TYPE is TEST_SOURCE_TYPE\n"
-    )
+    """Importing the app alone registers the return address for the sandbox test checkout
+    (the bookings domain registers it through the app's routers). Checked in a fresh
+    interpreter that imports only ``src.main``, so no earlier test's import can stand in
+    for it (#1671, round 3). The source type is defined once, in payments."""
     root = Path(__file__).resolve().parents[2]
-    result = subprocess.run(  # noqa: S603 - fixed script, no outside input
-        [sys.executable, "-c", code],
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys\n"
+            "import src.main\n"
+            "from src.payments import return_urls\n"
+            "from src.payments.merchant_accounts import TEST_SOURCE_TYPE\n"
+            "assert 'src.bookings.deposit_payments' in sys.modules\n"
+            "assert TEST_SOURCE_TYPE in return_urls._builders, sorted(return_urls._builders)\n"
+            "deposit = sys.modules['src.bookings.deposit_payments']\n"
+            "assert deposit.TEST_SOURCE_TYPE is TEST_SOURCE_TYPE\n",
+        ],
         cwd=root,
         capture_output=True,
         text=True,

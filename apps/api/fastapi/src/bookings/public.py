@@ -1019,6 +1019,9 @@ async def _create_booking(
     if not candidates:
         raise BookingConflictError(SLOT_TAKEN)
 
+    if payer is not None:
+        # Lock order: account, then contact (the contact upsert below, then the link).
+        await contacts_service.lock_account(session, payer.id)
     customer, contact = await _upsert_customer(session, profile, payload, moment)
     await _require_under_open_cap(session, profile, customer, moment)
     if payer is not None:

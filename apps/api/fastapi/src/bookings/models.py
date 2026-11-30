@@ -206,6 +206,10 @@ class BookingProfile(Base):
             "max_open_per_customer BETWEEN 1 AND 20",
             name="max_open_per_customer",
         ),
+        sa.CheckConstraint(
+            "reminder_lead_hours IN (2, 12, 24, 48)",
+            name="reminder_lead_hours",
+        ),
         SCHEMA,
     )
 
@@ -345,6 +349,9 @@ class BookingProfile(Base):
     #: How many future bookings (pending, pending payment or confirmed) one customer
     #: may hold with the business before a public booking is refused (1 to 20).
     max_open_per_customer: Mapped[int] = mapped_column(default=3, server_default="3")
+    #: Hours before the appointment its reminder email goes out: 2, 12, 24 or 48
+    #: (``reminders.enqueue_due_reminders``). 24 by default, the old fixed window.
+    reminder_lead_hours: Mapped[int] = mapped_column(default=24, server_default="24")
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 

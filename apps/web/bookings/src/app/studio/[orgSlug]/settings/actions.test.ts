@@ -1880,6 +1880,104 @@ describe("booking request hygiene", () => {
   });
 });
 
+describe("reminder lead time", () => {
+  const REMINDERS = { section: "reminders", reminderLeadHours: "2" };
+
+  it("sends only what the API would otherwise reset, never a payment or contact setting", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      deposit_mode: "percent",
+      deposit_percent: 20,
+      booking_policy: "No late arrivals.",
+      max_open_per_customer: 7,
+      id: "11111111-1111-4111-8111-111111111111",
+      updated_at: "2026-11-30T00:00:00Z",
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(SLUG, IDLE, form(REMINDERS));
+    // The API keeps every kept field this body leaves out, so a payment
+    // setting another admin changed since the read is not written back.
+    expect(saveProfile).toHaveBeenCalledWith("tok", ORG_ID, {
+      public_slug: "sea-salt",
+      display_name: "Sea Salt Spa",
+      enabled: true,
+      timezone: "America/Grenada",
+      currency: "XCD",
+      slot_step_min: 30,
+      lead_time_min: 120,
+      horizon_days: 60,
+      cancel_cutoff_hours: 24,
+      requires_confirmation: true,
+      notify_email: "ops@seasalt.example",
+      manage_url_template: null,
+      reminder_lead_hours: 2,
+    });
+  });
+
+  it("saves each choice and keeps the fields the API would reset", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    for (const hours of [2, 12, 24, 48]) {
+      const result = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REMINDERS, reminderLeadHours: String(hours) })
+      );
+      expect(result).toMatchObject({
+        status: "success",
+        message: "Reminder setting saved.",
+      });
+      expect(saveProfile).toHaveBeenLastCalledWith(
+        "tok",
+        ORG_ID,
+        expect.objectContaining({
+          reminder_lead_hours: hours,
+          display_name: "Sea Salt Spa",
+        })
+      );
+    }
+  });
+
+  it("refuses any other value before any save", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    for (const value of ["", "0", "6", "36", "72", "24.5", "soon"]) {
+      const bad = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REMINDERS, reminderLeadHours: value })
+      );
+      expect(bad).toMatchObject({ status: "error", kind: "invalid" });
+    }
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stored lead time when another section saves", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      reminder_lead_hours: 48,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "No late arrivals." })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ reminder_lead_hours: 48 })
+    );
+  });
+
+  it("refuses a member before any save", async () => {
+    org("member");
+    const result = await saveProfileAction(SLUG, IDLE, form(REMINDERS));
+    expect(result).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+});
+
 describe("deposit collection and instructions", () => {
   beforeEach(() => {
     vi.mocked(getProfile).mockResolvedValue({

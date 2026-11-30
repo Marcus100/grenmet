@@ -381,20 +381,23 @@ async def expire_unpaid_event_orders(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="*/10 * * * *", checkin_margin=5, max_runtime=5)
 async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
-    """Link a bounded batch of cash walk-ins to contacts (#1986). Idempotent: a run
-    that dies before its commit is redone, and an empty backlog costs one query."""
+    """Link event orders to buyer contacts in bounded pages (#1986 slices 1 to 3).
+    Cash walk-ins and verified online buyers. Idempotent: a page that dies before its
+    commit is redone, and an empty backlog costs two queries. Logs counts only."""
     from src.database import async_session_factory
     from src.events import buyer_contacts
 
-    async with async_session_factory() as session:
-        linked = await buyer_contacts.backfill_batch(session, limit=200)
-        await session.commit()
+    page = await buyer_contacts.backfill_all(
+        async_session_factory, page_size=200, max_pages=10
+    )
     logger.info(
-        "backfill_event_buyer_contacts linked=%s job_id=%s",
-        linked,
+        "backfill_event_buyer_contacts linked=%s examined=%s refused=%s job_id=%s",
+        page.linked,
+        page.examined,
+        page.refused,
         ctx.get("job_id", ""),
     )
-    return linked
+    return page.linked
 
 
 @monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
@@ -415,6 +418,23 @@ async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
         ctx.get("job_id", ""),
     )
     return sealed
+
+
+@monitored(schedule="40 * * * *", checkin_margin=10, max_runtime=10)
+async def backfill_booking_references(ctx: dict[str, Any]) -> int:
+    """Give a reference to any booking without one (#2118). Rolling-deploy inserts
+    from the previous release have none. Idempotent: one business per transaction, and
+    an empty backlog costs one query."""
+    from src.bookings import references
+    from src.database import async_session_factory
+
+    numbered = await references.backfill_pending(async_session_factory)
+    logger.info(
+        "backfill_booking_references numbered=%s job_id=%s",
+        numbered,
+        ctx.get("job_id", ""),
+    )
+    return numbered
 
 
 @monitored(schedule="17 5 * * *", checkin_margin=30, max_runtime=15)
@@ -1052,6 +1072,7 @@ class WorkerSettings:
         expire_unpaid_bookings,
         expire_pending_bookings,
         complete_finished_bookings,
+        backfill_booking_references,
         evaluate_paused_businesses,
         expire_unpaid_event_orders,
         backfill_event_buyer_contacts,
@@ -1132,6 +1153,8 @@ class WorkerSettings:
         ),
         # Confirmed bookings that ended 48 hours ago are closed as completed, hourly.
         cron(complete_finished_bookings, minute={27}, run_at_startup=False),
+        # Bookings without a reference (old-release inserts during a deploy), hourly.
+        cron(backfill_booking_references, minute={40}, run_at_startup=False),
         # Businesses whose trial and subscription ran out are paused, or resumed, daily
         # (ADR-0066; only acts while BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION is on).
         cron(evaluate_paused_businesses, hour={5}, minute={17}, run_at_startup=False),

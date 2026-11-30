@@ -12,10 +12,11 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
-from src.bookings import acuity_import
+from src.bookings import acuity_import, references
 from src.bookings import service as booking_service
 from src.bookings.acuity_import import (
     ACUITY_PREFIX,
@@ -28,7 +29,13 @@ from src.bookings.acuity_import import (
     phone_key,
     run_import,
 )
-from src.bookings.models import Booking, BookingEvent, BookingStatus, Customer
+from src.bookings.models import (
+    Booking,
+    BookingEvent,
+    BookingProfile,
+    BookingStatus,
+    Customer,
+)
 from src.bookings.schemas import (
     BookingProfileUpdate,
     BookingProviderCreate,
@@ -350,6 +357,112 @@ async def test_the_booking_keeps_its_acuity_reference_and_history(
     )
     assert [e.note for e in events] == ["Imported from Acuity"]
     assert events[0].actor_user_id is None
+
+
+async def test_a_dry_run_keeps_the_counter_and_an_import_numbers_every_booking(
+    db_async: AsyncSession,
+) -> None:
+    salon = await _salon(db_async)
+    await _run(db_async, salon, apply=False)
+    profile = await db_async.scalar(
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == salon.org_id)
+        .execution_options(populate_existing=True)
+    )
+    assert profile is not None
+    assert profile.reference_next == references.FIRST_NUMBER
+
+    report = await _run(db_async, salon, apply=True, notify=True)
+
+    prefix = references.prefix_for_slug(salon.slug)
+    bookings = await _bookings(db_async, salon.org_id)
+    assert sorted(b.reference for b in bookings) == sorted(
+        f"{prefix}-{number}"
+        for number in range(references.FIRST_NUMBER, references.FIRST_NUMBER + 7)
+    )
+    assert report.created == 7
+    assert report.emails_queued == 5
+    assert len(await _emails(db_async, salon.org_id)) == 5
+
+
+async def test_references_are_reserved_before_any_booking_is_written(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import takes the profile counter before it writes a booking. Public
+    booking takes the counter first too, so the reverse order can deadlock (#2131)."""
+    salon = await _salon(db_async)
+    events: list[str] = []
+    reserve_committed = references.reserve_committed
+
+    async def spy(profile: BookingProfile, count: int) -> tuple[str, int]:
+        events.append("reserve")
+        return await reserve_committed(profile, count)
+
+    def before_flush(
+        session: Session, _flush_context: object, _instances: object
+    ) -> None:
+        if any(isinstance(obj, Booking) for obj in session.new):
+            events.append("insert")
+
+    monkeypatch.setattr(references, "reserve_committed", spy)
+    event.listen(Session, "before_flush", before_flush)
+    try:
+        report = await _run(db_async, salon, apply=True)
+    finally:
+        event.remove(Session, "before_flush", before_flush)
+
+    assert report.created == 7
+    assert events.count("reserve") == 1
+    assert "insert" in events
+    assert events.index("reserve") < events.index("insert")
+
+
+async def test_the_block_covers_every_data_row_and_unused_numbers_are_gaps(
+    db_async: AsyncSession,
+) -> None:
+    salon = await _salon(db_async)
+    report = await _run(db_async, salon, apply=True)
+
+    # One number per data row was reserved; only the created bookings use the first.
+    prefix = references.prefix_for_slug(salon.slug)
+    bookings = await _bookings(db_async, salon.org_id)
+    assert sorted(b.reference for b in bookings) == sorted(
+        f"{prefix}-{number}"
+        for number in range(
+            references.FIRST_NUMBER, references.FIRST_NUMBER + report.created
+        )
+    )
+    profile = await db_async.scalar(
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == salon.org_id)
+        .execution_options(populate_existing=True)
+    )
+    assert profile is not None
+    assert profile.reference_next == references.FIRST_NUMBER + report.rows_read
+
+
+async def test_a_row_rolled_back_by_the_database_leaves_earlier_rows_mail_intact(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row 2 clashes with row 1 in the database (the in-memory overlap check is
+    bypassed), so its savepoint rolls back after row 1's contact was read. Row 1's
+    mail must still be queued, with no lazy load on a rolled-back object (#2131)."""
+    salon = await _salon(db_async)
+
+    async def no_overlap(*_args: object) -> bool:
+        return False
+
+    monkeypatch.setattr(acuity_import._Importer, "_overlaps", no_overlap)
+    csv_text = _rows(
+        '3001,"December 3, 2026 10:00 am",Ana,Mother,,ana@example.com,Chin,Jeriann,,',
+        '3002,"December 3, 2026 10:00 am",Ana,Mother,473-555-0301,ana@example.com,Chin,Jeriann,,',
+    )
+    report = await _run(db_async, salon, apply=True, notify=True, csv_text=csv_text)
+
+    assert report.created == 1
+    assert len(report.overlaps) == 1
+    assert report.emails_queued == 1
+    assert len(await _emails(db_async, salon.org_id)) == 1
 
 
 async def test_buffers_are_kept_in_the_blocked_range(db_async: AsyncSession) -> None:
@@ -773,6 +886,16 @@ def test_notes_are_cut_to_the_limit_and_blank_notes_are_none() -> None:
     assert acuity_import.clip_notes("\x00   ") is None
 
 
+async def _reference_next(db: AsyncSession, organisation_id: str) -> int:
+    value = await db.scalar(
+        select(BookingProfile.reference_next)
+        .where(BookingProfile.organisation_id == organisation_id)
+        .execution_options(populate_existing=True)
+    )
+    assert value is not None
+    return value
+
+
 async def test_production_needs_confirm_production_and_prints_the_target(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -781,6 +904,7 @@ async def test_production_needs_confirm_production_and_prints_the_target(
     # Outside local, hashing refuses an empty pepper; the test supplies one.
     monkeypatch.setattr(acuity_import.settings, "EMAIL_HASH_PEPPER", "test-pepper")
     lines: list[str] = []
+    reference_next_before = await _reference_next(db_async, salon.org_id)
 
     with pytest.raises(AcuityImportError, match="--confirm-production"):
         await run_import(
@@ -794,6 +918,8 @@ async def test_production_needs_confirm_production_and_prints_the_target(
     assert await _bookings(db_async, salon.org_id) == []
     assert lines and "environment production" in lines[0]
     assert salon.org_id in lines[0]
+    # The refused run reserved no references (the block is committed separately).
+    assert await _reference_next(db_async, salon.org_id) == reference_next_before
 
     report = await _run(db_async, salon, apply=True, confirm_production=True)
     assert report.applied is True
