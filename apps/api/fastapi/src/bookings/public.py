@@ -44,6 +44,7 @@ from . import (
     emails,
     ics,
     manage_link,
+    references,
     service,
     transitions,
 )
@@ -374,6 +375,7 @@ def detail(
     booking, profile = managed.booking, managed.profile
     return BookingPublicDetail(
         id=booking.id,
+        reference=booking.reference,
         status=BookingStatus(booking.status),
         business_name=profile.display_name,
         service_id=booking.service_id,
@@ -434,6 +436,11 @@ def decoy_receipt(
     return BookingPublicReceipt(
         booking=BookingPublicDetail(
             id=uuid.uuid4(),
+            # Looks like a real reference, so a bot cannot tell the decoy by it.
+            reference=references.format_reference(
+                references.prefix_for_slug(profile.public_slug),
+                references.FIRST_NUMBER + secrets.randbelow(9000),
+            ),
             status=BookingStatus.PENDING,
             business_name=profile.display_name,
             service_id=payload.service_id,
@@ -1018,6 +1025,9 @@ async def _create_booking(
         initial = BookingStatus.PENDING_PAYMENT
     else:
         initial = BookingStatus.CONFIRMED
+    # One number for the booking whichever provider takes it. A losing attempt rolls
+    # back only its own savepoint, so the number is simply not used by that attempt.
+    reference = await references.next_reference(session, profile)
     booking: Booking | None = None
     lines: list[BookingAddOn] = []
     for provider_id in candidates:
@@ -1026,6 +1036,7 @@ async def _create_booking(
             provider_id=provider_id,
             service_id=svc.id,
             customer_id=customer.id,
+            reference=reference,
             # What this booking shows, whatever name the contact already holds.
             booked_name=single_line(payload.customer_name) or None,
             starts_at=starts_at,

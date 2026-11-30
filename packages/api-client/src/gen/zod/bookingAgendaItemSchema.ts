@@ -10,6 +10,10 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
 export const bookingAgendaItemSchema = z.object({
   id: z.uuid(),
+  reference: z
+    .union([z.string(), z.null()])
+    .optional()
+    .describe("The short reference, such as BBB-1001 (null before backfill)."),
   provider_id: z.uuid(),
   service_id: z.uuid(),
   service_name: z.string(),

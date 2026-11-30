@@ -2127,6 +2127,20 @@ export {
   bookingsRotateCalendarFeedStatus422Schema,
 } from "./bookingsRotateCalendarFeedSchema.js";
 export {
+  bookingsSearchStudioBookingsErrorSchema,
+  bookingsSearchStudioBookingsHeadersSchema,
+  bookingsSearchStudioBookingsHeaderXBarrelsOrganisationSchema,
+  bookingsSearchStudioBookingsQueryReferenceSchema,
+  bookingsSearchStudioBookingsQuerySchema,
+  bookingsSearchStudioBookingsResponseSchema,
+  bookingsSearchStudioBookingsStatus200Schema,
+  bookingsSearchStudioBookingsStatus400Schema,
+  bookingsSearchStudioBookingsStatus401Schema,
+  bookingsSearchStudioBookingsStatus403Schema,
+  bookingsSearchStudioBookingsStatus404Schema,
+  bookingsSearchStudioBookingsStatus422Schema,
+} from "./bookingsSearchStudioBookingsSchema.js";
+export {
   bookingsSetCustomerNotesBodySchema,
   bookingsSetCustomerNotesErrorSchema,
   bookingsSetCustomerNotesHeadersSchema,
