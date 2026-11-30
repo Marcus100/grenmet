@@ -154,7 +154,7 @@ export async function createBookingAction(
   }
 
   // Where the new booking opens: its short reference, else its id (#1952).
-  let bookingPath: string;
+  let bookingPath: ReturnType<typeof bookingHref>;
   try {
     const org = await findOrganisation(session.accessToken, orgSlug);
     if (!org) {

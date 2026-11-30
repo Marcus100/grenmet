@@ -9,6 +9,7 @@ import {
   formatMoney,
   localDay,
 } from "@barrelsgd/bookings-web/lib/booking-format";
+import type { Route } from "next";
 
 /** Used only until the business has a booking profile (no timezone yet); Grenada has no daylight saving. */
 export const DEFAULT_TIMEZONE = "America/Grenada";
@@ -59,11 +60,12 @@ export function isBookingAddress(value: string | undefined): value is string {
 export function bookingHref(
   orgSlug: string,
   booking: { id: string; reference?: string | null }
-): string {
+): Route {
   const key = isBookingReference(booking.reference ?? undefined)
     ? booking.reference
     : booking.id;
-  return `/studio/${orgSlug}/bookings/${key}`;
+  // A path of the dynamic route `/studio/[orgSlug]/bookings/[id]`.
+  return `/studio/${orgSlug}/bookings/${key}` as Route;
 }
 
 /** Monday of the week that holds `day`. */
