@@ -18,7 +18,7 @@ const NOV_9 = /9 Nov/u;
 const NOV_12 = /12 Nov/u;
 
 const NOTE =
-  "Predicted tides for Prickly Bay. A prediction, not for navigation.";
+  "Predicted tides for Prickly Bay. Provisional, not for navigation.";
 
 const PROVISIONAL_DATUM_RE =
   /metres relative to mean lower low water \(MLLW\), a provisional datum\./u;

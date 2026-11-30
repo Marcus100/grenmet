@@ -107,7 +107,7 @@ function SourceBanner({
   if (source === "sample") {
     return (
       <p className="border-b border-white/10 px-5 py-3 text-sm sm:px-6">
-        <strong className="text-gaa-gold font-semibold">
+        <strong aria-hidden="true" className="text-gaa-gold font-semibold">
           Sample schedule, not live flights.
         </strong>{" "}
         Times and statuses are sample data. Confirm your flight with your
@@ -156,7 +156,6 @@ export function FlightBoard({
         <p
           className="bg-gaa-gold text-gaa-navy-ink mb-3 rounded-xl px-4 py-2.5 text-sm font-semibold"
           data-testid="sample-board-caption"
-          role="note"
         >
           Sample board, not live flights. Do not plan travel from these times.
         </p>

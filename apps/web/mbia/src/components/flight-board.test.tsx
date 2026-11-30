@@ -112,7 +112,7 @@ describe("FlightBoard", () => {
     expect(caption).toHaveTextContent(
       "Sample board, not live flights. Do not plan travel from these times."
     );
-    expect(caption.getAttribute("role")).toBe("note");
+    expect(caption.getAttribute("role")).toBeNull();
     const board = screen.getByRole("region", { name: ARRIVALS_RE });
     expect(caption.nextElementSibling).toBe(board);
     expect(screen.getByText("AA 1509")).toBeInTheDocument();
