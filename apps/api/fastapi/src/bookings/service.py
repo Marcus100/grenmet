@@ -1135,13 +1135,18 @@ def _from_to(
     are set only when the providers differ. When the prices differ the price is a
     starting price, so ``price_varies`` is true and every client shows "From"."""
     if rng is None:
-        return {"price_max_minor": None, "duration_max_min": None}
+        return {
+            "price_max_minor": None,
+            "duration_max_min": None,
+            "duration_varies": False,
+        }
     return {
         "price_minor": rng.price_min_minor,
         "price_max_minor": rng.price_max_minor if rng.price_varies else None,
         "price_varies": svc.price_varies or rng.price_varies,
         "duration_min": rng.duration_min,
         "duration_max_min": rng.duration_max_min if rng.duration_varies else None,
+        "duration_varies": rng.duration_varies,
     }
 
 
@@ -1299,7 +1304,11 @@ async def _featured_services(
                 "price_varies": service.price_varies
                 or (rng is not None and rng.price_varies),
                 "currency": currency[service.organisation_id],
-                "duration_min": service.duration_min,
+                # The shortest length; providers who take longer say "From".
+                "duration_min": service.duration_min
+                if rng is None
+                else rng.duration_min,
+                "duration_varies": rng is not None and rng.duration_varies,
             }
         )
     return result

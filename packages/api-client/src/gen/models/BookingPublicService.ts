@@ -23,6 +23,12 @@ export type BookingPublicService = {
    */
   duration_max_min?: number | null;
   /**
+   * @description The length differs between providers: show it as "From <length>". `duration_min` is the shortest.
+   * @default false
+   * @type boolean | undefined
+   */
+  duration_varies?: boolean;
+  /**
    * @description The lowest price across the providers, or the only price.
    * @type integer
    */

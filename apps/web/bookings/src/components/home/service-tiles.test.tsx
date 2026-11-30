@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ServiceTiles } from "./service-tiles";
 
 const USD_PRICE = /^US\$25$/u;
+const FROM = /^From /u;
 
 const SERVICE: BookingFeaturedService = {
   id: "a",
@@ -35,6 +36,21 @@ describe("ServiceTiles", () => {
     expect(screen.getByText("Pedicure")).toBeTruthy();
     expect(screen.queryByText("Third")).toBeNull();
     expect(screen.getAllByText("45 min")).toHaveLength(2);
+  });
+
+  it("says From on the length when the providers take different times", () => {
+    render(
+      <ServiceTiles
+        services={[{ ...SERVICE, duration_min: 60, duration_varies: true }]}
+      />
+    );
+    expect(screen.getByText("From 60 min")).toBeTruthy();
+  });
+
+  it("shows the length with no From when it is the same for everyone", () => {
+    render(<ServiceTiles services={[SERVICE]} />);
+    expect(screen.getByText("45 min")).toBeTruthy();
+    expect(screen.queryByText(FROM)).toBeNull();
   });
 
   it("fills the width with one service", () => {

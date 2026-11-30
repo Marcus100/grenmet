@@ -27,6 +27,8 @@ import {
   type BookingProfilePublic,
   type BookingProfileUpdate,
   type BookingProviderCreate,
+  type BookingProviderOffer,
+  type BookingProviderOfferUpdate,
   type BookingProviderPublic,
   type BookingProviderUpdate,
   type BookingServiceCreate,
@@ -45,6 +47,7 @@ import {
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
+  bookingsClearProviderOffer,
   bookingsCompleteStudioBooking,
   bookingsConfirmStudioBooking,
   bookingsCreateCalendarFeed,
@@ -70,6 +73,7 @@ import {
   bookingsListExceptions,
   bookingsListGallery,
   bookingsListMyOrganisations,
+  bookingsListProviderOffers,
   bookingsListProviders,
   bookingsListServices,
   bookingsMarkDepositReceived,
@@ -82,6 +86,7 @@ import {
   bookingsRotateCalendarFeed,
   bookingsSearchStudioBookings,
   bookingsSetCustomerNotes,
+  bookingsSetProviderOffer,
   bookingsUndoDepositReceived,
   bookingsUpdateProvider,
   bookingsUpdateService,
@@ -888,6 +893,53 @@ export function updateProvider(
     body,
   })
     .unwrap()
+    .catch(redactRequest);
+}
+
+/** A provider's own prices and lengths: only the services they override. */
+export function listProviderOffers(
+  accessToken: string,
+  organisationId: string,
+  providerId: string
+): Promise<BookingProviderOffer[]> {
+  return bookingsListProviderOffers({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Sets a provider's own price and/or length for a service; a null field means the service's own. */
+export function setProviderOffer(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  serviceId: string,
+  body: BookingProviderOfferUpdate
+): Promise<BookingProviderOffer> {
+  return bookingsSetProviderOffer({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId, service_id: serviceId },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Clears a provider's own price and length for a service. */
+export function clearProviderOffer(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  serviceId: string
+): Promise<void> {
+  return bookingsClearProviderOffer({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId, service_id: serviceId },
+  })
+    .unwrap()
+    .then(() => undefined)
     .catch(redactRequest);
 }
 
