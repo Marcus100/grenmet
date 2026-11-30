@@ -136,9 +136,11 @@ async def test_re_sending_the_stored_off_list_link_is_kept_but_a_new_one_is_refu
     assert changed.status_code == 422, changed.text
 
 
-async def test_a_stored_link_off_the_list_is_never_the_deposit_checkout(
+async def test_a_stored_link_off_the_list_is_still_the_deposit_checkout(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
+    """Live businesses keep working: a link saved before the allowlist is still offered to
+    customers. Only the Studio flag (payment_link_host_allowed) shows it is off the list."""
     studio = await _deposit_studio(db_async, async_client, deposit_payment_link=ALLOWED)
     await _store_link(db_async, studio.org_id, STORED_OFF_LIST)
     profile = await db_async.scalar(
@@ -146,7 +148,9 @@ async def test_a_stored_link_off_the_list_is_never_the_deposit_checkout(
     )
     assert profile is not None
     route = await deposit_payments.deposit_route(db_async, profile)
-    assert route is deposit_payments.DepositRoute.NONE
+    assert route is deposit_payments.DepositRoute.PAYMENT_LINK
+    response = await async_client.get(f"{API}/org/profile", headers=studio.headers)
+    assert response.json()["payment_link_host_allowed"] is False
 
 
 async def test_an_allowed_stored_link_is_still_the_deposit_checkout(

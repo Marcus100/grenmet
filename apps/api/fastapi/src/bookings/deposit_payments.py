@@ -60,12 +60,7 @@ from .models import (
     BookingStatus,
     Service,
 )
-from .schemas import (
-    BookingPaymentKind,
-    BookingPaymentStatus,
-    BookingPaymentSummary,
-    link_host_allowed,
-)
+from .schemas import BookingPaymentKind, BookingPaymentStatus, BookingPaymentSummary
 
 logger = logging.getLogger(__name__)
 
@@ -229,8 +224,7 @@ async def deposit_route(
         return DepositRoute.WIPAY
     if stripe_available():
         return DepositRoute.STRIPE_TEST
-    if profile.deposit_payment_link and link_host_allowed(profile.deposit_payment_link):
-        # A stored link off the provider allowlist (#1671) is kept but never offered.
+    if profile.deposit_payment_link:
         return DepositRoute.PAYMENT_LINK
     return DepositRoute.NONE
 
@@ -733,8 +727,8 @@ def _summary(
         status = BookingPaymentStatus.DUE
         if intent is not None and intent.provider in ONLINE_PROVIDERS:
             link = checkout_url
-        elif link_host_allowed(payment_link):
-            # The business's own payment link, when it is on the allowlist (manual intent).
+        else:
+            # The business's own payment link, when it has one (manual intent).
             link = payment_link
     else:
         status = BookingPaymentStatus.UNPAID

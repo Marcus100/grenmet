@@ -68,7 +68,7 @@ Logic is in `public.py` (service.py keeps studio config and availability); route
 - Not built yet: setting the Stripe Checkout `expires_at` to the hold; per-business merchant accounts (Connect, ADR-0027); live mode. Tests: `test_payment_at_booking.py`.
 
 ## Business deposit rule (23 Nov 2026)
-- **Payment link allowlist (#1671):** saved links must be on `PAYMENTS_PAYMENT_LINK_HOSTS` (422); a stored off-list link is flagged (`payment_link_host_allowed`), never offered.
+- **Payment link allowlist (#1671):** new or changed links must be on `PAYMENTS_PAYMENT_LINK_HOSTS` (422); a stored off-list link works, flagged (`payment_link_host_allowed`).
 `profile.deposit_mode` none | percent | fixed (migration `bookingdeposit20261123`). Effective deposit: the service's `deposit_minor` if > 0, else `deposit_payments.planned_deposit` (whole units, capped at price). Entitlement and `full_price` unchanged; `payment_line` adds the balance to mail.
 
 ## Signed manage links (`manage_link.py`, owner decision 21 Nov 2026)
