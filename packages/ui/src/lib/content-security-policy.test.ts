@@ -680,3 +680,72 @@ describe("the other apps stay Report-Only", () => {
     }
   );
 });
+
+// Sentry Report-Only violations of 16–30 Nov 2026 (#2163). Each is covered by
+// a source the apps already list, or by a code fix; none is allowed by adding
+// 'unsafe-eval', Gravatar or data: fonts. These tests keep it that way.
+describe("#2163 violations stay fixed without loosening the policy", () => {
+  function everyPolicy(app: CspApp): string[] {
+    return contentSecurityPolicyHeaders({
+      app,
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    })
+      .filter((header) => header.key.startsWith("Content-Security-Policy"))
+      .map((header) => header.value);
+  }
+
+  it.each(CSP_APPS)("%s never allows unsafe-eval in any header", (app) => {
+    for (const policy of everyPolicy(app)) {
+      expect(policy).not.toContain("unsafe-eval");
+      expect(policy).not.toContain("wasm-unsafe-eval");
+    }
+  });
+
+  it.each(CSP_APPS)("%s never lists Gravatar or data: fonts", (app) => {
+    for (const policy of everyPolicy(app)) {
+      expect(policy).not.toContain("gravatar.com");
+      expect(directivesOf(policy)["font-src"]).toEqual(["'self'"]);
+    }
+  });
+
+  it.each(CSP_APPS)(
+    "%s keeps the Cloudflare beacon in script-src and connect-src in every header",
+    (app) => {
+      for (const policy of everyPolicy(app)) {
+        const directives = directivesOf(policy);
+        expect(directives["script-src"]).toContain(
+          "https://static.cloudflareinsights.com"
+        );
+        expect(directives["connect-src"]).toContain(
+          "https://cloudflareinsights.com"
+        );
+      }
+    }
+  );
+
+  it("lets bookings show API and object-store images and upload to the store", () => {
+    const policy = directivesOf(
+      buildContentSecurityPolicy({ app: "bookings" })
+    );
+    expect(policy["img-src"]).toEqual(
+      expect.arrayContaining(["'self'", "https://api.barrels.gd", OBJECT_STORE])
+    );
+    expect(policy["connect-src"]).toEqual(
+      expect.arrayContaining(["'self'", OBJECT_STORE])
+    );
+  });
+
+  it("lets www.google.com receive GA4 hits only in the GA4 apps", () => {
+    const gaApps = ["docs", "signal", "mbia", "elections", "events", "gms"];
+    for (const app of CSP_APPS) {
+      const connect = directivesOf(buildContentSecurityPolicy({ app }))[
+        "connect-src"
+      ];
+      expect(connect?.includes("https://www.google.com") ?? false).toBe(
+        gaApps.includes(app)
+      );
+    }
+  });
+});
