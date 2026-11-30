@@ -21,6 +21,7 @@ vi.mock("@/lib/studio-api", () => ({
   getSettings: vi.fn(),
   listExceptions: vi.fn(),
   listProviders: vi.fn(),
+  searchBookingsByReference: vi.fn(),
 }));
 vi.mock("@/lib/studio-pending", () => ({
   loadBusinessProfile: (token: string, organisationId: string) =>
@@ -44,6 +45,7 @@ import {
   getSettings,
   listExceptions,
   listProviders,
+  searchBookingsByReference,
 } from "@/lib/studio-api";
 import { loadPendingRequests } from "@/lib/studio-pending";
 import AgendaPage from "./page";
@@ -142,6 +144,62 @@ beforeEach(() => {
     provider("66666666-6666-4666-8666-666666666666", "Kofi"),
     provider("88888888-8888-4888-8888-888888888888", "Retired Rae", false),
   ]);
+});
+
+const NO_MATCH_X = /No booking has the reference X+\./u;
+
+describe("find a booking by reference", () => {
+  it("offers a search box that sends the reference back to the agenda", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    render(await AgendaPage({ params, searchParams: search() }));
+    const box = screen.getByLabelText("Find a booking by reference");
+    expect(box).toHaveAttribute("name", "reference");
+    expect(box.closest("form")).toHaveAttribute(
+      "action",
+      "/studio/sea-salt/agenda"
+    );
+    expect(searchBookingsByReference).not.toHaveBeenCalled();
+  });
+
+  it("opens the one booking that has the reference", async () => {
+    vi.mocked(searchBookingsByReference).mockResolvedValue([item()]);
+    await expect(
+      AgendaPage({ params, searchParams: search({ reference: "sal-1001" }) })
+    ).rejects.toThrow(`NEXT_REDIRECT /studio/sea-salt/bookings/${BOOKING}`);
+    expect(searchBookingsByReference).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "sal-1001"
+    );
+  });
+
+  it("says so, and stays on the agenda, when no booking has the reference", async () => {
+    vi.mocked(searchBookingsByReference).mockResolvedValue([]);
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ reference: "ZZZ-9999" }),
+      })
+    );
+    expect(
+      screen.getByText(
+        "No booking has the reference ZZZ-9999. Check it and try again."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("does not send a reference longer than the API takes", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda([]));
+    render(
+      await AgendaPage({
+        params,
+        searchParams: search({ reference: "X".repeat(21) }),
+      })
+    );
+    expect(searchBookingsByReference).not.toHaveBeenCalled();
+    expect(screen.getByText(NO_MATCH_X)).toBeInTheDocument();
+  });
 });
 
 describe("setup checklist", () => {

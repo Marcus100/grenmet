@@ -96,6 +96,17 @@ describe("ManageBooking", () => {
     ).toHaveAttribute("href", CALENDAR_HREF);
   });
 
+  it("shows the short reference the customer quotes to the business", () => {
+    renderManage({ ...booking, reference: "BBB-1001" });
+    expect(screen.getByText("Reference")).toBeVisible();
+    expect(screen.getByText("BBB-1001")).toBeVisible();
+  });
+
+  it("shows no reference row for a booking that has none", () => {
+    renderManage({ ...booking, reference: null });
+    expect(screen.queryByText("Reference")).not.toBeInTheDocument();
+  });
+
   it("cancels after a confirmation step and says what happened", async () => {
     const user = userEvent.setup();
     cancel.mockResolvedValue({

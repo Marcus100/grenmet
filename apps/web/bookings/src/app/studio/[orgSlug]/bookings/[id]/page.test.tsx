@@ -165,6 +165,8 @@ beforeEach(() => {
   });
 });
 
+const REFERENCE_ROW = /^Reference /u;
+
 describe("studio booking detail", () => {
   it("shows the customer, notes and timeline, and no action buttons", async () => {
     vi.mocked(getBooking).mockResolvedValue(detail());
@@ -185,6 +187,18 @@ describe("studio booking detail", () => {
       screen.getByText("Awaiting deposit to Confirmed")
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the short reference staff quote, in the header", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail({ reference: "SAL-1001" }));
+    render(await StudioBookingPage(props()));
+    expect(screen.getByText("Reference SAL-1001")).toBeInTheDocument();
+  });
+
+  it("shows no reference for an older booking that has none", async () => {
+    vi.mocked(getBooking).mockResolvedValue(detail({ reference: null }));
+    render(await StudioBookingPage(props()));
+    expect(screen.queryByText(REFERENCE_ROW)).not.toBeInTheDocument();
   });
 
   it("shows the client notes card with the customer's notes (#2054)", async () => {
