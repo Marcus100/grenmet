@@ -16,7 +16,7 @@ export const bookingProfileUpdateSchema = z
       .string()
       .regex(/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/)
       .describe(
-        "Address under the bookings host. Must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422."
+        "Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later."
       ),
     display_name: z.string().min(1).max(120),
     enabled: z.boolean().optional().default(false),

@@ -118,6 +118,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "babydoll",
         "commit",
         "gms",
+        "janitor",
         # Reserved sector products (not built)
         "education",
         "automotive",
