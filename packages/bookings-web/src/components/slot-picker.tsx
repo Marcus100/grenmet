@@ -40,6 +40,12 @@ interface SlotPickerProps {
    * is chosen) has no free time: the waitlist's join form.
    */
   renderNoTimes?: (day: string) => ReactNode;
+  /**
+   * Offers every day of the window, not only those with a free time: a day with
+   * none reads "Full" and can be chosen (the waitlist's join form then shows).
+   * Off: only days with free times are listed, as before.
+   */
+  showFullDays?: boolean;
   /** The studio's IANA timezone, for the "today" that starts the window. */
   timeZone: string;
   value: string | null;
@@ -73,6 +79,7 @@ export function SlotPicker({
   onUnavailable,
   renderNoTimes,
   reloadKey = 0,
+  showFullDays = false,
   timeZone,
   value,
 }: SlotPickerProps) {
@@ -146,21 +153,32 @@ export function SlotPicker({
     };
   }, [request]);
 
-  const days =
+  const openDays =
     loaded.state === "ready"
       ? groupByDay(loaded.list.slots, loaded.list.timezone)
       : [];
-  const firstWithSlots = days[0]?.day ?? null;
+  const windowStart = request?.start ?? null;
+  // The days to list: the open ones, or with the waitlist on, all 14 of the window.
+  const chipDays: { day: string; full: boolean }[] =
+    showFullDays && windowStart && loaded.state === "ready"
+      ? Array.from({ length: WINDOW_DAYS }, (_, i) =>
+          addDays(windowStart, i)
+        ).map((listed) => ({
+          day: listed,
+          full: !openDays.some((entry) => entry.day === listed),
+        }))
+      : openDays.map((entry) => ({ day: entry.day, full: false }));
+  const firstWithSlots = openDays[0]?.day ?? null;
   const activeDay =
-    day && days.some((entry) => entry.day === day) ? day : firstWithSlots;
-  const times = days.find((entry) => entry.day === activeDay)?.slots ?? [];
+    day && chipDays.some((entry) => entry.day === day) ? day : firstWithSlots;
+  const times = openDays.find((entry) => entry.day === activeDay)?.slots ?? [];
   // The day the visitor chose has no free time (or nothing is open at all).
   const emptyDay =
     loaded.state === "ready" && renderNoTimes
       ? dayWithoutTimes(
           day,
-          days.map((entry) => entry.day),
-          request?.start ?? null
+          openDays.map((entry) => entry.day),
+          windowStart
         )
       : null;
 
@@ -176,7 +194,6 @@ export function SlotPicker({
     }
   }, [loaded, value]);
 
-  const windowStart = request?.start ?? null;
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
     if (windowStart) {
@@ -229,7 +246,7 @@ export function SlotPicker({
       <p aria-live="polite" className="muted slots-status" role="status">
         {loaded.state === "loading" && "Loading times…"}
         {loaded.state === "ready" &&
-          days.length === 0 &&
+          openDays.length === 0 &&
           "No times are open on these dates. Try later dates."}
       </p>
 
@@ -250,13 +267,18 @@ export function SlotPicker({
         </div>
       )}
 
-      {days.length > 0 && (
+      {chipDays.length > 0 && (
         <>
           <fieldset className="chips">
             <legend>Day</legend>
-            {days.map((entry) => (
+            {chipDays.map((entry) => (
               <label className="chip" key={entry.day}>
                 <input
+                  aria-label={
+                    entry.full
+                      ? `${formatDay(entry.day, true)}: full, join the waitlist`
+                      : undefined
+                  }
                   checked={entry.day === activeDay}
                   name={`${id}-day`}
                   onChange={() => {
@@ -268,29 +290,32 @@ export function SlotPicker({
                   value={entry.day}
                 />
                 <span>{formatDay(entry.day)}</span>
+                {entry.full ? <span className="muted"> Full</span> : null}
               </label>
             ))}
           </fieldset>
-          <fieldset className="chips">
-            <legend>Time</legend>
-            {times.map((slot) => (
-              <label className="chip" key={slot.starts_at}>
-                <input
-                  checked={slot.starts_at === value}
-                  name={`${id}-time`}
-                  onChange={() => onChange(slot.starts_at)}
-                  type="radio"
-                  value={slot.starts_at}
-                />
-                <span>
-                  {formatTime(
-                    slot.starts_at,
-                    loaded.state === "ready" ? loaded.list.timezone : timeZone
-                  )}
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          {times.length > 0 && (
+            <fieldset className="chips">
+              <legend>Time</legend>
+              {times.map((slot) => (
+                <label className="chip" key={slot.starts_at}>
+                  <input
+                    checked={slot.starts_at === value}
+                    name={`${id}-time`}
+                    onChange={() => onChange(slot.starts_at)}
+                    type="radio"
+                    value={slot.starts_at}
+                  />
+                  <span>
+                    {formatTime(
+                      slot.starts_at,
+                      loaded.state === "ready" ? loaded.list.timezone : timeZone
+                    )}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
         </>
       )}
 

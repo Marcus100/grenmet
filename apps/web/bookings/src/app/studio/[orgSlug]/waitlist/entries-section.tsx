@@ -15,6 +15,7 @@ export function EntriesSection({
   providerNames,
   timeZone,
   title,
+  truncated,
 }: {
   editable: boolean;
   enabled: boolean | null;
@@ -25,6 +26,8 @@ export function EntriesSection({
   providerNames: Map<string, string>;
   timeZone: string;
   title: string;
+  /** More entries exist than the list shows (the safety cap was reached). */
+  truncated: boolean;
 }) {
   return (
     <section
@@ -51,6 +54,11 @@ export function EntriesSection({
             </p>
           ) : null}
         </div>
+      ) : null}
+      {truncated ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          Only the first 10,000 people for this day are shown.
+        </p>
       ) : null}
       {entries.length > 0 ? (
         <ol className="divide-border divide-y">

@@ -82,7 +82,11 @@ function givenList(enabled: boolean, entries: BookingWaitlistEntry[]) {
   ] as Awaited<ReturnType<typeof listServices>>);
   vi.mocked(getBusinessTimezone).mockResolvedValue("America/Grenada");
   vi.mocked(listProviders).mockResolvedValue([]);
-  vi.mocked(listWaitlist).mockResolvedValue({ enabled, entries });
+  vi.mocked(listWaitlist).mockResolvedValue({
+    enabled,
+    entries,
+    truncated: false,
+  });
 }
 
 async function renderPage(query: Promise<Record<string, string>> = noQuery) {

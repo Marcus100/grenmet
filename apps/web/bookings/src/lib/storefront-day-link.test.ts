@@ -29,4 +29,13 @@ describe("storefrontDayLinks", () => {
       initialOnTimes: false,
     });
   });
+
+  it("lets the visitor's chosen day win over the email's date after a reload", () => {
+    expect(
+      storefrontDayLinks(
+        { date: "2027-01-05", day: "2027-01-09", service: SERVICE },
+        SERVICE
+      )
+    ).toEqual({ initialDay: "2027-01-09", initialOnTimes: false });
+  });
 });

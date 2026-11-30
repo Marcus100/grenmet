@@ -41,7 +41,7 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
-  type BookingWaitlistList,
+  type BookingWaitlistEntry,
   type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
@@ -1118,25 +1118,48 @@ export function getCustomerNoteHistory(
 // The list is one service on one local day. The on/off switch is read from the
 // same list (`enabled`): the booking settings read does not carry it.
 
-/** The API's own page size for the waitlist list (its default). */
-export const WAITLIST_PAGE_SIZE = 100;
+/** The API's largest page for the waitlist list (its limit is 500). */
+export const WAITLIST_PAGE_SIZE = 500;
+/** A safety cap: 10,000 entries for one service on one day, then `truncated`. */
+const WAITLIST_MAX_PAGES = 20;
 
-export function listWaitlist(
+export interface WaitlistPage {
+  enabled: boolean;
+  entries: BookingWaitlistEntry[];
+  /** True when the cap was reached before the last page: more rows exist. */
+  truncated: boolean;
+}
+
+/**
+ * Every entry for one service on one day, open and closed, in join order. The
+ * API has no status filter, so the pages are read in turn until one is short.
+ */
+export async function listWaitlist(
   accessToken: string,
   organisationId: string,
   query: { serviceId: string; wantedOn: string }
-): Promise<BookingWaitlistList> {
-  return bookingsListWaitlist({
-    client: studioClient(accessToken, organisationId),
-    query: {
-      limit: WAITLIST_PAGE_SIZE,
-      offset: 0,
-      service_id: query.serviceId,
-      wanted_on: query.wantedOn,
-    },
-  })
-    .unwrap()
-    .catch(redactRequest);
+): Promise<WaitlistPage> {
+  const entries: BookingWaitlistEntry[] = [];
+  let enabled = false;
+  for (let page = 0; page < WAITLIST_MAX_PAGES; page += 1) {
+    const list = await bookingsListWaitlist({
+      client: studioClient(accessToken, organisationId),
+      query: {
+        limit: WAITLIST_PAGE_SIZE,
+        offset: page * WAITLIST_PAGE_SIZE,
+        service_id: query.serviceId,
+        wanted_on: query.wantedOn,
+      },
+    })
+      .unwrap()
+      .catch(redactRequest);
+    enabled = list.enabled;
+    entries.push(...list.entries);
+    if (list.entries.length < WAITLIST_PAGE_SIZE) {
+      return { enabled, entries, truncated: false };
+    }
+  }
+  return { enabled, entries, truncated: true };
 }
 
 /** Staff take one entry off the waitlist (its status becomes `removed`). */

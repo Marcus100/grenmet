@@ -207,11 +207,12 @@ export function WaitlistJoin({
   // its buttons are plain buttons, and Enter in a field does the step's action
   // here instead of submitting the booking.
   const advance = () => {
-    if (code.stepOpen) {
-      void code.verify();
+    // Nothing starts while a call is still out: Enter twice is one request.
+    if (joining || code.busy) {
       return;
     }
-    if (joining || code.busy) {
+    if (code.stepOpen) {
+      void code.verify();
       return;
     }
     if (code.isVerified) {

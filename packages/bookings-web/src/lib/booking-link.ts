@@ -54,6 +54,9 @@ export interface LinkChoices {
  */
 export function withChoices(href: string, choices: LinkChoices): string {
   const url = new URL(href);
+  // The waitlist email's `date` is superseded by the choices written here, so a
+  // reload restores what the visitor chose, not the old link (#2054).
+  url.searchParams.delete("date");
   const keys: Array<keyof LinkChoices> = ["service", "day", "time"];
   for (const key of keys) {
     const value = choices[key];

@@ -203,4 +203,20 @@ describe("WaitlistJoin", () => {
     );
     expect(actions.requestCode).not.toHaveBeenCalled();
   });
+  it("sends one code check when Enter is pressed twice while the check is out", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      confirmCode: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    );
+    const code = await screen.findByLabelText("Verification code");
+
+    await user.type(code, "123456{Enter}{Enter}");
+
+    expect(actions.confirmCode).toHaveBeenCalledTimes(1);
+  });
 });

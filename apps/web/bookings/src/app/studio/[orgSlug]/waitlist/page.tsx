@@ -93,6 +93,7 @@ export default async function WaitlistPage({
   const entries: BookingWaitlistEntry[] =
     list?.ok === true ? list.value.entries : [];
   const enabled = list?.ok === true ? list.value.enabled : null;
+  const truncated = list?.ok === true ? list.value.truncated : false;
 
   return (
     <div className="space-y-6">
@@ -185,6 +186,7 @@ export default async function WaitlistPage({
             providerNames={providerNames}
             timeZone={zone.value}
             title={`${service ? service.name : "Service"} on ${formatDay(day, true)}`}
+            truncated={truncated}
           />
         </>
       )}

@@ -344,3 +344,63 @@ describe("SlotPicker waitlist hook", () => {
     expect(screen.queryByText(NOTHING_FREE)).not.toBeInTheDocument();
   });
 });
+
+describe("SlotPicker with the waitlist on", () => {
+  const fullLabel = (day: string) =>
+    `${formatDay(day, true)}: full, join the waitlist`;
+
+  it("lists every day of the window, a day with no free time reads as full", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    expect(
+      await screen.findByRole("radio", { name: fullLabel(IN_THREE) })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: formatDay(TOMORROW) })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("radio", { name: fullLabel(TOMORROW) })
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets the visitor choose a full day, which opens the no-times panel", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await user.click(
+      await screen.findByRole("radio", { name: fullLabel(IN_THREE) })
+    );
+    expect(
+      await screen.findByText(`Nothing free on ${IN_THREE}`)
+    ).toBeInTheDocument();
+  });
+
+  it("keeps today's list with the waitlist off: full days are not offered", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker load={load} onChange={vi.fn()} timeZone={TZ} value={null} />
+    );
+    await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+    expect(
+      screen.queryByRole("radio", { name: fullLabel(IN_THREE) })
+    ).not.toBeInTheDocument();
+  });
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WaitlistActions } from "../lib/waitlist";
 import { CODE_LENGTH, TOKEN_LOADING_MESSAGE } from "./use-email-code";
 
@@ -59,6 +59,7 @@ export function useWaitlistCode({
   const [busy, setBusy] = useState<"send" | "verify" | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [verified, setVerified] = useState<Verified | null>(null);
+  const verifying = useRef(false);
 
   const cooling = cooldown > 0;
   useEffect(() => {
@@ -140,13 +141,15 @@ export function useWaitlistCode({
   };
 
   const verify = async () => {
-    if (!key) {
+    // One check at a time: a second press while the first is out is ignored.
+    if (!key || verifying.current) {
       return;
     }
     if (!SIX_DIGITS.test(code)) {
       setError(`Enter the ${CODE_LENGTH}-digit code from the email.`);
       return;
     }
+    verifying.current = true;
     setBusy("verify");
     clearMessages();
     try {
@@ -169,6 +172,7 @@ export function useWaitlistCode({
     } catch {
       setError(NETWORK_MESSAGE);
     } finally {
+      verifying.current = false;
       setBusy(null);
     }
   };

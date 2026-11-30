@@ -19,9 +19,12 @@ export function storefrontDayLinks(
   query: Record<string, string | string[] | undefined>,
   serviceId: string | undefined
 ): DayLinks {
+  // The day the visitor chose (`?day=`, written by the flow) wins over the
+  // waitlist email's date: a reload must restore the choice, not the old link.
+  const chosenDay = dayParam(query.day);
   const linkedDay = dayParam(query.date);
   return {
-    initialDay: linkedDay ?? dayParam(query.day),
-    initialOnTimes: Boolean(linkedDay && serviceId),
+    initialDay: chosenDay ?? linkedDay,
+    initialOnTimes: Boolean(linkedDay && !chosenDay && serviceId),
   };
 }

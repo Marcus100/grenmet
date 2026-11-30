@@ -851,6 +851,7 @@ function TimeStep({
   turnstileSiteKey: string;
   waitlist?: WaitlistActions;
 }) {
+  const waitlistOn = Boolean(waitlist && storefront.waitlist_enabled);
   return (
     <fieldset
       aria-describedby={groupErrorId("time", errors)}
@@ -898,9 +899,7 @@ function TimeStep({
           onUnavailable={onUnavailable}
           reloadKey={reloadKey}
           renderNoTimes={
-            // Offered only while the business has the waitlist on (its flag on
-            // the storefront); a switched-off business shows no waitlist at all.
-            waitlist && storefront.waitlist_enabled
+            waitlist && waitlistOn
               ? (emptyDay) => (
                   <WaitlistJoin
                     actions={waitlist}
@@ -915,6 +914,9 @@ function TimeStep({
                 )
               : undefined
           }
+          // Offered only while the business has the waitlist on (its flag on the
+          // storefront); a switched-off business shows no waitlist at all.
+          showFullDays={waitlistOn}
           timeZone={storefront.timezone}
           value={startsAt}
         />
