@@ -7,10 +7,14 @@ recipients or error text.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+import sentry_sdk
+from fastapi import Request
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +27,9 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 
+from .exceptions import ClientErrorRefusedError, ClientErrorTooLargeError
 from .schemas import (
+    ClientErrorReport,
     EmailOutboxBacklog,
     FeedFreshness,
     FeedStatus,
@@ -34,6 +40,10 @@ from .schemas import (
 
 FRESHNESS_PERMISSION = "monitoring.freshness.read"
 EMAIL_TOPICS = ("email.send", "email.deliver")
+logger = logging.getLogger(__name__)
+
+CLIENT_ERROR_MAX_BYTES = 2048
+CLIENT_ERROR_MAX_AGE = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -296,3 +306,62 @@ def probe_report(report: FreshnessReport) -> ProbeReport:
         checked_at=report.checked_at,
         failing_checks=failing,
     )
+
+
+async def read_client_error_body(request: Request) -> bytes:
+    """The raw body, refused as soon as it passes the cap (nothing is buffered past it)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > CLIENT_ERROR_MAX_BYTES:
+        raise ClientErrorTooLargeError()
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > CLIENT_ERROR_MAX_BYTES:
+            raise ClientErrorTooLargeError()
+    return bytes(body)
+
+
+def parse_client_error(raw: bytes) -> ClientErrorReport:
+    """The report, or a refusal that never says what was wrong with the input."""
+    try:
+        return ClientErrorReport.model_validate_json(raw)
+    except ValidationError:
+        raise ClientErrorRefusedError() from None
+
+
+def check_client_error_age(report: ClientErrorReport, now: datetime) -> None:
+    """Refuses a report stamped in the future or more than a day old."""
+    occurred = report.occurred_at
+    if occurred.tzinfo is None:
+        occurred = occurred.replace(tzinfo=UTC)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    if occurred > now or now - occurred > CLIENT_ERROR_MAX_AGE:
+        raise ClientErrorRefusedError()
+
+
+def forward_client_error(report: ClientErrorReport) -> None:
+    """Sends the report to Sentry with the five allowed tags, or only logs that it arrived.
+
+    The count is validated but not forwarded: it is not an allowed tag (ADR-0037).
+    The message text is fixed; the privacy scrubber masks it anyway.
+    """
+    if not sentry_sdk.is_initialized():
+        logger.info("Phone app error report accepted; no error service is configured")
+        return
+    with sentry_sdk.new_scope() as scope:
+        scope.fingerprint = [
+            "client-error",
+            report.app,
+            report.area,
+            report.error_class,
+            report.digest or "",
+        ]
+        scope.set_tag("app", report.app)
+        scope.set_tag("area", report.area)
+        scope.set_tag("error_class", report.error_class)
+        if report.digest is not None:
+            scope.set_tag("digest", report.digest)
+        if report.release is not None:
+            scope.set_tag("release", report.release)
+        sentry_sdk.capture_message("Phone app error reported", level="error")

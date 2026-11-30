@@ -3189,6 +3189,11 @@ export {
   useMonitoringGetProbe,
 } from "./useMonitoringGetProbe.js";
 export {
+  monitoringReportClientErrorMutationKey,
+  monitoringReportClientErrorMutationOptions,
+  useMonitoringReportClientError,
+} from "./useMonitoringReportClientError.js";
+export {
   notificationsCreateNotificationSnoozeMutationKey,
   notificationsCreateNotificationSnoozeMutationOptions,
   useNotificationsCreateNotificationSnooze,

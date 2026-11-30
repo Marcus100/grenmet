@@ -1,10 +1,12 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
+from src.rate_limit import limiter
+from src.utils.datetime import utc_now
 
 from . import service
 from .probe_auth import authenticate_probe
@@ -65,3 +67,45 @@ async def get_probe(*, session: SessionDep, response: Response) -> ProbeReport:
     if not report.healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return report
+
+
+@router.post(
+    "/public/client-errors",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Report an error from a phone app",
+    description=(
+        "Public, anonymous, no cookie. A phone app (for example the Printix scanner) "
+        "sends one coalesced error: its app, area code, error class name, optional "
+        "digest and release, the time it happened (within the last 24 hours) and how "
+        "many times it repeated (1 to 50). No message, stack, URL, scanned value or "
+        "user is accepted; any other field is refused. Limited per address to 30 a "
+        "minute and 300 an hour. Answers 204 with no body and echoes nothing."
+    ),
+    operation_id="monitoringReportClientError",
+    # The body is read as a stream (so an oversized one is never buffered), which
+    # leaves FastAPI no body parameter to document. The request body points at
+    # the named component src/main.py registers for ClientErrorReport.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/ClientErrorReport"}
+                }
+            },
+        }
+    },
+    responses={
+        413: {"model": ApiError, "description": "Report over 2 KB"},
+        422: {"model": ApiError, "description": "Report breaks the intake rules"},
+        429: {"model": ApiError, "description": "Too many reports from this address"},
+    },
+)
+@limiter.limit("30/minute;300/hour")
+async def report_client_error(*, request: Request) -> Response:
+    raw = await service.read_client_error_body(request)
+    report = service.parse_client_error(raw)
+    service.check_client_error_age(report, utc_now())
+    service.forward_client_error(report)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

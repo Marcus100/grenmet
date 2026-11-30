@@ -63,6 +63,17 @@ const SAFE_TAGS = new Set([
   "user_id",
 ]);
 
+/**
+ * Tags a phone app's error report carries (the API's intake, #1703). Each has a
+ * value rule, so only a code name or a short version gets through. Mirrors
+ * `CLIENT_ERROR_TAG_RULES` in `apps/api/fastapi/src/telemetry.py`.
+ */
+const CLIENT_ERROR_TAG_RULES: Readonly<Record<string, RegExp>> = {
+  app: /^[a-z][a-z0-9-]{0,39}$/u,
+  error_class: /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u,
+  release: /^[A-Za-z0-9._+-]{1,32}$/u,
+};
+
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
 /** UUID or short token; rejects emails, names and anything with spaces or "@". */
@@ -85,9 +96,10 @@ function keepSafeTags(tags: unknown): Record<string, string> | undefined {
   const kept = Object.fromEntries(
     Object.entries(tags).filter(
       ([key, value]) =>
-        SAFE_TAGS.has(key) &&
         typeof value === "string" &&
-        (key !== "user_id" || isOpaqueId(value))
+        (Object.hasOwn(CLIENT_ERROR_TAG_RULES, key)
+          ? CLIENT_ERROR_TAG_RULES[key].test(value)
+          : SAFE_TAGS.has(key) && (key !== "user_id" || isOpaqueId(value)))
     )
   );
   return Object.keys(kept).length > 0 ? kept : undefined;
