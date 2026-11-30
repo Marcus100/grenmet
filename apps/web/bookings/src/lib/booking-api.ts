@@ -23,6 +23,7 @@ import {
   bookingsGetPublicBooking,
   bookingsGetPublicBookingIcs,
   bookingsGetStorefront,
+  bookingsLeaveWaitlist,
   bookingsRequestEmailCode,
   bookingsReschedulePublicBooking,
   bookingsStopRebookReminder,
@@ -224,6 +225,21 @@ export async function cancelBooking(
 /** Switch off the reminder to book again for the booking's customer (#2075). */
 export async function stopRebookReminder(token: string): Promise<void> {
   await bookingsStopRebookReminder({
+    ...(await options()),
+    path: { token },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Leave the waitlist with the link from a waitlist mail (#2161). The token is
+ * only ever sent to the API; this module never logs it. A failed call (unknown,
+ * expired or tampered link) throws a ResponseError whose request URL still
+ * carries the token, so callers must not hand that error to an error report.
+ */
+export async function leaveWaitlist(token: string): Promise<void> {
+  await bookingsLeaveWaitlist({
     ...(await options()),
     path: { token },
   })

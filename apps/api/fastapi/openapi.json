@@ -18884,6 +18884,739 @@
         }
       }
     },
+    "/api/v1/bookings/public/{slug}/waitlist/email-code": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Email a code before joining the waitlist",
+        "description": "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address can be proved before joining. `required: false` only for a signed-in account that already vouches for the address. The answer does not depend on whether the address is a customer. Turnstile is always required. Unknown, disabled and unentitled pages answer 404.",
+        "operationId": "bookingsRequestWaitlistCode",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistCodeSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsrequestwaitlistcode"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/{slug}/waitlist/email-code/confirm": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Exchange the waitlist code for a proof",
+        "description": "Checks the code from `waitlist/email-code`. A correct code is single use and returns a proof to send as `email_proof` when joining, valid 15 minutes. A wrong or expired code is 400; five wrong answers lock the email for 15 minutes.",
+        "operationId": "bookingsConfirmWaitlistCode",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistCodeConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistProof"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsconfirmwaitlistcode"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/{slug}/waitlist": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Join the waitlist for a day",
+        "description": "Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt is the same whether or not the address is a customer.",
+        "operationId": "bookingsJoinWaitlist",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No valid `email_proof` (`email_verification_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsjoinwaitlist"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/waitlist/{token}/leave": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Leave the waitlist",
+        "description": "Closes the waitlist entry the leave link in a waitlist mail belongs to. The link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body is accepted. Leaving twice is harmless. Unknown, expired or tampered links answer 404.",
+        "operationId": "bookingsLeaveWaitlist",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 400,
+              "description": "The leave link from a waitlist mail.",
+              "title": "Token"
+            },
+            "description": "The leave link from a waitlist mail."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "List the waitlist for a day",
+        "description": "Every waitlist entry for one service and local date, in join order, with its status and how many mails it got. `enabled` tells Studio whether the business takes waitlist requests.",
+        "operationId": "bookingsListWaitlist",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "wanted_on",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wanted On"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist/{entry_id}": {
+      "delete": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Remove a waitlist entry",
+        "description": "Staff take an entry off the waitlist. Removing a closed entry does nothing.",
+        "operationId": "bookingsRemoveWaitlistEntry",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist/settings": {
+      "put": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Switch the waitlist on or off",
+        "description": "Off by default. Off stops new joins and new mails; entries held stay and resume if it is switched on again before their date ends.",
+        "operationId": "bookingsSetWaitlistSettings",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistSettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/settings": {
       "get": {
         "tags": [
@@ -96254,6 +96987,452 @@
           "starts_at"
         ],
         "title": "BookingStudioReschedule"
+      },
+      "BookingWaitlistCodeConfirm": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_email",
+          "code"
+        ],
+        "title": "BookingWaitlistCodeConfirm"
+      },
+      "BookingWaitlistCodeRequest": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On",
+            "description": "The local date to wait for."
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_email"
+        ],
+        "title": "BookingWaitlistCodeRequest",
+        "description": "Ask for the code that proves the address before joining the waitlist."
+      },
+      "BookingWaitlistCodeSent": {
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "Code lifetime; 0 when `required` is false.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "required"
+        ],
+        "title": "BookingWaitlistCodeSent",
+        "description": "The code request's answer. The same shape for every address."
+      },
+      "BookingWaitlistEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "active, booked, left, removed or expired."
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "customer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Email"
+          },
+          "customer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Phone"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "notify_count": {
+            "type": "integer",
+            "title": "Notify Count",
+            "description": "Notices queued for this entry: 'a time opened' mails (at most 3)."
+          },
+          "notified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notified At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "customer_name",
+          "customer_email",
+          "customer_phone",
+          "wanted_on",
+          "window",
+          "provider_id",
+          "notify_count",
+          "notified_at",
+          "created_at",
+          "expires_at",
+          "closed_at"
+        ],
+        "title": "BookingWaitlistEntry",
+        "description": "One waitlist entry as staff see it (organisation zone)."
+      },
+      "BookingWaitlistJoin": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On",
+            "description": "The local date to wait for."
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow",
+            "default": "any"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id",
+            "description": "Omit to be told about any provider."
+          },
+          "customer_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Customer Name"
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "customer_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Phone"
+          },
+          "email_proof": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Proof",
+            "description": "Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none."
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_name",
+          "customer_email"
+        ],
+        "title": "BookingWaitlistJoin",
+        "description": "A customer's request to be told when a time opens on one date."
+      },
+      "BookingWaitlistList": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether the business takes waitlist requests."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BookingWaitlistEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "entries"
+        ],
+        "title": "BookingWaitlistList"
+      },
+      "BookingWaitlistProof": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "title": "Proof",
+            "description": "Send as `email_proof` in the join request. Single use."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "How long the proof can be used (15 minutes)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof",
+          "expires_in_seconds"
+        ],
+        "title": "BookingWaitlistProof",
+        "description": "The exchanged code: the proof to send when joining."
+      },
+      "BookingWaitlistReceipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "service_id",
+          "wanted_on",
+          "window",
+          "provider_id"
+        ],
+        "title": "BookingWaitlistReceipt"
+      },
+      "BookingWaitlistSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "BookingWaitlistSettings"
+      },
+      "BookingWaitlistSettingsUpdate": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "BookingWaitlistSettingsUpdate"
+      },
+      "BookingWaitlistWindow": {
+        "type": "string",
+        "enum": [
+          "any",
+          "morning",
+          "afternoon",
+          "evening"
+        ],
+        "title": "BookingWaitlistWindow",
+        "description": "The part of the day a waitlist customer will take (local time)."
       },
       "BookingWorkingHoursUpdate": {
         "properties": {

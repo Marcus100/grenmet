@@ -160,6 +160,8 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "search",
         "about",
         "reminders",
+        # Bookings waitlist leave page (/waitlist/leave/...), #2161.
+        "waitlist",
     }
 )
 
