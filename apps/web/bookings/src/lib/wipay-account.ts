@@ -114,14 +114,18 @@ export function wipayTestNotice(
 }
 
 /**
- * A stored business payment link whose host is not on the allowlist. TODO
- * (payment_link_host_allowed): the API does not expose that flag yet (another
- * change adds it to the profile). Until the generated client carries it, this
- * returns null and no warning shows. When it lands, read it here and return
- * the warning text.
+ * A stored business payment link whose host is not on the provider allowlist
+ * (PAYMENTS_PAYMENT_LINK_HOSTS, #1671). The link still works for customers; the
+ * business should replace it with one from a listed payment provider.
  */
 export function paymentLinkHostWarning(
-  _profile: BookingProfilePublic
+  profile: BookingProfilePublic
 ): string | null {
-  return null;
+  if (
+    !profile.deposit_payment_link ||
+    profile.payment_link_host_allowed !== false
+  ) {
+    return null;
+  }
+  return "Your payment link is not from a payment provider we recognise. Customers can still use it, but replace it with a WiPay, PayPal, Stripe or Square link.";
 }

@@ -9,6 +9,8 @@ import {
   wipayTestNotice,
 } from "./wipay-account";
 
+const PROVIDER_WARNING = /not from a payment provider we recognise/u;
+
 const NOW = "2026-11-30T09:00:00Z";
 const TEST_PAID = /Test payment received/u;
 const NOT_CHARGED = /Nothing was charged/u;
@@ -119,7 +121,32 @@ describe("wipayTestNotice", () => {
 });
 
 describe("paymentLinkHostWarning", () => {
-  it("shows no warning until the API exposes payment_link_host_allowed", () => {
-    expect(paymentLinkHostWarning({} as never)).toBeNull();
+  const link = "https://pay.example.test/salon";
+
+  it("warns about a stored link the API flags as off the provider list", () => {
+    expect(
+      paymentLinkHostWarning({
+        deposit_payment_link: link,
+        payment_link_host_allowed: false,
+      } as never)
+    ).toMatch(PROVIDER_WARNING);
+  });
+
+  it("stays quiet for an allowed link, no link, or an older API without the flag", () => {
+    expect(
+      paymentLinkHostWarning({
+        deposit_payment_link: "https://paypal.me/salon",
+        payment_link_host_allowed: true,
+      } as never)
+    ).toBeNull();
+    expect(
+      paymentLinkHostWarning({
+        deposit_payment_link: null,
+        payment_link_host_allowed: false,
+      } as never)
+    ).toBeNull();
+    expect(
+      paymentLinkHostWarning({ deposit_payment_link: link } as never)
+    ).toBeNull();
   });
 });
