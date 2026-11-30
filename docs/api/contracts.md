@@ -1454,7 +1454,10 @@ configured; else the business's own `deposit_payment_link` (profile field, https
 else no online deposit, so the booking is made with `deposit_minor` 0 and paid in the
 salon). Staff confirm a payment-link deposit with `manual-deposit`. Unpaid bookings are
 cancelled and their slot released after the business's `deposit_hold_minutes` (profile field;
-null means 30). The business-wide
+null means 30). A hosted online checkout (WiPay or the Stripe test checkout) is held at most the online cap
+whatever is stored (120 minutes for a booking made online; 23 hours for a request the business
+accepts; see the profile row above), so its hold can be shorter than the stored value.
+A payment link or a salon-paid booking keeps the stored value. The business-wide
 deposit rule (`deposit_mode`, `deposit_percent`, `deposit_fixed_minor` on the profile) applies
 when a service has no deposit of its own and a payment route exists. `BookingPaymentSummary`
 and the studio detail carry `balance_at_salon_minor` (the price less the deposit); the customer

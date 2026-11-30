@@ -649,10 +649,18 @@ async def note_capture(session: AsyncSession, intent: Intent) -> None:
     account = await _row(session, intent.organisation_id, for_update=True)
     # Only the sandbox account's own payments count as the test: a payment taken in the
     # sandbox while the account is now live proves nothing about the live account.
-    if (
-        account is not None
-        and account.environment == MerchantEnvironment.SANDBOX.value
-        and account.sandbox_verified_at is None
-    ):
-        account.sandbox_verified_at = utc_now()
-        await session.flush()
+    # And only the configuration the payment was made under: a save committed after the
+    # return's check (before this lock) changed the credentials, so the proof stands for
+    # nothing (#2124 review).
+    if account is None or account.environment != MerchantEnvironment.SANDBOX.value:
+        return
+    if account.sandbox_verified_at is not None:
+        return
+    if intent.merchant_config_version != account.config_version:
+        logger.info(
+            "sandbox payment made under other settings; no proof recorded",
+            extra={"intent_id": str(intent.id)},
+        )
+        return
+    account.sandbox_verified_at = utc_now()
+    await session.flush()

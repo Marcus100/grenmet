@@ -192,21 +192,32 @@ def money_text(minor: int, currency: str) -> str:
     return f"{currency} {sign}{whole:,}.{cents:02d}"
 
 
-async def online_checkout(session: AsyncSession, profile: BookingProfile) -> bool:
+async def online_checkout(
+    session: AsyncSession, profile: BookingProfile, *, currency: str | None = None
+) -> bool:
     """True when the deposit goes to a hosted online checkout (WiPay or Stripe test),
-    which is what caps an unpaid hold (see ``snapshot_accepted_hold``)."""
-    return await deposit_route(session, profile) in (
+    which is what caps an unpaid hold (see ``snapshot_accepted_hold``). Pass the
+    booking's currency once a booking exists."""
+    return await deposit_route(session, profile, currency=currency) in (
         DepositRoute.WIPAY,
         DepositRoute.STRIPE_TEST,
     )
 
 
-async def deposit_route(session: AsyncSession, profile: BookingProfile) -> DepositRoute:
+async def deposit_route(
+    session: AsyncSession,
+    profile: BookingProfile,
+    *,
+    currency: str | None = None,
+) -> DepositRoute:
     """The rail for this business's deposits right now. A WiPay account that is ready
     wins (XCD deposits only: WiPay settles in Grenada dollars, #2124); the Stripe test
     rail comes next; then the business's own payment link; with none of them the
-    booking takes no online deposit."""
-    if profile.currency == "XCD" and await payments_service.wipay_ready(
+    booking takes no online deposit. ``currency`` is the deposit's currency: the
+    booking's once a booking exists (a profile change after booking must not move it),
+    else the profile's (creation, storefront prices)."""
+    deposit_currency = currency or profile.currency
+    if deposit_currency == "XCD" and await payments_service.wipay_ready(
         session, profile.organisation_id
     ):
         return DepositRoute.WIPAY
@@ -632,7 +643,7 @@ async def start_deposit(
             )
         )
         assert profile is not None
-    route = await deposit_route(session, profile)
+    route = await deposit_route(session, profile, currency=booking.currency)
     if route is DepositRoute.WIPAY:
         # No fallback to another rail: a failed WiPay checkout fails the booking,
         # and the customer tries again (the amount is the same either way).
