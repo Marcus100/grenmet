@@ -11,10 +11,10 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings import offers
+from src.bookings import deposit_payments, offers
 from src.bookings.models import Booking, BookingProfile
 from src.utils.datetime import utc_now
 from tests.bookings.booking_day import DAY, utc_at, utc_iso
@@ -398,7 +398,33 @@ async def test_a_provider_missing_from_the_price_map_is_left_out_not_a_500(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Availability reads the slots and then the offers in two queries; a provider
-    # deactivated in between must not turn the answer into a 500.
+    # deactivated in between must not turn the answer into a 500, and the slot must
+    # describe only the provider whose offer survived (ids, offers and end agree).
+    studio = await _studio(db_async, async_client, providers=2)
+    kept = studio.provider_ids[0]
+    real = offers.provider_offers
+
+    async def only_first_provider(
+        session: AsyncSession, organisation_id: str, service_id: uuid.UUID
+    ) -> dict[uuid.UUID, offers.Offer]:
+        found = await real(session, organisation_id, service_id)
+        return {pid: offer for pid, offer in found.items() if str(pid) == kept}
+
+    monkeypatch.setattr(offers, "provider_offers", only_first_provider)
+    availability = await _availability(async_client, studio)
+
+    assert availability["slots"], "the surviving provider still has slots"
+    first = availability["slots"][0]
+    assert first["provider_ids"] == [kept]
+    assert [offer["provider_id"] for offer in first["offers"]] == [kept]
+    assert first["ends_at"] == first["offers"][0]["ends_at"]
+
+
+async def test_a_slot_with_no_surviving_offer_is_not_offered(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     studio = await _studio(db_async, async_client, providers=2)
 
     async def no_offers(*_args: object) -> dict[uuid.UUID, offers.Offer]:
@@ -407,9 +433,7 @@ async def test_a_provider_missing_from_the_price_map_is_left_out_not_a_500(
     monkeypatch.setattr(offers, "provider_offers", no_offers)
     availability = await _availability(async_client, studio)
 
-    first = availability["slots"][0]
-    assert first["offers"] == []
-    assert len(first["provider_ids"]) == 2
+    assert availability["slots"] == []
 
 
 async def test_the_home_page_card_says_from_when_the_providers_differ(
@@ -433,3 +457,32 @@ async def test_the_home_page_card_says_from_when_the_providers_differ(
     [featured] = card["featured_services"]
     assert featured["price_minor"] == 21000
     assert featured["price_varies"] is True
+
+
+async def test_a_deposit_that_appears_after_the_quote_needs_the_proof(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The quote (price_booking) sees no deposit, so the emailed-code gate does not
+    # run. The offer then changes before the booking is created, and the create-time
+    # deposit is due. The booking must be refused, not made without the proof.
+    studio = await _studio(db_async, async_client)
+    calls: list[object] = []
+
+    async def deposit_after_quote(*_args: object, **kwargs: object) -> int:
+        calls.append(kwargs.get("price_minor"))
+        return 0 if len(calls) == 1 else 15000
+
+    monkeypatch.setattr(deposit_payments, "amount_due", deposit_after_quote)
+
+    made = await _book(async_client, studio, utc_iso(9, 30))
+
+    assert made.status_code == 403, made.text
+    assert "email_verification_required" in made.text
+    stored = await db_async.scalar(
+        select(func.count())
+        .select_from(Booking)
+        .where(Booking.organisation_id == studio.org_id)
+    )
+    assert stored == 0

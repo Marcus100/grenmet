@@ -7,6 +7,7 @@ rehearsal (``test_reminder_lead_hours_migration.py``) this uses an autocommit
 connection, runs each step as ``alembic/env.py`` does, and puts the schema back.
 """
 
+import ast
 import os
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -181,18 +182,33 @@ def test_a_rerun_after_a_failed_validation_completes(
 
 
 def test_the_validation_runs_after_the_add_has_committed() -> None:
-    # VALIDATE sits in autocommit_block, which commits the ALTER TABLE first, so the
-    # scan never runs under its ACCESS EXCLUSIVE lock.
+    # Structural check of upgrade(): the NOT VALID checks are added in a statement
+    # before the autocommit_block, and both VALIDATEs sit inside that block, so the
+    # scan runs after the ALTER TABLE has committed (never under its lock).
     source = _target().module.__file__
     assert source is not None
-    upgrade = (
-        Path(source)
-        .read_text(encoding="utf-8")
-        .split("def upgrade()", 1)[1]
-        .split("def downgrade()", 1)[0]
+    tree = ast.parse(Path(source).read_text(encoding="utf-8"))
+    upgrade = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "upgrade"
     )
-    block = upgrade.index("autocommit_block()")
-    assert upgrade.index("NOT VALID") < block < upgrade.index("VALIDATE CONSTRAINT")
+    blocks = [
+        index
+        for index, stmt in enumerate(upgrade.body)
+        if isinstance(stmt, ast.With)
+        and "autocommit_block" in ast.unparse(stmt.items[0].context_expr)
+    ]
+    assert len(blocks) == 1
+    index = blocks[0]
+    before = ast.unparse(ast.Module(body=upgrade.body[:index], type_ignores=[]))
+    inside = ast.unparse(ast.Module(body=upgrade.body[index].body, type_ignores=[]))
+    after = ast.unparse(ast.Module(body=upgrade.body[index + 1 :], type_ignores=[]))
+    assert "NOT VALID" in before
+    assert "VALIDATE CONSTRAINT" not in before
+    assert "VALIDATE CONSTRAINT" in inside
+    assert "ADD COLUMN" not in inside
+    assert "VALIDATE CONSTRAINT" not in after
 
 
 def test_downgrade_drops_only_what_it_added(

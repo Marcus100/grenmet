@@ -86,6 +86,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute(
         f"ALTER TABLE bookings.provider_service DROP CONSTRAINT IF EXISTS {PRICE_CHECK}"
     )

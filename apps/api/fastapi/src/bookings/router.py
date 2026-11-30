@@ -52,6 +52,7 @@ from src.turnstile import (
 from src.utils.datetime import utc_now
 
 from . import (
+    availability,
     calendar_feed,
     customers,
     deposit_payments,
@@ -1696,32 +1697,51 @@ async def get_availability(
         add_on_ids=add_on_ids or [],
     )
     prices = await offers.provider_offers(session, profile.organisation_id, service_id)
+    response_slots: list[BookingSlot] = []
+    for slot in slots:
+        # Each slot is built from the providers whose offer survived the second
+        # read, so its provider ids and end always agree with its offers. A slot
+        # left with none is not offered.
+        surviving = _surviving_offers(slot, prices)
+        if not surviving:
+            continue
+        response_slots.append(
+            BookingSlot(
+                starts_at=slot.starts_at,
+                ends_at=min(offer.ends_at for offer in surviving),
+                provider_ids=[offer.provider_id for offer in surviving],
+                offers=surviving,
+            )
+        )
     return BookingAvailability(
         timezone=profile.timezone,
         service_id=service_id,
         due_at_booking_minor=priced.due_minor,
         email_code_required=priced.email_code_required,
-        slots=[
-            BookingSlot(
-                starts_at=slot.starts_at,
-                ends_at=slot.ends_at,
-                provider_ids=[uuid.UUID(pid) for pid in slot.provider_ids],
-                offers=[
-                    BookingSlotOffer(
-                        provider_id=uuid.UUID(pid),
-                        ends_at=end,
-                        price_minor=prices[uuid.UUID(pid)].price_minor,
-                        duration_min=prices[uuid.UUID(pid)].duration_min,
-                    )
-                    for pid, end in slot.provider_ends.items()
-                    # A provider deactivated between the two reads drops out of
-                    # the offers rather than failing the whole answer.
-                    if uuid.UUID(pid) in prices
-                ],
-            )
-            for slot in slots
-        ],
+        slots=response_slots,
     )
+
+
+def _surviving_offers(
+    slot: availability.Slot, prices: dict[uuid.UUID, offers.Offer]
+) -> list[BookingSlotOffer]:
+    """The slot's providers that still have an offer, as response offers."""
+    result: list[BookingSlotOffer] = []
+    for pid, end in slot.provider_ends.items():
+        provider_id = uuid.UUID(pid)
+        offer = prices.get(provider_id)
+        if offer is None:
+            # Deactivated between the two reads: drop this provider only.
+            continue
+        result.append(
+            BookingSlotOffer(
+                provider_id=provider_id,
+                ends_at=end,
+                price_minor=offer.price_minor,
+                duration_min=offer.duration_min,
+            )
+        )
+    return result
 
 
 # --- public bookings (B3) ---------------------------------------------------------------

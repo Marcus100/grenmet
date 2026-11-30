@@ -26,6 +26,7 @@ from src import email_layout as layout
 from src import turnstile
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
+from src.auth.email_verification import EmailNotVerifiedError
 from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import ConsentPurpose, Contact
@@ -928,6 +929,9 @@ async def create_booking(
     )
     svc, chosen, deposit = priced.service, priced.add_ons, priced.due_minor
     use = email_code.ProofUse(None)
+    # Whether the emailed-code gate ran (and so passed) in this request. A deposit
+    # found for the booked provider below, without it, is refused (see _create_booking).
+    proof_passed = False
     email = str(payload.customer_email)
     # A free booking needs the proof only for an address the business already has
     # (#1969): otherwise anyone could book a slot in a stranger's name. The refusal
@@ -936,6 +940,7 @@ async def create_booking(
     # "is this a customer": a new address still books in one pass (owner decision,
     # #1969), so the 201/403 split is accepted, and this code must not add to it.
     if email_only or deposit > 0 or await _is_known_contact(session, profile, email):
+        proof_passed = True
         use = await email_code.require_proof(
             session,
             _binding(profile, email, svc.id, payload.starts_at),
@@ -954,6 +959,7 @@ async def create_booking(
             chosen,
             payer=payer,
             now=now,
+            proof_passed=proof_passed,
         )
     except BaseException:
         # The proof is single use, but a booking that never happened must not burn it.
@@ -1053,6 +1059,7 @@ async def _create_booking(
     *,
     payer: User | None,
     now: datetime | None,
+    proof_passed: bool,
 ) -> tuple[int, dict[str, Any]]:
     moment = now or utc_now()
     starts_at = service.as_naive_utc(payload.starts_at)
@@ -1117,6 +1124,11 @@ async def _create_booking(
         deposit = await deposit_payments.amount_due(
             session, profile, svc, price_minor=price_minor
         )
+        if deposit > 0 and not proof_passed:
+            # The offer changed between the quote and this read, so the deposit is
+            # now due but the emailed-code proof was never asked for. Refuse with the
+            # gate's own error; the caller releases any proof it had not used.
+            raise EmailNotVerifiedError("pay a deposit")
         to_business = deposit_payments.deposit_to_business(profile, svc, price_minor)
         if request:
             # A request first: nothing is asked and no payment hold starts until the
