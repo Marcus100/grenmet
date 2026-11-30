@@ -67,9 +67,32 @@ urgent (production is broken, data is at risk, or the owner says so).
 4. **Wednesday and Thursday, watch.** The Scrum Master posts the release notes,
    the rollback steps and a draft Commit post.
 
-Versions: the weekly release bumps the minor number (`v1.15.0`). A hotfix
-bumps the patch number (`v1.15.1`). There are no production releases Friday to
-Monday unless something is broken.
+### Release on request
+
+The owner can call a release on any day (first used on 29 November 2026 for
+`v1.15.0`). It follows the same gates, compressed into one sitting:
+
+1. **Land what is ready.** Before the cut, the Scrum Master merges every pull
+   request into `dev` that has green CI and a clean review, including
+   CodeRabbit's comments read (owner, 29 November 2026). Work still being
+   built waits for the next release instead of holding this one.
+2. **Cut.** The `dev → staging` pull request is opened, or reused, **ready
+   for review, not as a draft**: GitHub hides the merge button on a draft.
+   The owner merges it once every required check is green on the final `dev`
+   head. Each new merge into `dev` restarts those checks.
+3. **Staging check.** The Scrum Master watches the staging pipeline and the
+   smoke run, then checks the changed pages in a browser. There is no
+   overnight soak, so this check replaces it and is not skipped.
+4. **Production.** The `staging → main` pull request, the owner's merge,
+   `gh release create`, and the production approval, as in the weekly train.
+
+A release on request does not replace the weekly train. Tuesday's cut still
+happens if `dev` has new work; if it has nothing user-visible, that week is
+skipped.
+
+Versions: each release bumps the minor number (`v1.15.0`). A hotfix bumps the
+patch number (`v1.15.1`). There are no production releases Friday to Monday
+unless something is broken or the owner asks for one.
 
 ## The board
 
@@ -90,7 +113,10 @@ An item is done only when all of these are true:
    configuration change says what was checked instead.
 3. GitHub CI is green on the pull request's head.
 4. A fresh-context review has no open blocking finding (`security-reviewer` as
-   well for `risk:high`).
+   well for `risk:high`). CodeRabbit's comments on the pull request have been
+   read, and each real finding is fixed or filed as an issue. CodeRabbit is
+   advisory and never blocks a merge, but on 29 November 2026 it found 17 real
+   defects our own reviewers missed (#2124).
 5. Any API change has a regenerated `openapi.json`, generated client and route
    list.
 6. It is merged into `dev`.
@@ -111,3 +137,13 @@ gate enforced and staging smoke green, so the first weekly release (2 December)
 can go out.
 
 The items are in the `Sprint 1` milestone.
+
+Progress before the sprint started (29 November, evening):
+- Staging smoke is green again (#2113).
+- The rollback preflight is merged (#2073).
+- The backup gate is set to `enforce` (#2115).
+- The Turnstile keys are set in both environments (#2114).
+- The Sentry cron seat watches the production outbox (#1856).
+
+`v1.15.0` was released on request the same night. Its production deploy is the
+first to run the enforced backup gate and the bot check.
