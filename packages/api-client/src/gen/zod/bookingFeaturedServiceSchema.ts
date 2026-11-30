@@ -18,6 +18,15 @@ export const bookingFeaturedServiceSchema = z
         'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
       ),
     currency: z.string().describe("The business's currency, such as `XCD`."),
-    duration_min: z.int(),
+    duration_min: z
+      .int()
+      .describe("The shortest length across the providers, or the only one."),
+    duration_varies: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        'The length differs between providers: show it as "From <length>".'
+      ),
   })
   .describe("A service shown on a home page card. Public fields only.");

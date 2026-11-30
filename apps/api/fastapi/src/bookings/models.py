@@ -352,6 +352,11 @@ class BookingProfile(Base):
     #: Hours before the appointment its reminder email goes out: 2, 12, 24 or 48
     #: (``reminders.enqueue_due_reminders``). 24 by default, the old fixed window.
     reminder_lead_hours: Mapped[int] = mapped_column(default=24, server_default="24")
+    #: Whether customers may join the waitlist for a fully booked day (#2054). Off
+    #: by default; the Studio switch is ``PUT /bookings/org/waitlist/settings``.
+    waitlist_enabled: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -615,6 +620,68 @@ class CalendarFeed(Base):
     rotated_at: Mapped[datetime | None]
 
 
+class ExternalCalendarFeed(Base):
+    """A provider's external ICS calendar (inbound): its busy time blocks slots.
+
+    One feed per provider. ``url`` is the address as the business gave it: a secret
+    token, so it is never logged, echoed back or sent to Sentry. ``last_error`` is a
+    short code, never the remote text. ``recurring_skipped`` counts recurring series
+    that are not expanded, so Studio can warn.
+    """
+
+    __tablename__ = "external_calendar_feed"
+    __table_args__ = (
+        sa.UniqueConstraint("provider_id", name="external_calendar_feed_provider_key"),
+        sa.CheckConstraint(
+            "stale_after_minutes BETWEEN 15 AND 1440", name="stale_window"
+        ),
+        sa.CheckConstraint("recurring_skipped >= 0", name="recurring"),
+        sa.Index("ix_external_calendar_feed_organisation", "organisation_id"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    provider_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.provider.id", ondelete="CASCADE")
+    )
+    url: Mapped[str] = mapped_column(String(2048))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    stale_after_minutes: Mapped[int] = mapped_column(default=60)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    last_attempt_at: Mapped[datetime | None]
+    last_success_at: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(String(40))
+    recurring_skipped: Mapped[int] = mapped_column(default=0)
+
+
+class ExternalBusyPeriod(Base):
+    """A busy period imported from an external feed (naive UTC). No title or reason.
+
+    Replaced in one transaction each time its feed is read successfully.
+    """
+
+    __tablename__ = "external_busy_period"
+    __table_args__ = (
+        sa.CheckConstraint("ends_at > starts_at", name="period"),
+        sa.Index("ix_external_busy_period_feed_starts", "feed_id", "starts_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    feed_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.external_calendar_feed.id", ondelete="CASCADE")
+    )
+    starts_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+
+
 class Customer(Base):
     """A business's customer: the booking-side role of one contact (ADR-0028)."""
 
@@ -849,6 +916,83 @@ class BookingEvent(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class WaitlistStatus(str, Enum):
+    ACTIVE = "active"
+    #: The customer booked that service on that date.
+    BOOKED = "booked"
+    #: The customer followed the leave link in a mail.
+    LEFT = "left"
+    #: Staff removed the entry.
+    REMOVED = "removed"
+    #: Its date ended without a booking.
+    EXPIRED = "expired"
+
+
+#: Terminal statuses; ``closed_at`` is set for each, and retention purges them.
+WAITLIST_CLOSED = tuple(
+    status.value for status in WaitlistStatus if status is not WaitlistStatus.ACTIVE
+)
+
+
+class WaitlistEntry(Base):
+    """A customer waiting for a slot on one date for one service (#2054 gap 8).
+
+    The person is the contact (``contact_id``): email and name live there, so an
+    erasure of the contact removes the entry (``_erase_waitlist``). ``window_from``
+    and ``window_to`` are minutes after the local midnight of ``wanted_on``
+    (0 to 1440). ``expires_at`` is the end of that local date, as naive UTC."""
+
+    __tablename__ = "waitlist_entry"
+    __table_args__ = (
+        sa.CheckConstraint(f"status IN ({_values(WaitlistStatus)})", name="status"),
+        sa.CheckConstraint(
+            "window_from >= 0 AND window_to <= 1440 AND window_to > window_from",
+            name="window",
+        ),
+        sa.CheckConstraint("notify_count BETWEEN 0 AND 3", name="notify_count"),
+        sa.Index(
+            "waitlist_entry_active_key",
+            "organisation_id",
+            "contact_id",
+            "service_id",
+            "wanted_on",
+            unique=True,
+            postgresql_where=sa.text("status = 'active'"),
+        ),
+        sa.Index(
+            "waitlist_entry_match",
+            "organisation_id",
+            "service_id",
+            "wanted_on",
+            postgresql_where=sa.text("status = 'active'"),
+        ),
+        sa.Index("waitlist_entry_closed", "closed_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id"), index=True
+    )
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.service.id"))
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookings.provider.id", ondelete="SET NULL"), default=None
+    )
+    contact_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.contact.id"), index=True
+    )
+    wanted_on: Mapped[date]
+    window_from: Mapped[int] = mapped_column(sa.SmallInteger)
+    window_to: Mapped[int] = mapped_column(sa.SmallInteger)
+    status: Mapped[str] = mapped_column(String(12), default=WaitlistStatus.ACTIVE.value)
+    #: Mails sent for this entry, at most three (``waitlist.NOTIFY_LIMIT``).
+    notify_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    notified_at: Mapped[datetime | None] = mapped_column(default=None)
+    expires_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 async def _merge_customers(session: AsyncSession, from_id: str, to_id: str) -> None:
     """A contact merge: keep one customer per contact. If both contacts have a
     customer, the dropped one's bookings move to the kept one and its row goes."""
@@ -980,4 +1124,52 @@ contact_references.register(
     cast(sa.Table, Customer.__table__),
     merge=_merge_customers,
     erase=_erase_booking_copies,
+)
+
+
+async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> None:
+    """A contact merge: every entry of the dropped contact moves to the kept one. An
+    active entry the kept contact already has for that service and date is removed
+    instead (one active entry per key). Closed entries keep their status and history
+    and just change contact, so they stay until retention purges them. The status
+    write goes through the waitlist guard (``waitlist_transitions``), imported here
+    because that module imports this one."""
+    from .waitlist_transitions import move_entry
+
+    rows = list(
+        await session.scalars(
+            sa.select(WaitlistEntry).where(WaitlistEntry.contact_id == from_id)
+        )
+    )
+    for entry in rows:
+        if entry.status != WaitlistStatus.ACTIVE.value:
+            entry.contact_id = to_id
+            continue
+        clash = await session.scalar(
+            sa.select(WaitlistEntry.id).where(
+                WaitlistEntry.organisation_id == entry.organisation_id,
+                WaitlistEntry.contact_id == to_id,
+                WaitlistEntry.service_id == entry.service_id,
+                WaitlistEntry.wanted_on == entry.wanted_on,
+                WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
+            )
+        )
+        if clash is not None:
+            move_entry(entry, WaitlistStatus.REMOVED, now=utc_now())
+        # Every row leaves the dropped contact, so its own delete cannot be blocked.
+        entry.contact_id = to_id
+    await session.flush()
+
+
+async def _erase_waitlist(session: AsyncSession, contact_id: str) -> None:
+    """A contact erasure removes the person's waitlist entries outright."""
+    await session.execute(
+        sa.delete(WaitlistEntry).where(WaitlistEntry.contact_id == contact_id)
+    )
+
+
+contact_references.register(
+    cast(sa.Table, WaitlistEntry.__table__),
+    merge=_merge_waitlist,
+    erase=_erase_waitlist,
 )

@@ -20,6 +20,7 @@ vi.mock("@/lib/studio-api", () => ({
   createClosure: vi.fn(),
   createException: vi.fn(),
   createProvider: vi.fn(),
+  clearProviderOffer: vi.fn(),
   createService: vi.fn(),
   deleteClosure: vi.fn(),
   deleteException: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/lib/studio-api", () => ({
   getProfile: vi.fn(),
   replaceHours: vi.fn(),
   saveProfile: vi.fn(),
+  setProviderOffer: vi.fn(),
   updateProvider: vi.fn(),
   updateService: vi.fn(),
 }));
@@ -37,6 +39,7 @@ import { CONTACT_MESSAGES } from "@/lib/business-contact";
 import { getSession } from "@/lib/session";
 import {
   addGalleryPhoto,
+  clearProviderOffer,
   completeLogoUpload,
   createClosure,
   createCoverUpload,
@@ -55,11 +58,13 @@ import {
   reorderGallery,
   replaceHours,
   saveProfile,
+  setProviderOffer,
   updateProvider,
   updateService,
 } from "@/lib/studio-api";
 import {
   addGalleryPhotoAction,
+  clearProviderOfferAction,
   finishCoverUploadAction,
   finishGalleryUploadAction,
   finishLogoUploadAction,
@@ -72,6 +77,7 @@ import {
   saveHoursAction,
   saveProfileAction,
   saveProviderAction,
+  saveProviderOfferAction,
   saveServiceAction,
   saveTimeOffAction,
   startCoverUploadAction,
@@ -2779,5 +2785,160 @@ describe("gallery", () => {
     expect(await removeGalleryPhotoAction(SLUG, PHOTO)).toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe("provider offers", () => {
+  const OFFER = saveProviderOfferAction.bind(
+    null,
+    SLUG,
+    PROVIDER_ID,
+    SERVICE_ID
+  );
+  const CLEAR = clearProviderOfferAction.bind(
+    null,
+    SLUG,
+    PROVIDER_ID,
+    SERVICE_ID
+  );
+
+  it("refuses a member before any set or clear", async () => {
+    org("member");
+    expect(
+      await OFFER(IDLE, form({ price: "30", length: "90" }))
+    ).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(await CLEAR(IDLE, form({}))).toMatchObject({
+      status: "error",
+      kind: "forbidden",
+    });
+    expect(setProviderOffer).not.toHaveBeenCalled();
+    expect(clearProviderOffer).not.toHaveBeenCalled();
+  });
+
+  it("sends this person's price (in minor units) and length", async () => {
+    org("admin");
+    vi.mocked(setProviderOffer).mockResolvedValue({} as never);
+    expect(
+      await OFFER(IDLE, form({ price: "300", length: "90" }))
+    ).toMatchObject({
+      status: "success",
+      message: "Saved. Bookings made from now on use this price and length.",
+    });
+    expect(setProviderOffer).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      PROVIDER_ID,
+      SERVICE_ID,
+      { price_minor: 30_000, duration_min: 90 }
+    );
+    expect(revalidatePath).toHaveBeenCalledWith(`/studio/${SLUG}/people`);
+  });
+
+  it("leaves a blank price as the service's own, sending null", async () => {
+    org("admin");
+    vi.mocked(setProviderOffer).mockResolvedValue({} as never);
+    await OFFER(IDLE, form({ price: " ", length: "75" }));
+    expect(setProviderOffer).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      PROVIDER_ID,
+      SERVICE_ID,
+      { price_minor: null, duration_min: 75 }
+    );
+  });
+
+  it("clears the offer when both fields are blank", async () => {
+    org("admin");
+    vi.mocked(clearProviderOffer).mockResolvedValue(undefined);
+    expect(await OFFER(IDLE, form({ price: "", length: "" }))).toMatchObject({
+      status: "success",
+      message: "Cleared. The service's own price and length apply again.",
+    });
+    expect(clearProviderOffer).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      PROVIDER_ID,
+      SERVICE_ID
+    );
+    expect(setProviderOffer).not.toHaveBeenCalled();
+  });
+
+  it("clears from the clear button", async () => {
+    org("admin");
+    vi.mocked(clearProviderOffer).mockResolvedValue(undefined);
+    expect(await CLEAR(IDLE, form({}))).toMatchObject({ status: "success" });
+    expect(clearProviderOffer).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses values outside the API's limits before any call", async () => {
+    org("admin");
+    expect(await OFFER(IDLE, form({ price: "abc", length: "" }))).toMatchObject(
+      {
+        status: "error",
+        kind: "invalid",
+        fields: { price: expect.stringContaining("amount like 25") },
+      }
+    );
+    expect(await OFFER(IDLE, form({ price: "", length: "4" }))).toMatchObject({
+      status: "error",
+      fields: { length: expect.stringContaining("5 to 720") },
+    });
+    expect(await OFFER(IDLE, form({ price: "", length: "721" }))).toMatchObject(
+      { status: "error", fields: { length: expect.any(String) } }
+    );
+    expect(
+      await OFFER(IDLE, form({ price: "", length: "60.5" }))
+    ).toMatchObject({
+      status: "error",
+      fields: { length: expect.any(String) },
+    });
+    expect(
+      await OFFER(IDLE, form({ price: "1000000.01", length: "" }))
+    ).toMatchObject({
+      status: "error",
+      fields: { price: "Prices are at most 1,000,000." },
+    });
+    expect(setProviderOffer).not.toHaveBeenCalled();
+    expect(clearProviderOffer).not.toHaveBeenCalled();
+  });
+
+  it("accepts the largest price the API allows", async () => {
+    org("admin");
+    vi.mocked(setProviderOffer).mockResolvedValue({} as never);
+    await OFFER(IDLE, form({ price: "1000000", length: "720" }));
+    expect(setProviderOffer).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      PROVIDER_ID,
+      SERVICE_ID,
+      { price_minor: 100_000_000, duration_min: 720 }
+    );
+  });
+
+  it("names a provider or service id that is not valid, before any call", async () => {
+    org("admin");
+    const bad = saveProviderOfferAction.bind(
+      null,
+      SLUG,
+      "not-a-uuid",
+      SERVICE_ID
+    );
+    expect(await bad(IDLE, form({ price: "30" }))).toMatchObject({
+      status: "error",
+      message: "That service is no longer offered by this person.",
+    });
+    expect(setProviderOffer).not.toHaveBeenCalled();
+  });
+
+  it("shows an API refusal as an error and does not report a 404", async () => {
+    org("admin");
+    vi.mocked(setProviderOffer).mockRejectedValue(
+      apiError(404, { detail: "Not found" })
+    );
+    expect(await OFFER(IDLE, form({ price: "30", length: "" }))).toMatchObject({
+      status: "error",
+      kind: "not_found",
+    });
+    expect(reportError).not.toHaveBeenCalled();
   });
 });

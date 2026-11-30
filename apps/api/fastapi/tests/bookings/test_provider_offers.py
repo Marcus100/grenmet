@@ -486,3 +486,60 @@ async def test_a_deposit_that_appears_after_the_quote_needs_the_proof(
         .where(Booking.organisation_id == studio.org_id)
     )
     assert stored == 0
+
+
+async def test_the_storefront_says_from_when_the_lengths_differ(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, providers=2)
+    assert (
+        await _set_offer(async_client, studio, 0, duration_min=90)
+    ).status_code == 200
+
+    page = await async_client.get(f"{API}/public/{studio.slug}")
+
+    [shown] = page.json()["services"]
+    assert shown["duration_min"] == 90
+    assert shown["duration_max_min"] == 120
+    assert shown["duration_varies"] is True
+    # Only the price is the same for both, so it is not a starting price.
+    assert shown["price_varies"] is False
+
+
+async def test_a_price_only_offer_does_not_make_the_length_vary(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, providers=2)
+    assert (
+        await _set_offer(async_client, studio, 0, price_minor=30000)
+    ).status_code == 200
+
+    page = await async_client.get(f"{API}/public/{studio.slug}")
+
+    [shown] = page.json()["services"]
+    assert shown["duration_varies"] is False
+    assert shown["duration_max_min"] is None
+    assert shown["price_varies"] is True
+
+
+async def test_the_featured_service_says_from_when_the_lengths_differ(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, listed=True, providers=2)
+    await db_async.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == studio.org_id)
+        .values(listing_approved_at=utc_now())
+    )
+    await db_async.commit()
+    assert (
+        await _set_offer(async_client, studio, 0, duration_min=45)
+    ).status_code == 200
+
+    listing = await async_client.get(f"{API}/public/businesses")
+
+    assert listing.status_code == 200, listing.text
+    [card] = [i for i in listing.json()["items"] if i["slug"] == studio.slug]
+    [featured] = card["featured_services"]
+    assert featured["duration_min"] == 45
+    assert featured["duration_varies"] is True

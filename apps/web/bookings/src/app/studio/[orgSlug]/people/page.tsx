@@ -5,7 +5,7 @@ import { PeopleSection } from "@/components/studio/settings/settings-sections";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, SECONDARY_ACTION } from "@/components/studio/studio-ui";
 import { requireSession } from "@/lib/session";
-import { loadSettings } from "@/lib/settings-load";
+import { loadOffersByProvider, loadSettings } from "@/lib/settings-load";
 import { canManageBookings } from "@/lib/studio-view";
 
 export const metadata: Metadata = {
@@ -33,6 +33,13 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
     );
   }
   const { org, data } = loaded;
+  const currency = data.profile?.currency ?? "XCD";
+  const offers = await loadOffersByProvider(
+    session,
+    org.id,
+    data.providers,
+    here
+  );
 
   return (
     <div className="space-y-6">
@@ -49,7 +56,9 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
       />
       <div className={CARD}>
         <PeopleSection
+          currency={currency}
           editable={canManageBookings(org.role)}
+          offers={offers}
           orgSlug={orgSlug}
           providers={data.providers}
           services={data.services}

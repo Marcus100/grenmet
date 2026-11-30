@@ -15,8 +15,11 @@ vi.mock("@/lib/studio-api", () => ({
   listExceptions: vi.fn(),
   listGallery: vi.fn(),
   listMerchantAccounts: vi.fn(),
+  listProviderOffers: vi.fn(),
 }));
 vi.mock("./actions", () => ({
+  clearProviderOfferAction: vi.fn(),
+  saveProviderOfferAction: vi.fn(),
   addGalleryPhotoAction: vi.fn(),
   createCalendarFeedAction: vi.fn(),
   finishGalleryUploadAction: vi.fn(),
@@ -51,6 +54,7 @@ import {
   listExceptions,
   listGallery,
   listMerchantAccounts,
+  listProviderOffers,
 } from "@/lib/studio-api";
 import SettingsPage from "./page";
 
@@ -146,6 +150,7 @@ beforeEach(() => {
   vi.mocked(listExceptions).mockResolvedValue([]);
   vi.mocked(listClosures).mockResolvedValue([]);
   vi.mocked(listGallery).mockResolvedValue([]);
+  vi.mocked(listProviderOffers).mockResolvedValue([]);
 });
 
 describe("settings page", () => {

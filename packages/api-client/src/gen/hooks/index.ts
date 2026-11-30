@@ -574,6 +574,11 @@ export {
   useBookingsConfirmStudioBooking,
 } from "./useBookingsConfirmStudioBooking.js";
 export {
+  bookingsConfirmWaitlistCodeMutationKey,
+  bookingsConfirmWaitlistCodeMutationOptions,
+  useBookingsConfirmWaitlistCode,
+} from "./useBookingsConfirmWaitlistCode.js";
+export {
   bookingsCreateCalendarFeedMutationKey,
   bookingsCreateCalendarFeedMutationOptions,
   useBookingsCreateCalendarFeed,
@@ -588,6 +593,11 @@ export {
   bookingsCreateExceptionMutationOptions,
   useBookingsCreateException,
 } from "./useBookingsCreateException.js";
+export {
+  bookingsCreateExternalCalendarMutationKey,
+  bookingsCreateExternalCalendarMutationOptions,
+  useBookingsCreateExternalCalendar,
+} from "./useBookingsCreateExternalCalendar.js";
 export {
   bookingsCreateMyOrganisationMutationKey,
   bookingsCreateMyOrganisationMutationOptions,
@@ -628,6 +638,11 @@ export {
   bookingsDeleteExceptionMutationOptions,
   useBookingsDeleteException,
 } from "./useBookingsDeleteException.js";
+export {
+  bookingsDeleteExternalCalendarMutationKey,
+  bookingsDeleteExternalCalendarMutationOptions,
+  useBookingsDeleteExternalCalendar,
+} from "./useBookingsDeleteExternalCalendar.js";
 export {
   bookingsGetAgendaQueryKey,
   bookingsGetAgendaQueryOptions,
@@ -714,6 +729,16 @@ export {
   useBookingsGetWorkingHours,
 } from "./useBookingsGetWorkingHours.js";
 export {
+  bookingsJoinWaitlistMutationKey,
+  bookingsJoinWaitlistMutationOptions,
+  useBookingsJoinWaitlist,
+} from "./useBookingsJoinWaitlist.js";
+export {
+  bookingsLeaveWaitlistMutationKey,
+  bookingsLeaveWaitlistMutationOptions,
+  useBookingsLeaveWaitlist,
+} from "./useBookingsLeaveWaitlist.js";
+export {
   bookingsListBusinessTemplatesQueryKey,
   bookingsListBusinessTemplatesQueryOptions,
   useBookingsListBusinessTemplates,
@@ -733,6 +758,11 @@ export {
   bookingsListExceptionsQueryOptions,
   useBookingsListExceptions,
 } from "./useBookingsListExceptions.js";
+export {
+  bookingsListExternalCalendarsQueryKey,
+  bookingsListExternalCalendarsQueryOptions,
+  useBookingsListExternalCalendars,
+} from "./useBookingsListExternalCalendars.js";
 export {
   bookingsListGalleryQueryKey,
   bookingsListGalleryQueryOptions,
@@ -779,6 +809,11 @@ export {
   useBookingsListStudioBookings,
 } from "./useBookingsListStudioBookings.js";
 export {
+  bookingsListWaitlistQueryKey,
+  bookingsListWaitlistQueryOptions,
+  useBookingsListWaitlist,
+} from "./useBookingsListWaitlist.js";
+export {
   bookingsMarkDepositReceivedMutationKey,
   bookingsMarkDepositReceivedMutationOptions,
   useBookingsMarkDepositReceived,
@@ -794,10 +829,20 @@ export {
   useBookingsRecordManualDeposit,
 } from "./useBookingsRecordManualDeposit.js";
 export {
+  bookingsRefreshExternalCalendarMutationKey,
+  bookingsRefreshExternalCalendarMutationOptions,
+  useBookingsRefreshExternalCalendar,
+} from "./useBookingsRefreshExternalCalendar.js";
+export {
   bookingsRemoveGalleryPhotoMutationKey,
   bookingsRemoveGalleryPhotoMutationOptions,
   useBookingsRemoveGalleryPhoto,
 } from "./useBookingsRemoveGalleryPhoto.js";
+export {
+  bookingsRemoveWaitlistEntryMutationKey,
+  bookingsRemoveWaitlistEntryMutationOptions,
+  useBookingsRemoveWaitlistEntry,
+} from "./useBookingsRemoveWaitlistEntry.js";
 export {
   bookingsReorderGalleryMutationKey,
   bookingsReorderGalleryMutationOptions,
@@ -823,6 +868,11 @@ export {
   bookingsRequestEmailCodeMutationOptions,
   useBookingsRequestEmailCode,
 } from "./useBookingsRequestEmailCode.js";
+export {
+  bookingsRequestWaitlistCodeMutationKey,
+  bookingsRequestWaitlistCodeMutationOptions,
+  useBookingsRequestWaitlistCode,
+} from "./useBookingsRequestWaitlistCode.js";
 export {
   bookingsReschedulePublicBookingMutationKey,
   bookingsReschedulePublicBookingMutationOptions,
@@ -854,6 +904,11 @@ export {
   useBookingsSetProviderOffer,
 } from "./useBookingsSetProviderOffer.js";
 export {
+  bookingsSetWaitlistSettingsMutationKey,
+  bookingsSetWaitlistSettingsMutationOptions,
+  useBookingsSetWaitlistSettings,
+} from "./useBookingsSetWaitlistSettings.js";
+export {
   bookingsStopRebookReminderMutationKey,
   bookingsStopRebookReminderMutationOptions,
   useBookingsStopRebookReminder,
@@ -863,6 +918,11 @@ export {
   bookingsUndoDepositReceivedMutationOptions,
   useBookingsUndoDepositReceived,
 } from "./useBookingsUndoDepositReceived.js";
+export {
+  bookingsUpdateExternalCalendarMutationKey,
+  bookingsUpdateExternalCalendarMutationOptions,
+  useBookingsUpdateExternalCalendar,
+} from "./useBookingsUpdateExternalCalendar.js";
 export {
   bookingsUpdateProviderMutationKey,
   bookingsUpdateProviderMutationOptions,
