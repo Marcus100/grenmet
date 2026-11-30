@@ -34,6 +34,7 @@ from src.storage import uploads
 from src.storage.models import OrgUpload, UploadStatus
 from src.storage.public_url import public_file_url
 from src.utils.datetime import utc_now
+from src.utils.reserved_names import is_reserved
 from src.utils.timezones import local_to_utc, zone
 
 from . import (
@@ -69,6 +70,7 @@ from .models import (
     WorkingHours,
 )
 from .schemas import (
+    LISTING_PATH_WORDS,
     BookingClosureCreate,
     BookingExceptionCreate,
     BookingLateFee,
@@ -162,12 +164,28 @@ def _require_payment_link_provider(
     )
 
 
+def _require_unreserved_slug(
+    profile: BookingProfile | None, payload: BookingProfileUpdate
+) -> None:
+    """A new or changed booking address must not be a platform reserved name
+    (ADR-0043: the web app's top-level routes such as studio, signin, auth and api)
+    or the /bookings/public listing path word. A PUT that re-sends the address the
+    business already has is kept, so a name reserved after the business took it
+    does not block its other profile edits."""
+    slug = payload.public_slug
+    if profile is not None and slug == profile.public_slug:
+        return
+    if is_reserved(slug) or slug in LISTING_PATH_WORDS:
+        raise BookingValidationError("That booking address is reserved")
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
     profile = await session.scalar(
         select(BookingProfile).where(BookingProfile.organisation_id == organisation_id)
     )
+    _require_unreserved_slug(profile, payload)
     taken = await session.scalar(
         select(BookingProfile.id).where(
             BookingProfile.public_slug == payload.public_slug,
