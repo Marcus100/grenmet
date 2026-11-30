@@ -45,6 +45,7 @@ import {
   type GalleryPhotoView,
 } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
+import { KEPT_BY_API_UNLESS_NAMED } from "@/lib/profile-kept-fields";
 import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
@@ -355,6 +356,22 @@ function storedFields(current: BookingProfilePublic): BookingProfileUpdate {
     if (!READ_ONLY_PROFILE_KEYS.includes(key)) {
       body[key] = value;
     }
+  }
+  return body as BookingProfileUpdate;
+}
+
+/**
+ * The stored fields the API would reset if a write left them out, and nothing
+ * else: the body of a section that owns only fields the API keeps. The
+ * payment, contact and other kept settings are not in it, so a concurrent
+ * change to them survives this section's save.
+ */
+function requiredStoredFields(
+  current: BookingProfilePublic
+): BookingProfileUpdate {
+  const body: Record<string, unknown> = { ...storedFields(current) };
+  for (const key of KEPT_BY_API_UNLESS_NAMED) {
+    delete body[key];
   }
   return body as BookingProfileUpdate;
 }
@@ -708,7 +725,9 @@ async function saveRequestsSection(
 
 /**
  * When the customer's reminder email goes out: 2, 12, 24 or 48 hours before
- * the appointment. The API takes only those; this checks first.
+ * the appointment. The API takes only those; this checks first. The body
+ * names only `reminder_lead_hours` and the fields the API would otherwise
+ * reset, so it never writes back a stored payment or contact setting.
  */
 async function saveRemindersSection(
   orgSlug: string,
@@ -727,7 +746,7 @@ async function saveRemindersSection(
       );
     }
     await saveProfile(auth.accessToken, auth.organisationId, {
-      ...storedFields(current),
+      ...requiredStoredFields(current),
       reminder_lead_hours: lead.value,
     });
   } catch (error) {
