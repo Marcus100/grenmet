@@ -626,7 +626,8 @@ class ExternalCalendarFeed(Base):
     One feed per provider. ``url`` is the address as the business gave it: a secret
     token, so it is never logged, echoed back or sent to Sentry. ``last_error`` is a
     short code, never the remote text. ``recurring_skipped`` counts recurring series
-    that are not expanded, so Studio can warn.
+    that are not expanded, so Studio can warn. ``invalid_events`` counts events in the
+    last read that could not be used (skipped, never raised).
     """
 
     __tablename__ = "external_calendar_feed"
@@ -636,6 +637,7 @@ class ExternalCalendarFeed(Base):
             "stale_after_minutes BETWEEN 15 AND 1440", name="stale_window"
         ),
         sa.CheckConstraint("recurring_skipped >= 0", name="recurring"),
+        sa.CheckConstraint("invalid_events >= 0", name="invalid_events"),
         sa.Index("ix_external_calendar_feed_organisation", "organisation_id"),
         SCHEMA,
     )
@@ -659,6 +661,7 @@ class ExternalCalendarFeed(Base):
     last_success_at: Mapped[datetime | None]
     last_error: Mapped[str | None] = mapped_column(String(40))
     recurring_skipped: Mapped[int] = mapped_column(default=0)
+    invalid_events: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class ExternalBusyPeriod(Base):

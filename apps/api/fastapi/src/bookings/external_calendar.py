@@ -118,6 +118,7 @@ class FeedView:
     last_success_at: datetime | None
     last_error: str | None
     recurring_skipped: int
+    invalid_events: int
     stale: bool
     created_at: datetime
 
@@ -176,6 +177,7 @@ def to_view(feed: ExternalCalendarFeed, now: datetime | None = None) -> FeedView
         last_success_at=feed.last_success_at,
         last_error=feed.last_error,
         recurring_skipped=feed.recurring_skipped,
+        invalid_events=feed.invalid_events,
         stale=is_stale(feed, now or utc_now()),
         created_at=feed.created_at,
     )
@@ -268,6 +270,7 @@ async def create_feed(
         created_at=now,
         updated_at=now,
         recurring_skipped=0,
+        invalid_events=0,
     )
     session.add(feed)
     await session.flush()
@@ -428,6 +431,7 @@ async def _store_result(
             "last_success_at": attempted_at,
             "last_error": None,
             "recurring_skipped": outcome.reading.recurring_skipped,
+            "invalid_events": outcome.reading.invalid_events,
         }
     result = cast(
         CursorResult[Any],

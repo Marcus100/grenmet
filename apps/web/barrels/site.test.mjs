@@ -454,7 +454,7 @@ const LIVE_PRODUCT_HOSTS = [
 const NON_PRODUCT_HOSTS = [
   "barrels.gd",
   "www.barrels.gd",
-  "babydoll.barrels.gd",
+  "babydollbeautybar.com",
 ];
 const COMING_SOON = [
   "Barrels Business",
@@ -518,7 +518,7 @@ test("only the home page names a client by brand (Babydoll, owner-approved)", ()
     assert.equal(named, page === "index.html", `${page} client naming`);
   }
   assert.ok(
-    mentionsHost(read("index.html"), "babydoll.barrels.gd"),
+    mentionsHost(read("index.html"), "babydollbeautybar.com"),
     "Babydoll links to its site"
   );
 });
@@ -888,4 +888,70 @@ test("security headers: HSTS without subdomains or preload, frame and permission
   // cannot drift between the Vercel and Cloudflare Pages outputs.
   const lines = read("_headers").split("\n");
   assert.ok(lines.includes("  Strict-Transport-Security: max-age=31536000"));
+});
+
+// Layout: one centred column with side gutters, grids that step 1, 2, 3 (and
+// 4 for the four-item lists) columns, and a hero that uses the desktop width.
+test("layout is responsive: centred column, stepped grids and a full-width hero", () => {
+  const css = read("style.css");
+  assert.match(css, /max-width: 80rem;/u, "centred container has a max width");
+  assert.match(css, /margin-inline: auto;/u, "container is centred");
+  assert.match(css, /@media \(min-width: 40rem\)/u, "tablet breakpoint");
+  assert.match(css, /@media \(min-width: 64rem\)/u, "desktop breakpoint");
+  assert.match(css, /@media \(min-width: 80rem\)/u, "wide breakpoint");
+  assert.match(css, /repeat\(3, minmax\(0, 1fr\)\)/u, "three-column grid");
+  assert.ok(!css.includes("* 14)"), "hero is not capped at the phone width");
+  assert.ok(
+    css.includes("env(safe-area-inset-left"),
+    "gutters respect the left safe area"
+  );
+  for (const page of PAGES)
+    assert.match(read(page), /viewport-fit=cover/u, `${page} covers safe areas`);
+});
+
+test("four-item lists use the four-column grid on the home and products pages", () => {
+  for (const page of ["index.html", "products/index.html"]) {
+    const lists = [...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu)];
+    assert.equal(lists.length, 2, `${page} has two four-item lists`);
+  }
+});
+
+// Notches and home indicators: with viewport-fit=cover the top and bottom
+// padding must never drop below the device inset.
+test("vertical padding respects the top and bottom safe-area insets", () => {
+  const css = read("style.css");
+  assert.match(
+    css,
+    /padding-top: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    "body top padding clears the status bar"
+  );
+  assert.match(
+    css,
+    /padding-bottom: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    "body bottom padding clears the home indicator"
+  );
+  assert.match(
+    css,
+    /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    "phone top padding clears the status bar"
+  );
+  assert.match(
+    css,
+    /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    "privacy-open clearance adds the home indicator inset"
+  );
+});
+
+// The fixed privacy button and card move up and in by the device insets, so
+// they never sit under a home bar or a landscape notch.
+test("fixed privacy controls offset by the safe-area insets", () => {
+  const css = read("style.css");
+  const offset = (edge) =>
+    new RegExp(
+      `${edge}: calc\\(var\\(--line-height-body-base\\) \\+ env\\(safe-area-inset-${edge}, 0px\\)\\);`,
+      "u"
+    );
+  assert.match(css, offset("bottom"), "privacy button bottom offset");
+  assert.match(css, offset("left"), "privacy button left offset");
+  assert.match(css, offset("right"), "privacy card right offset");
 });
