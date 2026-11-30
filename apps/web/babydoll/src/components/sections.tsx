@@ -1,5 +1,4 @@
 import { Address, Appointments } from "@/components/appointments";
-import { NewTabNote } from "@/components/new-tab-note";
 import {
   GOOGLE_PROFILE_URL,
   GOOGLE_REVIEW_URL,
@@ -7,7 +6,6 @@ import {
   REVIEWS,
   SOCIALS,
 } from "@/data/site";
-import { siteBookingLink } from "@/lib/book-link";
 
 export function PageHead({
   eyebrow,
@@ -101,8 +99,8 @@ export function ReviewsSection() {
   );
 }
 
+/** The one contact block: address, appointments (its single Book online button) and socials. */
 export function VisitSection() {
-  const booking = siteBookingLink();
   return (
     <section className="visit block">
       <div className="wrap visit-grid">
@@ -110,10 +108,6 @@ export function VisitSection() {
           <p className="eyebrow">Find us</p>
           <h2>Visit the studio</h2>
           <Address />
-          <a className="btn" {...booking}>
-            Make an appointment
-            <NewTabNote />
-          </a>
         </div>
         <div>
           <p className="eyebrow">Appointments</p>
