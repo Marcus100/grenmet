@@ -647,7 +647,7 @@ async def _cancel(
         defer_refund=defer_refund,
     )
     if money and deposit_payments.REFUND_BY_HAND in money:
-        await public.refund_refused_notice(session, managed)
+        await public.refund_refused_notice(session, managed, "cancelled")
     if money:
         public.record_event(
             session,

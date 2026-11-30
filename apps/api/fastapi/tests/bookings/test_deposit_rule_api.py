@@ -28,7 +28,7 @@ from tests.organisations.support import headers_for, make_org
 
 PRICE = 21000
 #: A payment route for the studio: the rule applies only when one is available.
-ROUTE_LINK = "https://pay.example.test/deposit/salon"
+ROUTE_LINK = "https://paypal.me/salon"
 
 
 async def _ruled(
