@@ -986,6 +986,17 @@ class BookingClosureCreated(BookingClosurePublic):
 # --- organisation agenda -----------------------------------------------------------
 
 
+class BookingDepositRoute(str, Enum):
+    """Which rail takes a booking's deposit online (``deposit_payments`` module
+    rules): the business's WiPay account, the Stripe test rail, the business's own
+    payment link (staff record the payment), or none (paid at the business)."""
+
+    WIPAY = "wipay"
+    STRIPE_TEST = "stripe_test"
+    PAYMENT_LINK = "payment_link"
+    NONE = "none"
+
+
 class BookingPaymentKind(str, Enum):
     DEPOSIT = "deposit"
     PAYMENT = "payment"
@@ -1425,6 +1436,13 @@ class BookingStudioDetail(BaseModel):
             "True while the deposit has an open online checkout the customer can "
             "pay through. False for an accepted request means no pay link could be "
             "made: the business has to tell the customer how to pay."
+        ),
+    )
+    deposit_route: BookingDepositRoute = Field(
+        description=(
+            "How this booking's deposit is taken online right now, for its currency "
+            "and business: `wipay`, `stripe_test`, `payment_link` (the business's own "
+            "link; staff mark the deposit received) or `none`. Read-only."
         ),
     )
     deposit_intent_id: uuid.UUID | None = Field(
@@ -1888,6 +1906,12 @@ class BookingPaymentSummary(BaseModel):
         )
     )
     amount_minor: int = Field(description="What was due at booking.")
+    payment_kind: BookingPaymentKind = Field(
+        description=(
+            "`deposit` when `amount_minor` is part of the price, `payment` when it is "
+            'the full price. Clients say "Pay your deposit" or "Pay now" by it.'
+        ),
+    )
     paid_minor: int
     refunded_minor: int
     # Clients show balance_at_salon_minor only when status is `paid`.

@@ -5,6 +5,7 @@
 
 import type { BookingAddOnLine } from "./BookingAddOnLine.js";
 import type { BookingDepositReceivedMethod } from "./BookingDepositReceivedMethod.js";
+import type { BookingDepositRoute } from "./BookingDepositRoute.js";
 import type { BookingPaymentKind } from "./BookingPaymentKind.js";
 import type { BookingSource } from "./BookingSource.js";
 import type { BookingStatus } from "./BookingStatus.js";
@@ -136,6 +137,11 @@ export type BookingStudioDetail = {
    * @type boolean | undefined
    */
   deposit_payment_link?: boolean;
+  /**
+   * @description How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only.
+   * @type string
+   */
+  deposit_route: BookingDepositRoute;
   /**
    * @description The payments intent for the deposit, to record a manual payment.
    */
