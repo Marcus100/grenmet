@@ -209,6 +209,11 @@ async def set_live_approval(
         raise PaymentsConflictError(
             "Run a test payment in the WiPay sandbox first; live is approved after it"
         )
+    if approved and not _read(row).get("webhook_secret"):
+        raise PaymentsConflictError(
+            "Store the WiPay webhook secret before live is approved: without it a "
+            "live payment could never be credited"
+        )
     before = row.live_approved_at is not None
     row.live_approved_at = utc_now() if approved else None
     row.live_approved_by_user_id = actor.id if approved else None

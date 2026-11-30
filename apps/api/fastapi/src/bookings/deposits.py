@@ -25,7 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.payments.models import Intent, ProviderKey
+from src.payments.models import Intent
 from src.utils.datetime import utc_now
 
 from . import deposit_payments, emails, lifecycle, public
@@ -192,7 +192,7 @@ async def expire_unpaid(
         online = exists().where(
             Intent.source_type == deposit_payments.SOURCE_TYPE,
             Intent.source_id == cast(Booking.id, String),
-            Intent.provider == ProviderKey.STRIPE.value,
+            Intent.provider.in_([p.value for p in deposit_payments.ONLINE_PROVIDERS]),
         )
         profile_hold = func.coalesce(
             BookingProfile.deposit_hold_minutes,

@@ -16,8 +16,10 @@ Rules (ADR-0027, ADR-0024):
   business's own payment link when it has one (``payment_link``: a manual intent,
   the checkout is the link, staff record the payment); otherwise no online deposit at
   all (``none``): the booking is paid in the salon and takes no hold.
-- Stripe Checkout (test mode) or a WiPay checkout that cannot start falls back to a
-  manual intent for staff, as before.
+- A Stripe test checkout that cannot start falls back to a manual intent for staff,
+  as before. A WiPay checkout that cannot start fails the booking instead (the
+  customer tries again). With no online route the deposit is not taken and the
+  booking is paid in the salon (ADR-0027, point 5).
 - ``profile.payment_at_booking == "full_price"`` charges the service price instead
   of its deposit, but only while that card rail is available: without Stripe keys
   the profile acts as ``deposit``, so nothing changes for anyone. The amount is
@@ -322,7 +324,6 @@ async def due_by_service(
     if collected_by_business(profile):
         return {svc.id: 0 for svc in services}
     if await deposit_route(session, profile) is DepositRoute.NONE:
-        return {svc.id: 0 for svc in services}
         return {svc.id: 0 for svc in services}
     entitled = await organisation_service.is_app_enabled(
         session, organisation_id=profile.organisation_id, app_key="payments"

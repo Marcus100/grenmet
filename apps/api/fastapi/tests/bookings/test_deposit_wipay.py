@@ -2,6 +2,7 @@
 payment link, then Stripe test mode, else no online deposit (paid in the salon)."""
 
 import uuid
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.bookings import deposit_payments
+from src.bookings import deposit_payments, deposits
 from src.bookings.models import BookingProfile, Service
 from src.bookings.schemas import BookingProfileUpdate
 from src.payments.models import LedgerEntry, LedgerKind
@@ -549,3 +550,36 @@ async def test_a_percent_rule_with_wipay_creates_the_rule_deposit_intent(
     intent = await _intent(db_async, booking["id"])
     assert intent is not None
     assert intent.provider == "wipay"
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_wipay_hold_without_a_snapshot_is_capped_at_120_minutes(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    """A booking with no hold snapshot whose deposit is a WiPay checkout is held at most
+    120 minutes, as a Stripe checkout is (the sweep's SQL fallback counts both)."""
+    studio = await _deposit_studio(db_async, async_client, deposit_hold_minutes=1440)
+    await _enable_wipay(async_client, studio)
+    receipt = await _book_deposit(async_client, studio, db=db_async)
+    booking = await _booking_for(db_async, receipt["booking"]["id"])
+    booking.hold_minutes = None
+    await db_async.commit()
+    created = booking.created_at
+
+    assert (
+        await deposits.expire_unpaid(
+            db_async,
+            now=created + timedelta(minutes=100),
+            organisation_id=studio.org_id,
+        )
+        == 0
+    )
+    assert (
+        await deposits.expire_unpaid(
+            db_async,
+            now=created + timedelta(minutes=125),
+            organisation_id=studio.org_id,
+        )
+        == 1
+    )

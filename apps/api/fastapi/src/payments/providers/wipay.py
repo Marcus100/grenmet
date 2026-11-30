@@ -118,6 +118,8 @@ def response_hash(transaction_id: str, amount_minor: int, signing_value: str) ->
     the signed webhook (HMAC-SHA256, the business's endpoint secret), and this hash is
     compared in constant time."""
     signed_text = f"{transaction_id}{total_text(amount_minor)}{signing_value}"
+    # The WiPay protocol mandates this MD5 integrity token; it is never the only check
+    # on a live credit (the HMAC-SHA256 webhook signature is required too).
     return hashlib.md5(signed_text.encode(), usedforsecurity=False).hexdigest()
 
 
@@ -471,14 +473,20 @@ async def _has_connected_account(session: AsyncSession, organisation_id: str) ->
 
 async def is_ready(session: AsyncSession, organisation_id: str) -> bool:
     """Can this business take WiPay payments now? Enabled, and live only when the owner
-    has approved it. Readiness never reads the secret, so it cannot fail on storage."""
+    has approved it and the webhook secret is stored: without it a live customer's
+    payment could never be credited. A sandbox account needs no stored secret here."""
     if await _has_connected_account(session, organisation_id):
         return False
     account = await _merchant(session, organisation_id)
     if account is None or not account.enabled:
         return False
     if account.environment == MerchantEnvironment.LIVE.value:
-        return account.live_approved_at is not None
+        if account.live_approved_at is None:
+            return False
+        try:
+            return bool(_credentials(account).webhook_secret)
+        except ProviderUnavailableError:
+            return False
     # The sandbox never takes a real customer's deposit in production.
     return not production()
 

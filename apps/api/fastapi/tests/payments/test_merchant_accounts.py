@@ -413,3 +413,43 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
         )
     )
     assert len(rows) == 1
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_live_approval_needs_a_stored_webhook_secret(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    """Without the webhook secret a live payment could never be credited (the webhook
+    answers 503), so the owner cannot switch live on for such an account."""
+    org, _admin, _headers = await _org_with_wipay(
+        db_async, async_client, webhook_secret=None
+    )
+    row = await _row(db_async, org.id)
+    row.sandbox_verified_at = row.updated_at
+    await db_async.flush()
+    superuser = await make_user(db_async, superuser=True)
+
+    refused = await async_client.post(
+        f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
+        headers=headers_for(superuser, None),
+        json={"approved": True},
+    )
+    assert refused.status_code == 409
+    assert "webhook secret" in refused.json()["detail"]
+    assert (await _row(db_async, org.id)).live_approved_at is None
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_live_readiness_needs_a_stored_webhook_secret(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    org, _admin, _headers = await _org_with_wipay(
+        db_async, async_client, environment="live", webhook_secret=None
+    )
+    row = await _row(db_async, org.id)
+    row.sandbox_verified_at = row.updated_at
+    row.live_approved_at = row.updated_at
+    await db_async.flush()
+    assert not await payments_service.wipay_ready(db_async, org.id)

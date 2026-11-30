@@ -20,7 +20,7 @@ The provider checks are the only drop in this file. It widens the list the expan
 ``wipay``), so it is declared as the contract step for that expand, dated after it.
 
 Revision ID: paymentswipay20261121
-Revises: bookingdeposit20261123
+Revises: bookingshortrefs20261129
 """
 
 import sqlalchemy as sa
