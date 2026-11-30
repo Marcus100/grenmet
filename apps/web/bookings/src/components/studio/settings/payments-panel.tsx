@@ -6,6 +6,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { useState } from "react";
 import type { ExampleService } from "@/lib/deposit-rule";
+import { paymentLinkHostWarning } from "@/lib/wipay-account";
 import { DepositRuleForm } from "./deposit-rule-form";
 import { PaymentsForm } from "./payments-form";
 
@@ -31,8 +32,17 @@ export function PaymentsPanel({
   const saved: BookingDepositCollection =
     profile.deposit_collection ?? "online";
   const [chosen, setChosen] = useState<BookingDepositCollection>(saved);
+  const linkWarning = paymentLinkHostWarning(profile);
   return (
     <>
+      {linkWarning ? (
+        <p
+          className="border-destructive/40 bg-destructive/10 rounded-lg border p-3"
+          role="alert"
+        >
+          {linkWarning}
+        </p>
+      ) : null}
       <PaymentsForm
         cardPaymentsAvailable={cardPaymentsAvailable}
         onCollectionChange={setChosen}

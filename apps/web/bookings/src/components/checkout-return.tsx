@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const LOST_PAID =
   "We are confirming your payment. Your booking confirmation arrives by email once it is received. Open the manage link you were given to see your booking.";
 const LOST_UNPAID =
-  "Your time stays held for a short while. Open the manage link you were given and choose Pay now to finish, or the time is released.";
+  "Your time stays held for a short while. Open the manage link you were given and choose Pay online to finish, or the time is released.";
 
 /**
  * Back from the hosted checkout: go on to the booking's manage page, which

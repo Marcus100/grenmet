@@ -23,8 +23,8 @@ export interface PaymentStatusProps {
 }
 
 /**
- * Paid or not paid, in words, with a "Pay now" link while an online payment is
- * due. Card payments run in Stripe test mode only.
+ * Paid or not paid, in words, with a "Pay online" link (the business's
+ * payment link or WiPay checkout) while an online payment is due. Card payments run in Stripe test mode only.
  */
 export function PaymentStatus({
   acceptedBy,
@@ -58,7 +58,7 @@ export function PaymentStatus({
               )
             }
           >
-            Pay now
+            Pay online
           </a>
         </p>
       )}
