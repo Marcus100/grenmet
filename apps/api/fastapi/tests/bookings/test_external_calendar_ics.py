@@ -277,3 +277,11 @@ def test_a_large_folded_body_is_read_in_linear_time() -> None:
     elapsed = time.perf_counter() - started
     assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
     assert elapsed < 2.0, f"unfolding took {elapsed:.2f}s"
+
+
+def test_a_utf8_byte_order_mark_before_begin_is_accepted() -> None:
+    body = b"\xef\xbb\xbf" + _calendar(
+        _event("DTSTART:20261205T130000Z", "DTEND:20261205T140000Z")
+    )
+    reading = _read(body)
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]

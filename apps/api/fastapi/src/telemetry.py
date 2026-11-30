@@ -244,21 +244,41 @@ def _origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}"
 
 
+#: The only HTTP breadcrumb fields that may leave the process. The SDK also records
+#: ``http.query`` and ``http.fragment``, which can carry a secret token.
+_HTTP_CRUMB_KEYS = frozenset({"method", "status_code", "reason"})
+
+
 def scrub_sentry_breadcrumb(
     crumb: dict[str, Any], _hint: dict[str, Any]
-) -> dict[str, Any]:
-    """Keep a request's scheme and host in breadcrumbs, never its path or query.
+) -> dict[str, Any] | None:
+    """Keep an HTTP breadcrumb's method, status and host only, never its path or query.
 
-    The HTTP client integrations record the full request URL, and a path or query
-    can carry a secret token (for example an external calendar address, #1977).
+    The HTTP client integrations record the full URL plus ``http.query`` and
+    ``http.fragment``; a path, query or fragment can carry a secret token (#1977).
+    Any breadcrumb that looks like an HTTP one is reduced to the whitelist, and any
+    URL in its message is reduced to scheme and host. Never raises: a breadcrumb
+    that cannot be scrubbed is dropped (returns None).
     """
-    data = crumb.get("data")
-    if isinstance(data, dict) and isinstance(data.get("url"), str):
-        data["url"] = _origin(data["url"])
-    message = crumb.get("message")
-    if isinstance(message, str) and "://" in message:
-        crumb["message"] = _URL_TEXT.sub(lambda match: _origin(match.group(0)), message)
-    return crumb
+    try:
+        data = crumb.get("data")
+        if isinstance(data, dict) and (
+            "url" in data or any(str(key).startswith("http.") for key in data)
+        ):
+            kept: dict[str, Any] = {
+                key: value for key, value in data.items() if key in _HTTP_CRUMB_KEYS
+            }
+            if isinstance(data.get("url"), str):
+                kept["url"] = _origin(data["url"])
+            crumb["data"] = kept
+        message = crumb.get("message")
+        if isinstance(message, str):
+            crumb["message"] = _URL_TEXT.sub(
+                lambda match: _origin(match.group(0)), message
+            )
+        return crumb
+    except Exception:
+        return None
 
 
 def sentry_options() -> dict[str, Any]:

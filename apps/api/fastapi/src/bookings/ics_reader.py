@@ -172,7 +172,8 @@ def read_busy(
     zone used for floating and unknown-zone times. Raises ``IcsReadError`` if the
     body has no ``BEGIN:VCALENDAR``.
     """
-    lines = _unfold(body.decode("utf-8", errors="replace"))
+    # utf-8-sig drops a leading byte-order mark, which some exporters write.
+    lines = _unfold(body.decode("utf-8-sig", errors="replace"))
     if not any(line.upper() == "BEGIN:VCALENDAR" for line in lines):
         raise IcsReadError("not an iCalendar object")
 

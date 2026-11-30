@@ -44,3 +44,62 @@ def test_a_breadcrumb_without_a_url_is_unchanged() -> None:
 def test_the_hook_is_installed_in_the_sentry_options() -> None:
     options = telemetry.sentry_options()
     assert options["before_breadcrumb"] is telemetry.scrub_sentry_breadcrumb
+
+
+def test_query_and_fragment_secrets_never_survive() -> None:
+    crumb = {
+        "type": "http",
+        "category": "httplib",
+        "data": {
+            "url": "https://h/ics",
+            "http.query": "token=SECRET",
+            "http.fragment": "x",
+            "method": "GET",
+            "status_code": 200,
+        },
+    }
+    scrubbed = telemetry.scrub_sentry_breadcrumb(crumb, {})
+    assert scrubbed is not None
+    assert "SECRET" not in repr(scrubbed)
+    assert scrubbed["data"] == {
+        "url": "https://h",
+        "method": "GET",
+        "status_code": 200,
+    }
+
+
+def test_a_message_url_is_reduced_even_without_a_scheme_marker_elsewhere() -> None:
+    crumb = {"message": "fetched https://h/ics?token=SECRET#frag"}
+    scrubbed = telemetry.scrub_sentry_breadcrumb(crumb, {})
+    assert scrubbed is not None
+    assert "SECRET" not in repr(scrubbed)
+    assert "frag" not in repr(scrubbed)
+
+
+def test_a_breadcrumb_that_cannot_be_scrubbed_is_dropped_not_raised() -> None:
+    class Hostile(dict):
+        def get(self, *_args: object, **_kwargs: object) -> object:
+            raise RuntimeError("boom")
+
+    assert telemetry.scrub_sentry_breadcrumb(Hostile(), {}) is None
+
+
+def test_a_full_event_carries_no_breadcrumb_with_a_query() -> None:
+    event = {
+        "breadcrumbs": {
+            "values": [
+                {
+                    "type": "http",
+                    "data": {
+                        "url": "https://h/ics?token=SECRET",
+                        "http.query": "token=SECRET",
+                    },
+                }
+            ]
+        },
+        "message": "ignored",
+    }
+    scrubbed = telemetry.scrub_sentry_event(event, {})
+    assert scrubbed is not None
+    assert "breadcrumbs" not in scrubbed
+    assert "SECRET" not in repr(scrubbed)

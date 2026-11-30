@@ -812,3 +812,172 @@ async def test_an_organisation_has_a_limit_on_external_calendars(
     )
     assert response.status_code == 409, response.text
     assert "EXTERNAL_CALENDAR_LIMIT" in response.text
+
+
+def _slow_routed_client(
+    monkeypatch: pytest.MonkeyPatch,
+    bodies: dict[str, bytes],
+    *,
+    delay: float,
+    log: list[str],
+    in_flight: list[int] | None = None,
+) -> None:
+    """Serve bodies per path after a delay, recording each request and the peak
+    number in flight (``in_flight[0]`` current, ``in_flight[1]`` peak)."""
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        log.append(request.url.path)
+        if in_flight is not None:
+            in_flight[0] += 1
+            in_flight[1] = max(in_flight[1], in_flight[0])
+        try:
+            await asyncio.sleep(delay)
+        finally:
+            if in_flight is not None:
+                in_flight[0] -= 1
+        return httpx.Response(200, content=bodies[request.url.path])
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(
+        external_calendar,
+        "client",
+        lambda: httpx.AsyncClient(transport=transport, trust_env=False),
+    )
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_the_run_budget_defers_feeds_that_would_start_late(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio, url=f"https://{HOST}/ics/a.ics")
+    second = await _second_provider(async_client, studio)
+    await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": second, "url": f"https://{HOST}/ics/b.ics"},
+    )
+    body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    log: list[str] = []
+    _slow_routed_client(
+        monkeypatch, {"/ics/a.ics": body, "/ics/b.ics": body}, delay=0.2, log=log
+    )
+    monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
+    monkeypatch.setattr(external_calendar, "RUN_BUDGET_SECONDS", 0.05)
+    async with external_calendar.client() as http:
+        succeeded = await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    assert succeeded == 1
+    assert len(log) == 1, "the second feed must wait for the next run"
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_feeds_are_read_least_recently_successful_first(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio, url=f"https://{HOST}/ics/never.ics")
+    second = await _second_provider(async_client, studio)
+    old = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": second, "url": f"https://{HOST}/ics/old.ics"},
+    )
+    third = await _second_provider(async_client, studio)
+    recent = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": third, "url": f"https://{HOST}/ics/recent.ics"},
+    )
+    await db_async.execute(
+        update(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.id == uuid.UUID(old.json()["id"]))
+        .values(last_success_at=utc_now() - timedelta(days=2))
+    )
+    await db_async.execute(
+        update(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.id == uuid.UUID(recent.json()["id"]))
+        .values(last_success_at=utc_now() - timedelta(hours=1))
+    )
+    await db_async.commit()
+    body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    log: list[str] = []
+    _slow_routed_client(
+        monkeypatch,
+        {
+            "/ics/never.ics": body,
+            "/ics/old.ics": body,
+            "/ics/recent.ics": body,
+        },
+        delay=0,
+        log=log,
+    )
+    monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
+    async with external_calendar.client() as http:
+        await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    assert log == ["/ics/never.ics", "/ics/old.ics", "/ics/recent.ics"]
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_one_organisation_never_holds_more_than_one_slot(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio, url=f"https://{HOST}/ics/a.ics")
+    second = await _second_provider(async_client, studio)
+    await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": second, "url": f"https://{HOST}/ics/b.ics"},
+    )
+    body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    in_flight = [0, 0]
+    _slow_routed_client(
+        monkeypatch,
+        {"/ics/a.ics": body, "/ics/b.ics": body},
+        delay=0.05,
+        log=[],
+        in_flight=in_flight,
+    )
+    monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 5)
+    async with external_calendar.client() as http:
+        await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    assert in_flight[1] == 1
+
+
+async def test_dns_resolution_is_inside_the_fetch_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def slow_dns(_host: str) -> list[str]:
+        await asyncio.sleep(5)
+        return [PUBLIC_ADDRESS]
+
+    monkeypatch.setattr(ssrf, "resolve_host", slow_dns)
+    monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200)),
+        trust_env=False,
+    ) as http:
+        started = time.perf_counter()
+        with pytest.raises(external_calendar.FeedFetchError) as caught:
+            await external_calendar._fetch_body(URL, http)
+        elapsed = time.perf_counter() - started
+    assert caught.value.code == external_calendar.ERROR_FETCH_FAILED
+    assert elapsed < 3.0, f"DNS was not bounded by the deadline ({elapsed:.2f}s)"

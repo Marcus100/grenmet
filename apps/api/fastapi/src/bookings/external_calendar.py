@@ -22,7 +22,9 @@ Trust rules:
 
 import asyncio
 import logging
+import time
 import uuid
+from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -63,6 +65,9 @@ MAX_FEED_BYTES = 2 * 1024 * 1024
 #: Total time for one feed read, from connect to the last byte (httpx's own timeout
 #: is per read, so it does not bound a slow-drip response).
 FETCH_DEADLINE_SECONDS = 20.0
+#: No new feed read starts after this many seconds into a run. The worker job times out
+#: at 300 s; a feed left for the next run is read then (oldest first).
+RUN_BUDGET_SECONDS = 240.0
 #: Busy time is read from one day ago to this far ahead: beyond the longest booking
 #: horizon (365 days) plus a month, so no bookable day lacks its busy time.
 HORIZON_BEFORE = timedelta(days=1)
@@ -304,23 +309,30 @@ async def claim_refresh(
 
 
 async def _fetch_body(url: str, client: httpx.AsyncClient) -> bytes:
-    """GET the feed through the outbound guard. Raises ``FeedFetchError``."""
+    """GET the feed through the outbound guard. Raises ``FeedFetchError``.
+
+    The whole read, DNS resolution included, is inside ``FETCH_DEADLINE_SECONDS``.
+    """
     try:
-        _, addresses = await ssrf.check_url(url)
-    except ssrf.UnsafeTargetError:
-        raise FeedFetchError(ERROR_UNSAFE_URL) from None
-    try:
-        fetched = await fetch_pinned(
-            client,
-            url,
-            address=addresses[0],
-            max_bytes=MAX_FEED_BYTES,
-            total_timeout=FETCH_DEADLINE_SECONDS,
-        )
-    except CapImportError:
-        # The guard's message can name the URL's parts: never pass it on.
+        async with asyncio.timeout(FETCH_DEADLINE_SECONDS):
+            try:
+                _, addresses = await ssrf.check_url(url)
+            except ssrf.UnsafeTargetError:
+                raise FeedFetchError(ERROR_UNSAFE_URL) from None
+            try:
+                fetched = await fetch_pinned(
+                    client,
+                    url,
+                    address=addresses[0],
+                    max_bytes=MAX_FEED_BYTES,
+                    total_timeout=FETCH_DEADLINE_SECONDS,
+                )
+            except CapImportError:
+                # The guard's message can name the URL's parts: never pass it on.
+                raise FeedFetchError(ERROR_FETCH_FAILED) from None
+            return fetched.body
+    except TimeoutError:
         raise FeedFetchError(ERROR_FETCH_FAILED) from None
-    return fetched.body
 
 
 def _read_busy(body: bytes, zone_name: str, now: datetime) -> ics_reader.FeedReading:
@@ -405,11 +417,27 @@ async def store_refresh(
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 
-async def _targets(session_factory: SessionFactory) -> list[RefreshClaim]:
+@dataclass(frozen=True)
+class _Target:
+    """One enabled feed to read in a run. ``url`` is kept out of ``repr``."""
+
+    feed_id: uuid.UUID
+    org_id: str
+    url: str = field(repr=False)
+    zone_name: str
+
+
+async def _targets(session_factory: SessionFactory) -> list[_Target]:
+    """Enabled feeds, the least recently read successfully first.
+
+    Feeds that have never succeeded come first, then the oldest success, then the
+    oldest attempt. A run that runs out of budget leaves the rest for the next run.
+    """
     async with session_factory() as session:
         rows = await session.execute(
             select(
                 ExternalCalendarFeed.id,
+                ExternalCalendarFeed.organisation_id,
                 ExternalCalendarFeed.url,
                 BookingProfile.timezone,
             )
@@ -418,10 +446,14 @@ async def _targets(session_factory: SessionFactory) -> list[RefreshClaim]:
                 BookingProfile.organisation_id == ExternalCalendarFeed.organisation_id,
             )
             .where(ExternalCalendarFeed.enabled.is_(True))
+            .order_by(
+                ExternalCalendarFeed.last_success_at.asc().nulls_first(),
+                ExternalCalendarFeed.last_attempt_at.asc().nulls_first(),
+            )
         )
         return [
-            RefreshClaim(feed_id, url, timezone or DEFAULT_ZONE)
-            for feed_id, url, timezone in rows.all()
+            _Target(feed_id, org_id, url, timezone or DEFAULT_ZONE)
+            for feed_id, org_id, url, timezone in rows.all()
         ]
 
 
@@ -431,18 +463,29 @@ async def refresh_due_feeds(
     http_client: httpx.AsyncClient,
     now: datetime | None = None,
 ) -> int:
-    """Read every enabled feed (ARQ ``refresh_external_calendars``). Returns successes.
+    """Read enabled feeds (ARQ ``refresh_external_calendars``). Returns successes.
 
-    Each feed is read with no session open, then stored in its own short
-    transaction. Each feed is isolated: a failure is recorded against that feed
-    and the run goes on. Only counts are logged.
+    Scheduling rules, so one tenant cannot starve the others:
+
+    - feeds are read in ``_targets`` order;
+    - no read starts after ``RUN_BUDGET_SECONDS``; the rest wait for the next run;
+    - an organisation has at most one read in flight, so its slow feeds never
+      occupy more than one of the ``WORKER_CONCURRENCY`` slots.
+
+    Each read runs with no session open, then is stored in its own short
+    transaction. A failure is recorded against its feed and the run goes on. Only
+    counts are logged.
     """
     moment = now or utc_now()
+    started = time.monotonic()
     targets = await _targets(session_factory)
     gate = asyncio.Semaphore(WORKER_CONCURRENCY)
+    org_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
-    async def one(target: RefreshClaim) -> bool:
-        async with gate:
+    async def one(target: _Target) -> bool | None:
+        async with org_locks[target.org_id], gate:
+            if time.monotonic() - started > RUN_BUDGET_SECONDS:
+                return None  # deferred to the next run
             outcome = await read_target(
                 target.url, target.zone_name, http_client, moment
             )
@@ -464,8 +507,14 @@ async def refresh_due_feeds(
         *(one(target) for target in targets), return_exceptions=True
     )
     succeeded = sum(1 for result in results if result is True)
-    failed = len(results) - succeeded
-    logger.info("External calendars read: %d succeeded, %d failed", succeeded, failed)
+    deferred = sum(1 for result in results if result is None)
+    failed = len(results) - succeeded - deferred
+    logger.info(
+        "External calendars read: %d succeeded, %d failed, %d deferred",
+        succeeded,
+        failed,
+        deferred,
+    )
     return succeeded
 
 
