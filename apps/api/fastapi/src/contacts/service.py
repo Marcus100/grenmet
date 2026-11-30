@@ -207,11 +207,24 @@ async def upsert_contact(
                 session.add(contact)
                 await session.flush()
         except IntegrityError:
-            # A concurrent request created it first; use theirs.
-            session.expunge(contact)
-            contact = await find_by_email(session, organisation_id, email, lock=True)
-            if contact is None:
-                raise
+            # A concurrent request created it first; use theirs. The savepoint
+            # rollback has already expunged our pending row, so only drop it if
+            # it is still here (expunging an absent instance raises).
+            if contact in session:
+                session.expunge(contact)
+            # Run the update path on their row: the insert hit the unique key, so the
+            # row is committed and the locked lookup finds it (it fills blanks and
+            # honours an erased row like any other existing contact).
+            return await upsert_contact(
+                session,
+                organisation_id,
+                email=email,
+                name=name,
+                phone=phone,
+                source=source,
+                consents=consents,
+                revive=revive,
+            )
     elif contact.erased_at is not None and not revive:
         return contact
     else:
@@ -281,6 +294,13 @@ def take_name_from_linked_account(
         return False
     contact.name = name
     return True
+
+
+async def lock_account(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Lock the account row. Lock order is account, then contact: take this before
+    ``upsert_contact`` when the same transaction will call ``link_verified_account``
+    (``unlink_account`` takes the account first too)."""
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
 async def link_verified_account(

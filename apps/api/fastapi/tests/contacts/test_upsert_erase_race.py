@@ -9,6 +9,7 @@ the upsert holds the row, and checks the erase lands after the upsert, not insid
 import asyncio
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contacts import service as contacts_service
@@ -69,3 +70,47 @@ async def test_an_erase_racing_an_upsert_is_not_undone(
     assert live.erased_at is not None
     assert live.email is None
     assert live.name is None
+
+
+@pytest.mark.asyncio
+async def test_the_integrity_error_recovery_uses_the_existing_contact(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another request creates the contact between this upsert's read (which saw
+    none) and its insert. The insert hits the unique key, and the locked re-read
+    returns that contact: no duplicate, and the existing row is the one updated."""
+    org = (await make_org(db_async, "Recovery")).id
+    existing = await contacts_service.upsert_contact(
+        db_async, org, email="ann@example.com", source="bookings"
+    )
+    await db_async.commit()
+
+    real_find = contacts_service.find_by_email
+    calls = 0
+
+    async def first_read_misses(
+        session: AsyncSession,
+        organisation_id: str,
+        email: str,
+        *,
+        lock: bool = False,
+    ) -> Contact | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return None  # the read that saw nothing
+        return await real_find(session, organisation_id, email, lock=lock)
+
+    monkeypatch.setattr(contacts_service, "find_by_email", first_read_misses)
+    recovered = await contacts_service.upsert_contact(
+        db_async, org, email="ann@example.com", name="Ann", source="events"
+    )
+    monkeypatch.undo()
+    await db_async.commit()
+
+    assert recovered.id == existing.id
+    assert recovered.name == "Ann"
+    count = await db_async.scalar(
+        select(func.count()).select_from(Contact).where(Contact.organisation_id == org)
+    )
+    assert count == 1

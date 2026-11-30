@@ -86,18 +86,11 @@ async def link_walk_in(
     order.contact_id = contact.id
 
 
-async def _lock_account(db: AsyncSession, buyer: User) -> None:
-    """Lock the buyer's account row first: account, then contact, the order that
-    ``link_verified_account`` and ``unlink_account`` use, so the backfill cannot
-    deadlock with an unlink of the same account."""
-    await db.execute(select(User.id).where(User.id == buyer.id).with_for_update())
-
-
 async def _account_contact(
     db: AsyncSession, buyer: User, organisation_id: str, *, revive: bool
 ) -> Contact:
     """The contact for the buyer's verified email, created or updated. Flushes."""
-    await _lock_account(db, buyer)
+    await contacts_service.lock_account(db, buyer.id)
     # The buyer's own request is not an edit anyone in the business made: the
     # creation row names no actor (the account is never shown to the business).
     with contacts_service.system_actor(db):
@@ -148,7 +141,7 @@ async def backfill_account_buyer(
     (it holds no details), so the order leaves the backlog. A new contact is
     created without reviving anything.
     """
-    await _lock_account(db, buyer)
+    await contacts_service.lock_account(db, buyer.id)
     existing = await contacts_service.find_by_email(
         db, organisation_id, buyer.email, lock=True
     )
