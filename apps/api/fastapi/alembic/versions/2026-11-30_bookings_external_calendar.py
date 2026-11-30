@@ -14,7 +14,7 @@ so a retry after a failure skips what exists. The downgrade drops only these two
 tables.
 
 Revision ID: bookingexternalcal20261130
-Revises: bookingreminderlead20261130
+Revises: bookingmanagesecret20261130
 """
 
 import sqlalchemy as sa
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "bookingexternalcal20261130"
-down_revision = "bookingreminderlead20261130"
+down_revision = "bookingmanagesecret20261130"
 branch_labels = None
 depends_on = None
 
