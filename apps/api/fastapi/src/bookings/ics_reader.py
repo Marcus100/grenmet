@@ -1,21 +1,32 @@
 """Read an external ICS calendar into busy periods (pure, no database, no network).
 
-A small RFC 5545 reader for ``VEVENT`` busy time. It keeps only ``(start, end)``
-in naive UTC, the same shape as a booking's blocked range. It never keeps a title,
-description, location or attendee: an imported busy period carries no reason.
+A small RFC 5545 reader for top-level ``VEVENT`` busy time. It keeps only
+``(start, end)`` in naive UTC, the same shape as a booking's blocked range. It never
+keeps a title, description, location or attendee: an imported busy period carries no
+reason.
 
 Rules:
 
-- Lines are unfolded (a line starting with a space or tab continues the last).
-- ``DTSTART``/``DTEND`` may be UTC (``Z``), local with a ``TZID`` (converted from
-  that zone, or the business zone if the zone is unknown), floating (the business
-  zone), or all-day ``DATE`` (the local days, end exclusive).
-- ``DURATION`` may stand in for ``DTEND``. With neither, an all-day event is one
-  day and a timed event is zero length (dropped).
-- ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are skipped.
-- A recurring event (``RRULE``) is not expanded: it is counted in
-  ``recurring_skipped`` so Studio can warn that its later occurrences are not blocked.
-- Events that do not overlap the window, or whose values do not parse, are dropped.
+- Lines are unfolded (a line starting with a space or tab continues the last). A
+  leading UTF-8 byte-order mark is accepted.
+- Only properties of a ``VEVENT`` directly inside the ``VCALENDAR`` count. Properties
+  of nested components (``VALARM`` and the like) never leak into the event.
+- ``DTSTART``/``DTEND`` may be UTC (``Z``), local with a ``TZID`` (converted from that
+  zone, or the business zone if the zone is unknown), floating (the business zone),
+  or all-day ``DATE`` (the local days, end exclusive).
+- ``DURATION`` may stand in for ``DTEND``. Its day and week parts are applied to the
+  wall clock in the event's zone before conversion, so a day across a daylight-saving
+  change is still one day; its time part is exact. With neither, an all-day event is
+  one day and a timed event is zero length (dropped).
+- ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are not busy.
+- A recurring event (``RRULE``) is counted in ``recurring_skipped``. Its first
+  occurrence (``DTSTART``..``DTEND``) still blocks; its later occurrences are not
+  expanded, which Studio reports.
+- An event whose dates cannot be represented is skipped and counted in
+  ``invalid_events``. Busy time is clipped to the requested window.
+- A calendar that is not closed (missing ``END:VCALENDAR``, an unterminated component,
+  or an ``END`` that does not match) is refused, so a truncated body never replaces a
+  feed's last known busy time.
 """
 
 import re
@@ -27,15 +38,17 @@ from src.utils.timezones import local_to_utc
 
 Interval = tuple[datetime, datetime]
 
+_UTC = ZoneInfo("UTC")
 _DATE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _DATETIME = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$")
 _DURATION = re.compile(
     r"^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$"
 )
+_EVENT_PATH = ["VCALENDAR", "VEVENT"]
 
 
 class IcsReadError(Exception):
-    """The body is not an iCalendar object."""
+    """The body is not a complete iCalendar object."""
 
 
 @dataclass(frozen=True)
@@ -50,6 +63,14 @@ class FeedReading:
 class _Prop:
     params: dict[str, str]
     value: str
+
+
+@dataclass(frozen=True)
+class _Moment:
+    utc: datetime  # naive UTC
+    local: datetime  # naive wall clock in ``zone``
+    zone: ZoneInfo
+    all_day: bool
 
 
 def _unfold(text: str) -> list[str]:
@@ -83,15 +104,16 @@ def _zone(tzid: str | None, business: ZoneInfo) -> ZoneInfo:
         return business
 
 
-def _moment(prop: _Prop, business: ZoneInfo) -> tuple[datetime, bool] | None:
-    """The value as naive UTC, and whether it was an all-day DATE. None if invalid."""
+def _moment(prop: _Prop, business: ZoneInfo) -> _Moment | None:
+    """The value as UTC and as wall clock, or None when it does not parse."""
     value = prop.value
     if date_match := _DATE.match(value):
         try:
             day = date(*map(int, date_match.groups()))
         except ValueError:
             return None
-        return local_to_utc(day, time(0), business), True
+        local = datetime.combine(day, time(0))
+        return _Moment(local_to_utc(day, time(0), business), local, business, True)
     match = _DATETIME.match(value)
     if not match:
         return None
@@ -108,55 +130,90 @@ def _moment(prop: _Prop, business: ZoneInfo) -> tuple[datetime, bool] | None:
     except ValueError:
         return None
     if utc_flag:
-        return local, False
+        return _Moment(local, local, _UTC, False)
     zone = _zone(prop.params.get("TZID"), business)
-    return local_to_utc(local.date(), local.time(), zone), False
+    return _Moment(local_to_utc(local.date(), local.time(), zone), local, zone, False)
 
 
-def _duration(value: str) -> timedelta | None:
+@dataclass(frozen=True)
+class _Duration:
+    negative: bool
+    days: int  # weeks and days, applied to the wall clock
+    clock: timedelta  # hours, minutes and seconds, exact
+
+
+def _duration(value: str) -> _Duration | None:
     match = _DURATION.match(value)
     if not match or not any(match.groups()[1:]):
         return None
     sign, weeks, days, hours, minutes, seconds = match.groups()
-    total = timedelta(
-        weeks=int(weeks or 0),
-        days=int(days or 0),
-        hours=int(hours or 0),
-        minutes=int(minutes or 0),
-        seconds=int(seconds or 0),
+    return _Duration(
+        negative=sign == "-",
+        days=int(weeks or 0) * 7 + int(days or 0),
+        clock=timedelta(
+            hours=int(hours or 0), minutes=int(minutes or 0), seconds=int(seconds or 0)
+        ),
     )
-    return -total if sign == "-" else total
 
 
 def _span(props: dict[str, _Prop], business: ZoneInfo) -> Interval | None:
     start_prop = props.get("DTSTART")
     if start_prop is None:
         return None
-    start_parsed = _moment(start_prop, business)
-    if start_parsed is None:
+    start = _moment(start_prop, business)
+    if start is None:
         return None
-    start, all_day = start_parsed
-    if all_day:
-        start_day = date.fromisoformat(
-            f"{start_prop.value[:4]}-{start_prop.value[4:6]}-{start_prop.value[6:8]}"
-        )
     if "DTEND" in props:
         end_parsed = _moment(props["DTEND"], business)
         if end_parsed is None:
             return None
-        end = end_parsed[0]
+        end = end_parsed.utc
     elif "DURATION" in props:
         span = _duration(props["DURATION"].value)
-        if span is None:
+        if span is None or span.negative:
             return None
-        end = start + span
-    elif all_day:
-        end = local_to_utc(start_day + timedelta(days=1), time(0), business)
+        # Days move the wall clock in the event's zone (DST-correct); the clock part
+        # is exact elapsed time.
+        base_local = start.local + timedelta(days=span.days)
+        base = local_to_utc(base_local.date(), base_local.time(), start.zone)
+        end = base + span.clock
+    elif start.all_day:
+        next_day = start.local.date() + timedelta(days=1)
+        end = local_to_utc(next_day, time(0), start.zone)
     else:
         return None
-    if end <= start:
+    if end <= start.utc:
         return None
-    return start, end
+    return start.utc, end
+
+
+def _finish(
+    props: dict[str, _Prop],
+    *,
+    zone: ZoneInfo,
+    window_start: datetime,
+    window_end: datetime,
+    busy: list[Interval],
+    counts: list[int],
+) -> None:
+    """Record one top-level VEVENT: its busy span, and whether it recurs."""
+    if "RRULE" in props:
+        counts[0] += 1  # the series is counted; its first occurrence still blocks
+    if props.get("TRANSP", _Prop({}, "")).value.upper() == "TRANSPARENT":
+        return
+    if props.get("STATUS", _Prop({}, "")).value.upper() == "CANCELLED":
+        return
+    try:
+        span = _span(props, zone)
+    except OverflowError, ValueError:
+        # A date outside what Python can represent: skip this event only.
+        counts[1] += 1
+        return
+    if span is None:
+        return
+    start, end = max(span[0], window_start), min(span[1], window_end)
+    if end > start:
+        busy.append((start, end))
 
 
 def read_busy(
@@ -170,42 +227,45 @@ def read_busy(
 
     ``window_*`` and every returned value are naive UTC. ``zone`` is the business
     zone used for floating and unknown-zone times. Raises ``IcsReadError`` if the
-    body has no ``BEGIN:VCALENDAR``.
+    body is not a complete calendar.
     """
     # utf-8-sig drops a leading byte-order mark, which some exporters write.
     lines = _unfold(body.decode("utf-8-sig", errors="replace"))
-    if not any(line.upper() == "BEGIN:VCALENDAR" for line in lines):
-        raise IcsReadError("not an iCalendar object")
-
-    busy: list[Interval] = []
-    recurring = 0
-    invalid = 0
-    in_event = False
+    stack: list[str] = []
     props: dict[str, _Prop] = {}
+    busy: list[Interval] = []
+    counts = [0, 0]  # [recurring series, invalid events]
+    saw_calendar = False
+    closed = False
     for line in lines:
         name, prop = _parse_line(line)
-        if name == "BEGIN" and prop.value.upper() == "VEVENT":
-            in_event, props = True, {}
+        value = prop.value.upper()
+        if name == "BEGIN":
+            if not stack and value == "VCALENDAR":
+                saw_calendar = True
+            stack.append(value)
+            if stack == _EVENT_PATH:
+                props = {}
             continue
-        if name == "END" and prop.value.upper() == "VEVENT":
-            in_event = False
-            if "RRULE" in props:
-                recurring += 1
-            elif props.get("TRANSP", _Prop({}, "")).value.upper() != "TRANSPARENT" and (
-                props.get("STATUS", _Prop({}, "")).value.upper() != "CANCELLED"
-            ):
-                try:
-                    span = _span(props, zone)
-                except OverflowError, ValueError:
-                    # A date outside what Python can represent: skip this event only.
-                    invalid += 1
-                    span = None
-                if span is not None:
-                    # Clip to the horizon: busy time outside it is not needed.
-                    start, end = max(span[0], window_start), min(span[1], window_end)
-                    if end > start:
-                        busy.append((start, end))
+        if name == "END":
+            if not stack or stack[-1] != value:
+                raise IcsReadError("malformed calendar")
+            if stack == _EVENT_PATH:
+                _finish(
+                    props,
+                    zone=zone,
+                    window_start=window_start,
+                    window_end=window_end,
+                    busy=busy,
+                    counts=counts,
+                )
+            stack.pop()
+            if not stack and value == "VCALENDAR":
+                closed = True
             continue
-        if in_event and name not in props:
+        # Only the event's own properties: nested components have their own scope.
+        if stack == _EVENT_PATH and name not in props:
             props[name] = prop
-    return FeedReading(busy=busy, recurring_skipped=recurring, invalid_events=invalid)
+    if not saw_calendar or not closed or stack:
+        raise IcsReadError("incomplete calendar")
+    return FeedReading(busy=busy, recurring_skipped=counts[0], invalid_events=counts[1])

@@ -255,11 +255,8 @@ async def refresh_external_calendars(ctx: dict[str, Any]) -> int:
     from src.bookings import external_calendar
     from src.database import async_session_factory
 
-    http = external_calendar.client()
     try:
-        result = await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+        result = await external_calendar.refresh_due_feeds(async_session_factory)
     except Exception:
         await operational_metrics.record_job(
             ctx.get("redis"),
@@ -268,8 +265,6 @@ async def refresh_external_calendars(ctx: dict[str, Any]) -> int:
             False,
         )
         raise
-    finally:
-        await http.aclose()
     await operational_metrics.record_job(
         ctx.get("redis"), "refresh_external_calendars", str(ctx.get("job_id", "")), True
     )

@@ -135,7 +135,11 @@ def test_recurring_events_are_counted_not_expanded() -> None:
         )
     )
     assert reading.recurring_skipped == 1
-    assert reading.busy == [(datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))]
+    # The series' first occurrence still blocks; its later ones are not expanded.
+    assert reading.busy == [
+        (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14)),
+        (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14)),
+    ]
 
 
 def test_folded_lines_are_unfolded_before_reading() -> None:
@@ -285,3 +289,69 @@ def test_a_utf8_byte_order_mark_before_begin_is_accepted() -> None:
     )
     reading = _read(body)
     assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+# --- Structure and dates (#1977 review) -----------------------------------------
+
+
+def test_properties_of_nested_components_do_not_leak_into_the_event() -> None:
+    body = _calendar(
+        "BEGIN:VEVENT\r\n"
+        "DTSTART:20261205T130000Z\r\n"
+        "DTEND:20261205T140000Z\r\n"
+        "BEGIN:VALARM\r\n"
+        "DTSTART:20261206T090000Z\r\n"
+        "DURATION:PT5H\r\n"
+        "TRANSP:TRANSPARENT\r\n"
+        "END:VALARM\r\n"
+        "END:VEVENT"
+    )
+    reading = _read(body)
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDTEND:20261205T140000Z\r\nEND:VEVENT\r\n",
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDTEND:20261205T140000Z\r\nEND:VCALENDAR\r\n",
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDTEND:20261205T140000Z\r\n",
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nBEGIN:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261205T1",
+    ],
+    ids=[
+        "no-end-of-calendar",
+        "vevent-never-ended",
+        "truncated-mid-line",
+        "mismatched-end",
+        "cut-off-mid-property",
+    ],
+)
+def test_an_incomplete_calendar_is_refused(body: str) -> None:
+    with pytest.raises(ics_reader.IcsReadError):
+        _read(body.encode())
+
+
+def test_a_day_across_a_daylight_saving_change_is_still_one_wall_clock_day() -> None:
+    # New York moved clocks on 8 March 2026: 09:00 on the 7th to 09:00 on the 8th is
+    # 23 elapsed hours, not 24.
+    reading = ics_reader.read_busy(
+        _calendar(
+            _event("DTSTART:20260307T090000", "DURATION:P1D"),
+        ),
+        zone=ZoneInfo("America/New_York"),
+        window_start=datetime(2026, 3, 1),
+        window_end=datetime(2026, 4, 1),
+    )
+    assert reading.busy == [(datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13))]
+
+
+def test_a_huge_duration_is_skipped_and_counted() -> None:
+    reading = _read(
+        _calendar(
+            _event("DTSTART:20261205T130000Z", "DURATION:P1000000000D"),
+            _event("DTSTART:20261205T170000Z", "DTEND:20261205T180000Z"),
+        )
+    )
+    assert reading.invalid_events == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]

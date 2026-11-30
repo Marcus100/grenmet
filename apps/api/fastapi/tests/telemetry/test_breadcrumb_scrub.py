@@ -32,8 +32,7 @@ def test_userinfo_and_port_are_handled() -> None:
 def test_a_breadcrumb_message_with_a_url_is_reduced() -> None:
     crumb = {"message": "GET https://calendar.example.test/ics/secret-token-7f3a91 ok"}
     scrubbed = telemetry.scrub_sentry_breadcrumb(crumb, {})
-    assert "secret-token" not in scrubbed["message"]
-    assert "https://calendar.example.test" in scrubbed["message"]
+    assert scrubbed == {"message": "GET https://calendar.example.test ok"}
 
 
 def test_a_breadcrumb_without_a_url_is_unchanged() -> None:

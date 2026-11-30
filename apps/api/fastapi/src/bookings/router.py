@@ -1177,14 +1177,8 @@ async def refresh_external_calendar(
         session, feed_id, organisation_id=org.organisation_id
     )
     await session.commit()
-    http = external_calendar.client()
-    try:
-        outcome = await external_calendar.read_target(
-            claim.url, claim.zone_name, http, utc_now()
-        )
-    finally:
-        await http.aclose()
-    view = await external_calendar.store_refresh(session, claim, outcome, now=utc_now())
+    outcome = await external_calendar.read_target(claim.url, claim.zone_name, utc_now())
+    view = await external_calendar.store_refresh(session, claim, outcome)
     await session.commit()
     return view
 

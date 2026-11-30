@@ -39,7 +39,7 @@ export type ExternalCalendarFeedPublic = {
    */
   recurring_skipped: number;
   /**
-   * @description True when the last successful read is older than the stale window, or there has never been one. The last known busy time still blocks slots.
+   * @description True when this enabled feed's last successful read is older than its stale window, or it has never succeeded. Only enabled feeds can be stale or block slots; the last known busy time still blocks slots while stale.
    * @type boolean
    */
   stale: boolean;

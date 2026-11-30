@@ -22,7 +22,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.bookings import external_calendar
+from src.bookings import external_calendar, ics_reader
 from src.bookings.models import ExternalBusyPeriod, ExternalCalendarFeed
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
@@ -279,13 +279,7 @@ async def test_the_worker_stores_busy_time_and_replaces_it_on_each_read(
     studio = await _studio(db_async, async_client)
     feed = await _connect(async_client, studio)
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        assert (
-            await external_calendar.refresh_due_feeds(
-                async_session_factory, http_client=http
-            )
-            == 1
-        )
+    assert await external_calendar.refresh_due_feeds(async_session_factory) == 1
 
     rows = await db_async.scalars(
         select(ExternalBusyPeriod).where(
@@ -295,10 +289,7 @@ async def test_the_worker_stores_busy_time_and_replaces_it_on_each_read(
     assert [(row.starts_at, row.ends_at) for row in rows] == [(utc_at(10), utc_at(11))]
 
     _feed_client(monkeypatch, _ics((_stamp(utc_at(15)), _stamp(utc_at(16)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     db_async.expire_all()
     rows = await db_async.scalars(
         select(ExternalBusyPeriod).where(
@@ -322,16 +313,10 @@ async def test_a_failed_read_records_a_code_and_keeps_the_last_busy_time(
     studio = await _studio(db_async, async_client)
     feed = await _connect(async_client, studio)
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
 
     _feed_client(monkeypatch, b"", status=500)
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
 
     db_async.expire_all()
     row = await db_async.get(ExternalCalendarFeed, uuid.UUID(feed["id"]))
@@ -361,10 +346,7 @@ async def test_busy_time_blocks_slots_like_time_off(
     await _connect(async_client, studio)
     # 10:00 to 11:00 local busy: the 09:30 slot (09:30 to 11:30) and 10:00 cannot fit.
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
 
     after = await _slot_starts(async_client, studio)
     assert utc_iso(9, 30) not in after
@@ -415,10 +397,7 @@ async def test_a_stale_feed_keeps_blocking_its_last_known_busy_time(
     studio = await _studio(db_async, async_client)
     feed = await _connect(async_client, studio)
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     await db_async.execute(
         update(ExternalCalendarFeed)
         .where(ExternalCalendarFeed.id == uuid.UUID(feed["id"]))
@@ -440,10 +419,7 @@ async def test_disabled_feed_does_not_block(
     studio = await _studio(db_async, async_client)
     feed = await _connect(async_client, studio)
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
 
     toggled = await async_client.patch(
         f"{API}/org/external-calendars/{feed['id']}",
@@ -469,10 +445,7 @@ async def test_recurring_series_are_counted_on_the_feed(
         b"DTEND:20261207T150000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
     )
     _feed_client(monkeypatch, body)
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     listed = (
         await async_client.get(f"{API}/org/external-calendars", headers=studio.headers)
     ).json()
@@ -618,10 +591,7 @@ async def test_deleting_a_feed_removes_its_busy_time(
     studio = await _studio(db_async, async_client)
     feed = await _connect(async_client, studio)
     _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
 
     deleted = await async_client.delete(
         f"{API}/org/external-calendars/{feed['id']}", headers=studio.headers
@@ -734,10 +704,7 @@ async def test_one_poison_feed_does_not_stop_the_others(
         return original(body, zone_name, now)
 
     monkeypatch.setattr(external_calendar, "_read_busy", read)
-    async with external_calendar.client() as http:
-        succeeded = await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    succeeded = await external_calendar.refresh_due_feeds(async_session_factory)
     assert succeeded == 1
     db_async.expire_all()
     good_row = await db_async.get(ExternalCalendarFeed, uuid.UUID(good["id"]))
@@ -867,16 +834,16 @@ async def test_the_run_budget_defers_feeds_that_would_start_late(
         monkeypatch, {"/ics/a.ics": body, "/ics/b.ics": body}, delay=0.2, log=log
     )
     monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
-    monkeypatch.setattr(external_calendar, "RUN_BUDGET_SECONDS", 0.05)
-    async with external_calendar.client() as http:
-        succeeded = await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    # A scripted clock: the run starts at 0, the first feed is started at 0 and the
+    # second is checked at 300 s, past the budget. No timing or DB startup involved.
+    readings = iter([0.0, 0.0, 300.0])
+    succeeded = await external_calendar.refresh_due_feeds(
+        async_session_factory, clock=lambda: next(readings)
+    )
     assert succeeded == 1
     assert len(log) == 1, "the second feed must wait for the next run"
 
 
-@pytest.mark.usefixtures("public_dns")
 @pytest.mark.usefixtures("public_dns")
 async def test_feeds_are_read_least_recently_attempted_first(
     db_async: AsyncSession,
@@ -923,10 +890,7 @@ async def test_feeds_are_read_least_recently_attempted_first(
         log=log,
     )
     monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     assert log == ["/ics/never.ics", "/ics/old.ics", "/ics/recent.ics"]
 
 
@@ -955,7 +919,6 @@ async def test_a_failing_feed_moves_to_the_back_after_its_attempt(
     )
     await db_async.commit()
     monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
-    monkeypatch.setattr(external_calendar, "RUN_BUDGET_SECONDS", 1e9)
     # Run 1: failing (never attempted, so first) fails; good is read after it.
     log: list[str] = []
 
@@ -971,10 +934,7 @@ async def test_a_failing_feed_moves_to_the_back_after_its_attempt(
         "client",
         lambda: httpx.AsyncClient(transport=transport, trust_env=False),
     )
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     assert log == ["/ics/failing.ics", "/ics/good.ics"]
     # Run 2: a feed added since has never been attempted, so it goes first.
     third = await _second_provider(async_client, studio)
@@ -984,10 +944,7 @@ async def test_a_failing_feed_moves_to_the_back_after_its_attempt(
         json={"provider_id": third, "url": f"https://{HOST}/ics/fresh.ics"},
     )
     log.clear()
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
+    await external_calendar.refresh_due_feeds(async_session_factory)
     # Never attempted first, then least recently attempted: the failing feed is no
     # longer at the front once a newer feed exists.
     assert log == ["/ics/fresh.ics", "/ics/failing.ics", "/ics/good.ics"]
@@ -1011,19 +968,18 @@ async def test_one_organisation_never_holds_more_than_one_slot(
     )
     body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
     in_flight = [0, 0]
+    log: list[str] = []
     _slow_routed_client(
         monkeypatch,
         {"/ics/a.ics": body, "/ics/b.ics": body},
         delay=0.05,
-        log=[],
+        log=log,
         in_flight=in_flight,
     )
     monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 5)
-    async with external_calendar.client() as http:
-        await external_calendar.refresh_due_feeds(
-            async_session_factory, http_client=http
-        )
-    assert in_flight[1] == 1
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    assert sorted(log) == ["/ics/a.ics", "/ics/b.ics"], "each feed read exactly once"
+    assert in_flight[1] == 1, "one organisation never holds more than one slot"
 
 
 async def test_dns_resolution_is_inside_the_fetch_deadline(
@@ -1045,3 +1001,166 @@ async def test_dns_resolution_is_inside_the_fetch_deadline(
         elapsed = time.perf_counter() - started
     assert caught.value.code == external_calendar.ERROR_FETCH_FAILED
     assert elapsed < 3.0, f"DNS was not bounded by the deadline ({elapsed:.2f}s)"
+
+
+# --- Review follow-ups (#1977): clients, supersession, failed runs, limits --------
+
+
+async def test_each_feed_read_uses_its_own_client(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two hosts on one address must never share a pooled connection."""
+    from src.database import async_session_factory
+
+    other_host = "other.example.test"
+
+    async def resolve(host: str) -> list[str]:
+        return [PUBLIC_ADDRESS] if host in {HOST, other_host} else []
+
+    monkeypatch.setattr(ssrf, "resolve_host", resolve)
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio, url=f"https://{HOST}/ics/a.ics")
+    second = await _second_provider(async_client, studio)
+    await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": second, "url": f"https://{other_host}/ics/b.ics"},
+    )
+    body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    created: list[httpx.AsyncClient] = []
+
+    def factory() -> httpx.AsyncClient:
+        transport = httpx.MockTransport(
+            lambda request: httpx.Response(200, content=body)
+        )
+        made = httpx.AsyncClient(transport=transport, trust_env=False)
+        created.append(made)
+        return made
+
+    monkeypatch.setattr(external_calendar, "client", factory)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    assert len(created) == 2
+    assert created[0] is not created[1]
+    assert all(made.is_closed for made in created)
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_result_for_a_superseded_attempt_is_not_stored(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    feed_id = uuid.UUID(feed["id"])
+    current = utc_now()
+    await db_async.execute(
+        update(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.id == feed_id)
+        .values(last_attempt_at=current)
+    )
+    await db_async.commit()
+    reading = ics_reader.FeedReading(busy=[(utc_at(10), utc_at(11))])
+    stored = await external_calendar._store_result(
+        db_async,
+        feed_id,
+        outcome=external_calendar.ReadOutcome(reading, None),
+        attempted_at=current - timedelta(minutes=5),
+    )
+    assert stored is False
+    await db_async.commit()
+    count = await db_async.scalar(
+        select(func.count())
+        .select_from(ExternalBusyPeriod)
+        .where(ExternalBusyPeriod.feed_id == feed_id)
+    )
+    assert count == 0
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_run_that_stores_nothing_is_a_failed_run(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio)
+    _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
+
+    async def broken(*_args: object, **_kwargs: object) -> bool:
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(external_calendar, "_store_result", broken)
+    with pytest.raises(external_calendar.ExternalCalendarStoreError):
+        await external_calendar.refresh_due_feeds(async_session_factory)
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_truncated_body_keeps_the_last_busy_time(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio, url=f"https://{HOST}/ics/a.ics")
+    good = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    bodies = {"/ics/a.ics": good}
+    _routed_client(monkeypatch, bodies)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+
+    bodies["/ics/a.ics"] = good[: good.rindex(b"END:VCALENDAR")]
+    await external_calendar.refresh_due_feeds(async_session_factory)
+
+    db_async.expire_all()
+    row = await db_async.get(ExternalCalendarFeed, uuid.UUID(feed["id"]))
+    assert row is not None
+    assert row.last_error == external_calendar.ERROR_NOT_CALENDAR
+    count = await db_async.scalar(
+        select(func.count())
+        .select_from(ExternalBusyPeriod)
+        .where(ExternalBusyPeriod.feed_id == row.id)
+    )
+    assert count == 1
+
+
+async def test_concurrent_creates_cannot_pass_the_organisation_limit(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(external_calendar, "MAX_FEEDS_PER_ORGANISATION", 1)
+    studio = await _studio(db_async, async_client)
+    first = await _second_provider(async_client, studio)
+    second = await _second_provider(async_client, studio)
+
+    def create(provider: str) -> Any:
+        return async_client.post(
+            f"{API}/org/external-calendars",
+            headers=studio.headers,
+            json={"provider_id": provider, "url": URL},
+        )
+
+    responses = await asyncio.gather(create(first), create(second))
+    assert sorted(response.status_code for response in responses) == [201, 409]
+
+
+async def test_a_control_character_in_the_address_is_refused_without_echo(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    response = await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={
+            "provider_id": studio.provider_id,
+            "url": f"https://{HOST}/ics/a\u0000b.ics",
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert HOST not in response.text
+    assert "ics/a" not in response.text

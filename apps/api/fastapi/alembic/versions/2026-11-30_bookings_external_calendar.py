@@ -19,7 +19,7 @@ Revises: bookingproviderprice20261130
 
 import sqlalchemy as sa
 
-from alembic import op
+from alembic import context, op
 
 revision = "bookingexternalcal20261130"
 down_revision = "bookingproviderprice20261130"
@@ -28,8 +28,18 @@ depends_on = None
 
 
 def upgrade() -> None:
-    inspector = sa.inspect(op.get_bind())
-    if not inspector.has_table("external_calendar_feed", schema="bookings"):
+    # Offline (``--sql``) there is no database to inspect: both tables are emitted.
+    if context.is_offline_mode():
+        missing_feed = missing_busy = True
+    else:
+        inspector = sa.inspect(op.get_bind())
+        missing_feed = not inspector.has_table(
+            "external_calendar_feed", schema="bookings"
+        )
+        missing_busy = not inspector.has_table(
+            "external_busy_period", schema="bookings"
+        )
+    if missing_feed:
         op.create_table(
             "external_calendar_feed",
             sa.Column("id", sa.Uuid(), nullable=False),
@@ -47,11 +57,11 @@ def upgrade() -> None:
             sa.Column("recurring_skipped", sa.Integer(), nullable=False),
             sa.CheckConstraint(
                 "stale_after_minutes BETWEEN 15 AND 1440",
-                name="external_calendar_feed_stale_window_check",
+                name="stale_window",
             ),
             sa.CheckConstraint(
                 "recurring_skipped >= 0",
-                name="external_calendar_feed_recurring_check",
+                name="recurring",
             ),
             sa.ForeignKeyConstraint(
                 ["organisation_id"],
@@ -83,16 +93,14 @@ def upgrade() -> None:
             schema="bookings",
         )
 
-    if not inspector.has_table("external_busy_period", schema="bookings"):
+    if missing_busy:
         op.create_table(
             "external_busy_period",
             sa.Column("id", sa.Uuid(), nullable=False),
             sa.Column("feed_id", sa.Uuid(), nullable=False),
             sa.Column("starts_at", sa.DateTime(), nullable=False),
             sa.Column("ends_at", sa.DateTime(), nullable=False),
-            sa.CheckConstraint(
-                "ends_at > starts_at", name="external_busy_period_period_check"
-            ),
+            sa.CheckConstraint("ends_at > starts_at", name="period"),
             sa.ForeignKeyConstraint(
                 ["feed_id"],
                 ["bookings.external_calendar_feed.id"],
