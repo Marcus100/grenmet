@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { bookingAddOnLineSchema } from "./bookingAddOnLineSchema.js";
 import { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
+import { bookingDepositRouteSchema } from "./bookingDepositRouteSchema.js";
 import { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 import { bookingSourceSchema } from "./bookingSourceSchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
@@ -116,6 +117,9 @@ export const bookingStudioDetailSchema = z
       .describe(
         "True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay."
       ),
+    deposit_route: bookingDepositRouteSchema.describe(
+      "How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only."
+    ),
     deposit_intent_id: z
       .union([z.uuid(), z.null()])
       .describe(

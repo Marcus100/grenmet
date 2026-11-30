@@ -176,6 +176,7 @@ async def test_full_price_opens_a_stripe_checkout_for_the_price(
     assert receipt["booking"]["payment"] == {
         "status": "due",
         "amount_minor": PRICE,
+        "payment_kind": "payment",
         "paid_minor": 0,
         "refunded_minor": 0,
         "balance_at_salon_minor": 0,
@@ -188,6 +189,11 @@ async def test_full_price_opens_a_stripe_checkout_for_the_price(
     assert intent.amount_minor == PRICE
     assert intent.currency == "XCD"
     assert intent.provider == "stripe"
+    detail = await async_client.get(
+        f"{API}/org/bookings/{booking_id}", headers=studio.headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["deposit_route"] == "stripe_test"  # #2149
 
     form = stripe_env.form()
     assert form["line_items[0][price_data][currency]"] == "xcd"
@@ -243,6 +249,7 @@ async def test_the_manage_page_shows_due_then_paid(
     assert paid["payment"] == {
         "status": "paid",
         "amount_minor": PRICE,
+        "payment_kind": "payment",
         "paid_minor": PRICE,
         "refunded_minor": 0,
         "balance_at_salon_minor": 0,
@@ -449,6 +456,7 @@ async def test_my_bookings_carry_the_payment_and_only_the_callers(
     assert paid["payment"] == {
         "status": "paid",
         "amount_minor": PRICE,
+        "payment_kind": "payment",
         "paid_minor": PRICE,
         "refunded_minor": 0,
         "balance_at_salon_minor": 0,

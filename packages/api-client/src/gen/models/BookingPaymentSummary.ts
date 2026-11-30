@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { BookingPaymentKind } from "./BookingPaymentKind.js";
 import type { BookingPaymentStatus } from "./BookingPaymentStatus.js";
 
 /**
@@ -20,6 +21,11 @@ export type BookingPaymentSummary = {
    * @type integer
    */
   amount_minor: number;
+  /**
+   * @description `deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say "Pay your deposit" or "Pay now" by it.
+   * @type string
+   */
+  payment_kind: BookingPaymentKind;
   paid_minor: number;
   refunded_minor: number;
   /**
