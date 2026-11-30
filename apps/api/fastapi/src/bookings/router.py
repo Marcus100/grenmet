@@ -56,6 +56,7 @@ from . import (
     calendar_feed,
     customers,
     deposit_payments,
+    external_calendar,
     gallery,
     go_live,
     listing_review,
@@ -130,6 +131,9 @@ from .schemas import (
     BookingStudioReschedule,
     BookingWorkingHoursUpdate,
     BookingWorkingPeriodPublic,
+    ExternalCalendarFeedCreate,
+    ExternalCalendarFeedPublic,
+    ExternalCalendarFeedUpdate,
 )
 from .templates import STARTER_TEMPLATES
 
@@ -1047,6 +1051,136 @@ async def rotate_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) ->
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
     return payload
+
+
+@router.get(
+    "/org/external-calendars",
+    response_model=list[ExternalCalendarFeedPublic],
+    summary="List external calendars",
+    description=(
+        "Each provider's external ICS calendar: when it last read, whether it is stale, "
+        "and how many recurring series it could not expand. The address shows its host only."
+    ),
+    operation_id="bookingsListExternalCalendars",
+    responses=READ_ERRORS,
+)
+async def list_external_calendars(*, session: SessionDep, org: BookingsOrgRead) -> Any:
+    return await external_calendar.list_feeds(session, org.organisation_id)
+
+
+@router.post(
+    "/org/external-calendars",
+    response_model=ExternalCalendarFeedPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add an external calendar",
+    description=(
+        "Connect a provider's ICS calendar from another booking tool. Its busy time blocks "
+        "slots once the worker has read it (within about 15 minutes, or use refresh). "
+        "The address is stored and never shown in full. One calendar per provider: 409 if it exists."
+    ),
+    operation_id="bookingsCreateExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("20/minute")
+async def create_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    payload: ExternalCalendarFeedCreate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    feed = await external_calendar.create_feed(
+        session,
+        organisation_id=org.organisation_id,
+        created_by=org.user.id,
+        provider_id=payload.provider_id,
+        url=payload.url,
+        enabled=payload.enabled,
+        stale_after_minutes=payload.stale_after_minutes,
+    )
+    view = external_calendar.to_view(feed)
+    await session.commit()
+    return view
+
+
+@router.patch(
+    "/org/external-calendars/{feed_id}",
+    response_model=ExternalCalendarFeedPublic,
+    summary="Update an external calendar",
+    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+    operation_id="bookingsUpdateExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("20/minute")
+async def update_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    feed_id: uuid.UUID,
+    payload: ExternalCalendarFeedUpdate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    feed = await external_calendar.update_feed(
+        session,
+        feed_id,
+        organisation_id=org.organisation_id,
+        enabled=payload.enabled,
+        stale_after_minutes=payload.stale_after_minutes,
+    )
+    view = external_calendar.to_view(feed)
+    await session.commit()
+    return view
+
+
+@router.delete(
+    "/org/external-calendars/{feed_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove an external calendar",
+    description="Delete the calendar and the busy time it imported.",
+    operation_id="bookingsDeleteExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+async def delete_external_calendar(
+    *, session: SessionDep, org: BookingsOrgAdmin, feed_id: uuid.UUID
+) -> None:
+    await external_calendar.delete_feed(
+        session, feed_id, organisation_id=org.organisation_id
+    )
+    await session.commit()
+
+
+@router.post(
+    "/org/external-calendars/{feed_id}/refresh",
+    response_model=ExternalCalendarFeedPublic,
+    summary="Refresh an external calendar now",
+    description=(
+        "Read the calendar now instead of waiting for the next 15-minute pass. "
+        "409 if it was read in the last minute."
+    ),
+    operation_id="bookingsRefreshExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("10/minute")
+async def refresh_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    feed_id: uuid.UUID,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    # The attempt is claimed and committed before the outbound fetch, so no database
+    # transaction is held during the network call, and a concurrent request gets 409.
+    claim = await external_calendar.claim_refresh(
+        session, feed_id, organisation_id=org.organisation_id
+    )
+    await session.commit()
+    outcome = await external_calendar.read_target(claim.url, claim.zone_name, utc_now())
+    view = await external_calendar.store_refresh(session, claim, outcome)
+    await session.commit()
+    return view
 
 
 @router.get(

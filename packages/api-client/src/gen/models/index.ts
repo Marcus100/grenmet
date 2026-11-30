@@ -1540,6 +1540,20 @@ export type {
   BookingsCreateExceptionStatus422,
 } from "./BookingsCreateException.js";
 export type {
+  BookingsCreateExternalCalendarBody,
+  BookingsCreateExternalCalendarHeaders,
+  BookingsCreateExternalCalendarOptions,
+  BookingsCreateExternalCalendarResponse,
+  BookingsCreateExternalCalendarResponses,
+  BookingsCreateExternalCalendarStatus201,
+  BookingsCreateExternalCalendarStatus400,
+  BookingsCreateExternalCalendarStatus401,
+  BookingsCreateExternalCalendarStatus403,
+  BookingsCreateExternalCalendarStatus404,
+  BookingsCreateExternalCalendarStatus409,
+  BookingsCreateExternalCalendarStatus422,
+} from "./BookingsCreateExternalCalendar.js";
+export type {
   BookingsCreateMyOrganisationBody,
   BookingsCreateMyOrganisationHeaders,
   BookingsCreateMyOrganisationOptions,
@@ -1654,6 +1668,20 @@ export type {
   BookingsDeleteExceptionStatus409,
   BookingsDeleteExceptionStatus422,
 } from "./BookingsDeleteException.js";
+export type {
+  BookingsDeleteExternalCalendarHeaders,
+  BookingsDeleteExternalCalendarOptions,
+  BookingsDeleteExternalCalendarPath,
+  BookingsDeleteExternalCalendarResponse,
+  BookingsDeleteExternalCalendarResponses,
+  BookingsDeleteExternalCalendarStatus204,
+  BookingsDeleteExternalCalendarStatus400,
+  BookingsDeleteExternalCalendarStatus401,
+  BookingsDeleteExternalCalendarStatus403,
+  BookingsDeleteExternalCalendarStatus404,
+  BookingsDeleteExternalCalendarStatus409,
+  BookingsDeleteExternalCalendarStatus422,
+} from "./BookingsDeleteExternalCalendar.js";
 export type {
   BookingsGetAgendaHeaders,
   BookingsGetAgendaOptions,
@@ -1901,6 +1929,18 @@ export type {
   BookingsListExceptionsStatus422,
 } from "./BookingsListExceptions.js";
 export type {
+  BookingsListExternalCalendarsHeaders,
+  BookingsListExternalCalendarsOptions,
+  BookingsListExternalCalendarsResponse,
+  BookingsListExternalCalendarsResponses,
+  BookingsListExternalCalendarsStatus200,
+  BookingsListExternalCalendarsStatus400,
+  BookingsListExternalCalendarsStatus401,
+  BookingsListExternalCalendarsStatus403,
+  BookingsListExternalCalendarsStatus404,
+  BookingsListExternalCalendarsStatus422,
+} from "./BookingsListExternalCalendars.js";
+export type {
   BookingsListGalleryHeaders,
   BookingsListGalleryOptions,
   BookingsListGalleryResponse,
@@ -2045,6 +2085,20 @@ export type {
   BookingsRecordManualDepositStatus409,
   BookingsRecordManualDepositStatus422,
 } from "./BookingsRecordManualDeposit.js";
+export type {
+  BookingsRefreshExternalCalendarHeaders,
+  BookingsRefreshExternalCalendarOptions,
+  BookingsRefreshExternalCalendarPath,
+  BookingsRefreshExternalCalendarResponse,
+  BookingsRefreshExternalCalendarResponses,
+  BookingsRefreshExternalCalendarStatus200,
+  BookingsRefreshExternalCalendarStatus400,
+  BookingsRefreshExternalCalendarStatus401,
+  BookingsRefreshExternalCalendarStatus403,
+  BookingsRefreshExternalCalendarStatus404,
+  BookingsRefreshExternalCalendarStatus409,
+  BookingsRefreshExternalCalendarStatus422,
+} from "./BookingsRefreshExternalCalendar.js";
 export type {
   BookingsRemoveGalleryPhotoHeaders,
   BookingsRemoveGalleryPhotoOptions,
@@ -2236,6 +2290,21 @@ export type {
   BookingsUndoDepositReceivedStatus409,
   BookingsUndoDepositReceivedStatus422,
 } from "./BookingsUndoDepositReceived.js";
+export type {
+  BookingsUpdateExternalCalendarBody,
+  BookingsUpdateExternalCalendarHeaders,
+  BookingsUpdateExternalCalendarOptions,
+  BookingsUpdateExternalCalendarPath,
+  BookingsUpdateExternalCalendarResponse,
+  BookingsUpdateExternalCalendarResponses,
+  BookingsUpdateExternalCalendarStatus200,
+  BookingsUpdateExternalCalendarStatus400,
+  BookingsUpdateExternalCalendarStatus401,
+  BookingsUpdateExternalCalendarStatus403,
+  BookingsUpdateExternalCalendarStatus404,
+  BookingsUpdateExternalCalendarStatus409,
+  BookingsUpdateExternalCalendarStatus422,
+} from "./BookingsUpdateExternalCalendar.js";
 export type {
   BookingsUpdateProviderBody,
   BookingsUpdateProviderHeaders,
@@ -4839,6 +4908,9 @@ export type {
   EventsUpdateSuggestionStatus422,
   EventsUpdateSuggestionStatus429,
 } from "./EventsUpdateSuggestion.js";
+export type { ExternalCalendarFeedCreate } from "./ExternalCalendarFeedCreate.js";
+export type { ExternalCalendarFeedPublic } from "./ExternalCalendarFeedPublic.js";
+export type { ExternalCalendarFeedUpdate } from "./ExternalCalendarFeedUpdate.js";
 export type { FactorCategory } from "./FactorCategory.js";
 export { factorCategory } from "./FactorCategory.js";
 export type {
