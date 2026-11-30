@@ -107,5 +107,5 @@ async def report_client_error(*, request: Request) -> Response:
     raw = await service.read_client_error_body(request)
     report = service.parse_client_error(raw)
     service.check_client_error_age(report, utc_now())
-    service.forward_client_error(report)
+    await service.forward_client_error(report, utc_now())
     return Response(status_code=status.HTTP_204_NO_CONTENT)

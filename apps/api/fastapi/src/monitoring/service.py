@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 import sentry_sdk
 from fastapi import Request
 from pydantic import ValidationError
+from sentry_sdk.types import Event, Hint
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 
+from . import forward_budget
 from .exceptions import ClientErrorRefusedError, ClientErrorTooLargeError
 from .schemas import (
     ClientErrorReport,
@@ -340,14 +342,24 @@ def check_client_error_age(report: ClientErrorReport, now: datetime) -> None:
         raise ClientErrorRefusedError()
 
 
-def forward_client_error(report: ClientErrorReport) -> None:
+def _drop_request(event: Event, _hint: Hint) -> Event:
+    """No request block (URL, headers, body) on a phone-app report, whatever the scope holds."""
+    event.pop("request", None)
+    return event
+
+
+async def forward_client_error(report: ClientErrorReport, now: datetime) -> None:
     """Sends the report to Sentry with the five allowed tags, or only logs that it arrived.
 
-    The count is validated but not forwarded: it is not an allowed tag (ADR-0037).
-    The message text is fixed; the privacy scrubber masks it anyway.
+    Sentry is only used when it is configured, and only within the hourly cap
+    (forward_budget). The count is validated but not forwarded: it is not an allowed
+    tag (ADR-0037). The message text is fixed; the privacy scrubber masks it anyway.
     """
     if not sentry_sdk.is_initialized():
         logger.info("Phone app error report accepted; no error service is configured")
+        return
+    if not await forward_budget.admit(now):
+        await forward_budget.note_dropped(now)
         return
     with sentry_sdk.new_scope() as scope:
         scope.fingerprint = [
@@ -357,6 +369,7 @@ def forward_client_error(report: ClientErrorReport) -> None:
             report.error_class,
             report.digest or "",
         ]
+        scope.add_event_processor(_drop_request)
         scope.set_tag("app", report.app)
         scope.set_tag("area", report.area)
         scope.set_tag("error_class", report.error_class)
