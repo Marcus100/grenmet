@@ -158,13 +158,28 @@ def manage_url(profile: BookingProfile, token: str) -> str | None:
     return profile.manage_url_template.replace("{token}", token)
 
 
+def later_token(booking: Booking) -> str:
+    """The manage token a later mail carries, minted now and stored nowhere. A
+    booking with a readable manage address (its reference and secret hash) gets the
+    readable form (``manage_link.mint_readable``); any other gets the signed link."""
+    if booking.reference and booking.manage_secret_hash:
+        token = manage_link.mint_readable(
+            booking.reference,
+            booking.id,
+            booking.organisation_id,
+            booking.manage_secret_hash,
+        )
+        if manage_secret.parse(token) is not None:
+            return token
+    return manage_link.mint(booking.id, booking.ends_at)
+
+
 def signed_manage_url(managed: Managed) -> str | None:
-    """A freshly signed manage link for this booking (``manage_link``), or None
-    when the business configured no manage page. Nothing is stored."""
+    """The manage link for a later mail (see :func:`later_token`), or None when the
+    business configured no manage page. Nothing is stored."""
     if not managed.profile.manage_url_template:
         return None
-    token = manage_link.mint(managed.booking.id, managed.booking.ends_at)
-    return manage_url(managed.profile, token)
+    return manage_url(managed.profile, later_token(managed.booking))
 
 
 def my_manage_url(slug: str, booking: Booking, now: datetime) -> str | None:
@@ -1290,7 +1305,11 @@ async def load_by_token(
         match = and_(Booking.id == booking_id, Booking.manage_token_hash.is_not(None))
     elif (booking_id := await _readable_link_booking(session, token)) is not None:
         # The hash is checked again here, under the lock when one is asked for.
-        match = and_(Booking.id == booking_id, Booking.manage_secret_hash.is_not(None))
+        match = and_(
+            Booking.id == booking_id,
+            Booking.manage_secret_hash.is_not(None),
+            Booking.manage_token_hash.is_not(None),
+        )
     else:
         match = Booking.manage_token_hash == hash_token(token)
     query = (
@@ -1316,26 +1335,45 @@ async def load_by_token(
 async def _readable_link_booking(session: AsyncSession, token: str) -> uuid.UUID | None:
     """The booking a readable link opens, or None.
 
-    The reference selects (a few businesses may share one) and the secret verifies:
-    its hash is compared with each candidate's stored hash in constant time, and
-    every candidate is compared, so the time taken does not depend on which one
-    matched. None for any other shape, so a legacy token goes on to its own lookup
-    (and a token that merely looks readable but is not one still gets that chance)."""
+    The reference selects (a few businesses may share one). For each candidate the
+    secret is checked two ways: as the readable secret (its hash, ``manage_secret``)
+    and as a later mail's tag (``manage_link.readable_matches``). Both checks run for
+    every candidate, so the time taken does not depend on which one matched. None for
+    any other shape, so a legacy token goes on to its own lookup."""
     parsed = manage_secret.parse(token)
     if parsed is None:
         return None
     reference, secret = parsed
+    now = utc_now()
     candidates = (
         await session.execute(
-            select(Booking.id, Booking.manage_secret_hash).where(
+            select(
+                Booking.id,
+                Booking.organisation_id,
+                Booking.ends_at,
+                Booking.manage_secret_hash,
+            ).where(
                 Booking.reference == reference,
                 Booking.manage_secret_hash.is_not(None),
+                Booking.manage_token_hash.is_not(None),
             )
         )
     ).all()
     found: uuid.UUID | None = None
-    for booking_id, stored_hash in candidates:
-        if manage_secret.matches(stored_hash, secret):
+    for booking_id, organisation_id, ends_at, stored_hash in candidates:
+        if stored_hash is None:  # the query filters these out
+            continue
+        by_secret = manage_secret.matches(stored_hash, secret)
+        by_tag = manage_link.readable_matches(
+            secret,
+            reference=reference,
+            booking_id=booking_id,
+            organisation_id=organisation_id,
+            secret_hash=stored_hash,
+            ends_at=ends_at,
+            now=now,
+        )
+        if by_secret or by_tag:
             found = booking_id
     return found
 

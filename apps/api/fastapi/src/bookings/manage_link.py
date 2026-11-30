@@ -28,6 +28,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
+from hmac import compare_digest
 
 from src.auth.config import auth_settings
 
@@ -96,6 +97,46 @@ def mint(
     booking_hex = booking_id.hex
     tag = _tag(purpose, CURRENT_VERSION, booking_hex, expires)
     return f"{CURRENT_VERSION}.{booking_hex}.{expires}.{tag}"
+
+
+def _readable_tag(
+    reference: str, booking_id: uuid.UUID, organisation_id: str, secret_hash: str
+) -> str:
+    """The 22-character tag of a later mail's readable link (#1952). It covers the
+    booking, its business, its reference and its stored secret hash, so clearing
+    the hash (retention) leaves no tag that verifies."""
+    message = (
+        f"readable|{CURRENT_VERSION}|{booking_id.hex}|{organisation_id}|"
+        f"{reference}|{secret_hash}"
+    ).encode()
+    digest = hmac.new(signing_key(CURRENT_VERSION), message, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest[:_TAG_BYTES]).rstrip(b"=").decode()
+
+
+def mint_readable(
+    reference: str, booking_id: uuid.UUID, organisation_id: str, secret_hash: str
+) -> str:
+    """``<REFERENCE>-<tag>``: the readable form of a later mail's manage link. It has
+    the shape of the readable secret (``manage_secret``) and nothing is stored."""
+    return f"{reference}-{_readable_tag(reference, booking_id, organisation_id, secret_hash)}"
+
+
+def readable_matches(
+    tag: str,
+    *,
+    reference: str,
+    booking_id: uuid.UUID,
+    organisation_id: str,
+    secret_hash: str,
+    ends_at: datetime,
+    now: datetime,
+) -> bool:
+    """Whether ``tag`` is the readable tag of this booking and it has not lapsed
+    (``GRACE`` after the booking ends, as a signed link does). The tag is compared
+    in constant time, and the lapse is checked whatever the comparison said."""
+    expected = _readable_tag(reference, booking_id, organisation_id, secret_hash)
+    valid = compare_digest(expected.encode(), tag.encode())
+    return valid and _epoch(now) <= _epoch(ends_at + GRACE)
 
 
 def is_signed(token: str) -> bool:
