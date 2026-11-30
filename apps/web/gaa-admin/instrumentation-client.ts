@@ -4,6 +4,7 @@ import {
   scrubSentryTransaction,
   sentryDataCollection,
   sentryIgnoredSpans,
+  sentryTraceLifecycle,
 } from "@barrelsgd/ui/lib/sentry-privacy";
 
 // Sentry is only loaded when this environment has a DSN. The DSN comes from
@@ -21,6 +22,7 @@ onPublicEnv(() => {
         readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
       release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
       tracesSampleRate: 0,
+      traceLifecycle: sentryTraceLifecycle,
       dataCollection: sentryDataCollection,
       ignoreSpans: sentryIgnoredSpans,
       beforeSend: scrubSentryEvent,

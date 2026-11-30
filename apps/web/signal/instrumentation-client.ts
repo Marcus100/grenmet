@@ -4,6 +4,7 @@ import {
   scrubSentryTransaction,
   sentryDataCollection,
   sentryIgnoredSpans,
+  sentryTraceLifecycle,
 } from "@barrelsgd/ui/lib/sentry-privacy";
 import { init } from "@sentry/nextjs";
 
@@ -15,6 +16,7 @@ onPublicEnv(() =>
       readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
     release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
     tracesSampleRate: 0,
+    traceLifecycle: sentryTraceLifecycle,
     dataCollection: sentryDataCollection,
     ignoreSpans: sentryIgnoredSpans,
     beforeSend: scrubSentryEvent,
