@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings import acuity_import
+from src.bookings import acuity_import, references
 from src.bookings import service as booking_service
 from src.bookings.acuity_import import (
     ACUITY_PREFIX,
@@ -28,7 +28,13 @@ from src.bookings.acuity_import import (
     phone_key,
     run_import,
 )
-from src.bookings.models import Booking, BookingEvent, BookingStatus, Customer
+from src.bookings.models import (
+    Booking,
+    BookingEvent,
+    BookingProfile,
+    BookingStatus,
+    Customer,
+)
 from src.bookings.schemas import (
     BookingProfileUpdate,
     BookingProviderCreate,
@@ -350,6 +356,32 @@ async def test_the_booking_keeps_its_acuity_reference_and_history(
     )
     assert [e.note for e in events] == ["Imported from Acuity"]
     assert events[0].actor_user_id is None
+
+
+async def test_a_dry_run_keeps_the_counter_and_an_import_numbers_every_booking(
+    db_async: AsyncSession,
+) -> None:
+    salon = await _salon(db_async)
+    await _run(db_async, salon, apply=False)
+    profile = await db_async.scalar(
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == salon.org_id)
+        .execution_options(populate_existing=True)
+    )
+    assert profile is not None
+    assert profile.reference_next == references.FIRST_NUMBER
+
+    report = await _run(db_async, salon, apply=True, notify=True)
+
+    prefix = references.prefix_for_slug(salon.slug)
+    bookings = await _bookings(db_async, salon.org_id)
+    assert sorted(b.reference for b in bookings) == sorted(
+        f"{prefix}-{number}"
+        for number in range(references.FIRST_NUMBER, references.FIRST_NUMBER + 7)
+    )
+    assert report.created == 7
+    assert report.emails_queued == 5
+    assert len(await _emails(db_async, salon.org_id)) == 5
 
 
 async def test_buffers_are_kept_in_the_blocked_range(db_async: AsyncSession) -> None:

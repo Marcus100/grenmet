@@ -75,6 +75,7 @@ from .models import (
     BookingProfile,
     BookingSource,
     BookingStatus,
+    Customer,
     Provider,
     Service,
 )
@@ -537,6 +538,8 @@ class _Importer:
         self.seen: set[str] = set()
         self.services = _ServiceMatcher(services, options.service_map)
         self.report = ImportReport(notify=options.notify)
+        # Created bookings, numbered and mailed in _finish, after the loop.
+        self.pending: list[tuple[Booking, Service, Provider, Customer, Contact]] = []
 
     async def run(
         self, reader: csv.DictReader[str], mapping: Mapping[str, str]
@@ -562,7 +565,38 @@ class _Importer:
             await self._row(number, values)
         if self.options.strict and self.report.overlaps:
             self.report.aborted = True
+        if not self.report.aborted:
+            await self._finish()
         return self.report
+
+    async def _finish(self) -> None:
+        """Give the created bookings their references and queue their mail.
+
+        This runs once, after every row, so the profile's counter row is locked only
+        from here to the commit. Public bookings for the business wait on that lock,
+        so a per-row lock would hold them for the whole import."""
+        if not self.pending:
+            return
+        prefix, first = await references.reserve(
+            self.session, self.profile, len(self.pending)
+        )
+        for offset, (booking, *_rest) in enumerate(self.pending):
+            booking.reference = references.format_reference(prefix, first + offset)
+        await self.session.flush()
+        for booking, svc, provider, customer, contact in self.pending:
+            if self.options.notify and contact.email:
+                managed = public.Managed(
+                    booking, self.profile, svc, provider, customer, contact
+                )
+                await public.queue_customer_email(
+                    self.session,
+                    managed,
+                    emails.customer_received(
+                        public.build_mail(managed), confirmed=True
+                    ),
+                    f"booking-confirmation:{booking.id}",
+                )
+                self.report.emails_queued += 1
 
     async def _row(self, number: int, values: dict[str, str]) -> None:
         report = self.report
@@ -650,11 +684,9 @@ class _Importer:
                 customer = await public.customer_for_contact(
                     self.session, self.profile.organisation_id, contact, self.now
                 )
-                reference = await references.next_reference(self.session, self.profile)
                 _token, token_hash = public.new_manage_token()
                 booking = Booking(
                     organisation_id=self.profile.organisation_id,
-                    reference=reference,
                     provider_id=provider.id,
                     service_id=svc.id,
                     customer_id=customer.id,
@@ -693,17 +725,7 @@ class _Importer:
             self.session, booking, None, BookingStatus.CONFIRMED, note=HISTORY_NOTE
         )
         report.created_rows.append(number)
-        if self.options.notify and contact.email:
-            managed = public.Managed(
-                booking, self.profile, svc, provider, customer, contact
-            )
-            await public.queue_customer_email(
-                self.session,
-                managed,
-                emails.customer_received(public.build_mail(managed), confirmed=True),
-                f"booking-confirmation:{booking.id}",
-            )
-            report.emails_queued += 1
+        self.pending.append((booking, svc, provider, customer, contact))
 
     async def _overlaps(
         self, provider_id: uuid.UUID, start: datetime, end: datetime
