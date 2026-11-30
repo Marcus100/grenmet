@@ -54,6 +54,12 @@ router = APIRouter(prefix="/payments", tags=["payments"])
 PaymentsOrgAdmin = Annotated[
     OrgContext, Depends(require_org_app("payments", MembershipRole.ADMIN))
 ]
+# The business's WiPay account, read and set from Bookings Studio: the bookings app's
+# own session is accepted too (same owner/admin rule and payments entitlement).
+PaymentsOrgAdminFromStudio = Annotated[
+    OrgContext,
+    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
+]
 # Stripe Connect set-up for the business: owners and admins hold the key by default.
 ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
@@ -278,7 +284,9 @@ def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
     operation_id="paymentsListMerchantAccounts",
     responses={**AUTHENTICATED},
 )
-async def list_merchant_accounts(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
+async def list_merchant_accounts(
+    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+) -> Any:
     return schemas.MerchantAccountListPublic(
         data=await merchant_accounts.list_accounts(session, org.organisation_id)
     )
@@ -299,7 +307,7 @@ async def list_merchant_accounts(*, session: SessionDep, org: PaymentsOrgAdmin) 
 async def save_merchant_account(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsOrgAdminFromStudio,
     provider: MerchantProvider,
     payload: schemas.MerchantAccountUpsert,
 ) -> Any:
@@ -325,7 +333,7 @@ async def save_merchant_account(
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
 )
 async def start_wipay_test_checkout(
-    *, session: SessionDep, org: PaymentsOrgAdmin
+    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
 ) -> Any:
     result = await merchant_accounts.start_test_checkout(
         session, organisation_id=org.organisation_id, actor=org.user
