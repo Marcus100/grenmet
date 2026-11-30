@@ -165,7 +165,7 @@ async def test_a_stored_link_off_the_list_is_still_the_deposit_checkout(
     )
     assert profile is not None
     route = await deposit_payments.deposit_route(db_async, profile)
-    assert route is deposit_payments.DepositRoute.PAYMENT_LINK
+    assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK
     response = await async_client.get(f"{API}/org/profile", headers=studio.headers)
     assert response.json()["payment_link_host_allowed"] is False
 
@@ -179,4 +179,4 @@ async def test_an_allowed_stored_link_is_still_the_deposit_checkout(
     )
     assert profile is not None
     route = await deposit_payments.deposit_route(db_async, profile)
-    assert route is deposit_payments.DepositRoute.PAYMENT_LINK
+    assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK

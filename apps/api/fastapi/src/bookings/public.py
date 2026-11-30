@@ -44,6 +44,7 @@ from . import (
     emails,
     ics,
     manage_link,
+    manage_secret,
     offers,
     references,
     service,
@@ -119,6 +120,34 @@ def new_manage_token() -> tuple[str, str]:
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class IssuedManageToken:
+    """A new booking's manage token: ``token`` is given to the customer once (the
+    receipt and the creation mail) and never stored; the hashes are stored."""
+
+    token: str
+    token_hash: str
+    secret_hash: str | None
+
+
+def issue_manage_token(reference: str | None) -> IssuedManageToken:
+    """The manage token for a booking being made (#1952).
+
+    With a reference the customer gets the readable form ``<REFERENCE>-<secret>``
+    (``manage_secret``). The booking still stores a legacy token hash, whose
+    plaintext is thrown away: that column stays the one switch retention clears to
+    revoke signed links. Without a reference, or with one the readable shape does
+    not fit (a link that could never open), it is the legacy random token."""
+    token, token_hash = new_manage_token()
+    if not reference:
+        return IssuedManageToken(token, token_hash, None)
+    secret, secret_hash = manage_secret.new_secret()
+    readable = manage_secret.compose(reference, secret)
+    if manage_secret.parse(readable) != (reference, secret):
+        return IssuedManageToken(token, token_hash, None)
+    return IssuedManageToken(readable, token_hash, secret_hash)
 
 
 def manage_url(profile: BookingProfile, token: str) -> str | None:
@@ -438,16 +467,17 @@ def decoy_receipt(
     profile: BookingProfile, payload: BookingPublicCreate
 ) -> BookingPublicReceipt:
     """What a bot that filled the honeypot sees: success, with nothing stored."""
-    token, _ = new_manage_token()
+    # Looks like a real reference and link, so a bot cannot tell the decoy by them.
+    reference = references.format_reference(
+        references.prefix_for_slug(profile.public_slug),
+        references.FIRST_NUMBER + secrets.randbelow(9000),
+    )
+    token = issue_manage_token(reference).token
     starts_at = service.as_naive_utc(payload.starts_at)
     return BookingPublicReceipt(
         booking=BookingPublicDetail(
             id=uuid.uuid4(),
-            # Looks like a real reference, so a bot cannot tell the decoy by it.
-            reference=references.format_reference(
-                references.prefix_for_slug(profile.public_slug),
-                references.FIRST_NUMBER + secrets.randbelow(9000),
-            ),
+            reference=reference,
             status=BookingStatus.PENDING,
             business_name=profile.display_name,
             service_id=payload.service_id,
@@ -511,9 +541,10 @@ def _mail_reference(booking: Booking) -> str:
 
 
 def build_mail(managed: Managed, token: str | None = None) -> emails.BookingEmail:
-    """The mail's facts. ``token`` is the legacy random token, given only where it
-    is still at hand (the create that minted it). Otherwise the mail carries a
-    freshly signed manage link: the stored token is only a hash."""
+    """The mail's facts. ``token`` is the booking's manage token (the readable
+    ``<REFERENCE>-<secret>``, or the legacy random token for a booking without a
+    reference), given only where it is still at hand (the create that minted it).
+    Otherwise the mail carries a freshly signed manage link: only hashes are stored."""
     profile = managed.profile
     return emails.BookingEmail(
         business=profile.display_name,
@@ -1060,7 +1091,6 @@ async def _create_booking(
     flag_returning = svc.new_clients_only and await _is_returning_client(
         session, profile, contact
     )
-    token, token_hash = new_manage_token()
     add_on_price = sum(a.price_minor for a in chosen)
     # A new-clients-only service is always a request staff confirm, so every
     # client gets the same answer whatever their history.
@@ -1073,6 +1103,8 @@ async def _create_booking(
     # One number for the booking whichever provider takes it. A losing attempt rolls
     # back only its own savepoint, so the number is simply not used by that attempt.
     reference = await references.next_reference(session, profile)
+    issued = issue_manage_token(reference)
+    token = issued.token
     booking: Booking | None = None
     lines: list[BookingAddOn] = []
     initial = BookingStatus.CONFIRMED
@@ -1121,7 +1153,8 @@ async def _create_booking(
             pay_after_acceptance=request and deposit > 0,
             currency=profile.currency,
             notes=payload.notes.strip() if payload.notes else None,
-            manage_token_hash=token_hash,
+            manage_token_hash=issued.token_hash,
+            manage_secret_hash=issued.secret_hash,
             returning_client_flagged_at=(
                 service.as_naive_utc(moment) if flag_returning else None
             ),
@@ -1212,15 +1245,19 @@ async def _create_booking(
 async def load_by_token(
     session: AsyncSession, token: str, *, lock: bool = False
 ) -> Managed:
-    """The booking behind ``token``: a signed manage link (``manage_link``) or the
-    legacy random token. Unknown, expired, tampered, cleared and unentitled tokens
-    all answer the same 404. Clearing the stored hash (retention) revokes signed
-    links too, so there is one switch."""
+    """The booking behind ``token``: a signed manage link (``manage_link``), the
+    readable ``<REFERENCE>-<secret>`` (``manage_secret``) or the legacy random
+    token. Unknown, expired, tampered, cleared and unentitled tokens, a wrong secret
+    and a wrong or bare reference all answer the same 404. Clearing the stored
+    hashes (retention) revokes every form, so there is one switch."""
     if manage_link.is_signed(token):
         booking_id = manage_link.verify(token, now=utc_now())
         if booking_id is None:
             raise BookingNotFoundError("Booking")
         match = and_(Booking.id == booking_id, Booking.manage_token_hash.is_not(None))
+    elif (booking_id := await _readable_link_booking(session, token)) is not None:
+        # The hash is checked again here, under the lock when one is asked for.
+        match = and_(Booking.id == booking_id, Booking.manage_secret_hash.is_not(None))
     else:
         match = Booking.manage_token_hash == hash_token(token)
     query = (
@@ -1241,6 +1278,33 @@ async def load_by_token(
     await service.require_bookings_entitlement(session, profile, what="Booking")
     lines = await add_on_lines(session, booking.id)
     return Managed(booking, profile, svc, provider, customer, contact, lines)
+
+
+async def _readable_link_booking(session: AsyncSession, token: str) -> uuid.UUID | None:
+    """The booking a readable link opens, or None.
+
+    The reference selects (a few businesses may share one) and the secret verifies:
+    its hash is compared with each candidate's stored hash in constant time, and
+    every candidate is compared, so the time taken does not depend on which one
+    matched. None for any other shape, so a legacy token goes on to its own lookup
+    (and a token that merely looks readable but is not one still gets that chance)."""
+    parsed = manage_secret.parse(token)
+    if parsed is None:
+        return None
+    reference, secret = parsed
+    candidates = (
+        await session.execute(
+            select(Booking.id, Booking.manage_secret_hash).where(
+                Booking.reference == reference,
+                Booking.manage_secret_hash.is_not(None),
+            )
+        )
+    ).all()
+    found: uuid.UUID | None = None
+    for booking_id, stored_hash in candidates:
+        if manage_secret.matches(stored_hash, secret):
+            found = booking_id
+    return found
 
 
 async def load_by_id(

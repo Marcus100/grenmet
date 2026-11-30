@@ -8,7 +8,7 @@
 // may have been recorded) and rotated when the API refused the content.
 // Results are announced (role="status" success, role="alert" refusal).
 
-import type { ManualMethod } from "@barrelsgd/api-client";
+import type { BookingDepositRoute, ManualMethod } from "@barrelsgd/api-client";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -58,6 +58,12 @@ export interface RecordDepositProps {
   /** The booking's deposit, already formatted. Display only. */
   amountLabel: string;
   bookingId: string;
+  /**
+   * How the deposit is taken online (`BookingStudioDetail.deposit_route`). A
+   * payment-link deposit pre-selects "Payment link" and says "Mark deposit
+   * received"; any other route leaves the method for staff to choose.
+   */
+  depositRoute?: BookingDepositRoute | undefined;
   /** The deposit is still awaited (the page decides from the booking). */
   due: boolean;
   /** Whether the booking asks for a deposit or the full payment. */
@@ -70,12 +76,14 @@ export interface RecordDepositProps {
 export function RecordDeposit({
   amountLabel,
   bookingId,
+  depositRoute,
   due,
   orgSlug,
   takesDeposit,
   kind,
 }: RecordDepositProps) {
   const word = paymentWord(kind);
+  const viaLink = depositRoute === "payment_link";
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(0);
   const [notice, setNotice] = useState<ActionState>(IDLE);
@@ -138,12 +146,13 @@ export function RecordDeposit({
               <Button className={TARGET} size="touch" variant="outline" />
             }
           >
-            Record deposit received
+            {viaLink ? "Mark deposit received" : "Record deposit received"}
           </AlertDialogTrigger>
           <AlertDialogContent>
             <DepositForm
               amountLabel={amountLabel}
               bookingId={bookingId}
+              defaultMethod={viaLink ? "payment_link" : ""}
               idempotencyKey={key}
               key={opened}
               onResult={result}
@@ -184,6 +193,7 @@ export function RecordDeposit({
 function DepositForm({
   amountLabel,
   bookingId,
+  defaultMethod,
   idempotencyKey,
   onResult,
   orgSlug,
@@ -191,6 +201,7 @@ function DepositForm({
 }: {
   amountLabel: string;
   bookingId: string;
+  defaultMethod: ManualMethod | "";
   idempotencyKey: string;
   onResult: (state: ActionState) => void;
   orgSlug: string;
@@ -237,7 +248,7 @@ function DepositForm({
         </Label>
         <NativeSelect
           className="w-full [&_select]:h-11"
-          defaultValue=""
+          defaultValue={defaultMethod}
           id={methodId}
           name="method"
           required

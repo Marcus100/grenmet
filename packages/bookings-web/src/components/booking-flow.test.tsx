@@ -490,7 +490,7 @@ describe("BookingFlow form", () => {
     expect(screen.getByText(PAY_DEPOSIT)).toBeVisible();
   });
 
-  it("offers Pay online on the confirmation while the payment is due", async () => {
+  it("offers Pay now on the confirmation while a full payment is due", async () => {
     const user = userEvent.setup();
     vi.mocked(submitBooking).mockResolvedValue({
       ok: true,
@@ -503,6 +503,7 @@ describe("BookingFlow form", () => {
           payment: {
             status: "due",
             amount_minor: 22_500,
+            payment_kind: "payment",
             paid_minor: 0,
             refunded_minor: 0,
             balance_at_salon_minor: 0,
@@ -519,7 +520,7 @@ describe("BookingFlow form", () => {
       screen.getByRole("button", { name: "Request my booking" })
     );
     expect(await screen.findByText(HELD_WHILE_PAYING)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Pay online" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute(
       "href",
       "https://checkout.stripe.com/c/pay/cs_test_1"
     );

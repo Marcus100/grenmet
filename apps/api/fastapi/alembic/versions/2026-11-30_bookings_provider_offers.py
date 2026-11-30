@@ -15,13 +15,13 @@ Every step skips what already exists, so a deploy that failed on the validation 
 simply run again. The downgrade drops these columns and checks only.
 
 Revision ID: bookingproviderprice20261130
-Revises: bookingreminderlead20261130
+Revises: bookingmanagesecret20261130
 """
 
 from alembic import op
 
 revision = "bookingproviderprice20261130"
-down_revision = "bookingreminderlead20261130"
+down_revision = "bookingmanagesecret20261130"
 branch_labels = None
 depends_on = None
 

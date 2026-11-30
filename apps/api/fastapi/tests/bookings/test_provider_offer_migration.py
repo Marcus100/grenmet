@@ -25,7 +25,7 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "bookingproviderprice20261130"
-PARENT = "bookingreminderlead20261130"
+PARENT = "bookingmanagesecret20261130"
 COLUMNS = ("price_minor", "duration_minutes")
 CHECKS = ("provider_service_price_check", "provider_service_duration_check")
 

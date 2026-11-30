@@ -14,8 +14,8 @@ Periods (docs/security.md, Data retention):
 * ``platform.outbox`` rows ``done`` or ``dead`` for 30 days: deleted.
 * ``notification_occurrence`` rows older than 30 days: the grouped-notification
   lookback is 24 to 48 hours, so older rows can never suppress anything.
-* ``bookings.booking.manage_token_hash`` for bookings that ended over 90 days
-  ago: cleared, so the old manage link stops working.
+* ``bookings.booking.manage_token_hash`` and ``manage_secret_hash`` for bookings
+  that ended over 90 days ago: cleared, so every old manage link stops working.
 * ``outbound_email`` (the email delivery log) rows that are final (sent, skipped,
   or failed with no retry left) and were queued over 90 days ago: deleted (owner
   decision, 29 Nov 2026, #1629). Unsent mail is never deleted here. Deleting a row
@@ -138,11 +138,19 @@ async def _clear_booking_tokens_batched(session: AsyncSession, cutoff: datetime)
     while True:
         ids = (
             select(Booking.id)
-            .where(Booking.manage_token_hash.is_not(None), Booking.ends_at < cutoff)
+            .where(
+                or_(
+                    Booking.manage_token_hash.is_not(None),
+                    Booking.manage_secret_hash.is_not(None),
+                ),
+                Booking.ends_at < cutoff,
+            )
             .limit(BATCH_SIZE)
         )
         result = await session.execute(
-            update(Booking).where(Booking.id.in_(ids)).values(manage_token_hash=None)
+            update(Booking)
+            .where(Booking.id.in_(ids))
+            .values(manage_token_hash=None, manage_secret_hash=None)
         )
         await session.commit()
         count = int(getattr(result, "rowcount", 0) or 0)

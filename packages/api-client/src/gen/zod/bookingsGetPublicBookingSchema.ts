@@ -13,7 +13,7 @@ export const bookingsGetPublicBookingPathTokenSchema = z
   .min(16)
   .max(100)
   .describe(
-    "The manage token returned when the booking was made, or a signed manage link from a booking email."
+    "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
   );
 
 export const bookingsGetPublicBookingStatus200Schema =
@@ -42,6 +42,6 @@ export const bookingsGetPublicBookingPathSchema = z.object({
     .min(16)
     .max(100)
     .describe(
-      "The manage token returned when the booking was made, or a signed manage link from a booking email."
+      "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
     ),
 });

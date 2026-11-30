@@ -20,6 +20,7 @@ import {
   findOrganisation,
   getAgenda,
   getBooking,
+  getBookingByAddress,
   getBusinessProfile,
   getBusinessTimezone,
   listClosures,
@@ -382,5 +383,53 @@ describe("actionFailure", () => {
 
   it("treats a non-API error as unavailable", () => {
     expect(actionFailure(new TypeError("network")).kind).toBe("unavailable");
+  });
+});
+
+describe("booking by Studio address (#1952)", () => {
+  function stubRoutes(search: unknown[]) {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: Request | string | URL) => {
+        const request = input instanceof Request ? input : new Request(input);
+        urls.push(request.url);
+        const body = request.url.includes("/org/bookings/search")
+          ? search
+          : { id: BOOKING, reference: "SAL-1001" };
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        );
+      })
+    );
+    return urls;
+  }
+
+  it("finds a reference with the business's own reference search", async () => {
+    const urls = stubRoutes([{ id: BOOKING, reference: "SAL-1001" }]);
+    const booking = await getBookingByAddress("tok", ORG, "SAL-1001");
+    expect(booking?.id).toBe(BOOKING);
+    expect(urls[0]).toContain("/api/v1/bookings/org/bookings/search");
+    expect(new URL(urls[0] ?? "").searchParams.get("reference")).toBe(
+      "SAL-1001"
+    );
+    expect(urls[1]).toContain(`/api/v1/bookings/org/bookings/${BOOKING}`);
+  });
+
+  it("answers null for a reference the business does not have", async () => {
+    const urls = stubRoutes([]);
+    expect(await getBookingByAddress("tok", ORG, "SAL-9999")).toBeNull();
+    expect(urls).toHaveLength(1);
+  });
+
+  it("still opens an older address by id, without a search", async () => {
+    const urls = stubRoutes([]);
+    const booking = await getBookingByAddress("tok", ORG, BOOKING);
+    expect(booking?.id).toBe(BOOKING);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain(`/api/v1/bookings/org/bookings/${BOOKING}`);
   });
 });

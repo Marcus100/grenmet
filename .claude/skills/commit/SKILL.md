@@ -58,7 +58,8 @@ Claude Code fills these in; in Codex, run the commands.
    3. Get the fresh-context review of that head, write it to a file and post it,
       naming the reviewer: `gh pr comment <num> --body-file <file>`. Fix or
       answer each finding. A `risk:high` PR also needs a clean
-      `security-reviewer` pass, named in the PR body. For a cross-tool review,
+      `security-reviewer` pass, named in the PR body, and a cross-family review
+      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review,
       post the block from `pnpm agents:handoff` as a PR comment the same way.
    4. Both owner-merge groups stop after CI and review. The hook refuses an
       agent merge of an enforcement file outright; for an agent-rules file it
