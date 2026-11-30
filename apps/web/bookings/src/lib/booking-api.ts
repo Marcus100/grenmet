@@ -15,16 +15,25 @@ import {
   type BookingPublicDetail,
   type BookingPublicReceipt,
   type BookingStorefront,
+  type BookingWaitlistCodeConfirm,
+  type BookingWaitlistCodeRequest,
+  type BookingWaitlistCodeSent,
+  type BookingWaitlistJoin,
+  type BookingWaitlistProof,
+  type BookingWaitlistReceipt,
   bookingsCancelPublicBooking,
   bookingsConfirmEmailCode,
+  bookingsConfirmWaitlistCode,
   bookingsCreatePublicBooking,
   bookingsGetAvailability,
   bookingsGetMyChoices,
   bookingsGetPublicBooking,
   bookingsGetPublicBookingIcs,
   bookingsGetStorefront,
+  bookingsJoinWaitlist,
   bookingsLeaveWaitlist,
   bookingsRequestEmailCode,
+  bookingsRequestWaitlistCode,
   bookingsReschedulePublicBooking,
   bookingsStopRebookReminder,
   createClient,
@@ -193,6 +202,50 @@ export async function confirmEmailCode(
 }
 
 /** The customer's booking; null for an unknown, expired or cleared token. */
+/** Asks for the emailed code that proves an address before a waitlist join. */
+export async function requestWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeRequest,
+  accessToken?: string
+): Promise<BookingWaitlistCodeSent> {
+  return bookingsRequestWaitlistCode({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Exchanges the waitlist code for a single-use proof. */
+export async function confirmWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeConfirm
+): Promise<BookingWaitlistProof> {
+  return bookingsConfirmWaitlistCode({
+    ...(await options()),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Joins the waitlist for one service on one day. */
+export async function joinWaitlist(
+  slug: string,
+  body: BookingWaitlistJoin,
+  accessToken?: string
+): Promise<BookingWaitlistReceipt> {
+  return bookingsJoinWaitlist({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 export async function getBooking(
   token: string
 ): Promise<BookingPublicDetail | null> {

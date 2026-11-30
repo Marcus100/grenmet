@@ -16,6 +16,7 @@ vi.mock("@/lib/studio-api", () => ({
   listGallery: vi.fn(),
   listMerchantAccounts: vi.fn(),
   listProviderOffers: vi.fn(),
+  listWaitlist: vi.fn(),
 }));
 vi.mock("./actions", () => ({
   clearProviderOfferAction: vi.fn(),
@@ -55,6 +56,7 @@ import {
   listGallery,
   listMerchantAccounts,
   listProviderOffers,
+  listWaitlist,
 } from "@/lib/studio-api";
 import SettingsPage from "./page";
 
@@ -151,6 +153,7 @@ beforeEach(() => {
   vi.mocked(listClosures).mockResolvedValue([]);
   vi.mocked(listGallery).mockResolvedValue([]);
   vi.mocked(listProviderOffers).mockResolvedValue([]);
+  vi.mocked(listWaitlist).mockResolvedValue({ enabled: false, entries: [] });
 });
 
 describe("settings page", () => {
@@ -284,6 +287,7 @@ describe("settings sections", () => {
       "#services",
       "#people",
       "#payments",
+      "#waitlist",
       "#contact",
       "#calendar",
     ]);

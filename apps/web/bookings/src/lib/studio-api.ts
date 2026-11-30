@@ -41,6 +41,8 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
+  type BookingWaitlistList,
+  type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
@@ -76,10 +78,12 @@ import {
   bookingsListProviderOffers,
   bookingsListProviders,
   bookingsListServices,
+  bookingsListWaitlist,
   bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
   bookingsRemoveGalleryPhoto,
+  bookingsRemoveWaitlistEntry,
   bookingsReorderGallery,
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
@@ -87,6 +91,7 @@ import {
   bookingsSearchStudioBookings,
   bookingsSetCustomerNotes,
   bookingsSetProviderOffer,
+  bookingsSetWaitlistSettings,
   bookingsUndoDepositReceived,
   bookingsUpdateProvider,
   bookingsUpdateService,
@@ -1104,6 +1109,60 @@ export function getCustomerNoteHistory(
   return bookingsGetCustomerNoteHistory({
     client: studioClient(accessToken, organisationId),
     path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+// --- waitlist for a fully booked day (#2054, gap 8) ---------------------------
+// The list is one service on one local day. The on/off switch is read from the
+// same list (`enabled`): the booking settings read does not carry it.
+
+/** The API's own page size for the waitlist list (its default). */
+export const WAITLIST_PAGE_SIZE = 100;
+
+export function listWaitlist(
+  accessToken: string,
+  organisationId: string,
+  query: { serviceId: string; wantedOn: string }
+): Promise<BookingWaitlistList> {
+  return bookingsListWaitlist({
+    client: studioClient(accessToken, organisationId),
+    query: {
+      limit: WAITLIST_PAGE_SIZE,
+      offset: 0,
+      service_id: query.serviceId,
+      wanted_on: query.wantedOn,
+    },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Staff take one entry off the waitlist (its status becomes `removed`). */
+export function removeWaitlistEntry(
+  accessToken: string,
+  organisationId: string,
+  entryId: string
+): Promise<void> {
+  return bookingsRemoveWaitlistEntry({
+    client: studioClient(accessToken, organisationId),
+    path: { entry_id: entryId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Switches the business's waitlist on or off (off by default). */
+export function setWaitlistEnabled(
+  accessToken: string,
+  organisationId: string,
+  enabled: boolean
+): Promise<BookingWaitlistSettings> {
+  return bookingsSetWaitlistSettings({
+    body: { enabled },
+    client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);

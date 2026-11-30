@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Outcome } from "../lib/booking-errors";
 import {
   addDays,
@@ -35,9 +35,29 @@ interface SlotPickerProps {
   onUnavailable?: () => void;
   /** Bump to reload the same window (after a slot was taken). */
   reloadKey?: number;
+  /**
+   * Shown in place of the times when the chosen day (or the window, when no day
+   * is chosen) has no free time: the waitlist's join form.
+   */
+  renderNoTimes?: (day: string) => ReactNode;
   /** The studio's IANA timezone, for the "today" that starts the window. */
   timeZone: string;
   value: string | null;
+}
+
+/**
+ * The day to offer the waitlist for: the chosen day when it has no free time,
+ * or the window's first day when nothing at all is open in it. Null otherwise.
+ */
+function dayWithoutTimes(
+  chosen: string | null,
+  openDays: string[],
+  windowStart: string | null
+): string | null {
+  if (chosen) {
+    return openDays.includes(chosen) ? null : chosen;
+  }
+  return openDays.length === 0 ? windowStart : null;
 }
 
 const NETWORK_MESSAGE =
@@ -51,6 +71,7 @@ export function SlotPicker({
   onChange,
   onDayChange,
   onUnavailable,
+  renderNoTimes,
   reloadKey = 0,
   timeZone,
   value,
@@ -133,6 +154,15 @@ export function SlotPicker({
   const activeDay =
     day && days.some((entry) => entry.day === day) ? day : firstWithSlots;
   const times = days.find((entry) => entry.day === activeDay)?.slots ?? [];
+  // The day the visitor chose has no free time (or nothing is open at all).
+  const emptyDay =
+    loaded.state === "ready" && renderNoTimes
+      ? dayWithoutTimes(
+          day,
+          days.map((entry) => entry.day),
+          request?.start ?? null
+        )
+      : null;
 
   // A chosen time that left the window (or was just taken) is cleared.
   useEffect(() => {
@@ -263,6 +293,8 @@ export function SlotPicker({
           </fieldset>
         </>
       )}
+
+      {emptyDay && renderNoTimes ? renderNoTimes(emptyDay) : null}
     </div>
   );
 }

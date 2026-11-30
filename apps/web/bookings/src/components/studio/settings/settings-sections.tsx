@@ -45,6 +45,7 @@ import { ReminderForm } from "@/components/studio/settings/reminder-form";
 import { ServiceForm } from "@/components/studio/settings/service-form";
 import { NobodyDoesNotice } from "@/components/studio/settings/settings-ui";
 import { TimeOffSection } from "@/components/studio/settings/time-off";
+import { WaitlistForm } from "@/components/studio/settings/waitlist-form";
 import { businessTypeLabel } from "@/lib/business-types";
 import type { ExampleService } from "@/lib/deposit-rule";
 import type { GalleryPhotoView } from "@/lib/gallery-photo";
@@ -65,6 +66,7 @@ export const SETTINGS_SECTIONS = [
   { id: "services", label: "Services" },
   { id: "people", label: "People" },
   { id: "payments", label: "Payments" },
+  { id: "waitlist", label: "Waitlist" },
   { id: "contact", label: "Contact" },
   { id: "calendar", label: "Calendar" },
 ] as const;
@@ -586,6 +588,48 @@ export function PaymentsSection({
         <PaymentsSummary currency={currency} profile={profile} />
       ) : null}
       {wipay ?? null}
+    </Section>
+  );
+}
+
+/**
+ * The waitlist switch (#2054). `enabled` is null when it cannot be read yet:
+ * the waitlist is set up per service, so a business with no service says so.
+ */
+export function WaitlistSection({
+  editable,
+  enabled,
+  orgSlug,
+}: {
+  editable: boolean;
+  enabled: boolean | null;
+  orgSlug: string;
+}) {
+  return (
+    <Section
+      description="Off by default. Customers can join a waitlist for a fully booked day only while it is on."
+      id="waitlist"
+      title="Waitlist"
+    >
+      {enabled === null ? (
+        <EmptyNote
+          action={{
+            href: "#services",
+            label: "Add a service first",
+          }}
+          description="The waitlist works for one service on one day, so add a service before you turn it on. If a service is already set up, the status could not be read: reload the page."
+          title="The waitlist is not set up yet"
+        />
+      ) : null}
+      {enabled !== null && editable ? (
+        <WaitlistForm enabled={enabled} orgSlug={orgSlug} />
+      ) : null}
+      {enabled !== null && !editable ? (
+        <p>
+          The waitlist is {enabled ? "on" : "off"}. Ask an owner or admin to
+          change it.
+        </p>
+      ) : null}
     </Section>
   );
 }

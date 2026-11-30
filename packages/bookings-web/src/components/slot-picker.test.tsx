@@ -11,6 +11,7 @@ const TZ = "America/Grenada";
 const NETWORK = /We couldn't load times/u;
 const NO_TIMES = /No times are open on these dates/u;
 const LOADING = /Loading times/u;
+const NOTHING_FREE = /Nothing free on/u;
 
 // Dates are built from the real "today" in the studio's timezone, the same
 // way the picker finds it, so the suite passes on any day it runs.
@@ -306,5 +307,40 @@ describe("SlotPicker", () => {
     expect(load).toHaveBeenLastCalledWith(TODAY);
     // The slot the visitor held is gone after the reload, so the choice clears.
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(null));
+  });
+});
+
+describe("SlotPicker waitlist hook", () => {
+  it("offers the no-times panel for the day the visitor linked when it has no free times", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={IN_THREE}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    expect(
+      await screen.findByText(`Nothing free on ${IN_THREE}`)
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer it for a day that has times", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={TOMORROW}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByText(TIMES.noon);
+    expect(screen.queryByText(NOTHING_FREE)).not.toBeInTheDocument();
   });
 });

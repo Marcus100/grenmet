@@ -14,6 +14,7 @@ import {
   ProfileSection,
   ServicesSection,
   SettingsJumpMenu,
+  WaitlistSection,
 } from "@/components/studio/settings/settings-sections";
 import { WipayCard } from "@/components/studio/settings/wipay-card";
 import { StudioAlert } from "@/components/studio/studio-alert";
@@ -28,7 +29,11 @@ import {
   loadSettings,
   loadTimeOffByProvider,
 } from "@/lib/settings-load";
-import { getCalendarFeedStatus, listMerchantAccounts } from "@/lib/studio-api";
+import {
+  getCalendarFeedStatus,
+  listMerchantAccounts,
+  listWaitlist,
+} from "@/lib/studio-api";
 import {
   canManageBookings,
   DEFAULT_TIMEZONE,
@@ -59,6 +64,32 @@ async function loadWipay(
   } catch (error) {
     reportError(error, "studio");
     return { account: null, unavailable: true };
+  }
+}
+
+/**
+ * Whether the waitlist is on, read from the waitlist list (the settings read
+ * does not carry it). Null without a service, or when the read fails (reported).
+ */
+async function loadWaitlistEnabled(
+  accessToken: string,
+  organisationId: string,
+  services: { id: string }[],
+  zone: string
+): Promise<boolean | null> {
+  const first = services[0];
+  if (!first) {
+    return null;
+  }
+  try {
+    const list = await listWaitlist(accessToken, organisationId, {
+      serviceId: first.id,
+      wantedOn: todayIn(zone),
+    });
+    return list.enabled;
+  } catch (error) {
+    reportError(error, "studio");
+    return null;
   }
 }
 
@@ -116,6 +147,12 @@ export default async function SettingsPage({
   const wipay = editable
     ? await loadWipay(session.accessToken, org.id)
     : { account: null, unavailable: false };
+  const waitlistEnabled = await loadWaitlistEnabled(
+    session.accessToken,
+    org.id,
+    data.services,
+    zone
+  );
 
   return (
     <div className="space-y-6">
@@ -188,6 +225,11 @@ export default async function SettingsPage({
               unavailable={wipay.unavailable}
             />
           }
+        />
+        <WaitlistSection
+          editable={editable}
+          enabled={waitlistEnabled}
+          orgSlug={orgSlug}
         />
         <ContactSection
           editable={editable}

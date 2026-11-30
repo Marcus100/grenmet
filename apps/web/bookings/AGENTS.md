@@ -56,6 +56,7 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 
 - Setup guardrails (27 Nov 2026): a service offered to customers that no active person does warns in its own form (`NobodyDoesNotice`; read-only viewers get it in the list), an empty booking policy offers `lib/suggested-policy.ts` text that only fills the box, and the open-booking limit reads `maxOpenSentence` (the refusal itself names no count).
 
+- Waitlist (#2054, gap 8): storefront join is `packages/bookings-web` `components/waitlist-join.tsx` (shown in place of times for a day with none, and for `?service=&date=`, which opens the times step; the host calls live in `app/[slug]/actions.ts`, errors in `lib/waitlist-errors.ts`). Studio: `studio/[orgSlug]/waitlist` (list, remove) and the Settings "Waitlist" switch (`settings/waitlist-actions.ts`). The switch state is read from the waitlist list (`enabled`), because the settings read does not carry it; the storefront has no flag, so a switched-off business answers the join with `WAITLIST_CLOSED`.
 - Closed days (`closed-days.tsx`, `lib/closures.ts`): whole-business closures under Settings > Hours; the API never cancels bookings inside one.
 
 ## Env, errors and tests
