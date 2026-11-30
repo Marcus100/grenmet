@@ -2,18 +2,21 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/Marcus100/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-12
+**Last updated:** 2026-11-29
 
 Proves that the latest off-host backups rebuild every core database and match the
-code. Decision and rationale: [ADR-0021](../adr/0021-timed-recovery-drill.md). The
+code, and once a month that the oldest backup set still kept restores too, so the whole
+retention window is usable ([#1416](https://github.com/Marcus100/grenmet/issues/1416)). Decision and rationale: [ADR-0021](../adr/0021-timed-recovery-drill.md). The
 workflow is `.github/workflows/restore-drill.yml`; the logic is
 `scripts/production/restore-drill.py`.
 
 ## What it checks
 
-1. Downloads the newest dump of each database from Spaces with a read-only credential.
-   It reads the scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump`
-   objects, or `production/core/latest-success.json` if that marker exists. Every
+1. Downloads one backup set from Spaces with a read-only credential: the newest
+   (default) or the oldest still kept (`--pick oldest`, see below). It reads the
+   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump` objects, or
+   the `backup-core.py` sets under `<environment>/core/` if
+   `<environment>/core/latest-success.json` exists. For the newest set, every
    required database (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`,
    `eregister`) needs a dump under 24 hours old; extra ones such as the CMS
    are restored too.
@@ -24,10 +27,42 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
    otherwise create an anonymous on-disk volume there. It never connects to a live
    database.
 3. Compares each database's Alembic revision with the head in the code of the latest
-   release, and checks that every database restored with data and meets the row floors.
+   release (the oldest set only needs a recorded revision), and checks that every
+   database restored with data and meets the row floors.
 4. Records time per phase and fails if the total exceeds 2 hours.
 5. Always removes the container and the downloaded dumps. The log and the result file
    hold table names, row counts and timings only, never row contents.
+
+## Newest and oldest backup
+
+`--pick` (workflow input `pick`) chooses the set. `newest` is the default, so a run
+that does not ask for anything else behaves as before.
+
+| | `newest` (default) | `oldest` |
+| --- | --- | --- |
+| Which set | The latest dump of each database | The oldest complete set still in the bucket |
+| Age limit | Under 24 hours (`--max-age-hours`) | None: it is old on purpose |
+| Migration check | Revision must equal the release's head | Revision must be recorded; an older one is expected |
+| API check | Allowed | Refused, because the release's API needs its own schema |
+| Scheduled | 1st of the month | 15th of the month |
+
+What counts as a complete set:
+
+- Daily layout (`production/YYYY/MM/DD/`): a day folder that holds a dump of every
+  required database. Earlier days missing one are skipped. Within the day the earliest
+  dump of each database is used.
+- `backup-core.py` layout (`<environment>/core/<batch>/`): a batch with a
+  `success.json` that lists no database as absent before provisioning, and whose dumps
+  are all still listed. Batches without `success.json` (an interrupted run) are
+  skipped. A marker for another environment, or one that points outside its own batch,
+  fails the drill: that is tampering or a bug, not an incomplete set.
+- Equal timestamps resolve by object key or batch name, so a rerun picks the same set.
+
+The summary and the result file record the pick, when the set was taken, its age in
+days and how many incomplete sets were skipped. If the age is far below the retention
+in the [retention table](../infrastructure.md#retention-table), the lifecycle rule is
+deleting copies too early. The oldest set is close to its expiry, so if Spaces removes
+it during the download the run fails; dispatch it again.
 
 ## How it relates to the manual restore
 
@@ -94,7 +129,8 @@ Still not built: nothing opens an issue when the drill fails repeatedly.
 ## Run it
 
 Dispatch **Restore Drill** from the Actions tab (environment `production`). Leave `ref`
-empty to check against the latest published release. Use the reviewed core PostgreSQL
+empty to check against the latest published release, and set `pick` to `oldest` to
+restore the oldest kept set. Use the reviewed core PostgreSQL
 image for `postgres_image` so versions match production.
 
 Locally, against a directory laid out like the bucket:
@@ -102,6 +138,7 @@ Locally, against a directory laid out like the bucket:
 ```bash
 scripts/agents/api-env.sh bash scripts/production/restore-drill-heads.sh > heads.json
 python3 scripts/production/restore-drill.py production --heads heads.json --source-dir <dir>
+python3 scripts/production/restore-drill.py production --pick oldest --heads heads.json --source-dir <dir>
 ```
 
 ## After the first run
@@ -114,12 +151,16 @@ example 90 percent of the observed rows) and save them as
 { "app_prod": { "hr.employment_record": 100 } }
 ```
 
-Table names use `schema.table`. Floors are enforced from the next run.
+Table names use `schema.table`. Floors are enforced from the next run, for the
+oldest set too, so base them on the counts of an oldest-set run: a month-old copy has
+fewer rows than today's.
 
 ## Schedule
 
-The drill runs on the 1st of each month at 05:30 UTC against the production backup
-set and the latest release, with no API check. A failed scheduled run opens (or adds
+The drill runs on the 1st of each month at 05:30 UTC against the newest production
+backup set and the latest release, with no API check. On the 15th at 05:30 UTC it
+restores the oldest kept production set instead. Two dates rather than two restores in
+one run keep each run as short as before and never queue two drills together. A failed scheduled run opens (or adds
 a comment to) the issue "friction: monthly restore drill failed". Dispatch it by hand
 to choose a ref, the staging set or the API check.
 

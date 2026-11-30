@@ -134,6 +134,116 @@ assert raises(lambda: drill.discover_daily(traversal, now, ("app_prod",)))
 `);
 });
 
+test("oldest daily pick: none, one, incomplete days skipped, ties repeatable", () => {
+  python(`
+fmt = lambda t: t.strftime("%Y%m%d_%H%M%S")
+day = lambda t: t.strftime("%Y/%m/%d")
+def key(name, t): return f"production/{day(t)}/{name}_{fmt(t)}.dump"
+need = ("app_prod", "wxwatch")
+# No backups at all, and only unrelated keys, both refuse.
+assert raises(lambda: drill.discover_daily_oldest([], need))
+assert raises(lambda: drill.discover_daily_oldest(
+    ["production/core/latest-success.json", "production/objects/x/success.json"], need))
+# One complete set: it is both the newest and the oldest.
+one = now - datetime.timedelta(days=3)
+taken, picked, skipped = drill.discover_daily_oldest([key("app_prod", one), key("wxwatch", one)], need)
+assert taken == one.replace(microsecond=0) and skipped == 0
+assert picked == [("app_prod", key("app_prod", one)), ("wxwatch", key("wxwatch", one))], picked
+# The oldest day lacks wxwatch (incomplete): it is skipped and counted, and the next
+# day wins over a newer complete one. Extra databases in the set are restored too.
+d30, d29, d1 = (now - datetime.timedelta(days=n) for n in (30, 29, 1))
+keys = [key("app_prod", d30),
+        key("app_prod", d29), key("wxwatch", d29), key("gms_cms", d29),
+        key("app_prod", d1), key("wxwatch", d1),
+        "production/notaday/x/app_prod_20260101_000000.dump",
+        "staging/2026/01/01/app_prod_20260101_000000.dump"]
+taken, picked, skipped = drill.discover_daily_oldest(keys, need)
+assert skipped == 1 and taken == d29.replace(microsecond=0), (taken, skipped)
+assert [n for n, _ in picked] == ["app_prod", "gms_cms", "wxwatch"]
+assert all(day(d29) in k for _, k in picked), picked
+# Two runs on one day: the earliest dump of each database is taken, and equal
+# timestamps resolve the same way every time whatever the listing order.
+early = d29.replace(hour=2, minute=0, second=0, microsecond=0)
+late = early + datetime.timedelta(hours=6)
+same = [key("app_prod", late), key("wxwatch", early), key("app_prod", early), key("wxwatch", late)]
+for order in (same, list(reversed(same))):
+    taken, picked, _ = drill.discover_daily_oldest(order, need)
+    assert taken == early and picked == [("app_prod", key("app_prod", early)), ("wxwatch", key("wxwatch", early))], picked
+# Only incomplete days: refuse rather than restore a partial set.
+assert raises(lambda: drill.discover_daily_oldest([key("app_prod", d30), key("app_prod", d1)], need))
+`);
+});
+
+test("oldest core pick: none, one, incomplete sets skipped, ties repeatable, tampering refused", () => {
+  python(`
+P = "staging/core/"
+def batch(t, suffix="aaaaaaaa"): return t.strftime("%Y%m%dT%H%M%SZ") + "-" + suffix
+def marker(b, t, absent=(), dbs=("app_prod", "wxwatch"), env="staging"):
+    return {"environment": env, "completed_at": t.isoformat(), "absent_before_provisioning": list(absent),
+            "databases": [{"database": d, "key": f"{P}{b}/{d}.dump"} for d in dbs]}
+def bucket(*sets):
+    keys, markers = [P + "latest-success.json"], {}
+    for b, m, dumps in sets:
+        keys += [f"{P}{b}/{d}.dump" for d in dumps]
+        if m is not None:
+            keys.append(f"{P}{b}/success.json")
+            markers[f"{P}{b}/success.json"] = m
+    return keys, markers.__getitem__
+both = ("app_prod", "wxwatch")
+# No backups: refuse.
+keys, load = bucket()
+assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
+# One complete set.
+t1 = now - datetime.timedelta(days=5)
+b1 = batch(t1)
+keys, load = bucket((b1, marker(b1, t1), both))
+taken, entries, skipped = drill.select_core_oldest(keys, "staging", load)
+assert taken == t1 and skipped == 0
+assert entries == [("app_prod", f"{P}{b1}/app_prod.dump"), ("wxwatch", f"{P}{b1}/wxwatch.dump")]
+# Older sets that are incomplete are skipped and counted: no success.json (an
+# interrupted run), a bootstrap set missing the CMS, and a set whose dump expired.
+t = [now - datetime.timedelta(days=n) for n in (29, 28, 27, 26, 2)]
+b = [batch(x) for x in t]
+keys, load = bucket(
+    (b[0], None, both),
+    (b[1], marker(b[1], t[1], absent=["gms_cms"]), both),
+    (b[2], marker(b[2], t[2]), ("app_prod",)),
+    (b[3], marker(b[3], t[3]), both),
+    (b[4], marker(b[4], t[4]), both))
+taken, entries, skipped = drill.select_core_oldest(keys, "staging", load)
+assert taken == t[3] and skipped == 3, (taken, skipped)
+assert all(b[3] in k for _, k in entries)
+# Two sets in the same second: the batch suffix decides, whatever the listing order.
+tt = now - datetime.timedelta(days=10)
+first, second = batch(tt, "0000000a"), batch(tt, "0000000b")
+keys, load = bucket((second, marker(second, tt), both), (first, marker(first, tt), both))
+for order in (keys, list(reversed(keys))):
+    assert all(first in k for _, k in drill.select_core_oldest(order, "staging", load)[1])
+# Only incomplete sets: refuse.
+keys, load = bucket((b[0], None, both), (b[1], marker(b[1], t[1], absent=["gms_cms"]), both))
+assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
+# A marker for another environment, or pointing outside its batch, is refused, not skipped.
+keys, load = bucket((b1, marker(b1, t1, env="production"), both))
+assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
+bad = marker(b1, t1)
+bad["databases"][0]["key"] = f"{P}{b[4]}/app_prod.dump"
+keys, load = bucket((b1, bad, both), (b[4], marker(b[4], t[4]), both))
+assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
+`);
+});
+
+test("an older migration revision passes only when the oldest copy is picked", () => {
+  python(`
+args = {"name": "app_prod", "version_table": "alembic_version", "revision": "h0",
+        "counts": {"public.staff": 5}, "heads": {"alembic_version": "h1"}, "floors": {},
+        "non_alembic": ["cms"]}
+assert "drift" in drill.check_database(**args)[0]
+assert drill.check_database(**args, require_head=False) == []
+assert "records no revision" in drill.check_database(**(args | {"revision": None}), require_head=False)[0]
+assert "no Alembic version table" in drill.check_database(**(args | {"version_table": None}), require_head=False)[0]
+`);
+});
+
 // A fake `docker` on PATH lets the real drill script run end to end. It records every
 // command line (and the value of every `-e NAME` pass-through) and answers from env.
 const FAKE_DOCKER = `#!/usr/bin/env python3
@@ -196,34 +306,47 @@ const HEADS = {
 };
 const DATABASES = ["app_prod", "eregister", "wxwatch"];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+// One scheduled backup day in the fake bucket, `daysAgo` days back.
+function writeDay(root, daysAgo, databases = DATABASES) {
+  const when = new Date(Date.now() - daysAgo * DAY_MS);
+  const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
+  const stamp = when
+    .toISOString()
+    .replace(/[-:]/gu, "")
+    .replace("T", "_")
+    .slice(0, 15);
+  const folder = join(root, "production", day);
+  mkdirSync(folder, { recursive: true });
+  for (const name of databases) {
+    writeFileSync(join(folder, `${name}_${stamp}.dump`), "x");
+  }
+}
+
 // Runs restore-drill.py against a fake bucket and fake docker; returns what it left.
-function drillRun({ flags = [], env = {} } = {}) {
+function drillRun({
+  flags = [],
+  env = {},
+  heads = HEADS,
+  environment = "production",
+  populate = (root) => writeDay(root, 0),
+} = {}) {
   const work = mkdtempSync(join(tmpdir(), "drill-test-"));
   try {
     const bin = join(work, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "docker"), FAKE_DOCKER);
     chmodSync(join(bin, "docker"), 0o755);
-    const now = new Date();
-    const day = now.toISOString().slice(0, 10).replaceAll("-", "/");
-    const stamp = now
-      .toISOString()
-      .replace(/[-:]/gu, "")
-      .replace("T", "_")
-      .slice(0, 15);
-    const bucket = join(work, "bucket", "production", day);
-    mkdirSync(bucket, { recursive: true });
-    for (const name of DATABASES) {
-      writeFileSync(join(bucket, `${name}_${stamp}.dump`), "x");
-    }
-    writeFileSync(join(work, "heads.json"), JSON.stringify(HEADS));
+    mkdirSync(join(work, "bucket"));
+    populate(join(work, "bucket"));
+    writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
     const result = join(work, "result.json");
     const log = join(work, "docker.log");
     const run = spawnSync(
       "python3",
       [
         "scripts/production/restore-drill.py",
-        "production",
+        environment,
         "--heads",
         join(work, "heads.json"),
         "--source-dir",
@@ -282,6 +405,122 @@ const removedNetwork = (run) =>
 const fail = (message) => {
   throw new Error(message);
 };
+
+test("the default pick is still the newest backup", () => {
+  const run = drillRun();
+  if (run.code !== 0 || run.result.backup.pick !== "newest") {
+    fail(run.stdout + run.stderr);
+  }
+  if (!run.stdout.includes("Backup picked: newest")) {
+    fail("summary does not say which backup was restored");
+  }
+});
+
+test("--pick oldest restores the oldest complete day and skips an incomplete one", () => {
+  const populate = (root) => {
+    writeDay(root, 31, ["app_prod"]);
+    writeDay(root, 29);
+    writeDay(root, 0);
+  };
+  // The code head moved on since the old copy was taken: newest would call that drift.
+  const heads = { ...HEADS, alembic_version: "h2" };
+  const oldest = drillRun({ flags: ["--pick", "oldest"], populate, heads });
+  if (oldest.code !== 0) {
+    fail(oldest.stdout + oldest.stderr);
+  }
+  const { backup } = oldest.result;
+  if (
+    backup.pick !== "oldest" ||
+    backup.age_days !== 29 ||
+    backup.skipped_incomplete !== 1
+  ) {
+    fail(JSON.stringify(backup));
+  }
+  if (!oldest.stdout.includes("oldest complete set")) {
+    fail(oldest.stdout);
+  }
+  const newest = drillRun({ populate, heads });
+  if (newest.code === 0 || !newest.stdout.includes("migration drift")) {
+    fail("newest must still require the code head");
+  }
+});
+
+test("--pick oldest reads the backup-core sets of a marker layout", () => {
+  const populate = (root) => {
+    const core = join(root, "staging", "core");
+    const batches = [
+      [40, "aaaaaaaa", false],
+      [20, "bbbbbbbb", true],
+      [1, "cccccccc", true],
+    ];
+    for (const [daysAgo, suffix, complete] of batches) {
+      const when = new Date(Date.now() - daysAgo * DAY_MS);
+      const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-${suffix}`;
+      mkdirSync(join(core, name), { recursive: true });
+      const databases = DATABASES.map((database) => ({
+        database,
+        key: `staging/core/${name}/${database}.dump`,
+      }));
+      for (const database of DATABASES) {
+        writeFileSync(join(core, name, `${database}.dump`), "x");
+      }
+      const marker = JSON.stringify({
+        environment: "staging",
+        completed_at: when.toISOString(),
+        databases,
+        absent_before_provisioning: [],
+      });
+      if (complete) {
+        writeFileSync(join(core, name, "success.json"), marker);
+        writeFileSync(join(core, "latest-success.json"), marker);
+      }
+    }
+  };
+  const run = drillRun({
+    environment: "staging",
+    flags: ["--pick", "oldest"],
+    populate,
+  });
+  if (run.code !== 0) {
+    fail(run.stdout + run.stderr);
+  }
+  const { backup } = run.result;
+  if (backup.age_days !== 20 || backup.skipped_incomplete !== 1) {
+    fail(JSON.stringify(backup));
+  }
+});
+
+test("--pick oldest with no complete set fails and says so", () => {
+  const run = drillRun({
+    flags: ["--pick", "oldest"],
+    populate: (root) => writeDay(root, 3, ["app_prod"]),
+  });
+  if (run.code === 0 || !run.stdout.includes("No complete backup set found")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("--pick oldest refuses the API check and unknown picks are refused", () => {
+  for (const flags of [
+    ["--pick", "oldest", ...["--api-check", "--api-image", "x"]],
+    ["--pick", "middle"],
+  ]) {
+    const run = spawnSync(
+      "python3",
+      [
+        "scripts/production/restore-drill.py",
+        "production",
+        "--heads",
+        "x",
+        ...flags,
+      ],
+      { encoding: "utf8" }
+    );
+    if (run.status === 0 || !run.stderr.includes("--pick")) {
+      fail(`accepted ${flags.join(" ")}`);
+    }
+  }
+});
 
 test("without --api-check the drill never touches an API container", () => {
   const run = drillRun();
@@ -549,4 +788,24 @@ text, passed = drill.render_summary("production", {}, {"api_start": 1.0}, 7200, 
 assert "| health | pass | ok |" in text and "expected 200, got 500" in text
 assert "Not yet verified" not in text and not passed
 `);
+});
+
+// The 15th-of-the-month schedule picks oldest; everything else falls back to newest.
+const DRILL_PICK =
+  /DRILL_PICK: \$\{\{ github\.event\.schedule == '30 5 15 \* \*' && 'oldest' \|\| inputs\.pick \|\| 'newest' \}\}/u;
+const CRON = /- cron: "([^"]+)"/gu;
+
+test("the workflow schedules an oldest-set drill and keeps newest as the default", () => {
+  const workflow = readFileSync(".github/workflows/restore-drill.yml", "utf8");
+  const crons = [...workflow.matchAll(CRON)].map((m) => m[1]);
+  if (JSON.stringify(crons) !== JSON.stringify(["30 5 1 * *", "30 5 15 * *"])) {
+    fail(`unexpected schedules ${crons}`);
+  }
+  // The pick keys on the second schedule's exact string; anything else is newest.
+  if (!DRILL_PICK.test(workflow)) {
+    fail("the pick expression changed");
+  }
+  if (!workflow.includes('--pick "$DRILL_PICK"')) {
+    fail("the pick is not passed to the drill");
+  }
 });
