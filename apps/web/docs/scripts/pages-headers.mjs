@@ -8,6 +8,10 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { assertNodeRuntime } from "./static-export.mjs";
+
+// Fails loudly on Node below 24.2 rather than silently skipping the work below.
+assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const REPORT_ONLY = "  Content-Security-Policy-Report-Only:";
 

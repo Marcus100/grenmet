@@ -574,7 +574,7 @@ Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving 
 | Root directory | repository root |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-docs...' && pnpm --filter '@barrelsgd/web-docs^...' run --if-present build && pnpm --filter @barrelsgd/web-docs build` |
 | Build output directory | `apps/web/docs/out` |
-| `NODE_VERSION` | `24` |
+| `NODE_VERSION` | `24` (required: the build scripts use `import.meta.main`, added in Node 24.2, and fail loudly on older Node) |
 | Production branch | `main` (docs.barrels.gd) |
 | Preview branch | `dev` (and other branches as previews) |
 | Watch paths | `apps/web/docs/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
@@ -583,14 +583,23 @@ Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving 
 The API address is chosen at build time (`apps/web/docs/scripts/static-export.mjs`):
 `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`; every other build,
 including previews, against `https://api.staging.barrels.gd`. `NEXT_PUBLIC_API_URL`
-overrides both. Preview origins are not on the staging API's CORS list, so feedback
-from a preview deployment is refused until they are added (`infra/docker/staging.env`).
+overrides both.
+
+Known gaps, accepted for the interim:
+
+- **Feedback on the staging DigitalOcean container** (`docs.staging`) is built with the
+  production API address by default (the image's `NEXT_PUBLIC_API_URL` build argument), so
+  it reaches `api.barrels.gd`, which does not list the staging docs origin in CORS. The
+  answer is refused until the container is removed. Accepted for the interim.
+- **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
+  so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
 `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
-and `scripts/verify-static-export.mjs`, which fails the build when a page or header is
-missing or a sign-in or runtime-config route was produced. Sign-in is removed for now
-(owner decision, 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the
-environments after the Pages switch.
+and `scripts/verify-static-export.mjs`. The check fails the build when a page or header is
+missing, when a sign-in or runtime-config route was produced, or when `NEXT_PUBLIC_SENTRY_DSN`
+is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner decision,
+30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
+switch.
 
 ## Manual deploy (fallback — no CI)
 

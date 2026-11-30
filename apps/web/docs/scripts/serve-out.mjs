@@ -6,6 +6,10 @@ import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertNodeRuntime } from "./static-export.mjs";
+
+// Fails loudly on Node below 24.2 rather than silently serving nothing.
+assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const LEADING_SLASHES = /^\/+/u;
 

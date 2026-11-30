@@ -1,3 +1,8 @@
+export declare function assertNodeRuntime(
+  version: string,
+  hasImportMeta: boolean
+): void;
+
 export declare const PRODUCTION_API_URL: string;
 export declare const STAGING_API_URL: string;
 

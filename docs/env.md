@@ -439,7 +439,7 @@ listed here.
 
 | Site | Registry key | Secret | Cookie (default) |
 |---|---|---|---|
-| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` |
+| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` (unused: docs has no sign-in since 30 Nov 2026, a static Pages site; the registration stays until the owner removes it) |
 | signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` |
 | mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` |
 | gmsdash | `gmsdash` | `GMSDASH_SSO_CLIENT_SECRET` | `gmsdash_session` |
@@ -850,7 +850,7 @@ credentials into staging.
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - Single sign-on (ADR-0017): `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`,
   `BARRELS_ADMIN_SSO_CLIENT_SECRET` (required); `EVENTS_SSO_CLIENT_SECRET`,
-  `CAP_SSO_CLIENT_SECRET`, `DOCS_SSO_CLIENT_SECRET`, `SIGNAL_SSO_CLIENT_SECRET`,
+  `CAP_SSO_CLIENT_SECRET`, `DOCS_SSO_CLIENT_SECRET` (unused by docs since 30 Nov 2026), `SIGNAL_SSO_CLIENT_SECRET`,
   `MBIA_SSO_CLIENT_SECRET`, `GMSDASH_SSO_CLIENT_SECRET`, `BOOKINGS_SSO_CLIENT_SECRET`,
   `ACCOUNT_SSO_CLIENT_SECRET` (optional; each switches on "Sign in" there).
   Elections and the weather site have no sign-in.
