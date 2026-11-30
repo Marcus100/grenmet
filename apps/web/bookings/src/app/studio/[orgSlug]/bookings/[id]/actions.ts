@@ -219,11 +219,16 @@ function refundFailed(detail: BookingStudioDetail): boolean {
   );
 }
 
+/** Every booking detail page, whichever address (id or reference) it is open at. */
+const BOOKING_PAGE = "/studio/[orgSlug]/bookings/[id]";
+
 function refresh(orgSlug: string, bookingId: string) {
   // The shell's "waiting to be confirmed" count lives in the business layout.
   revalidatePath(`/studio/${orgSlug}`, "layout");
   revalidatePath(`/studio/${orgSlug}/agenda`);
   revalidatePath(`/studio/${orgSlug}/bookings/${bookingId}`);
+  // The page is also open at its short reference address (#1952).
+  revalidatePath(BOOKING_PAGE, "page");
 }
 
 export async function confirmBookingAction(
@@ -726,5 +731,6 @@ export async function saveCustomerNotesAction(
     return fail(failure);
   }
   revalidatePath(returnTo);
+  revalidatePath(BOOKING_PAGE, "page");
   return { status: "success", message: "Notes saved." };
 }

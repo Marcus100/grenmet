@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   agendaDepositView,
   availableActions,
+  bookingHref,
   businessDepositView,
   canManageBookings,
   canMarkDepositReceived,
@@ -11,6 +12,8 @@ import {
   depositState,
   depositView,
   eventLabel,
+  isBookingAddress,
+  isBookingReference,
   isDay,
   localTime,
   localWhenNow,
@@ -479,5 +482,45 @@ describe("timelineEntries", () => {
     );
     expect(new Set(rows.map((row) => row.key)).size).toBe(3);
     expect(rows.map((row) => row.at)).toEqual([AT, AT, AT]);
+  });
+});
+
+describe("booking addresses (#1952)", () => {
+  const ID = "22222222-2222-4222-8222-222222222222";
+
+  it("uses the short reference when the booking has one", () => {
+    expect(bookingHref("sea-salt", { id: ID, reference: "SAL-1001" })).toBe(
+      "/studio/sea-salt/bookings/SAL-1001"
+    );
+  });
+
+  it("keeps the id for a booking made before references", () => {
+    expect(bookingHref("sea-salt", { id: ID, reference: null })).toBe(
+      `/studio/sea-salt/bookings/${ID}`
+    );
+    expect(bookingHref("sea-salt", { id: ID })).toBe(
+      `/studio/sea-salt/bookings/${ID}`
+    );
+  });
+
+  it("never puts an unexpected reference in the address", () => {
+    expect(bookingHref("sea-salt", { id: ID, reference: "SAL 1001/x" })).toBe(
+      `/studio/sea-salt/bookings/${ID}`
+    );
+  });
+
+  it("recognises the reference shape only", () => {
+    expect(isBookingReference("SAL-1001")).toBe(true);
+    expect(isBookingReference("sal-1001")).toBe(true);
+    expect(isBookingReference(ID)).toBe(false);
+    expect(isBookingReference("SAL")).toBe(false);
+    expect(isBookingReference("SAL-1001-abc")).toBe(false);
+    expect(isBookingReference(undefined)).toBe(false);
+  });
+
+  it("takes an id or a reference as a Studio address", () => {
+    expect(isBookingAddress(ID)).toBe(true);
+    expect(isBookingAddress("SAL-1001")).toBe(true);
+    expect(isBookingAddress("nope")).toBe(false);
   });
 });

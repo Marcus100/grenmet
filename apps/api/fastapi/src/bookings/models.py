@@ -703,6 +703,13 @@ class Booking(Base):
         sa.Index(
             "ix_booking_org_reference", "organisation_id", "reference", unique=True
         ),
+        # The readable manage link selects by reference across businesses
+        # (``manage_secret``); only rows that hold a secret are indexed.
+        sa.Index(
+            "ix_booking_manage_reference",
+            "reference",
+            postgresql_where=sa.text("manage_secret_hash IS NOT NULL"),
+        ),
         sa.Index(
             "ix_booking_rebook_due",
             "ends_at",
@@ -791,6 +798,10 @@ class Booking(Base):
     currency: Mapped[str] = mapped_column(String(3))
     notes: Mapped[str | None] = mapped_column(sa.Text)
     manage_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    #: SHA-256 of the readable manage link's secret (``manage_secret``), for a
+    #: booking made since that link existed. Null on older bookings (their legacy
+    #: token keeps working) and once retention clears it with ``manage_token_hash``.
+    manage_secret_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     idempotency_key: Mapped[str | None] = mapped_column(String(100))
     cancel_reason: Mapped[str | None] = mapped_column(String(300))
     cancelled_at: Mapped[datetime | None]
