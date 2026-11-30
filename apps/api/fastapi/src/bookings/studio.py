@@ -829,8 +829,8 @@ async def create_booking(
     customer, contact = await _studio_customer(
         session, organisation_id, payload, moment
     )
-    token, token_hash = public.new_manage_token()
     reference = await references.next_reference(session, profile)
+    issued = public.issue_manage_token(reference)
     starts_at = service.as_naive_utc(payload.starts_at)
     ends_at = starts_at + timedelta(minutes=svc.duration_min)
     booking = Booking(
@@ -852,7 +852,8 @@ async def create_booking(
         deposit_minor=0,
         currency=profile.currency,
         notes=payload.notes.strip() if payload.notes else None,
-        manage_token_hash=token_hash,
+        manage_token_hash=issued.token_hash,
+        manage_secret_hash=issued.secret_hash,
     )
     try:
         async with session.begin_nested():
@@ -879,7 +880,9 @@ async def create_booking(
         await public.queue_customer_email(
             session,
             managed,
-            emails.customer_received(public.build_mail(managed, token), confirmed=True),
+            emails.customer_received(
+                public.build_mail(managed, issued.token), confirmed=True
+            ),
             f"booking-confirmation:{booking.id}",
         )
     await session.flush()

@@ -10,7 +10,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
-  getBooking: vi.fn(),
+  getBookingByAddress: vi.fn(),
   getCustomerNoteHistory: vi.fn(),
   getCustomerNotes: vi.fn(),
 }));
@@ -74,7 +74,7 @@ vi.mock("@/components/studio/deposit-received", () => ({
 
 import {
   findOrganisation,
-  getBooking,
+  getBookingByAddress,
   getCustomerNoteHistory,
   getCustomerNotes,
 } from "@/lib/studio-api";
@@ -147,7 +147,7 @@ function detail(
 
 beforeEach(() => {
   reportError.mockReset();
-  vi.mocked(getBooking).mockReset();
+  vi.mocked(getBookingByAddress).mockReset();
   vi.mocked(getCustomerNotes).mockResolvedValue({
     customer_id: "c0ffee00-0000-4000-8000-000000000001",
     staff_notes: null,
@@ -169,7 +169,7 @@ const REFERENCE_ROW = /^Reference /u;
 
 describe("studio booking detail", () => {
   it("shows the customer, notes and timeline, and no action buttons", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
     render(await StudioBookingPage(props()));
     expect(
       screen.getByRole("heading", { name: "Deep tissue massage" })
@@ -190,19 +190,23 @@ describe("studio booking detail", () => {
   });
 
   it("shows the short reference staff quote, in the header", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail({ reference: "SAL-1001" }));
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({ reference: "SAL-1001" })
+    );
     render(await StudioBookingPage(props()));
     expect(screen.getByText("Reference SAL-1001")).toBeInTheDocument();
   });
 
   it("shows no reference for an older booking that has none", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail({ reference: null }));
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({ reference: null })
+    );
     render(await StudioBookingPage(props()));
     expect(screen.queryByText(REFERENCE_ROW)).not.toBeInTheDocument();
   });
 
   it("shows the client notes card with the customer's notes (#2054)", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
     vi.mocked(getCustomerNotes).mockResolvedValue({
       customer_id: "c0ffee00-0000-4000-8000-000000000001",
       staff_notes: "Latex allergy",
@@ -216,7 +220,7 @@ describe("studio booking detail", () => {
   });
 
   it("still shows the booking when the notes cannot be read, and reports it", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
     vi.mocked(getCustomerNotes).mockRejectedValue(new Error("down"));
     render(await StudioBookingPage(props()));
     expect(
@@ -232,7 +236,7 @@ describe("studio booking detail", () => {
   });
 
   it("does not report an expected 404 on the notes", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
     vi.mocked(getCustomerNotes).mockRejectedValue(apiError(404));
     render(await StudioBookingPage(props()));
     expect(
@@ -242,7 +246,7 @@ describe("studio booking detail", () => {
   });
 
   it("titles a deposit event by what happened, not as a status change", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         events: [
           {
@@ -281,7 +285,9 @@ describe("studio booking detail", () => {
     const errors = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
-    vi.mocked(getBooking).mockResolvedValue(detail({ events: [moved, moved] }));
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({ events: [moved, moved] })
+    );
     const { container } = render(await StudioBookingPage(props()));
     expect(screen.getAllByText("Time changed")).toHaveLength(2);
     expect(container.textContent).not.toContain("2026-10-20T14:00Z");
@@ -293,7 +299,7 @@ describe("studio booking detail", () => {
   });
 
   it("shows the action buttons to an admin and an owner, not a member", async () => {
-    vi.mocked(getBooking).mockResolvedValue(detail());
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
     for (const [role, shown] of [
       ["admin", true],
       ["owner", true],
@@ -331,7 +337,7 @@ describe("studio booking detail", () => {
     ],
     ["none", { deposit_minor: 0 }, "No deposit"],
   ])("shows the %s deposit badge", async (_name, fields, label) => {
-    vi.mocked(getBooking).mockResolvedValue(detail(fields));
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail(fields));
     render(await StudioBookingPage(props()));
     expect(
       screen.getByText(label, { selector: "[data-slot=badge]" })
@@ -339,7 +345,7 @@ describe("studio booking detail", () => {
   });
 
   it("says Payment instead of Deposit when the booking asked for the full price", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         payment_kind: "payment",
         deposit_captured_minor: 2500,
@@ -357,19 +363,50 @@ describe("studio booking detail", () => {
   });
 
   it("is a 404 for an unknown booking", async () => {
-    vi.mocked(getBooking).mockResolvedValue(null);
+    vi.mocked(getBookingByAddress).mockResolvedValue(null);
     await expect(StudioBookingPage(props())).rejects.toHaveProperty(
       "message",
       "NEXT_NOT_FOUND"
     );
   });
 
-  it("is a 404 for an id that is not a UUID, without calling the API", async () => {
+  it("is a 404 for an address that is neither an id nor a reference, without calling the API", async () => {
     await expect(StudioBookingPage(props("nope"))).rejects.toHaveProperty(
       "message",
       "NEXT_NOT_FOUND"
     );
-    expect(getBooking).not.toHaveBeenCalled();
+    expect(getBookingByAddress).not.toHaveBeenCalled();
+  });
+
+  it("opens a booking by its short reference, inside the signed-in business (#1952)", async () => {
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({ reference: "SAL-1001" })
+    );
+    render(await StudioBookingPage(props("SAL-1001")));
+    expect(getBookingByAddress).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      "SAL-1001"
+    );
+    expect(screen.getByText("Reference SAL-1001")).toBeInTheDocument();
+  });
+
+  it("still opens an older address by id", async () => {
+    vi.mocked(getBookingByAddress).mockResolvedValue(detail());
+    render(await StudioBookingPage(props()));
+    expect(getBookingByAddress).toHaveBeenCalledWith(
+      session.accessToken,
+      ORG_ID,
+      BOOKING_ID
+    );
+  });
+
+  it("is a 404 for a reference the business does not have", async () => {
+    vi.mocked(getBookingByAddress).mockResolvedValue(null);
+    await expect(StudioBookingPage(props("SAL-9999"))).rejects.toHaveProperty(
+      "message",
+      "NEXT_NOT_FOUND"
+    );
   });
 
   describe("record deposit", () => {
@@ -382,7 +419,7 @@ describe("studio booking detail", () => {
       });
 
     it("is offered to an admin and an owner with the booking's own amount", async () => {
-      vi.mocked(getBooking).mockResolvedValue(detail());
+      vi.mocked(getBookingByAddress).mockResolvedValue(detail());
       for (const role of ["admin", "owner"] as const) {
         asRole(role);
         const { unmount } = render(await StudioBookingPage(props()));
@@ -395,7 +432,7 @@ describe("studio booking detail", () => {
 
     it("is not offered to a member", async () => {
       asRole("member");
-      vi.mocked(getBooking).mockResolvedValue(detail());
+      vi.mocked(getBookingByAddress).mockResolvedValue(detail());
       render(await StudioBookingPage(props()));
       expect(screen.queryByRole("button", { name: RECORD })).toBeNull();
     });
@@ -404,7 +441,7 @@ describe("studio booking detail", () => {
       "is not offered for a %s booking",
       async (status) => {
         asRole("admin");
-        vi.mocked(getBooking).mockResolvedValue(detail({ status }));
+        vi.mocked(getBookingByAddress).mockResolvedValue(detail({ status }));
         render(await StudioBookingPage(props()));
         expect(screen.getByRole("button", { name: RECORD })).toHaveTextContent(
           "takes=false"
@@ -414,7 +451,9 @@ describe("studio booking detail", () => {
 
     it("is not offered when there is no deposit", async () => {
       asRole("admin");
-      vi.mocked(getBooking).mockResolvedValue(detail({ deposit_minor: 0 }));
+      vi.mocked(getBookingByAddress).mockResolvedValue(
+        detail({ deposit_minor: 0 })
+      );
       render(await StudioBookingPage(props()));
       expect(screen.getByRole("button", { name: RECORD })).toHaveTextContent(
         "takes=false"
@@ -423,7 +462,7 @@ describe("studio booking detail", () => {
 
     it("is told the deposit is not due once it is paid", async () => {
       asRole("admin");
-      vi.mocked(getBooking).mockResolvedValue(
+      vi.mocked(getBookingByAddress).mockResolvedValue(
         detail({ deposit_captured_minor: 2500 })
       );
       render(await StudioBookingPage(props()));
@@ -440,7 +479,7 @@ describe("studio booking detail", () => {
       });
 
     it("offers Call and WhatsApp for a Grenada local number", async () => {
-      vi.mocked(getBooking).mockResolvedValue(withPhone("444 1234"));
+      vi.mocked(getBookingByAddress).mockResolvedValue(withPhone("444 1234"));
       render(await StudioBookingPage(props()));
       expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute(
         "href",
@@ -453,7 +492,9 @@ describe("studio booking detail", () => {
     });
 
     it("keeps the number out of any query string", async () => {
-      vi.mocked(getBooking).mockResolvedValue(withPhone("+1 473 444 1234"));
+      vi.mocked(getBookingByAddress).mockResolvedValue(
+        withPhone("+1 473 444 1234")
+      );
       render(await StudioBookingPage(props()));
       const links = [
         screen.getByRole("link", { name: "Call" }),
@@ -465,14 +506,14 @@ describe("studio booking detail", () => {
     });
 
     it("offers only Call when the number cannot be made international", async () => {
-      vi.mocked(getBooking).mockResolvedValue(withPhone("4441234567"));
+      vi.mocked(getBookingByAddress).mockResolvedValue(withPhone("4441234567"));
       render(await StudioBookingPage(props()));
       expect(screen.getByRole("link", { name: "Call" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "WhatsApp" })).toBeNull();
     });
 
     it("offers neither without a phone number", async () => {
-      vi.mocked(getBooking).mockResolvedValue(withPhone(null));
+      vi.mocked(getBookingByAddress).mockResolvedValue(withPhone(null));
       render(await StudioBookingPage(props()));
       expect(screen.queryByRole("link", { name: "Call" })).toBeNull();
       expect(screen.queryByRole("link", { name: "WhatsApp" })).toBeNull();
@@ -484,7 +525,7 @@ const NOTICE = /They've booked with you before/u;
 
 describe("returning client notice", () => {
   it("shows to staff on a pending request from a returning client", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ status: "pending", returning_client: true })
     );
     vi.mocked(findOrganisation).mockResolvedValue({
@@ -501,7 +542,7 @@ describe("returning client notice", () => {
   });
 
   it("is not shown to a member", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ status: "pending", returning_client: true })
     );
     render(await StudioBookingPage(props()));
@@ -509,7 +550,7 @@ describe("returning client notice", () => {
   });
 
   it("is not shown once the request is confirmed", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ status: "confirmed", returning_client: true })
     );
     vi.mocked(findOrganisation).mockResolvedValue({
@@ -528,7 +569,7 @@ const DEPOSIT_DUE = /Deposit due/u;
 
 describe("cancelled booking with a captured deposit", () => {
   it("shows the deposit as paid, not as cancelled", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         status: "cancelled",
         deposit_minor: 2500,
@@ -550,7 +591,7 @@ describe("cancelled booking with a captured deposit", () => {
 
 describe("cancelled booking with an unpaid payment (#1849)", () => {
   it("says Deposit cancelled for a deposit booking", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         status: "cancelled",
         deposit_minor: 2500,
@@ -568,7 +609,7 @@ describe("cancelled booking with an unpaid payment (#1849)", () => {
   });
 
   it("shows Payment cancelled and no due badge or record prompt", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         status: "cancelled",
         payment_kind: "payment",
@@ -606,7 +647,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("offers marking it received to an admin on an open booking, not Record deposit", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ ...TO_BUSINESS, status: "pending" })
     );
     render(await StudioBookingPage(props()));
@@ -617,7 +658,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("shows the amount to the business in the price card, not Deposit asked None", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ ...TO_BUSINESS, status: "confirmed" })
     );
     render(await StudioBookingPage(props()));
@@ -629,7 +670,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("shows received once marked, and no mark action for it", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         ...TO_BUSINESS,
         deposit_received_at: "2026-10-20T12:00:00Z",
@@ -649,7 +690,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("says Deposit cancelled and never due on a cancelled booking", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ ...TO_BUSINESS, status: "cancelled" })
     );
     render(await StudioBookingPage(props()));
@@ -661,7 +702,7 @@ describe("deposit paid to the business (#1869)", () => {
   });
 
   it("is not offered to a member", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ ...TO_BUSINESS, status: "pending" })
     );
     render(await StudioBookingPage(props()));
@@ -670,7 +711,7 @@ describe("deposit paid to the business (#1869)", () => {
 
   it("keeps Record deposit for an online deposit and hides the business one", async () => {
     asRole("admin");
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ deposit_to_business_minor: 0, status: "pending" })
     );
     render(await StudioBookingPage(props()));
@@ -681,7 +722,7 @@ describe("deposit paid to the business (#1869)", () => {
 
 describe("request paid after acceptance", () => {
   it("says nothing is paid yet while the request needs confirming", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ status: "pending", pay_after_acceptance: true, events: [] })
     );
     render(await StudioBookingPage(props()));
@@ -690,7 +731,7 @@ describe("request paid after acceptance", () => {
   });
 
   it("shows Accepted, awaiting payment once the business accepted", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({
         status: "pending_payment",
         pay_after_acceptance: true,
@@ -705,7 +746,7 @@ describe("request paid after acceptance", () => {
   });
 
   it("says neither for a payment taken at booking", async () => {
-    vi.mocked(getBooking).mockResolvedValue(
+    vi.mocked(getBookingByAddress).mockResolvedValue(
       detail({ status: "pending_payment", events: [] })
     );
     render(await StudioBookingPage(props()));

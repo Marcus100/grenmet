@@ -26,6 +26,7 @@ import {
   type StudioFailure,
 } from "@/lib/studio-errors";
 import {
+  bookingHref,
   canManageBookings,
   isDay,
   isTime,
@@ -152,7 +153,8 @@ export async function createBookingAction(
     return invalid("Add the customer's email to send them a confirmation.");
   }
 
-  let bookingId: string;
+  // Where the new booking opens: its short reference, else its id (#1952).
+  let bookingPath: string;
   try {
     const org = await findOrganisation(session.accessToken, orgSlug);
     if (!org) {
@@ -181,7 +183,7 @@ export async function createBookingAction(
         send_confirmation: input.sendConfirmation,
       }
     );
-    bookingId = booking.id;
+    bookingPath = bookingHref(orgSlug, booking);
   } catch (error) {
     const failure = createFailure(error);
     if (failure.kind === "signed_out") {
@@ -193,7 +195,7 @@ export async function createBookingAction(
     return fail(failure);
   }
   revalidatePath(`/studio/${orgSlug}/agenda`);
-  redirect(`/studio/${orgSlug}/bookings/${bookingId}`);
+  redirect(bookingPath);
 }
 
 /** What the New booking form shows for its time chips. */

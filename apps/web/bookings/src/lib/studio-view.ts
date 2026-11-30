@@ -38,6 +38,34 @@ export function isUuid(value: string | undefined): value is string {
   return value !== undefined && UUID_PATTERN.test(value);
 }
 
+// A short booking reference as it appears in an address, such as SAL-1001 (#1952).
+const REFERENCE_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,7}-\d{1,12}$/u;
+
+/** Whether `value` has the shape of a short booking reference (case ignored). */
+export function isBookingReference(value: string | undefined): value is string {
+  return value !== undefined && REFERENCE_PATTERN.test(value);
+}
+
+/** Whether a Studio booking address names a booking: an id or a reference. */
+export function isBookingAddress(value: string | undefined): value is string {
+  return isUuid(value) || isBookingReference(value);
+}
+
+/**
+ * A booking's Studio address: `/studio/<business>/bookings/<REFERENCE>` when it
+ * has a reference, else its id (bookings made before references). Both open the
+ * same page.
+ */
+export function bookingHref(
+  orgSlug: string,
+  booking: { id: string; reference?: string | null }
+): string {
+  const key = isBookingReference(booking.reference ?? undefined)
+    ? booking.reference
+    : booking.id;
+  return `/studio/${orgSlug}/bookings/${key}`;
+}
+
 /** Monday of the week that holds `day`. */
 export function weekStart(day: string): string {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);

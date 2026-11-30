@@ -2055,7 +2055,12 @@ class BookingPublicReceipt(BaseModel):
 
     booking: BookingPublicDetail
     manage_token: str = Field(
-        description="Secret for the manage, cancel, reschedule and ICS endpoints."
+        description=(
+            "Secret for the manage, cancel, reschedule and ICS endpoints, given "
+            "once. For a booking with a reference it reads `<REFERENCE>-<secret>` "
+            "(such as `BBB-1001-` and 22 characters); the reference alone opens "
+            "nothing."
+        )
     )
     manage_url: str | None = Field(
         description="The business's own manage page, when it configured one."

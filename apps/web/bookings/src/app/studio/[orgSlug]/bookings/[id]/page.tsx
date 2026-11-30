@@ -30,7 +30,7 @@ import { telHref } from "@/lib/phone";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 import {
-  getBooking,
+  getBookingByAddress,
   getCustomerNoteHistory,
   getCustomerNotes,
 } from "@/lib/studio-api";
@@ -43,7 +43,7 @@ import {
   canMarkDepositReceived,
   type DepositState,
   depositState,
-  isUuid,
+  isBookingAddress,
   localWhenNow,
   type PaymentKind,
   paymentWord,
@@ -81,29 +81,30 @@ function ReferenceBadge({
   );
 }
 
-/** Read-only booking detail: customer, deposit and the status timeline. */
+/**
+ * Read-only booking detail: customer, deposit and the status timeline. The
+ * address names the booking by its short reference (`/bookings/SAL-1001`, found
+ * inside the signed-in business) or, for older links, by its id (#1952).
+ */
 export default async function StudioBookingPage({ params }: BookingPageProps) {
-  const { id, orgSlug } = await params;
+  const { id: address, orgSlug } = await params;
   const agendaHref = `/studio/${orgSlug}/agenda`;
-  const session = await requireSession(`/studio/${orgSlug}/bookings/${id}`);
+  const here = `/studio/${orgSlug}/bookings/${address}`;
+  const session = await requireSession(here);
 
-  if (!isUuid(id)) {
+  if (!isBookingAddress(address)) {
     notFound();
   }
 
-  const org = await loadOrganisation(
-    session,
-    orgSlug,
-    `/studio/${orgSlug}/bookings/${id}`
-  );
+  const org = await loadOrganisation(session, orgSlug, here);
   if (!org.ok) {
     return <StudioAlert backHref="/studio" failure={org.failure} />;
   }
   const organisationId = org.value.id;
 
   const result = await guarded(
-    () => getBooking(session.accessToken, organisationId, id),
-    `/studio/${orgSlug}/bookings/${id}`
+    () => getBookingByAddress(session.accessToken, organisationId, address),
+    here
   );
   if (!result.ok) {
     return (

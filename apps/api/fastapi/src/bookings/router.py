@@ -1630,8 +1630,10 @@ ManageToken = Annotated[
         min_length=16,
         max_length=100,
         description=(
-            "The manage token returned when the booking was made, or a signed "
-            "manage link from a booking email."
+            "The manage token returned when the booking was made (the readable "
+            "`<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an "
+            "older booking's random token), or a signed manage link from a booking "
+            "email."
         ),
     ),
 ]

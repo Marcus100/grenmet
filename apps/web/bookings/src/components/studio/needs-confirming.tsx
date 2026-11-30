@@ -5,7 +5,7 @@ import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, FOCUS } from "@/components/studio/studio-ui";
 import { expiryText } from "@/lib/request-hygiene";
 import type { StudioFailure } from "@/lib/studio-errors";
-import { DEFAULT_TIMEZONE } from "@/lib/studio-view";
+import { bookingHref, DEFAULT_TIMEZONE } from "@/lib/studio-view";
 
 /** What the list covers (`lib/studio-pending.ts` reads exactly this window). */
 const WINDOW_NOTE = "Covers the last 11 weeks and the next 6 weeks.";
@@ -88,9 +88,7 @@ export function NeedsConfirming({
               <li key={booking.id}>
                 <Link
                   className={`${FOCUS} hover:bg-muted active:bg-muted -mx-2 flex min-h-14 flex-col justify-center gap-0.5 rounded-xl px-2 py-2 transition-colors duration-[120ms]`}
-                  href={{
-                    pathname: `/studio/${orgSlug}/bookings/${booking.id}`,
-                  }}
+                  href={{ pathname: bookingHref(orgSlug, booking) }}
                 >
                   <span className="text-foreground font-semibold break-words">
                     {booking.customer_name}
