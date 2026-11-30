@@ -296,11 +296,22 @@ def take_name_from_linked_account(
     return True
 
 
-async def lock_account(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Lock the account row. Lock order is account, then contact: take this before
-    ``upsert_contact`` when the same transaction will call ``link_verified_account``
-    (``unlink_account`` takes the account first too)."""
-    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+async def lock_account(session: AsyncSession, user_id: uuid.UUID) -> User | None:
+    """Lock the account row and return it as it is now. Lock order is account, then
+    contact: take this before ``upsert_contact`` when the same transaction will call
+    ``link_verified_account`` (``unlink_account`` takes the account first too).
+
+    The row is read again under the lock (``populate_existing``), so a caller that
+    loaded the user earlier gets the current email and verification, not a stale
+    copy. Callers decide on the returned object, never on an earlier one.
+    """
+    account: User | None = await session.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return account
 
 
 async def link_verified_account(

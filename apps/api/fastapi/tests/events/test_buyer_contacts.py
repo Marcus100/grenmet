@@ -11,12 +11,14 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact, ContactConsent
 from src.events import buyer_contacts
 from src.events.models import Order, Organiser
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
+from src.utils.email_hash import hash_email
 from tests.events.support import SessionFactory
 from tests.events.test_online_buyer_contacts import make_verified_user
 from tests.events.test_outlet import cash_event, open_till, sell
@@ -587,3 +589,76 @@ async def test_refused_orders_do_not_stall_the_backfill(
     assert page.linked == 1
     assert page.refused == 3
     assert await _contact_id_of(events_db, fine) is not None
+
+
+async def _order_row(events_db: SessionFactory, order_id: uuid.UUID) -> Order:
+    async with events_db() as events:
+        row = await events.get(Order, order_id)
+        assert row is not None
+        return row
+
+
+@pytest.mark.asyncio
+async def test_backfill_uses_the_email_read_under_the_account_lock(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """The page loaded the buyer with the old email. The email changed before the
+    order was linked: the contact must be for the current email, read under the lock."""
+    shop = await _shop(db_async, events_db, linked=True)
+    buyer = await make_verified_user(db_async)
+    old_email = buyer.email
+    new_email = f"moved-{uuid.uuid4().hex[:8]}@example.com"
+    order = await _order(events_db, shop, channel="online", user_id=buyer.id)
+    stale = buyer  # the copy the page query loaded, with the old email
+    await db_async.execute(
+        update(User).where(User.id == buyer.id).values(email=new_email)
+    )
+    await db_async.commit()
+
+    async with events_db() as events:
+        row = await events.get(Order, order)
+        assert row is not None
+        linked = await buyer_contacts.backfill_account_buyer(
+            events, row, stale, shop.organisation_id
+        )
+        await events.commit()
+
+    assert linked is True
+    contact_id = await _contact_id_of(events_db, order)
+    assert contact_id is not None
+    contact = await db_async.get(Contact, contact_id)
+    assert contact is not None
+    assert contact.email_hash == hash_email(new_email)
+    assert contact.email_hash != hash_email(old_email)
+    assert contact.user_id == buyer.id
+
+
+@pytest.mark.asyncio
+async def test_backfill_refuses_an_account_unverified_after_the_page_was_loaded(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db, linked=True)
+    buyer = await make_verified_user(db_async)
+    order = await _order(events_db, shop, channel="online", user_id=buyer.id)
+    stale = buyer  # still shows verified
+    await db_async.execute(
+        update(User).where(User.id == buyer.id).values(email_verified_at=None)
+    )
+    await db_async.commit()
+
+    async with events_db() as events:
+        row = await events.get(Order, order)
+        assert row is not None
+        linked = await buyer_contacts.backfill_account_buyer(
+            events, row, stale, shop.organisation_id
+        )
+        await events.commit()
+
+    assert linked is False
+    assert await _contact_id_of(events_db, order) is None
+    count = await db_async.scalar(
+        select(func.count())
+        .select_from(Contact)
+        .where(Contact.organisation_id == shop.organisation_id)
+    )
+    assert count == 0

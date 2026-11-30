@@ -87,17 +87,19 @@ async def link_walk_in(
 
 
 async def _account_contact(
-    db: AsyncSession, buyer: User, organisation_id: str, *, revive: bool
+    db: AsyncSession, email: str, organisation_id: str, *, revive: bool
 ) -> Contact:
-    """The contact for the buyer's verified email, created or updated. Flushes."""
-    await contacts_service.lock_account(db, buyer.id)
+    """The contact for a verified account's email, created or updated. Flushes.
+
+    The caller holds the account lock and passes the email it read under it.
+    """
     # The buyer's own request is not an edit anyone in the business made: the
     # creation row names no actor (the account is never shown to the business).
     with contacts_service.system_actor(db):
         contact = await contacts_service.upsert_contact(
             db,
             organisation_id,
-            email=buyer.email,
+            email=email,
             source=ACCOUNT_BUYER_SOURCE,
             revive=revive,
         )
@@ -117,15 +119,18 @@ async def link_account_buyer(
     The link itself is contacts' rule (verified email, one account per contact);
     the order is linked only when the contact ends up linked to this account.
     """
-    if organisation_id is None or not is_email_verified(buyer):
+    if organisation_id is None:
         return
-    contact = await _account_contact(db, buyer, organisation_id, revive=True)
+    account = await contacts_service.lock_account(db, buyer.id)
+    if account is None or not is_email_verified(account):
+        return
+    contact = await _account_contact(db, account.email, organisation_id, revive=True)
     await contacts_service.link_verified_account(
-        db, contact, booking_email=buyer.email, user_id=buyer.id
+        db, contact, booking_email=account.email, user_id=account.id
     )
     # Only a contact this account now holds: a refused link (erased, or linked to
     # another account) leaves the order with no contact rather than someone else's.
-    if contact.user_id == buyer.id:
+    if contact.user_id == account.id:
         order.contact_id = contact.id
 
 
@@ -134,19 +139,25 @@ async def backfill_account_buyer(
 ) -> bool:
     """Link an old online order to its buyer's contact (#1986 slice 3). Flushes.
 
-    Returns False only when the order is refused (the contact is linked to
-    another account), so the caller can count it. Never writes a forgotten
-    person back: the contact row is read under a lock and decided on as read. An
-    erased contact, or one erased before the link lands, is linked as a tombstone
-    (it holds no details), so the order leaves the backlog. A new contact is
-    created without reviving anything.
+    Returns False when the order is refused, so the caller can count it: the
+    account is no longer verified (or gone), or its contact is linked to another
+    account. The account is read again under its lock first, so an email change or
+    an unverification after the page was loaded is seen, never a stale copy. The
+    contact row is then read under a lock and decided on as read. An erased
+    contact, or one erased before the link lands, is linked as a tombstone (it
+    holds no details), so the order leaves the backlog. A new contact is created
+    without reviving anything.
     """
-    await contacts_service.lock_account(db, buyer.id)
+    account = await contacts_service.lock_account(db, buyer.id)
+    if account is None or not is_email_verified(account):
+        return False
     existing = await contacts_service.find_by_email(
-        db, organisation_id, buyer.email, lock=True
+        db, organisation_id, account.email, lock=True
     )
     if existing is None:
-        contact = await _account_contact(db, buyer, organisation_id, revive=False)
+        contact = await _account_contact(
+            db, account.email, organisation_id, revive=False
+        )
     else:
         contact = existing
     if contact.erased_at is not None:
@@ -154,7 +165,7 @@ async def backfill_account_buyer(
         await db.flush()
         return True
     await contacts_service.link_verified_account(
-        db, contact, booking_email=buyer.email, user_id=buyer.id
+        db, contact, booking_email=account.email, user_id=account.id
     )
     if contact.erased_at is not None:
         # Erased while the link waited (link_verified_account re-reads the row):
@@ -163,7 +174,7 @@ async def backfill_account_buyer(
         order.contact_id = contact.id
         await db.flush()
         return True
-    if contact.user_id == buyer.id:
+    if contact.user_id == account.id:
         order.contact_id = contact.id
         await db.flush()
         return True
