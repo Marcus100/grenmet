@@ -126,6 +126,7 @@ async def test_a_listed_card_carries_only_the_public_fields(
                 "price_varies": False,
                 "currency": "XCD",
                 "duration_min": 120,
+                "duration_varies": False,
             }
         ],
     }

@@ -47,7 +47,7 @@ import {
 } from "../lib/booking-form";
 import {
   formatDateTime,
-  formatDuration,
+  formatDurationFrom,
   formatPrice,
   localDay,
   rebookInterval,
@@ -449,7 +449,11 @@ function BookAgain({
             >
               <span className="service-name">{service.name}</span>
               <span className="muted">
-                {formatDuration(service.duration_min)} ·{" "}
+                {formatDurationFrom(
+                  service.duration_min,
+                  service.duration_varies
+                )}{" "}
+                ·{" "}
                 {formatPrice(
                   service.price_minor,
                   storefront.currency,

@@ -161,6 +161,15 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
 
+/**
+ * A service's length. When the providers take different times it is the
+ * shortest, shown as "From 60 min", the same way a starting price is (#2054).
+ */
+export function formatDurationFrom(minutes: number, varies = false): string {
+  const label = formatDuration(minutes);
+  return varies ? `From ${label}` : label;
+}
+
 /** A whole number of hours with the right noun: "1 hour", "24 hours". */
 export function formatHours(hours: number): string {
   return `${hours} ${hours === 1 ? "hour" : "hours"}`;

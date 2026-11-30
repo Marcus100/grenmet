@@ -594,6 +594,11 @@ export {
   useBookingsCreateException,
 } from "./useBookingsCreateException.js";
 export {
+  bookingsCreateExternalCalendarMutationKey,
+  bookingsCreateExternalCalendarMutationOptions,
+  useBookingsCreateExternalCalendar,
+} from "./useBookingsCreateExternalCalendar.js";
+export {
   bookingsCreateMyOrganisationMutationKey,
   bookingsCreateMyOrganisationMutationOptions,
   useBookingsCreateMyOrganisation,
@@ -633,6 +638,11 @@ export {
   bookingsDeleteExceptionMutationOptions,
   useBookingsDeleteException,
 } from "./useBookingsDeleteException.js";
+export {
+  bookingsDeleteExternalCalendarMutationKey,
+  bookingsDeleteExternalCalendarMutationOptions,
+  useBookingsDeleteExternalCalendar,
+} from "./useBookingsDeleteExternalCalendar.js";
 export {
   bookingsGetAgendaQueryKey,
   bookingsGetAgendaQueryOptions,
@@ -749,6 +759,11 @@ export {
   useBookingsListExceptions,
 } from "./useBookingsListExceptions.js";
 export {
+  bookingsListExternalCalendarsQueryKey,
+  bookingsListExternalCalendarsQueryOptions,
+  useBookingsListExternalCalendars,
+} from "./useBookingsListExternalCalendars.js";
+export {
   bookingsListGalleryQueryKey,
   bookingsListGalleryQueryOptions,
   useBookingsListGallery,
@@ -813,6 +828,11 @@ export {
   bookingsRecordManualDepositMutationOptions,
   useBookingsRecordManualDeposit,
 } from "./useBookingsRecordManualDeposit.js";
+export {
+  bookingsRefreshExternalCalendarMutationKey,
+  bookingsRefreshExternalCalendarMutationOptions,
+  useBookingsRefreshExternalCalendar,
+} from "./useBookingsRefreshExternalCalendar.js";
 export {
   bookingsRemoveGalleryPhotoMutationKey,
   bookingsRemoveGalleryPhotoMutationOptions,
@@ -898,6 +918,11 @@ export {
   bookingsUndoDepositReceivedMutationOptions,
   useBookingsUndoDepositReceived,
 } from "./useBookingsUndoDepositReceived.js";
+export {
+  bookingsUpdateExternalCalendarMutationKey,
+  bookingsUpdateExternalCalendarMutationOptions,
+  useBookingsUpdateExternalCalendar,
+} from "./useBookingsUpdateExternalCalendar.js";
 export {
   bookingsUpdateProviderMutationKey,
   bookingsUpdateProviderMutationOptions,

@@ -17,13 +17,13 @@ then validated after the table commit under a short lock timeout (the same patte
 as the reminder lead time). The downgrade drops the table and the column only.
 
 Revision ID: bookingwaitlist20261130
-Revises: bookingproviderprice20261130
+Revises: bookingexternalcal20261130
 """
 
 from alembic import op
 
 revision = "bookingwaitlist20261130"
-down_revision = "bookingproviderprice20261130"
+down_revision = "bookingexternalcal20261130"
 branch_labels = None
 depends_on = None
 

@@ -73,3 +73,14 @@ class WaitlistRefusedError(BookingConflictError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.extra["code"] = code
+
+
+class ExternalCalendarLimitError(AppException):
+    """409 when an organisation already has its maximum of external calendars (#1977)."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            f"An organisation can connect at most {limit} external calendars",
+            status.HTTP_409_CONFLICT,
+        )
+        self.extra["code"] = "EXTERNAL_CALENDAR_LIMIT"

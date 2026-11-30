@@ -248,6 +248,29 @@ async def enqueue_booking_reminders(ctx: dict[str, Any]) -> int:
     return result
 
 
+@monitored(schedule="3,18,33,48 * * * *", checkin_margin=5, max_runtime=14)
+async def refresh_external_calendars(ctx: dict[str, Any]) -> int:
+    """Read every enabled provider's external ICS calendar and store its busy time
+    (#1977). The fetch is outbound-guarded and runs outside any database transaction."""
+    from src.bookings import external_calendar
+    from src.database import async_session_factory
+
+    try:
+        result = await external_calendar.refresh_due_feeds(async_session_factory)
+    except Exception:
+        await operational_metrics.record_job(
+            ctx.get("redis"),
+            "refresh_external_calendars",
+            str(ctx.get("job_id", "")),
+            False,
+        )
+        raise
+    await operational_metrics.record_job(
+        ctx.get("redis"), "refresh_external_calendars", str(ctx.get("job_id", "")), True
+    )
+    return result
+
+
 @monitored(schedule="12 * * * *", checkin_margin=10, max_runtime=10)
 async def enqueue_event_reminders(ctx: dict[str, Any]) -> int:
     """Queue 24-hour reminders for Events ticket holders (idempotent)."""
@@ -1094,6 +1117,7 @@ class WorkerSettings:
         drain_outbox,
         enqueue_booking_reminders,
         enqueue_event_reminders,
+        refresh_external_calendars,
         expire_unpaid_bookings,
         expire_pending_bookings,
         complete_finished_bookings,
@@ -1163,6 +1187,8 @@ class WorkerSettings:
         # Event reminders (events starting in 23-24 hours), hourly; one per member
         # and event start time.
         cron(enqueue_event_reminders, minute={12}, run_at_startup=False),
+        # External ICS calendars (#1977): busy time of each provider, every 15 minutes.
+        cron(refresh_external_calendars, minute={3, 18, 33, 48}, run_at_startup=False),
         # Unpaid deposit holds (each booking's snapshot of deposit_hold_minutes, else
         # BOOKINGS_DEPOSIT_HOLD_MINUTES) are cancelled, every 5 minutes.
         cron(

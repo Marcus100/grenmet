@@ -20,12 +20,12 @@ erased contact is never revived by an old order (see ``backfill_account_buyer``)
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ARRAY, ColumnElement, String, any_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -51,6 +51,91 @@ def _nonblank(
 ) -> ColumnElement[bool]:
     """SQL: the column holds a value after trimming (NULL, '' and spaces do not)."""
     return func.nullif(func.trim(column), "").is_not(None)
+
+
+@dataclass(frozen=True)
+class BuyerContact:
+    """What a read of an order's buyer needs from its contact, nothing more."""
+
+    name: str | None
+    phone: str | None
+    email: str | None
+    erased: bool
+
+
+@dataclass(frozen=True)
+class BuyerView:
+    """The buyer an order shows. ``linked`` orders show their contact, never the
+    order's own copy; an ``erased`` contact shows no values at all."""
+
+    name: str | None
+    phone: str | None
+    email: str | None
+    linked: bool
+    erased: bool
+
+
+async def load_buyer_contacts(
+    db: AsyncSession, organisation_id: str | None, orders: Iterable[Order]
+) -> dict[str, BuyerContact]:
+    """The contacts of the given orders, in one query (none when no order is linked).
+
+    Only contacts of ``organisation_id`` are read: a linked order whose contact is
+    another organisation's is not returned, so it shows blank (fail closed). Only the
+    columns a buyer view needs are read, and only for the orders given. The ids
+    are one array parameter: a page can hold more ids than asyncpg allows as
+    separate parameters (32,767).
+    """
+    ids = {order.contact_id for order in orders if order.contact_id is not None}
+    if not ids or organisation_id is None:
+        return {}
+    rows = await db.execute(
+        select(
+            Contact.id, Contact.name, Contact.phone, Contact.email, Contact.erased_at
+        ).where(
+            # One array parameter: postgresql.array() would bind one per id.
+            Contact.id == any_(literal(sorted(ids), ARRAY(String(100)))),
+            Contact.organisation_id == organisation_id,
+        )
+    )
+    return {
+        row.id: BuyerContact(
+            name=row.name,
+            phone=row.phone,
+            email=row.email,
+            erased=row.erased_at is not None,
+        )
+        for row in rows
+    }
+
+
+def buyer_view(order: Order, contacts: Mapping[str, BuyerContact]) -> BuyerView:
+    """The buyer to show for an order (#1986 slice 4, the read switch).
+
+    A linked order reads its contact. An erased contact, or a linked order whose
+    contact is not in ``contacts`` (the caller did not load it), shows nothing:
+    the order's columns are never a fallback for a linked order. Only an unlinked
+    order (no contact: unverified account, legacy organiser, or a sale with no
+    name or phone) shows its own columns.
+    """
+    if order.contact_id is None:
+        return BuyerView(
+            name=order.buyer_name,
+            phone=order.buyer_phone,
+            email=None,
+            linked=False,
+            erased=False,
+        )
+    contact = contacts.get(order.contact_id)
+    if contact is None or contact.erased:
+        return BuyerView(name=None, phone=None, email=None, linked=True, erased=True)
+    return BuyerView(
+        name=contact.name,
+        phone=contact.phone,
+        email=contact.email,
+        linked=True,
+        erased=False,
+    )
 
 
 async def organisation_for_listing(db: AsyncSession, listing_id: object) -> str | None:

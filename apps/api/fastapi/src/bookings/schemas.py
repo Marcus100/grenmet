@@ -1498,6 +1498,13 @@ class BookingPublicService(BaseModel):
         default=None,
         description="The longest length when the providers differ, else null.",
     )
+    duration_varies: bool = Field(
+        default=False,
+        description=(
+            'The length differs between providers: show it as "From <length>". '
+            "`duration_min` is the shortest."
+        ),
+    )
     price_minor: int = Field(
         description="The lowest price across the providers, or the only price."
     )
@@ -1717,7 +1724,13 @@ class BookingFeaturedService(BaseModel):
         ),
     )
     currency: str = Field(description="The business's currency, such as `XCD`.")
-    duration_min: int
+    duration_min: int = Field(
+        description="The shortest length across the providers, or the only one."
+    )
+    duration_varies: bool = Field(
+        default=False,
+        description='The length differs between providers: show it as "From <length>".',
+    )
 
 
 class BookingPublicBusiness(BaseModel):
@@ -2441,3 +2454,54 @@ class BookingWaitlistSettings(BaseModel):
 
 class BookingWaitlistSettingsUpdate(BaseModel):
     enabled: bool
+
+
+class ExternalCalendarFeedCreate(BaseModel):
+    """An external ICS calendar for one provider. ``url`` is a secret: it is stored
+    as given and never returned in full."""
+
+    provider_id: uuid.UUID
+    url: Annotated[
+        str,
+        Field(
+            min_length=8,
+            max_length=2048,
+            description="The https address of the provider's calendar (ICS). Treated as a secret.",
+        ),
+    ]
+    enabled: bool = True
+    stale_after_minutes: Annotated[int, Field(ge=15, le=1440)] = 60
+
+
+class ExternalCalendarFeedUpdate(BaseModel):
+    enabled: bool | None = None
+    stale_after_minutes: Annotated[int, Field(ge=15, le=1440)] | None = None
+
+
+class ExternalCalendarFeedPublic(BaseModel):
+    """Studio's view of a feed. The address shows its host only."""
+
+    id: uuid.UUID
+    provider_id: uuid.UUID
+    url_masked: str = Field(
+        description="The https host; the path and query are hidden."
+    )
+    enabled: bool
+    stale_after_minutes: int
+    last_attempt_at: UtcDateTime | None = None
+    last_success_at: UtcDateTime | None = None
+    last_error: str | None = Field(
+        default=None,
+        description="Short code: unsafe_url, fetch_failed or not_calendar. Never remote text.",
+    )
+    recurring_skipped: int = Field(
+        description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+    )
+    stale: bool = Field(
+        description=(
+            "True when this enabled feed's last successful read is older than its stale "
+            "window, or it has never succeeded. Only enabled feeds can be stale or block "
+            "slots; the last known busy time still blocks slots while stale."
+        )
+    )
+    created_at: UtcDateTime

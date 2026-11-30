@@ -31,5 +31,15 @@ export type BookingFeaturedService = {
    * @type string
    */
   currency: string;
+  /**
+   * @description The shortest length across the providers, or the only one.
+   * @type integer
+   */
   duration_min: number;
+  /**
+   * @description The length differs between providers: show it as "From <length>".
+   * @default false
+   * @type boolean | undefined
+   */
+  duration_varies?: boolean;
 };

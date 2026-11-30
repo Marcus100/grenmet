@@ -25,7 +25,7 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "bookingwaitlist20261130"
-PARENT = "bookingproviderprice20261130"
+PARENT = "bookingexternalcal20261130"
 COLUMN = "waitlist_enabled"
 TABLE = "waitlist_entry"
 CHECKS = (

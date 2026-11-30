@@ -4,6 +4,7 @@ import type {
   BookingClosurePublic,
   BookingExceptionPublic,
   BookingMyOrganisation,
+  BookingProviderOffer,
   BookingProviderSettings,
   BookingSettings,
 } from "@barrelsgd/api-client";
@@ -17,6 +18,7 @@ import {
   listClosures,
   listExceptions,
   listGallery,
+  listProviderOffers,
 } from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
@@ -91,6 +93,49 @@ export async function loadTimeOffByProvider(
     )
   );
   return new Map(entries);
+}
+
+/**
+ * Each provider's own prices and lengths, keyed by provider id (#2054). One request
+ * per provider. A failure only blanks that provider's rows, so the rest of the
+ * People section stays editable.
+ */
+export async function loadOffersByProvider(
+  session: StudioSession,
+  organisationId: string,
+  providers: BookingProviderSettings[],
+  returnTo: string
+): Promise<Map<string, BookingProviderOffer[] | null>> {
+  const entries = await Promise.all(
+    providers.map(
+      async (item) =>
+        [
+          item.id,
+          await loadOffers(
+            session.accessToken,
+            organisationId,
+            item.id,
+            returnTo
+          ),
+        ] as const
+    )
+  );
+  return new Map(entries);
+}
+
+/** One provider's overrides, or null when they cannot be read (see readFailed). */
+async function loadOffers(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  returnTo: string
+): Promise<BookingProviderOffer[] | null> {
+  try {
+    return await listProviderOffers(accessToken, organisationId, providerId);
+  } catch (error) {
+    readFailed(error, returnTo);
+    return null;
+  }
 }
 
 /**

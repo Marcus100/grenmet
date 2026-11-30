@@ -620,6 +620,68 @@ class CalendarFeed(Base):
     rotated_at: Mapped[datetime | None]
 
 
+class ExternalCalendarFeed(Base):
+    """A provider's external ICS calendar (inbound): its busy time blocks slots.
+
+    One feed per provider. ``url`` is the address as the business gave it: a secret
+    token, so it is never logged, echoed back or sent to Sentry. ``last_error`` is a
+    short code, never the remote text. ``recurring_skipped`` counts recurring series
+    that are not expanded, so Studio can warn.
+    """
+
+    __tablename__ = "external_calendar_feed"
+    __table_args__ = (
+        sa.UniqueConstraint("provider_id", name="external_calendar_feed_provider_key"),
+        sa.CheckConstraint(
+            "stale_after_minutes BETWEEN 15 AND 1440", name="stale_window"
+        ),
+        sa.CheckConstraint("recurring_skipped >= 0", name="recurring"),
+        sa.Index("ix_external_calendar_feed_organisation", "organisation_id"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id")
+    )
+    provider_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.provider.id", ondelete="CASCADE")
+    )
+    url: Mapped[str] = mapped_column(String(2048))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    stale_after_minutes: Mapped[int] = mapped_column(default=60)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    last_attempt_at: Mapped[datetime | None]
+    last_success_at: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(String(40))
+    recurring_skipped: Mapped[int] = mapped_column(default=0)
+
+
+class ExternalBusyPeriod(Base):
+    """A busy period imported from an external feed (naive UTC). No title or reason.
+
+    Replaced in one transaction each time its feed is read successfully.
+    """
+
+    __tablename__ = "external_busy_period"
+    __table_args__ = (
+        sa.CheckConstraint("ends_at > starts_at", name="period"),
+        sa.Index("ix_external_busy_period_feed_starts", "feed_id", "starts_at"),
+        SCHEMA,
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    feed_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.external_calendar_feed.id", ondelete="CASCADE")
+    )
+    starts_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+
+
 class Customer(Base):
     """A business's customer: the booking-side role of one contact (ADR-0028)."""
 
