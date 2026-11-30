@@ -1,3 +1,5 @@
+from fastapi import status
+
 from src.exceptions import AppException, NotFoundError
 
 
@@ -76,6 +78,16 @@ class CapWebhookUrlError(AppException):
             "Webhook URL must be an https address on a public host, "
             "with no username or password and no fragment.",
             422,
+        )
+
+
+class CapWebhookSecretStorageUnavailableError(AppException):
+    """No ``ORG_SECRET_ENCRYPTION_KEYS`` configured: a signing secret cannot be stored (503)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Secret storage is not configured; contact the platform operator",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

@@ -1,0 +1,235 @@
+"""CAP webhook signing secrets at rest: sealed on create, read plain or sealed, backfilled.
+
+Nothing touches the network: the POST goes to a mock transport and DNS is table-driven.
+"""
+
+import logging
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap import service as cap_service
+from src.cap import webhook_secrets
+from src.cap.exceptions import CapWebhookSecretStorageUnavailableError
+from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
+from src.cap.schemas import CapWebhookCreate
+from src.organisations.config import organisations_settings
+from src.utils import secret_box
+from src.utils.signing import sign_body
+from src.webhooks_out import ssrf
+from src.worker import publishers
+from src.worker.publishers import PublishError, publish_webhooks
+from tests.factories import make_user
+
+HOOK_URL = "https://hooks.test/cap"
+PLAIN = "plain-signing-secret-for-legacy-rows-0123456789"
+
+
+@pytest.fixture(autouse=True)
+def _table_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"] if host == "hooks.test" else []
+
+    monkeypatch.setattr(ssrf, "resolve_host", resolve)
+
+
+@pytest.fixture
+def keys(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    value = [Fernet.generate_key().decode()]
+    monkeypatch.setattr(organisations_settings, "ORG_SECRET_ENCRYPTION_KEYS", value)
+    return value
+
+
+async def _hook(
+    db: AsyncSession, stored: str | None, url: str = HOOK_URL
+) -> CapWebhook:
+    row = CapWebhook(
+        name="hook",
+        url=url,
+        secret_ref=stored,
+        status=CapIntegrationStatus.ACTIVE,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def _deliver(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[httpx.Request], dict[str, object]]:
+    received: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        received.append(request)
+        return httpx.Response(200)
+
+    def factory() -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(publishers, "webhook_client_factory", factory)
+    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    result = await publish_webhooks(session=db, job=job, http_client=factory())
+    return received, result
+
+
+# --- create ----------------------------------------------------------------------------
+
+
+async def test_create_stores_a_sealed_secret_that_is_not_the_plain_one(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    created = await cap_service.create_webhook(
+        session=db_async,
+        current_user=su,
+        payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+    )
+    stored = await db_async.get(CapWebhook, created.id)
+    assert stored is not None
+    assert stored.secret_ref is not None
+    assert secret_box.is_encrypted(stored.secret_ref)
+    assert created.signing_secret not in stored.secret_ref
+    assert secret_box.decrypt(stored.secret_ref, keys) == created.signing_secret
+
+
+async def test_create_without_keys_is_refused_and_writes_nothing(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(organisations_settings, "ORG_SECRET_ENCRYPTION_KEYS", [])
+    su = await make_user(db_async, superuser=True)
+    with pytest.raises(CapWebhookSecretStorageUnavailableError) as raised:
+        await cap_service.create_webhook(
+            session=db_async,
+            current_user=su,
+            payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+        )
+    assert raised.value.status_code == 503
+    rows = await db_async.execute(select(CapWebhook))
+    assert rows.scalars().first() is None
+
+
+# --- reader and delivery ---------------------------------------------------------------
+
+
+def test_reader_returns_a_plain_legacy_value_unchanged() -> None:
+    assert webhook_secrets.read_signing_secret(PLAIN) == PLAIN
+
+
+def test_reader_unseals_a_boxed_value(keys: list[str]) -> None:
+    sealed = secret_box.encrypt(PLAIN, keys)
+    assert webhook_secrets.read_signing_secret(sealed) == PLAIN
+
+
+@pytest.mark.usefixtures("keys")
+async def test_delivery_signs_a_legacy_plain_row(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _hook(db_async, PLAIN)
+    received, _ = await _deliver(db_async, monkeypatch)
+    assert len(received) == 1
+    body = received[0].content
+    assert received[0].headers["X-Cap-Signature"] == sign_body(PLAIN, body)
+
+
+async def test_delivery_signs_a_boxed_row(
+    db_async: AsyncSession, keys: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _hook(db_async, secret_box.encrypt(PLAIN, keys))
+    received, _ = await _deliver(db_async, monkeypatch)
+    assert len(received) == 1
+    body = received[0].content
+    assert received[0].headers["X-Cap-Signature"] == sign_body(PLAIN, body)
+
+
+@pytest.mark.usefixtures("keys")
+async def test_delivery_skips_a_boxed_row_it_cannot_unseal_without_posting(
+    db_async: AsyncSession,
+) -> None:
+    other = [Fernet.generate_key().decode()]
+    await _hook(db_async, secret_box.encrypt(PLAIN, other))
+    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    received: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        received.append(request)
+        return httpx.Response(200)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(PublishError) as raised:
+            await publish_webhooks(session=db_async, job=job, http_client=client)
+    assert received == []
+    assert raised.value.details["failures"][0]["error"] == "signing secret unreadable"
+
+
+@pytest.mark.usefixtures("keys")
+async def test_delivery_without_a_secret_stays_unsigned(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _hook(db_async, None)
+    received, _ = await _deliver(db_async, monkeypatch)
+    assert len(received) == 1
+    assert "X-Cap-Signature" not in received[0].headers
+
+
+# --- backfill --------------------------------------------------------------------------
+
+
+async def test_backfill_seals_plain_rows_and_leaves_boxed_rows_alone(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    boxed = secret_box.encrypt("boxed-secret-value-0123456789abcdef", keys)
+    plain_row = await _hook(db_async, PLAIN)
+    boxed_row = await _hook(db_async, boxed, url="https://other.hooks.test/x")
+    unsigned = await _hook(db_async, None, url="https://third.hooks.test/x")
+
+    converted = await webhook_secrets.backfill_batch(db_async, limit=50)
+    await db_async.commit()
+
+    assert converted == 1
+    await db_async.refresh(plain_row)
+    await db_async.refresh(boxed_row)
+    await db_async.refresh(unsigned)
+    assert secret_box.decrypt(plain_row.secret_ref or "", keys) == PLAIN
+    assert boxed_row.secret_ref == boxed
+    assert unsigned.secret_ref is None
+
+
+@pytest.mark.usefixtures("keys")
+async def test_backfill_is_idempotent_and_batched(
+    db_async: AsyncSession,
+) -> None:
+    for index in range(3):
+        await _hook(db_async, PLAIN, url=f"https://h{index}.hooks.test/x")
+    assert await webhook_secrets.backfill_batch(db_async, limit=2) == 2
+    await db_async.commit()
+    assert await webhook_secrets.backfill_batch(db_async, limit=2) == 1
+    await db_async.commit()
+    assert await webhook_secrets.backfill_batch(db_async, limit=2) == 0
+
+
+async def test_backfill_does_nothing_without_keys_and_never_logs_the_secret(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(organisations_settings, "ORG_SECRET_ENCRYPTION_KEYS", [])
+    row = await _hook(db_async, PLAIN)
+    caplog.set_level(logging.DEBUG)
+    assert await webhook_secrets.backfill_batch(db_async, limit=50) == 0
+    await db_async.refresh(row)
+    assert row.secret_ref == PLAIN
+    assert PLAIN not in caplog.text
+
+
+@pytest.mark.usefixtures("keys")
+async def test_backfill_never_logs_the_secret(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    await _hook(db_async, PLAIN)
+    caplog.set_level(logging.DEBUG)
+    await webhook_secrets.backfill_batch(db_async, limit=50)
+    assert PLAIN not in caplog.text

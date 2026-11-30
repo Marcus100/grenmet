@@ -397,6 +397,26 @@ async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
     return linked
 
 
+@monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
+async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
+    """Seal a bounded batch of plain CAP webhook signing secrets (#2112).
+
+    Idempotent: only plain rows are selected, and a run that dies before its
+    commit is redone. Never logs a secret, only the count."""
+    from src.cap import webhook_secrets
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        sealed = await webhook_secrets.backfill_batch(session, limit=100)
+        await session.commit()
+    logger.info(
+        "backfill_cap_webhook_secrets sealed=%s job_id=%s",
+        sealed,
+        ctx.get("job_id", ""),
+    )
+    return sealed
+
+
 @monitored(schedule="17 5 * * *", checkin_margin=30, max_runtime=15)
 async def evaluate_paused_businesses(ctx: dict[str, Any]) -> int:
     """Pause or resume Bookings businesses by their trial and subscription (ADR-0066
@@ -1035,6 +1055,7 @@ class WorkerSettings:
         evaluate_paused_businesses,
         expire_unpaid_event_orders,
         backfill_event_buyer_contacts,
+        backfill_cap_webhook_secrets,
         reconcile_provider_refunds,
         send_wis2_publications,
         run_notification_sweeps,
@@ -1126,6 +1147,12 @@ class WorkerSettings:
         cron(
             backfill_event_buyer_contacts,
             minute=set(range(0, 60, 10)),
+            run_at_startup=False,
+        ),
+        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
+        cron(
+            backfill_cap_webhook_secrets,
+            minute=set(range(3, 60, 10)),
             run_at_startup=False,
         ),
         cron(reconcile_provider_refunds, hour=4, minute=40, run_at_startup=False),

@@ -22,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap import attachments
+from src.cap import attachments, webhook_secrets
 from src.cap.images import render_area_map, render_social_image
 from src.cap.models import (
     CapAlert,
@@ -34,7 +34,7 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
-from src.utils import pinned_post
+from src.utils import pinned_post, secret_box
 from src.utils.signing import sign_body
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -113,7 +113,18 @@ async def publish_webhooks(
                 continue
             headers = {"Content-Type": "application/json"}
             if hook.secret_ref:
-                headers["X-Cap-Signature"] = sign_body(hook.secret_ref, body)
+                try:
+                    key = webhook_secrets.read_signing_secret(hook.secret_ref)
+                except secret_box.SecretBoxError:
+                    # Never send unsigned when a secret was set: skip this receiver.
+                    failures.append(
+                        {
+                            "webhook_id": str(hook.id),
+                            "error": "signing secret unreadable",
+                        }
+                    )
+                    continue
+                headers["X-Cap-Signature"] = sign_body(key, body)
             try:
                 response = await pinned_post.post_pinned(
                     client,

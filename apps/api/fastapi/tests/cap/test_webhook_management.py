@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,8 @@ from src.cap.models import (
 )
 from src.cap.schemas import CapWebhookCreate, CapWebhookUpdate
 from src.exceptions import AuthorizationError
+from src.organisations.config import organisations_settings
+from src.utils import secret_box
 from src.webhooks_out import ssrf
 from src.worker import publishers
 from src.worker.publishers import PublishError, publish_webhooks
@@ -40,6 +43,15 @@ DNS = {
 # Only numeric host forms (IPv4 in decimal, hex or octal, IPv6 with an embedded
 # IPv4) are sent to the real resolver: they need no DNS query.
 _NUMERIC_HOST = re.compile(r"[0-9a-fA-Fx.:]+")
+
+
+@pytest.fixture(autouse=True)
+def _secret_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        organisations_settings,
+        "ORG_SECRET_ENCRYPTION_KEYS",
+        [Fernet.generate_key().decode()],
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +97,15 @@ async def test_create_returns_the_secret_once_and_listing_never_does(
     assert len(created.signing_secret) >= 32
     stored = await db_async.get(CapWebhook, created.id)
     assert stored is not None
-    assert stored.secret_ref == created.signing_secret
+    # Stored sealed, never plain; the once-only response still carries the secret.
+    assert stored.secret_ref is not None
+    assert stored.secret_ref != created.signing_secret
+    assert (
+        secret_box.decrypt(
+            stored.secret_ref, organisations_settings.ORG_SECRET_ENCRYPTION_KEYS
+        )
+        == created.signing_secret
+    )
     assert stored.status == CapIntegrationStatus.ACTIVE
 
     listing = await cap_service.list_integrations(session=db_async, current_user=su)
