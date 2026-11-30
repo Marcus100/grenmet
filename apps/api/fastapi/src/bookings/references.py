@@ -78,6 +78,22 @@ async def next_reference(session: AsyncSession, profile: BookingProfile) -> str:
     return format_reference(prefix, number)
 
 
+async def reserve_committed(profile: BookingProfile, count: int) -> tuple[str, int]:
+    """Take ``count`` numbers in a short transaction of its own, committed here.
+
+    Used by bulk imports, which must reserve their block before they write any
+    booking: the profile row lock is then held only for this one ``UPDATE``, never
+    while another transaction waits on a booking the import holds. Numbers in the
+    block that go unused stay unused. That leaves gaps, which is fine: references
+    must be unique, not gap-free."""
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        block = await reserve(session, profile, count)
+        await session.commit()
+    return block
+
+
 # Bookings numbered per business in one transaction, and businesses per worker run.
 BACKFILL_BOOKINGS = 500
 BACKFILL_ORGANISATIONS = 10

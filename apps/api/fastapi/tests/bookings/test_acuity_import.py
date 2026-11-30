@@ -12,8 +12,9 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from src.bookings import acuity_import, references
 from src.bookings import service as booking_service
@@ -382,6 +383,86 @@ async def test_a_dry_run_keeps_the_counter_and_an_import_numbers_every_booking(
     assert report.created == 7
     assert report.emails_queued == 5
     assert len(await _emails(db_async, salon.org_id)) == 5
+
+
+async def test_references_are_reserved_before_any_booking_is_written(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import takes the profile counter before it writes a booking. Public
+    booking takes the counter first too, so the reverse order can deadlock (#2131)."""
+    salon = await _salon(db_async)
+    events: list[str] = []
+    reserve_committed = references.reserve_committed
+
+    async def spy(profile: BookingProfile, count: int) -> tuple[str, int]:
+        events.append("reserve")
+        return await reserve_committed(profile, count)
+
+    def before_flush(
+        session: Session, _flush_context: object, _instances: object
+    ) -> None:
+        if any(isinstance(obj, Booking) for obj in session.new):
+            events.append("insert")
+
+    monkeypatch.setattr(references, "reserve_committed", spy)
+    event.listen(Session, "before_flush", before_flush)
+    try:
+        report = await _run(db_async, salon, apply=True)
+    finally:
+        event.remove(Session, "before_flush", before_flush)
+
+    assert report.created == 7
+    assert events.count("reserve") == 1
+    assert "insert" in events
+    assert events.index("reserve") < events.index("insert")
+
+
+async def test_the_block_covers_every_data_row_and_unused_numbers_are_gaps(
+    db_async: AsyncSession,
+) -> None:
+    salon = await _salon(db_async)
+    report = await _run(db_async, salon, apply=True)
+
+    # One number per data row was reserved; only the created bookings use the first.
+    prefix = references.prefix_for_slug(salon.slug)
+    bookings = await _bookings(db_async, salon.org_id)
+    assert sorted(b.reference for b in bookings) == sorted(
+        f"{prefix}-{number}"
+        for number in range(
+            references.FIRST_NUMBER, references.FIRST_NUMBER + report.created
+        )
+    )
+    profile = await db_async.scalar(
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == salon.org_id)
+        .execution_options(populate_existing=True)
+    )
+    assert profile is not None
+    assert profile.reference_next == references.FIRST_NUMBER + report.rows_read
+
+
+async def test_a_row_rolled_back_by_the_database_leaves_earlier_rows_mail_intact(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row 2 clashes with row 1 in the database (the in-memory overlap check is
+    bypassed), so its savepoint rolls back after row 1's contact was read. Row 1's
+    mail must still be queued, with no lazy load on a rolled-back object (#2131)."""
+    salon = await _salon(db_async)
+
+    async def no_overlap(*_args: object) -> bool:
+        return False
+
+    monkeypatch.setattr(acuity_import._Importer, "_overlaps", no_overlap)
+    csv_text = _rows(
+        '3001,"December 3, 2026 10:00 am",Ana,Mother,,ana@example.com,Chin,Jeriann,,',
+        '3002,"December 3, 2026 10:00 am",Ana,Mother,473-555-0301,ana@example.com,Chin,Jeriann,,',
+    )
+    report = await _run(db_async, salon, apply=True, notify=True, csv_text=csv_text)
+
+    assert report.created == 1
+    assert len(report.overlaps) == 1
+    assert report.emails_queued == 1
+    assert len(await _emails(db_async, salon.org_id)) == 1
 
 
 async def test_buffers_are_kept_in_the_blocked_range(db_async: AsyncSession) -> None:

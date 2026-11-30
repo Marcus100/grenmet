@@ -526,9 +526,13 @@ class _Importer:
         since: datetime,
         now: datetime,
         already: set[str],
+        block: tuple[str, int] | None = None,
     ) -> None:
         self.session = session
         self.profile = profile
+        # (prefix, first number) reserved before any row was written, or None for a
+        # dry run, which writes nothing that keeps its references.
+        self.block = block
         self.zone = ZoneInfo(profile.timezone)
         self.providers = providers
         self.options = options
@@ -570,18 +574,25 @@ class _Importer:
         return self.report
 
     async def _finish(self) -> None:
-        """Give the created bookings their references and queue their mail.
+        """Number the created bookings from the reserved block and queue their mail.
 
-        This runs once, after every row, so the profile's counter row is locked only
-        from here to the commit. Public bookings for the business wait on that lock,
-        so a per-row lock would hold them for the whole import."""
+        No profile lock is taken here: the block was reserved before the first row
+        (see :func:`import_csv`). A savepoint rolled back by a later row can expire
+        the objects an earlier row kept, so each one is reloaded before it is read."""
         if not self.pending:
             return
-        prefix, first = await references.reserve(
-            self.session, self.profile, len(self.pending)
-        )
-        for offset, (booking, *_rest) in enumerate(self.pending):
-            booking.reference = references.format_reference(prefix, first + offset)
+        # Reload first: a refresh would discard an unflushed reference.
+        seen: set[int] = set()
+        for row in self.pending:
+            for obj in row:
+                if id(obj) not in seen:
+                    seen.add(id(obj))
+                    await self.session.refresh(obj)
+        await self.session.refresh(self.profile)
+        if self.block is not None:
+            prefix, first = self.block
+            for offset, (booking, *_rest) in enumerate(self.pending):
+                booking.reference = references.format_reference(prefix, first + offset)
         await self.session.flush()
         for booking, svc, provider, customer, contact in self.pending:
             if self.options.notify and contact.email:
@@ -826,10 +837,16 @@ async def import_csv(
     csv_text: str,
     options: ImportOptions,
     now: datetime | None = None,
+    apply: bool = False,
 ) -> ImportReport:
     """Read the export and write what it can, in the session's transaction.
 
     Flushes only. :func:`run_import` decides whether the transaction is kept.
+
+    When ``apply`` is set, the references for every data row are reserved first, in
+    a separate committed transaction (:func:`references.reserve_committed`). The
+    reservation is an upper bound: one number per data row. Rows that are skipped
+    leave their numbers unused, which leaves gaps. A dry run reserves nothing.
     """
     moment = now or utc_now()
     profile = await session.scalar(
@@ -858,8 +875,13 @@ async def import_csv(
         )
     )
     already = {key for key in imported_keys if key is not None}
+    block = None
+    if apply:
+        rows = sum(1 for _ in csv.DictReader(io.StringIO(csv_text.replace("\x00", ""))))
+        if rows:
+            block = await references.reserve_committed(profile, rows)
     importer = _Importer(
-        session, profile, services, providers, options, since, moment, already
+        session, profile, services, providers, options, since, moment, already, block
     )
     importer.report.unknown_headers = unknown
     importer.report.column_map = dict(mapping)
@@ -896,6 +918,7 @@ async def run_import(
         csv_text=csv_text,
         options=options,
         now=now,
+        apply=apply,
     )
     if announce is not None:
         announce(f"Target: {report.target}")
