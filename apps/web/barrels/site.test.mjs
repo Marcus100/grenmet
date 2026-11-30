@@ -937,7 +937,21 @@ test("vertical padding respects the top and bottom safe-area insets", () => {
   );
   assert.match(
     css,
-    /padding-bottom: max\(\s*calc\(var\(--line-height-heading-lg\) \* 3\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u,
-    "privacy-open bottom padding clears the home indicator"
+    /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    "privacy-open clearance adds the home indicator inset"
   );
+});
+
+// The fixed privacy button and card move up and in by the device insets, so
+// they never sit under a home bar or a landscape notch.
+test("fixed privacy controls offset by the safe-area insets", () => {
+  const css = read("style.css");
+  const offset = (edge) =>
+    new RegExp(
+      `${edge}: calc\\(var\\(--line-height-body-base\\) \\+ env\\(safe-area-inset-${edge}, 0px\\)\\);`,
+      "u"
+    );
+  assert.match(css, offset("bottom"), "privacy button bottom offset");
+  assert.match(css, offset("left"), "privacy button left offset");
+  assert.match(css, offset("right"), "privacy card right offset");
 });

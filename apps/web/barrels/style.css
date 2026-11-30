@@ -393,14 +393,14 @@ button:focus-visible {
 .privacy-card,
 .privacy-open {
   position: fixed;
-  bottom: var(--line-height-body-base);
-  left: var(--line-height-body-base);
+  bottom: calc(var(--line-height-body-base) + env(safe-area-inset-bottom, 0px));
+  left: calc(var(--line-height-body-base) + env(safe-area-inset-left, 0px));
   color: var(--brand-text-primary);
   background: var(--brand-surface);
   box-shadow: var(--brand-shadow-card);
 }
 .privacy-card {
-  right: var(--line-height-body-base);
+  right: calc(var(--line-height-body-base) + env(safe-area-inset-right, 0px));
   max-width: calc(var(--line-height-heading-lg) * 12);
   padding: var(--line-height-body-base);
   color: var(--brand-text-inverse);
@@ -464,9 +464,9 @@ button:focus-visible {
 }
 /* Keep the footer clear of the fixed privacy button. */
 body:has(.privacy-open:not([hidden])) {
-  padding-bottom: max(
-    calc(var(--line-height-heading-lg) * 3),
-    env(safe-area-inset-bottom, 0px)
+  /* The button itself rises by the bottom inset, so the clearance adds it. */
+  padding-bottom: calc(
+    var(--line-height-heading-lg) * 3 + env(safe-area-inset-bottom, 0px)
   );
 }
 
