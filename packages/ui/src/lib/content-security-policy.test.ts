@@ -4,6 +4,7 @@ import {
   buildContentSecurityPolicy,
   type CspApp,
   contentSecurityPolicyHeaders,
+  ENFORCED_APPS,
   sentryReporting,
 } from "./content-security-policy";
 
@@ -399,7 +400,11 @@ describe("Report-Only policies for admin, auth, cap, cms, events, gaa-admin, gms
     }
   );
 
-  it.each(Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[])(
+  it.each(
+    (Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[]).filter(
+      (app) => app !== "admin"
+    )
+  )(
     "%s sends only Report-Only in production and never an enforcing CSP",
     (app) => {
       const headers = contentSecurityPolicyHeaders({
@@ -575,4 +580,103 @@ describe("uploaded images and presigned uploads (#1622)", () => {
       expect(policy["img-src"] ?? []).not.toContain(OBJECT_STORE);
     }
   });
+});
+
+describe("admin enforces its policy", () => {
+  // The enforcing header is the same policy with the reporting directives
+  // removed; the Report-Only header keeps them, so each violation is reported
+  // once and blocked once.
+  const withoutReporting = (policy: string) =>
+    policy
+      .split("; ")
+      .filter((directive) => !directive.startsWith("report-"))
+      .join("; ");
+
+  it("lists admin, and only admin, in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS]).toEqual(["admin"]);
+  });
+
+  it("sends an enforcing CSP and keeps Report-Only with reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
+      "Content-Security-Policy-Report-Only",
+      "Reporting-Endpoints",
+    ]);
+    const [enforcing, reportOnly] = headers;
+    expect(enforcing?.value).toBe(
+      withoutReporting(policyWith(NO_EXTRAS, true))
+    );
+    expect(enforcing?.value).not.toContain("report-");
+    expect(reportOnly?.value).toBe(policyWith(NO_EXTRAS, true));
+    expect(reportOnly?.value).toContain(`report-uri ${REPORT}`);
+  });
+
+  it("enforces the same directives as Report-Only, minus reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    });
+    expect(headers[0]?.value).toBe(withoutReporting(headers[1]?.value ?? ""));
+  });
+
+  it("still sends Sentry's ingest origin in connect-src when enforcing", () => {
+    const enforcing = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      isProduction: true,
+    })[0]?.value;
+    expect(directivesOf(enforcing ?? "")["connect-src"]).toContain(
+      "https://o1.ingest.sentry.io"
+    );
+  });
+
+  it("enforces and keeps Report-Only without a DSN, with no reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      isProduction: true,
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
+      "Content-Security-Policy-Report-Only",
+    ]);
+    expect(headers[0]?.value).toBe(
+      buildContentSecurityPolicy({ app: "admin" })
+    );
+  });
+
+  it("does not enforce outside production", () => {
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "admin",
+        dsn: DSN,
+        isProduction: false,
+      })
+    ).toEqual([]);
+  });
+});
+
+describe("the other apps stay Report-Only", () => {
+  const others = CSP_APPS.filter((app) => app !== "admin");
+
+  it.each(others)(
+    "%s never sends an enforcing Content-Security-Policy",
+    (app) => {
+      const keys = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).map((h) => h.key);
+      expect(keys).toContain("Content-Security-Policy-Report-Only");
+      expect(keys).not.toContain("Content-Security-Policy");
+    }
+  );
 });

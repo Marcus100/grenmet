@@ -355,4 +355,29 @@ async def _run(
     response.status_code = result.status_code
     if result.replayed:
         response.headers["Idempotency-Replayed"] = "true"
+        return await _with_current_buyer(session, org, order_id, result.body)
     return result.body
+
+
+#: The buyer fields an order response carries (the detail and the cancel result's order).
+_BUYER_FIELDS = ("buyer_name", "buyer_phone", "buyer_email")
+
+
+async def _with_current_buyer(
+    session: SessionDep,
+    org: EventsActor,
+    order_id: uuid.UUID,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    """A replay returns the stored response, which holds the buyer as it was when first
+    written. Read the buyer fields again, so an erasure or a corrected contact is seen
+    and nothing erased comes back from the stored copy."""
+    current = (
+        await org_orders.get_order(
+            session, org.organisation_id, order_id, _sees_email(org)
+        )
+    ).model_dump(mode="json")
+    if isinstance(body.get("order"), dict):
+        order = {**body["order"], **{key: current[key] for key in _BUYER_FIELDS}}
+        return {**body, "order": order}
+    return {**body, **{key: current[key] for key in _BUYER_FIELDS if key in body}}

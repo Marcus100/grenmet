@@ -11,8 +11,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // Admin enforces its CSP (ENFORCED_APPS) and keeps the Report-Only header
+  // for reports (docs/security.md). Outside production the helper returns no
+  // headers, and Next rejects an empty rule.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "admin",
