@@ -151,8 +151,16 @@ describe("connectExternalCalendarAction", () => {
       form({ url: SECRET_URL })
     );
     expect(reportError).toHaveBeenCalledTimes(1);
+    // JSON.stringify omits an Error's message, so read the reported error's fields.
+    const reported: unknown = reportError.mock.calls[0]?.[0];
+    expect(reported).toBeInstanceOf(Error);
+    const captured = reported as Error;
+    expect(captured.message).toContain("500");
+    expect(captured.message).not.toMatch(RE_SECRET_TOKEN);
+    expect(captured.stack ?? "").not.toMatch(RE_SECRET_TOKEN);
+    expect(captured.name).not.toMatch(RE_SECRET_TOKEN);
+    expect(state).toMatchObject({ status: "error" });
     expect(JSON.stringify(state)).not.toMatch(RE_SECRET_TOKEN);
-    expect(JSON.stringify(reportError.mock.calls)).not.toMatch(RE_SECRET_TOKEN);
   });
 
   it("refuses a member before any call and says who can connect", async () => {
@@ -258,6 +266,24 @@ describe("setExternalCalendarEnabledAction", () => {
 });
 
 describe("refreshExternalCalendarAction", () => {
+  it("reports a failed read that the API answers with 200", async () => {
+    vi.mocked(refreshExternalCalendar).mockResolvedValue({
+      last_error: "fetch_failed",
+    } as never);
+    const state = await refreshExternalCalendarAction(
+      SLUG,
+      FEED_ID,
+      EXTERNAL_CALENDAR_IDLE,
+      form({})
+    );
+    expect(state).toMatchObject({
+      status: "error",
+      kind: "unavailable",
+      message:
+        "We could not reach this calendar. Check that the link opens in a browser, then use Refresh now.",
+    });
+  });
+
   it("reads the calendar now with its id", async () => {
     vi.mocked(refreshExternalCalendar).mockResolvedValue({} as never);
     const state = await refreshExternalCalendarAction(

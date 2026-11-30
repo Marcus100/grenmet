@@ -80,8 +80,20 @@ export function ExternalCalendarSection({
     removeExternalCalendarAction.bind(null, orgSlug, feed?.id ?? ""),
     EXTERNAL_CALENDAR_IDLE
   );
-  // The most recent of the two results; each is announced once it changes.
-  const result = removed.status === "idle" ? connected : removed;
+  // Only the action that ran last is shown: a later connect result must not be
+  // hidden behind an earlier remove message (or the reverse).
+  const [lastAction, setLastAction] = useState<"connect" | "remove">("connect");
+  const result = lastAction === "remove" ? removed : connected;
+
+  function runConnect(formData: FormData) {
+    setLastAction("connect");
+    connectAction(formData);
+  }
+
+  function runRemove(formData: FormData) {
+    setLastAction("remove");
+    removeAction(formData);
+  }
 
   return (
     <section
@@ -121,14 +133,14 @@ export function ExternalCalendarSection({
           editable={editable}
           feed={feed}
           orgSlug={orgSlug}
-          removeAction={removeAction}
+          removeAction={runRemove}
           removing={removing}
           zone={zone}
         />
       ) : null}
 
       {editable && !unavailable && feed === null ? (
-        <ConnectForm action={connectAction} pending={connecting} />
+        <ConnectForm action={runConnect} pending={connecting} />
       ) : null}
 
       {editable ? (

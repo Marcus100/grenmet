@@ -14,6 +14,7 @@ import {
   calendarFailure,
   type ExternalCalendarAction,
   type ExternalCalendarState,
+  feedErrorMessage,
 } from "@/lib/external-calendar";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
@@ -219,14 +220,27 @@ export async function refreshExternalCalendarAction(
   if (!isUuid(feedId)) {
     return { status: "error", ...BAD_FEED };
   }
+  let feed: Awaited<ReturnType<typeof refreshExternalCalendar>>;
   try {
-    await refreshExternalCalendar(
+    feed = await refreshExternalCalendar(
       auth.accessToken,
       auth.organisationId,
       feedId
     );
   } catch (error) {
     return refusal(orgSlug, error, "refresh");
+  }
+  // The API answers 200 even when the read failed; the feed says why.
+  const errorText = feedErrorMessage(feed.last_error);
+  if (errorText) {
+    revalidatePath(`/studio/${orgSlug}/settings`);
+    revalidatePath(`/studio/${orgSlug}/people`);
+    return {
+      status: "error",
+      kind: "unavailable",
+      message: errorText,
+      nextStep: "Use Refresh now to try again, or connect the link again.",
+    };
   }
   return saved(orgSlug, "Calendar read just now.");
 }
