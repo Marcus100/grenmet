@@ -13,7 +13,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src import idempotency
 from src.auth.policy import require_permission
@@ -53,6 +53,12 @@ router = APIRouter(prefix="/payments", tags=["payments"])
 # Organisation routes require the "payments" entitlement (org.organisation_app).
 PaymentsOrgAdmin = Annotated[
     OrgContext, Depends(require_org_app("payments", MembershipRole.ADMIN))
+]
+# The business's WiPay account, read and set from Bookings Studio: the bookings app's
+# own session is accepted too (same owner/admin rule and payments entitlement).
+PaymentsOrgAdminFromStudio = Annotated[
+    OrgContext,
+    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
 ]
 # Stripe Connect set-up for the business: owners and admins hold the key by default.
 ConnectOrgManager = Annotated[
@@ -278,7 +284,9 @@ def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
     operation_id="paymentsListMerchantAccounts",
     responses={**AUTHENTICATED},
 )
-async def list_merchant_accounts(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
+async def list_merchant_accounts(
+    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+) -> Any:
     return schemas.MerchantAccountListPublic(
         data=await merchant_accounts.list_accounts(session, org.organisation_id)
     )
@@ -299,7 +307,7 @@ async def list_merchant_accounts(*, session: SessionDep, org: PaymentsOrgAdmin) 
 async def save_merchant_account(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsOrgAdminFromStudio,
     provider: MerchantProvider,
     payload: schemas.MerchantAccountUpsert,
 ) -> Any:
@@ -325,7 +333,7 @@ async def save_merchant_account(
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
 )
 async def start_wipay_test_checkout(
-    *, session: SessionDep, org: PaymentsOrgAdmin
+    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
 ) -> Any:
     result = await merchant_accounts.start_test_checkout(
         session, organisation_id=org.organisation_id, actor=org.user
@@ -505,11 +513,19 @@ async def wipay_return(*, session: SessionDep, request: Request) -> Any:
     result = await service.process_wipay_return(session, params=request.query_params)
     # Commit first: a verified capture is kept whatever happens to the redirect.
     await session.commit()
-    if result.target is None:
-        raise ProviderUnavailableError(
-            "The return addresses for this payment are not set"
+    if result.target is not None:
+        return RedirectResponse(
+            url=result.target, status_code=status.HTTP_303_SEE_OTHER
         )
-    return RedirectResponse(url=result.target, status_code=status.HTTP_303_SEE_OTHER)
+    if result.verified:
+        # The payment or proof is recorded: never a 503 for it (#1671 item 6). With no
+        # address there is nowhere to send the customer, so the page says so, names no
+        # address and carries no personal data.
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8><title>Payment received</title>"
+            "<p>We're confirming your payment. You can close this page.</p>"
+        )
+    raise ProviderUnavailableError("The return addresses for this payment are not set")
 
 
 # --- administration -------------------------------------------------------------------

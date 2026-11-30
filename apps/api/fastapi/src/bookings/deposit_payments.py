@@ -46,6 +46,7 @@ from src.payments import schemas as payment_schemas
 from src.payments import service as payments_service
 from src.payments.config import payments_settings
 from src.payments.exceptions import PaymentsValidationError, RefundFailedAtProvider
+from src.payments.merchant_accounts import TEST_SOURCE_TYPE
 from src.payments.models import Intent, IntentStatus, ProviderKey
 
 from .config import bookings_settings
@@ -414,12 +415,10 @@ def _return_address(source_id: str | None) -> return_urls.ReturnAddress | None:
 
 return_urls.register(SOURCE_TYPE, _return_address)
 
-#: The business's sandbox test checkout (payments, ADR-0027 amendment): the customer
-#: returns to the studio settings page of the business. The source id is the
+
+#: The business's sandbox test checkout (``TEST_SOURCE_TYPE``, defined in payments): the
+#: customer returns to the studio settings page of the business. The source id is the
 #: organisation's slug, so the page is built from settings and the slug only.
-TEST_SOURCE_TYPE = "payments.wipay-test"
-
-
 def _test_return_address(source_id: str | None) -> return_urls.ReturnAddress | None:
     if not source_id:
         return None

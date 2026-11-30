@@ -576,10 +576,14 @@ async def queue_customer_email(
     )
 
 
-async def refund_refused_notice(session: AsyncSession, managed: Managed) -> None:
+async def refund_refused_notice(
+    session: AsyncSession, managed: Managed, event: str
+) -> None:
     """Tell the studio, by email, that a deposit refund must be made by hand (WiPay has
-    no refund call). The history note is written by the caller. Once per booking and
-    deposit intent: a repeat refusal for the same deposit queues nothing new."""
+    no refund call). The history note is written by the caller. ``event`` says which
+    refusal it is (``cancelled``, or ``paid-after-cancel``). The key is the booking, the
+    event and the deposit intent, so a retry of the same event queues nothing new while
+    a different refusal for the booking still reaches the studio (#1671 item 5)."""
     mail = build_mail(managed)
     intent = await deposit_payments.find_deposit(session, managed.booking)
     intent_part = str(intent.id) if intent is not None else "none"
@@ -587,7 +591,7 @@ async def refund_refused_notice(session: AsyncSession, managed: Managed) -> None
         session,
         managed,
         emails.studio_notice(mail, event="refund"),
-        f"booking-refund-refused:{managed.booking.id}:{intent_part}",
+        f"booking-refund-refused:{managed.booking.id}:{event}:{intent_part}",
     )
 
 
@@ -1331,7 +1335,7 @@ async def cancel_booking(
             note=money,
         )
         if deposit_payments.REFUND_BY_HAND in money:
-            await refund_refused_notice(session, managed)
+            await refund_refused_notice(session, managed, "cancelled")
     await emit_webhook(
         session,
         booking,

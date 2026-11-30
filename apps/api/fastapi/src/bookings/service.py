@@ -28,6 +28,7 @@ from src.organisations.models import (
     PlatformOrganisation,
 )
 from src.pagination import PaginationParams
+from src.payments.config import payments_settings
 from src.storage import uploads
 from src.storage.models import OrgUpload, UploadStatus
 from src.storage.public_url import public_file_url
@@ -69,6 +70,7 @@ from .schemas import (
     BookingServiceCreate,
     BookingServiceUpdate,
     BookingWorkingHoursUpdate,
+    link_host_allowed,
 )
 
 MAX_AVAILABILITY_DAYS = 14
@@ -133,6 +135,24 @@ KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
 }
 
 
+def _require_payment_link_provider(
+    profile: BookingProfile | None, payload: BookingProfileUpdate
+) -> None:
+    """A new payment link must be on the provider allowlist (#1671 item 1). A PUT that
+    re-sends the link already stored is kept as it is, so a stored link that has since
+    fallen off the list does not block other profile edits; the Studio flag shows it."""
+    link = payload.deposit_payment_link
+    if not link or link == (profile.deposit_payment_link if profile else None):
+        return
+    if link_host_allowed(link):
+        return
+    hosts = ", ".join(payments_settings.payment_link_hosts)
+    raise BookingValidationError(
+        "A payment link must be on an accepted payment provider: "
+        f"{hosts} (or a subdomain of one)"
+    )
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
@@ -159,6 +179,7 @@ async def upsert_profile(
         },
     )
     _require_deposit_rule(profile, values)
+    _require_payment_link_provider(profile, payload)
     was_enabled = profile is not None and profile.enabled
     if "logo_file_id" in values:
         # JSON gives a string; the column takes the UUID the request validated.

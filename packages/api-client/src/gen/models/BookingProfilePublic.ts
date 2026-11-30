@@ -235,4 +235,10 @@ export type BookingProfilePublic = {
    * @type string
    */
   updated_at: string;
+  /**
+   * @description False when the stored payment link is on no accepted provider (it was saved before the allowlist, or the list changed). The link is kept and is still offered to customers; the business should replace it. True when there is no link or it is on the list.
+   * @default true
+   * @type boolean | undefined
+   */
+  payment_link_host_allowed?: boolean;
 };
