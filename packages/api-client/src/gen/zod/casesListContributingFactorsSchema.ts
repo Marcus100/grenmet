@@ -8,14 +8,20 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The programme: safety.
+ */
 export const casesListContributingFactorsPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesListContributingFactorsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -54,18 +60,10 @@ export const casesListContributingFactorsErrorSchema = z.union([
 ]);
 
 export const casesListContributingFactorsPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesListContributingFactorsPathProgrammeSchema,
 });
 
 export const casesListContributingFactorsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesListContributingFactorsHeaderXBarrelsOrganisationSchema,
 });

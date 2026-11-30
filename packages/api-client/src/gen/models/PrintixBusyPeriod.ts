@@ -7,12 +7,10 @@ export type PrintixBusyPeriod = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description Length of the period: 5 or 15.
-   * @type integer
    */
   minutes: number;
   admitted: number;

@@ -10,7 +10,6 @@ export type StatusStaffingPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   shift_code: string;

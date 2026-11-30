@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { programAdminListPublicSchema } from "./programAdminListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const rewardsAdminListProgramsQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const rewardsAdminListProgramsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const rewardsAdminListProgramsQuerySizeSchema = z
   .int()
   .min(1)
@@ -50,18 +56,6 @@ export const rewardsAdminListProgramsErrorSchema = z.union([
 ]);
 
 export const rewardsAdminListProgramsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: rewardsAdminListProgramsQueryPageSchema,
+  size: rewardsAdminListProgramsQuerySizeSchema,
 });

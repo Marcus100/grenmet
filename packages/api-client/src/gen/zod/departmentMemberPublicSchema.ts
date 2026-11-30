@@ -13,9 +13,9 @@ export const departmentMemberPublicSchema = z.object({
   first_name: z.string(),
   last_name: z.string(),
   full_name: z.string(),
-  roster_name: z.union([z.string(), z.null()]).optional(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
-  position: z.union([z.string(), z.null()]).optional(),
-  grade: z.union([gradePublicSchema, z.null()]).optional(),
+  roster_name: z.union([z.string(), z.null().nullable()]).optional(),
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  grade: z.union([gradePublicSchema, z.null().nullable()]).optional(),
   employment_status: employmentStatusSchema,
 });

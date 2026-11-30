@@ -14,13 +14,13 @@ export const timetableVersionSummarySchema = z.object({
   state: timetableVersionStateSchema.describe(
     "Lifecycle as seen today: published versions are scheduled, current or superseded."
   ),
-  effectiveDate: z.union([z.iso.date(), z.null()]),
-  sourceRef: z.union([z.string(), z.null()]),
-  notes: z.union([z.string(), z.null()]),
-  basedOnId: z.union([z.int(), z.null()]),
+  effectiveDate: z.union([z.iso.date(), z.null().nullable()]),
+  sourceRef: z.union([z.string(), z.null().nullable()]),
+  notes: z.union([z.string(), z.null().nullable()]),
+  basedOnId: z.union([z.int(), z.null().nullable()]),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  publishedAt: z.union([z.iso.datetime(), z.null()]),
+  publishedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   tripCount: z.int(),
   allowedActions: z
     .array(z.string())

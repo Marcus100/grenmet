@@ -17,10 +17,10 @@ export const tidesResponseSchema = z.object({
       "Predicted tide heights and times from an internal provisional table. Not for navigation: do not use for passage planning, under-keel clearance or any decision where safety depends on the tide."
     ),
   status: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("Status of the source table, as imported"),
-  source_label: z.union([z.string(), z.null()]).optional(),
-  source_version: z.union([z.string(), z.null()]).optional(),
+  source_label: z.union([z.string(), z.null().nullable()]).optional(),
+  source_version: z.union([z.string(), z.null().nullable()]).optional(),
   events: z.array(tideEventSchema),
 });

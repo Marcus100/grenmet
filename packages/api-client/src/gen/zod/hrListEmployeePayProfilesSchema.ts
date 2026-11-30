@@ -9,7 +9,7 @@ import { employeePayProfilesPublicSchema } from "./employeePayProfilesPublicSche
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListEmployeePayProfilesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const hrListEmployeePayProfilesQuerySkipSchema = z
@@ -67,7 +67,7 @@ export const hrListEmployeePayProfilesErrorSchema = z.union([
 ]);
 
 export const hrListEmployeePayProfilesQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  skip: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(500).optional().default(200),
+  organisation_id: hrListEmployeePayProfilesQueryOrganisationIdSchema,
+  skip: hrListEmployeePayProfilesQuerySkipSchema,
+  limit: hrListEmployeePayProfilesQueryLimitSchema,
 });

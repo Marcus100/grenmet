@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Grenada's six parishes plus its two island dependencies.
+ */
 export const parishSchema = z
   .enum([
     "SAINT_GEORGE",

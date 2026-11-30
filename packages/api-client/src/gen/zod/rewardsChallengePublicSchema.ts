@@ -7,10 +7,13 @@ import * as z from "zod";
 import { challengeMetricSchema } from "./challengeMetricSchema.js";
 import { challengeStatusSchema } from "./challengeStatusSchema.js";
 
+/**
+ * A community challenge with its collective progress. No individual identities.
+ */
 export const rewardsChallengePublicSchema = z
   .object({
     id: z.uuid(),
-    organisation_id: z.union([z.string(), z.null()]),
+    organisation_id: z.union([z.string(), z.null().nullable()]),
     name: z.string(),
     description: z.string(),
     metric: challengeMetricSchema.describe(
@@ -23,7 +26,7 @@ export const rewardsChallengePublicSchema = z
     status: challengeStatusSchema,
     total: z.int(),
     completed: z.boolean(),
-    completed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    completed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   })
   .describe(
     "A community challenge with its collective progress. No individual identities."

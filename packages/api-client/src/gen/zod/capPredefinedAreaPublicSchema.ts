@@ -9,7 +9,7 @@ import { capNameValueSchema } from "./capNameValueSchema.js";
 export const capPredefinedAreaPublicSchema = z.object({
   name: z.string().min(1).max(255),
   area_desc: z.string().min(1).max(1000),
-  geometry: z.union([z.looseObject({}), z.null()]).optional(),
+  geometry: z.union([z.looseObject({}), z.null().nullable()]).optional(),
   polygons: z.array(z.array(z.array(z.number()))).optional(),
   multipolygons: z.array(z.array(z.array(z.array(z.number())))).optional(),
   circles: z.array(z.record(z.string(), z.number())).optional(),

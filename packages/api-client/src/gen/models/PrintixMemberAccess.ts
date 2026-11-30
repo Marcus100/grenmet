@@ -8,14 +8,12 @@ import type { PrintixAccess } from "./PrintixAccess.js";
 
 /**
  * @description One member of an organisation and what they can do in Printix.
- * @type object
  */
 export type PrintixMemberAccess = {
   membership_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   email: string;
@@ -23,17 +21,14 @@ export type PrintixMemberAccess = {
   role: MembershipRole;
   /**
    * @description The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access.
-   * @type string
    */
   access: PrintixAccess;
   /**
    * @description True for owners and admins, who need no Printix bundle.
-   * @type boolean
    */
   full_access: boolean;
   /**
    * @description True when the account may sign in to the Printix app now.
-   * @type boolean
    */
   can_sign_in: boolean;
 };

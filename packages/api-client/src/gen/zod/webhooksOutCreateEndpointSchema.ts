@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { webhookEndpointCreatedSchema } from "./webhookEndpointCreatedSchema.js";
 import { webhookEndpointCreateSchema } from "./webhookEndpointCreateSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutCreateEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -57,10 +60,6 @@ export const webhooksOutCreateEndpointErrorSchema = z.union([
 export const webhooksOutCreateEndpointBodySchema = webhookEndpointCreateSchema;
 
 export const webhooksOutCreateEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutCreateEndpointHeaderXBarrelsOrganisationSchema,
 });

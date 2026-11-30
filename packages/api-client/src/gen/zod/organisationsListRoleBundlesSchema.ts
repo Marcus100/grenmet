@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { roleBundlePublicSchema } from "./roleBundlePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -44,10 +47,6 @@ export const organisationsListRoleBundlesErrorSchema = z.union([
 ]);
 
 export const organisationsListRoleBundlesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
 });

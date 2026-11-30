@@ -10,5 +10,5 @@ export const taskViewSchema = z.object({
   activity: z.string(),
   frequency: frequencySchema,
   id: z.int(),
-  mode: z.union([z.string(), z.null()]),
+  mode: z.union([z.string(), z.null().nullable()]),
 });

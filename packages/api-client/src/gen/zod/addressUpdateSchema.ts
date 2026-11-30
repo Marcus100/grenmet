@@ -7,10 +7,10 @@ import * as z from "zod";
 import { parishSchema } from "./parishSchema.js";
 
 export const addressUpdateSchema = z.object({
-  line_1: z.union([z.string().max(255), z.null()]).optional(),
-  line_2: z.union([z.string().max(255), z.null()]).optional(),
-  city: z.union([z.string().max(100), z.null()]).optional(),
-  parish: z.union([parishSchema, z.null()]).optional(),
-  postal_code: z.union([z.string().max(20), z.null()]).optional(),
-  country: z.union([z.string().max(100), z.null()]).optional(),
+  line_1: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  line_2: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  city: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  parish: z.union([parishSchema, z.null().nullable()]).optional(),
+  postal_code: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  country: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

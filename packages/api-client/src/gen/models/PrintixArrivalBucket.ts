@@ -8,12 +8,10 @@ export type PrintixArrivalBucket = {
    * @description Start of a five-minute period, on the Grenada clock (quarter-hour aligned).
    *
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description People let in during these five minutes.
-   * @type integer
    */
   admitted: number;
 };

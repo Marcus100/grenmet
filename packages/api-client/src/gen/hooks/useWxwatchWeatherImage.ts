@@ -11,16 +11,27 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchWeatherImage } from "../clients/wxwatchWeatherImage.js";
-import type {
-  WxwatchWeatherImageOptions,
-  WxwatchWeatherImageResponse,
-  WxwatchWeatherImageStatus400,
-  WxwatchWeatherImageStatus401,
-  WxwatchWeatherImageStatus403,
-  WxwatchWeatherImageStatus404,
-  WxwatchWeatherImageStatus422,
-} from "../models/WxwatchWeatherImage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchWeatherImageOptions = {
+  body?: never;
+  path: {
+    storage_path: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type WxwatchWeatherImageResponse =
+  | unknown
+  | ApiError
+  | ApiError
+  | ApiError
+  | ApiError
+  | ValidationErrorResponse;
 
 export const wxwatchWeatherImageQueryKey = ({
   path,
@@ -34,18 +45,17 @@ type WxwatchWeatherImageQueryKey = ReturnType<
 export function wxwatchWeatherImageQueryOptions(
   { path }: WxwatchWeatherImageOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchWeatherImageQueryKey({ path });
   return queryOptions<
     WxwatchWeatherImageResponse,
     ResponseErrorConfig<
-      | WxwatchWeatherImageStatus400
-      | WxwatchWeatherImageStatus401
-      | WxwatchWeatherImageStatus403
-      | WxwatchWeatherImageStatus404
-      | WxwatchWeatherImageStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WxwatchWeatherImageResponse,
     typeof queryKey
@@ -63,10 +73,10 @@ export function wxwatchWeatherImageQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/images/{storage_path}`
  * @description Issue a short-lived download redirect scoped to the environment's wxwatch prefix.
  * Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400.
  * @summary Weather Image
- * {@link /api/v1/wxwatch/images/:storage_path}
  */
 export function useWxwatchWeatherImage<
   TData = WxwatchWeatherImageResponse,
@@ -85,11 +95,7 @@ export function useWxwatchWeatherImage<
       QueryObserverOptions<
         WxwatchWeatherImageResponse,
         ResponseErrorConfig<
-          | WxwatchWeatherImageStatus400
-          | WxwatchWeatherImageStatus401
-          | WxwatchWeatherImageStatus403
-          | WxwatchWeatherImageStatus404
-          | WxwatchWeatherImageStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +103,16 @@ export function useWxwatchWeatherImage<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -117,15 +132,9 @@ export function useWxwatchWeatherImage<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchWeatherImageStatus400
-      | WxwatchWeatherImageStatus401
-      | WxwatchWeatherImageStatus403
-      | WxwatchWeatherImageStatus404
-      | WxwatchWeatherImageStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

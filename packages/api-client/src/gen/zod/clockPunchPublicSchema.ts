@@ -15,7 +15,7 @@ export const clockPunchPublicSchema = z.object({
   kind: clockPunchKindSchema,
   punched_at: z.iso.datetime(),
   status: clockPunchStatusSchema,
-  reviewed_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  review_note: z.union([z.string(), z.null()]).optional(),
+  reviewed_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  review_note: z.union([z.string(), z.null().nullable()]).optional(),
 });

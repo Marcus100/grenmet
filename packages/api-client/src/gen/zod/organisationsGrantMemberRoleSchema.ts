@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const organisationsGrantMemberRolePathMembershipIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsGrantMemberRoleHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -59,14 +62,10 @@ export const organisationsGrantMemberRoleBodySchema =
   membershipGrantCreateSchema;
 
 export const organisationsGrantMemberRolePathSchema = z.object({
-  membership_id: z.string(),
+  membership_id: organisationsGrantMemberRolePathMembershipIdSchema,
 });
 
 export const organisationsGrantMemberRoleHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsGrantMemberRoleHeaderXBarrelsOrganisationSchema,
 });

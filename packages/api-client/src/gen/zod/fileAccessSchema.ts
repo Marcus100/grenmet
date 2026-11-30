@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A short-lived presigned GET for a private read.
+ */
 export const fileAccessSchema = z
   .object({
     url: z.string(),

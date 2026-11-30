@@ -16,6 +16,6 @@ export const userRegisterSchema = z.object({
       "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
     ),
   first_name: z.string().min(1).max(100),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
   last_name: z.string().min(1).max(100),
 });

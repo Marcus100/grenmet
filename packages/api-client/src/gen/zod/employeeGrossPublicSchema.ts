@@ -8,7 +8,7 @@ import * as z from "zod";
 export const employeeGrossPublicSchema = z.object({
   user_id: z.uuid(),
   employee_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]),
+  employee_number: z.union([z.string(), z.null().nullable()]),
   gross_minor: z.int(),
   unpriced_line_count: z.int(),
 });

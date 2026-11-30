@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * How many punches ended in each outcome. Zero when none did.
+ */
 export const terminalOutcomeCountsSchema = z
   .object({
     recorded: z.int().optional().default(0),

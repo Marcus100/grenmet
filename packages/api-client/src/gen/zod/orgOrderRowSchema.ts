@@ -14,7 +14,7 @@ export const orgOrderRowSchema = z.object({
   status: orderPublicPropertiesStatusEnumSchema.default("confirmed"),
   channel: manifestRowPropertiesChannelEnumSchema.default("online"),
   payment_method: orgOrderDetailPropertiesPaymentMethodEnumSchema,
-  buyer_name: z.union([z.string(), z.null()]),
+  buyer_name: z.union([z.string(), z.null().nullable()]),
   total_minor: z.int(),
   currency: z.string(),
   collected_minor: z.int(),
@@ -22,5 +22,5 @@ export const orgOrderRowSchema = z.object({
   ticket_count: z.int(),
   active_ticket_count: z.int(),
   created_at: z.iso.datetime(),
-  paid_at: z.union([z.iso.datetime(), z.null()]),
+  paid_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

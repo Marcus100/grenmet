@@ -8,11 +8,11 @@ import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const outlookStoredProductSchema = z.object({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   id: z.uuid(),
   values: outlookValuesDraftSchema,
   revision: z.int(),
-  publishedRevision: z.union([z.int(), z.null()]),
+  publishedRevision: z.union([z.int(), z.null().nullable()]),
   updatedAt: z.iso.datetime(),
   kind: z.enum(["outlook"]),
 });

@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixRevokeOrgPairingOptions,
-  PrintixRevokeOrgPairingResponses,
-} from "../models/PrintixRevokeOrgPairing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixRevokeOrgPairingResponses = {
+  "200": PrintixPairingPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/org/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once. Its next scan is refused. Revoking a revoked pairing changes nothing. Needs printix.gates.manage.
  * @summary Cancel a gate QR code of my organisation
- * {@link /api/v1/printix/org/pairings/:pairing_id/revoke}
  */
 export function printixRevokeOrgPairing<ThrowOnError extends boolean = true>(
-  options: Options<PrintixRevokeOrgPairingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        pairing_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixRevokeOrgPairingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixRevokeOrgPairingResponses, ThrowOnError>
+  >(
+    apiClient<PrintixRevokeOrgPairingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/org/pairings/{pairing_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixRevokeOrgPairingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

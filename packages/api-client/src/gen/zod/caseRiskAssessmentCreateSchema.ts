@@ -12,5 +12,5 @@ export const caseRiskAssessmentCreateSchema = z.object({
   ),
   likelihood: z.int().min(1).max(9),
   severity: z.string().regex(/^[A-Z]$/),
-  rationale: z.union([z.string().max(10000), z.null()]).optional(),
+  rationale: z.union([z.string().max(10000), z.null().nullable()]).optional(),
 });

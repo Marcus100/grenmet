@@ -7,7 +7,6 @@ export type CapEscalationSource = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   revision: number;

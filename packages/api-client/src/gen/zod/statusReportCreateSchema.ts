@@ -8,29 +8,57 @@ import { shiftPeriodSchema } from "./shiftPeriodSchema.js";
 import { statusReportEntryInputSchema } from "./statusReportEntryInputSchema.js";
 
 export const statusReportCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
   department_id: z.string(),
   report_date: z.iso.date(),
   shift_code: z.string().min(1).max(10),
-  shift_period: z.union([shiftPeriodSchema, z.null()]).optional(),
-  all_personnel_reported_on_time: z.union([z.boolean(), z.null()]).optional(),
-  personnel_explanation: z.union([z.string().max(1000), z.null()]).optional(),
-  affected_operations: z.union([z.boolean(), z.null()]).optional(),
-  affected_operations_explanation: z
-    .union([z.string().max(1000), z.null()])
+  shift_period: z.union([shiftPeriodSchema, z.null().nullable()]).optional(),
+  all_personnel_reported_on_time: z
+    .union([z.boolean(), z.null().nullable()])
     .optional(),
-  all_equipment_operational: z.union([z.boolean(), z.null()]).optional(),
-  equipment_issue_reason: z.union([z.string().max(1000), z.null()]).optional(),
-  equipment_remedy_action: z.union([z.string().max(1000), z.null()]).optional(),
-  incident_reports_submitted: z.union([z.boolean(), z.null()]).optional(),
-  incident_explanation: z.union([z.string().max(1000), z.null()]).optional(),
-  weather_summary: z.union([z.string().max(1000), z.null()]).optional(),
-  equipment_summary: z.union([z.string().max(1000), z.null()]).optional(),
-  personnel_summary: z.union([z.string().max(1000), z.null()]).optional(),
-  runway_status: z.union([z.string().max(1000), z.null()]).optional(),
-  navaids_status: z.union([z.string().max(1000), z.null()]).optional(),
-  communications_status: z.union([z.string().max(1000), z.null()]).optional(),
-  general_remarks: z.union([z.string().max(2000), z.null()]).optional(),
+  personnel_explanation: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  affected_operations: z.union([z.boolean(), z.null().nullable()]).optional(),
+  affected_operations_explanation: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  all_equipment_operational: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  equipment_issue_reason: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  equipment_remedy_action: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  incident_reports_submitted: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  incident_explanation: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  weather_summary: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  equipment_summary: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  personnel_summary: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  runway_status: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  navaids_status: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  communications_status: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  general_remarks: z
+    .union([z.string().max(2000), z.null().nullable()])
+    .optional(),
   entries: z.array(statusReportEntryInputSchema).optional(),
   co_approver_user_ids: z.array(z.uuid()).optional(),
   as_draft: z.boolean().optional().default(false),

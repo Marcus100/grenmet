@@ -7,6 +7,10 @@ import * as z from "zod";
 import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
 
+/**
+ * ``index`` is the grid index, such as ``4B``. The labels and band are as
+ * they were when the assessment was made.
+ */
 export const caseRiskAssessmentPublicSchema = z
   .object({
     id: z.string(),
@@ -21,11 +25,11 @@ export const caseRiskAssessmentPublicSchema = z
     band: caseRiskBandSchema.describe(
       "What a cell of the grid means (ICAO Doc 9859). The order is fixed; an\norganisation chooses which cells fall in which band, never what a band means."
     ),
-    rationale: z.union([z.string(), z.null()]),
+    rationale: z.union([z.string(), z.null().nullable()]),
     assessed_by: z.uuid(),
-    accepted_by: z.union([z.uuid(), z.null()]),
-    accepted_at: z.union([z.iso.datetime(), z.null()]),
-    acceptance_note: z.union([z.string(), z.null()]),
+    accepted_by: z.union([z.uuid(), z.null().nullable()]),
+    accepted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    acceptance_note: z.union([z.string(), z.null().nullable()]),
     created_at: z.iso.datetime(),
   })
   .describe(

@@ -8,15 +8,15 @@ import * as z from "zod";
 export const disputePublicSchema = z.object({
   id: z.uuid(),
   intent_id: z
-    .union([z.uuid(), z.null()])
+    .union([z.uuid(), z.null().nullable()])
     .describe("The payment it disputes, when Barrels could match it."),
   provider_dispute_ref: z.string().describe("The dispute id in Stripe."),
   amount_minor: z.int(),
   currency: z.string(),
   status: z.string(),
-  reason: z.union([z.string(), z.null()]),
+  reason: z.union([z.string(), z.null().nullable()]),
   evidence_due_by: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .describe("When the business must answer by, as Stripe states it."),
   created_at: z.iso.datetime(),
 });

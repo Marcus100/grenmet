@@ -39,5 +39,5 @@ export const organisationsRevokeAdminApiKeyErrorSchema = z.union([
 ]);
 
 export const organisationsRevokeAdminApiKeyPathSchema = z.object({
-  key_id: z.string().max(100),
+  key_id: organisationsRevokeAdminApiKeyPathKeyIdSchema,
 });

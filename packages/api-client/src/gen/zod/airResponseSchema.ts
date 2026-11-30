@@ -13,10 +13,10 @@ export const airResponseSchema = z.object({
   point_name: z.string(),
   lat: z.number(),
   lon: z.number(),
-  provenance: z.union([provenanceSchema, z.null()]).optional(),
+  provenance: z.union([provenanceSchema, z.null().nullable()]).optional(),
   attribution: z.string(),
   is_gms_product: z.literal(false).optional().default(false),
   stale: z.boolean().optional().default(false),
-  latest: z.union([airRowSchema, z.null()]).optional(),
+  latest: z.union([airRowSchema, z.null().nullable()]).optional(),
   series: z.array(airRowSchema).optional().default([]),
 });

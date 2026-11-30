@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListMemberAccess } from "../clients/printixListMemberAccess.js";
-import type {
-  PrintixListMemberAccessOptions,
-  PrintixListMemberAccessStatus200,
-  PrintixListMemberAccessStatus401,
-  PrintixListMemberAccessStatus403,
-  PrintixListMemberAccessStatus404,
-  PrintixListMemberAccessStatus422,
-} from "../models/PrintixListMemberAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixMemberAccessPage } from "../models/PrintixMemberAccessPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListMemberAccessOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const printixListMemberAccessQueryKey = ({
   path,
@@ -40,19 +48,19 @@ type PrintixListMemberAccessQueryKey = ReturnType<
 export function printixListMemberAccessQueryOptions(
   { path, query }: PrintixListMemberAccessOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixListMemberAccessQueryKey({ path, query });
   return queryOptions<
-    PrintixListMemberAccessStatus200,
+    PrintixMemberAccessPage,
     ResponseErrorConfig<
-      | PrintixListMemberAccessStatus401
-      | PrintixListMemberAccessStatus403
-      | PrintixListMemberAccessStatus404
-      | PrintixListMemberAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixListMemberAccessStatus200,
+    PrintixMemberAccessPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +77,13 @@ export function printixListMemberAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/admin/organisations/{organisation_id}/members`
  * @description Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.
  * @summary List an organisation's members with their Printix access
- * {@link /api/v1/printix/admin/organisations/:organisation_id/members}
  */
 export function usePrintixListMemberAccess<
-  TData = PrintixListMemberAccessStatus200,
-  TQueryData = PrintixListMemberAccessStatus200,
+  TData = PrintixMemberAccessPage,
+  TQueryData = PrintixMemberAccessPage,
   TQueryKey extends QueryKey = PrintixListMemberAccessQueryKey,
 >(
   {
@@ -92,12 +100,9 @@ export function usePrintixListMemberAccess<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListMemberAccessStatus200,
+        PrintixMemberAccessPage,
         ResponseErrorConfig<
-          | PrintixListMemberAccessStatus401
-          | PrintixListMemberAccessStatus403
-          | PrintixListMemberAccessStatus404
-          | PrintixListMemberAccessStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -105,7 +110,16 @@ export function usePrintixListMemberAccess<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,14 +143,9 @@ export function usePrintixListMemberAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListMemberAccessStatus401
-      | PrintixListMemberAccessStatus403
-      | PrintixListMemberAccessStatus404
-      | PrintixListMemberAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

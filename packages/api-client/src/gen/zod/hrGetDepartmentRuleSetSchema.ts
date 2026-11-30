@@ -30,5 +30,5 @@ export const hrGetDepartmentRuleSetErrorSchema = z.union([
 ]);
 
 export const hrGetDepartmentRuleSetPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrGetDepartmentRuleSetPathDepartmentIdSchema,
 });

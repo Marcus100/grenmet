@@ -7,8 +7,8 @@ import * as z from "zod";
 
 export const opsLogEntryCreateSchema = z.object({
   text: z.string().min(1).max(5000),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  category_id: z.union([z.string().max(100), z.null()]).optional(),
-  location: z.union([z.string().max(200), z.null()]).optional(),
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
   private: z.boolean().optional().default(false),
 });

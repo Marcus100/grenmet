@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Optional choices when deleting your own account (#2007).
+ */
 export const userDeleteMeSchema = z
   .object({
     erase_business_contacts: z

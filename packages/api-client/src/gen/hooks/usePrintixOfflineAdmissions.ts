@@ -11,32 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixOfflineAdmissions } from "../clients/printixOfflineAdmissions.js";
-import type {
-  PrintixOfflineAdmissionsOptions,
-  PrintixOfflineAdmissionsStatus200,
-  PrintixOfflineAdmissionsStatus401,
-  PrintixOfflineAdmissionsStatus403,
-  PrintixOfflineAdmissionsStatus409,
-  PrintixOfflineAdmissionsStatus422,
-  PrintixOfflineAdmissionsStatus429,
-} from "../models/PrintixOfflineAdmissions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixOfflineSyncRequest } from "../models/PrintixOfflineSyncRequest.js";
+import type { PrintixOfflineSyncResult } from "../models/PrintixOfflineSyncResult.js";
+import type { PrintixOfflineUnavailableBody } from "../models/PrintixOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixOfflineAdmissionsStatus429 = ApiError | ErrorMessage;
+
+type PrintixOfflineAdmissionsOptions = {
+  body: PrintixOfflineSyncRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const printixOfflineAdmissionsMutationKey = () =>
   [{ url: "/api/v1/printix/public/offline-admissions" }] as const;
 
 export function printixOfflineAdmissionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixOfflineAdmissionsMutationKey();
   return mutationOptions<
-    PrintixOfflineAdmissionsStatus200,
+    PrintixOfflineSyncResult,
     ResponseErrorConfig<
-      | PrintixOfflineAdmissionsStatus401
-      | PrintixOfflineAdmissionsStatus403
-      | PrintixOfflineAdmissionsStatus409
-      | PrintixOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineAdmissionsStatus429
     >,
     PrintixOfflineAdmissionsOptions,
@@ -54,26 +63,35 @@ export function printixOfflineAdmissionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/public/offline-admissions`
  * @description Records up to 100 admissions a phone made while offline: the phone's reference, the scanned barcode value and the time. The server stays the source of truth: the first admission it records wins, and any other answer (already_admitted with the first time and gate, void, unknown, event_closed) is a conflict to show at the gate. Barcode only: a typed number is never looked up. A retried reference returns its first answer. Unknown values share the live cap of 20 a minute; past it, the rest of the batch is counted in deferred and must be sent again later. Other answers than admitted share a cap of 60 a minute; past it the rest is deferred. A scan synced more than 12 hours after the close is event_closed. scanned_at must be between 2020-01-01 UTC and a day ahead (else 422). Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters. Limited to 12 requests a minute per pairing.
  * @summary Sync admissions made offline
- * {@link /api/v1/printix/public/offline-admissions}
  */
 export function usePrintixOfflineAdmissions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixOfflineAdmissionsStatus200,
+      PrintixOfflineSyncResult,
       ResponseErrorConfig<
-        | PrintixOfflineAdmissionsStatus401
-        | PrintixOfflineAdmissionsStatus403
-        | PrintixOfflineAdmissionsStatus409
-        | PrintixOfflineAdmissionsStatus422
+        | ApiError
+        | ApiError
+        | PrintixOfflineUnavailableBody
+        | ValidationErrorResponse
         | PrintixOfflineAdmissionsStatus429
       >,
       PrintixOfflineAdmissionsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +103,12 @@ export function usePrintixOfflineAdmissions<TContext>(
   const baseOptions = printixOfflineAdmissionsMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixOfflineAdmissionsStatus200,
+    PrintixOfflineSyncResult,
     ResponseErrorConfig<
-      | PrintixOfflineAdmissionsStatus401
-      | PrintixOfflineAdmissionsStatus403
-      | PrintixOfflineAdmissionsStatus409
-      | PrintixOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineAdmissionsStatus429
     >,
     PrintixOfflineAdmissionsOptions,
@@ -98,12 +116,12 @@ export function usePrintixOfflineAdmissions<TContext>(
   >;
 
   return useMutation<
-    PrintixOfflineAdmissionsStatus200,
+    PrintixOfflineSyncResult,
     ResponseErrorConfig<
-      | PrintixOfflineAdmissionsStatus401
-      | PrintixOfflineAdmissionsStatus403
-      | PrintixOfflineAdmissionsStatus409
-      | PrintixOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineAdmissionsStatus429
     >,
     PrintixOfflineAdmissionsOptions,
@@ -116,12 +134,12 @@ export function usePrintixOfflineAdmissions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixOfflineAdmissionsStatus200,
+    PrintixOfflineSyncResult,
     ResponseErrorConfig<
-      | PrintixOfflineAdmissionsStatus401
-      | PrintixOfflineAdmissionsStatus403
-      | PrintixOfflineAdmissionsStatus409
-      | PrintixOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineAdmissionsStatus429
     >,
     PrintixOfflineAdmissionsOptions,

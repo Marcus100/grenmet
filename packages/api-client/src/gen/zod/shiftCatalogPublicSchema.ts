@@ -10,8 +10,8 @@ export const shiftCatalogPublicSchema = z.object({
   code: z.string(),
   label: z.string(),
   category: shiftCategorySchema,
-  start_time: z.union([z.string(), z.null()]).optional(),
-  end_time: z.union([z.string(), z.null()]).optional(),
+  start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  end_time: z.union([z.string(), z.null().nullable()]).optional(),
   ends_next_day: z.boolean(),
   break_minutes: z
     .int()

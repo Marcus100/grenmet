@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * Online (paid tier) orders against the payments ledger (N4b).
+ * The Events side comes from the orders; the ledger side is the sum of the
+ * ``events.order`` intents for this event in the payments ledger (charges and
+ * refunds). Orders and the payments ledger are compared, not joined.
+ */
 export const settlementOnlinePaymentsSchema = z
   .object({
     orders_paid: z.int(),
@@ -13,9 +19,9 @@ export const settlementOnlinePaymentsSchema = z
     collected_minor: z.int(),
     refunded_minor: z.int(),
     cancellation_fee_kept_minor: z.int().optional().default(0),
-    ledger_collected_minor: z.union([z.int(), z.null()]).optional(),
-    ledger_refunded_minor: z.union([z.int(), z.null()]).optional(),
-    reconciled: z.union([z.boolean(), z.null()]).optional(),
+    ledger_collected_minor: z.union([z.int(), z.null().nullable()]).optional(),
+    ledger_refunded_minor: z.union([z.int(), z.null().nullable()]).optional(),
+    reconciled: z.union([z.boolean(), z.null().nullable()]).optional(),
   })
   .describe(
     "Online (paid tier) orders against the payments ledger (N4b).\n\nThe Events side comes from the orders; the ledger side is the sum of the\n``events.order`` intents for this event in the payments ledger (charges and\nrefunds). Orders and the payments ledger are compared, not joined."

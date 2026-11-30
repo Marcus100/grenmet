@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const stopViewSchema = z.object({
-  groupTime: z.union([z.string(), z.null()]),
+  groupTime: z.union([z.string(), z.null().nullable()]),
   id: z.int(),
   name: z.string(),
 });

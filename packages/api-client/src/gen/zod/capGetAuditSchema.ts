@@ -9,9 +9,12 @@ import { capAuditEventListPublicSchema } from "./capAuditEventListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const capGetAuditQueryAlertIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const capGetAuditQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const capGetAuditQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const capGetAuditQuerySizeSchema = z
   .int()
   .min(1)
@@ -52,19 +58,7 @@ export const capGetAuditErrorSchema = z.union([
 ]);
 
 export const capGetAuditQuerySchema = z.object({
-  alert_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  alert_id: capGetAuditQueryAlertIdSchema,
+  page: capGetAuditQueryPageSchema,
+  size: capGetAuditQuerySizeSchema,
 });

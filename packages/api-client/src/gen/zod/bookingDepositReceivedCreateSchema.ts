@@ -6,17 +6,21 @@
 import * as z from "zod";
 import { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
 
+/**
+ * A deposit paid to the business by hand arrived. ``received_at`` defaults to
+ * now and may not be in the future.
+ */
 export const bookingDepositReceivedCreateSchema = z
   .object({
     method: bookingDepositReceivedMethodSchema.describe(
       "How a deposit paid to the business by hand arrived (staff record it; no money\nmoves through Barrels)."
     ),
     reference: z
-      .union([z.string().max(100), z.null()])
+      .union([z.string().max(100), z.null().nullable()])
       .optional()
       .describe("An optional receipt or transfer reference. Staff only."),
     received_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .optional()
       .describe("When it arrived; defaults to now. Must not be in the future."),
   })

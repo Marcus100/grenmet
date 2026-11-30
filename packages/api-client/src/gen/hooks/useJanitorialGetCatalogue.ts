@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialGetCatalogue } from "../clients/janitorialGetCatalogue.js";
-import type {
-  JanitorialGetCatalogueOptions,
-  JanitorialGetCatalogueStatus200,
-  JanitorialGetCatalogueStatus403,
-  JanitorialGetCatalogueStatus404,
-  JanitorialGetCatalogueStatus422,
-  JanitorialGetCatalogueStatus503,
-} from "../models/JanitorialGetCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialCatalogue } from "../models/JanitorialCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialGetCatalogueOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    site?: string | null;
+  };
+  headers?: never;
+};
 
 export const janitorialGetCatalogueQueryKey = ({
   query,
@@ -33,19 +38,19 @@ type JanitorialGetCatalogueQueryKey = ReturnType<
 export function janitorialGetCatalogueQueryOptions(
   { query }: JanitorialGetCatalogueOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialGetCatalogueQueryKey({ query });
   return queryOptions<
-    JanitorialGetCatalogueStatus200,
+    JanitorialCatalogue,
     ResponseErrorConfig<
-      | JanitorialGetCatalogueStatus403
-      | JanitorialGetCatalogueStatus404
-      | JanitorialGetCatalogueStatus422
-      | JanitorialGetCatalogueStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialGetCatalogueStatus200,
+    JanitorialCatalogue,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function janitorialGetCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/catalogue`
  * @description Returns sites and, for the buildings the user may act on, sections, areas (with code, space type and APPA level), tasks and bundles. Inactive records are included so managers can restore them.
  * @summary Get the cleaning catalogue
- * {@link /api/v1/janitorial/catalogue}
  */
 export function useJanitorialGetCatalogue<
-  TData = JanitorialGetCatalogueStatus200,
-  TQueryData = JanitorialGetCatalogueStatus200,
+  TData = JanitorialCatalogue,
+  TQueryData = JanitorialCatalogue,
   TQueryKey extends QueryKey = JanitorialGetCatalogueQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useJanitorialGetCatalogue<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialGetCatalogueStatus200,
+        JanitorialCatalogue,
         ResponseErrorConfig<
-          | JanitorialGetCatalogueStatus403
-          | JanitorialGetCatalogueStatus404
-          | JanitorialGetCatalogueStatus422
-          | JanitorialGetCatalogueStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useJanitorialGetCatalogue<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function useJanitorialGetCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialGetCatalogueStatus403
-      | JanitorialGetCatalogueStatus404
-      | JanitorialGetCatalogueStatus422
-      | JanitorialGetCatalogueStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

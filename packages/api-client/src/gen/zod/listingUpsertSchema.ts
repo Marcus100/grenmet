@@ -22,7 +22,7 @@ export const listingUpsertSchema = z.object({
   summary: z.string().min(10).max(160),
   description: z.string().max(8000).optional().default(""),
   category: z
-    .union([groupDetailPropertiesCategoryEnumSchema, z.null()])
+    .union([groupDetailPropertiesCategoryEnumSchema, z.null().nullable()])
     .optional(),
   parish: groupDetailPropertiesParishEnumSchema,
   venue: z.string().min(2).max(160),
@@ -30,43 +30,51 @@ export const listingUpsertSchema = z.object({
   ends_at: z.iso.datetime(),
   admission: listingCardPropertiesAdmissionEnumSchema,
   capacity: z.int().min(0).max(1000000),
-  recurrence: z.union([z.string().max(80), z.null()]).optional(),
+  recurrence: z.union([z.string().max(80), z.null().nullable()]).optional(),
   tags: z.array(z.string()).max(10).optional(),
   visibility: listingUpsertPropertiesVisibilityEnumSchema
     .optional()
     .default("public"),
   status: listingUpsertPropertiesStatusEnumSchema.optional().default("draft"),
   group_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
   tiers: z.array(tierInputSchema).max(20).optional(),
-  image_file_id: z.union([z.uuid(), z.null()]).optional(),
+  image_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   listing_type: z
-    .union([eventCategoryNodePropertiesAppliesToItemsEnumSchema, z.null()])
+    .union([
+      eventCategoryNodePropertiesAppliesToItemsEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
   access_type: z
-    .union([listingCardPropertiesAccessTypeEnumSchema, z.null()])
+    .union([listingCardPropertiesAccessTypeEnumSchema, z.null().nullable()])
     .optional(),
   pricing_type: z
-    .union([listingCardPropertiesPricingTypeEnumSchema, z.null()])
+    .union([listingCardPropertiesPricingTypeEnumSchema, z.null().nullable()])
     .optional(),
   booking_mode: z
-    .union([listingCardPropertiesBookingModeEnumSchema, z.null()])
+    .union([listingCardPropertiesBookingModeEnumSchema, z.null().nullable()])
     .optional(),
   category_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
   subcategory_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
   refund_policy: z
-    .union([listingDetailPropertiesRefundPolicyEnumSchema, z.null()])
+    .union([listingDetailPropertiesRefundPolicyEnumSchema, z.null().nullable()])
     .optional(),
-  refund_cutoff_hours: z.union([z.int().min(0).max(720), z.null()]).optional(),
+  refund_cutoff_hours: z
+    .union([z.int().min(0).max(720), z.null().nullable()])
+    .optional(),
   cancellation_fee_type: z
-    .union([listingDetailPropertiesCancellationFeeTypeEnumSchema, z.null()])
+    .union([
+      listingDetailPropertiesCancellationFeeTypeEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
   cancellation_fee_value: z
-    .union([z.int().min(0).max(10000000), z.null()])
+    .union([z.int().min(0).max(10000000), z.null().nullable()])
     .optional(),
 });

@@ -9,5 +9,5 @@ import { refundCreatePropertiesMethodEnumSchema } from "./refundCreateProperties
 export const refundCreateSchema = z.object({
   amount_minor: z.int().min(1).max(100000000),
   method: refundCreatePropertiesMethodEnumSchema,
-  reference: z.union([z.string().max(120), z.null()]).optional(),
+  reference: z.union([z.string().max(120), z.null().nullable()]).optional(),
 });

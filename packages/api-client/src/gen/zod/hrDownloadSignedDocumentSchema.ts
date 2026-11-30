@@ -31,6 +31,15 @@ export const hrDownloadSignedDocumentStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const hrDownloadSignedDocumentStatus200HeadersSchema = z.object({
+  "Content-Disposition": z
+    .string()
+    .optional()
+    .describe(
+      "Attachment with a human, dated file name (ASCII filename plus RFC 6266 filename*)."
+    ),
+});
+
 export const hrDownloadSignedDocumentResponseSchema =
   hrDownloadSignedDocumentStatus200Schema;
 
@@ -41,5 +50,5 @@ export const hrDownloadSignedDocumentErrorSchema = z.union([
 ]);
 
 export const hrDownloadSignedDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrDownloadSignedDocumentPathDocumentIdSchema,
 });

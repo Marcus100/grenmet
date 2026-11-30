@@ -10,6 +10,6 @@ export const printixTicketPublicSchema = z.object({
   id: z.uuid(),
   printed_number: z.string(),
   status: printixTicketStatusSchema,
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  admitted_gate: z.union([z.string(), z.null()]).optional(),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  admitted_gate: z.union([z.string(), z.null().nullable()]).optional(),
 });

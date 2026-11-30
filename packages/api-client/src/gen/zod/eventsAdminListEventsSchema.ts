@@ -9,21 +9,24 @@ import { paginatedResponseStaffEventRowSchema } from "./paginatedResponseStaffEv
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const eventsAdminListEventsQueryFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const eventsAdminListEventsQueryToSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const eventsAdminListEventsQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const eventsAdminListEventsQueryOrganiserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const eventsAdminListEventsQueryPageSchema = z
   .int()
   .min(1)
@@ -32,6 +35,9 @@ export const eventsAdminListEventsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const eventsAdminListEventsQuerySizeSchema = z
   .int()
   .min(1)
@@ -66,22 +72,10 @@ export const eventsAdminListEventsErrorSchema = z.union([
 ]);
 
 export const eventsAdminListEventsQuerySchema = z.object({
-  from: z.union([z.iso.datetime(), z.null()]).optional(),
-  to: z.union([z.iso.datetime(), z.null()]).optional(),
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  organiser_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  from: eventsAdminListEventsQueryFromSchema,
+  to: eventsAdminListEventsQueryToSchema,
+  q: eventsAdminListEventsQueryQSchema,
+  organiser_id: eventsAdminListEventsQueryOrganiserIdSchema,
+  page: eventsAdminListEventsQueryPageSchema,
+  size: eventsAdminListEventsQuerySizeSchema,
 });

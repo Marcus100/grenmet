@@ -13,8 +13,11 @@ export const incidentsUpdatePartyPathIncidentIdSchema = z.string();
 
 export const incidentsUpdatePartyPathPartyIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsUpdatePartyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -68,15 +71,11 @@ export const incidentsUpdatePartyBodySchema =
   );
 
 export const incidentsUpdatePartyPathSchema = z.object({
-  incident_id: z.string(),
-  party_id: z.string(),
+  incident_id: incidentsUpdatePartyPathIncidentIdSchema,
+  party_id: incidentsUpdatePartyPathPartyIdSchema,
 });
 
 export const incidentsUpdatePartyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsUpdatePartyHeaderXBarrelsOrganisationSchema,
 });

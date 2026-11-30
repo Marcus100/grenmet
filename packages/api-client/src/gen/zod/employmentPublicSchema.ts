@@ -10,26 +10,34 @@ import { employmentTypeSchema } from "./employmentTypeSchema.js";
 import { gradePublicSchema } from "./gradePublicSchema.js";
 
 export const employmentPublicSchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  grade: z.union([gradePublicSchema, z.null()]).optional(),
-  supervisor_name: z.union([z.string(), z.null()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  grade: z.union([gradePublicSchema, z.null().nullable()]).optional(),
+  supervisor_name: z.union([z.string(), z.null().nullable()]).optional(),
   details_complete: z.boolean().optional().default(false),
-  employee_number: z.union([z.string(), z.null()]).optional(),
-  department: z.union([departmentPublicSchema, z.null()]).optional(),
-  position: z.union([z.string(), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  department: z.union([departmentPublicSchema, z.null().nullable()]).optional(),
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
   end_date: z
-    .union([z.iso.date(), z.null()])
+    .union([z.iso.date(), z.null().nullable()])
     .optional()
     .describe(
       "Last day of employment. Roles work through that day and end at midnight Grenada time."
     ),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string(), z.null()]).optional(),
-  status: z.union([employmentStatusSchema, z.null()]).optional(),
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  work_location: z.union([z.string(), z.null().nullable()]).optional(),
+  status: z.union([employmentStatusSchema, z.null().nullable()]).optional(),
 });

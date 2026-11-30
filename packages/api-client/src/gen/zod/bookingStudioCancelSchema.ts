@@ -15,13 +15,13 @@ export const bookingStudioCancelSchema = z.object({
       "Why the booking is cancelled. Shown to the customer in the email."
     ),
   reason_code: z
-    .union([bookingEventReasonSchema, z.null()])
+    .union([bookingEventReasonSchema, z.null().nullable()])
     .optional()
     .describe(
       "The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason."
     ),
   refund_deposit: z
-    .union([z.boolean(), z.null()])
+    .union([z.boolean(), z.null().nullable()])
     .optional()
     .describe(
       "Whether to refund a captured deposit. Left out, the business policy applies: refunded when the booking starts at least `cancel_cutoff_hours` from now, kept inside the cutoff."

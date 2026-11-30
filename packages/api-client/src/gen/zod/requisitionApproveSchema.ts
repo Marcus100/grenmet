@@ -8,10 +8,10 @@ import { approvalLineSchema } from "./approvalLineSchema.js";
 
 export const requisitionApproveSchema = z.object({
   lines: z
-    .union([z.array(approvalLineSchema), z.null()])
+    .union([z.array(approvalLineSchema), z.null().nullable()])
     .optional()
     .describe(
       "Per-line approved quantities; omitted lines are approved as requested"
     ),
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

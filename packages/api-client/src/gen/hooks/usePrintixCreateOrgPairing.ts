@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixCreateOrgPairing } from "../clients/printixCreateOrgPairing.js";
-import type {
-  PrintixCreateOrgPairingOptions,
-  PrintixCreateOrgPairingStatus201,
-  PrintixCreateOrgPairingStatus400,
-  PrintixCreateOrgPairingStatus401,
-  PrintixCreateOrgPairingStatus403,
-  PrintixCreateOrgPairingStatus404,
-  PrintixCreateOrgPairingStatus409,
-  PrintixCreateOrgPairingStatus422,
-} from "../models/PrintixCreateOrgPairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingCreate } from "../models/PrintixPairingCreate.js";
+import type { PrintixPairingCreated } from "../models/PrintixPairingCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreateOrgPairingOptions = {
+  body: PrintixPairingCreate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixCreateOrgPairingMutationKey = () =>
   [{ url: "/api/v1/printix/org/events/:event_id/pairings" }] as const;
 
 export function printixCreateOrgPairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixCreateOrgPairingMutationKey();
   return mutationOptions<
-    PrintixCreateOrgPairingStatus201,
+    PrintixPairingCreated,
     ResponseErrorConfig<
-      | PrintixCreateOrgPairingStatus400
-      | PrintixCreateOrgPairingStatus401
-      | PrintixCreateOrgPairingStatus403
-      | PrintixCreateOrgPairingStatus404
-      | PrintixCreateOrgPairingStatus409
-      | PrintixCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixCreateOrgPairingOptions,
     TContext
@@ -58,27 +66,36 @@ export function printixCreateOrgPairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/org/events/{event_id}/pairings`
  * @description Makes a pairing for one gate of the event. The response carries the secret once, for the QR code on the organiser's screen; it is never stored or returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs printix.gates.manage.
  * @summary Make a gate QR code for my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/pairings}
  */
 export function usePrintixCreateOrgPairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixCreateOrgPairingStatus201,
+      PrintixPairingCreated,
       ResponseErrorConfig<
-        | PrintixCreateOrgPairingStatus400
-        | PrintixCreateOrgPairingStatus401
-        | PrintixCreateOrgPairingStatus403
-        | PrintixCreateOrgPairingStatus404
-        | PrintixCreateOrgPairingStatus409
-        | PrintixCreateOrgPairingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PrintixCreateOrgPairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function usePrintixCreateOrgPairing<TContext>(
   const baseOptions = printixCreateOrgPairingMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixCreateOrgPairingStatus201,
+    PrintixPairingCreated,
     ResponseErrorConfig<
-      | PrintixCreateOrgPairingStatus400
-      | PrintixCreateOrgPairingStatus401
-      | PrintixCreateOrgPairingStatus403
-      | PrintixCreateOrgPairingStatus404
-      | PrintixCreateOrgPairingStatus409
-      | PrintixCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixCreateOrgPairingOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixCreateOrgPairingStatus201,
+    PrintixPairingCreated,
     ResponseErrorConfig<
-      | PrintixCreateOrgPairingStatus400
-      | PrintixCreateOrgPairingStatus401
-      | PrintixCreateOrgPairingStatus403
-      | PrintixCreateOrgPairingStatus404
-      | PrintixCreateOrgPairingStatus409
-      | PrintixCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixCreateOrgPairingOptions,
     TContext
@@ -123,14 +140,14 @@ export function usePrintixCreateOrgPairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixCreateOrgPairingStatus201,
+    PrintixPairingCreated,
     ResponseErrorConfig<
-      | PrintixCreateOrgPairingStatus400
-      | PrintixCreateOrgPairingStatus401
-      | PrintixCreateOrgPairingStatus403
-      | PrintixCreateOrgPairingStatus404
-      | PrintixCreateOrgPairingStatus409
-      | PrintixCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixCreateOrgPairingOptions,
     TContext

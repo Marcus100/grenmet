@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Add one photograph of the business's work to its gallery.
+ */
 export const bookingGalleryPhotoCreateSchema = z
   .object({
     file_id: z

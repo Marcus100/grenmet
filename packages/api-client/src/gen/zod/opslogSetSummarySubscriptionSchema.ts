@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const opslogSetSummarySubscriptionPathLogIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogSetSummarySubscriptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const opslogSetSummarySubscriptionBodySchema =
   );
 
 export const opslogSetSummarySubscriptionPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogSetSummarySubscriptionPathLogIdSchema,
 });
 
 export const opslogSetSummarySubscriptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogSetSummarySubscriptionHeaderXBarrelsOrganisationSchema,
 });

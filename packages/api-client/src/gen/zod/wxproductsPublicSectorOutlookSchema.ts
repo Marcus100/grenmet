@@ -28,5 +28,5 @@ export const wxproductsPublicSectorOutlookErrorSchema =
   wxproductsPublicSectorOutlookStatus422Schema;
 
 export const wxproductsPublicSectorOutlookQuerySchema = z.object({
-  days: z.int().min(1).max(14).optional().default(7),
+  days: wxproductsPublicSectorOutlookQueryDaysSchema,
 });

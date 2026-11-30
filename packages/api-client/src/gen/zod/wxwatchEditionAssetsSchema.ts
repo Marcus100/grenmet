@@ -40,5 +40,5 @@ export const wxwatchEditionAssetsErrorSchema = z.union([
 ]);
 
 export const wxwatchEditionAssetsPathSchema = z.object({
-  edition_id: z.uuid(),
+  edition_id: wxwatchEditionAssetsPathEditionIdSchema,
 });

@@ -15,7 +15,9 @@ export const attendanceCorrectionPublicSchema = z.object({
   departed_at: z.iso.datetime(),
   break_minutes: z.int(),
   reason: z.string(),
-  workflow_instance_id: z.union([z.uuid(), z.null()]),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]),
   created_at: z.iso.datetime(),
-  review_status: z.union([workflowStatusSchema, z.null()]).optional(),
+  review_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
 });

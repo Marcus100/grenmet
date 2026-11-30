@@ -12,8 +12,11 @@ export const bookingsListStudioBookingsQueryStartsFromSchema = z.iso.datetime();
 
 export const bookingsListStudioBookingsQueryEndsBeforeSchema = z.iso.datetime();
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsListStudioBookingsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -52,15 +55,11 @@ export const bookingsListStudioBookingsErrorSchema = z.union([
 ]);
 
 export const bookingsListStudioBookingsQuerySchema = z.object({
-  starts_from: z.iso.datetime(),
-  ends_before: z.iso.datetime(),
+  starts_from: bookingsListStudioBookingsQueryStartsFromSchema,
+  ends_before: bookingsListStudioBookingsQueryEndsBeforeSchema,
 });
 
 export const bookingsListStudioBookingsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListStudioBookingsHeaderXBarrelsOrganisationSchema,
 });

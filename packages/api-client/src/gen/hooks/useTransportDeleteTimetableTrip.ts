@@ -11,15 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportDeleteTimetableTrip } from "../clients/transportDeleteTimetableTrip.js";
-import type {
-  TransportDeleteTimetableTripOptions,
-  TransportDeleteTimetableTripStatus204,
-  TransportDeleteTimetableTripStatus403,
-  TransportDeleteTimetableTripStatus404,
-  TransportDeleteTimetableTripStatus409,
-  TransportDeleteTimetableTripStatus422,
-  TransportDeleteTimetableTripStatus503,
-} from "../models/TransportDeleteTimetableTrip.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportDeleteTimetableTripOptions = {
+  body?: never;
+  path: {
+    version_id: number;
+    trip_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportDeleteTimetableTripMutationKey = () =>
   [
@@ -28,18 +31,17 @@ export const transportDeleteTimetableTripMutationKey = () =>
 
 export function transportDeleteTimetableTripMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportDeleteTimetableTripMutationKey();
   return mutationOptions<
-    TransportDeleteTimetableTripStatus204,
+    unknown,
     ResponseErrorConfig<
-      | TransportDeleteTimetableTripStatus403
-      | TransportDeleteTimetableTripStatus404
-      | TransportDeleteTimetableTripStatus409
-      | TransportDeleteTimetableTripStatus422
-      | TransportDeleteTimetableTripStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportDeleteTimetableTripOptions,
     TContext
@@ -56,26 +58,31 @@ export function transportDeleteTimetableTripMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/transport/timetable/versions/{version_id}/trips/{trip_id}`
  * @description Deletes the trip and its stop times from the draft.
  * @summary Remove a trip from a draft
- * {@link /api/v1/transport/timetable/versions/:version_id/trips/:trip_id}
  */
 export function useTransportDeleteTimetableTrip<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportDeleteTimetableTripStatus204,
+      unknown,
       ResponseErrorConfig<
-        | TransportDeleteTimetableTripStatus403
-        | TransportDeleteTimetableTripStatus404
-        | TransportDeleteTimetableTripStatus409
-        | TransportDeleteTimetableTripStatus422
-        | TransportDeleteTimetableTripStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       TransportDeleteTimetableTripOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,26 +94,18 @@ export function useTransportDeleteTimetableTrip<TContext>(
   const baseOptions = transportDeleteTimetableTripMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportDeleteTimetableTripStatus204,
+    unknown,
     ResponseErrorConfig<
-      | TransportDeleteTimetableTripStatus403
-      | TransportDeleteTimetableTripStatus404
-      | TransportDeleteTimetableTripStatus409
-      | TransportDeleteTimetableTripStatus422
-      | TransportDeleteTimetableTripStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportDeleteTimetableTripOptions,
     TContext
   >;
 
   return useMutation<
-    TransportDeleteTimetableTripStatus204,
+    unknown,
     ResponseErrorConfig<
-      | TransportDeleteTimetableTripStatus403
-      | TransportDeleteTimetableTripStatus404
-      | TransportDeleteTimetableTripStatus409
-      | TransportDeleteTimetableTripStatus422
-      | TransportDeleteTimetableTripStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportDeleteTimetableTripOptions,
     TContext
@@ -118,13 +117,9 @@ export function useTransportDeleteTimetableTrip<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportDeleteTimetableTripStatus204,
+    unknown,
     ResponseErrorConfig<
-      | TransportDeleteTimetableTripStatus403
-      | TransportDeleteTimetableTripStatus404
-      | TransportDeleteTimetableTripStatus409
-      | TransportDeleteTimetableTripStatus422
-      | TransportDeleteTimetableTripStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportDeleteTimetableTripOptions,
     TContext

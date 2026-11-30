@@ -10,13 +10,11 @@ export type OutletSale = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   order_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   listing_title: string;
@@ -24,7 +22,6 @@ export type OutletSale = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   currency: ListingCardPropertiesCurrencyEnum;
@@ -37,12 +34,10 @@ export type OutletSale = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   repeat?: boolean;
   tickets: OutletTicket[];

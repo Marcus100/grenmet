@@ -9,9 +9,9 @@ import { titleSchema } from "./titleSchema.js";
 export const userCreateSchema = z.object({
   email: z.email(),
   username: z.string(),
-  title: z.union([titleSchema, z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
   first_name: z.string(),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
   last_name: z.string(),
   is_active: z.boolean().optional().default(true),
   is_superuser: z.boolean().optional().default(false),

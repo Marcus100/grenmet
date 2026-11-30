@@ -9,8 +9,11 @@ import { webhookEndpointCreatedSchema } from "./webhookEndpointCreatedSchema.js"
 
 export const webhooksOutRotateSecretPathEndpointIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutRotateSecretHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -56,14 +59,10 @@ export const webhooksOutRotateSecretErrorSchema = z.union([
 ]);
 
 export const webhooksOutRotateSecretPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutRotateSecretPathEndpointIdSchema,
 });
 
 export const webhooksOutRotateSecretHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutRotateSecretHeaderXBarrelsOrganisationSchema,
 });

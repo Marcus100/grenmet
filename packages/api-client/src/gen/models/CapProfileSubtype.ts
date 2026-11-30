@@ -13,13 +13,11 @@ export type CapProfileSubtype = {
   /**
    * @description
    * Format: `uuid`
-   * @type string | undefined
    */
   id?: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   categories?: CapCategory[];

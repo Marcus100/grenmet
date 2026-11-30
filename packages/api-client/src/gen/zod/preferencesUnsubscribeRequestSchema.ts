@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * The signed token from a mail, and the one list to stop.
+ */
 export const preferencesUnsubscribeRequestSchema = z
   .object({
     token: z.string().max(2048),

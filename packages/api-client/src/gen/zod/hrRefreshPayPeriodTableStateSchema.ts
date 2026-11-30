@@ -46,5 +46,5 @@ export const hrRefreshPayPeriodTableStateErrorSchema = z.union([
 ]);
 
 export const hrRefreshPayPeriodTableStatePathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrRefreshPayPeriodTableStatePathPeriodIdSchema,
 });

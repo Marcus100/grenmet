@@ -15,8 +15,11 @@ export const opslogListCategoriesQueryIncludeArchivedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogListCategoriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -57,18 +60,14 @@ export const opslogListCategoriesErrorSchema = z.union([
 ]);
 
 export const opslogListCategoriesPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogListCategoriesPathLogIdSchema,
 });
 
 export const opslogListCategoriesQuerySchema = z.object({
-  include_archived: z.boolean().optional().default(false),
+  include_archived: opslogListCategoriesQueryIncludeArchivedSchema,
 });
 
 export const opslogListCategoriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogListCategoriesHeaderXBarrelsOrganisationSchema,
 });

@@ -7,7 +7,6 @@ export type AdmissionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   ticket_id: string;
   code: string;
@@ -16,13 +15,11 @@ export type AdmissionPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   admitted_at: string;
   admitted_by_name?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   repeat?: boolean;
 };

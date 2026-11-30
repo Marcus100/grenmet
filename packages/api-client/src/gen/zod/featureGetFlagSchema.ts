@@ -39,5 +39,5 @@ export const featureGetFlagErrorSchema = z.union([
 ]);
 
 export const featureGetFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureGetFlagPathFlagIdSchema,
 });

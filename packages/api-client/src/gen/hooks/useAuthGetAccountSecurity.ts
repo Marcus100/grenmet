@@ -11,13 +11,11 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetAccountSecurity } from "../clients/authGetAccountSecurity.js";
-import type {
-  AuthGetAccountSecurityStatus200,
-  AuthGetAccountSecurityStatus401,
-  AuthGetAccountSecurityStatus403,
-  AuthGetAccountSecurityStatus422,
-} from "../models/AuthGetAccountSecurity.js";
+import type { AccountSecurityPublic } from "../models/AccountSecurityPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetAccountSecurityQueryKey = () =>
   [{ url: "/api/v1/auth/users/me/security" }] as const;
@@ -28,18 +26,17 @@ type AuthGetAccountSecurityQueryKey = ReturnType<
 
 export function authGetAccountSecurityQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetAccountSecurityQueryKey();
   return queryOptions<
-    AuthGetAccountSecurityStatus200,
-    ResponseErrorConfig<
-      | AuthGetAccountSecurityStatus401
-      | AuthGetAccountSecurityStatus403
-      | AuthGetAccountSecurityStatus422
-    >,
-    AuthGetAccountSecurityStatus200,
+    AccountSecurityPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    AccountSecurityPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function authGetAccountSecurityQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me/security`
  * @description Show verified sign-in methods and active sessions for the current account, without exposing session secrets.
  * @summary Read account security
- * {@link /api/v1/auth/users/me/security}
  */
 export function useAuthGetAccountSecurity<
-  TData = AuthGetAccountSecurityStatus200,
-  TQueryData = AuthGetAccountSecurityStatus200,
+  TData = AccountSecurityPublic,
+  TQueryData = AccountSecurityPublic,
   TQueryKey extends QueryKey = AuthGetAccountSecurityQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetAccountSecurityStatus200,
-        ResponseErrorConfig<
-          | AuthGetAccountSecurityStatus401
-          | AuthGetAccountSecurityStatus403
-          | AuthGetAccountSecurityStatus422
-        >,
+        AccountSecurityPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +98,8 @@ export function useAuthGetAccountSecurity<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetAccountSecurityStatus401
-      | AuthGetAccountSecurityStatus403
-      | AuthGetAccountSecurityStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -44,5 +44,5 @@ export const hrPatchDocumentBodySchema = employeeDocumentUpdateSchema.describe(
 );
 
 export const hrPatchDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrPatchDocumentPathDocumentIdSchema,
 });

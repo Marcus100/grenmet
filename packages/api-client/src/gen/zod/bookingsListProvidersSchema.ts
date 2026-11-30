@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingProviderPublicSchema } from "./bookingProviderPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsListProvidersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -52,10 +55,6 @@ export const bookingsListProvidersErrorSchema = z.union([
 ]);
 
 export const bookingsListProvidersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListProvidersHeaderXBarrelsOrganisationSchema,
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * One row of a warning statistics table: a stable key, a label and a count.
+ */
 export const capStatisticsBucketSchema = z
   .object({
     key: z.string(),

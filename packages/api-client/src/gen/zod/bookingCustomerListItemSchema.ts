@@ -5,28 +5,31 @@
 
 import * as z from "zod";
 
+/**
+ * One customer of the business, with the facts its bookings give.
+ */
 export const bookingCustomerListItemSchema = z
   .object({
     id: z.uuid(),
     name: z
       .string()
       .describe("As the contact book holds it; empty when unknown."),
-    email: z.union([z.string(), z.null()]).optional(),
+    email: z.union([z.string(), z.null().nullable()]).optional(),
     phone: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe("As it was typed when booking; not normalised."),
     bookings_count: z
       .int()
       .describe("Every booking of this customer except cancelled ones."),
     last_visit_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .optional()
       .describe(
         "Start of the latest past booking that was kept (`confirmed` or `completed`). Null before the first visit."
       ),
     next_booking_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .optional()
       .describe(
         "Start of the next booking still to come (`pending_payment`, `pending` or `confirmed`). Null when nothing is booked."

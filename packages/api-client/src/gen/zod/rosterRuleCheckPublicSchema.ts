@@ -13,5 +13,7 @@ export const rosterRuleCheckPublicSchema = z.object({
   rules: rosterRulesPublicSchema,
   violations: z.array(ruleViolationPublicSchema),
   count: z.int(),
-  rule_set: z.union([rosterRuleSetPublicSchema, z.null()]).optional(),
+  rule_set: z
+    .union([rosterRuleSetPublicSchema, z.null().nullable()])
+    .optional(),
 });

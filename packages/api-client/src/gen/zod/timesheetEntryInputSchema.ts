@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const timesheetEntryInputSchema = z.object({
   entry_date: z.iso.date(),
-  shift_code: z.union([z.string().max(10), z.null()]).optional(),
+  shift_code: z.union([z.string().max(10), z.null().nullable()]).optional(),
   roster_hours: z
     .union([z.number().min(0).max(24), z.string()])
     .optional()
@@ -17,7 +17,7 @@ export const timesheetEntryInputSchema = z.object({
     .optional()
     .default("0.0"),
   total_hours: z
-    .union([z.number().min(0).max(24), z.string(), z.null()])
+    .union([z.number().min(0).max(24), z.string(), z.null().nullable()])
     .optional(),
   overtime_hours: z
     .union([z.number().min(0).max(24), z.string()])
@@ -28,8 +28,8 @@ export const timesheetEntryInputSchema = z.object({
     .optional()
     .default("0.0"),
   hours_worked: z
-    .union([z.number().min(0).max(24), z.string(), z.null()])
+    .union([z.number().min(0).max(24), z.string(), z.null().nullable()])
     .optional(),
   medical_certificate_attached: z.boolean().optional().default(false),
-  comments: z.union([z.string().max(500), z.null()]).optional(),
+  comments: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

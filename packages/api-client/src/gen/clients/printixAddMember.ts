@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixAddMemberOptions,
-  PrintixAddMemberResponses,
-} from "../models/PrintixAddMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixMemberAccess } from "../models/PrintixMemberAccess.js";
+import type { PrintixMemberAdd } from "../models/PrintixMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixAddMemberResponses = {
+  "201": PrintixMemberAccess;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/organisations/{organisation_id}/members`
  * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on.
  * @summary Add a person to a Printix organisation (audited)
- * {@link /api/v1/printix/admin/organisations/:organisation_id/members}
  */
 export function printixAddMember<ThrowOnError extends boolean = true>(
-  options: Options<PrintixAddMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixMemberAdd;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixAddMemberResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixAddMemberResponses, ThrowOnError>>(
+    apiClient<PrintixAddMemberResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/organisations/{organisation_id}/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixAddMemberResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

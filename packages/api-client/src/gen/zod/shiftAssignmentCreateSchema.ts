@@ -10,5 +10,5 @@ export const shiftAssignmentCreateSchema = z.object({
   shiftPatternId: z.int(),
   staffId: z.uuid(),
   zoneId: z.int(),
-  note: z.union([z.string().max(4000), z.null()]).optional(),
+  note: z.union([z.string().max(4000), z.null().nullable()]).optional(),
 });

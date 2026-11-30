@@ -9,13 +9,16 @@ import { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const storesListStockQueryLocationIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const storesListStockQueryItemIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const storesListStockQueryPageSchema = z
   .int()
   .min(1)
@@ -24,6 +27,9 @@ export const storesListStockQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const storesListStockQuerySizeSchema = z
   .int()
   .min(1)
@@ -56,20 +62,8 @@ export const storesListStockErrorSchema = z.union([
 ]);
 
 export const storesListStockQuerySchema = z.object({
-  location_id: z.union([z.uuid(), z.null()]).optional(),
-  item_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  location_id: storesListStockQueryLocationIdSchema,
+  item_id: storesListStockQueryItemIdSchema,
+  page: storesListStockQueryPageSchema,
+  size: storesListStockQuerySizeSchema,
 });

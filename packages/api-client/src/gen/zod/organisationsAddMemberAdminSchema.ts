@@ -47,5 +47,5 @@ export const organisationsAddMemberAdminBodySchema =
   );
 
 export const organisationsAddMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsAddMemberAdminPathOrganisationIdSchema,
 });

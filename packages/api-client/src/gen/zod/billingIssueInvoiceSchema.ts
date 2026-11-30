@@ -52,5 +52,5 @@ export const billingIssueInvoiceBodySchema = invoiceIssueBodySchema
   );
 
 export const billingIssueInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingIssueInvoicePathInvoiceIdSchema,
 });

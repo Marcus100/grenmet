@@ -11,16 +11,25 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixListTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Only valid or only void tickets.
+ */
 export const printixListTicketsQueryStatusSchema = z
-  .union([printixTicketStatusSchema, z.null()])
+  .union([printixTicketStatusSchema, z.null().nullable()])
   .optional()
   .describe("Only valid or only void tickets.");
 
+/**
+ * True for admitted tickets, false for those not yet in.
+ */
 export const printixListTicketsQueryAdmittedSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional()
   .describe("True for admitted tickets, false for those not yet in.");
 
+/**
+ * Page number (1-indexed)
+ */
 export const printixListTicketsQueryPageSchema = z
   .int()
   .min(1)
@@ -29,6 +38,9 @@ export const printixListTicketsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const printixListTicketsQuerySizeSchema = z
   .int()
   .min(1)
@@ -67,30 +79,12 @@ export const printixListTicketsErrorSchema = z.union([
 ]);
 
 export const printixListTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixListTicketsPathEventIdSchema,
 });
 
 export const printixListTicketsQuerySchema = z.object({
-  status: z
-    .union([printixTicketStatusSchema, z.null()])
-    .optional()
-    .describe("Only valid or only void tickets."),
-  admitted: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe("True for admitted tickets, false for those not yet in."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: printixListTicketsQueryStatusSchema,
+  admitted: printixListTicketsQueryAdmittedSchema,
+  page: printixListTicketsQueryPageSchema,
+  size: printixListTicketsQuerySizeSchema,
 });

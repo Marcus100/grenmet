@@ -8,7 +8,7 @@ import { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWri
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const legacyProductWriteSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   id: z.uuid(),
   expectedRevision: z.int().min(0),
   values: z.record(z.string().max(80), z.string().max(12000)),

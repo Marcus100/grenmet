@@ -8,7 +8,7 @@ import * as z from "zod";
 export const incidentResourceCreateSchema = z.object({
   name: z.string().min(1).max(200),
   quantity: z.int().min(1).max(10000).optional().default(1),
-  started_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  ended_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  notes: z.union([z.string().max(1000), z.null()]).optional(),
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  ended_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

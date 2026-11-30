@@ -11,29 +11,25 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSendEmailChangeCode } from "../clients/authSendEmailChangeCode.js";
-import type {
-  AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
-  AuthSendEmailChangeCodeStatus422,
-  AuthSendEmailChangeCodeStatus429,
-} from "../models/AuthSendEmailChangeCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authSendEmailChangeCodeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/email-change/code" }] as const;
 
 export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSendEmailChangeCodeMutationKey();
   return mutationOptions<
-    AuthSendEmailChangeCodeStatus200,
-    ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
-      | AuthSendEmailChangeCodeStatus422
-      | AuthSendEmailChangeCodeStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
     undefined,
     TContext
   >({
@@ -48,24 +44,29 @@ export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/email-change/code`
  * @description For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.
  * @summary Send a code to change the email address
- * {@link /api/v1/auth/users/me/email-change/code}
  */
 export function useAuthSendEmailChangeCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSendEmailChangeCodeStatus200,
-      ResponseErrorConfig<
-        | AuthSendEmailChangeCodeStatus400
-        | AuthSendEmailChangeCodeStatus422
-        | AuthSendEmailChangeCodeStatus429
-      >,
+      Message,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,23 +78,15 @@ export function useAuthSendEmailChangeCode<TContext>(
   const baseOptions = authSendEmailChangeCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSendEmailChangeCodeStatus200,
-    ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
-      | AuthSendEmailChangeCodeStatus422
-      | AuthSendEmailChangeCodeStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthSendEmailChangeCodeStatus200,
-    ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
-      | AuthSendEmailChangeCodeStatus422
-      | AuthSendEmailChangeCodeStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
     undefined,
     TContext
   >(
@@ -104,12 +97,8 @@ export function useAuthSendEmailChangeCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSendEmailChangeCodeStatus200,
-    ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
-      | AuthSendEmailChangeCodeStatus422
-      | AuthSendEmailChangeCodeStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
     undefined,
     TContext
   >;

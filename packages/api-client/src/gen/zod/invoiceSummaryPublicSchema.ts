@@ -8,13 +8,13 @@ import { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 
 export const invoiceSummaryPublicSchema = z.object({
   id: z.uuid(),
-  number: z.union([z.string(), z.null()]),
+  number: z.union([z.string(), z.null().nullable()]),
   status: invoiceStatusSchema,
   customer_id: z.uuid(),
   organisation_id: z.string(),
   customer_name: z.string(),
-  issue_date: z.union([z.iso.date(), z.null()]),
-  due_date: z.union([z.iso.date(), z.null()]),
+  issue_date: z.union([z.iso.date(), z.null().nullable()]),
+  due_date: z.union([z.iso.date(), z.null().nullable()]),
   currency: z.string(),
   total_minor: z.int(),
   paid_minor: z.int(),

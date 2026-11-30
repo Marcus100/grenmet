@@ -5,18 +5,15 @@
 
 /**
  * @description A short-lived presigned PUT. Send the file bytes with exactly these headers.
- * @type object
  */
 export type UploadTicket = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @default 'PUT'
-   * @type string | undefined
    */
   method?: "PUT";
   url: string;
@@ -26,7 +23,6 @@ export type UploadTicket = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   max_bytes: number;

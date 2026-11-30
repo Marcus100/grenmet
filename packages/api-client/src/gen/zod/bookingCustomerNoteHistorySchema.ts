@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { bookingCustomerNoteVersionSchema } from "./bookingCustomerNoteVersionSchema.js";
 
+/**
+ * Every saved version of a customer's notes, newest first (at most 50).
+ */
 export const bookingCustomerNoteHistorySchema = z
   .object({
     customer_id: z.uuid(),

@@ -13,7 +13,6 @@ export type OpsLogCategoryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

@@ -22,7 +22,6 @@ export type ListingDetail = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;
@@ -34,13 +33,11 @@ export type ListingDetail = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   admission: ListingCardPropertiesAdmissionEnum;
@@ -58,17 +55,14 @@ export type ListingDetail = {
   listing_type?: EventCategoryNodePropertiesAppliesToItemsEnum;
   /**
    * @default 'public'
-   * @type string | undefined
    */
   access_type?: ListingCardPropertiesAccessTypeEnum;
   /**
    * @default 'free'
-   * @type string | undefined
    */
   pricing_type?: ListingCardPropertiesPricingTypeEnum;
   /**
    * @default 'none'
-   * @type string | undefined
    */
   booking_mode?: ListingCardPropertiesBookingModeEnum;
   category_slug?: string | null;

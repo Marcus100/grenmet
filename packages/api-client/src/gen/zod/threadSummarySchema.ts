@@ -10,7 +10,7 @@ export const threadSummarySchema = z.object({
   id: z.uuid(),
   kind: threadDetailPropertiesKindEnumSchema,
   title: z.string(),
-  group_slug: z.union([z.string(), z.null()]),
-  last_message: z.union([z.string(), z.null()]),
-  last_sent_at: z.union([z.iso.datetime(), z.null()]),
+  group_slug: z.union([z.string(), z.null().nullable()]),
+  last_message: z.union([z.string(), z.null().nullable()]),
+  last_sent_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

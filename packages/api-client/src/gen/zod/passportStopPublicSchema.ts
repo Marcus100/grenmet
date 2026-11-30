@@ -10,5 +10,5 @@ export const passportStopPublicSchema = z.object({
   position: z.int(),
   label: z.string(),
   required_check_in: z.boolean(),
-  stamped_at: z.union([z.iso.datetime(), z.null()]),
+  stamped_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -11,5 +11,5 @@ export const apiKeyInfoPublicSchema = z.object({
   name: z.string(),
   key_prefix: z.string(),
   scopes: z.array(z.string()),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

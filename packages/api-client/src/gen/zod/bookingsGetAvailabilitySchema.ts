@@ -17,11 +17,11 @@ export const bookingsGetAvailabilityQueryFirstDaySchema = z.iso.date();
 export const bookingsGetAvailabilityQueryLastDaySchema = z.iso.date();
 
 export const bookingsGetAvailabilityQueryProviderIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const bookingsGetAvailabilityQueryAddOnIdsSchema = z
-  .union([z.array(z.uuid()).max(5), z.null()])
+  .union([z.array(z.uuid()).max(5), z.null().nullable()])
   .optional();
 
 export const bookingsGetAvailabilityStatus200Schema = bookingAvailabilitySchema;
@@ -54,13 +54,13 @@ export const bookingsGetAvailabilityErrorSchema = z.union([
 ]);
 
 export const bookingsGetAvailabilityPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetAvailabilityPathSlugSchema,
 });
 
 export const bookingsGetAvailabilityQuerySchema = z.object({
-  service_id: z.uuid(),
-  first_day: z.iso.date(),
-  last_day: z.iso.date(),
-  provider_id: z.union([z.uuid(), z.null()]).optional(),
-  add_on_ids: z.union([z.array(z.uuid()).max(5), z.null()]).optional(),
+  service_id: bookingsGetAvailabilityQueryServiceIdSchema,
+  first_day: bookingsGetAvailabilityQueryFirstDaySchema,
+  last_day: bookingsGetAvailabilityQueryLastDaySchema,
+  provider_id: bookingsGetAvailabilityQueryProviderIdSchema,
+  add_on_ids: bookingsGetAvailabilityQueryAddOnIdsSchema,
 });

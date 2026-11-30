@@ -40,5 +40,5 @@ export const storesGetRequisitionErrorSchema = z.union([
 ]);
 
 export const storesGetRequisitionPathSchema = z.object({
-  requisition_id: z.uuid(),
+  requisition_id: storesGetRequisitionPathRequisitionIdSchema,
 });

@@ -16,11 +16,11 @@ export const profilePublicSchema = z.object({
   headline: z.string(),
   parish: groupDetailPropertiesParishEnumSchema,
   restricted: z.boolean(),
-  bio: z.union([z.string(), z.null()]),
+  bio: z.union([z.string(), z.null().nullable()]),
   interests: z.array(groupDetailPropertiesCategoryEnumSchema),
   intents: z.array(myProfilePropertiesIntentsItemsEnumSchema),
   groups: z.array(groupSummarySchema),
   connection_state: profilePublicPropertiesConnectionStateEnumSchema,
   can_message: z.boolean(),
-  direct_thread_id: z.union([z.uuid(), z.null()]).optional(),
+  direct_thread_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

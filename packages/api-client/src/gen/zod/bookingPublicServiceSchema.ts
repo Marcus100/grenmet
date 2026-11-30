@@ -8,8 +8,8 @@ import * as z from "zod";
 export const bookingPublicServiceSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  category: z.union([z.string(), z.null()]),
-  description: z.union([z.string(), z.null()]),
+  category: z.union([z.string(), z.null().nullable()]),
+  description: z.union([z.string(), z.null().nullable()]),
   duration_min: z.int(),
   price_minor: z.int(),
   price_varies: z
@@ -49,14 +49,16 @@ export const bookingPublicServiceSchema = z.object({
       "A booking of this service is a request the business accepts by hand, and any payment (`due_at_booking_minor` by card, or `deposit_to_business_minor` to the business) is made only after it accepts: nothing is asked when the request is made."
     ),
   first_visit_lead_days: z
-    .union([z.int(), z.null()])
+    .union([z.int(), z.null().nullable()])
     .optional()
     .describe(
       "With `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories`. Informational."
     ),
-  first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  first_visit_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
   rebook_after_days: z
-    .union([z.int(), z.null()])
+    .union([z.int(), z.null().nullable()])
     .optional()
     .describe(
       "Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit."

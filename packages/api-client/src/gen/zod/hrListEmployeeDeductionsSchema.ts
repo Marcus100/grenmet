@@ -13,7 +13,7 @@ export const hrListEmployeeDeductionsQueryOrganisationIdSchema = z
   .max(100);
 
 export const hrListEmployeeDeductionsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrListEmployeeDeductionsStatus200Schema =
@@ -57,6 +57,6 @@ export const hrListEmployeeDeductionsErrorSchema = z.union([
 ]);
 
 export const hrListEmployeeDeductionsQuerySchema = z.object({
-  organisation_id: z.string().max(100),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  organisation_id: hrListEmployeeDeductionsQueryOrganisationIdSchema,
+  user_id: hrListEmployeeDeductionsQueryUserIdSchema,
 });

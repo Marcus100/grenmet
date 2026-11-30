@@ -52,5 +52,5 @@ export const hrListStatutoryTablesErrorSchema = z.union([
 ]);
 
 export const hrListStatutoryTablesQuerySchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: hrListStatutoryTablesQueryOrganisationIdSchema,
 });

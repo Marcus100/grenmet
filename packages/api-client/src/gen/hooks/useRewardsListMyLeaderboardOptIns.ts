@@ -11,13 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMyLeaderboardOptIns } from "../clients/rewardsListMyLeaderboardOptIns.js";
-import type {
-  RewardsListMyLeaderboardOptInsStatus200,
-  RewardsListMyLeaderboardOptInsStatus401,
-  RewardsListMyLeaderboardOptInsStatus403,
-  RewardsListMyLeaderboardOptInsStatus422,
-} from "../models/RewardsListMyLeaderboardOptIns.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsLeaderboardOptInPublic } from "../models/RewardsLeaderboardOptInPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyLeaderboardOptInsStatus200 = RewardsLeaderboardOptInPublic[];
 
 export const rewardsListMyLeaderboardOptInsQueryKey = () =>
   [{ url: "/api/v1/rewards/me/leaderboard-opt-ins" }] as const;
@@ -28,17 +28,16 @@ type RewardsListMyLeaderboardOptInsQueryKey = ReturnType<
 
 export function rewardsListMyLeaderboardOptInsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMyLeaderboardOptInsQueryKey();
   return queryOptions<
     RewardsListMyLeaderboardOptInsStatus200,
-    ResponseErrorConfig<
-      | RewardsListMyLeaderboardOptInsStatus401
-      | RewardsListMyLeaderboardOptInsStatus403
-      | RewardsListMyLeaderboardOptInsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListMyLeaderboardOptInsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function rewardsListMyLeaderboardOptInsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/leaderboard-opt-ins`
  * @description Boards I have joined or left. Always available, so I can withdraw.
  * @summary My leaderboard opt-ins
- * {@link /api/v1/rewards/me/leaderboard-opt-ins}
  */
 export function useRewardsListMyLeaderboardOptIns<
   TData = RewardsListMyLeaderboardOptInsStatus200,
@@ -67,18 +66,23 @@ export function useRewardsListMyLeaderboardOptIns<
     query?: Partial<
       QueryObserverOptions<
         RewardsListMyLeaderboardOptInsStatus200,
-        ResponseErrorConfig<
-          | RewardsListMyLeaderboardOptInsStatus401
-          | RewardsListMyLeaderboardOptInsStatus403
-          | RewardsListMyLeaderboardOptInsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useRewardsListMyLeaderboardOptIns<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMyLeaderboardOptInsStatus401
-      | RewardsListMyLeaderboardOptInsStatus403
-      | RewardsListMyLeaderboardOptInsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

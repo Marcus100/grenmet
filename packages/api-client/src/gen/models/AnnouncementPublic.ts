@@ -9,7 +9,6 @@ export type AnnouncementPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   author: PersonChip | null;
@@ -17,7 +16,6 @@ export type AnnouncementPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   posted_at: string;
 };

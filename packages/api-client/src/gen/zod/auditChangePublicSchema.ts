@@ -8,10 +8,10 @@ import * as z from "zod";
 export const auditChangePublicSchema = z.object({
   field: z.string(),
   old: z
-    .union([z.string(), z.int(), z.number(), z.boolean(), z.null()])
+    .union([z.string(), z.int(), z.number(), z.boolean(), z.null().nullable()])
     .optional(),
   new: z
-    .union([z.string(), z.int(), z.number(), z.boolean(), z.null()])
+    .union([z.string(), z.int(), z.number(), z.boolean(), z.null().nullable()])
     .optional(),
   masked: z.boolean().optional().default(false),
 });

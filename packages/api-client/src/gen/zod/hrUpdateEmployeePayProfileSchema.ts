@@ -50,5 +50,5 @@ export const hrUpdateEmployeePayProfileBodySchema =
   employeePayProfileUpdateSchema;
 
 export const hrUpdateEmployeePayProfilePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrUpdateEmployeePayProfilePathUserIdSchema,
 });

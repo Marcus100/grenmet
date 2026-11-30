@@ -10,7 +10,7 @@ export const userRoleAssignmentCreateSchema = z.object({
   user_id: z.uuid(),
   role_id: z.uuid(),
   scope: roleAssignmentScopeSchema.optional().default("SELF"),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  effective_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
 });

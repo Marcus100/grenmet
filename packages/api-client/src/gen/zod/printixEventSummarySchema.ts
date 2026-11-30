@@ -4,10 +4,8 @@
  */
 
 import * as z from "zod";
-import { apiErrorSchema } from "./apiErrorSchema.js";
 import { printixEventPublicSchema } from "./printixEventPublicSchema.js";
 import { printixGateCountSchema } from "./printixGateCountSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const printixEventSummarySchema = z.object({
   event: printixEventPublicSchema,
@@ -26,39 +24,4 @@ export const printixEventSummarySchema = z.object({
       "Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate."
     ),
   admitted_by_gate: z.array(printixGateCountSchema),
-});
-
-export const printixEventSummaryPathEventIdSchema = z.uuid();
-
-export const printixEventSummaryStatus200Schema = printixEventSummarySchema;
-
-export const printixEventSummaryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const printixEventSummaryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const printixEventSummaryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const printixEventSummaryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
-
-export const printixEventSummaryResponseSchema =
-  printixEventSummaryStatus200Schema;
-
-export const printixEventSummaryErrorSchema = z.union([
-  printixEventSummaryStatus401Schema,
-  printixEventSummaryStatus403Schema,
-  printixEventSummaryStatus404Schema,
-  printixEventSummaryStatus422Schema,
-]);
-
-export const printixEventSummaryPathSchema = z.object({
-  event_id: z.uuid(),
 });

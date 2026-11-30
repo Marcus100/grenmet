@@ -11,13 +11,11 @@ export type StatusStaffingEntry = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   roster_assignment_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_name: string;

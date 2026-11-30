@@ -11,17 +11,17 @@ export const printixOfflineAdmissionResultSchema = z.object({
     "Stable machine codes returned to the scanner. ``unknown`` covers both a\nvalue that is not on the event and one that is on another event, so a\npairing never learns whether another event's ticket exists."
   ),
   printed_number: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("Set when the value matched a ticket on this event."),
   admitted_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "For admitted, the time of this admission. For already_admitted, the first one."
     ),
   admitted_gate: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("The gate of the admission named in admitted_at."),
   client_ref: z.uuid(),

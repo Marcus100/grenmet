@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixPairingSummaryOptions,
-  PrintixPairingSummaryResponses,
-} from "../models/PrintixPairingSummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixEventSummary } from "../models/PrintixEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixPairingSummaryResponses = {
+  "200": PrintixEventSummary;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/printix/public/summary`
  * @description The event's issued, admitted and not-yet-in counts, for the promoter's live view. Limited to 30 reads a minute per pairing.
  * @summary Live count for the pairing's event
- * {@link /api/v1/printix/public/summary}
  */
 export function printixPairingSummary<ThrowOnError extends boolean = true>(
-  options: Options<PrintixPairingSummaryOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PrintixPairingSummaryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixPairingSummaryResponses, ThrowOnError>
+  >(
+    apiClient<PrintixPairingSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/public/summary",
-      security: [{ type: "apiKey", name: "Authorization", in: "header" }],
+      security: [securitySchemes.PrintixPairing],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixPairingSummaryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { contactConsentPublicSchema } from "./contactConsentPublicSchema.js";
 
+/**
+ * Current decision per purpose, then every decision oldest first.
+ */
 export const contactConsentHistoryPublicSchema = z
   .object({
     current: z.array(contactConsentPublicSchema),

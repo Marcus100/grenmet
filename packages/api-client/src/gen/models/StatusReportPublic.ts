@@ -15,14 +15,12 @@ export type StatusReportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   shift_code: string;
@@ -30,7 +28,6 @@ export type StatusReportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   submitted_by_user_id: string;
   all_personnel_reported_on_time?: boolean | null;
@@ -54,13 +51,11 @@ export type StatusReportPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

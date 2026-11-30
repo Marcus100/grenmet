@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixCreateEvent } from "../clients/printixCreateEvent.js";
-import type {
-  PrintixCreateEventOptions,
-  PrintixCreateEventStatus201,
-  PrintixCreateEventStatus401,
-  PrintixCreateEventStatus403,
-  PrintixCreateEventStatus422,
-} from "../models/PrintixCreateEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventCreate } from "../models/PrintixEventCreate.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreateEventOptions = {
+  body: PrintixEventCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const printixCreateEventMutationKey = () =>
   [{ url: "/api/v1/printix/admin/events" }] as const;
 
 export function printixCreateEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixCreateEventMutationKey();
   return mutationOptions<
-    PrintixCreateEventStatus201,
-    ResponseErrorConfig<
-      | PrintixCreateEventStatus401
-      | PrintixCreateEventStatus403
-      | PrintixCreateEventStatus422
-    >,
+    PrintixEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     PrintixCreateEventOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function printixCreateEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/events`
  * @description Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date.
  * @summary Create a Printix event
- * {@link /api/v1/printix/admin/events}
  */
 export function usePrintixCreateEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixCreateEventStatus201,
-      ResponseErrorConfig<
-        | PrintixCreateEventStatus401
-        | PrintixCreateEventStatus403
-        | PrintixCreateEventStatus422
-      >,
+      PrintixEventPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       PrintixCreateEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function usePrintixCreateEvent<TContext>(
   const baseOptions = printixCreateEventMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixCreateEventStatus201,
-    ResponseErrorConfig<
-      | PrintixCreateEventStatus401
-      | PrintixCreateEventStatus403
-      | PrintixCreateEventStatus422
-    >,
+    PrintixEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     PrintixCreateEventOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixCreateEventStatus201,
-    ResponseErrorConfig<
-      | PrintixCreateEventStatus401
-      | PrintixCreateEventStatus403
-      | PrintixCreateEventStatus422
-    >,
+    PrintixEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     PrintixCreateEventOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function usePrintixCreateEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixCreateEventStatus201,
-    ResponseErrorConfig<
-      | PrintixCreateEventStatus401
-      | PrintixCreateEventStatus403
-      | PrintixCreateEventStatus422
-    >,
+    PrintixEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     PrintixCreateEventOptions,
     TContext
   >;

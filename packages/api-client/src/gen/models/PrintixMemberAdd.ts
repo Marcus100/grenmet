@@ -7,7 +7,6 @@ import type { PrintixAccess } from "./PrintixAccess.js";
 
 /**
  * @description Add an existing account to the organisation with a Printix access.
- * @type object
  */
 export type PrintixMemberAdd = {
   user_id?: string | null;
@@ -16,7 +15,6 @@ export type PrintixMemberAdd = {
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

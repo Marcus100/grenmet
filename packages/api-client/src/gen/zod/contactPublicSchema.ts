@@ -8,12 +8,12 @@ import * as z from "zod";
 export const contactPublicSchema = z.object({
   id: z.string(),
   organisation_id: z.string(),
-  email: z.union([z.string(), z.null()]),
-  name: z.union([z.string(), z.null()]),
-  phone: z.union([z.string(), z.null()]),
-  user_id: z.union([z.uuid(), z.null()]),
+  email: z.union([z.string(), z.null().nullable()]),
+  name: z.union([z.string(), z.null().nullable()]),
+  phone: z.union([z.string(), z.null().nullable()]),
+  user_id: z.union([z.uuid(), z.null().nullable()]),
   source: z.string(),
-  erased_at: z.union([z.iso.datetime(), z.null()]),
+  erased_at: z.union([z.iso.datetime(), z.null().nullable()]),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

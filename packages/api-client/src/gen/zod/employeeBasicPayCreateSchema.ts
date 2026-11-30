@@ -13,9 +13,9 @@ export const employeeBasicPayCreateSchema = z.object({
   amount_minor: z.int().max(100000000).gt(0),
   standard_monthly_hours: z.union([z.number().max(744).gt(0), z.string()]),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string().max(300), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  reason: z.union([z.string().max(300), z.null().nullable()]).optional(),
   calendar_override_reason: z
-    .union([z.string().min(3).max(300), z.null()])
+    .union([z.string().min(3).max(300), z.null().nullable()])
     .optional(),
 });

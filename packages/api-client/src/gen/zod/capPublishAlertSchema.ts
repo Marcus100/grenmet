@@ -44,5 +44,5 @@ export const capPublishAlertBodySchema = capPublishActionSchema.describe(
 );
 
 export const capPublishAlertPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capPublishAlertPathAlertIdSchema,
 });

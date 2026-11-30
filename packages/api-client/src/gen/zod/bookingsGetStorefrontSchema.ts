@@ -33,5 +33,5 @@ export const bookingsGetStorefrontErrorSchema = z.union([
 ]);
 
 export const bookingsGetStorefrontPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetStorefrontPathSlugSchema,
 });

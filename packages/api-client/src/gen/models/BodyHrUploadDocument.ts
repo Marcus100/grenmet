@@ -14,19 +14,16 @@ export type BodyHrUploadDocument = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   title: string;
   organisation_id?: string | null;
   /**
    * @default 'OTHER'
-   * @type string | undefined
    */
   category?: DocumentCategory;
   description?: string | null;

@@ -33,5 +33,5 @@ export const hrListShiftCatalogErrorSchema = z.union([
 ]);
 
 export const hrListShiftCatalogQuerySchema = z.object({
-  include_inactive: z.boolean().optional().default(false),
+  include_inactive: hrListShiftCatalogQueryIncludeInactiveSchema,
 });

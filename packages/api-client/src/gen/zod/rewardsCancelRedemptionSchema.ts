@@ -50,5 +50,5 @@ export const rewardsCancelRedemptionErrorSchema = z.union([
 ]);
 
 export const rewardsCancelRedemptionPathSchema = z.object({
-  redemption_id: z.uuid(),
+  redemption_id: rewardsCancelRedemptionPathRedemptionIdSchema,
 });

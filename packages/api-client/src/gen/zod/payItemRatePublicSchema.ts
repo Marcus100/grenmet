@@ -12,15 +12,15 @@ export const payItemRatePublicSchema = z.object({
   pay_item_id: z.uuid(),
   organisation_id: z.string(),
   rate_kind: rateKindSchema,
-  multiplier: z.union([z.string(), z.null()]),
-  amount_minor: z.union([z.int(), z.null()]),
-  guaranteed_hours: z.union([z.string(), z.null()]),
-  guaranteed_multiplier: z.union([z.string(), z.null()]),
+  multiplier: z.union([z.string(), z.null().nullable()]),
+  amount_minor: z.union([z.int(), z.null().nullable()]),
+  guaranteed_hours: z.union([z.string(), z.null().nullable()]),
+  guaranteed_multiplier: z.union([z.string(), z.null().nullable()]),
   currency: z.string(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
   rule_state: ruleStateSchema.describe(
     "PROVISIONAL until the organisation confirms the rule in writing."
   ),
-  source_reference: z.union([z.string(), z.null()]),
+  source_reference: z.union([z.string(), z.null().nullable()]),
 });

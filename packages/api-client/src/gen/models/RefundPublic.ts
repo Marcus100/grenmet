@@ -9,13 +9,11 @@ export type RefundPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   ticket_id: string;
   code: string;
@@ -27,7 +25,6 @@ export type RefundPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   refunded_at: string;
   till_session_id?: string | null;

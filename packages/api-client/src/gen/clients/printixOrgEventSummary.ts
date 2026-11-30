@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixOrgEventSummaryOptions,
-  PrintixOrgEventSummaryResponses,
-} from "../models/PrintixOrgEventSummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventSummary } from "../models/PrintixEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixOrgEventSummaryResponses = {
+  "200": PrintixEventSummary;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/summary`
  * @description The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs printix.events.manage or printix.gates.manage. Another organisation's event, or one with none, is 404.
  * @summary Printix event summary for my organisation
- * {@link /api/v1/printix/org/events/:event_id/summary}
  */
 export function printixOrgEventSummary<ThrowOnError extends boolean = true>(
-  options: Options<PrintixOrgEventSummaryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixOrgEventSummaryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixOrgEventSummaryResponses, ThrowOnError>
+  >(
+    apiClient<PrintixOrgEventSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/org/events/{event_id}/summary",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixOrgEventSummaryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

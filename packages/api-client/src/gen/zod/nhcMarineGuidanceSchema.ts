@@ -8,15 +8,18 @@ import { guidanceSourceSchema } from "./guidanceSourceSchema.js";
 import { nhcMarineGuidancePropertiesStatusEnumSchema } from "./nhcMarineGuidancePropertiesStatusEnumSchema.js";
 import { nhcMarinePeriodSchema } from "./nhcMarinePeriodSchema.js";
 
+/**
+ * Latest imported Offshore Waters Forecast zone block, read-only for marine authors.
+ */
 export const nhcMarineGuidanceSchema = z
   .object({
     status: nhcMarineGuidancePropertiesStatusEnumSchema,
     zone_id: z.string().max(10),
-    zone_name: z.union([z.string().max(300), z.null()]).optional(),
-    product: z.union([guidanceSourceSchema, z.null()]).optional(),
+    zone_name: z.union([z.string().max(300), z.null().nullable()]).optional(),
+    product: z.union([guidanceSourceSchema, z.null().nullable()]).optional(),
     stale: z.boolean().optional().default(false),
     periods: z.array(nhcMarinePeriodSchema).max(40).optional(),
-    outlook: z.union([guidanceSourceSchema, z.null()]).optional(),
+    outlook: z.union([guidanceSourceSchema, z.null().nullable()]).optional(),
   })
   .describe(
     "Latest imported Offshore Waters Forecast zone block, read-only for marine authors."

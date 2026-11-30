@@ -8,7 +8,7 @@ import * as z from "zod";
 export const printixGatePhoneSchema = z.object({
   id: z.uuid().describe("The gate code (pairing) this phone scans with."),
   last_scan_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "When this phone last scanned at the gate (the phone's own time for a scan made offline). Empty if it has never scanned."

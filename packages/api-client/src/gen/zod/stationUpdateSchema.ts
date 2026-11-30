@@ -6,22 +6,25 @@
 import * as z from "zod";
 import { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 
+/**
+ * Change a station; omitted keys stay as they are. `station_id` is fixed.
+ */
 export const stationUpdateSchema = z
   .object({
-    name: z.union([z.string().min(1).max(200), z.null()]).optional(),
+    name: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
     wigos_id: z
       .union([
         z.string().regex(/^0-\d{1,5}-\d{1,5}-[A-Za-z0-9]{1,16}$/),
-        z.null(),
+        z.null().nullable(),
       ])
       .optional(),
     source_kind: z
-      .union([stationCreatePropertiesSourceKindEnumSchema, z.null()])
+      .union([stationCreatePropertiesSourceKindEnumSchema, z.null().nullable()])
       .optional(),
     manual_hours_utc: z
-      .union([z.array(z.int().min(0).max(23)).max(24), z.null()])
+      .union([z.array(z.int().min(0).max(23)).max(24), z.null().nullable()])
       .optional(),
-    active: z.union([z.boolean(), z.null()]).optional(),
+    active: z.union([z.boolean(), z.null().nullable()]).optional(),
   })
   .describe(
     "Change a station; omitted keys stay as they are. `station_id` is fixed."

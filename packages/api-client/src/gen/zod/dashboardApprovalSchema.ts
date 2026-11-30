@@ -9,5 +9,5 @@ export const dashboardApprovalSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.string(),
-  submitted_at: z.union([z.string(), z.null()]).optional(),
+  submitted_at: z.union([z.string(), z.null().nullable()]).optional(),
 });

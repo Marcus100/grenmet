@@ -11,10 +11,16 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const almanacGetAstronomyQueryLocationSchema =
   almanacGetAstronomyParametersSchemaEnumSchema.describe("Location key");
 
+/**
+ * First local date
+ */
 export const almanacGetAstronomyQueryFromSchema = z.iso
   .date()
   .describe("First local date");
 
+/**
+ * Last local date (inclusive)
+ */
 export const almanacGetAstronomyQueryToSchema = z.iso
   .date()
   .describe("Last local date (inclusive)");
@@ -33,8 +39,7 @@ export const almanacGetAstronomyErrorSchema =
   almanacGetAstronomyStatus422Schema;
 
 export const almanacGetAstronomyQuerySchema = z.object({
-  location:
-    almanacGetAstronomyParametersSchemaEnumSchema.describe("Location key"),
-  from: z.iso.date().describe("First local date"),
-  to: z.iso.date().describe("Last local date (inclusive)"),
+  location: almanacGetAstronomyQueryLocationSchema,
+  from: almanacGetAstronomyQueryFromSchema,
+  to: almanacGetAstronomyQueryToSchema,
 });

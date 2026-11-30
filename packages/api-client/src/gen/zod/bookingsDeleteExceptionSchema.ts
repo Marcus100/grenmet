@@ -9,8 +9,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const bookingsDeleteExceptionPathExceptionIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsDeleteExceptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -56,14 +59,10 @@ export const bookingsDeleteExceptionErrorSchema = z.union([
 ]);
 
 export const bookingsDeleteExceptionPathSchema = z.object({
-  exception_id: z.uuid(),
+  exception_id: bookingsDeleteExceptionPathExceptionIdSchema,
 });
 
 export const bookingsDeleteExceptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsDeleteExceptionHeaderXBarrelsOrganisationSchema,
 });

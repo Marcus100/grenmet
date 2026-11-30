@@ -9,7 +9,6 @@ export type InvoiceSummaryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: string | null;
@@ -17,7 +16,6 @@ export type InvoiceSummaryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   organisation_id: string;
@@ -31,7 +29,6 @@ export type InvoiceSummaryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

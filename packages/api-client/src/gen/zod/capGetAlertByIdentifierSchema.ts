@@ -40,5 +40,5 @@ export const capGetAlertByIdentifierErrorSchema = z.union([
 ]);
 
 export const capGetAlertByIdentifierPathSchema = z.object({
-  identifier: z.string(),
+  identifier: capGetAlertByIdentifierPathIdentifierSchema,
 });

@@ -10,7 +10,6 @@ export type AreaUpdate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   spaceType: AreaCreatePropertiesSpaceTypeAnyOfEnum;
@@ -18,13 +17,11 @@ export type AreaUpdate = {
   /**
    * @minimum 1
    * @maximum 1000
-   * @type integer
    */
   quantity: number;
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

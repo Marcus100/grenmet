@@ -9,9 +9,12 @@ import { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetParkingPermitsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetParkingPermitsQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const hrGetParkingPermitsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetParkingPermitsQuerySizeSchema = z
   .int()
   .min(1)
@@ -48,19 +54,7 @@ export const hrGetParkingPermitsErrorSchema = z.union([
 ]);
 
 export const hrGetParkingPermitsQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetParkingPermitsQueryDepartmentIdSchema,
+  page: hrGetParkingPermitsQueryPageSchema,
+  size: hrGetParkingPermitsQuerySizeSchema,
 });

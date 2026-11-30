@@ -8,7 +8,7 @@ import { personChipSchema } from "./personChipSchema.js";
 
 export const messagePublicSchema = z.object({
   id: z.uuid(),
-  author: z.union([personChipSchema, z.null()]),
+  author: z.union([personChipSchema, z.null().nullable()]),
   body: z.string(),
   sent_at: z.iso.datetime(),
   mine: z.boolean(),

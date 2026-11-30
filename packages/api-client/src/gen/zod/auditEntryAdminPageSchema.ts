@@ -6,11 +6,14 @@
 import * as z from "zod";
 import { auditEntryAdminPublicSchema } from "./auditEntryAdminPublicSchema.js";
 
+/**
+ * One keyset page, newest first. ``next_cursor`` is opaque; null on the last page.
+ */
 export const auditEntryAdminPageSchema = z
   .object({
     data: z.array(auditEntryAdminPublicSchema),
     limit: z.int(),
-    next_cursor: z.union([z.string(), z.null()]).optional(),
+    next_cursor: z.union([z.string(), z.null().nullable()]).optional(),
   })
   .describe(
     "One keyset page, newest first. ``next_cursor`` is opaque; null on the last page."

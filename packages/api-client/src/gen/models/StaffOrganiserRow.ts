@@ -5,13 +5,11 @@
 
 /**
  * @description One organiser that staff can act for. No personal data.
- * @type object
  */
 export type StaffOrganiserRow = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   organiser_id: string;
   name: string;

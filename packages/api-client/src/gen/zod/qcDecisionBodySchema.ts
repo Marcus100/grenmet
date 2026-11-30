@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { qcDecisionRequestSchema } from "./qcDecisionRequestSchema.js";
 
+/**
+ * Optional QC decision. An absent body and null are both accepted.
+ */
 export const qcDecisionBodySchema = z
-  .union([qcDecisionRequestSchema, z.null()])
+  .union([qcDecisionRequestSchema, z.null().nullable()])
   .describe("Optional QC decision. An absent body and null are both accepted.");

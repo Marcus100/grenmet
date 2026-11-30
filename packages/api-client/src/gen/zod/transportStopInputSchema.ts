@@ -8,8 +8,12 @@ import * as z from "zod";
 export const transportStopInputSchema = z.object({
   code: z.string().regex(/^[A-Z0-9][A-Z0-9-]{0,31}$/),
   name: z.string().min(1).max(200),
-  landmark: z.union([z.string().max(2000), z.null()]).optional(),
-  latitude: z.union([z.number().min(-90).max(90), z.null()]).optional(),
-  longitude: z.union([z.number().min(-180).max(180), z.null()]).optional(),
+  landmark: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  latitude: z
+    .union([z.number().min(-90).max(90), z.null().nullable()])
+    .optional(),
+  longitude: z
+    .union([z.number().min(-180).max(180), z.null().nullable()])
+    .optional(),
   active: z.boolean().optional().default(true),
 });

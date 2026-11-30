@@ -6,8 +6,11 @@
 import * as z from "zod";
 import { sendObservationRequestSchema } from "./sendObservationRequestSchema.js";
 
+/**
+ * Optional send options. An absent body and null are both accepted.
+ */
 export const sendObservationBodySchema = z
-  .union([sendObservationRequestSchema, z.null()])
+  .union([sendObservationRequestSchema, z.null().nullable()])
   .describe(
     "Optional send options. An absent body and null are both accepted."
   );

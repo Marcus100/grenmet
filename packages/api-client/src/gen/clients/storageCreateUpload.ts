@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StorageCreateUploadOptions,
-  StorageCreateUploadResponses,
-} from "../models/StorageCreateUpload.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UploadRequest } from "../models/UploadRequest.js";
+import type { UploadTicket } from "../models/UploadTicket.js";
+
+type StorageCreateUploadResponses = {
+  "201": UploadTicket;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/storage/uploads`
  * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`.
  * @summary Start an organisation upload
- * {@link /api/v1/storage/uploads}
  */
 export function storageCreateUpload<ThrowOnError extends boolean = true>(
-  options: Options<StorageCreateUploadOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UploadRequest;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StorageCreateUploadResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StorageCreateUploadResponses, ThrowOnError>>(
+    apiClient<StorageCreateUploadResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/storage/uploads",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StorageCreateUploadResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

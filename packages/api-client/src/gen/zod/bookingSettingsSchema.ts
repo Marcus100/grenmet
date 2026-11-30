@@ -8,10 +8,13 @@ import { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 import { bookingProviderSettingsSchema } from "./bookingProviderSettingsSchema.js";
 import { bookingServicePublicSchema } from "./bookingServicePublicSchema.js";
 
+/**
+ * Everything the settings screen renders, in one call.
+ */
 export const bookingSettingsSchema = z
   .object({
     profile: z
-      .union([bookingProfilePublicSchema, z.null()])
+      .union([bookingProfilePublicSchema, z.null().nullable()])
       .describe("Null until the business creates its booking profile."),
     services: z.array(bookingServicePublicSchema),
     providers: z.array(bookingProviderSettingsSchema),

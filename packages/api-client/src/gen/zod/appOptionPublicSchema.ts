@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * An app in the registry that an entitlement can be set for.
+ */
 export const appOptionPublicSchema = z
   .object({
     key: z.string(),

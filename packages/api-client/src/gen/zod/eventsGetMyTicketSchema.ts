@@ -41,5 +41,5 @@ export const eventsGetMyTicketErrorSchema = z.union([
 ]);
 
 export const eventsGetMyTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: eventsGetMyTicketPathTicketIdSchema,
 });

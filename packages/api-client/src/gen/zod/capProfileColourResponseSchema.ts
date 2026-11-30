@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
+/**
+ * What the public should do at one colour; "[...locations...]" marks a gap.
+ */
 export const capProfileColourResponseSchema = z
   .object({
     colour: gmsColourSchema,

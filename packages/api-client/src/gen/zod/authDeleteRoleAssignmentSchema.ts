@@ -29,5 +29,5 @@ export const authDeleteRoleAssignmentErrorSchema = z.union([
 ]);
 
 export const authDeleteRoleAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authDeleteRoleAssignmentPathAssignmentIdSchema,
 });

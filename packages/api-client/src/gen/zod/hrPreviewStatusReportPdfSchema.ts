@@ -27,6 +27,18 @@ export const hrPreviewStatusReportPdfStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const hrPreviewStatusReportPdfStatus200HeadersSchema = z.object({
+  "Cache-Control": z
+    .string()
+    .optional()
+    .describe("Always `private, no-store`."),
+  "Content-Disposition": z
+    .string()
+    .optional()
+    .describe("RFC 6266 `filename` and `filename*` for download and print."),
+  "X-Content-Type-Options": z.string().optional().describe("Always `nosniff`."),
+});
+
 export const hrPreviewStatusReportPdfResponseSchema =
   hrPreviewStatusReportPdfStatus200Schema;
 

@@ -9,6 +9,6 @@ export const organiserOptionSchema = z.object({
   id: z.uuid(),
   slug: z.string(),
   name: z.string(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
   verified: z.boolean().optional().default(false),
 });

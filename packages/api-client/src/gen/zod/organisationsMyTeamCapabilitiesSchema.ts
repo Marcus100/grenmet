@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { teamCapabilitiesPublicSchema } from "./teamCapabilitiesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsMyTeamCapabilitiesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -45,10 +48,6 @@ export const organisationsMyTeamCapabilitiesErrorSchema = z.union([
 ]);
 
 export const organisationsMyTeamCapabilitiesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsMyTeamCapabilitiesHeaderXBarrelsOrganisationSchema,
 });

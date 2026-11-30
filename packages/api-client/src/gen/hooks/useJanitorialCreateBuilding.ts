@@ -11,34 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateBuilding } from "../clients/janitorialCreateBuilding.js";
-import type {
-  JanitorialCreateBuildingOptions,
-  JanitorialCreateBuildingStatus201,
-  JanitorialCreateBuildingStatus403,
-  JanitorialCreateBuildingStatus404,
-  JanitorialCreateBuildingStatus409,
-  JanitorialCreateBuildingStatus422,
-  JanitorialCreateBuildingStatus503,
-} from "../models/JanitorialCreateBuilding.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BuildingCreate } from "../models/BuildingCreate.js";
+import type { JanitorialBuilding } from "../models/JanitorialBuilding.js";
+
+type JanitorialCreateBuildingOptions = {
+  body: BuildingCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateBuildingMutationKey = () =>
   [{ url: "/api/v1/janitorial/buildings" }] as const;
 
 export function janitorialCreateBuildingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateBuildingMutationKey();
   return mutationOptions<
-    JanitorialCreateBuildingStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateBuildingStatus403
-      | JanitorialCreateBuildingStatus404
-      | JanitorialCreateBuildingStatus409
-      | JanitorialCreateBuildingStatus422
-      | JanitorialCreateBuildingStatus503
-    >,
+    JanitorialBuilding,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateBuildingOptions,
     TContext
   >({
@@ -54,26 +52,29 @@ export function janitorialCreateBuildingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/buildings`
  * @description Adds a building to a site. Needs catalogue management and all-building scope.
  * @summary Add a building
- * {@link /api/v1/janitorial/buildings}
  */
 export function useJanitorialCreateBuilding<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateBuildingStatus201,
-      ResponseErrorConfig<
-        | JanitorialCreateBuildingStatus403
-        | JanitorialCreateBuildingStatus404
-        | JanitorialCreateBuildingStatus409
-        | JanitorialCreateBuildingStatus422
-        | JanitorialCreateBuildingStatus503
-      >,
+      JanitorialBuilding,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialCreateBuildingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +86,15 @@ export function useJanitorialCreateBuilding<TContext>(
   const baseOptions = janitorialCreateBuildingMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateBuildingStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateBuildingStatus403
-      | JanitorialCreateBuildingStatus404
-      | JanitorialCreateBuildingStatus409
-      | JanitorialCreateBuildingStatus422
-      | JanitorialCreateBuildingStatus503
-    >,
+    JanitorialBuilding,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateBuildingOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateBuildingStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateBuildingStatus403
-      | JanitorialCreateBuildingStatus404
-      | JanitorialCreateBuildingStatus409
-      | JanitorialCreateBuildingStatus422
-      | JanitorialCreateBuildingStatus503
-    >,
+    JanitorialBuilding,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateBuildingOptions,
     TContext
   >(
@@ -116,14 +105,8 @@ export function useJanitorialCreateBuilding<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateBuildingStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateBuildingStatus403
-      | JanitorialCreateBuildingStatus404
-      | JanitorialCreateBuildingStatus409
-      | JanitorialCreateBuildingStatus422
-      | JanitorialCreateBuildingStatus503
-    >,
+    JanitorialBuilding,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateBuildingOptions,
     TContext
   >;

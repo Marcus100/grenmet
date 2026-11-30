@@ -8,15 +8,24 @@ import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 import { hrMeLeaveBalancePublicSchema } from "./hrMeLeaveBalancePublicSchema.js";
 
+/**
+ * The caller's own live employment in one organisation.
+ * Leave balances are held per person, not per organisation. A person has at
+ * most one employment record, so the balances are those of this employment.
+ * They are returned only while the caller has live employment in the
+ * requested organisation.
+ */
 export const hrMeEmploymentPublicSchema = z
   .object({
     organisation_id: z.string(),
     status: employmentStatusSchema,
-    position: z.union([z.string(), z.null()]).optional(),
+    position: z.union([z.string(), z.null().nullable()]).optional(),
     department_name: z.string(),
-    employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-    start_date: z.union([z.iso.date(), z.null()]).optional(),
-    end_date: z.union([z.iso.date(), z.null()]).optional(),
+    employment_type: z
+      .union([employmentTypeSchema, z.null().nullable()])
+      .optional(),
+    start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+    end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
     leave_balances: z.array(hrMeLeaveBalancePublicSchema),
   })
   .describe(

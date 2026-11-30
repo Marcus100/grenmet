@@ -8,9 +8,9 @@ import * as z from "zod";
 export const opsLogCategoryPublicSchema = z.object({
   id: z.string(),
   log_id: z.string(),
-  parent_id: z.union([z.string(), z.null()]),
+  parent_id: z.union([z.string(), z.null().nullable()]),
   name: z.string(),
   depth: z.int(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

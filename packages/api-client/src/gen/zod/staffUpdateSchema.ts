@@ -9,7 +9,7 @@ import { janitorialStaffMemberPropertiesRoleEnumSchema } from "./janitorialStaff
 export const staffUpdateSchema = z.object({
   contractorId: z.uuid(),
   role: janitorialStaffMemberPropertiesRoleEnumSchema,
-  badgeNo: z.union([z.string().min(1).max(40), z.null()]),
+  badgeNo: z.union([z.string().min(1).max(40), z.null().nullable()]),
   active: z.boolean(),
   expectedRevision: z.int().min(1),
 });

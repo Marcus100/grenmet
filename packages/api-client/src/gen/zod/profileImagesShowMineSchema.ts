@@ -48,8 +48,5 @@ export const profileImagesShowMineErrorSchema = z.union([
 ]);
 
 export const profileImagesShowMineQuerySchema = z.object({
-  size: profileImageSizeSchema
-    .optional()
-    .default(256)
-    .describe("Square sizes stored for each photo, in pixels."),
+  size: profileImagesShowMineQuerySizeSchema,
 });

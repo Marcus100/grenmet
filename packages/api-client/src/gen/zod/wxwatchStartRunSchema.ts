@@ -9,7 +9,7 @@ import { runResultSchema } from "./runResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchStartRunHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxwatchStartRunStatus200Schema = runResultSchema;
@@ -26,5 +26,5 @@ export const wxwatchStartRunErrorSchema = wxwatchStartRunStatus422Schema;
 export const wxwatchStartRunBodySchema = runInputSchema;
 
 export const wxwatchStartRunHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchStartRunHeaderAuthorizationSchema,
 });

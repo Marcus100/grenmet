@@ -45,5 +45,5 @@ export const printixUnvoidTicketErrorSchema = z.union([
 ]);
 
 export const printixUnvoidTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: printixUnvoidTicketPathTicketIdSchema,
 });

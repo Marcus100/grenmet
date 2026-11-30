@@ -5,7 +5,6 @@
 
 /**
  * @description The signed-in person's own profile fields, for the account app's checklist.
- * @type object
  */
 export type AccountProfilePublic = {
   email: string;

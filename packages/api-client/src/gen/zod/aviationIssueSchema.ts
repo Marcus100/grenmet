@@ -6,11 +6,14 @@
 import * as z from "zod";
 import { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 
+/**
+ * One coded-message finding. `error` is a code violation; `warning` is practice.
+ */
 export const aviationIssueSchema = z
   .object({
     severity: aviationIssuePropertiesSeverityEnumSchema,
     code: z.string(),
-    group: z.union([z.string(), z.null()]).optional(),
+    group: z.union([z.string(), z.null().nullable()]).optional(),
     message: z.string(),
     rule: z.string(),
   })

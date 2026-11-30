@@ -7,7 +7,6 @@ export type RewardsTrailStopPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   position: number;

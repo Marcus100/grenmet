@@ -48,5 +48,5 @@ export const wxwatchArchiveAssetErrorSchema = z.union([
 ]);
 
 export const wxwatchArchiveAssetPathSchema = z.object({
-  asset_id: z.uuid(),
+  asset_id: wxwatchArchiveAssetPathAssetIdSchema,
 });

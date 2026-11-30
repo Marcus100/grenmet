@@ -11,15 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListPairings } from "../clients/printixListPairings.js";
-import type {
-  PrintixListPairingsOptions,
-  PrintixListPairingsStatus200,
-  PrintixListPairingsStatus401,
-  PrintixListPairingsStatus403,
-  PrintixListPairingsStatus404,
-  PrintixListPairingsStatus422,
-} from "../models/PrintixListPairings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListPairingsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type PrintixListPairingsStatus200 = PrintixPairingPublic[];
 
 export const printixListPairingsQueryKey = ({
   path,
@@ -35,17 +42,17 @@ type PrintixListPairingsQueryKey = ReturnType<
 export function printixListPairingsQueryOptions(
   { path }: PrintixListPairingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixListPairingsQueryKey({ path });
   return queryOptions<
     PrintixListPairingsStatus200,
     ResponseErrorConfig<
-      | PrintixListPairingsStatus401
-      | PrintixListPairingsStatus403
-      | PrintixListPairingsStatus404
-      | PrintixListPairingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixListPairingsStatus200,
     typeof queryKey
@@ -63,9 +70,9 @@ export function printixListPairingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/admin/events/{event_id}/pairings`
  * @description Every pairing of one event, newest first. Secrets are never returned here.
  * @summary List gate pairings
- * {@link /api/v1/printix/admin/events/:event_id/pairings}
  */
 export function usePrintixListPairings<
   TData = PrintixListPairingsStatus200,
@@ -84,10 +91,7 @@ export function usePrintixListPairings<
       QueryObserverOptions<
         PrintixListPairingsStatus200,
         ResponseErrorConfig<
-          | PrintixListPairingsStatus401
-          | PrintixListPairingsStatus403
-          | PrintixListPairingsStatus404
-          | PrintixListPairingsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +99,16 @@ export function usePrintixListPairings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +128,9 @@ export function usePrintixListPairings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListPairingsStatus401
-      | PrintixListPairingsStatus403
-      | PrintixListPairingsStatus404
-      | PrintixListPairingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

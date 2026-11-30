@@ -8,7 +8,7 @@ import * as z from "zod";
 export const printixPairingCreateSchema = z.object({
   gate: z.string().min(1).max(40),
   expires_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "Defaults to six hours after the event closes. At most a day after close."

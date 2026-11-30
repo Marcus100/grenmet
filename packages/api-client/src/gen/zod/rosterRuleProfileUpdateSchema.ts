@@ -8,5 +8,5 @@ import { workerTypeSchema } from "./workerTypeSchema.js";
 
 export const rosterRuleProfileUpdateSchema = z.object({
   union_covered: z.boolean(),
-  worker_type: z.union([workerTypeSchema, z.null()]).optional(),
+  worker_type: z.union([workerTypeSchema, z.null().nullable()]).optional(),
 });

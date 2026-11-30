@@ -10,7 +10,6 @@ export type ConnectionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   person: PersonChip;

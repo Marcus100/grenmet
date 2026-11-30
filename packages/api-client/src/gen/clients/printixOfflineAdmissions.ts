@@ -4,32 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixOfflineAdmissionsOptions,
-  PrintixOfflineAdmissionsResponses,
-} from "../models/PrintixOfflineAdmissions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixOfflineSyncRequest } from "../models/PrintixOfflineSyncRequest.js";
+import type { PrintixOfflineSyncResult } from "../models/PrintixOfflineSyncResult.js";
+import type { PrintixOfflineUnavailableBody } from "../models/PrintixOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixOfflineAdmissionsResponses = {
+  "200": PrintixOfflineSyncResult;
+  "401": ApiError;
+  "403": ApiError;
+  "409": PrintixOfflineUnavailableBody;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/printix/public/offline-admissions`
  * @description Records up to 100 admissions a phone made while offline: the phone's reference, the scanned barcode value and the time. The server stays the source of truth: the first admission it records wins, and any other answer (already_admitted with the first time and gate, void, unknown, event_closed) is a conflict to show at the gate. Barcode only: a typed number is never looked up. A retried reference returns its first answer. Unknown values share the live cap of 20 a minute; past it, the rest of the batch is counted in deferred and must be sent again later. Other answers than admitted share a cap of 60 a minute; past it the rest is deferred. A scan synced more than 12 hours after the close is event_closed. scanned_at must be between 2020-01-01 UTC and a day ahead (else 422). Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters. Limited to 12 requests a minute per pairing.
  * @summary Sync admissions made offline
- * {@link /api/v1/printix/public/offline-admissions}
  */
 export function printixOfflineAdmissions<ThrowOnError extends boolean = true>(
-  options: Options<PrintixOfflineAdmissionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixOfflineSyncRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixOfflineAdmissionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixOfflineAdmissionsResponses, ThrowOnError>
+  >(
+    apiClient<PrintixOfflineAdmissionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/public/offline-admissions",
-      security: [{ type: "apiKey", name: "Authorization", in: "header" }],
+      security: [securitySchemes.PrintixPairing],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PrintixOfflineAdmissionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

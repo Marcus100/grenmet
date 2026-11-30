@@ -14,7 +14,7 @@ export const storedFileSchema = z.object({
   content_type: z.string(),
   size_bytes: z.int(),
   status: storedFilePropertiesStatusEnumSchema,
-  public_path: z.union([z.string(), z.null()]).optional(),
+  public_path: z.union([z.string(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
-  completed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  completed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

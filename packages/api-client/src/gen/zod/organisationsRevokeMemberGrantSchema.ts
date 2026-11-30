@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const organisationsRevokeMemberGrantPathGrantIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsRevokeMemberGrantHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -55,14 +58,10 @@ export const organisationsRevokeMemberGrantErrorSchema = z.union([
 ]);
 
 export const organisationsRevokeMemberGrantPathSchema = z.object({
-  grant_id: z.string(),
+  grant_id: organisationsRevokeMemberGrantPathGrantIdSchema,
 });
 
 export const organisationsRevokeMemberGrantHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsRevokeMemberGrantHeaderXBarrelsOrganisationSchema,
 });

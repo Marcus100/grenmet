@@ -11,12 +11,18 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixImportTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Check only. Writes nothing when true.
+ */
 export const printixImportTicketsQueryDryRunSchema = z
   .boolean()
   .optional()
   .default(true)
   .describe("Check only. Writes nothing when true.");
 
+/**
+ * Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag.
+ */
 export const printixImportTicketsQueryAllowNumberAsBarcodeSchema = z
   .boolean()
   .optional()
@@ -67,20 +73,10 @@ export const printixImportTicketsErrorSchema = z.union([
 export const printixImportTicketsBodySchema = bodyPrintixImportTicketsSchema;
 
 export const printixImportTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixImportTicketsPathEventIdSchema,
 });
 
 export const printixImportTicketsQuerySchema = z.object({
-  dry_run: z
-    .boolean()
-    .optional()
-    .default(true)
-    .describe("Check only. Writes nothing when true."),
-  allow_number_as_barcode: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-    ),
+  dry_run: printixImportTicketsQueryDryRunSchema,
+  allow_number_as_barcode: printixImportTicketsQueryAllowNumberAsBarcodeSchema,
 });

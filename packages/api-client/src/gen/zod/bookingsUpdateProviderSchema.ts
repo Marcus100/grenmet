@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const bookingsUpdateProviderPathProviderIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsUpdateProviderHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -61,14 +64,10 @@ export const bookingsUpdateProviderErrorSchema = z.union([
 export const bookingsUpdateProviderBodySchema = bookingProviderUpdateSchema;
 
 export const bookingsUpdateProviderPathSchema = z.object({
-  provider_id: z.uuid(),
+  provider_id: bookingsUpdateProviderPathProviderIdSchema,
 });
 
 export const bookingsUpdateProviderHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsUpdateProviderHeaderXBarrelsOrganisationSchema,
 });

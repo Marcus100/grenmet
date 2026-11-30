@@ -43,5 +43,5 @@ export const wxwatchRequestStatusErrorSchema = z.union([
 ]);
 
 export const wxwatchRequestStatusPathSchema = z.object({
-  job_id: z.uuid(),
+  job_id: wxwatchRequestStatusPathJobIdSchema,
 });

@@ -9,7 +9,6 @@ export type PaySummaryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   period_id: string;
   currency: string;

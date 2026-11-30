@@ -14,23 +14,27 @@ import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { incidentTimelinePublicSchema } from "./incidentTimelinePublicSchema.js";
 import { incidentWeatherSchema } from "./incidentWeatherSchema.js";
 
+/**
+ * Checks in order, the timeline oldest first, notes oldest first. Private
+ * notes appear only for holders of ``incidents.incidents.private``.
+ */
 export const incidentDetailSchema = z
   .object({
     id: z.string(),
     reference: z.string(),
-    category_id: z.union([z.string(), z.null()]),
+    category_id: z.union([z.string(), z.null().nullable()]),
     title: z.string(),
-    summary: z.union([z.string(), z.null()]),
-    location: z.union([z.string(), z.null()]),
+    summary: z.union([z.string(), z.null().nullable()]),
+    location: z.union([z.string(), z.null().nullable()]),
     occurred_at: z.iso.datetime(),
     exercise: z.boolean(),
     status: incidentStatusSchema,
     reported_by: z.uuid(),
-    reported_by_name: z.union([z.string(), z.null()]),
-    weather: z.union([incidentWeatherSchema, z.null()]).optional(),
-    opened_at: z.union([z.iso.datetime(), z.null()]),
-    closed_at: z.union([z.iso.datetime(), z.null()]),
-    closed_by: z.union([z.uuid(), z.null()]),
+    reported_by_name: z.union([z.string(), z.null().nullable()]),
+    weather: z.union([incidentWeatherSchema, z.null().nullable()]).optional(),
+    opened_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    closed_by: z.union([z.uuid(), z.null().nullable()]),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     checks: z.array(incidentCheckPublicSchema),

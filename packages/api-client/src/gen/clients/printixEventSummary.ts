@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixEventSummaryOptions,
-  PrintixEventSummaryResponses,
-} from "../models/PrintixEventSummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventSummary } from "../models/PrintixEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixEventSummaryResponses = {
+  "200": PrintixEventSummary;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/admin/events/{event_id}/summary`
  * @description Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.
  * @summary Printix event summary
- * {@link /api/v1/printix/admin/events/:event_id/summary}
  */
 export function printixEventSummary<ThrowOnError extends boolean = true>(
-  options: Options<PrintixEventSummaryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixEventSummaryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixEventSummaryResponses, ThrowOnError>>(
+    apiClient<PrintixEventSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/admin/events/{event_id}/summary",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixEventSummaryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

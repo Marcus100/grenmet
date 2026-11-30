@@ -9,7 +9,6 @@ export type RequisitionDeliver = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   location_id: string;
   lines: DeliveryLine[];

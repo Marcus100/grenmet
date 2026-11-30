@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetOrganisationRuleSet } from "../clients/hrGetOrganisationRuleSet.js";
-import type {
-  HrGetOrganisationRuleSetOptions,
-  HrGetOrganisationRuleSetStatus200,
-  HrGetOrganisationRuleSetStatus403,
-  HrGetOrganisationRuleSetStatus422,
-} from "../models/HrGetOrganisationRuleSet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetOrganisationRuleSetOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetOrganisationRuleSetQueryKey = ({
   path,
@@ -36,16 +43,17 @@ type HrGetOrganisationRuleSetQueryKey = ReturnType<
 export function hrGetOrganisationRuleSetQueryOptions(
   { path }: HrGetOrganisationRuleSetOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetOrganisationRuleSetQueryKey({ path });
   return queryOptions<
-    HrGetOrganisationRuleSetStatus200,
-    ResponseErrorConfig<
-      HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
-    >,
-    HrGetOrganisationRuleSetStatus200,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    RosterRuleSetPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +69,13 @@ export function hrGetOrganisationRuleSetQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/organisations/{organisation_id}/rule-set`
  * @description Return the organisation's default roster rule set (source DEFAULT when none is saved and the built-in values apply). Requires organisation-wide roster.rules.manage.
  * @summary Read the organisation's default roster rules
- * {@link /api/v1/hr/rosters/organisations/:organisation_id/rule-set}
  */
 export function useHrGetOrganisationRuleSet<
-  TData = HrGetOrganisationRuleSetStatus200,
-  TQueryData = HrGetOrganisationRuleSetStatus200,
+  TData = RosterRuleSetPublic,
+  TQueryData = RosterRuleSetPublic,
   TQueryKey extends QueryKey = HrGetOrganisationRuleSetQueryKey,
 >(
   {
@@ -80,17 +88,24 @@ export function useHrGetOrganisationRuleSet<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetOrganisationRuleSetStatus200,
-        ResponseErrorConfig<
-          HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
-        >,
+        RosterRuleSetPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -110,12 +125,8 @@ export function useHrGetOrganisationRuleSet<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

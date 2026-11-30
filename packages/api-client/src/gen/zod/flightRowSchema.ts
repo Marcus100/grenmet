@@ -6,11 +6,16 @@
 import * as z from "zod";
 import { flightBoardResponsePropertiesBoardEnumSchema } from "./flightBoardResponsePropertiesBoardEnumSchema.js";
 
+/**
+ * One recent movement. Not a schedule: `time` is when the aircraft was seen.
+ */
 export const flightRowSchema = z
   .object({
-    callsign: z.union([z.string().max(16), z.null()]).optional(),
-    icao24: z.union([z.string().max(8), z.null()]).optional(),
-    other_airport_icao: z.union([z.string().max(4), z.null()]).optional(),
+    callsign: z.union([z.string().max(16), z.null().nullable()]).optional(),
+    icao24: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    other_airport_icao: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
     time: z.iso.datetime(),
     board: flightBoardResponsePropertiesBoardEnumSchema,
   })

@@ -9,7 +9,6 @@ export type PrintixTicketPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   printed_number: string;

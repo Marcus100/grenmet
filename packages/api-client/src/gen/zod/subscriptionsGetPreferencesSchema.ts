@@ -30,5 +30,5 @@ export const subscriptionsGetPreferencesErrorSchema = z.union([
 ]);
 
 export const subscriptionsGetPreferencesQuerySchema = z.object({
-  token: z.string(),
+  token: subscriptionsGetPreferencesQueryTokenSchema,
 });

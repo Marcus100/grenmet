@@ -5,12 +5,15 @@
 
 import * as z from "zod";
 
+/**
+ * An existing booking inside a new closure: for the studio's follow-up only.
+ */
 export const bookingClosureAffectedSchema = z
   .object({
     id: z.uuid(),
     starts_at: z.iso.datetime(),
     customer_first_name: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe("First name only. No email or phone is sent."),
   })
   .describe(

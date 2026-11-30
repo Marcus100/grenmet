@@ -10,11 +10,11 @@ import { requisitionStatusSchema } from "./requisitionStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const storesListRequisitionsQueryStatusSchema = z
-  .union([z.array(requisitionStatusSchema), z.null()])
+  .union([z.array(requisitionStatusSchema), z.null().nullable()])
   .optional();
 
 export const storesListRequisitionsQueryDepartmentIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const storesListRequisitionsQueryMineSchema = z
@@ -22,6 +22,9 @@ export const storesListRequisitionsQueryMineSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const storesListRequisitionsQueryPageSchema = z
   .int()
   .min(1)
@@ -30,6 +33,9 @@ export const storesListRequisitionsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const storesListRequisitionsQuerySizeSchema = z
   .int()
   .min(1)
@@ -64,21 +70,9 @@ export const storesListRequisitionsErrorSchema = z.union([
 ]);
 
 export const storesListRequisitionsQuerySchema = z.object({
-  status: z.union([z.array(requisitionStatusSchema), z.null()]).optional(),
-  department_id: z.union([z.string().max(100), z.null()]).optional(),
-  mine: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: storesListRequisitionsQueryStatusSchema,
+  department_id: storesListRequisitionsQueryDepartmentIdSchema,
+  mine: storesListRequisitionsQueryMineSchema,
+  page: storesListRequisitionsQueryPageSchema,
+  size: storesListRequisitionsQuerySizeSchema,
 });

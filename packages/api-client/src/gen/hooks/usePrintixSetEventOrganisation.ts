@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixSetEventOrganisation } from "../clients/printixSetEventOrganisation.js";
-import type {
-  PrintixSetEventOrganisationOptions,
-  PrintixSetEventOrganisationStatus200,
-  PrintixSetEventOrganisationStatus401,
-  PrintixSetEventOrganisationStatus403,
-  PrintixSetEventOrganisationStatus404,
-  PrintixSetEventOrganisationStatus422,
-} from "../models/PrintixSetEventOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventOrganisationUpdate } from "../models/PrintixEventOrganisationUpdate.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixSetEventOrganisationOptions = {
+  body: PrintixEventOrganisationUpdate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixSetEventOrganisationMutationKey = () =>
   [{ url: "/api/v1/printix/admin/events/:event_id/organisation" }] as const;
 
 export function printixSetEventOrganisationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixSetEventOrganisationMutationKey();
   return mutationOptions<
-    PrintixSetEventOrganisationStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixSetEventOrganisationStatus401
-      | PrintixSetEventOrganisationStatus403
-      | PrintixSetEventOrganisationStatus404
-      | PrintixSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetEventOrganisationOptions,
     TContext
@@ -53,25 +58,31 @@ export function printixSetEventOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/events/{event_id}/organisation`
  * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here.
  * @summary Set the organisation that owns a Printix event
- * {@link /api/v1/printix/admin/events/:event_id/organisation}
  */
 export function usePrintixSetEventOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixSetEventOrganisationStatus200,
+      PrintixEventPublic,
       ResponseErrorConfig<
-        | PrintixSetEventOrganisationStatus401
-        | PrintixSetEventOrganisationStatus403
-        | PrintixSetEventOrganisationStatus404
-        | PrintixSetEventOrganisationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixSetEventOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function usePrintixSetEventOrganisation<TContext>(
   const baseOptions = printixSetEventOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixSetEventOrganisationStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixSetEventOrganisationStatus401
-      | PrintixSetEventOrganisationStatus403
-      | PrintixSetEventOrganisationStatus404
-      | PrintixSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetEventOrganisationOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixSetEventOrganisationStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixSetEventOrganisationStatus401
-      | PrintixSetEventOrganisationStatus403
-      | PrintixSetEventOrganisationStatus404
-      | PrintixSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetEventOrganisationOptions,
     TContext
@@ -112,12 +117,9 @@ export function usePrintixSetEventOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixSetEventOrganisationStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixSetEventOrganisationStatus401
-      | PrintixSetEventOrganisationStatus403
-      | PrintixSetEventOrganisationStatus404
-      | PrintixSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetEventOrganisationOptions,
     TContext

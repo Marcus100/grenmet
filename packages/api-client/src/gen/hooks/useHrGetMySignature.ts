@@ -11,13 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetMySignature } from "../clients/hrGetMySignature.js";
-import type {
-  HrGetMySignatureStatus200,
-  HrGetMySignatureStatus400,
-  HrGetMySignatureStatus401,
-  HrGetMySignatureStatus422,
-} from "../models/HrGetMySignature.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignaturePublic } from "../models/SignaturePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMySignatureStatus200 = SignaturePublic | null;
 
 export const hrGetMySignatureQueryKey = () =>
   [{ url: "/api/v1/hr/signature/me" }] as const;
@@ -26,17 +26,16 @@ type HrGetMySignatureQueryKey = ReturnType<typeof hrGetMySignatureQueryKey>;
 
 export function hrGetMySignatureQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetMySignatureQueryKey();
   return queryOptions<
     HrGetMySignatureStatus200,
-    ResponseErrorConfig<
-      | HrGetMySignatureStatus400
-      | HrGetMySignatureStatus401
-      | HrGetMySignatureStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrGetMySignatureStatus200,
     typeof queryKey
   >({
@@ -52,9 +51,9 @@ export function hrGetMySignatureQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/signature/me`
  * @description Returns only the authenticated user's saved signature.
  * @summary Read my saved signature
- * {@link /api/v1/hr/signature/me}
  */
 export function useHrGetMySignature<
   TData = HrGetMySignatureStatus200,
@@ -65,18 +64,23 @@ export function useHrGetMySignature<
     query?: Partial<
       QueryObserverOptions<
         HrGetMySignatureStatus200,
-        ResponseErrorConfig<
-          | HrGetMySignatureStatus400
-          | HrGetMySignatureStatus401
-          | HrGetMySignatureStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useHrGetMySignature<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetMySignatureStatus400
-      | HrGetMySignatureStatus401
-      | HrGetMySignatureStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

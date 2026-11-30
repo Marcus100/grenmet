@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * What the signed-in user may do; the API still enforces every rule.
+ */
 export const janitorialAccessSchema = z
   .object({
     canView: z.boolean(),
@@ -12,7 +15,7 @@ export const janitorialAccessSchema = z
     canManageStaff: z.boolean(),
     canManageShifts: z.boolean(),
     canManageScope: z.boolean(),
-    buildingIds: z.union([z.array(z.int()), z.null()]),
+    buildingIds: z.union([z.array(z.int()), z.null().nullable()]),
   })
   .describe(
     "What the signed-in user may do; the API still enforces every rule."

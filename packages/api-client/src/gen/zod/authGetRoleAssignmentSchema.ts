@@ -31,5 +31,5 @@ export const authGetRoleAssignmentErrorSchema = z.union([
 ]);
 
 export const authGetRoleAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authGetRoleAssignmentPathAssignmentIdSchema,
 });

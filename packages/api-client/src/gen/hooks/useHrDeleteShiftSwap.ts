@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteShiftSwap } from "../clients/hrDeleteShiftSwap.js";
-import type {
-  HrDeleteShiftSwapOptions,
-  HrDeleteShiftSwapStatus204,
-  HrDeleteShiftSwapStatus400,
-  HrDeleteShiftSwapStatus403,
-  HrDeleteShiftSwapStatus404,
-  HrDeleteShiftSwapStatus422,
-} from "../models/HrDeleteShiftSwap.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteShiftSwapOptions = {
+  body?: never;
+  path: {
+    shift_swap_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteShiftSwapMutationKey = () =>
   [{ url: "/api/v1/hr/shift-swaps/:shift_swap_id" }] as const;
 
 export function hrDeleteShiftSwapMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteShiftSwapMutationKey();
   return mutationOptions<
-    HrDeleteShiftSwapStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteShiftSwapStatus400
-      | HrDeleteShiftSwapStatus403
-      | HrDeleteShiftSwapStatus404
-      | HrDeleteShiftSwapStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteShiftSwapOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrDeleteShiftSwapMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/shift-swaps/{shift_swap_id}`
  * @description Delete an own DRAFT shift swap request. Requires shift_swap.request.create.self permission and ownership.
  * @summary Delete a draft shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id}
  */
 export function useHrDeleteShiftSwap<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteShiftSwapStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteShiftSwapStatus400
-        | HrDeleteShiftSwapStatus403
-        | HrDeleteShiftSwapStatus404
-        | HrDeleteShiftSwapStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrDeleteShiftSwapOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrDeleteShiftSwap<TContext>(
   const baseOptions = hrDeleteShiftSwapMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteShiftSwapStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteShiftSwapStatus400
-      | HrDeleteShiftSwapStatus403
-      | HrDeleteShiftSwapStatus404
-      | HrDeleteShiftSwapStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteShiftSwapOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteShiftSwapStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteShiftSwapStatus400
-      | HrDeleteShiftSwapStatus403
-      | HrDeleteShiftSwapStatus404
-      | HrDeleteShiftSwapStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteShiftSwapOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrDeleteShiftSwap<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteShiftSwapStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteShiftSwapStatus400
-      | HrDeleteShiftSwapStatus403
-      | HrDeleteShiftSwapStatus404
-      | HrDeleteShiftSwapStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteShiftSwapOptions,
     TContext

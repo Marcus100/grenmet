@@ -15,9 +15,9 @@ export const rewardsLeaderboardPublicSchema = z.object({
     "Real-world action counts only. Never an amount of money."
   ),
   available: z.boolean(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
   min_cohort: z.int(),
   rows: z.array(rewardsLeaderboardRowSchema),
-  my_rank: z.union([z.int(), z.null()]).optional(),
-  my_score: z.union([z.int(), z.null()]).optional(),
+  my_rank: z.union([z.int(), z.null().nullable()]).optional(),
+  my_score: z.union([z.int(), z.null().nullable()]).optional(),
 });

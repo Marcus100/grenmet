@@ -13,7 +13,7 @@ export const wxwatchLatestQueryProductSchema = z
       .string()
       .max(100)
       .regex(/^[A-Za-z0-9_. :-]+$/),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional();
 
@@ -32,13 +32,5 @@ export const wxwatchLatestResponseSchema = wxwatchLatestStatus200Schema;
 export const wxwatchLatestErrorSchema = wxwatchLatestStatus422Schema;
 
 export const wxwatchLatestQuerySchema = z.object({
-  product: z
-    .union([
-      z
-        .string()
-        .max(100)
-        .regex(/^[A-Za-z0-9_. :-]+$/),
-      z.null(),
-    ])
-    .optional(),
+  product: wxwatchLatestQueryProductSchema,
 });

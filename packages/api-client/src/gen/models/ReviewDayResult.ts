@@ -6,17 +6,14 @@
 export type ReviewDayResult = {
   /**
    * @description Records marked by this request.
-   * @type integer
    */
   reviewed: number;
   /**
    * @description Left alone: recorded by the reviewer (a different person reviews).
-   * @type integer
    */
   skipped_own: number;
   /**
    * @description Left alone: already reviewed (reviewed or query).
-   * @type integer
    */
   skipped_already: number;
 };

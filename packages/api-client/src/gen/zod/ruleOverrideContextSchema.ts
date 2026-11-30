@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Where a supervisor saved a change despite roster rule warnings.
+ */
 export const ruleOverrideContextSchema = z
   .enum([
     "PUBLISH",

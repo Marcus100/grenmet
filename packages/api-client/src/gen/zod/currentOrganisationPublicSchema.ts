@@ -7,6 +7,9 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { organisationSummarySchema } from "./organisationSummarySchema.js";
 
+/**
+ * The organisation resolved from ``X-Barrels-Organisation`` and the caller's role.
+ */
 export const currentOrganisationPublicSchema = z
   .object({
     organisation: organisationSummarySchema,

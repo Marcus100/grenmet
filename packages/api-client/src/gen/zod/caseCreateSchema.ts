@@ -8,8 +8,8 @@ import { caseRecordRefSchema } from "./caseRecordRefSchema.js";
 
 export const caseCreateSchema = z.object({
   title: z.string().min(1).max(200),
-  description: z.union([z.string().max(20000), z.null()]).optional(),
-  location: z.union([z.string().max(200), z.null()]).optional(),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  source: z.union([caseRecordRefSchema, z.null()]).optional(),
+  description: z.union([z.string().max(20000), z.null().nullable()]).optional(),
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  source: z.union([caseRecordRefSchema, z.null().nullable()]).optional(),
 });

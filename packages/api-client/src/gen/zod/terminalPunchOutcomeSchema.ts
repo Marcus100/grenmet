@@ -5,6 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * What the import decided for one terminal punch (ADR-0040).
+ * PENDING is transient: a row is written first and decided straight after, so it
+ * survives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift
+ * already has this arrival or departure (for example from an approved phone punch
+ * close in time), so no second record is written.
+ */
 export const terminalPunchOutcomeSchema = z
   .enum([
     "PENDING",

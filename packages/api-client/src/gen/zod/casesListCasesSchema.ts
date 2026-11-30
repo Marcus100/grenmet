@@ -9,6 +9,9 @@ import { casePageSchema } from "./casePageSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The programme: safety.
+ */
 export const casesListCasesPathProgrammeSchema = z
   .string()
   .max(40)
@@ -16,13 +19,16 @@ export const casesListCasesPathProgrammeSchema = z
   .describe("The programme: safety.");
 
 export const casesListCasesQueryStatusSchema = z
-  .union([caseStatusSchema, z.null()])
+  .union([caseStatusSchema, z.null().nullable()])
   .optional();
 
 export const casesListCasesQueryQSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const casesListCasesQueryPageSchema = z
   .int()
   .min(1)
@@ -31,6 +37,9 @@ export const casesListCasesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const casesListCasesQuerySizeSchema = z
   .int()
   .min(1)
@@ -39,8 +48,11 @@ export const casesListCasesQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesListCasesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -80,37 +92,16 @@ export const casesListCasesErrorSchema = z.union([
 ]);
 
 export const casesListCasesPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesListCasesPathProgrammeSchema,
 });
 
 export const casesListCasesQuerySchema = z.object({
-  status: z.union([caseStatusSchema, z.null()]).optional(),
-  q: z.union([z.string().max(200), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: casesListCasesQueryStatusSchema,
+  q: casesListCasesQueryQSchema,
+  page: casesListCasesQueryPageSchema,
+  size: casesListCasesQuerySizeSchema,
 });
 
 export const casesListCasesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesListCasesHeaderXBarrelsOrganisationSchema,
 });

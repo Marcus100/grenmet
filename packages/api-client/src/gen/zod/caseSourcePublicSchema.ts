@@ -8,6 +8,6 @@ import * as z from "zod";
 export const caseSourcePublicSchema = z.object({
   kind: z.string(),
   id: z.string(),
-  title: z.union([z.string(), z.null()]).optional(),
+  title: z.union([z.string(), z.null().nullable()]).optional(),
   available: z.boolean().optional().default(false),
 });

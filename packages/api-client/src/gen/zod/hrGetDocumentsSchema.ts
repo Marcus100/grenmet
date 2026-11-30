@@ -10,19 +10,19 @@ import { employeeDocumentListPublicSchema } from "./employeeDocumentListPublicSc
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetDocumentsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrGetDocumentsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetDocumentsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetDocumentsQueryCategorySchema = z
-  .union([documentCategorySchema, z.null()])
+  .union([documentCategorySchema, z.null().nullable()])
   .optional();
 
 export const hrGetDocumentsQueryIncludeArchivedSchema = z
@@ -30,6 +30,9 @@ export const hrGetDocumentsQueryIncludeArchivedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetDocumentsQueryPageSchema = z
   .int()
   .min(1)
@@ -38,6 +41,9 @@ export const hrGetDocumentsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetDocumentsQuerySizeSchema = z
   .int()
   .min(1)
@@ -65,23 +71,11 @@ export const hrGetDocumentsErrorSchema = z.union([
 ]);
 
 export const hrGetDocumentsQuerySchema = z.object({
-  user_id: z.union([z.uuid(), z.null()]).optional(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  category: z.union([documentCategorySchema, z.null()]).optional(),
-  include_archived: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  user_id: hrGetDocumentsQueryUserIdSchema,
+  department_id: hrGetDocumentsQueryDepartmentIdSchema,
+  organisation_id: hrGetDocumentsQueryOrganisationIdSchema,
+  category: hrGetDocumentsQueryCategorySchema,
+  include_archived: hrGetDocumentsQueryIncludeArchivedSchema,
+  page: hrGetDocumentsQueryPageSchema,
+  size: hrGetDocumentsQuerySizeSchema,
 });

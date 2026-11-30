@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { uploadRequestSchema } from "./uploadRequestSchema.js";
 import { uploadTicketSchema } from "./uploadTicketSchema.js";
 
+/**
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageCreateUploadHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe("Id of the organisation the upload belongs to (active member).");
 
@@ -47,8 +50,5 @@ export const storageCreateUploadErrorSchema = z.union([
 export const storageCreateUploadBodySchema = uploadRequestSchema;
 
 export const storageCreateUploadHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation": storageCreateUploadHeaderXBarrelsOrganisationSchema,
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A single request validation failure.
+ */
 export const validationErrorItemSchema = z
   .object({
     type: z.string(),

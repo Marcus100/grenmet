@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRejectClockPunch } from "../clients/hrRejectClockPunch.js";
-import type {
-  HrRejectClockPunchOptions,
-  HrRejectClockPunchStatus200,
-  HrRejectClockPunchStatus403,
-  HrRejectClockPunchStatus404,
-  HrRejectClockPunchStatus409,
-  HrRejectClockPunchStatus422,
-} from "../models/HrRejectClockPunch.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchPublic } from "../models/ClockPunchPublic.js";
+import type { ClockPunchReject } from "../models/ClockPunchReject.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRejectClockPunchOptions = {
+  body: ClockPunchReject;
+  path: {
+    punch_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRejectClockPunchMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock-punches/:punch_id/reject" }] as const;
 
 export function hrRejectClockPunchMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRejectClockPunchMutationKey();
   return mutationOptions<
-    HrRejectClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrRejectClockPunchStatus403
-      | HrRejectClockPunchStatus404
-      | HrRejectClockPunchStatus409
-      | HrRejectClockPunchStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRejectClockPunchOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrRejectClockPunchMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject`
  * @description A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.
  * @summary Reject a phone clock punch
- * {@link /api/v1/hr/attendance/clock-punches/:punch_id/reject}
  */
 export function useHrRejectClockPunch<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRejectClockPunchStatus200,
+      ClockPunchPublic,
       ResponseErrorConfig<
-        | HrRejectClockPunchStatus403
-        | HrRejectClockPunchStatus404
-        | HrRejectClockPunchStatus409
-        | HrRejectClockPunchStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrRejectClockPunchOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrRejectClockPunch<TContext>(
   const baseOptions = hrRejectClockPunchMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRejectClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrRejectClockPunchStatus403
-      | HrRejectClockPunchStatus404
-      | HrRejectClockPunchStatus409
-      | HrRejectClockPunchStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRejectClockPunchOptions,
     TContext
   >;
 
   return useMutation<
-    HrRejectClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrRejectClockPunchStatus403
-      | HrRejectClockPunchStatus404
-      | HrRejectClockPunchStatus409
-      | HrRejectClockPunchStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRejectClockPunchOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrRejectClockPunch<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRejectClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrRejectClockPunchStatus403
-      | HrRejectClockPunchStatus404
-      | HrRejectClockPunchStatus409
-      | HrRejectClockPunchStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRejectClockPunchOptions,
     TContext

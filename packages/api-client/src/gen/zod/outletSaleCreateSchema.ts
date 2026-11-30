@@ -9,7 +9,9 @@ import { outletItemInputSchema } from "./outletItemInputSchema.js";
 export const outletSaleCreateSchema = z.object({
   items: z.array(outletItemInputSchema).min(1).max(10),
   amount_collected_minor: z.int().min(0).max(100000000),
-  buyer_name: z.union([z.string().max(120), z.null()]).optional(),
-  buyer_phone: z.union([z.string().max(40), z.null()]).optional(),
-  idempotency_key: z.union([z.string().min(1).max(64), z.null()]).optional(),
+  buyer_name: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  buyer_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  idempotency_key: z
+    .union([z.string().min(1).max(64), z.null().nullable()])
+    .optional(),
 });

@@ -53,10 +53,10 @@ export const wxwatchRetrievalsErrorSchema = z.union([
 ]);
 
 export const wxwatchRetrievalsPathSchema = z.object({
-  edition_id: z.uuid(),
+  edition_id: wxwatchRetrievalsPathEditionIdSchema,
 });
 
 export const wxwatchRetrievalsQuerySchema = z.object({
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  offset: wxwatchRetrievalsQueryOffsetSchema,
+  limit: wxwatchRetrievalsQueryLimitSchema,
 });

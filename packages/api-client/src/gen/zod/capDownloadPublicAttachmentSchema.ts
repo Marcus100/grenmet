@@ -32,6 +32,6 @@ export const capDownloadPublicAttachmentErrorSchema = z.union([
 ]);
 
 export const capDownloadPublicAttachmentPathSchema = z.object({
-  identifier: z.string(),
-  kind: capDownloadPublicAttachmentParametersSchemaEnumSchema,
+  identifier: capDownloadPublicAttachmentPathIdentifierSchema,
+  kind: capDownloadPublicAttachmentPathKindSchema,
 });

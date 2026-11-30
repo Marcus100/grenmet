@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const incidentsUpdateCategoryPathCategoryIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsUpdateCategoryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -62,14 +65,10 @@ export const incidentsUpdateCategoryBodySchema =
   incidentCategoryUpdateSchema.describe("Only the fields sent change.");
 
 export const incidentsUpdateCategoryPathSchema = z.object({
-  category_id: z.string(),
+  category_id: incidentsUpdateCategoryPathCategoryIdSchema,
 });
 
 export const incidentsUpdateCategoryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsUpdateCategoryHeaderXBarrelsOrganisationSchema,
 });

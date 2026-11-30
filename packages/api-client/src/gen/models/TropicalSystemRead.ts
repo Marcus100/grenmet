@@ -11,7 +11,6 @@ export type TropicalSystemRead = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   label: string;
@@ -29,13 +28,11 @@ export type TropicalSystemRead = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

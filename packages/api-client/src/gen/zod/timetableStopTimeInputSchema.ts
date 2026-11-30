@@ -8,7 +8,10 @@ import * as z from "zod";
 export const timetableStopTimeInputSchema = z.object({
   stopId: z.int(),
   time: z
-    .union([z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/), z.null()])
+    .union([
+      z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+      z.null().nullable(),
+    ])
     .optional(),
   timepoint: z.boolean().optional().default(false),
 });

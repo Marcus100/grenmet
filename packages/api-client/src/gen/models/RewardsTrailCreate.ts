@@ -11,30 +11,25 @@ export type RewardsTrailCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
    * @default 'custom'
-   * @type string | undefined
    */
   kind?: TrailKind;
   starts_on?: string | null;
   ends_on?: string | null;
   /**
    * @default 'active'
-   * @type string | undefined
    */
   status?: TrailStatus;
   /**
    * @default []
-   * @type array | undefined
    */
   stops?: RewardsTrailStopCreate[];
 };

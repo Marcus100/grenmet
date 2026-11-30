@@ -8,7 +8,7 @@ import * as z from "zod";
 export const bookingProviderPublicSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  user_id: z.union([z.uuid(), z.null()]),
+  user_id: z.union([z.uuid(), z.null().nullable()]),
   active: z.boolean(),
   sort_order: z.int(),
   service_ids: z.array(z.uuid()),

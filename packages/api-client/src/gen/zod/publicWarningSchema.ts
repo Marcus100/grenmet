@@ -14,13 +14,16 @@ export const publicWarningSchema = z.object({
   event: z.string(),
   headline: z.string(),
   areas: z.array(z.string()),
-  expires: z.union([z.iso.datetime(), z.null()]),
+  expires: z.union([z.iso.datetime(), z.null().nullable()]),
   severity: capSeveritySchema,
   status: capStatusSchema,
   product: z
-    .union([capProfileDraftRequestPropertiesLevelEnumSchema, z.null()])
+    .union([
+      capProfileDraftRequestPropertiesLevelEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
   colour: z
-    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null()])
+    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null().nullable()])
     .optional(),
 });

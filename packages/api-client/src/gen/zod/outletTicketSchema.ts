@@ -14,7 +14,7 @@ export const outletTicketSchema = z.object({
   tier_name: z.string(),
   price_minor: z.int(),
   status: orgAttendeePropertiesStatusEnumSchema,
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  refund: z.union([refundPublicSchema, z.null()]).optional(),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  refund: z.union([refundPublicSchema, z.null().nullable()]).optional(),
   can_refund: z.boolean().optional().default(false),
 });

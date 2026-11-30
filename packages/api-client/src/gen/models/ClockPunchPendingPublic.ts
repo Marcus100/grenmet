@@ -10,27 +10,23 @@ export type ClockPunchPendingPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   roster_assignment_id: string;
   kind: ClockPunchKind;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   punched_at: string;
   status: ClockPunchStatus;
@@ -42,7 +38,6 @@ export type ClockPunchPendingPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   shift_date: string;
   shift_code: string;

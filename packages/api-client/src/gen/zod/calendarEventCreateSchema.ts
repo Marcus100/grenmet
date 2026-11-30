@@ -7,12 +7,12 @@ import * as z from "zod";
 import { calendarEventKindSchema } from "./calendarEventKindSchema.js";
 
 export const calendarEventCreateSchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
   title: z.string(),
-  description: z.union([z.string(), z.null()]).optional(),
+  description: z.union([z.string(), z.null().nullable()]).optional(),
   kind: calendarEventKindSchema.optional().default("MEETING"),
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   all_day: z.boolean().optional().default(false),
-  location: z.union([z.string(), z.null()]).optional(),
+  location: z.union([z.string(), z.null().nullable()]).optional(),
 });

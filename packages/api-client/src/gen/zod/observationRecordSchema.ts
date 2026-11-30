@@ -11,8 +11,8 @@ export const observationRecordSchema = z.object({
   id: z.string(),
   kind: observationRecordPropertiesKindEnumSchema,
   station: z.string(),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   payload: z.looseObject({}),
   provenance: observationProvenanceSchema,
 });

@@ -39,5 +39,5 @@ export const profileImagesRemoveErrorSchema = z.union([
 ]);
 
 export const profileImagesRemovePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: profileImagesRemovePathUserIdSchema,
 });

@@ -12,7 +12,6 @@ export type PrintixMemberAccessPage = {
   size: number;
   /**
    * @description Whether the organisation has the Printix app turned on.
-   * @type boolean
    */
   entitled: boolean;
 };

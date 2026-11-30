@@ -10,7 +10,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const notificationsDeleteNotificationSnoozePathSnoozeIdSchema = z.uuid();
 
 export const notificationsDeleteNotificationSnoozeQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsDeleteNotificationSnoozeStatus204Schema = z.unknown();
@@ -36,9 +36,10 @@ export const notificationsDeleteNotificationSnoozeErrorSchema = z.union([
 ]);
 
 export const notificationsDeleteNotificationSnoozePathSchema = z.object({
-  snooze_id: z.uuid(),
+  snooze_id: notificationsDeleteNotificationSnoozePathSnoozeIdSchema,
 });
 
 export const notificationsDeleteNotificationSnoozeQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsDeleteNotificationSnoozeQueryOrganisationIdSchema,
 });

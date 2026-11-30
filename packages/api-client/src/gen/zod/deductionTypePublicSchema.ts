@@ -11,32 +11,32 @@ export const deductionTypePublicSchema = z.object({
   rule_state: tableStateSchema.describe(
     "PROVISIONAL tables can be previewed but never approved for issue."
   ),
-  created_by_user_id: z.union([z.uuid(), z.null()]),
-  created_by_name: z.union([z.string(), z.null()]),
-  confirmed_by_user_id: z.union([z.uuid(), z.null()]),
-  confirmed_by_name: z.union([z.string(), z.null()]),
-  confirmed_at: z.union([z.iso.datetime(), z.null()]),
-  confirmation_note: z.union([z.string(), z.null()]),
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  created_by_name: z.union([z.string(), z.null().nullable()]),
+  confirmed_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  confirmed_by_name: z.union([z.string(), z.null().nullable()]),
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  confirmation_note: z.union([z.string(), z.null().nullable()]),
   organisation_id: z.string().min(1).max(100),
   code: z.string().min(1).max(40),
   name: z.string().min(1).max(120),
   kind: deductionKindSchema,
-  employee_rate: z.union([z.string(), z.null()]).optional(),
-  employer_rate: z.union([z.string(), z.null()]).optional(),
+  employee_rate: z.union([z.string(), z.null().nullable()]).optional(),
+  employer_rate: z.union([z.string(), z.null().nullable()]).optional(),
   employee_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   employer_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   premium_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
-  employee_share: z.union([z.string(), z.null()]).optional(),
+  employee_share: z.union([z.string(), z.null().nullable()]).optional(),
   is_active: z.boolean().optional().default(true),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
   id: z.uuid(),
   requires_authorisation: z.boolean(),
 });

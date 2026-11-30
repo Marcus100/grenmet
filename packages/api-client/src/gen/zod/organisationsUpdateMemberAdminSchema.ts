@@ -48,6 +48,6 @@ export const organisationsUpdateMemberAdminBodySchema =
   platformMemberRoleUpdateSchema;
 
 export const organisationsUpdateMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsUpdateMemberAdminPathOrganisationIdSchema,
+  membership_id: organisationsUpdateMemberAdminPathMembershipIdSchema,
 });

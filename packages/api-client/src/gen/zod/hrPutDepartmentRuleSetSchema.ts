@@ -36,5 +36,5 @@ export const hrPutDepartmentRuleSetBodySchema =
   );
 
 export const hrPutDepartmentRuleSetPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrPutDepartmentRuleSetPathDepartmentIdSchema,
 });

@@ -7,14 +7,12 @@ export type SectionUpdate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   note?: string | null;
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

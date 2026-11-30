@@ -6,6 +6,10 @@
 import * as z from "zod";
 import { factorCategorySchema } from "./factorCategorySchema.js";
 
+/**
+ * A factor chosen for an investigation. For an approved or not-needed one, name
+ * and category are as they were at approval; ``is_active`` is current.
+ */
 export const investigationFactorPublicSchema = z
   .object({
     id: z.string(),

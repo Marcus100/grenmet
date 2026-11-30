@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * What an online booking pays when it is made (owner decision 15 Nov 2026).
+ * ``deposit``: each service's own deposit (0 = nothing), the behaviour before
+ * this setting existed. ``full_price``: the service price, but only while the
+ * card rail (Stripe, test mode) is available; otherwise it acts as ``deposit``.
+ */
 export const bookingPaymentModeSchema = z
   .enum(["deposit", "full_price"])
   .describe(

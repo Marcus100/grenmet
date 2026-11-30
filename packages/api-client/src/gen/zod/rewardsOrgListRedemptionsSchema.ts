@@ -9,9 +9,12 @@ import { rewardsOrgEntryListPublicSchema } from "./rewardsOrgEntryListPublicSche
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const rewardsOrgListRedemptionsQueryProgramIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const rewardsOrgListRedemptionsQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const rewardsOrgListRedemptionsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const rewardsOrgListRedemptionsQuerySizeSchema = z
   .int()
   .min(1)
@@ -28,8 +34,11 @@ export const rewardsOrgListRedemptionsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgListRedemptionsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -71,28 +80,12 @@ export const rewardsOrgListRedemptionsErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListRedemptionsQuerySchema = z.object({
-  program_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  program_id: rewardsOrgListRedemptionsQueryProgramIdSchema,
+  page: rewardsOrgListRedemptionsQueryPageSchema,
+  size: rewardsOrgListRedemptionsQuerySizeSchema,
 });
 
 export const rewardsOrgListRedemptionsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListRedemptionsHeaderXBarrelsOrganisationSchema,
 });

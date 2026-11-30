@@ -11,7 +11,6 @@ export type InvoiceDetailPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: string | null;
@@ -19,7 +18,6 @@ export type InvoiceDetailPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   organisation_id: string;
@@ -33,7 +31,6 @@ export type InvoiceDetailPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   billing_email: string;

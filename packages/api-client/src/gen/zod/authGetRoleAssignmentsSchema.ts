@@ -9,7 +9,7 @@ import { userRoleAssignmentsPublicSchema } from "./userRoleAssignmentsPublicSche
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authGetRoleAssignmentsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const authGetRoleAssignmentsStatus200Schema =
@@ -38,5 +38,5 @@ export const authGetRoleAssignmentsErrorSchema = z.union([
 ]);
 
 export const authGetRoleAssignmentsQuerySchema = z.object({
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  user_id: authGetRoleAssignmentsQueryUserIdSchema,
 });

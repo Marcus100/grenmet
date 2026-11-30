@@ -6,5 +6,5 @@
 import * as z from "zod";
 
 export const organiserLogoUpdateSchema = z.object({
-  file_id: z.union([z.uuid(), z.null()]).optional(),
+  file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

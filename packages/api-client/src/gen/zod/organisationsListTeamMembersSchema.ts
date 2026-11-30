@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { teamMemberListPublicSchema } from "./teamMemberListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const organisationsListTeamMembersQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const organisationsListTeamMembersQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const organisationsListTeamMembersQuerySizeSchema = z
   .int()
   .min(1)
@@ -24,8 +30,11 @@ export const organisationsListTeamMembersQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsListTeamMembersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -59,27 +68,11 @@ export const organisationsListTeamMembersErrorSchema = z.union([
 ]);
 
 export const organisationsListTeamMembersQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: organisationsListTeamMembersQueryPageSchema,
+  size: organisationsListTeamMembersQuerySizeSchema,
 });
 
 export const organisationsListTeamMembersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListTeamMembersHeaderXBarrelsOrganisationSchema,
 });

@@ -50,5 +50,5 @@ export const capRecordAlertReviewBodySchema = capReviewRecordSchema.describe(
 );
 
 export const capRecordAlertReviewPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capRecordAlertReviewPathAlertIdSchema,
 });

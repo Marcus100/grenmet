@@ -6,7 +6,6 @@
 export type PrintixImportIssue = {
   /**
    * @description Line of the uploaded file (the header is line 1).
-   * @type integer
    */
   line: number;
   message: string;

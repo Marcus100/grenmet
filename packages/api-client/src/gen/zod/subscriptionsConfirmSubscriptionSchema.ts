@@ -23,5 +23,5 @@ export const subscriptionsConfirmSubscriptionErrorSchema = z.union([
 ]);
 
 export const subscriptionsConfirmSubscriptionQuerySchema = z.object({
-  token: z.string(),
+  token: subscriptionsConfirmSubscriptionQueryTokenSchema,
 });

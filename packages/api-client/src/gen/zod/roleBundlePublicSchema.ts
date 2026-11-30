@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A role bundle an organisation may hand out (entitled products only).
+ */
 export const roleBundlePublicSchema = z
   .object({
     role_key: z.string(),

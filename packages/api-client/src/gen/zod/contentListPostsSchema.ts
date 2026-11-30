@@ -14,7 +14,7 @@ export const contentListPostsQuerySlugSchema = z
       .string()
       .max(200)
       .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional();
 
@@ -24,10 +24,13 @@ export const contentListPostsQueryCollectionSchema = z
       .string()
       .max(60)
       .regex(/^[a-z][a-z0-9-]{1,59}$/),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const contentListPostsQueryPageSchema = z
   .int()
   .min(1)
@@ -36,6 +39,9 @@ export const contentListPostsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const contentListPostsQuerySizeSchema = z
   .int()
   .min(1)
@@ -68,36 +74,8 @@ export const contentListPostsErrorSchema = z.union([
 ]);
 
 export const contentListPostsQuerySchema = z.object({
-  slug: z
-    .union([
-      z
-        .string()
-        .max(200)
-        .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/),
-      z.null(),
-    ])
-    .optional(),
-  collection: z
-    .union([
-      z
-        .string()
-        .max(60)
-        .regex(/^[a-z][a-z0-9-]{1,59}$/),
-      z.null(),
-    ])
-    .optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  slug: contentListPostsQuerySlugSchema,
+  collection: contentListPostsQueryCollectionSchema,
+  page: contentListPostsQueryPageSchema,
+  size: contentListPostsQuerySizeSchema,
 });

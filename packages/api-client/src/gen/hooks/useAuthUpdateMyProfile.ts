@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdateMyProfile } from "../clients/authUpdateMyProfile.js";
-import type {
-  AuthUpdateMyProfileOptions,
-  AuthUpdateMyProfileStatus200,
-  AuthUpdateMyProfileStatus401,
-  AuthUpdateMyProfileStatus403,
-  AuthUpdateMyProfileStatus422,
-  AuthUpdateMyProfileStatus429,
-} from "../models/AuthUpdateMyProfile.js";
+import type { AccountProfilePublic } from "../models/AccountProfilePublic.js";
+import type { AccountProfileUpdate } from "../models/AccountProfileUpdate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateMyProfileStatus429 = ApiError | ErrorMessage;
+
+type AuthUpdateMyProfileOptions = {
+  body: AccountProfileUpdate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdateMyProfileMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/profile" }] as const;
 
 export function authUpdateMyProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdateMyProfileMutationKey();
   return mutationOptions<
-    AuthUpdateMyProfileStatus200,
+    AccountProfilePublic,
     ResponseErrorConfig<
-      | AuthUpdateMyProfileStatus401
-      | AuthUpdateMyProfileStatus403
-      | AuthUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdateMyProfileStatus429
     >,
     AuthUpdateMyProfileOptions,
@@ -52,25 +61,34 @@ export function authUpdateMyProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/users/me/profile`
  * @description Save the signed-in person's own first name, last name and phone number. A field left out is not changed. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.
  * @summary Update my profile
- * {@link /api/v1/auth/users/me/profile}
  */
 export function useAuthUpdateMyProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdateMyProfileStatus200,
+      AccountProfilePublic,
       ResponseErrorConfig<
-        | AuthUpdateMyProfileStatus401
-        | AuthUpdateMyProfileStatus403
-        | AuthUpdateMyProfileStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthUpdateMyProfileStatus429
       >,
       AuthUpdateMyProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useAuthUpdateMyProfile<TContext>(
   const baseOptions = authUpdateMyProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdateMyProfileStatus200,
+    AccountProfilePublic,
     ResponseErrorConfig<
-      | AuthUpdateMyProfileStatus401
-      | AuthUpdateMyProfileStatus403
-      | AuthUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdateMyProfileStatus429
     >,
     AuthUpdateMyProfileOptions,
@@ -94,11 +112,11 @@ export function useAuthUpdateMyProfile<TContext>(
   >;
 
   return useMutation<
-    AuthUpdateMyProfileStatus200,
+    AccountProfilePublic,
     ResponseErrorConfig<
-      | AuthUpdateMyProfileStatus401
-      | AuthUpdateMyProfileStatus403
-      | AuthUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdateMyProfileStatus429
     >,
     AuthUpdateMyProfileOptions,
@@ -111,11 +129,11 @@ export function useAuthUpdateMyProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdateMyProfileStatus200,
+    AccountProfilePublic,
     ResponseErrorConfig<
-      | AuthUpdateMyProfileStatus401
-      | AuthUpdateMyProfileStatus403
-      | AuthUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdateMyProfileStatus429
     >,
     AuthUpdateMyProfileOptions,

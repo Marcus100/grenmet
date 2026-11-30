@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsSaveAviationDraft } from "../clients/wxproductsSaveAviationDraft.js";
-import type {
-  WxproductsSaveAviationDraftOptions,
-  WxproductsSaveAviationDraftStatus200,
-  WxproductsSaveAviationDraftStatus403,
-  WxproductsSaveAviationDraftStatus409,
-  WxproductsSaveAviationDraftStatus422,
-  WxproductsSaveAviationDraftStatus503,
-} from "../models/WxproductsSaveAviationDraft.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationDraftRead } from "../models/AviationDraftRead.js";
+import type { AviationDraftWrite } from "../models/AviationDraftWrite.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsSaveAviationDraftOptions = {
+  body: AviationDraftWrite;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsSaveAviationDraftMutationKey = () =>
   [{ url: "/api/v1/wxproducts/aviation/drafts" }] as const;
 
 export function wxproductsSaveAviationDraftMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsSaveAviationDraftMutationKey();
   return mutationOptions<
-    WxproductsSaveAviationDraftStatus200,
+    AviationDraftRead,
     ResponseErrorConfig<
-      | WxproductsSaveAviationDraftStatus403
-      | WxproductsSaveAviationDraftStatus409
-      | WxproductsSaveAviationDraftStatus422
-      | WxproductsSaveAviationDraftStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
     WxproductsSaveAviationDraftOptions,
     TContext
@@ -52,25 +55,34 @@ export function wxproductsSaveAviationDraftMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxproducts/aviation/drafts`
  * @description Creates or updates an aviation product draft for the requested station and product kind.
  * @summary Save an aviation draft
- * {@link /api/v1/wxproducts/aviation/drafts}
  */
 export function useWxproductsSaveAviationDraft<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxproductsSaveAviationDraftStatus200,
+      AviationDraftRead,
       ResponseErrorConfig<
-        | WxproductsSaveAviationDraftStatus403
-        | WxproductsSaveAviationDraftStatus409
-        | WxproductsSaveAviationDraftStatus422
-        | WxproductsSaveAviationDraftStatus503
+        | AuthoringError
+        | AuthoringError
+        | ValidationErrorResponse
+        | AuthoringError
       >,
       WxproductsSaveAviationDraftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +94,18 @@ export function useWxproductsSaveAviationDraft<TContext>(
   const baseOptions = wxproductsSaveAviationDraftMutationOptions(
     config
   ) as UseMutationOptions<
-    WxproductsSaveAviationDraftStatus200,
+    AviationDraftRead,
     ResponseErrorConfig<
-      | WxproductsSaveAviationDraftStatus403
-      | WxproductsSaveAviationDraftStatus409
-      | WxproductsSaveAviationDraftStatus422
-      | WxproductsSaveAviationDraftStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
     WxproductsSaveAviationDraftOptions,
     TContext
   >;
 
   return useMutation<
-    WxproductsSaveAviationDraftStatus200,
+    AviationDraftRead,
     ResponseErrorConfig<
-      | WxproductsSaveAviationDraftStatus403
-      | WxproductsSaveAviationDraftStatus409
-      | WxproductsSaveAviationDraftStatus422
-      | WxproductsSaveAviationDraftStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
     WxproductsSaveAviationDraftOptions,
     TContext
@@ -111,12 +117,9 @@ export function useWxproductsSaveAviationDraft<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxproductsSaveAviationDraftStatus200,
+    AviationDraftRead,
     ResponseErrorConfig<
-      | WxproductsSaveAviationDraftStatus403
-      | WxproductsSaveAviationDraftStatus409
-      | WxproductsSaveAviationDraftStatus422
-      | WxproductsSaveAviationDraftStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
     WxproductsSaveAviationDraftOptions,
     TContext

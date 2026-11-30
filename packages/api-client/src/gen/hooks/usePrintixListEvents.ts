@@ -11,14 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListEvents } from "../clients/printixListEvents.js";
-import type {
-  PrintixListEventsOptions,
-  PrintixListEventsStatus200,
-  PrintixListEventsStatus401,
-  PrintixListEventsStatus403,
-  PrintixListEventsStatus422,
-} from "../models/PrintixListEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPage } from "../models/PrintixEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListEventsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const printixListEventsQueryKey = ({
   query,
@@ -30,18 +37,17 @@ type PrintixListEventsQueryKey = ReturnType<typeof printixListEventsQueryKey>;
 export function printixListEventsQueryOptions(
   { query }: PrintixListEventsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixListEventsQueryKey({ query });
   return queryOptions<
-    PrintixListEventsStatus200,
-    ResponseErrorConfig<
-      | PrintixListEventsStatus401
-      | PrintixListEventsStatus403
-      | PrintixListEventsStatus422
-    >,
-    PrintixListEventsStatus200,
+    PrintixEventPage,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PrintixEventPage,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +63,13 @@ export function printixListEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/admin/events`
  * @description Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.
  * @summary List Printix events
- * {@link /api/v1/printix/admin/events}
  */
 export function usePrintixListEvents<
-  TData = PrintixListEventsStatus200,
-  TQueryData = PrintixListEventsStatus200,
+  TData = PrintixEventPage,
+  TQueryData = PrintixEventPage,
   TQueryKey extends QueryKey = PrintixListEventsQueryKey,
 >(
   {
@@ -76,19 +82,24 @@ export function usePrintixListEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListEventsStatus200,
-        ResponseErrorConfig<
-          | PrintixListEventsStatus401
-          | PrintixListEventsStatus403
-          | PrintixListEventsStatus422
-        >,
+        PrintixEventPage,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +120,8 @@ export function usePrintixListEvents<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PrintixListEventsStatus401
-      | PrintixListEventsStatus403
-      | PrintixListEventsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

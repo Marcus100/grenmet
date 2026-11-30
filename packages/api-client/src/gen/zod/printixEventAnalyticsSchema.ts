@@ -22,13 +22,17 @@ export const printixEventAnalyticsSchema = z.object({
   admitted: z.int(),
   not_yet_in: z.int().describe("Valid tickets not yet admitted."),
   no_show_rate: z
-    .union([z.number(), z.null()])
+    .union([z.number(), z.null().nullable()])
     .optional()
     .describe(
       "Valid tickets never admitted divided by valid tickets, 0 to 1. While the event is open it is the share not in yet. Empty when there are no valid tickets."
     ),
-  first_admission_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  last_admission_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  first_admission_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  last_admission_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   admitted_last_10_minutes: z.int(),
   entry_rate_per_minute: z
     .number()
@@ -38,8 +42,12 @@ export const printixEventAnalyticsSchema = z.object({
     .describe(
       "Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours)."
     ),
-  busiest_5_minutes: z.union([printixBusyPeriodSchema, z.null()]).optional(),
-  busiest_15_minutes: z.union([printixBusyPeriodSchema, z.null()]).optional(),
+  busiest_5_minutes: z
+    .union([printixBusyPeriodSchema, z.null().nullable()])
+    .optional(),
+  busiest_15_minutes: z
+    .union([printixBusyPeriodSchema, z.null().nullable()])
+    .optional(),
   gates: z.array(printixGateAnalyticsSchema),
   refusals: z.array(printixRefusalCountSchema),
   offline: printixOfflineAnalyticsSchema,

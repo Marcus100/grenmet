@@ -8,12 +8,10 @@ export type ZoneCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   /**
    * @default []
-   * @type array | undefined
    */
   areaIds?: number[];
 };

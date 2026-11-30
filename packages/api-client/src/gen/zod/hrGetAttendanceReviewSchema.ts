@@ -9,11 +9,11 @@ import { attendanceReviewPublicSchema } from "./attendanceReviewPublicSchema.js"
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetAttendanceReviewQueryAttendanceIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrGetAttendanceReviewQueryCorrectionIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrGetAttendanceReviewStatus200Schema =
@@ -52,6 +52,6 @@ export const hrGetAttendanceReviewErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceReviewQuerySchema = z.object({
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  correction_id: z.union([z.uuid(), z.null()]).optional(),
+  attendance_id: hrGetAttendanceReviewQueryAttendanceIdSchema,
+  correction_id: hrGetAttendanceReviewQueryCorrectionIdSchema,
 });

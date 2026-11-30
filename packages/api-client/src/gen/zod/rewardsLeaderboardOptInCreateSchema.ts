@@ -5,9 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Consent to appear on one board. Names stay hidden unless ``show_name``.
+ */
 export const rewardsLeaderboardOptInCreateSchema = z
   .object({
-    display_alias: z.union([z.string().max(40), z.null()]).optional(),
+    display_alias: z
+      .union([z.string().max(40), z.null().nullable()])
+      .optional(),
     show_name: z.boolean().optional().default(false),
   })
   .describe(

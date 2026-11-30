@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timesheetPrefillPublicSchema } from "./timesheetPrefillPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Calendar month, YYYY-MM
+ */
 export const hrGetTimesheetPrefillQueryPeriodSchema = z
   .string()
   .regex(/^\d{4}-\d{2}$/)
@@ -44,8 +47,5 @@ export const hrGetTimesheetPrefillErrorSchema = z.union([
 ]);
 
 export const hrGetTimesheetPrefillQuerySchema = z.object({
-  period: z
-    .string()
-    .regex(/^\d{4}-\d{2}$/)
-    .describe("Calendar month, YYYY-MM"),
+  period: hrGetTimesheetPrefillQueryPeriodSchema,
 });

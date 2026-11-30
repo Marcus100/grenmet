@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Ticket counts. ``claimed`` is issued minus cancelled and refunded.
+ */
 export const settlementCountsSchema = z
   .object({
     issued: z.int(),

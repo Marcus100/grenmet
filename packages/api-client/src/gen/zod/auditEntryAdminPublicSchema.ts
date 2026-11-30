@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { auditChangePublicSchema } from "./auditChangePublicSchema.js";
 
+/**
+ * One row of the global admin audit log: the entry plus the subject it groups under.
+ */
 export const auditEntryAdminPublicSchema = z
   .object({
     id: z.uuid(),
@@ -13,15 +16,15 @@ export const auditEntryAdminPublicSchema = z
     record_label: z.string(),
     record_id: z.string(),
     action: z.string(),
-    actor_user_id: z.union([z.uuid(), z.null()]),
+    actor_user_id: z.union([z.uuid(), z.null().nullable()]),
     actor_name: z.string(),
-    actor_session: z.union([z.string(), z.null()]).optional(),
-    actor_app: z.union([z.string(), z.null()]).optional(),
+    actor_session: z.union([z.string(), z.null().nullable()]).optional(),
+    actor_app: z.union([z.string(), z.null().nullable()]).optional(),
     changes: z.array(auditChangePublicSchema),
     created_at: z.iso.datetime(),
     entity_type: z.string(),
     entity_id: z.string(),
-    organisation_id: z.union([z.string(), z.null()]).optional(),
+    organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
   })
   .describe(
     "One row of the global admin audit log: the entry plus the subject it groups under."

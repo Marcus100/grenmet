@@ -14,10 +14,10 @@ export const merchantAccountPublicSchema = z.object({
   has_credentials: z.boolean(),
   has_webhook_secret: z.boolean(),
   sandbox_verified_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .describe("When a sandbox test payment was verified; live needs this."),
   live_approved_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .describe("When the owner approved live payments; null when not approved."),
   updated_at: z.iso.datetime(),
 });

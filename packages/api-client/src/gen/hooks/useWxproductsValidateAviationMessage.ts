@@ -11,12 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsValidateAviationMessage } from "../clients/wxproductsValidateAviationMessage.js";
-import type {
-  WxproductsValidateAviationMessageOptions,
-  WxproductsValidateAviationMessageStatus200,
-  WxproductsValidateAviationMessageStatus403,
-  WxproductsValidateAviationMessageStatus422,
-} from "../models/WxproductsValidateAviationMessage.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationValidationRequest } from "../models/AviationValidationRequest.js";
+import type { AviationValidationResponse } from "../models/AviationValidationResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsValidateAviationMessageOptions = {
+  body: AviationValidationRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsValidateAviationMessageMutationKey = () =>
   [{ url: "/api/v1/wxproducts/aviation/drafts/validate" }] as const;
@@ -25,16 +30,16 @@ export function wxproductsValidateAviationMessageMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsValidateAviationMessageMutationKey();
   return mutationOptions<
-    WxproductsValidateAviationMessageStatus200,
-    ResponseErrorConfig<
-      | WxproductsValidateAviationMessageStatus403
-      | WxproductsValidateAviationMessageStatus422
-    >,
+    AviationValidationResponse,
+    ResponseErrorConfig<AuthoringError | ValidationErrorResponse>,
     WxproductsValidateAviationMessageOptions,
     TContext
   >({
@@ -50,23 +55,29 @@ export function wxproductsValidateAviationMessageMutationOptions<
 }
 
 /**
+ * `POST /api/v1/wxproducts/aviation/drafts/validate`
  * @description Checks the coded text against WMO-No. 306 FM 15/16/51 and ICAO Annex 3 coding rules. Findings are advisory: errors are code violations, warnings are reporting practice. Nothing is saved, issued or transmitted.
  * @summary Validate a coded METAR, SPECI or TAF
- * {@link /api/v1/wxproducts/aviation/drafts/validate}
  */
 export function useWxproductsValidateAviationMessage<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxproductsValidateAviationMessageStatus200,
-      ResponseErrorConfig<
-        | WxproductsValidateAviationMessageStatus403
-        | WxproductsValidateAviationMessageStatus422
-      >,
+      AviationValidationResponse,
+      ResponseErrorConfig<AuthoringError | ValidationErrorResponse>,
       WxproductsValidateAviationMessageOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,21 +90,15 @@ export function useWxproductsValidateAviationMessage<TContext>(
   const baseOptions = wxproductsValidateAviationMessageMutationOptions(
     config
   ) as UseMutationOptions<
-    WxproductsValidateAviationMessageStatus200,
-    ResponseErrorConfig<
-      | WxproductsValidateAviationMessageStatus403
-      | WxproductsValidateAviationMessageStatus422
-    >,
+    AviationValidationResponse,
+    ResponseErrorConfig<AuthoringError | ValidationErrorResponse>,
     WxproductsValidateAviationMessageOptions,
     TContext
   >;
 
   return useMutation<
-    WxproductsValidateAviationMessageStatus200,
-    ResponseErrorConfig<
-      | WxproductsValidateAviationMessageStatus403
-      | WxproductsValidateAviationMessageStatus422
-    >,
+    AviationValidationResponse,
+    ResponseErrorConfig<AuthoringError | ValidationErrorResponse>,
     WxproductsValidateAviationMessageOptions,
     TContext
   >(
@@ -104,11 +109,8 @@ export function useWxproductsValidateAviationMessage<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxproductsValidateAviationMessageStatus200,
-    ResponseErrorConfig<
-      | WxproductsValidateAviationMessageStatus403
-      | WxproductsValidateAviationMessageStatus422
-    >,
+    AviationValidationResponse,
+    ResponseErrorConfig<AuthoringError | ValidationErrorResponse>,
     WxproductsValidateAviationMessageOptions,
     TContext
   >;

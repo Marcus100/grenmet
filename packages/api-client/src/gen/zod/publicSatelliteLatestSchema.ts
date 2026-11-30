@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
 
+/**
+ * The newest image per GOES product; empty when nothing has been ingested.
+ */
 export const publicSatelliteLatestSchema = z
   .object({
     images: z.array(publicSatelliteImageSchema),

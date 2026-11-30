@@ -15,10 +15,10 @@ export const featureFlagAdminSchema = z.object({
   audience: featureFlagAudienceSchema.describe(
     "Who a flag is on for. Any matching rule includes the subject; the\nenvironment allowlist (when not empty) gates all of them."
   ),
-  success_metric: z.union([z.string(), z.null()]),
-  owner: z.union([z.string(), z.null()]),
-  expires_at: z.union([z.iso.datetime(), z.null()]),
-  review_by: z.union([z.iso.datetime(), z.null()]),
+  success_metric: z.union([z.string(), z.null().nullable()]),
+  owner: z.union([z.string(), z.null().nullable()]),
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  review_by: z.union([z.iso.datetime(), z.null().nullable()]),
   stale: z.boolean(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),

@@ -11,7 +11,6 @@ export type HrDashboardPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   date: string;
   scope: string;

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PROVISIONAL until the organisation confirms the rule in writing.
+ */
 export const ruleStateSchema = z
   .enum(["PROVISIONAL", "CONFIRMED"])
   .describe("PROVISIONAL until the organisation confirms the rule in writing.");

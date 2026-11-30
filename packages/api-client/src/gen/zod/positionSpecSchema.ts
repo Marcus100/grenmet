@@ -8,12 +8,14 @@ import * as z from "zod";
 export const positionSpecSchema = z.object({
   id: z.string(),
   unit_id: z.string(),
-  reports_to_position_id: z.union([z.string(), z.null()]).optional(),
-  additional_connection_id: z.union([z.string(), z.null()]).optional(),
+  reports_to_position_id: z.union([z.string(), z.null().nullable()]).optional(),
+  additional_connection_id: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
   grade_code: z.string(),
   title: z.string(),
-  authorised_posts: z.union([z.int().min(0), z.null()]),
-  reported_vacancies: z.union([z.int().min(0), z.null()]),
+  authorised_posts: z.union([z.int().min(0), z.null().nullable()]),
+  reported_vacancies: z.union([z.int().min(0), z.null().nullable()]),
   source_slide: z.int(),
   notes: z.string(),
 });

@@ -9,8 +9,11 @@ import { storedFileSchema } from "./storedFileSchema.js";
 
 export const storageCompleteUploadPathUploadIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageCompleteUploadHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe("Id of the organisation the upload belongs to (active member).");
 
@@ -49,12 +52,10 @@ export const storageCompleteUploadErrorSchema = z.union([
 ]);
 
 export const storageCompleteUploadPathSchema = z.object({
-  upload_id: z.uuid(),
+  upload_id: storageCompleteUploadPathUploadIdSchema,
 });
 
 export const storageCompleteUploadHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation":
+    storageCompleteUploadHeaderXBarrelsOrganisationSchema,
 });

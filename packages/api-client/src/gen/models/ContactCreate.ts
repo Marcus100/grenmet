@@ -7,7 +7,6 @@ export type ContactCreate = {
   /**
    * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   name?: string | null;

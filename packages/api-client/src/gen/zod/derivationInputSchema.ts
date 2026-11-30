@@ -12,5 +12,5 @@ export const derivationInputSchema = z.object({
   processor: z.string().min(1).max(200),
   processor_version: z.string().min(1).max(200),
   options: z.record(z.string(), jsonValueSchema).optional(),
-  generated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  generated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

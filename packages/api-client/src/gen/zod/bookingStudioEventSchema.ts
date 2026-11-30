@@ -8,16 +8,16 @@ import { bookingEventReasonSchema } from "./bookingEventReasonSchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
 export const bookingStudioEventSchema = z.object({
-  from_status: z.union([bookingStatusSchema, z.null()]),
+  from_status: z.union([bookingStatusSchema, z.null().nullable()]),
   to_status: bookingStatusSchema,
   actor_user_id: z
-    .union([z.uuid(), z.null()])
+    .union([z.uuid(), z.null().nullable()])
     .describe(
       "The member who acted; null for the customer, an API key or the system."
     ),
-  note: z.union([z.string(), z.null()]),
+  note: z.union([z.string(), z.null().nullable()]),
   reason: z
-    .union([bookingEventReasonSchema, z.null()])
+    .union([bookingEventReasonSchema, z.null().nullable()])
     .optional()
     .describe(
       "Why staff declined or cancelled, from a fixed list; null when not given."

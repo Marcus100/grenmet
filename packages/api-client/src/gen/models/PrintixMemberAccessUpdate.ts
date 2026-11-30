@@ -10,7 +10,6 @@ export type PrintixMemberAccessUpdate = {
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

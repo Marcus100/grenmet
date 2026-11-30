@@ -9,5 +9,5 @@ import { deliveryLineSchema } from "./deliveryLineSchema.js";
 export const requisitionDeliverSchema = z.object({
   location_id: z.uuid(),
   lines: z.array(deliveryLineSchema).min(1).max(100),
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

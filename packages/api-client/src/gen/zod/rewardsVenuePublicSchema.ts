@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A venue. The signing secret is never returned.
+ */
 export const rewardsVenuePublicSchema = z
   .object({
     id: z.uuid(),

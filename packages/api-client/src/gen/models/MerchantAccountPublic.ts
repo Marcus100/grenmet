@@ -23,7 +23,6 @@ export type MerchantAccountPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -11,7 +11,9 @@ import { suggestionPublicPropertiesStatusEnumSchema } from "./suggestionPublicPr
 export const suggestionPublicSchema = z.object({
   title: z.string().min(3).max(160),
   event_date: z.iso.date(),
-  start_time: z.union([z.string().regex(/^\d{2}:\d{2}$/), z.null()]).optional(),
+  start_time: z
+    .union([z.string().regex(/^\d{2}:\d{2}$/), z.null().nullable()])
+    .optional(),
   venue: z.string().min(2).max(160),
   category: groupDetailPropertiesCategoryEnumSchema,
   parish: groupDetailPropertiesParishEnumSchema,

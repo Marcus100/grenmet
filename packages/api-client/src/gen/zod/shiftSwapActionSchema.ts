@@ -8,9 +8,9 @@ import { requestStatusSchema } from "./requestStatusSchema.js";
 
 export const shiftSwapActionSchema = z.object({
   status: requestStatusSchema,
-  comments: z.union([z.string(), z.null()]).optional(),
+  comments: z.union([z.string(), z.null().nullable()]).optional(),
   rule_override_reason: z
-    .union([z.string().max(1000), z.null()])
+    .union([z.string().max(1000), z.null().nullable()])
     .optional()
     .describe(
       "Required to save a change that breaks a roster rule; recorded with the supervisor, the time and the rules overridden. At most 1,000 characters; NUL is refused, and control, bidi and zero-width characters are removed."

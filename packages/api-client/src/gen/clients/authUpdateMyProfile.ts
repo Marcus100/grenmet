@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthUpdateMyProfileOptions,
-  AuthUpdateMyProfileResponses,
-} from "../models/AuthUpdateMyProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccountProfilePublic } from "../models/AccountProfilePublic.js";
+import type { AccountProfileUpdate } from "../models/AccountProfileUpdate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateMyProfileResponses = {
+  "200": AccountProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/auth/users/me/profile`
  * @description Save the signed-in person's own first name, last name and phone number. A field left out is not changed. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.
  * @summary Update my profile
- * {@link /api/v1/auth/users/me/profile}
  */
 export function authUpdateMyProfile<ThrowOnError extends boolean = true>(
-  options: Options<AuthUpdateMyProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountProfileUpdate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthUpdateMyProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthUpdateMyProfileResponses, ThrowOnError>>(
+    apiClient<AuthUpdateMyProfileResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/users/me/profile",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthUpdateMyProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -10,21 +10,21 @@ import { providerKeySchema } from "./providerKeySchema.js";
 export const paymentLedgerEntryPublicSchema = z.object({
   id: z.uuid(),
   organisation_id: z.string(),
-  intent_id: z.union([z.uuid(), z.null()]),
+  intent_id: z.union([z.uuid(), z.null().nullable()]),
   kind: ledgerKindSchema,
   amount_minor: z.int(),
   currency: z.string(),
   provider: providerKeySchema,
-  reference: z.union([z.string(), z.null()]),
-  note: z.union([z.string(), z.null()]),
+  reference: z.union([z.string(), z.null().nullable()]),
+  note: z.union([z.string(), z.null().nullable()]),
   source_type: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .describe("What the payment was for, e.g. `bookings.deposit`."),
   source_id: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .describe("The id of that thing in its own domain (a booking id)."),
   description: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .describe(
       "A short label the selling domain gave the payment, such as the service and business of a booking. Null for older payments."
     ),

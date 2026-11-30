@@ -9,8 +9,11 @@ import { programCreateSchema } from "./programCreateSchema.js";
 import { programPublicSchema } from "./programPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsCreateProgramHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -58,10 +61,6 @@ export const rewardsCreateProgramErrorSchema = z.union([
 export const rewardsCreateProgramBodySchema = programCreateSchema;
 
 export const rewardsCreateProgramHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsCreateProgramHeaderXBarrelsOrganisationSchema,
 });

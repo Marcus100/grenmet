@@ -14,7 +14,6 @@ export type MyMembershipPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   joined_at: string;
   organisation: OrganisationSummary;

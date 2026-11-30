@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreatePeriod } from "../clients/hrCreatePeriod.js";
-import type {
-  HrCreatePeriodOptions,
-  HrCreatePeriodStatus201,
-  HrCreatePeriodStatus400,
-  HrCreatePeriodStatus403,
-  HrCreatePeriodStatus422,
-} from "../models/HrCreatePeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodCreate } from "../models/RosterPeriodCreate.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePeriodOptions = {
+  body: RosterPeriodCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreatePeriodMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/periods" }] as const;
 
 export function hrCreatePeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreatePeriodMutationKey();
   return mutationOptions<
-    HrCreatePeriodStatus201,
-    ResponseErrorConfig<
-      | HrCreatePeriodStatus400
-      | HrCreatePeriodStatus403
-      | HrCreatePeriodStatus422
-    >,
+    RosterPeriodPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreatePeriodOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function hrCreatePeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/periods`
  * @description Create a new roster period. Requires roster.manage permission.
  * @summary Create roster period
- * {@link /api/v1/hr/rosters/periods}
  */
 export function useHrCreatePeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreatePeriodStatus201,
-      ResponseErrorConfig<
-        | HrCreatePeriodStatus400
-        | HrCreatePeriodStatus403
-        | HrCreatePeriodStatus422
-      >,
+      RosterPeriodPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrCreatePeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useHrCreatePeriod<TContext>(
   const baseOptions = hrCreatePeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreatePeriodStatus201,
-    ResponseErrorConfig<
-      | HrCreatePeriodStatus400
-      | HrCreatePeriodStatus403
-      | HrCreatePeriodStatus422
-    >,
+    RosterPeriodPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreatePeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreatePeriodStatus201,
-    ResponseErrorConfig<
-      | HrCreatePeriodStatus400
-      | HrCreatePeriodStatus403
-      | HrCreatePeriodStatus422
-    >,
+    RosterPeriodPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreatePeriodOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useHrCreatePeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreatePeriodStatus201,
-    ResponseErrorConfig<
-      | HrCreatePeriodStatus400
-      | HrCreatePeriodStatus403
-      | HrCreatePeriodStatus422
-    >,
+    RosterPeriodPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreatePeriodOptions,
     TContext
   >;

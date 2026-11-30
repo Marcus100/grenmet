@@ -52,5 +52,5 @@ export const hrReturnPayPeriodErrorSchema = z.union([
 export const hrReturnPayPeriodBodySchema = payPeriodReturnSchema;
 
 export const hrReturnPayPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrReturnPayPeriodPathPeriodIdSchema,
 });

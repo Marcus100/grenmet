@@ -10,6 +10,6 @@ export const nhcPrefillRequestSchema = z.object({
   kind: nhcPrefillRequestPropertiesKindEnumSchema,
   edition_ids: z.array(z.uuid()).min(1).max(30),
   point_job_ids: z.array(z.uuid()).max(20).optional(),
-  zone_id: z.union([z.string().max(20), z.null()]).optional(),
-  period_label: z.union([z.string().max(100), z.null()]).optional(),
+  zone_id: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  period_label: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

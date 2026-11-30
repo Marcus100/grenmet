@@ -5,13 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * Only the fields sent change. A verified action must be sent back to open
+ * before it can change.
+ */
 export const caseActionUpdateSchema = z
   .object({
-    title: z.union([z.string().min(1).max(200), z.null()]).optional(),
-    description: z.union([z.string().max(10000), z.null()]).optional(),
-    owner_user_id: z.union([z.uuid(), z.null()]).optional(),
-    due_date: z.union([z.iso.date(), z.null()]).optional(),
-    progress_note: z.union([z.string().max(2000), z.null()]).optional(),
+    title: z
+      .union([z.string().min(1).max(200), z.null().nullable()])
+      .optional(),
+    description: z
+      .union([z.string().max(10000), z.null().nullable()])
+      .optional(),
+    owner_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+    due_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+    progress_note: z
+      .union([z.string().max(2000), z.null().nullable()])
+      .optional(),
   })
   .describe(
     "Only the fields sent change. A verified action must be sent back to open\nbefore it can change."

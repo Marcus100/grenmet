@@ -11,17 +11,17 @@ import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
 export const capAlertCreateSchema = z.object({
-  identifier: z.union([z.string().max(255), z.null()]).optional(),
-  sender: z.union([z.string().max(255), z.null()]).optional(),
-  sent: z.union([z.iso.datetime(), z.null()]).optional(),
+  identifier: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  sender: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  sent: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   status: capStatusSchema.optional().default("Draft"),
   msg_type: capMessageTypeSchema.optional().default("Alert"),
-  source: z.union([z.string().max(255), z.null()]).optional(),
+  source: z.union([z.string().max(255), z.null().nullable()]).optional(),
   scope: capScopeSchema.optional().default("Public"),
-  restriction: z.union([z.string().max(500), z.null()]).optional(),
+  restriction: z.union([z.string().max(500), z.null().nullable()]).optional(),
   addresses: z.array(z.string()).optional(),
   codes: z.array(z.string()).optional(),
-  note: z.union([z.string().max(2000), z.null()]).optional(),
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   references: z.array(capReferenceCreateSchema).optional(),
   incidents: z.array(z.string()).optional(),
   info: z.array(capInfoCreateSchema).optional(),

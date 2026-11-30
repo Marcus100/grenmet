@@ -11,9 +11,9 @@ export const reviewAssignmentSchema = z.object({
   name: z.string(),
   role: z.string(),
   scope: z.string(),
-  department_id: z.union([z.string(), z.null()]),
+  department_id: z.union([z.string(), z.null().nullable()]),
   effective_from: z.iso.datetime(),
-  effective_to: z.union([z.iso.datetime(), z.null()]),
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]),
   is_superuser: z.boolean(),
   permissions: z.array(z.string()),
 });

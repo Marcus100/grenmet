@@ -21,11 +21,11 @@ export const payItemPublicSchema = z.object({
   ),
   params: z.looseObject({}),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
   rule_state: ruleStateSchema.describe(
     "PROVISIONAL until the organisation confirms the rule in writing."
   ),
-  source_reference: z.union([z.string(), z.null()]),
+  source_reference: z.union([z.string(), z.null().nullable()]),
   is_active: z.boolean(),
   accepts_manual_lines: z.boolean(),
 });

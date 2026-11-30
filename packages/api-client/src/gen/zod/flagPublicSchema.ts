@@ -12,6 +12,6 @@ export const flagPublicSchema = z.object({
   reason: flagReasonSchema,
   detail: z.string(),
   created_at: z.iso.datetime(),
-  resolved_at: z.union([z.iso.datetime(), z.null()]),
-  resolution_note: z.union([z.string(), z.null()]),
+  resolved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  resolution_note: z.union([z.string(), z.null().nullable()]),
 });

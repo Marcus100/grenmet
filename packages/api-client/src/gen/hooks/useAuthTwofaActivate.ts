@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authTwofaActivate } from "../clients/authTwofaActivate.js";
-import type {
-  AuthTwofaActivateOptions,
-  AuthTwofaActivateStatus200,
-  AuthTwofaActivateStatus400,
-  AuthTwofaActivateStatus422,
-  AuthTwofaActivateStatus429,
-} from "../models/AuthTwofaActivate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorCodeRequest } from "../models/TwoFactorCodeRequest.js";
+import type { TwoFactorStatusPublic } from "../models/TwoFactorStatusPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaActivateStatus429 = ApiError | ErrorMessage;
+
+type AuthTwofaActivateOptions = {
+  body: TwoFactorCodeRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authTwofaActivateMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/2fa/activate" }] as const;
 
 export function authTwofaActivateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authTwofaActivateMutationKey();
   return mutationOptions<
-    AuthTwofaActivateStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaActivateStatus400
-      | AuthTwofaActivateStatus422
-      | AuthTwofaActivateStatus429
+      ApiError | ValidationErrorResponse | AuthTwofaActivateStatus429
     >,
     AuthTwofaActivateOptions,
     TContext
@@ -50,24 +58,31 @@ export function authTwofaActivateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/activate`
  * @description Confirms a TOTP code and enables two-factor authentication for the current account. The first authenticator of a privileged account also needs email_code, the code emailed when setup began.
  * @summary Activate 2FA
- * {@link /api/v1/auth/users/me/security/2fa/activate}
  */
 export function useAuthTwofaActivate<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthTwofaActivateStatus200,
+      TwoFactorStatusPublic,
       ResponseErrorConfig<
-        | AuthTwofaActivateStatus400
-        | AuthTwofaActivateStatus422
-        | AuthTwofaActivateStatus429
+        ApiError | ValidationErrorResponse | AuthTwofaActivateStatus429
       >,
       AuthTwofaActivateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useAuthTwofaActivate<TContext>(
   const baseOptions = authTwofaActivateMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthTwofaActivateStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaActivateStatus400
-      | AuthTwofaActivateStatus422
-      | AuthTwofaActivateStatus429
+      ApiError | ValidationErrorResponse | AuthTwofaActivateStatus429
     >,
     AuthTwofaActivateOptions,
     TContext
   >;
 
   return useMutation<
-    AuthTwofaActivateStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaActivateStatus400
-      | AuthTwofaActivateStatus422
-      | AuthTwofaActivateStatus429
+      ApiError | ValidationErrorResponse | AuthTwofaActivateStatus429
     >,
     AuthTwofaActivateOptions,
     TContext
@@ -106,11 +117,9 @@ export function useAuthTwofaActivate<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthTwofaActivateStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaActivateStatus400
-      | AuthTwofaActivateStatus422
-      | AuthTwofaActivateStatus429
+      ApiError | ValidationErrorResponse | AuthTwofaActivateStatus429
     >,
     AuthTwofaActivateOptions,
     TContext

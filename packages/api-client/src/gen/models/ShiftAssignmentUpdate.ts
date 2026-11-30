@@ -12,7 +12,6 @@ export type ShiftAssignmentUpdate = {
   note?: string | null;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

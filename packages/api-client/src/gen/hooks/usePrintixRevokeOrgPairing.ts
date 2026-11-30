@@ -11,33 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixRevokeOrgPairing } from "../clients/printixRevokeOrgPairing.js";
-import type {
-  PrintixRevokeOrgPairingOptions,
-  PrintixRevokeOrgPairingStatus200,
-  PrintixRevokeOrgPairingStatus400,
-  PrintixRevokeOrgPairingStatus401,
-  PrintixRevokeOrgPairingStatus403,
-  PrintixRevokeOrgPairingStatus404,
-  PrintixRevokeOrgPairingStatus422,
-} from "../models/PrintixRevokeOrgPairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixRevokeOrgPairingOptions = {
+  body?: never;
+  path: {
+    pairing_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixRevokeOrgPairingMutationKey = () =>
   [{ url: "/api/v1/printix/org/pairings/:pairing_id/revoke" }] as const;
 
 export function printixRevokeOrgPairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixRevokeOrgPairingMutationKey();
   return mutationOptions<
-    PrintixRevokeOrgPairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokeOrgPairingStatus400
-      | PrintixRevokeOrgPairingStatus401
-      | PrintixRevokeOrgPairingStatus403
-      | PrintixRevokeOrgPairingStatus404
-      | PrintixRevokeOrgPairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokeOrgPairingOptions,
     TContext
@@ -55,26 +59,31 @@ export function printixRevokeOrgPairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/org/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once. Its next scan is refused. Revoking a revoked pairing changes nothing. Needs printix.gates.manage.
  * @summary Cancel a gate QR code of my organisation
- * {@link /api/v1/printix/org/pairings/:pairing_id/revoke}
  */
 export function usePrintixRevokeOrgPairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixRevokeOrgPairingStatus200,
+      PrintixPairingPublic,
       ResponseErrorConfig<
-        | PrintixRevokeOrgPairingStatus400
-        | PrintixRevokeOrgPairingStatus401
-        | PrintixRevokeOrgPairingStatus403
-        | PrintixRevokeOrgPairingStatus404
-        | PrintixRevokeOrgPairingStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixRevokeOrgPairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +95,18 @@ export function usePrintixRevokeOrgPairing<TContext>(
   const baseOptions = printixRevokeOrgPairingMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixRevokeOrgPairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokeOrgPairingStatus400
-      | PrintixRevokeOrgPairingStatus401
-      | PrintixRevokeOrgPairingStatus403
-      | PrintixRevokeOrgPairingStatus404
-      | PrintixRevokeOrgPairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokeOrgPairingOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixRevokeOrgPairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokeOrgPairingStatus400
-      | PrintixRevokeOrgPairingStatus401
-      | PrintixRevokeOrgPairingStatus403
-      | PrintixRevokeOrgPairingStatus404
-      | PrintixRevokeOrgPairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokeOrgPairingOptions,
     TContext
@@ -117,13 +118,9 @@ export function usePrintixRevokeOrgPairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixRevokeOrgPairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokeOrgPairingStatus400
-      | PrintixRevokeOrgPairingStatus401
-      | PrintixRevokeOrgPairingStatus403
-      | PrintixRevokeOrgPairingStatus404
-      | PrintixRevokeOrgPairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokeOrgPairingOptions,
     TContext

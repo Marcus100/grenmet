@@ -9,14 +9,20 @@ import { contributingFactorCreateSchema } from "./contributingFactorCreateSchema
 import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The programme: safety.
+ */
 export const casesCreateContributingFactorPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesCreateContributingFactorHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -63,18 +69,10 @@ export const casesCreateContributingFactorBodySchema =
   contributingFactorCreateSchema;
 
 export const casesCreateContributingFactorPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesCreateContributingFactorPathProgrammeSchema,
 });
 
 export const casesCreateContributingFactorHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesCreateContributingFactorHeaderXBarrelsOrganisationSchema,
 });

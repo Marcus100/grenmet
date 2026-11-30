@@ -7,29 +7,33 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingFeaturedServiceSchema } from "./bookingFeaturedServiceSchema.js";
 
+/**
+ * One card on the Barrels Bookings home page. Public fields only: no contact
+ * details, owner data or emails.
+ */
 export const bookingPublicBusinessSchema = z
   .object({
     slug: z.string().describe("The business's booking page is /<slug>."),
     name: z.string(),
-    category: z.union([z.string(), z.null()]),
-    short_description: z.union([z.string(), z.null()]),
-    city: z.union([z.string(), z.null()]),
+    category: z.union([z.string(), z.null().nullable()]),
+    short_description: z.union([z.string(), z.null().nullable()]),
+    city: z.union([z.string(), z.null().nullable()]),
     brand_color: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe("The business's accent as `#rrggbb`, or null."),
     logo_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "Public https address of the logo, or null when there is no finished logo upload or no public API address is configured. Load it as an image."
       ),
     cover_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Public https address of the cover photo, or null when there is no finished booking-cover upload or no public API address is configured."
       ),
     business_type: z
-      .union([bookingBusinessTypeSchema, z.null()])
+      .union([bookingBusinessTypeSchema, z.null().nullable()])
       .optional()
       .describe(
         "The business's type (the `type` filter), or null when not chosen."

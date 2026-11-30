@@ -11,23 +11,19 @@ export type OrgOrderRow = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   /**
    * @default 'confirmed'
-   * @type string
    */
   status: OrderPublicPropertiesStatusEnum;
   /**
    * @default 'online'
-   * @type string
    */
   channel: ManifestRowPropertiesChannelEnum;
   payment_method: OrgOrderDetailPropertiesPaymentMethodEnum;
@@ -41,7 +37,6 @@ export type OrgOrderRow = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   paid_at: string | null;

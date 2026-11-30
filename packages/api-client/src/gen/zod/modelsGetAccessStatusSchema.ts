@@ -8,8 +8,11 @@ import { accessStatusPublicSchema } from "./accessStatusPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for (active member).
+ */
 export const modelsGetAccessStatusHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe("Id of the organisation the request acts for (active member).");
 
@@ -43,8 +46,6 @@ export const modelsGetAccessStatusErrorSchema = z.union([
 ]);
 
 export const modelsGetAccessStatusHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the request acts for (active member)."),
+  "X-Barrels-Organisation":
+    modelsGetAccessStatusHeaderXBarrelsOrganisationSchema,
 });

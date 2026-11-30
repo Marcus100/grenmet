@@ -7,11 +7,17 @@ import * as z from "zod";
 import { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
+/**
+ * One of the caller's bookings, with the business it is with. Carries no
+ * stored manage token, notes, or other customers' details; ``manage_url`` is a
+ * freshly signed link to the booking's manage page, the same kind the booking
+ * email carries.
+ */
 export const bookingMyBookingSchema = z
   .object({
     id: z.uuid(),
     reference: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does."
@@ -23,13 +29,13 @@ export const bookingMyBookingSchema = z
     business_name: z.string(),
     business_slug: z.string(),
     payment: z
-      .union([bookingPaymentSummarySchema, z.null()])
+      .union([bookingPaymentSummarySchema, z.null().nullable()])
       .optional()
       .describe(
         "What was paid when booking; null when nothing was due at booking (pay at the business)."
       ),
     manage_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "The booking's manage page (Reschedule, Cancel, Add to calendar), with a signed link that works until a week after the booking ends. Null once that window has passed or the stored link was cleared."

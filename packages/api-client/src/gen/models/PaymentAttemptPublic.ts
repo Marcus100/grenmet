@@ -10,7 +10,6 @@ export type PaymentAttemptPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   provider: ProviderKey;
@@ -19,7 +18,6 @@ export type PaymentAttemptPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

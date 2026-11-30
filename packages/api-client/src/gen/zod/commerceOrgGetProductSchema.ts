@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const commerceOrgGetProductPathProductIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const commerceOrgGetProductHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -47,14 +50,10 @@ export const commerceOrgGetProductErrorSchema = z.union([
 ]);
 
 export const commerceOrgGetProductPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgGetProductPathProductIdSchema,
 });
 
 export const commerceOrgGetProductHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgGetProductHeaderXBarrelsOrganisationSchema,
 });

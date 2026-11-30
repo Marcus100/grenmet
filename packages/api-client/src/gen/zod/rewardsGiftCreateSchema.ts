@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Gift a souvenir copy of a stamp you earned at a venue to another account.
+ */
 export const rewardsGiftCreateSchema = z
   .object({
     recipient_email: z.email(),

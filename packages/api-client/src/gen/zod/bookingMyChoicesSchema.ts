@@ -6,10 +6,14 @@
 import * as z from "zod";
 import { bookingMyChoiceSchema } from "./bookingMyChoiceSchema.js";
 
+/**
+ * What the caller's own earlier bookings with one business suggest for the
+ * next one. Built only from bookings whose contact is linked to the caller.
+ */
 export const bookingMyChoicesSchema = z
   .object({
     phone: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "The phone number this business has on record for the caller, else the one on their account; null when neither exists. When more than one contact record is linked, the most recently booked one with a number wins."
       ),

@@ -11,16 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetAttendanceReview } from "../clients/hrGetAttendanceReview.js";
-import type {
-  HrGetAttendanceReviewOptions,
-  HrGetAttendanceReviewStatus200,
-  HrGetAttendanceReviewStatus400,
-  HrGetAttendanceReviewStatus403,
-  HrGetAttendanceReviewStatus404,
-  HrGetAttendanceReviewStatus409,
-  HrGetAttendanceReviewStatus422,
-} from "../models/HrGetAttendanceReview.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceReviewPublic } from "../models/AttendanceReviewPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAttendanceReviewOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    attendance_id?: string | null;
+    correction_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrGetAttendanceReviewQueryKey = ({
   query,
@@ -34,20 +39,19 @@ type HrGetAttendanceReviewQueryKey = ReturnType<
 export function hrGetAttendanceReviewQueryOptions(
   { query }: HrGetAttendanceReviewOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetAttendanceReviewQueryKey({ query });
   return queryOptions<
-    HrGetAttendanceReviewStatus200,
+    AttendanceReviewPublic,
     ResponseErrorConfig<
-      | HrGetAttendanceReviewStatus400
-      | HrGetAttendanceReviewStatus403
-      | HrGetAttendanceReviewStatus404
-      | HrGetAttendanceReviewStatus409
-      | HrGetAttendanceReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetAttendanceReviewStatus200,
+    AttendanceReviewPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +67,13 @@ export function hrGetAttendanceReviewQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/review`
  * @description Owner, scoped timesheet reader/approver or named approver can inspect actual times and retained correction proposals. Supply attendance_id or correction_id.
  * @summary Read attendance and correction history for review
- * {@link /api/v1/hr/attendance/review}
  */
 export function useHrGetAttendanceReview<
-  TData = HrGetAttendanceReviewStatus200,
-  TQueryData = HrGetAttendanceReviewStatus200,
+  TData = AttendanceReviewPublic,
+  TQueryData = AttendanceReviewPublic,
   TQueryKey extends QueryKey = HrGetAttendanceReviewQueryKey,
 >(
   {
@@ -82,13 +86,9 @@ export function useHrGetAttendanceReview<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetAttendanceReviewStatus200,
+        AttendanceReviewPublic,
         ResponseErrorConfig<
-          | HrGetAttendanceReviewStatus400
-          | HrGetAttendanceReviewStatus403
-          | HrGetAttendanceReviewStatus404
-          | HrGetAttendanceReviewStatus409
-          | HrGetAttendanceReviewStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +96,16 @@ export function useHrGetAttendanceReview<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,15 +127,9 @@ export function useHrGetAttendanceReview<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetAttendanceReviewStatus400
-      | HrGetAttendanceReviewStatus403
-      | HrGetAttendanceReviewStatus404
-      | HrGetAttendanceReviewStatus409
-      | HrGetAttendanceReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

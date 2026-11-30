@@ -12,7 +12,6 @@ export type ContactConsentSet = {
    * @minLength 1
    * @maxLength 40
    * @default 'manual'
-   * @type string | undefined
    */
   source?: string;
 };

@@ -9,7 +9,7 @@ import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const notificationsGetNotificationSnoozesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsGetNotificationSnoozesStatus200Schema = z.array(
@@ -33,5 +33,5 @@ export const notificationsGetNotificationSnoozesErrorSchema = z.union([
 ]);
 
 export const notificationsGetNotificationSnoozesQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: notificationsGetNotificationSnoozesQueryOrganisationIdSchema,
 });

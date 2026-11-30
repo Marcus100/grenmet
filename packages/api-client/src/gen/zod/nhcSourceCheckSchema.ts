@@ -7,6 +7,6 @@ import * as z from "zod";
 
 export const nhcSourceCheckSchema = z.object({
   edition_id: z.uuid(),
-  newer_edition_id: z.union([z.uuid(), z.null()]).optional(),
+  newer_edition_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   status: z.string(),
 });

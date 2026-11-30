@@ -9,5 +9,5 @@ export const rosterAssignmentInputSchema = z.object({
   user_id: z.uuid(),
   assignment_date: z.iso.date(),
   shift_code: z.string(),
-  remarks: z.union([z.string(), z.null()]).optional(),
+  remarks: z.union([z.string(), z.null().nullable()]).optional(),
 });

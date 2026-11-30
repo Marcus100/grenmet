@@ -10,8 +10,11 @@ import { bookingSignupReceiptSchema } from "./bookingSignupReceiptSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsCreateMyOrganisationHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -66,10 +69,5 @@ export const bookingsCreateMyOrganisationBodySchema =
   );
 
 export const bookingsCreateMyOrganisationHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "Idempotency-Key": bookingsCreateMyOrganisationHeaderIdempotencyKeySchema,
 });

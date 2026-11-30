@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Consecutive Grenada calendar days with a venue check-in.
+ */
 export const streakPublicSchema = z
   .object({
     current_days: z.int(),
     longest_days: z.int(),
-    last_check_in: z.union([z.iso.date(), z.null()]),
+    last_check_in: z.union([z.iso.date(), z.null().nullable()]),
     checked_in_today: z.boolean(),
   })
   .describe("Consecutive Grenada calendar days with a venue check-in.");

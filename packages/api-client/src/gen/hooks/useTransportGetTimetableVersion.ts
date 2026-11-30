@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportGetTimetableVersion } from "../clients/transportGetTimetableVersion.js";
-import type {
-  TransportGetTimetableVersionOptions,
-  TransportGetTimetableVersionStatus200,
-  TransportGetTimetableVersionStatus403,
-  TransportGetTimetableVersionStatus404,
-  TransportGetTimetableVersionStatus422,
-  TransportGetTimetableVersionStatus503,
-} from "../models/TransportGetTimetableVersion.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportGetTimetableVersionOptions = {
+  body?: never;
+  path: {
+    version_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportGetTimetableVersionQueryKey = ({
   path,
@@ -35,19 +40,19 @@ type TransportGetTimetableVersionQueryKey = ReturnType<
 export function transportGetTimetableVersionQueryOptions(
   { path }: TransportGetTimetableVersionOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportGetTimetableVersionQueryKey({ path });
   return queryOptions<
-    TransportGetTimetableVersionStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportGetTimetableVersionStatus403
-      | TransportGetTimetableVersionStatus404
-      | TransportGetTimetableVersionStatus422
-      | TransportGetTimetableVersionStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    TransportGetTimetableVersionStatus200,
+    TimetableVersionDetail,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function transportGetTimetableVersionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/timetable/versions/{version_id}`
  * @description Returns a version with its trips, stop times and validation issues.
  * @summary Get a timetable version
- * {@link /api/v1/transport/timetable/versions/:version_id}
  */
 export function useTransportGetTimetableVersion<
-  TData = TransportGetTimetableVersionStatus200,
-  TQueryData = TransportGetTimetableVersionStatus200,
+  TData = TimetableVersionDetail,
+  TQueryData = TimetableVersionDetail,
   TQueryKey extends QueryKey = TransportGetTimetableVersionQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useTransportGetTimetableVersion<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TransportGetTimetableVersionStatus200,
+        TimetableVersionDetail,
         ResponseErrorConfig<
-          | TransportGetTimetableVersionStatus403
-          | TransportGetTimetableVersionStatus404
-          | TransportGetTimetableVersionStatus422
-          | TransportGetTimetableVersionStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useTransportGetTimetableVersion<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +127,9 @@ export function useTransportGetTimetableVersion<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TransportGetTimetableVersionStatus403
-      | TransportGetTimetableVersionStatus404
-      | TransportGetTimetableVersionStatus422
-      | TransportGetTimetableVersionStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

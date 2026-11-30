@@ -46,5 +46,5 @@ export const paymentsAdminSetPlatformFeeBodySchema =
   connectPlatformFeeUpdateSchema;
 
 export const paymentsAdminSetPlatformFeePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: paymentsAdminSetPlatformFeePathOrganisationIdSchema,
 });

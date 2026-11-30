@@ -13,6 +13,6 @@ export const redemptionPublicSchema = z.object({
   reward_description: z.string(),
   stamps: z.int(),
   status: entryStatusSchema,
-  code: z.union([z.string(), z.null()]),
+  code: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

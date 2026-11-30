@@ -34,5 +34,5 @@ export const hrGetInstanceErrorSchema = z.union([
 ]);
 
 export const hrGetInstancePathSchema = z.object({
-  instance_id: z.uuid(),
+  instance_id: hrGetInstancePathInstanceIdSchema,
 });

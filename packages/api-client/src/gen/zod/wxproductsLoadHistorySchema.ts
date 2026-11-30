@@ -34,5 +34,5 @@ export const wxproductsLoadHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadHistoryPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: wxproductsLoadHistoryPathProductIdSchema,
 });

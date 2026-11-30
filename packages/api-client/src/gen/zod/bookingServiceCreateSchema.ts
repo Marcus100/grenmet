@@ -7,8 +7,8 @@ import * as z from "zod";
 
 export const bookingServiceCreateSchema = z.object({
   name: z.string().min(1).max(120),
-  category: z.union([z.string().max(80), z.null()]).optional(),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  category: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   duration_min: z.int().min(5).max(720),
   buffer_before_min: z.int().min(0).max(240).optional().default(0),
   buffer_after_min: z.int().min(0).max(240).optional().default(0),
@@ -36,7 +36,7 @@ export const bookingServiceCreateSchema = z.object({
       "A main service that is also offered as an add-on: bookable alone, and attachable to other services (see `add_on_categories`). Ignored when `is_add_on` is true."
     ),
   add_on_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
     .optional()
     .describe(
       "For an add-on or an `also_add_on` service: offer it only with main services in these categories. Null or empty means any main service. Ignored for any other main service."
@@ -49,19 +49,19 @@ export const bookingServiceCreateSchema = z.object({
       "Every public booking of this service is a request the business confirms (`pending`); one from a returning client (a confirmed or completed booking with the business) is flagged for staff only. Cannot be combined with `is_add_on` or `also_add_on`. Staff bookings are never held or flagged."
     ),
   first_visit_lead_days: z
-    .union([z.int().min(0).max(60), z.null()])
+    .union([z.int().min(0).max(60), z.null().nullable()])
     .optional()
     .describe(
       "Only with `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories` (0 to 60). Shown to customers; not enforced."
     ),
   first_visit_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
     .optional()
     .describe(
       "Categories the lead time refers to. Only with `new_clients_only`."
     ),
   rebook_after_days: z
-    .union([z.int().min(1).max(365), z.null()])
+    .union([z.int().min(1).max(365), z.null().nullable()])
     .optional()
     .describe(
       "Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on."

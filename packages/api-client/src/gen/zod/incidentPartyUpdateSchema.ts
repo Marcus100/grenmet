@@ -6,16 +6,25 @@
 import * as z from "zod";
 import { incidentAffiliationSchema } from "./incidentAffiliationSchema.js";
 
+/**
+ * Only the fields sent change; the earlier values stay in the history.
+ */
 export const incidentPartyUpdateSchema = z
   .object({
-    name: z.union([z.string().min(1).max(120), z.null()]).optional(),
-    affiliation: z.union([incidentAffiliationSchema, z.null()]).optional(),
-    company: z.union([z.string().max(120), z.null()]).optional(),
-    contact_phone: z.union([z.string().max(40), z.null()]).optional(),
-    contact_email: z.union([z.email(), z.null()]).optional(),
-    injured: z.union([z.boolean(), z.null()]).optional(),
-    injury_notes: z.union([z.string().max(1000), z.null()]).optional(),
-    statement: z.union([z.string().max(20000), z.null()]).optional(),
+    name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+    affiliation: z
+      .union([incidentAffiliationSchema, z.null().nullable()])
+      .optional(),
+    company: z.union([z.string().max(120), z.null().nullable()]).optional(),
+    contact_phone: z
+      .union([z.string().max(40), z.null().nullable()])
+      .optional(),
+    contact_email: z.union([z.email(), z.null().nullable()]).optional(),
+    injured: z.union([z.boolean(), z.null().nullable()]).optional(),
+    injury_notes: z
+      .union([z.string().max(1000), z.null().nullable()])
+      .optional(),
+    statement: z.union([z.string().max(20000), z.null().nullable()]).optional(),
   })
   .describe(
     "Only the fields sent change; the earlier values stay in the history."

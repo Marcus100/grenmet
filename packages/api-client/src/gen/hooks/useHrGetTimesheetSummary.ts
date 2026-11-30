@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetTimesheetSummary } from "../clients/hrGetTimesheetSummary.js";
-import type {
-  HrGetTimesheetSummaryOptions,
-  HrGetTimesheetSummaryStatus200,
-  HrGetTimesheetSummaryStatus403,
-  HrGetTimesheetSummaryStatus404,
-  HrGetTimesheetSummaryStatus422,
-} from "../models/HrGetTimesheetSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetSummaryByShift } from "../models/TimesheetSummaryByShift.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetSummaryOptions = {
+  body?: never;
+  path: {
+    timesheet_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetTimesheetSummaryQueryKey = ({
   path,
@@ -34,18 +40,17 @@ type HrGetTimesheetSummaryQueryKey = ReturnType<
 export function hrGetTimesheetSummaryQueryOptions(
   { path }: HrGetTimesheetSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetTimesheetSummaryQueryKey({ path });
   return queryOptions<
-    HrGetTimesheetSummaryStatus200,
-    ResponseErrorConfig<
-      | HrGetTimesheetSummaryStatus403
-      | HrGetTimesheetSummaryStatus404
-      | HrGetTimesheetSummaryStatus422
-    >,
-    HrGetTimesheetSummaryStatus200,
+    TimesheetSummaryByShift,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TimesheetSummaryByShift,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function hrGetTimesheetSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/timesheets/{timesheet_id}/summary`
  * @description Return hours aggregated by shift code. Owner, explicitly named reviewer, or timesheet.read.department within the filing department. Employee transfers do not change historical access.
  * @summary Get timesheet summary by shift
- * {@link /api/v1/hr/timesheets/:timesheet_id/summary}
  */
 export function useHrGetTimesheetSummary<
-  TData = HrGetTimesheetSummaryStatus200,
-  TQueryData = HrGetTimesheetSummaryStatus200,
+  TData = TimesheetSummaryByShift,
+  TQueryData = TimesheetSummaryByShift,
   TQueryKey extends QueryKey = HrGetTimesheetSummaryQueryKey,
 >(
   {
@@ -80,19 +85,24 @@ export function useHrGetTimesheetSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetTimesheetSummaryStatus200,
-        ResponseErrorConfig<
-          | HrGetTimesheetSummaryStatus403
-          | HrGetTimesheetSummaryStatus404
-          | HrGetTimesheetSummaryStatus422
-        >,
+        TimesheetSummaryByShift,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +121,8 @@ export function useHrGetTimesheetSummary<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetTimesheetSummaryStatus403
-      | HrGetTimesheetSummaryStatus404
-      | HrGetTimesheetSummaryStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,34 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateStaff } from "../clients/janitorialCreateStaff.js";
-import type {
-  JanitorialCreateStaffOptions,
-  JanitorialCreateStaffStatus201,
-  JanitorialCreateStaffStatus403,
-  JanitorialCreateStaffStatus404,
-  JanitorialCreateStaffStatus409,
-  JanitorialCreateStaffStatus422,
-  JanitorialCreateStaffStatus503,
-} from "../models/JanitorialCreateStaff.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
+import type { StaffCreate } from "../models/StaffCreate.js";
+
+type JanitorialCreateStaffOptions = {
+  body: StaffCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateStaffMutationKey = () =>
   [{ url: "/api/v1/janitorial/staff" }] as const;
 
 export function janitorialCreateStaffMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateStaffMutationKey();
   return mutationOptions<
-    JanitorialCreateStaffStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateStaffStatus403
-      | JanitorialCreateStaffStatus404
-      | JanitorialCreateStaffStatus409
-      | JanitorialCreateStaffStatus422
-      | JanitorialCreateStaffStatus503
-    >,
+    JanitorialStaffMember,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateStaffOptions,
     TContext
   >({
@@ -54,26 +52,29 @@ export function janitorialCreateStaffMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/staff`
  * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately.
  * @summary Add a staff member
- * {@link /api/v1/janitorial/staff}
  */
 export function useJanitorialCreateStaff<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateStaffStatus201,
-      ResponseErrorConfig<
-        | JanitorialCreateStaffStatus403
-        | JanitorialCreateStaffStatus404
-        | JanitorialCreateStaffStatus409
-        | JanitorialCreateStaffStatus422
-        | JanitorialCreateStaffStatus503
-      >,
+      JanitorialStaffMember,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialCreateStaffOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +86,15 @@ export function useJanitorialCreateStaff<TContext>(
   const baseOptions = janitorialCreateStaffMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateStaffStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateStaffStatus403
-      | JanitorialCreateStaffStatus404
-      | JanitorialCreateStaffStatus409
-      | JanitorialCreateStaffStatus422
-      | JanitorialCreateStaffStatus503
-    >,
+    JanitorialStaffMember,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateStaffOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateStaffStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateStaffStatus403
-      | JanitorialCreateStaffStatus404
-      | JanitorialCreateStaffStatus409
-      | JanitorialCreateStaffStatus422
-      | JanitorialCreateStaffStatus503
-    >,
+    JanitorialStaffMember,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateStaffOptions,
     TContext
   >(
@@ -116,14 +105,8 @@ export function useJanitorialCreateStaff<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateStaffStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateStaffStatus403
-      | JanitorialCreateStaffStatus404
-      | JanitorialCreateStaffStatus409
-      | JanitorialCreateStaffStatus422
-      | JanitorialCreateStaffStatus503
-    >,
+    JanitorialStaffMember,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateStaffOptions,
     TContext
   >;

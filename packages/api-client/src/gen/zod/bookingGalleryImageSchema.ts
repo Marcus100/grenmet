@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * One photograph of the business's work, in the order it arranged them. The
+ * photographs are decorative: there is no caption and no alternative text.
+ */
 export const bookingGalleryImageSchema = z
   .object({
     id: z.uuid(),

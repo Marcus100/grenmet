@@ -7,6 +7,9 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The manage token returned when the booking was made, or a signed manage link from a booking email.
+ */
 export const bookingsGetPublicBookingIcsPathTokenSchema = z
   .string()
   .min(16)
@@ -34,11 +37,5 @@ export const bookingsGetPublicBookingIcsErrorSchema = z.union([
 ]);
 
 export const bookingsGetPublicBookingIcsPathSchema = z.object({
-  token: z
-    .string()
-    .min(16)
-    .max(100)
-    .describe(
-      "The manage token returned when the booking was made, or a signed manage link from a booking email."
-    ),
+  token: bookingsGetPublicBookingIcsPathTokenSchema,
 });

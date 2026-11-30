@@ -9,8 +9,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const webhooksOutDeleteEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutDeleteEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -51,14 +54,10 @@ export const webhooksOutDeleteEndpointErrorSchema = z.union([
 ]);
 
 export const webhooksOutDeleteEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutDeleteEndpointPathEndpointIdSchema,
 });
 
 export const webhooksOutDeleteEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutDeleteEndpointHeaderXBarrelsOrganisationSchema,
 });

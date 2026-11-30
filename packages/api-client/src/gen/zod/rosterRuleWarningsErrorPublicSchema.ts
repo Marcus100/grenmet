@@ -7,11 +7,20 @@ import * as z from "zod";
 import { ruleOverrideContextSchema } from "./ruleOverrideContextSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
+/**
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const rosterRuleWarningsErrorPublicSchema = z
   .object({
     detail: z.string(),
-    code: z.union([z.enum(["ROSTER_RULE_WARNINGS"]), z.null()]).optional(),
-    context: z.union([ruleOverrideContextSchema, z.null()]).optional(),
+    code: z
+      .union([z.enum(["ROSTER_RULE_WARNINGS"]), z.null().nullable()])
+      .optional(),
+    context: z
+      .union([ruleOverrideContextSchema, z.null().nullable()])
+      .optional(),
     violations: z.array(ruleViolationPublicSchema).optional(),
   })
   .describe(

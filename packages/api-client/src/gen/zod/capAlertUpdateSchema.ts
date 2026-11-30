@@ -11,18 +11,20 @@ import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
 export const capAlertUpdateSchema = z.object({
-  identifier: z.union([z.string().max(255), z.null()]).optional(),
-  sender: z.union([z.string().max(255), z.null()]).optional(),
-  sent: z.union([z.iso.datetime(), z.null()]).optional(),
-  status: z.union([capStatusSchema, z.null()]).optional(),
-  msg_type: z.union([capMessageTypeSchema, z.null()]).optional(),
-  source: z.union([z.string().max(255), z.null()]).optional(),
-  scope: z.union([capScopeSchema, z.null()]).optional(),
-  restriction: z.union([z.string().max(500), z.null()]).optional(),
-  addresses: z.union([z.array(z.string()), z.null()]).optional(),
-  codes: z.union([z.array(z.string()), z.null()]).optional(),
-  note: z.union([z.string().max(2000), z.null()]).optional(),
-  references: z.union([z.array(capReferenceCreateSchema), z.null()]).optional(),
-  incidents: z.union([z.array(z.string()), z.null()]).optional(),
-  info: z.union([z.array(capInfoCreateSchema), z.null()]).optional(),
+  identifier: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  sender: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  sent: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  status: z.union([capStatusSchema, z.null().nullable()]).optional(),
+  msg_type: z.union([capMessageTypeSchema, z.null().nullable()]).optional(),
+  source: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  scope: z.union([capScopeSchema, z.null().nullable()]).optional(),
+  restriction: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  addresses: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  codes: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  references: z
+    .union([z.array(capReferenceCreateSchema), z.null().nullable()])
+    .optional(),
+  incidents: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  info: z.union([z.array(capInfoCreateSchema), z.null().nullable()]).optional(),
 });

@@ -11,48 +11,52 @@ import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 
 export const registerObservationReadSchema = z.object({
   station_id: z.string().min(1).max(64),
-  station_name: z.union([z.string().max(200), z.null()]).optional(),
-  aerodrome_icao: z.union([z.string().min(4).max(4), z.null()]).optional(),
+  station_name: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  aerodrome_icao: z
+    .union([z.string().min(4).max(4), z.null().nullable()])
+    .optional(),
   kind: observationRecordPropertiesKindEnumSchema,
   observed_at: z.iso.datetime(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   body: z.looseObject({}).optional(),
-  raw_tac: z.union([z.string().max(12000), z.null()]).optional(),
+  raw_tac: z.union([z.string().max(12000), z.null().nullable()]).optional(),
   bufr: z
-    .union([z.looseObject({}), z.null()])
+    .union([z.looseObject({}), z.null().nullable()])
     .optional()
     .describe(
       "The server's BUFR record: message, checks, validity and any reviewer override (`override`: by, by_name, at, reason, record_sha256)."
     ),
   iwxxm: z
-    .union([z.looseObject({}), z.null()])
+    .union([z.looseObject({}), z.null().nullable()])
     .optional()
     .describe("The server's IWXXM record: XML, validity, errors."),
   id: z.uuid(),
   state: registerObservationReadPropertiesStateEnumSchema,
-  qc_notes: z.union([z.string(), z.null()]).optional(),
-  qc_by: z.union([z.string(), z.null()]).optional(),
-  qc_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  qc_notes: z.union([z.string(), z.null().nullable()]).optional(),
+  qc_by: z.union([z.string(), z.null().nullable()]).optional(),
+  qc_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   review_outcome: z
     .union([
       registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  review_note: z.union([z.string(), z.null()]).optional(),
-  reviewed_by: z.union([z.string(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  wis2_topic: z.union([z.string(), z.null()]).optional(),
-  wis2_message_id: z.union([z.string(), z.null()]).optional(),
-  wis2_published_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  supersedes_id: z.union([z.uuid(), z.null()]).optional(),
+  review_note: z.union([z.string(), z.null().nullable()]).optional(),
+  reviewed_by: z.union([z.string(), z.null().nullable()]).optional(),
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  wis2_topic: z.union([z.string(), z.null().nullable()]).optional(),
+  wis2_message_id: z.union([z.string(), z.null().nullable()]).optional(),
+  wis2_published_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  supersedes_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   actor_id: z.string(),
   actor_name: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("Who recorded it (listing only)."),
   coded: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("The coded FM 12 row (SYNOP, listing only)."),
   issues: z

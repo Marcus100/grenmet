@@ -7,7 +7,7 @@ import * as z from "zod";
 import { requisitionLineCreateSchema } from "./requisitionLineCreateSchema.js";
 
 export const requisitionUpdateSchema = z.object({
-  purpose: z.union([z.string().max(500), z.null()]).optional(),
-  needed_by: z.union([z.iso.date(), z.null()]).optional(),
+  purpose: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  needed_by: z.union([z.iso.date(), z.null().nullable()]).optional(),
   lines: z.array(requisitionLineCreateSchema).min(1).max(100),
 });

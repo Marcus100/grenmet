@@ -9,12 +9,10 @@ export type TableStatePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
   source_note: string | null;

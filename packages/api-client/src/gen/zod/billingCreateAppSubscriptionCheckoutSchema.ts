@@ -8,9 +8,12 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";
 import { appSubscriptionCheckoutPublicSchema } from "./appSubscriptionCheckoutPublicSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchema =
   z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe(
       "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -55,10 +58,6 @@ export const billingCreateAppSubscriptionCheckoutBodySchema =
   appSubscriptionCheckoutCreateSchema;
 
 export const billingCreateAppSubscriptionCheckoutHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchema,
 });

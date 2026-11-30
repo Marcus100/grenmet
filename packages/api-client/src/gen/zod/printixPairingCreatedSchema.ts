@@ -10,7 +10,7 @@ export const printixPairingCreatedSchema = z.object({
   gate: z.string(),
   created_at: z.iso.datetime(),
   expires_at: z.iso.datetime(),
-  revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   allow_typed_numbers: z.boolean().optional().default(false),
   secret: z
     .string()

@@ -7,6 +7,9 @@ import * as z from "zod";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 import { organisationStatusSchema } from "./organisationStatusSchema.js";
 
+/**
+ * Control-plane row (superuser only): the summary plus size and dates.
+ */
 export const organisationAdminPublicSchema = z
   .object({
     id: z.string(),
@@ -14,7 +17,7 @@ export const organisationAdminPublicSchema = z
     name: z.string(),
     kind: organisationKindSchema,
     status: organisationStatusSchema,
-    verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     active_member_count: z.int(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),

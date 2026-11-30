@@ -13,15 +13,15 @@ export const wxproductsLoadObservationsQueryKindSchema =
   observationRecordPropertiesKindEnumSchema;
 
 export const wxproductsLoadObservationsQueryStationSchema = z
-  .union([z.string().min(1).max(32), z.null()])
+  .union([z.string().min(1).max(32), z.null().nullable()])
   .optional();
 
 export const wxproductsLoadObservationsQueryStartSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const wxproductsLoadObservationsQueryEndSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const wxproductsLoadObservationsQueryLimitSchema = z
@@ -52,9 +52,9 @@ export const wxproductsLoadObservationsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadObservationsQuerySchema = z.object({
-  kind: observationRecordPropertiesKindEnumSchema,
-  station: z.union([z.string().min(1).max(32), z.null()]).optional(),
-  start: z.union([z.iso.datetime(), z.null()]).optional(),
-  end: z.union([z.iso.datetime(), z.null()]).optional(),
-  limit: z.int().min(1).max(500).optional().default(100),
+  kind: wxproductsLoadObservationsQueryKindSchema,
+  station: wxproductsLoadObservationsQueryStationSchema,
+  start: wxproductsLoadObservationsQueryStartSchema,
+  end: wxproductsLoadObservationsQueryEndSchema,
+  limit: wxproductsLoadObservationsQueryLimitSchema,
 });

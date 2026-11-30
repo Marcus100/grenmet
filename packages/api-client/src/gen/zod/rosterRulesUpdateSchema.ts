@@ -5,16 +5,19 @@
 
 import * as z from "zod";
 
+/**
+ * Replace all limits for a department; null disables a rule.
+ */
 export const rosterRulesUpdateSchema = z
   .object({
     min_rest_hours: z
-      .union([z.number().min(0).max(72), z.string(), z.null()])
+      .union([z.number().min(0).max(72), z.string(), z.null().nullable()])
       .optional(),
     max_consecutive_days: z
-      .union([z.int().min(1).max(31), z.null()])
+      .union([z.int().min(1).max(31), z.null().nullable()])
       .optional(),
     max_weekly_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
+      .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
       .optional(),
   })
   .describe("Replace all limits for a department; null disables a rule.");

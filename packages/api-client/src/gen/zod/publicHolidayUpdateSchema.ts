@@ -9,6 +9,6 @@ export const publicHolidayUpdateSchema = z.object({
   name: z.string(),
   holiday_date: z.iso.date(),
   is_recurring: z.boolean().optional().default(false),
-  source: z.union([z.string(), z.null()]).optional(),
+  source: z.union([z.string(), z.null().nullable()]).optional(),
   needs_verification: z.boolean().optional().default(false),
 });

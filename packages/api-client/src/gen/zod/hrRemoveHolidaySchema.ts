@@ -33,5 +33,5 @@ export const hrRemoveHolidayErrorSchema = z.union([
 ]);
 
 export const hrRemoveHolidayPathSchema = z.object({
-  holiday_id: z.uuid(),
+  holiday_id: hrRemoveHolidayPathHolidayIdSchema,
 });

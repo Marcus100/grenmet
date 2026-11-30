@@ -37,5 +37,5 @@ export const capGetEscalationErrorSchema = z.union([
 ]);
 
 export const capGetEscalationQuerySchema = z.object({
-  product_id: z.uuid(),
+  product_id: capGetEscalationQueryProductIdSchema,
 });

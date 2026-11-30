@@ -11,21 +11,36 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListOrgTickets } from "../clients/printixListOrgTickets.js";
-import type {
-  PrintixListOrgTicketsOptions,
-  PrintixListOrgTicketsStatus200,
-  PrintixListOrgTicketsStatus400,
-  PrintixListOrgTicketsStatus401,
-  PrintixListOrgTicketsStatus403,
-  PrintixListOrgTicketsStatus404,
-  PrintixListOrgTicketsStatus422,
-} from "../models/PrintixListOrgTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPage } from "../models/PrintixTicketPage.js";
+import type { PrintixTicketStatus } from "../models/PrintixTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgTicketsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    status?: PrintixTicketStatus | null;
+    admitted?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixListOrgTicketsQueryKey = ({
   path,
   query,
-}: Omit<PrintixListOrgTicketsOptions, "headers">) =>
+  headers,
+}: Omit<PrintixListOrgTicketsOptions, "headers"> & {
+  headers?: PrintixListOrgTicketsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/printix/org/events/:event_id/tickets", params: path },
     ...(query ? [query] : []),
@@ -38,20 +53,19 @@ type PrintixListOrgTicketsQueryKey = ReturnType<
 export function printixListOrgTicketsQueryOptions(
   { path, query, headers }: PrintixListOrgTicketsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixListOrgTicketsQueryKey({ path, query });
+  const queryKey = printixListOrgTicketsQueryKey({ path, query, headers });
   return queryOptions<
-    PrintixListOrgTicketsStatus200,
+    PrintixTicketPage,
     ResponseErrorConfig<
-      | PrintixListOrgTicketsStatus400
-      | PrintixListOrgTicketsStatus401
-      | PrintixListOrgTicketsStatus403
-      | PrintixListOrgTicketsStatus404
-      | PrintixListOrgTicketsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixListOrgTicketsStatus200,
+    PrintixTicketPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +83,13 @@ export function printixListOrgTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/tickets`
  * @description Tickets of one event in printed-number order, with the same filters as the administrator route. Barcode values are never returned. Needs printix.events.manage.
  * @summary List tickets of my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/tickets}
  */
 export function usePrintixListOrgTickets<
-  TData = PrintixListOrgTicketsStatus200,
-  TQueryData = PrintixListOrgTicketsStatus200,
+  TData = PrintixTicketPage,
+  TQueryData = PrintixTicketPage,
   TQueryKey extends QueryKey = PrintixListOrgTicketsQueryKey,
 >(
   {
@@ -96,13 +110,9 @@ export function usePrintixListOrgTickets<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListOrgTicketsStatus200,
+        PrintixTicketPage,
         ResponseErrorConfig<
-          | PrintixListOrgTicketsStatus400
-          | PrintixListOrgTicketsStatus401
-          | PrintixListOrgTicketsStatus403
-          | PrintixListOrgTicketsStatus404
-          | PrintixListOrgTicketsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +120,16 @@ export function usePrintixListOrgTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +153,9 @@ export function usePrintixListOrgTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListOrgTicketsStatus400
-      | PrintixListOrgTicketsStatus401
-      | PrintixListOrgTicketsStatus403
-      | PrintixListOrgTicketsStatus404
-      | PrintixListOrgTicketsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

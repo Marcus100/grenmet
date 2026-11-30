@@ -14,7 +14,7 @@ export const hrListAssignmentsQueryStartSchema = z.iso.date();
 export const hrListAssignmentsQueryEndSchema = z.iso.date();
 
 export const hrListAssignmentsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrListAssignmentsQueryScopeSchema =
@@ -49,8 +49,8 @@ export const hrListAssignmentsErrorSchema = z.union([
 ]);
 
 export const hrListAssignmentsQuerySchema = z.object({
-  start: z.iso.date(),
-  end: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  scope: hrListAssignmentsParametersSchemaEnumSchema.optional().default("me"),
+  start: hrListAssignmentsQueryStartSchema,
+  end: hrListAssignmentsQueryEndSchema,
+  department_id: hrListAssignmentsQueryDepartmentIdSchema,
+  scope: hrListAssignmentsQueryScopeSchema,
 });

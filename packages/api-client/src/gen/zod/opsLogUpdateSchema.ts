@@ -6,16 +6,19 @@
 import * as z from "zod";
 import { opsLogEditRuleSchema } from "./opsLogEditRuleSchema.js";
 
+/**
+ * Only the fields sent change. ``archived: true`` hides the log from writers.
+ */
 export const opsLogUpdateSchema = z
   .object({
-    name: z.union([z.string().min(1).max(80), z.null()]).optional(),
-    description: z.union([z.string().max(500), z.null()]).optional(),
-    edit_rule: z.union([opsLogEditRuleSchema, z.null()]).optional(),
+    name: z.union([z.string().min(1).max(80), z.null().nullable()]).optional(),
+    description: z.union([z.string().max(500), z.null().nullable()]).optional(),
+    edit_rule: z.union([opsLogEditRuleSchema, z.null().nullable()]).optional(),
     edit_window_minutes: z
-      .union([z.int().min(1).max(10080), z.null()])
+      .union([z.int().min(1).max(10080), z.null().nullable()])
       .optional(),
-    automatic_entries: z.union([z.boolean(), z.null()]).optional(),
-    archived: z.union([z.boolean(), z.null()]).optional(),
+    automatic_entries: z.union([z.boolean(), z.null().nullable()]).optional(),
+    archived: z.union([z.boolean(), z.null().nullable()]).optional(),
   })
   .describe(
     "Only the fields sent change. ``archived: true`` hides the log from writers."

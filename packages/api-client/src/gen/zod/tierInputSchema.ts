@@ -7,7 +7,7 @@ import * as z from "zod";
 import { listingCardPropertiesCurrencyEnumSchema } from "./listingCardPropertiesCurrencyEnumSchema.js";
 
 export const tierInputSchema = z.object({
-  id: z.union([z.uuid(), z.null()]).optional(),
+  id: z.union([z.uuid(), z.null().nullable()]).optional(),
   name: z.string().min(1).max(60),
   price_minor: z.int().min(0).max(10000000),
   currency: listingCardPropertiesCurrencyEnumSchema.optional(),

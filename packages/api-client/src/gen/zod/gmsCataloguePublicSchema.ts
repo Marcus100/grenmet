@@ -10,6 +10,9 @@ import { capHazardGroupPublicSchema } from "./capHazardGroupPublicSchema.js";
 import { capParishPublicSchema } from "./capParishPublicSchema.js";
 import { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 
+/**
+ * GMS warning catalogue: hazard list, parish geocodes, product and colour rules.
+ */
 export const gmsCataloguePublicSchema = z
   .object({
     hazard_groups: z.array(capHazardGroupPublicSchema),

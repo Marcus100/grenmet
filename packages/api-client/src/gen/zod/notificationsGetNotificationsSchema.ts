@@ -13,6 +13,9 @@ export const notificationsGetNotificationsQueryUnreadSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const notificationsGetNotificationsQueryPageSchema = z
   .int()
   .min(1)
@@ -21,6 +24,9 @@ export const notificationsGetNotificationsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const notificationsGetNotificationsQuerySizeSchema = z
   .int()
   .min(1)
@@ -49,19 +55,7 @@ export const notificationsGetNotificationsErrorSchema = z.union([
 ]);
 
 export const notificationsGetNotificationsQuerySchema = z.object({
-  unread: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  unread: notificationsGetNotificationsQueryUnreadSchema,
+  page: notificationsGetNotificationsQueryPageSchema,
+  size: notificationsGetNotificationsQuerySizeSchema,
 });

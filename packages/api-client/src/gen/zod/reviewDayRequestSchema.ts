@@ -13,7 +13,7 @@ export const reviewDayRequestSchema = z.object({
     .describe("The day in Grenada local time (UTC-4), YYYY-MM-DD."),
   outcome: registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
   note: z
-    .union([z.string().max(1000), z.null()])
+    .union([z.string().max(1000), z.null().nullable()])
     .optional()
     .describe("Required for a query; optional for reviewed."),
 });

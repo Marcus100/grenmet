@@ -39,5 +39,5 @@ export const hrDeleteStatusReportErrorSchema = z.union([
 ]);
 
 export const hrDeleteStatusReportPathSchema = z.object({
-  report_id: z.uuid(),
+  report_id: hrDeleteStatusReportPathReportIdSchema,
 });

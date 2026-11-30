@@ -13,13 +13,11 @@ export type SecuritySessionPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   last_used_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

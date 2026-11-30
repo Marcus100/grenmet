@@ -11,14 +11,14 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixPairingSummary } from "../clients/printixPairingSummary.js";
-import type {
-  PrintixPairingSummaryStatus200,
-  PrintixPairingSummaryStatus401,
-  PrintixPairingSummaryStatus403,
-  PrintixPairingSummaryStatus422,
-  PrintixPairingSummaryStatus429,
-} from "../models/PrintixPairingSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixEventSummary } from "../models/PrintixEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixPairingSummaryStatus429 = ApiError | ErrorMessage;
 
 export const printixPairingSummaryQueryKey = () =>
   [{ url: "/api/v1/printix/public/summary" }] as const;
@@ -29,19 +29,22 @@ type PrintixPairingSummaryQueryKey = ReturnType<
 
 export function printixPairingSummaryQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixPairingSummaryQueryKey();
   return queryOptions<
-    PrintixPairingSummaryStatus200,
+    PrintixEventSummary,
     ResponseErrorConfig<
-      | PrintixPairingSummaryStatus401
-      | PrintixPairingSummaryStatus403
-      | PrintixPairingSummaryStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixPairingSummaryStatus429
     >,
-    PrintixPairingSummaryStatus200,
+    PrintixEventSummary,
     typeof queryKey
   >({
     queryKey,
@@ -56,23 +59,23 @@ export function printixPairingSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/public/summary`
  * @description The event's issued, admitted and not-yet-in counts, for the promoter's live view. Limited to 30 reads a minute per pairing.
  * @summary Live count for the pairing's event
- * {@link /api/v1/printix/public/summary}
  */
 export function usePrintixPairingSummary<
-  TData = PrintixPairingSummaryStatus200,
-  TQueryData = PrintixPairingSummaryStatus200,
+  TData = PrintixEventSummary,
+  TQueryData = PrintixEventSummary,
   TQueryKey extends QueryKey = PrintixPairingSummaryQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixPairingSummaryStatus200,
+        PrintixEventSummary,
         ResponseErrorConfig<
-          | PrintixPairingSummaryStatus401
-          | PrintixPairingSummaryStatus403
-          | PrintixPairingSummaryStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | PrintixPairingSummaryStatus429
         >,
         TData,
@@ -81,7 +84,16 @@ export function usePrintixPairingSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +111,12 @@ export function usePrintixPairingSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixPairingSummaryStatus401
-      | PrintixPairingSummaryStatus403
-      | PrintixPairingSummaryStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixPairingSummaryStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,13 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * What a public website needs to render its forms. Never holds a secret.
+ */
 export const publicSitePublicSchema = z
   .object({
     key: z.string(),
     name: z.string(),
     accepts_contact: z.boolean(),
     accepts_subscriptions: z.boolean(),
-    turnstile_site_key: z.union([z.string(), z.null()]).optional(),
+    turnstile_site_key: z.union([z.string(), z.null().nullable()]).optional(),
   })
   .describe(
     "What a public website needs to render its forms. Never holds a secret."

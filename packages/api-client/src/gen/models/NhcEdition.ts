@@ -11,7 +11,6 @@ export type NhcEdition = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   product_key: string;
@@ -28,7 +27,6 @@ export type NhcEdition = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   first_received_at: string;
   last_checked_at?: string | null;

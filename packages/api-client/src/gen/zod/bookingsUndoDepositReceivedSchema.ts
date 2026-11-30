@@ -8,12 +8,18 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The booking's id.
+ */
 export const bookingsUndoDepositReceivedPathBookingIdSchema = z
   .uuid()
   .describe("The booking's id.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsUndoDepositReceivedHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -57,14 +63,10 @@ export const bookingsUndoDepositReceivedErrorSchema = z.union([
 ]);
 
 export const bookingsUndoDepositReceivedPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsUndoDepositReceivedPathBookingIdSchema,
 });
 
 export const bookingsUndoDepositReceivedHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsUndoDepositReceivedHeaderXBarrelsOrganisationSchema,
 });

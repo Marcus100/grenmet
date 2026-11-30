@@ -10,9 +10,12 @@ import { capLifecycleStateSchema } from "./capLifecycleStateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const capGetAlertsQueryLifecycleStateSchema = z
-  .union([capLifecycleStateSchema, z.null()])
+  .union([capLifecycleStateSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const capGetAlertsQueryPageSchema = z
   .int()
   .min(1)
@@ -21,6 +24,9 @@ export const capGetAlertsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const capGetAlertsQuerySizeSchema = z
   .int()
   .min(1)
@@ -53,19 +59,7 @@ export const capGetAlertsErrorSchema = z.union([
 ]);
 
 export const capGetAlertsQuerySchema = z.object({
-  lifecycle_state: z.union([capLifecycleStateSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  lifecycle_state: capGetAlertsQueryLifecycleStateSchema,
+  page: capGetAlertsQueryPageSchema,
+  size: capGetAlertsQuerySizeSchema,
 });

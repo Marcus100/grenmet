@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Ask for a code to be emailed before a deposit booking.
+ */
 export const bookingEmailCodeRequestSchema = z
   .object({
     service_id: z.uuid(),
@@ -19,6 +22,8 @@ export const bookingEmailCodeRequestSchema = z
       .describe(
         "The add-ons the booking will include, so the code is asked for when the combined price is a deposit. Same ids as the booking's `add_on_ids`."
       ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+    turnstile_token: z
+      .union([z.string().max(2048), z.null().nullable()])
+      .optional(),
   })
   .describe("Ask for a code to be emailed before a deposit booking.");

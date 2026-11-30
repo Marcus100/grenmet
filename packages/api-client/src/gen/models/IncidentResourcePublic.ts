@@ -13,7 +13,6 @@ export type IncidentResourcePublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

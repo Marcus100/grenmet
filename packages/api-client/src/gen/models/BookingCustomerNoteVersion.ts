@@ -12,7 +12,6 @@ export type BookingCustomerNoteVersion = {
   staff_notes: string | null;
   /**
    * @description `edit`: a team member saved it. `merge`: two customers were joined.
-   * @type string
    */
   source: BookingNoteSource;
   /**
@@ -22,7 +21,6 @@ export type BookingCustomerNoteVersion = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   changed_at: string;
 };

@@ -40,5 +40,5 @@ export const eregisterGetRegistryStationErrorSchema = z.union([
 ]);
 
 export const eregisterGetRegistryStationPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterGetRegistryStationPathStationIdSchema,
 });

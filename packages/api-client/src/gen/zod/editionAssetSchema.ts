@@ -10,5 +10,5 @@ export const editionAssetSchema = z.object({
   role: z.string(),
   sha256: z.string(),
   byte_size: z.int(),
-  media_type: z.union([z.string(), z.null()]).optional(),
+  media_type: z.union([z.string(), z.null().nullable()]).optional(),
 });

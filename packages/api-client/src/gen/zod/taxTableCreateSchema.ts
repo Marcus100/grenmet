@@ -15,7 +15,7 @@ export const taxTableCreateSchema = z.object({
   annual_allowance_minor: z.int().min(0).max(10000000000),
   deduct_social_insurance: z.boolean().optional().default(false),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
   bands: z.array(taxBandCreateSchema).min(1).max(20),
 });

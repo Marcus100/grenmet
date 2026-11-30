@@ -9,7 +9,7 @@ import { contactListPublicSchema } from "./contactListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const contactsListOrgContactsQueryQSchema = z
-  .union([z.string().max(254), z.null()])
+  .union([z.string().max(254), z.null().nullable()])
   .optional();
 
 export const contactsListOrgContactsQueryIncludeErasedSchema = z
@@ -17,6 +17,9 @@ export const contactsListOrgContactsQueryIncludeErasedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const contactsListOrgContactsQueryPageSchema = z
   .int()
   .min(1)
@@ -25,6 +28,9 @@ export const contactsListOrgContactsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const contactsListOrgContactsQuerySizeSchema = z
   .int()
   .min(1)
@@ -33,8 +39,11 @@ export const contactsListOrgContactsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsListOrgContactsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -75,29 +84,13 @@ export const contactsListOrgContactsErrorSchema = z.union([
 ]);
 
 export const contactsListOrgContactsQuerySchema = z.object({
-  q: z.union([z.string().max(254), z.null()]).optional(),
-  include_erased: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: contactsListOrgContactsQueryQSchema,
+  include_erased: contactsListOrgContactsQueryIncludeErasedSchema,
+  page: contactsListOrgContactsQueryPageSchema,
+  size: contactsListOrgContactsQuerySizeSchema,
 });
 
 export const contactsListOrgContactsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsListOrgContactsHeaderXBarrelsOrganisationSchema,
 });

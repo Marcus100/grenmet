@@ -7,7 +7,6 @@ export type ClockSitePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
@@ -16,7 +15,6 @@ export type ClockSitePublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

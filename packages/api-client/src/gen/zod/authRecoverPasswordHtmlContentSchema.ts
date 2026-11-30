@@ -6,7 +6,6 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { emailRequestSchema } from "./emailRequestSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authRecoverPasswordHtmlContentStatus200Schema = z.string();
 
@@ -19,10 +18,7 @@ export const authRecoverPasswordHtmlContentStatus403Schema =
 export const authRecoverPasswordHtmlContentStatus404Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
-export const authRecoverPasswordHtmlContentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+export const authRecoverPasswordHtmlContentStatus422Schema = z.string();
 
 export const authRecoverPasswordHtmlContentResponseSchema =
   authRecoverPasswordHtmlContentStatus200Schema;

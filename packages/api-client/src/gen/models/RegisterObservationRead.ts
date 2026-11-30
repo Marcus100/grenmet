@@ -12,7 +12,6 @@ export type RegisterObservationRead = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   station_id: string;
   station_name?: string | null;
@@ -21,7 +20,6 @@ export type RegisterObservationRead = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   observed_at: string;
   issued_at?: string | null;
@@ -44,7 +42,6 @@ export type RegisterObservationRead = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   state: RegisterObservationReadPropertiesStateEnum;
@@ -70,24 +67,20 @@ export type RegisterObservationRead = {
   coded?: string | null;
   /**
    * @description Validation findings, warnings included (SYNOP, listing only).
-   * @type array | undefined
    */
   issues?: SynopValidationIssue[];
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   /**
    * @description The QC actions this state allows: accept, reject, reopen, correct (accept only for SYNOP). Computed from the state and kind alone: a WIS2 file or email already queued or sent can still refuse reject, reopen or a re-save, and the 409 detail says why.
-   * @type array | undefined
    */
   allowed_actions?: string[];
 };

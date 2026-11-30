@@ -7,17 +7,20 @@ import * as z from "zod";
 import { observationSendPropertiesStatusEnumSchema } from "./observationSendPropertiesStatusEnumSchema.js";
 import { observationSendPropertiesTargetEnumSchema } from "./observationSendPropertiesTargetEnumSchema.js";
 
+/**
+ * One email or WIS2 hand-off of a register observation.
+ */
 export const observationSendSchema = z
   .object({
     id: z.uuid(),
     observation_id: z.uuid(),
     target: observationSendPropertiesTargetEnumSchema,
     status: observationSendPropertiesStatusEnumSchema,
-    recipients: z.union([z.int(), z.null()]).optional(),
+    recipients: z.union([z.int(), z.null().nullable()]).optional(),
     attempts: z.int(),
-    last_error: z.union([z.string(), z.null()]).optional(),
+    last_error: z.union([z.string(), z.null().nullable()]).optional(),
     queued_at: z.iso.datetime(),
-    sent_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    sent_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     is_correction: z.boolean().optional().default(false),
   })
   .describe("One email or WIS2 hand-off of a register observation.");

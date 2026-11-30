@@ -9,17 +9,20 @@ import { itemListPublicSchema } from "./itemListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const storesListItemsQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const storesListItemsQueryCategorySchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const storesListItemsQueryActiveSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const storesListItemsQueryPageSchema = z
   .int()
   .min(1)
@@ -28,6 +31,9 @@ export const storesListItemsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const storesListItemsQuerySizeSchema = z
   .int()
   .min(1)
@@ -60,21 +66,9 @@ export const storesListItemsErrorSchema = z.union([
 ]);
 
 export const storesListItemsQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  category: z.union([z.string().max(100), z.null()]).optional(),
-  active: z.union([z.boolean(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: storesListItemsQueryQSchema,
+  category: storesListItemsQueryCategorySchema,
+  active: storesListItemsQueryActiveSchema,
+  page: storesListItemsQueryPageSchema,
+  size: storesListItemsQuerySizeSchema,
 });

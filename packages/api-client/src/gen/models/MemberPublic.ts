@@ -10,7 +10,6 @@ export type MemberPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   email: string;
@@ -19,7 +18,6 @@ export type MemberPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   joined_at: string;
 };

@@ -5,13 +5,11 @@
 
 /**
  * @description A finished ``opslog-photo`` upload (``POST /storage/uploads``).
- * @type object
  */
 export type OpsLogAttachmentCreate = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   file_id: string;
   caption?: string | null;

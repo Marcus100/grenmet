@@ -13,7 +13,6 @@ export type OpsLogEntryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   author_id: string | null;
@@ -28,7 +27,6 @@ export type OpsLogEntryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

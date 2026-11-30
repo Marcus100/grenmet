@@ -9,6 +9,6 @@ import { settlementIssuePropertiesKindEnumSchema } from "./settlementIssueProper
 export const settlementIssueSchema = z.object({
   kind: settlementIssuePropertiesKindEnumSchema,
   message: z.string(),
-  till_id: z.union([z.uuid(), z.null()]).optional(),
-  amount_minor: z.union([z.int(), z.null()]).optional(),
+  till_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  amount_minor: z.union([z.int(), z.null().nullable()]).optional(),
 });

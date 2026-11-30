@@ -1,12 +1,9 @@
 "use client";
 
 import {
-  type ApiError,
-  type EregisterValidationError,
   eregisterOverrideRegisterObservationBufr,
   type RegisterObservationRead,
   useAuthGetEffectiveAccess,
-  type ValidationErrorResponse,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -36,7 +33,8 @@ export interface BufrOverrideRecord {
 
 interface OverrideResult {
   data?: RegisterObservationRead;
-  error?: ApiError | EregisterValidationError | ValidationErrorResponse;
+  /** Callers only inspect the error body; the generated per-status union (which now includes an empty body) is not needed here. */
+  error?: unknown;
   response?: Response;
 }
 

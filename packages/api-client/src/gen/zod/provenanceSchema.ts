@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Where a value came from. Always external: these are not GMS products.
+ */
 export const provenanceSchema = z
   .object({
     source: z.string(),
-    issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    fetched_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    fetched_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     status: z.enum(["external"]).optional().default("external"),
   })
   .describe(

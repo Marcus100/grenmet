@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixRevokePairingOptions,
-  PrintixRevokePairingResponses,
-} from "../models/PrintixRevokePairing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixRevokePairingResponses = {
+  "200": PrintixPairingPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once, for a lost or stolen phone. Its next scan is refused. Revoking a revoked pairing changes nothing.
  * @summary Revoke a gate pairing
- * {@link /api/v1/printix/admin/pairings/:pairing_id/revoke}
  */
 export function printixRevokePairing<ThrowOnError extends boolean = true>(
-  options: Options<PrintixRevokePairingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        pairing_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixRevokePairingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixRevokePairingResponses, ThrowOnError>>(
+    apiClient<PrintixRevokePairingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/pairings/{pairing_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixRevokePairingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,7 +8,6 @@ import type { PrintixRefusalCountPropertiesReasonEnum } from "./PrintixRefusalCo
 export type PrintixRefusalCount = {
   /**
    * @description unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart.
-   * @type string
    */
   reason: PrintixRefusalCountPropertiesReasonEnum;
   count: number;

@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixAdmitTicket } from "../clients/printixAdmitTicket.js";
-import type {
-  PrintixAdmitTicketOptions,
-  PrintixAdmitTicketStatus200,
-  PrintixAdmitTicketStatus401,
-  PrintixAdmitTicketStatus403,
-  PrintixAdmitTicketStatus422,
-  PrintixAdmitTicketStatus429,
-} from "../models/PrintixAdmitTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixScanRequest } from "../models/PrintixScanRequest.js";
+import type { PrintixScanResult } from "../models/PrintixScanResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixAdmitTicketStatus429 = ApiError | ErrorMessage;
+
+type PrintixAdmitTicketOptions = {
+  body: PrintixScanRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const printixAdmitTicketMutationKey = () =>
   [{ url: "/api/v1/printix/public/admissions" }] as const;
 
 export function printixAdmitTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixAdmitTicketMutationKey();
   return mutationOptions<
-    PrintixAdmitTicketStatus200,
+    PrintixScanResult,
     ResponseErrorConfig<
-      | PrintixAdmitTicketStatus401
-      | PrintixAdmitTicketStatus403
-      | PrintixAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixAdmitTicketStatus429
     >,
     PrintixAdmitTicketOptions,
@@ -52,25 +61,34 @@ export function printixAdmitTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/public/admissions`
  * @description Admits a scanned barcode value, or a typed printed number when the pairing allows typed numbers, to the pairing's event. Outcomes: admitted; already_admitted (with the first admission's time and gate); void; unknown (not a ticket for this event, whether or not it is one for another event); event_closed. Exactly one of two concurrent scans of the same ticket is admitted. Control characters are refused with 422.
  * @summary Admit a scanned ticket
- * {@link /api/v1/printix/public/admissions}
  */
 export function usePrintixAdmitTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixAdmitTicketStatus200,
+      PrintixScanResult,
       ResponseErrorConfig<
-        | PrintixAdmitTicketStatus401
-        | PrintixAdmitTicketStatus403
-        | PrintixAdmitTicketStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | PrintixAdmitTicketStatus429
       >,
       PrintixAdmitTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function usePrintixAdmitTicket<TContext>(
   const baseOptions = printixAdmitTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixAdmitTicketStatus200,
+    PrintixScanResult,
     ResponseErrorConfig<
-      | PrintixAdmitTicketStatus401
-      | PrintixAdmitTicketStatus403
-      | PrintixAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixAdmitTicketStatus429
     >,
     PrintixAdmitTicketOptions,
@@ -94,11 +112,11 @@ export function usePrintixAdmitTicket<TContext>(
   >;
 
   return useMutation<
-    PrintixAdmitTicketStatus200,
+    PrintixScanResult,
     ResponseErrorConfig<
-      | PrintixAdmitTicketStatus401
-      | PrintixAdmitTicketStatus403
-      | PrintixAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixAdmitTicketStatus429
     >,
     PrintixAdmitTicketOptions,
@@ -111,11 +129,11 @@ export function usePrintixAdmitTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixAdmitTicketStatus200,
+    PrintixScanResult,
     ResponseErrorConfig<
-      | PrintixAdmitTicketStatus401
-      | PrintixAdmitTicketStatus403
-      | PrintixAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PrintixAdmitTicketStatus429
     >,
     PrintixAdmitTicketOptions,

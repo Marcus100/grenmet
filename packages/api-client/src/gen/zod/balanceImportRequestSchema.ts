@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * Opening leave balances from a spreadsheet export (for example HrPlus).
+ * The CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave
+ * type code) and ``balance``; other columns, such as names, are ignored and never
+ * stored. Nothing is posted unless ``apply`` is true and every row is valid.
+ */
 export const balanceImportRequestSchema = z
   .object({
     organisation_id: z.string().max(100),

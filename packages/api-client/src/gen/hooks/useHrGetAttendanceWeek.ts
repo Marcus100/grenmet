@@ -11,16 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetAttendanceWeek } from "../clients/hrGetAttendanceWeek.js";
-import type {
-  HrGetAttendanceWeekOptions,
-  HrGetAttendanceWeekStatus200,
-  HrGetAttendanceWeekStatus400,
-  HrGetAttendanceWeekStatus403,
-  HrGetAttendanceWeekStatus404,
-  HrGetAttendanceWeekStatus409,
-  HrGetAttendanceWeekStatus422,
-} from "../models/HrGetAttendanceWeek.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceWeekPublic } from "../models/AttendanceWeekPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAttendanceWeekOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    day: string;
+    department_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrGetAttendanceWeekQueryKey = ({
   query,
@@ -34,20 +39,19 @@ type HrGetAttendanceWeekQueryKey = ReturnType<
 export function hrGetAttendanceWeekQueryOptions(
   { query }: HrGetAttendanceWeekOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetAttendanceWeekQueryKey({ query });
   return queryOptions<
-    HrGetAttendanceWeekStatus200,
+    AttendanceWeekPublic,
     ResponseErrorConfig<
-      | HrGetAttendanceWeekStatus400
-      | HrGetAttendanceWeekStatus403
-      | HrGetAttendanceWeekStatus404
-      | HrGetAttendanceWeekStatus409
-      | HrGetAttendanceWeekStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetAttendanceWeekStatus200,
+    AttendanceWeekPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +67,13 @@ export function hrGetAttendanceWeekQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/week`
  * @description Returns published roster work shifts and actual attendance, Sunday through Saturday. A night shift belongs to its local scheduled start date. Department reads require scoped timesheet.read.department.
  * @summary Read shift attendance for a GAA week
- * {@link /api/v1/hr/attendance/week}
  */
 export function useHrGetAttendanceWeek<
-  TData = HrGetAttendanceWeekStatus200,
-  TQueryData = HrGetAttendanceWeekStatus200,
+  TData = AttendanceWeekPublic,
+  TQueryData = AttendanceWeekPublic,
   TQueryKey extends QueryKey = HrGetAttendanceWeekQueryKey,
 >(
   {
@@ -82,13 +86,9 @@ export function useHrGetAttendanceWeek<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetAttendanceWeekStatus200,
+        AttendanceWeekPublic,
         ResponseErrorConfig<
-          | HrGetAttendanceWeekStatus400
-          | HrGetAttendanceWeekStatus403
-          | HrGetAttendanceWeekStatus404
-          | HrGetAttendanceWeekStatus409
-          | HrGetAttendanceWeekStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +96,16 @@ export function useHrGetAttendanceWeek<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,15 +127,9 @@ export function useHrGetAttendanceWeek<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetAttendanceWeekStatus400
-      | HrGetAttendanceWeekStatus403
-      | HrGetAttendanceWeekStatus404
-      | HrGetAttendanceWeekStatus409
-      | HrGetAttendanceWeekStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

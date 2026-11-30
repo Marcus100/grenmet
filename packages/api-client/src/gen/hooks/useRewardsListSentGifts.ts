@@ -11,13 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListSentGifts } from "../clients/rewardsListSentGifts.js";
-import type {
-  RewardsListSentGiftsStatus200,
-  RewardsListSentGiftsStatus401,
-  RewardsListSentGiftsStatus403,
-  RewardsListSentGiftsStatus422,
-} from "../models/RewardsListSentGifts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsGiftPublic } from "../models/RewardsGiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListSentGiftsStatus200 = RewardsGiftPublic[];
 
 export const rewardsListSentGiftsQueryKey = () =>
   [{ url: "/api/v1/rewards/me/gifts/sent" }] as const;
@@ -28,17 +28,16 @@ type RewardsListSentGiftsQueryKey = ReturnType<
 
 export function rewardsListSentGiftsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListSentGiftsQueryKey();
   return queryOptions<
     RewardsListSentGiftsStatus200,
-    ResponseErrorConfig<
-      | RewardsListSentGiftsStatus401
-      | RewardsListSentGiftsStatus403
-      | RewardsListSentGiftsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListSentGiftsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function rewardsListSentGiftsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/gifts/sent`
  * @description Including reversed ones, newest first. Answers 404 while its feature flag is off.
  * @summary Gifts I sent
- * {@link /api/v1/rewards/me/gifts/sent}
  */
 export function useRewardsListSentGifts<
   TData = RewardsListSentGiftsStatus200,
@@ -67,18 +66,23 @@ export function useRewardsListSentGifts<
     query?: Partial<
       QueryObserverOptions<
         RewardsListSentGiftsStatus200,
-        ResponseErrorConfig<
-          | RewardsListSentGiftsStatus401
-          | RewardsListSentGiftsStatus403
-          | RewardsListSentGiftsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useRewardsListSentGifts<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListSentGiftsStatus401
-      | RewardsListSentGiftsStatus403
-      | RewardsListSentGiftsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

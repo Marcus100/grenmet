@@ -11,12 +11,11 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetInbox } from "../clients/hrGetInbox.js";
-import type {
-  HrGetInboxStatus200,
-  HrGetInboxStatus403,
-  HrGetInboxStatus422,
-} from "../models/HrGetInbox.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInboxList } from "../models/WorkflowInboxList.js";
 
 export const hrGetInboxQueryKey = () =>
   [{ url: "/api/v1/hr/workflows/instances/inbox" }] as const;
@@ -25,14 +24,17 @@ type HrGetInboxQueryKey = ReturnType<typeof hrGetInboxQueryKey>;
 
 export function hrGetInboxQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetInboxQueryKey();
   return queryOptions<
-    HrGetInboxStatus200,
-    ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>,
-    HrGetInboxStatus200,
+    WorkflowInboxList,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    WorkflowInboxList,
     typeof queryKey
   >({
     queryKey,
@@ -47,27 +49,36 @@ export function hrGetInboxQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/workflows/instances/inbox`
  * @description Return workflow instances awaiting an action the current user is authorized to take (named co-approver or role-based approver). Requires workflow.instance.view permission.
  * @summary List my pending approvals
- * {@link /api/v1/hr/workflows/instances/inbox}
  */
 export function useHrGetInbox<
-  TData = HrGetInboxStatus200,
-  TQueryData = HrGetInboxStatus200,
+  TData = WorkflowInboxList,
+  TQueryData = WorkflowInboxList,
   TQueryKey extends QueryKey = HrGetInboxQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetInboxStatus200,
-        ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>,
+        WorkflowInboxList,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,10 +95,8 @@ export function useHrGetInbox<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -16,6 +16,6 @@ export const outletOverviewSchema = z.object({
   status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
   selling: z.boolean(),
   tiers: z.array(outletTierStockSchema),
-  till: z.union([tillPublicSchema, z.null()]).optional(),
+  till: z.union([tillPublicSchema, z.null().nullable()]).optional(),
   sales: z.array(outletSaleSchema),
 });

@@ -6,15 +6,20 @@
 import * as z from "zod";
 import { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 
+/**
+ * A live role on the roster. Only products the caller manages are listed.
+ */
 export const teamMemberGrantPublicSchema = z
   .object({
     id: z.string(),
     role_key: z.string(),
-    granted_by_name: z.union([z.string(), z.null()]).optional(),
+    granted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
     granted_at: z.iso.datetime(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     active: z.boolean().optional().default(true),
-    inactive_reason: z.union([grantInactiveReasonSchema, z.null()]).optional(),
+    inactive_reason: z
+      .union([grantInactiveReasonSchema, z.null().nullable()])
+      .optional(),
   })
   .describe(
     "A live role on the roster. Only products the caller manages are listed."

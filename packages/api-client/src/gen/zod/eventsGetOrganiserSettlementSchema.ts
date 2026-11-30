@@ -9,8 +9,11 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { settlementOverviewSchema } from "./settlementOverviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetOrganiserSettlementQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -52,8 +55,5 @@ export const eventsGetOrganiserSettlementErrorSchema = z.union([
 ]);
 
 export const eventsGetOrganiserSettlementQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetOrganiserSettlementQueryOrganiserSchema,
 });

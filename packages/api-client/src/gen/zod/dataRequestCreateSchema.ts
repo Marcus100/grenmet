@@ -20,6 +20,8 @@ export const dataRequestCreateSchema = z.object({
   data_format: dataFormatSchema,
   intended_use: intendedUseSchema,
   consent: z.boolean(),
-  website: z.union([z.string().max(200), z.null()]).optional(),
-  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+  website: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

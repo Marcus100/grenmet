@@ -10,7 +10,7 @@ export const guidanceModelPublicSchema = z.object({
   key: guidanceModelSchema,
   label: z.string(),
   latest_run_time: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe("Newest stored model cycle, or null if none yet."),
 });

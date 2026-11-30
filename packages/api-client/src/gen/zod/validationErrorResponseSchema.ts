@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { validationErrorItemSchema } from "./validationErrorItemSchema.js";
 
+/**
+ * Validation error envelope returned for malformed requests.
+ */
 export const validationErrorResponseSchema = z
   .object({
     detail: z.string().optional().default("Validation error"),

@@ -9,7 +9,7 @@ import { publicSiteListPublicSchema } from "./publicSiteListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const organisationsListAdminSitesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const organisationsListAdminSitesStatus200Schema =
@@ -36,5 +36,5 @@ export const organisationsListAdminSitesErrorSchema = z.union([
 ]);
 
 export const organisationsListAdminSitesQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: organisationsListAdminSitesQueryOrganisationIdSchema,
 });

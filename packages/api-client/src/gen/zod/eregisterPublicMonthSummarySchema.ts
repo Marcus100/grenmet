@@ -10,7 +10,7 @@ import { publicMonthSummaryResponseSchema } from "./publicMonthSummaryResponseSc
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const eregisterPublicMonthSummaryQueryMonthSchema = z
-  .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null()])
+  .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null().nullable()])
   .optional()
   .meta({ examples: ["2026-10"] });
 
@@ -39,8 +39,5 @@ export const eregisterPublicMonthSummaryErrorSchema = z.union([
 ]);
 
 export const eregisterPublicMonthSummaryQuerySchema = z.object({
-  month: z
-    .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null()])
-    .optional()
-    .meta({ examples: ["2026-10"] }),
+  month: eregisterPublicMonthSummaryQueryMonthSchema,
 });

@@ -8,6 +8,6 @@ import { invoiceLineInputSchema } from "./invoiceLineInputSchema.js";
 
 export const invoiceDraftWriteSchema = z.object({
   customer_id: z.uuid(),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   lines: z.array(invoiceLineInputSchema).max(100).optional(),
 });

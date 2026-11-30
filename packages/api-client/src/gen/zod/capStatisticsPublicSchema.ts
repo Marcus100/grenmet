@@ -6,11 +6,20 @@
 import * as z from "zod";
 import { capStatisticsBucketSchema } from "./capStatisticsBucketSchema.js";
 
+/**
+ * Counts of published warnings by hazard, colour, parish and month.
+ * A warning counts once in ``total`` and once in ``by_colour``, at its highest
+ * colour across its information blocks (red, orange, yellow, green, then
+ * unassigned), so the colour table adds up to ``total``. ``by_hazard`` counts a
+ * warning once for each CAP event one of its information blocks has, and
+ * ``by_parish`` once for each parish it covers, so those tables can add up to
+ * more than ``total``.
+ */
 export const capStatisticsPublicSchema = z
   .object({
     start: z.iso.date(),
     end: z.iso.date(),
-    hazard: z.union([z.string(), z.null()]).optional(),
+    hazard: z.union([z.string(), z.null().nullable()]).optional(),
     total: z.int().min(0),
     by_hazard: z.array(capStatisticsBucketSchema),
     by_colour: z.array(capStatisticsBucketSchema),

@@ -34,5 +34,5 @@ export const hrGetHrEmploymentErrorSchema = z.union([
 ]);
 
 export const hrGetHrEmploymentPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrGetHrEmploymentPathUserIdSchema,
 });

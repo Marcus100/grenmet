@@ -7,7 +7,6 @@ export type PassportStopPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   position: number;

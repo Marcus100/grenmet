@@ -19,10 +19,13 @@ export const timetableTripInputSchema = z.object({
     .describe("HH:MM after service-day midnight; may exceed 24:00")
     .meta({ examples: ["05:30", "24:15"] }),
   arriveTime: z
-    .union([z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/), z.null()])
+    .union([
+      z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+      z.null().nullable(),
+    ])
     .optional(),
   status: transportTripStatusSchema.optional().default("confirmed"),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
-  sourceRef: z.union([z.string().max(200), z.null()]).optional(),
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  sourceRef: z.union([z.string().max(200), z.null().nullable()]).optional(),
   stops: z.array(timetableStopTimeInputSchema).max(80).optional().default([]),
 });

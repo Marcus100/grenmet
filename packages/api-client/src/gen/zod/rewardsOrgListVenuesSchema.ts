@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsVenuePublicSchema } from "./rewardsVenuePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgListVenuesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -52,10 +55,6 @@ export const rewardsOrgListVenuesErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListVenuesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListVenuesHeaderXBarrelsOrganisationSchema,
 });

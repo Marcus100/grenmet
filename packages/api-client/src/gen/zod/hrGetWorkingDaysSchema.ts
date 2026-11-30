@@ -9,16 +9,25 @@ import { leaveTypeSchema } from "./leaveTypeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workingDaysPublicSchema } from "./workingDaysPublicSchema.js";
 
+/**
+ * First day of leave
+ */
 export const hrGetWorkingDaysQueryStartSchema = z.iso
   .date()
   .describe("First day of leave");
 
+/**
+ * Last day of leave
+ */
 export const hrGetWorkingDaysQueryEndSchema = z.iso
   .date()
   .describe("Last day of leave");
 
+/**
+ * Leave type; VACATION adds the provisional extra-day hint
+ */
 export const hrGetWorkingDaysQueryLeaveTypeSchema = z
-  .union([leaveTypeSchema, z.null()])
+  .union([leaveTypeSchema, z.null().nullable()])
   .optional()
   .describe("Leave type; VACATION adds the provisional extra-day hint");
 
@@ -51,10 +60,7 @@ export const hrGetWorkingDaysErrorSchema = z.union([
 ]);
 
 export const hrGetWorkingDaysQuerySchema = z.object({
-  start: z.iso.date().describe("First day of leave"),
-  end: z.iso.date().describe("Last day of leave"),
-  leave_type: z
-    .union([leaveTypeSchema, z.null()])
-    .optional()
-    .describe("Leave type; VACATION adds the provisional extra-day hint"),
+  start: hrGetWorkingDaysQueryStartSchema,
+  end: hrGetWorkingDaysQueryEndSchema,
+  leave_type: hrGetWorkingDaysQueryLeaveTypeSchema,
 });

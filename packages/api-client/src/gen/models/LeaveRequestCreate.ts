@@ -13,13 +13,11 @@ export type LeaveRequestCreate = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   /**
@@ -42,12 +40,10 @@ export type LeaveRequestCreate = {
   travel_to_date?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   salary_in_advance?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   requires_acting_appointment?: boolean;
   acting_officer_id?: string | null;
@@ -55,7 +51,6 @@ export type LeaveRequestCreate = {
   co_approver_user_ids?: string[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   as_draft?: boolean;
 };

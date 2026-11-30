@@ -15,7 +15,7 @@ export const rewardEntryPublicSchema = z.object({
   kind: entryKindSchema,
   amount: z.int(),
   status: entryStatusSchema,
-  reason: z.union([z.string(), z.null()]),
-  redeem_code: z.union([z.string(), z.null()]),
+  reason: z.union([z.string(), z.null().nullable()]),
+  redeem_code: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

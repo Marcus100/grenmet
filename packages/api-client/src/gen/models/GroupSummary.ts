@@ -12,7 +12,6 @@ export type GroupSummary = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;

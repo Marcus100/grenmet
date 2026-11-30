@@ -11,13 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetAbsenteeReports } from "../clients/hrGetAbsenteeReports.js";
-import type {
-  HrGetAbsenteeReportsOptions,
-  HrGetAbsenteeReportsStatus200,
-  HrGetAbsenteeReportsStatus403,
-  HrGetAbsenteeReportsStatus422,
-} from "../models/HrGetAbsenteeReports.js";
+import type { AbsenteeReportListPublic } from "../models/AbsenteeReportListPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAbsenteeReportsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    department_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetAbsenteeReportsQueryKey = ({
   query,
@@ -31,16 +40,17 @@ type HrGetAbsenteeReportsQueryKey = ReturnType<
 export function hrGetAbsenteeReportsQueryOptions(
   { query }: HrGetAbsenteeReportsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetAbsenteeReportsQueryKey({ query });
   return queryOptions<
-    HrGetAbsenteeReportsStatus200,
-    ResponseErrorConfig<
-      HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
-    >,
-    HrGetAbsenteeReportsStatus200,
+    AbsenteeReportListPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    AbsenteeReportListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +66,13 @@ export function hrGetAbsenteeReportsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/absentee-reports`
  * @description List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.
  * @summary List absentee reports
- * {@link /api/v1/hr/absentee-reports}
  */
 export function useHrGetAbsenteeReports<
-  TData = HrGetAbsenteeReportsStatus200,
-  TQueryData = HrGetAbsenteeReportsStatus200,
+  TData = AbsenteeReportListPublic,
+  TQueryData = AbsenteeReportListPublic,
   TQueryKey extends QueryKey = HrGetAbsenteeReportsQueryKey,
 >(
   {
@@ -75,17 +85,24 @@ export function useHrGetAbsenteeReports<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetAbsenteeReportsStatus200,
-        ResponseErrorConfig<
-          HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
-        >,
+        AbsenteeReportListPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -106,12 +123,8 @@ export function useHrGetAbsenteeReports<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

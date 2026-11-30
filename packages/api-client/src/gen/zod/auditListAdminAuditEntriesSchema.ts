@@ -9,31 +9,31 @@ import { auditEntryAdminPageSchema } from "./auditEntryAdminPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const auditListAdminAuditEntriesQueryActorIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryActionSchema = z
-  .union([z.string().max(20), z.null()])
+  .union([z.string().max(20), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryEntityTypeSchema = z
-  .union([z.string().max(60), z.null()])
+  .union([z.string().max(60), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryCreatedFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryCreatedToSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryCursorSchema = z
-  .union([z.string().max(500), z.null()])
+  .union([z.string().max(500), z.null().nullable()])
   .optional();
 
 export const auditListAdminAuditEntriesQueryLimitSchema = z
@@ -65,12 +65,12 @@ export const auditListAdminAuditEntriesErrorSchema = z.union([
 ]);
 
 export const auditListAdminAuditEntriesQuerySchema = z.object({
-  actor_id: z.union([z.uuid(), z.null()]).optional(),
-  action: z.union([z.string().max(20), z.null()]).optional(),
-  entity_type: z.union([z.string().max(60), z.null()]).optional(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  created_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  created_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  cursor: z.union([z.string().max(500), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(50),
+  actor_id: auditListAdminAuditEntriesQueryActorIdSchema,
+  action: auditListAdminAuditEntriesQueryActionSchema,
+  entity_type: auditListAdminAuditEntriesQueryEntityTypeSchema,
+  organisation_id: auditListAdminAuditEntriesQueryOrganisationIdSchema,
+  created_from: auditListAdminAuditEntriesQueryCreatedFromSchema,
+  created_to: auditListAdminAuditEntriesQueryCreatedToSchema,
+  cursor: auditListAdminAuditEntriesQueryCursorSchema,
+  limit: auditListAdminAuditEntriesQueryLimitSchema,
 });

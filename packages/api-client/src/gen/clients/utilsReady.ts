@@ -4,28 +4,42 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  UtilsReadyOptions,
-  UtilsReadyResponses,
-} from "../models/UtilsReady.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ReadinessUnavailable } from "../models/ReadinessUnavailable.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsReadyResponses = {
+  "200": {
+    [key: string]: string;
+  };
+  "422": ValidationErrorResponse;
+  "503": ReadinessUnavailable;
+};
 
 /**
+ * `GET /api/v1/utils/ready/`
  * @description Readiness probe; returns 200 if the app can reach the database, 503 otherwise.
  * @summary Readiness
- * {@link /api/v1/utils/ready/}
  */
 export function utilsReady<ThrowOnError extends boolean = true>(
-  options: Options<UtilsReadyOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<UtilsReadyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<UtilsReadyResponses, ThrowOnError>>(
+    apiClient<UtilsReadyResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/utils/ready/",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<UtilsReadyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

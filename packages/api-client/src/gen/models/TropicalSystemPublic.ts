@@ -11,7 +11,6 @@ export type TropicalSystemPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   label: string;
@@ -21,7 +20,6 @@ export type TropicalSystemPublic = {
   status: TropicalSystemPublicPropertiesStatusEnum;
   /**
    * @description One published outlook issue's view of a system.
-   * @type object
    */
   latest: TropicalSystemPublicEntry;
 };

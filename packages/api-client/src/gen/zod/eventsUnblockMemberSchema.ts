@@ -43,5 +43,5 @@ export const eventsUnblockMemberErrorSchema = z.union([
 ]);
 
 export const eventsUnblockMemberPathSchema = z.object({
-  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
+  handle: eventsUnblockMemberPathHandleSchema,
 });

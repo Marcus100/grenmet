@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * One stamp card as the account holder sees it.
+ */
 export const rewardCardPublicSchema = z
   .object({
     program_id: z.uuid(),
@@ -17,7 +20,7 @@ export const rewardCardPublicSchema = z
     pending: z.int(),
     available: z.int(),
     redemptions: z.int(),
-    open_redemption_code: z.union([z.string(), z.null()]),
+    open_redemption_code: z.union([z.string(), z.null().nullable()]),
     can_redeem: z.boolean(),
   })
   .describe("One stamp card as the account holder sees it.");

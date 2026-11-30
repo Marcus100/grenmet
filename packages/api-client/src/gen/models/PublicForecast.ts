@@ -10,12 +10,10 @@ export type PublicForecast = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   as_of: string;
   /**
    * @default 'America/Grenada'
-   * @type string | undefined
    */
   timezone?: "America/Grenada";
   base_date: string;

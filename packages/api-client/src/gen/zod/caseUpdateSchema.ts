@@ -5,11 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * Only the fields sent change.
+ */
 export const caseUpdateSchema = z
   .object({
-    title: z.union([z.string().min(1).max(200), z.null()]).optional(),
-    description: z.union([z.string().max(20000), z.null()]).optional(),
-    location: z.union([z.string().max(200), z.null()]).optional(),
-    occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    title: z
+      .union([z.string().min(1).max(200), z.null().nullable()])
+      .optional(),
+    description: z
+      .union([z.string().max(20000), z.null().nullable()])
+      .optional(),
+    location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+    occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   })
   .describe("Only the fields sent change.");

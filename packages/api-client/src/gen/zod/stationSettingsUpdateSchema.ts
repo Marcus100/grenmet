@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * All four amounts are required: send an explicit null to clear one.
+ */
 export const stationSettingsUpdateSchema = z
   .object({
-    total_correction_hpa: z.union([z.number().min(-20).max(20), z.null()]),
-    qfe_offset_hpa: z.union([z.number().min(-20).max(20), z.null()]),
-    sea_level_offset_hpa: z.union([z.number().min(-20).max(20), z.null()]),
-    qnh_offset_hpa: z.union([z.number().min(-20).max(20), z.null()]),
+    total_correction_hpa: z.union([
+      z.number().min(-20).max(20),
+      z.null().nullable(),
+    ]),
+    qfe_offset_hpa: z.union([z.number().min(-20).max(20), z.null().nullable()]),
+    sea_level_offset_hpa: z.union([
+      z.number().min(-20).max(20),
+      z.null().nullable(),
+    ]),
+    qnh_offset_hpa: z.union([z.number().min(-20).max(20), z.null().nullable()]),
   })
   .describe(
     "All four amounts are required: send an explicit null to clear one."

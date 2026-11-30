@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Ids of one kind in the order the business wants them listed.
+ */
 export const bookingOrderSchema = z
   .object({
     ids: z.array(z.uuid()).min(1).max(500),

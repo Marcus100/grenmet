@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetMyTicket } from "../clients/eventsGetMyTicket.js";
-import type {
-  EventsGetMyTicketOptions,
-  EventsGetMyTicketStatus200,
-  EventsGetMyTicketStatus401,
-  EventsGetMyTicketStatus404,
-  EventsGetMyTicketStatus422,
-  EventsGetMyTicketStatus429,
-} from "../models/EventsGetMyTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketDetail } from "../models/TicketDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type EventsGetMyTicketStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetMyTicketQueryKey = ({
   path,
@@ -31,19 +39,19 @@ type EventsGetMyTicketQueryKey = ReturnType<typeof eventsGetMyTicketQueryKey>;
 export function eventsGetMyTicketQueryOptions(
   { path }: EventsGetMyTicketOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetMyTicketQueryKey({ path });
   return queryOptions<
-    EventsGetMyTicketStatus200,
+    TicketDetail,
     ResponseErrorConfig<
-      | EventsGetMyTicketStatus401
-      | EventsGetMyTicketStatus404
-      | EventsGetMyTicketStatus422
-      | EventsGetMyTicketStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyTicketStatus429
     >,
-    EventsGetMyTicketStatus200,
+    TicketDetail,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +67,13 @@ export function eventsGetMyTicketQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/tickets/{ticket_id}`
  * @description A ticket with the signed token to render as its QR code.
  * @summary Get one of my tickets
- * {@link /api/v1/events/me/tickets/:ticket_id}
  */
 export function useEventsGetMyTicket<
-  TData = EventsGetMyTicketStatus200,
-  TQueryData = EventsGetMyTicketStatus200,
+  TData = TicketDetail,
+  TQueryData = TicketDetail,
   TQueryKey extends QueryKey = EventsGetMyTicketQueryKey,
 >(
   {
@@ -78,11 +86,11 @@ export function useEventsGetMyTicket<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetMyTicketStatus200,
+        TicketDetail,
         ResponseErrorConfig<
-          | EventsGetMyTicketStatus401
-          | EventsGetMyTicketStatus404
-          | EventsGetMyTicketStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetMyTicketStatus429
         >,
         TData,
@@ -91,7 +99,16 @@ export function useEventsGetMyTicket<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +128,9 @@ export function useEventsGetMyTicket<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetMyTicketStatus401
-      | EventsGetMyTicketStatus404
-      | EventsGetMyTicketStatus422
-      | EventsGetMyTicketStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyTicketStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

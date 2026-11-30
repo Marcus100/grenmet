@@ -11,34 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateGrants } from "../clients/janitorialCreateGrants.js";
-import type {
-  JanitorialCreateGrantsOptions,
-  JanitorialCreateGrantsStatus201,
-  JanitorialCreateGrantsStatus403,
-  JanitorialCreateGrantsStatus404,
-  JanitorialCreateGrantsStatus409,
-  JanitorialCreateGrantsStatus422,
-  JanitorialCreateGrantsStatus503,
-} from "../models/JanitorialCreateGrants.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GrantCreate } from "../models/GrantCreate.js";
+import type { JanitorialGrant } from "../models/JanitorialGrant.js";
+
+type JanitorialCreateGrantsStatus201 = JanitorialGrant[];
+
+type JanitorialCreateGrantsOptions = {
+  body: GrantCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateGrantsMutationKey = () =>
   [{ url: "/api/v1/janitorial/grants" }] as const;
 
 export function janitorialCreateGrantsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateGrantsMutationKey();
   return mutationOptions<
     JanitorialCreateGrantsStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateGrantsStatus403
-      | JanitorialCreateGrantsStatus404
-      | JanitorialCreateGrantsStatus409
-      | JanitorialCreateGrantsStatus422
-      | JanitorialCreateGrantsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateGrantsOptions,
     TContext
   >({
@@ -54,26 +54,29 @@ export function janitorialCreateGrantsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/grants`
  * @description Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.
  * @summary Grant buildings to a person
- * {@link /api/v1/janitorial/grants}
  */
 export function useJanitorialCreateGrants<TContext>(
   options: {
     mutation?: UseMutationOptions<
       JanitorialCreateGrantsStatus201,
-      ResponseErrorConfig<
-        | JanitorialCreateGrantsStatus403
-        | JanitorialCreateGrantsStatus404
-        | JanitorialCreateGrantsStatus409
-        | JanitorialCreateGrantsStatus422
-        | JanitorialCreateGrantsStatus503
-      >,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialCreateGrantsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +89,14 @@ export function useJanitorialCreateGrants<TContext>(
     config
   ) as UseMutationOptions<
     JanitorialCreateGrantsStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateGrantsStatus403
-      | JanitorialCreateGrantsStatus404
-      | JanitorialCreateGrantsStatus409
-      | JanitorialCreateGrantsStatus422
-      | JanitorialCreateGrantsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateGrantsOptions,
     TContext
   >;
 
   return useMutation<
     JanitorialCreateGrantsStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateGrantsStatus403
-      | JanitorialCreateGrantsStatus404
-      | JanitorialCreateGrantsStatus409
-      | JanitorialCreateGrantsStatus422
-      | JanitorialCreateGrantsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateGrantsOptions,
     TContext
   >(
@@ -117,13 +108,7 @@ export function useJanitorialCreateGrants<TContext>(
     queryClient
   ) as UseMutationResult<
     JanitorialCreateGrantsStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateGrantsStatus403
-      | JanitorialCreateGrantsStatus404
-      | JanitorialCreateGrantsStatus409
-      | JanitorialCreateGrantsStatus422
-      | JanitorialCreateGrantsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateGrantsOptions,
     TContext
   >;

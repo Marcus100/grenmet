@@ -7,5 +7,5 @@ import * as z from "zod";
 
 export const incidentTimelineCreateSchema = z.object({
   text: z.string().min(1).max(2000),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

@@ -6,10 +6,12 @@
 import * as z from "zod";
 
 export const bodyAuthLoginAccessTokenSchema = z.object({
-  grant_type: z.union([z.string().regex(/^password$/), z.null()]).optional(),
+  grant_type: z
+    .union([z.string().regex(/^password$/), z.null().nullable()])
+    .optional(),
   username: z.string(),
   password: z.string(),
   scope: z.string().optional().default(""),
-  client_id: z.union([z.string(), z.null()]).optional(),
-  client_secret: z.union([z.string(), z.null()]).optional(),
+  client_id: z.union([z.string(), z.null().nullable()]).optional(),
+  client_secret: z.union([z.string(), z.null().nullable()]).optional(),
 });

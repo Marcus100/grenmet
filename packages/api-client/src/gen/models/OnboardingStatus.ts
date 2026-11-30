@@ -9,7 +9,6 @@ export type OnboardingStatus = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   email_verified: boolean;
@@ -18,7 +17,6 @@ export type OnboardingStatus = {
   can_issue_activation: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   admin_activated?: boolean;
   apps: AppAccessStatus[];

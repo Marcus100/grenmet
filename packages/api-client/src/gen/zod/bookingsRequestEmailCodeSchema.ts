@@ -57,5 +57,5 @@ export const bookingsRequestEmailCodeBodySchema =
   );
 
 export const bookingsRequestEmailCodePathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsRequestEmailCodePathSlugSchema,
 });

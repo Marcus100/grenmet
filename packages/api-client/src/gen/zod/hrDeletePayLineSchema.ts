@@ -50,6 +50,6 @@ export const hrDeletePayLineErrorSchema = z.union([
 ]);
 
 export const hrDeletePayLinePathSchema = z.object({
-  period_id: z.uuid(),
-  line_id: z.uuid(),
+  period_id: hrDeletePayLinePathPeriodIdSchema,
+  line_id: hrDeletePayLinePathLineIdSchema,
 });

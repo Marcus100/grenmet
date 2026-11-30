@@ -7,6 +7,6 @@ import * as z from "zod";
 
 export const timetableVersionUpdateSchema = z.object({
   label: z.string().min(1).max(200),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
-  sourceRef: z.union([z.string().max(200), z.null()]).optional(),
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  sourceRef: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

@@ -34,5 +34,5 @@ export const hrGetStatusReportErrorSchema = z.union([
 ]);
 
 export const hrGetStatusReportPathSchema = z.object({
-  report_id: z.uuid(),
+  report_id: hrGetStatusReportPathReportIdSchema,
 });

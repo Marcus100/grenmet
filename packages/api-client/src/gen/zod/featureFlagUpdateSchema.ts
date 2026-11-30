@@ -6,16 +6,25 @@
 import * as z from "zod";
 import { featureFlagAudienceSchema } from "./featureFlagAudienceSchema.js";
 
+/**
+ * Partial update; send ``null`` to clear a nullable field. The key is immutable.
+ */
 export const featureFlagUpdateSchema = z
   .object({
-    description: z.union([z.string().max(2000), z.null()]).optional(),
-    enabled: z.union([z.boolean(), z.null()]).optional(),
-    exposed: z.union([z.boolean(), z.null()]).optional(),
-    audience: z.union([featureFlagAudienceSchema, z.null()]).optional(),
-    success_metric: z.union([z.string().max(4000), z.null()]).optional(),
-    owner: z.union([z.string().max(255), z.null()]).optional(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    review_by: z.union([z.iso.datetime(), z.null()]).optional(),
+    description: z
+      .union([z.string().max(2000), z.null().nullable()])
+      .optional(),
+    enabled: z.union([z.boolean(), z.null().nullable()]).optional(),
+    exposed: z.union([z.boolean(), z.null().nullable()]).optional(),
+    audience: z
+      .union([featureFlagAudienceSchema, z.null().nullable()])
+      .optional(),
+    success_metric: z
+      .union([z.string().max(4000), z.null().nullable()])
+      .optional(),
+    owner: z.union([z.string().max(255), z.null().nullable()]).optional(),
+    expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    review_by: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   })
   .describe(
     "Partial update; send ``null`` to clear a nullable field. The key is immutable."

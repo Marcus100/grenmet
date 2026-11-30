@@ -15,13 +15,11 @@ export type ContactPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

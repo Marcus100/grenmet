@@ -11,17 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsListMerchantAccounts } from "../clients/paymentsListMerchantAccounts.js";
-import type {
-  PaymentsListMerchantAccountsOptions,
-  PaymentsListMerchantAccountsStatus200,
-  PaymentsListMerchantAccountsStatus401,
-  PaymentsListMerchantAccountsStatus403,
-  PaymentsListMerchantAccountsStatus422,
-} from "../models/PaymentsListMerchantAccounts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountListPublic } from "../models/MerchantAccountListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const paymentsListMerchantAccountsQueryKey = () =>
-  [{ url: "/api/v1/payments/org/merchant-accounts" }] as const;
+type PaymentsListMerchantAccountsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const paymentsListMerchantAccountsQueryKey = ({
+  headers,
+}: Omit<PaymentsListMerchantAccountsOptions, "headers"> & {
+  headers?: PaymentsListMerchantAccountsOptions["headers"];
+} = {}) => [{ url: "/api/v1/payments/org/merchant-accounts" }] as const;
 
 type PaymentsListMerchantAccountsQueryKey = ReturnType<
   typeof paymentsListMerchantAccountsQueryKey
@@ -30,18 +39,17 @@ type PaymentsListMerchantAccountsQueryKey = ReturnType<
 export function paymentsListMerchantAccountsQueryOptions(
   { headers }: PaymentsListMerchantAccountsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = paymentsListMerchantAccountsQueryKey();
+  const queryKey = paymentsListMerchantAccountsQueryKey({ headers });
   return queryOptions<
-    PaymentsListMerchantAccountsStatus200,
-    ResponseErrorConfig<
-      | PaymentsListMerchantAccountsStatus401
-      | PaymentsListMerchantAccountsStatus403
-      | PaymentsListMerchantAccountsStatus422
-    >,
-    PaymentsListMerchantAccountsStatus200,
+    MerchantAccountListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    MerchantAccountListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +65,13 @@ export function paymentsListMerchantAccountsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/org/merchant-accounts`
  * @description Each online provider the business set up, with its environment and switches. Never returns a credential.
  * @summary List the business's own payment accounts
- * {@link /api/v1/payments/org/merchant-accounts}
  */
 export function usePaymentsListMerchantAccounts<
-  TData = PaymentsListMerchantAccountsStatus200,
-  TQueryData = PaymentsListMerchantAccountsStatus200,
+  TData = MerchantAccountListPublic,
+  TQueryData = MerchantAccountListPublic,
   TQueryKey extends QueryKey = PaymentsListMerchantAccountsQueryKey,
 >(
   {
@@ -76,19 +84,24 @@ export function usePaymentsListMerchantAccounts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsListMerchantAccountsStatus200,
-        ResponseErrorConfig<
-          | PaymentsListMerchantAccountsStatus401
-          | PaymentsListMerchantAccountsStatus403
-          | PaymentsListMerchantAccountsStatus422
-        >,
+        MerchantAccountListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -98,7 +111,8 @@ export function usePaymentsListMerchantAccounts<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? paymentsListMerchantAccountsQueryKey();
+    resolvedOptions?.queryKey ??
+    paymentsListMerchantAccountsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -109,14 +123,8 @@ export function usePaymentsListMerchantAccounts<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PaymentsListMerchantAccountsStatus401
-      | PaymentsListMerchantAccountsStatus403
-      | PaymentsListMerchantAccountsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

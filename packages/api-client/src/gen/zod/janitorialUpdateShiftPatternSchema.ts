@@ -42,5 +42,5 @@ export const janitorialUpdateShiftPatternErrorSchema = z.union([
 export const janitorialUpdateShiftPatternBodySchema = shiftPatternUpdateSchema;
 
 export const janitorialUpdateShiftPatternPathSchema = z.object({
-  pattern_id: z.int(),
+  pattern_id: janitorialUpdateShiftPatternPathPatternIdSchema,
 });

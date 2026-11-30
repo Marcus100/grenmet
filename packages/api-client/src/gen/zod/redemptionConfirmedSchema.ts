@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * What staff need to hand over the reward; no personal data.
+ */
 export const redemptionConfirmedSchema = z
   .object({
     program_name: z.string(),

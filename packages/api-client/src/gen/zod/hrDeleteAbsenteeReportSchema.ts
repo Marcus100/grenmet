@@ -39,5 +39,5 @@ export const hrDeleteAbsenteeReportErrorSchema = z.union([
 ]);
 
 export const hrDeleteAbsenteeReportPathSchema = z.object({
-  absentee_report_id: z.uuid(),
+  absentee_report_id: hrDeleteAbsenteeReportPathAbsenteeReportIdSchema,
 });

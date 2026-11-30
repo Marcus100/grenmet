@@ -11,19 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsGetCurrent } from "../clients/organisationsGetCurrent.js";
-import type {
-  OrganisationsGetCurrentOptions,
-  OrganisationsGetCurrentStatus200,
-  OrganisationsGetCurrentStatus400,
-  OrganisationsGetCurrentStatus401,
-  OrganisationsGetCurrentStatus403,
-  OrganisationsGetCurrentStatus404,
-  OrganisationsGetCurrentStatus422,
-} from "../models/OrganisationsGetCurrent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CurrentOrganisationPublic } from "../models/CurrentOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const organisationsGetCurrentQueryKey = () =>
-  [{ url: "/api/v1/organisations/current" }] as const;
+type OrganisationsGetCurrentOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const organisationsGetCurrentQueryKey = ({
+  headers,
+}: Omit<OrganisationsGetCurrentOptions, "headers"> & {
+  headers?: OrganisationsGetCurrentOptions["headers"];
+} = {}) => [{ url: "/api/v1/organisations/current" }] as const;
 
 type OrganisationsGetCurrentQueryKey = ReturnType<
   typeof organisationsGetCurrentQueryKey
@@ -32,20 +39,19 @@ type OrganisationsGetCurrentQueryKey = ReturnType<
 export function organisationsGetCurrentQueryOptions(
   { headers }: OrganisationsGetCurrentOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsGetCurrentQueryKey();
+  const queryKey = organisationsGetCurrentQueryKey({ headers });
   return queryOptions<
-    OrganisationsGetCurrentStatus200,
+    CurrentOrganisationPublic,
     ResponseErrorConfig<
-      | OrganisationsGetCurrentStatus400
-      | OrganisationsGetCurrentStatus401
-      | OrganisationsGetCurrentStatus403
-      | OrganisationsGetCurrentStatus404
-      | OrganisationsGetCurrentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsGetCurrentStatus200,
+    CurrentOrganisationPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function organisationsGetCurrentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/current`
  * @description The organisation named by the X-Barrels-Organisation header and the caller's role in it. 400 when the header is missing; 404 when the organisation is unknown or the caller is not an active member; 403 when the organisation is suspended.
  * @summary Read the active organisation
- * {@link /api/v1/organisations/current}
  */
 export function useOrganisationsGetCurrent<
-  TData = OrganisationsGetCurrentStatus200,
-  TQueryData = OrganisationsGetCurrentStatus200,
+  TData = CurrentOrganisationPublic,
+  TQueryData = CurrentOrganisationPublic,
   TQueryKey extends QueryKey = OrganisationsGetCurrentQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useOrganisationsGetCurrent<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsGetCurrentStatus200,
+        CurrentOrganisationPublic,
         ResponseErrorConfig<
-          | OrganisationsGetCurrentStatus400
-          | OrganisationsGetCurrentStatus401
-          | OrganisationsGetCurrentStatus403
-          | OrganisationsGetCurrentStatus404
-          | OrganisationsGetCurrentStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useOrganisationsGetCurrent<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useOrganisationsGetCurrent<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? organisationsGetCurrentQueryKey();
+    resolvedOptions?.queryKey ??
+    organisationsGetCurrentQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useOrganisationsGetCurrent<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsGetCurrentStatus400
-      | OrganisationsGetCurrentStatus401
-      | OrganisationsGetCurrentStatus403
-      | OrganisationsGetCurrentStatus404
-      | OrganisationsGetCurrentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

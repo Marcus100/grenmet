@@ -9,7 +9,6 @@ export type StaffUpdate = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   role: JanitorialStaffMemberPropertiesRoleEnum;
@@ -17,7 +16,6 @@ export type StaffUpdate = {
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

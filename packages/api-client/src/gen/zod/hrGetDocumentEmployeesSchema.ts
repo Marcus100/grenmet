@@ -15,9 +15,12 @@ export const hrGetDocumentEmployeesQuerySearchSchema = z
   .default("");
 
 export const hrGetDocumentEmployeesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetDocumentEmployeesQueryPageSchema = z
   .int()
   .min(1)
@@ -26,6 +29,9 @@ export const hrGetDocumentEmployeesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetDocumentEmployeesQuerySizeSchema = z
   .int()
   .min(1)
@@ -60,20 +66,8 @@ export const hrGetDocumentEmployeesErrorSchema = z.union([
 ]);
 
 export const hrGetDocumentEmployeesQuerySchema = z.object({
-  search: z.string().max(100).optional().default(""),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  search: hrGetDocumentEmployeesQuerySearchSchema,
+  organisation_id: hrGetDocumentEmployeesQueryOrganisationIdSchema,
+  page: hrGetDocumentEmployeesQueryPageSchema,
+  size: hrGetDocumentEmployeesQuerySizeSchema,
 });

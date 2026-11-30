@@ -13,8 +13,8 @@ export const refundPublicSchema = z.object({
   tier_name: z.string(),
   amount_minor: z.int(),
   method: refundCreatePropertiesMethodEnumSchema,
-  reference: z.union([z.string(), z.null()]).optional(),
-  refunded_by_name: z.union([z.string(), z.null()]).optional(),
+  reference: z.union([z.string(), z.null().nullable()]).optional(),
+  refunded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   refunded_at: z.iso.datetime(),
-  till_session_id: z.union([z.uuid(), z.null()]).optional(),
+  till_session_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

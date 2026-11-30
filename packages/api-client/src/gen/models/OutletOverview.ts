@@ -12,19 +12,16 @@ export type OutletOverview = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   title: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @default 'draft'
-   * @type string
    */
   status: ListingUpsertPropertiesStatusEnum;
   selling: boolean;

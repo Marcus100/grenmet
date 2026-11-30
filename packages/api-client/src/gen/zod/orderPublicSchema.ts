@@ -17,6 +17,8 @@ export const orderPublicSchema = z.object({
   tickets: z.array(ticketSummarySchema),
   status: orderPublicPropertiesStatusEnumSchema.optional().default("confirmed"),
   payment_required: z.boolean().optional().default(false),
-  checkout_url: z.union([z.string(), z.null()]).optional(),
-  payment_expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  checkout_url: z.union([z.string(), z.null().nullable()]).optional(),
+  payment_expires_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

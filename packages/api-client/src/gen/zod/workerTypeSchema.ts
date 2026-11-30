@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
+ */
 export const workerTypeSchema = z
   .enum(["SHIFT", "NON_SHIFT"])
   .describe(

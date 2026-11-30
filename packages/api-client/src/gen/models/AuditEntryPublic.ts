@@ -9,7 +9,6 @@ export type AuditEntryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   record_type: string;
@@ -24,7 +23,6 @@ export type AuditEntryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

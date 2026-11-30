@@ -11,15 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrDownloadDocument } from "../clients/hrDownloadDocument.js";
-import type {
-  HrDownloadDocumentOptions,
-  HrDownloadDocumentResponse,
-  HrDownloadDocumentStatus403,
-  HrDownloadDocumentStatus404,
-  HrDownloadDocumentStatus422,
-  HrDownloadDocumentStatus503,
-} from "../models/HrDownloadDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDownloadDocumentOptions = {
+  body?: never;
+  path: {
+    document_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type HrDownloadDocumentResponse =
+  | unknown
+  | ApiError
+  | ApiError
+  | ValidationErrorResponse
+  | unknown;
 
 export const hrDownloadDocumentQueryKey = ({
   path,
@@ -33,17 +44,17 @@ type HrDownloadDocumentQueryKey = ReturnType<typeof hrDownloadDocumentQueryKey>;
 export function hrDownloadDocumentQueryOptions(
   { path }: HrDownloadDocumentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrDownloadDocumentQueryKey({ path });
   return queryOptions<
     HrDownloadDocumentResponse,
     ResponseErrorConfig<
-      | HrDownloadDocumentStatus403
-      | HrDownloadDocumentStatus404
-      | HrDownloadDocumentStatus422
-      | HrDownloadDocumentStatus503
+      ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     HrDownloadDocumentResponse,
     typeof queryKey
@@ -61,9 +72,9 @@ export function hrDownloadDocumentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/documents/{document_id}/download`
  * @description Redirect to a short-lived presigned download URL. The access check runs on every request, so the link cannot be shared as a standing grant.
  * @summary Download an employee document
- * {@link /api/v1/hr/documents/:document_id/download}
  */
 export function useHrDownloadDocument<
   TData = HrDownloadDocumentResponse,
@@ -82,10 +93,7 @@ export function useHrDownloadDocument<
       QueryObserverOptions<
         HrDownloadDocumentResponse,
         ResponseErrorConfig<
-          | HrDownloadDocumentStatus403
-          | HrDownloadDocumentStatus404
-          | HrDownloadDocumentStatus422
-          | HrDownloadDocumentStatus503
+          ApiError | ApiError | ValidationErrorResponse | unknown
         >,
         TData,
         TQueryData,
@@ -93,7 +101,16 @@ export function useHrDownloadDocument<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,15 +129,8 @@ export function useHrDownloadDocument<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrDownloadDocumentStatus403
-      | HrDownloadDocumentStatus404
-      | HrDownloadDocumentStatus422
-      | HrDownloadDocumentStatus503
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

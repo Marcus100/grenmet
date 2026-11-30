@@ -15,9 +15,9 @@ export const timetableTripViewSchema = z.object({
   calendarId: z.int(),
   direction: transportDirectionSchema,
   departTime: z.string(),
-  arriveTime: z.union([z.string(), z.null()]),
+  arriveTime: z.union([z.string(), z.null().nullable()]),
   status: transportTripStatusSchema,
-  notes: z.union([z.string(), z.null()]),
-  sourceRef: z.union([z.string(), z.null()]),
+  notes: z.union([z.string(), z.null().nullable()]),
+  sourceRef: z.union([z.string(), z.null().nullable()]),
   stops: z.array(timetableStopTimeViewSchema),
 });

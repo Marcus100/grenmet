@@ -47,5 +47,6 @@ export const eregisterOverrideRegisterObservationBufrBodySchema =
   bufrOverrideRequestSchema;
 
 export const eregisterOverrideRegisterObservationBufrPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id:
+    eregisterOverrideRegisterObservationBufrPathObservationIdSchema,
 });

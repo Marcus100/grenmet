@@ -9,13 +9,13 @@ import { opsLogEditRuleSchema } from "./opsLogEditRuleSchema.js";
 export const opsLogPublicSchema = z.object({
   id: z.string(),
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
+  description: z.union([z.string(), z.null().nullable()]),
   edit_rule: opsLogEditRuleSchema.describe(
     "What may change after an entry is written."
   ),
-  edit_window_minutes: z.union([z.int(), z.null()]),
+  edit_window_minutes: z.union([z.int(), z.null().nullable()]),
   automatic_entries: z.boolean(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

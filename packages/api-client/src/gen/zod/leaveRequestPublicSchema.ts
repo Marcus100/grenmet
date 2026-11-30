@@ -10,10 +10,12 @@ import { requestStatusSchema } from "./requestStatusSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
 export const leaveRequestPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
   id: z.uuid(),
   user_id: z.uuid(),
   department_id: z.string(),
@@ -24,22 +26,22 @@ export const leaveRequestPublicSchema = z.object({
   days_with_pay: z.string(),
   days_without_pay: z.string(),
   professional_appointment_subtype: z
-    .union([profAppointmentTypeSchema, z.null()])
+    .union([profAppointmentTypeSchema, z.null().nullable()])
     .optional(),
-  reason: z.union([z.string(), z.null()]).optional(),
-  contact_phone: z.union([z.string(), z.null()]).optional(),
-  leave_address: z.union([z.string(), z.null()]).optional(),
-  travel_from_date: z.union([z.iso.date(), z.null()]).optional(),
-  travel_to_date: z.union([z.iso.date(), z.null()]).optional(),
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
+  contact_phone: z.union([z.string(), z.null().nullable()]).optional(),
+  leave_address: z.union([z.string(), z.null().nullable()]).optional(),
+  travel_from_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  travel_to_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
   salary_in_advance: z.boolean(),
   requires_acting_appointment: z.boolean(),
-  acting_officer_id: z.union([z.uuid(), z.null()]).optional(),
-  expected_return_date: z.union([z.iso.date(), z.null()]).optional(),
-  head_of_dept_comments: z.union([z.string(), z.null()]).optional(),
+  acting_officer_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  expected_return_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  head_of_dept_comments: z.union([z.string(), z.null().nullable()]).optional(),
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  department_name: z.union([z.string(), z.null()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  department_name: z.union([z.string(), z.null().nullable()]).optional(),
 });

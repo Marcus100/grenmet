@@ -9,26 +9,22 @@ export type BookingExceptionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   kind: BookingExceptionKind;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   reason: string | null;

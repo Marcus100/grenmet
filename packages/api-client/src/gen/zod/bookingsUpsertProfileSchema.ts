@@ -9,8 +9,11 @@ import { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 import { bookingProfileUpdateSchema } from "./bookingProfileUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsUpsertProfileHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -61,10 +64,6 @@ export const bookingsUpsertProfileBodySchema =
   );
 
 export const bookingsUpsertProfileHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsUpsertProfileHeaderXBarrelsOrganisationSchema,
 });

@@ -33,5 +33,5 @@ export const authDeleteRoleErrorSchema = z.union([
 ]);
 
 export const authDeleteRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authDeleteRolePathRoleIdSchema,
 });

@@ -5,9 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * A finished ``opslog-photo`` upload (``POST /storage/uploads``).
+ */
 export const opsLogAttachmentCreateSchema = z
   .object({
     file_id: z.uuid(),
-    caption: z.union([z.string().max(200), z.null()]).optional(),
+    caption: z.union([z.string().max(200), z.null().nullable()]).optional(),
   })
   .describe("A finished ``opslog-photo`` upload (``POST /storage/uploads``).");

@@ -7,7 +7,6 @@ export type RewardsGiftPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: string;
@@ -16,7 +15,6 @@ export type RewardsGiftPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   reversed_at?: string | null;

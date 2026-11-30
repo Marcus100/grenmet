@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsGetManifestPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetManifestQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -56,12 +59,9 @@ export const eventsGetManifestErrorSchema = z.union([
 ]);
 
 export const eventsGetManifestPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsGetManifestPathListingIdSchema,
 });
 
 export const eventsGetManifestQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetManifestQueryOrganiserSchema,
 });

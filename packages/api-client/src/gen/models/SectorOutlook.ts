@@ -9,19 +9,16 @@ export type SectorOutlook = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   as_of: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   window_start: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   window_end: string;
   complete: boolean;

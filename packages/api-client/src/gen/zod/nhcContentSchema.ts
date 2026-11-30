@@ -9,6 +9,6 @@ import { nhcEditionSchema } from "./nhcEditionSchema.js";
 
 export const nhcContentSchema = z.object({
   edition: nhcEditionSchema,
-  text: z.union([z.string(), z.null()]).optional(),
+  text: z.union([z.string(), z.null().nullable()]).optional(),
   decoded: z.record(z.string(), jsonValueSchema),
 });

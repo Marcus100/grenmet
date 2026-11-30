@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { bookingWorkingPeriodInSchema } from "./bookingWorkingPeriodInSchema.js";
 
+/**
+ * The provider's complete weekly plan; replaces what was there.
+ */
 export const bookingWorkingHoursUpdateSchema = z
   .object({
     periods: z.array(bookingWorkingPeriodInSchema).max(70),

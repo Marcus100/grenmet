@@ -52,5 +52,5 @@ export const capUpdatePredefinedAreaBodySchema =
   );
 
 export const capUpdatePredefinedAreaPathSchema = z.object({
-  area_id: z.uuid(),
+  area_id: capUpdatePredefinedAreaPathAreaIdSchema,
 });

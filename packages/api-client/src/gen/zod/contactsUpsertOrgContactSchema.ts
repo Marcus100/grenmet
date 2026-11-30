@@ -9,8 +9,11 @@ import { contactCreateSchema } from "./contactCreateSchema.js";
 import { contactDetailPublicSchema } from "./contactDetailPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsUpsertOrgContactHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -59,10 +62,6 @@ export const contactsUpsertOrgContactErrorSchema = z.union([
 export const contactsUpsertOrgContactBodySchema = contactCreateSchema;
 
 export const contactsUpsertOrgContactHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsUpsertOrgContactHeaderXBarrelsOrganisationSchema,
 });

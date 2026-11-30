@@ -11,17 +11,20 @@ import { organisationStatusSchema } from "./organisationStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const organisationsListAllQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const organisationsListAllQueryStatusSchema = z
-  .union([organisationStatusSchema, z.null()])
+  .union([organisationStatusSchema, z.null().nullable()])
   .optional();
 
 export const organisationsListAllQueryKindSchema = z
-  .union([organisationKindSchema, z.null()])
+  .union([organisationKindSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const organisationsListAllQueryPageSchema = z
   .int()
   .min(1)
@@ -30,6 +33,9 @@ export const organisationsListAllQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const organisationsListAllQuerySizeSchema = z
   .int()
   .min(1)
@@ -64,21 +70,9 @@ export const organisationsListAllErrorSchema = z.union([
 ]);
 
 export const organisationsListAllQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  status: z.union([organisationStatusSchema, z.null()]).optional(),
-  kind: z.union([organisationKindSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: organisationsListAllQueryQSchema,
+  status: organisationsListAllQueryStatusSchema,
+  kind: organisationsListAllQueryKindSchema,
+  page: organisationsListAllQueryPageSchema,
+  size: organisationsListAllQuerySizeSchema,
 });

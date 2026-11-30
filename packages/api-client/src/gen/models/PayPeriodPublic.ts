@@ -10,13 +10,11 @@ export type PayPeriodPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   calendar_id: string;
   calendar_name: string;
@@ -24,13 +22,11 @@ export type PayPeriodPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   status: PayPeriodStatus;

@@ -13,6 +13,9 @@ import { bookingPublicAddOnSchema } from "./bookingPublicAddOnSchema.js";
 import { bookingPublicProviderSchema } from "./bookingPublicProviderSchema.js";
 import { bookingPublicServiceSchema } from "./bookingPublicServiceSchema.js";
 
+/**
+ * What a client site needs to render its booking page.
+ */
 export const bookingStorefrontSchema = z
   .object({
     accepting_bookings: z
@@ -33,13 +36,13 @@ export const bookingStorefrontSchema = z
       .default(false)
       .describe("True when a paid deposit is never refunded on cancellation."),
     booking_policy: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "The business's plain-text booking policy, or null when it has none."
       ),
     about: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "What the business says about itself, as plain text, or null when it has written nothing. Show it above the services, with its line breaks kept and escaped as text; it is never HTML."
@@ -57,34 +60,34 @@ export const bookingStorefrontSchema = z
         "`business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it."
       ),
     deposit_instructions: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe("Plain text: how to pay the deposit to the business, or null."),
     late_fee: z
-      .union([bookingLateFeeSchema, z.null()])
+      .union([bookingLateFeeSchema, z.null().nullable()])
       .optional()
       .describe("The late-arrival fee rule, or null when none."),
     contact: bookingBusinessContactSchema.describe(
       "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
     ),
     brand_color: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "The business's accent colour as `#rrggbb`, or null when it has not set one. Not checked for contrast: the page decides how to use it."
       ),
     logo_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "Public https address of the business logo, or null when there is no logo or no public API address is configured. Load it as an image."
       ),
     cover_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Public https address of the cover photo, or null when there is no complete booking-cover upload or no public API address is configured."
       ),
     business_type: z
-      .union([bookingBusinessTypeSchema, z.null()])
+      .union([bookingBusinessTypeSchema, z.null().nullable()])
       .optional()
       .describe("The business's type for the home page filter, or null."),
     services: z.array(bookingPublicServiceSchema),

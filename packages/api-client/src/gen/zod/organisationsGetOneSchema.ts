@@ -40,5 +40,5 @@ export const organisationsGetOneErrorSchema = z.union([
 ]);
 
 export const organisationsGetOnePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsGetOnePathOrganisationIdSchema,
 });

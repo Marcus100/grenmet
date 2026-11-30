@@ -16,6 +16,6 @@ export const employeeBasicPayPublicSchema = z.object({
   standard_monthly_hours: z.string(),
   currency: z.string(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  reason: z.union([z.string(), z.null()]),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  reason: z.union([z.string(), z.null().nullable()]),
 });

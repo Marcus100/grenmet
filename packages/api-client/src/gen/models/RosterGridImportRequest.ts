@@ -8,24 +8,20 @@ export type RosterGridImportRequest = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   csv_text: string;
   /**
    * @default 'roster.csv'
-   * @type string | undefined
    */
   file_name?: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   publish?: boolean;
   /**

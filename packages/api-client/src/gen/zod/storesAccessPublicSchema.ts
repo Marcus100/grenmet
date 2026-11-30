@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * UI hint: the API still enforces every permission.
+ */
 export const storesAccessPublicSchema = z
   .object({
     organisation_id: z.string(),

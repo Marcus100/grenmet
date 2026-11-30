@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * A customer's booking request. Sent with an `Idempotency-Key` header.
+ */
 export const bookingPublicCreateSchema = z
   .object({
     service_id: z.uuid(),
     provider_id: z
-      .union([z.uuid(), z.null()])
+      .union([z.uuid(), z.null().nullable()])
       .optional()
       .describe("Omit to let the business pick any free provider."),
     starts_at: z.iso
@@ -17,8 +20,10 @@ export const bookingPublicCreateSchema = z
       .describe("A start time from the availability list."),
     customer_name: z.string().min(1).max(120),
     customer_email: z.email().max(254),
-    customer_phone: z.union([z.string().max(40), z.null()]).optional(),
-    notes: z.union([z.string().max(1000), z.null()]).optional(),
+    customer_phone: z
+      .union([z.string().max(40), z.null().nullable()])
+      .optional(),
+    notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
     add_on_ids: z
       .array(z.uuid())
       .max(5)
@@ -35,13 +40,15 @@ export const bookingPublicCreateSchema = z
         "The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none."
       ),
     email_proof: z
-      .union([z.string().max(1024), z.null()])
+      .union([z.string().max(1024), z.null().nullable()])
       .optional()
       .describe(
         "Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use."
       ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-    website: z.union([z.string().max(200), z.null()]).optional(),
+    turnstile_token: z
+      .union([z.string().max(2048), z.null().nullable()])
+      .optional(),
+    website: z.union([z.string().max(200), z.null().nullable()]).optional(),
   })
   .describe(
     "A customer's booking request. Sent with an `Idempotency-Key` header."

@@ -7,6 +7,9 @@ import * as z from "zod";
 import { entryKindSchema } from "./entryKindSchema.js";
 import { entryStatusSchema } from "./entryStatusSchema.js";
 
+/**
+ * A ledger entry as the funding organisation sees it: no account identity.
+ */
 export const rewardsOrgEntryPublicSchema = z
   .object({
     id: z.uuid(),
@@ -15,10 +18,10 @@ export const rewardsOrgEntryPublicSchema = z
     kind: entryKindSchema,
     amount: z.int(),
     status: entryStatusSchema,
-    source_type: z.union([z.string(), z.null()]),
-    reason: z.union([z.string(), z.null()]),
+    source_type: z.union([z.string(), z.null().nullable()]),
+    reason: z.union([z.string(), z.null().nullable()]),
     created_at: z.iso.datetime(),
-    settled_at: z.union([z.iso.datetime(), z.null()]),
+    settled_at: z.union([z.iso.datetime(), z.null().nullable()]),
   })
   .describe(
     "A ledger entry as the funding organisation sees it: no account identity."

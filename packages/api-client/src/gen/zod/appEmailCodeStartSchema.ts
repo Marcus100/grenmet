@@ -7,6 +7,6 @@ import * as z from "zod";
 
 export const appEmailCodeStartSchema = z.object({
   email: z.email(),
-  first_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().max(100), z.null()]).optional(),
+  first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

@@ -11,28 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrValidateCsv } from "../clients/hrValidateCsv.js";
-import type {
-  HrValidateCsvOptions,
-  HrValidateCsvStatus200,
-  HrValidateCsvStatus400,
-  HrValidateCsvStatus403,
-  HrValidateCsvStatus422,
-} from "../models/HrValidateCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterCsvValidationRequest } from "../models/RosterCsvValidationRequest.js";
+import type { RosterCsvValidationResponse } from "../models/RosterCsvValidationResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrValidateCsvOptions = {
+  body: RosterCsvValidationRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrValidateCsvMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/import-csv/validate" }] as const;
 
 export function hrValidateCsvMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrValidateCsvMutationKey();
   return mutationOptions<
-    HrValidateCsvStatus200,
-    ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
-    >,
+    RosterCsvValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateCsvOptions,
     TContext
   >({
@@ -44,22 +49,29 @@ export function hrValidateCsvMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/import-csv/validate`
  * @description Validate CSV content for roster import. Requires roster.import permission.
  * @summary Validate roster CSV
- * {@link /api/v1/hr/rosters/import-csv/validate}
  */
 export function useHrValidateCsv<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrValidateCsvStatus200,
-      ResponseErrorConfig<
-        HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
-      >,
+      RosterCsvValidationResponse,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrValidateCsvOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -70,19 +82,15 @@ export function useHrValidateCsv<TContext>(
   const baseOptions = hrValidateCsvMutationOptions(
     config
   ) as UseMutationOptions<
-    HrValidateCsvStatus200,
-    ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
-    >,
+    RosterCsvValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateCsvOptions,
     TContext
   >;
 
   return useMutation<
-    HrValidateCsvStatus200,
-    ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
-    >,
+    RosterCsvValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateCsvOptions,
     TContext
   >(
@@ -93,10 +101,8 @@ export function useHrValidateCsv<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrValidateCsvStatus200,
-    ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
-    >,
+    RosterCsvValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateCsvOptions,
     TContext
   >;

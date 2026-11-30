@@ -5,95 +5,170 @@
 
 import * as z from "zod";
 
+/**
+ * Structured FM-12 workbook values before TAC/BUFR encoding.
+ */
 export const synopWorkbookSchema = z
   .object({
-    report_type: z.union([z.string().max(8), z.null()]).optional(),
-    day: z.union([z.string().max(2), z.null()]).optional(),
-    time_utc: z.union([z.string().max(2), z.null()]).optional(),
-    station_id: z.union([z.string().max(5), z.null()]).optional(),
-    wind_indicator: z.union([z.string().max(2), z.null()]).optional(),
-    precip_indicator: z.union([z.string().max(2), z.null()]).optional(),
-    station_wx_indicator: z.union([z.string().max(2), z.null()]).optional(),
-    cloud_base: z.union([z.string().max(2), z.null()]).optional(),
-    visibility: z.union([z.string().max(2), z.null()]).optional(),
+    report_type: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    day: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    time_utc: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    station_id: z.union([z.string().max(5), z.null().nullable()]).optional(),
+    wind_indicator: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    precip_indicator: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    station_wx_indicator: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    cloud_base: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    visibility: z.union([z.string().max(2), z.null().nullable()]).optional(),
     barometer_reading: z
-      .union([z.string().max(8), z.null()])
+      .union([z.string().max(8), z.null().nullable()])
       .optional()
       .describe(
         "Barometer as read (paper column 17), in hPa with one decimal, for example 1013.2."
       ),
     visibility_km: z
-      .union([z.string().max(6), z.null()])
+      .union([z.string().max(6), z.null().nullable()])
       .optional()
       .describe(
         "Visibility as typed, in kilometres; the coded VV is derived from it."
       ),
-    total_cloud: z.union([z.string().max(2), z.null()]).optional(),
-    wind_dir: z.union([z.string().max(3), z.null()]).optional(),
-    wind_speed: z.union([z.string().max(3), z.null()]).optional(),
-    wind_gust: z.union([z.string().max(3), z.null()]).optional(),
-    air_temp: z.union([z.string().max(8), z.null()]).optional(),
-    wet_bulb: z.union([z.string().max(8), z.null()]).optional(),
-    dew_point: z.union([z.string().max(8), z.null()]).optional(),
-    relative_humidity: z.union([z.string().max(3), z.null()]).optional(),
-    station_pressure: z.union([z.string().max(8), z.null()]).optional(),
-    msl_pressure: z.union([z.string().max(8), z.null()]).optional(),
-    pressure_tendency: z.union([z.string().max(2), z.null()]).optional(),
-    pressure_change: z.union([z.string().max(4), z.null()]).optional(),
-    precip_amount: z.union([z.string().max(4), z.null()]).optional(),
-    precip_period: z.union([z.string().max(2), z.null()]).optional(),
-    present_wx: z.union([z.string().max(3), z.null()]).optional(),
-    past_wx_1: z.union([z.string().max(2), z.null()]).optional(),
-    past_wx_2: z.union([z.string().max(2), z.null()]).optional(),
-    low_cloud_amount: z.union([z.string().max(2), z.null()]).optional(),
-    low_cloud_type: z.union([z.string().max(2), z.null()]).optional(),
-    mid_cloud_type: z.union([z.string().max(2), z.null()]).optional(),
-    high_cloud_type: z.union([z.string().max(2), z.null()]).optional(),
-    s3_state_of_sky: z.union([z.string().max(8), z.null()]).optional(),
-    s3_cloud_dir_low: z.union([z.string().max(3), z.null()]).optional(),
-    s3_cloud_dir_mid: z.union([z.string().max(3), z.null()]).optional(),
-    s3_cloud_dir_high: z.union([z.string().max(3), z.null()]).optional(),
-    s3_max_temp: z.union([z.string().max(8), z.null()]).optional(),
-    s3_min_temp: z.union([z.string().max(8), z.null()]).optional(),
-    s3_baro_change_24h: z.union([z.string().max(8), z.null()]).optional(),
-    s3_rainfall_24h: z.union([z.string().max(4), z.null()]).optional(),
-    s3_layer1_amount: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer1_form: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer1_height: z.union([z.string().max(4), z.null()]).optional(),
-    s3_layer2_amount: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer2_form: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer2_height: z.union([z.string().max(4), z.null()]).optional(),
-    s3_layer3_amount: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer3_form: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer3_height: z.union([z.string().max(4), z.null()]).optional(),
-    s3_layer4_amount: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer4_form: z.union([z.string().max(2), z.null()]).optional(),
-    s3_layer4_height: z.union([z.string().max(4), z.null()]).optional(),
-    s3_special_phenomena: z.union([z.string().max(120), z.null()]).optional(),
+    total_cloud: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    wind_dir: z.union([z.string().max(3), z.null().nullable()]).optional(),
+    wind_speed: z.union([z.string().max(3), z.null().nullable()]).optional(),
+    wind_gust: z.union([z.string().max(3), z.null().nullable()]).optional(),
+    air_temp: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    wet_bulb: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    dew_point: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    relative_humidity: z
+      .union([z.string().max(3), z.null().nullable()])
+      .optional(),
+    station_pressure: z
+      .union([z.string().max(8), z.null().nullable()])
+      .optional(),
+    msl_pressure: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    pressure_tendency: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    pressure_change: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    precip_amount: z.union([z.string().max(4), z.null().nullable()]).optional(),
+    precip_period: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    present_wx: z.union([z.string().max(3), z.null().nullable()]).optional(),
+    past_wx_1: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    past_wx_2: z.union([z.string().max(2), z.null().nullable()]).optional(),
+    low_cloud_amount: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    low_cloud_type: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    mid_cloud_type: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    high_cloud_type: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_state_of_sky: z
+      .union([z.string().max(8), z.null().nullable()])
+      .optional(),
+    s3_cloud_dir_low: z
+      .union([z.string().max(3), z.null().nullable()])
+      .optional(),
+    s3_cloud_dir_mid: z
+      .union([z.string().max(3), z.null().nullable()])
+      .optional(),
+    s3_cloud_dir_high: z
+      .union([z.string().max(3), z.null().nullable()])
+      .optional(),
+    s3_max_temp: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    s3_min_temp: z.union([z.string().max(8), z.null().nullable()]).optional(),
+    s3_baro_change_24h: z
+      .union([z.string().max(8), z.null().nullable()])
+      .optional(),
+    s3_rainfall_24h: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    s3_layer1_amount: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer1_form: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer1_height: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    s3_layer2_amount: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer2_form: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer2_height: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    s3_layer3_amount: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer3_form: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer3_height: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    s3_layer4_amount: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer4_form: z
+      .union([z.string().max(2), z.null().nullable()])
+      .optional(),
+    s3_layer4_height: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    s3_special_phenomena: z
+      .union([z.string().max(120), z.null().nullable()])
+      .optional(),
     s3_group_909: z
-      .union([z.string().max(8), z.null()])
+      .union([z.string().max(8), z.null().nullable()])
       .optional()
       .describe(
         "Precipitation timing and duration (909Rtdc), the Region IV group 9SpSpspsp with SpSp 09, reported with 6RRRtR: five digits starting 909. Rt and dc are not decoded."
       ),
-    time_mark_anemograph: z.union([z.string().max(16), z.null()]).optional(),
-    time_mark_barograph: z.union([z.string().max(16), z.null()]).optional(),
-    time_mark_rain_recorder: z.union([z.string().max(16), z.null()]).optional(),
-    time_mark_thermohygrograph: z
-      .union([z.string().max(16), z.null()])
+    time_mark_anemograph: z
+      .union([z.string().max(16), z.null().nullable()])
       .optional(),
-    s3_sunshine_24h: z.union([z.string().max(3), z.null()]).optional(),
-    s3_ground_state: z.union([z.string().max(1), z.null()]).optional(),
-    s3_ground_jjj: z.union([z.string().max(3), z.null()]).optional(),
-    s5_national: z.union([z.string().max(400), z.null()]).optional(),
-    s3_remarks: z.union([z.string().max(4000), z.null()]).optional(),
+    time_mark_barograph: z
+      .union([z.string().max(16), z.null().nullable()])
+      .optional(),
+    time_mark_rain_recorder: z
+      .union([z.string().max(16), z.null().nullable()])
+      .optional(),
+    time_mark_thermohygrograph: z
+      .union([z.string().max(16), z.null().nullable()])
+      .optional(),
+    s3_sunshine_24h: z
+      .union([z.string().max(3), z.null().nullable()])
+      .optional(),
+    s3_ground_state: z
+      .union([z.string().max(1), z.null().nullable()])
+      .optional(),
+    s3_ground_jjj: z.union([z.string().max(3), z.null().nullable()]).optional(),
+    s5_national: z.union([z.string().max(400), z.null().nullable()]).optional(),
+    s3_remarks: z.union([z.string().max(4000), z.null().nullable()]).optional(),
     metar_text: z
-      .union([z.string().max(400), z.null()])
+      .union([z.string().max(400), z.null().nullable()])
       .optional()
       .describe(
         "The METAR typed or copied by the observer; each element is compared with the observation (warnings only)."
       ),
-    observer_initials: z.union([z.string().max(4), z.null()]).optional(),
-    notes: z.union([z.string().max(4000), z.null()]).optional(),
+    observer_initials: z
+      .union([z.string().max(4), z.null().nullable()])
+      .optional(),
+    notes: z.union([z.string().max(4000), z.null().nullable()]).optional(),
   })
   .describe("Structured FM-12 workbook values before TAC/BUFR encoding.");

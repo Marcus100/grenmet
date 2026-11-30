@@ -9,7 +9,6 @@ export type StoredFile = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -22,7 +21,6 @@ export type StoredFile = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   completed_at?: string | null;

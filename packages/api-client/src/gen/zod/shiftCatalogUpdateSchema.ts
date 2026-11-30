@@ -7,14 +7,16 @@ import * as z from "zod";
 import { shiftCategorySchema } from "./shiftCategorySchema.js";
 
 export const shiftCatalogUpdateSchema = z.object({
-  label: z.union([z.string().max(120), z.null()]).optional(),
-  category: z.union([shiftCategorySchema, z.null()]).optional(),
-  start_time: z.union([z.string().max(5), z.null()]).optional(),
-  end_time: z.union([z.string().max(5), z.null()]).optional(),
-  ends_next_day: z.union([z.boolean(), z.null()]).optional(),
-  break_minutes: z.union([z.int().min(0).max(240), z.null()]).optional(),
-  counts_as_work_hours: z.union([z.boolean(), z.null()]).optional(),
-  needs_reason: z.union([z.boolean(), z.null()]).optional(),
-  needs_approval: z.union([z.boolean(), z.null()]).optional(),
-  is_active: z.union([z.boolean(), z.null()]).optional(),
+  label: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  category: z.union([shiftCategorySchema, z.null().nullable()]).optional(),
+  start_time: z.union([z.string().max(5), z.null().nullable()]).optional(),
+  end_time: z.union([z.string().max(5), z.null().nullable()]).optional(),
+  ends_next_day: z.union([z.boolean(), z.null().nullable()]).optional(),
+  break_minutes: z
+    .union([z.int().min(0).max(240), z.null().nullable()])
+    .optional(),
+  counts_as_work_hours: z.union([z.boolean(), z.null().nullable()]).optional(),
+  needs_reason: z.union([z.boolean(), z.null().nullable()]).optional(),
+  needs_approval: z.union([z.boolean(), z.null().nullable()]).optional(),
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

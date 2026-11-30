@@ -9,7 +9,7 @@ export const attendanceSaveSchema = z.object({
   roster_assignment_id: z.uuid(),
   expected_revision: z.int().min(0).optional().default(0),
   arrived_at: z.iso.datetime(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   break_minutes: z.int().min(0).max(1440).optional().default(0),
-  notes: z.union([z.string().max(500), z.null()]).optional(),
+  notes: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

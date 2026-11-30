@@ -11,8 +11,8 @@ export const timesheetEntryPublicSchema = z.object({
   id: z.uuid(),
   timesheet_id: z.uuid(),
   entry_date: z.iso.date(),
-  shift_code: z.union([z.string(), z.null()]).optional(),
-  roster_assignment_id: z.union([z.uuid(), z.null()]).optional(),
+  shift_code: z.union([z.string(), z.null().nullable()]).optional(),
+  roster_assignment_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   roster_hours: z.string(),
   actual_hours: z.string(),
   total_hours: z.string(),
@@ -20,7 +20,7 @@ export const timesheetEntryPublicSchema = z.object({
   break_hours: z.string(),
   hours_worked: z.string(),
   medical_certificate_attached: z.boolean(),
-  comments: z.union([z.string(), z.null()]).optional(),
+  comments: z.union([z.string(), z.null().nullable()]).optional(),
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
   overtime_bands: z
     .array(overtimeBandPublicSchema)

@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const emergencyContactPublicSchema = z.object({
-  name: z.union([z.string(), z.null()]).optional(),
-  phone: z.union([z.string(), z.null()]).optional(),
-  relationship: z.union([z.string(), z.null()]).optional(),
+  name: z.union([z.string(), z.null().nullable()]).optional(),
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  relationship: z.union([z.string(), z.null().nullable()]).optional(),
 });

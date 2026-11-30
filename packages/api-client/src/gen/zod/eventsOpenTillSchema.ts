@@ -12,8 +12,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsOpenTillPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsOpenTillQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -59,12 +62,9 @@ export const eventsOpenTillErrorSchema = z.union([
 export const eventsOpenTillBodySchema = tillOpenSchema;
 
 export const eventsOpenTillPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOpenTillPathListingIdSchema,
 });
 
 export const eventsOpenTillQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsOpenTillQueryOrganiserSchema,
 });

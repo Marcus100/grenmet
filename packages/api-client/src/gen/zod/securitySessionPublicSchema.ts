@@ -6,12 +6,12 @@
 import * as z from "zod";
 
 export const securitySessionPublicSchema = z.object({
-  mfa_verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  mfa_verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   id: z.string(),
-  app_name: z.union([z.string(), z.null()]).optional(),
+  app_name: z.union([z.string(), z.null().nullable()]).optional(),
   client_type: z.string(),
-  user_agent: z.union([z.string(), z.null()]).optional(),
-  ip_address: z.union([z.string(), z.null()]).optional(),
+  user_agent: z.union([z.string(), z.null().nullable()]).optional(),
+  ip_address: z.union([z.string(), z.null().nullable()]).optional(),
   last_used_at: z.iso.datetime(),
   expires_at: z.iso.datetime(),
 });

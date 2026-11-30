@@ -6,18 +6,23 @@
 import * as z from "zod";
 import { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 
+/**
+ * A role a member holds. Display names only; never email addresses.
+ */
 export const membershipGrantPublicSchema = z
   .object({
     id: z.string(),
     membership_id: z.string(),
     member_name: z.string(),
     role_key: z.string(),
-    granted_by_name: z.union([z.string(), z.null()]).optional(),
+    granted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
     granted_at: z.iso.datetime(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     active: z.boolean().optional().default(true),
-    inactive_reason: z.union([grantInactiveReasonSchema, z.null()]).optional(),
+    inactive_reason: z
+      .union([grantInactiveReasonSchema, z.null().nullable()])
+      .optional(),
   })
   .describe(
     "A role a member holds. Display names only; never email addresses."

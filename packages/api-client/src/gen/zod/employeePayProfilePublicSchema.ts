@@ -8,11 +8,11 @@ import * as z from "zod";
 export const employeePayProfilePublicSchema = z.object({
   user_id: z.uuid(),
   employee_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]),
+  employee_number: z.union([z.string(), z.null().nullable()]),
   department_id: z.string(),
-  calendar_id: z.union([z.uuid(), z.null()]),
-  shift_worker: z.union([z.boolean(), z.null()]),
+  calendar_id: z.union([z.uuid(), z.null().nullable()]),
+  shift_worker: z.union([z.boolean(), z.null().nullable()]),
   effective_shift_worker: z.boolean(),
-  payroll_reference: z.union([z.string(), z.null()]),
-  calendar_override_reason: z.union([z.string(), z.null()]),
+  payroll_reference: z.union([z.string(), z.null().nullable()]),
+  calendar_override_reason: z.union([z.string(), z.null().nullable()]),
 });

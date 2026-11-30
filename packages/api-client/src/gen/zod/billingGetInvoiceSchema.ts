@@ -39,5 +39,5 @@ export const billingGetInvoiceErrorSchema = z.union([
 ]);
 
 export const billingGetInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingGetInvoicePathInvoiceIdSchema,
 });

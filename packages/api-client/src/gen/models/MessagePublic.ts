@@ -9,7 +9,6 @@ export type MessagePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   author: PersonChip | null;
@@ -17,7 +16,6 @@ export type MessagePublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   sent_at: string;
   mine: boolean;

@@ -50,5 +50,5 @@ export const hrConfirmMyDeductionErrorSchema = z.union([
 ]);
 
 export const hrConfirmMyDeductionPathSchema = z.object({
-  deduction_id: z.uuid(),
+  deduction_id: hrConfirmMyDeductionPathDeductionIdSchema,
 });

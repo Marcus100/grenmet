@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { printixEventPageSchema } from "./printixEventPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const printixListOrgEventsQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const printixListOrgEventsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const printixListOrgEventsQuerySizeSchema = z
   .int()
   .min(1)
@@ -24,8 +30,11 @@ export const printixListOrgEventsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixListOrgEventsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -61,27 +70,11 @@ export const printixListOrgEventsErrorSchema = z.union([
 ]);
 
 export const printixListOrgEventsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: printixListOrgEventsQueryPageSchema,
+  size: printixListOrgEventsQuerySizeSchema,
 });
 
 export const printixListOrgEventsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation":
+    printixListOrgEventsHeaderXBarrelsOrganisationSchema,
 });

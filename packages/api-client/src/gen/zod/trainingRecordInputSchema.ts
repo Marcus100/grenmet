@@ -13,6 +13,6 @@ export const trainingRecordInputSchema = z.object({
   provider: z.string().min(1).max(200),
   completed_on: z.iso.date(),
   result: trainingRecordInputPropertiesResultEnumSchema,
-  expires_on: z.union([z.iso.date(), z.null()]).optional(),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
+  expires_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
 });

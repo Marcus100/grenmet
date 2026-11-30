@@ -44,5 +44,5 @@ export const capDeletePredefinedAreaErrorSchema = z.union([
 ]);
 
 export const capDeletePredefinedAreaPathSchema = z.object({
-  area_id: z.uuid(),
+  area_id: capDeletePredefinedAreaPathAreaIdSchema,
 });

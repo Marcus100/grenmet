@@ -15,19 +15,19 @@ export const hrListTerminalPunchesQueryDepartmentIdSchema = z
   .max(64);
 
 export const hrListTerminalPunchesQueryOutcomeSchema = z
-  .union([terminalAttentionOutcomeSchema, z.null()])
+  .union([terminalAttentionOutcomeSchema, z.null().nullable()])
   .optional();
 
 export const hrListTerminalPunchesQueryTerminalSchema = z
-  .union([z.string().min(1).max(60), z.null()])
+  .union([z.string().min(1).max(60), z.null().nullable()])
   .optional();
 
 export const hrListTerminalPunchesQueryFromDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const hrListTerminalPunchesQueryToDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const hrListTerminalPunchesQueryLimitSchema = z
@@ -74,11 +74,11 @@ export const hrListTerminalPunchesErrorSchema = z.union([
 ]);
 
 export const hrListTerminalPunchesQuerySchema = z.object({
-  department_id: z.string().min(1).max(64),
-  outcome: z.union([terminalAttentionOutcomeSchema, z.null()]).optional(),
-  terminal: z.union([z.string().min(1).max(60), z.null()]).optional(),
-  from_date: z.union([z.iso.date(), z.null()]).optional(),
-  to_date: z.union([z.iso.date(), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  department_id: hrListTerminalPunchesQueryDepartmentIdSchema,
+  outcome: hrListTerminalPunchesQueryOutcomeSchema,
+  terminal: hrListTerminalPunchesQueryTerminalSchema,
+  from_date: hrListTerminalPunchesQueryFromDateSchema,
+  to_date: hrListTerminalPunchesQueryToDateSchema,
+  limit: hrListTerminalPunchesQueryLimitSchema,
+  offset: hrListTerminalPunchesQueryOffsetSchema,
 });

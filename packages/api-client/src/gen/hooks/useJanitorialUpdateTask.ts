@@ -11,34 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialUpdateTask } from "../clients/janitorialUpdateTask.js";
-import type {
-  JanitorialUpdateTaskOptions,
-  JanitorialUpdateTaskStatus200,
-  JanitorialUpdateTaskStatus403,
-  JanitorialUpdateTaskStatus404,
-  JanitorialUpdateTaskStatus409,
-  JanitorialUpdateTaskStatus422,
-  JanitorialUpdateTaskStatus503,
-} from "../models/JanitorialUpdateTask.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialTask } from "../models/JanitorialTask.js";
+import type { TaskUpdate } from "../models/TaskUpdate.js";
+
+type JanitorialUpdateTaskOptions = {
+  body: TaskUpdate;
+  path: {
+    task_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialUpdateTaskMutationKey = () =>
   [{ url: "/api/v1/janitorial/tasks/:task_id" }] as const;
 
 export function janitorialUpdateTaskMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialUpdateTaskMutationKey();
   return mutationOptions<
-    JanitorialUpdateTaskStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateTaskStatus403
-      | JanitorialUpdateTaskStatus404
-      | JanitorialUpdateTaskStatus409
-      | JanitorialUpdateTaskStatus422
-      | JanitorialUpdateTaskStatus503
-    >,
+    JanitorialTask,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateTaskOptions,
     TContext
   >({
@@ -55,26 +55,29 @@ export function janitorialUpdateTaskMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/janitorial/tasks/{task_id}`
  * @description Changes a task's activity, frequency, mode or active state. Send the revision you last read.
  * @summary Update a task
- * {@link /api/v1/janitorial/tasks/:task_id}
  */
 export function useJanitorialUpdateTask<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialUpdateTaskStatus200,
-      ResponseErrorConfig<
-        | JanitorialUpdateTaskStatus403
-        | JanitorialUpdateTaskStatus404
-        | JanitorialUpdateTaskStatus409
-        | JanitorialUpdateTaskStatus422
-        | JanitorialUpdateTaskStatus503
-      >,
+      JanitorialTask,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialUpdateTaskOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,27 +89,15 @@ export function useJanitorialUpdateTask<TContext>(
   const baseOptions = janitorialUpdateTaskMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialUpdateTaskStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateTaskStatus403
-      | JanitorialUpdateTaskStatus404
-      | JanitorialUpdateTaskStatus409
-      | JanitorialUpdateTaskStatus422
-      | JanitorialUpdateTaskStatus503
-    >,
+    JanitorialTask,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateTaskOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialUpdateTaskStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateTaskStatus403
-      | JanitorialUpdateTaskStatus404
-      | JanitorialUpdateTaskStatus409
-      | JanitorialUpdateTaskStatus422
-      | JanitorialUpdateTaskStatus503
-    >,
+    JanitorialTask,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateTaskOptions,
     TContext
   >(
@@ -117,14 +108,8 @@ export function useJanitorialUpdateTask<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialUpdateTaskStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateTaskStatus403
-      | JanitorialUpdateTaskStatus404
-      | JanitorialUpdateTaskStatus409
-      | JanitorialUpdateTaskStatus422
-      | JanitorialUpdateTaskStatus503
-    >,
+    JanitorialTask,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateTaskOptions,
     TContext
   >;

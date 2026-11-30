@@ -9,7 +9,7 @@ import { payrollDepartmentSettingsPublicSchema } from "./payrollDepartmentSettin
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListPayrollDepartmentSettingsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const hrListPayrollDepartmentSettingsStatus200Schema =
@@ -48,5 +48,5 @@ export const hrListPayrollDepartmentSettingsErrorSchema = z.union([
 ]);
 
 export const hrListPayrollDepartmentSettingsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayrollDepartmentSettingsQueryOrganisationIdSchema,
 });

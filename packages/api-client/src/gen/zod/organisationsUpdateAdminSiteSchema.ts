@@ -46,5 +46,5 @@ export const organisationsUpdateAdminSiteBodySchema =
   );
 
 export const organisationsUpdateAdminSitePathSchema = z.object({
-  site_id: z.string(),
+  site_id: organisationsUpdateAdminSitePathSiteIdSchema,
 });

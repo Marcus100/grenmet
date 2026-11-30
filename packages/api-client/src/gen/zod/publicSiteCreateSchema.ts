@@ -20,11 +20,11 @@ export const publicSiteCreateSchema = z.object({
         .string()
         .max(255)
         .regex(/^https?:\/\/[^/\s?#]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional()
     .describe("Origin only, e.g. https://barrels.gd"),
-  contact_recipient: z.union([z.email(), z.null()]).optional(),
+  contact_recipient: z.union([z.email(), z.null().nullable()]).optional(),
   accepts_contact: z.boolean().optional().default(false),
   accepts_subscriptions: z.boolean().optional().default(false),
   turnstile_mode: turnstileModeSchema
@@ -33,6 +33,10 @@ export const publicSiteCreateSchema = z.object({
     .describe(
       "Bot check for one public site's forms.\n\n``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check\nand ``enforce`` requires the site's own secret (503 while it is unset)."
     ),
-  turnstile_site_key: z.union([z.string().max(255), z.null()]).optional(),
-  turnstile_secret: z.union([z.string().min(1).max(255), z.null()]).optional(),
+  turnstile_site_key: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  turnstile_secret: z
+    .union([z.string().min(1).max(255), z.null().nullable()])
+    .optional(),
 });

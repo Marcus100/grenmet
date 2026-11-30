@@ -54,7 +54,7 @@ export const eventsListVerificationCasesErrorSchema = z.union([
 ]);
 
 export const eventsListVerificationCasesQuerySchema = z.object({
-  status: verificationStatusSchema.optional().default("pending"),
-  page: z.int().min(1).max(1000000).optional().default(1),
-  size: z.int().min(1).max(100).optional().default(25),
+  status: eventsListVerificationCasesQueryStatusSchema,
+  page: eventsListVerificationCasesQueryPageSchema,
+  size: eventsListVerificationCasesQuerySizeSchema,
 });

@@ -9,7 +9,6 @@ export type TierPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
@@ -18,17 +17,14 @@ export type TierPublic = {
   allocation: number;
   /**
    * @default 4
-   * @type integer | undefined
    */
   per_account_limit?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   remaining?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   held?: number;
 };

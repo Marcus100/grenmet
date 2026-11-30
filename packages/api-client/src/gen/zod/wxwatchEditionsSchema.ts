@@ -10,23 +10,23 @@ import { nhcPageSchema } from "./nhcPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchEditionsQueryFamilySchema = z
-  .union([nhcEditionPropertiesFamilyEnumSchema, z.null()])
+  .union([nhcEditionPropertiesFamilyEnumSchema, z.null().nullable()])
   .optional();
 
 export const wxwatchEditionsQueryProductSchema = z
-  .union([z.string().max(300), z.null()])
+  .union([z.string().max(300), z.null().nullable()])
   .optional();
 
 export const wxwatchEditionsQueryStormSchema = z
-  .union([z.string().regex(/^al\d{6}$/), z.null()])
+  .union([z.string().regex(/^al\d{6}$/), z.null().nullable()])
   .optional();
 
 export const wxwatchEditionsQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const wxwatchEditionsQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const wxwatchEditionsQueryLatestSchema = z
@@ -80,12 +80,12 @@ export const wxwatchEditionsErrorSchema = z.union([
 ]);
 
 export const wxwatchEditionsQuerySchema = z.object({
-  family: z.union([nhcEditionPropertiesFamilyEnumSchema, z.null()]).optional(),
-  product: z.union([z.string().max(300), z.null()]).optional(),
-  storm: z.union([z.string().regex(/^al\d{6}$/), z.null()]).optional(),
-  start: z.union([z.iso.date(), z.null()]).optional(),
-  end: z.union([z.iso.date(), z.null()]).optional(),
-  latest: z.boolean().optional().default(true),
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  family: wxwatchEditionsQueryFamilySchema,
+  product: wxwatchEditionsQueryProductSchema,
+  storm: wxwatchEditionsQueryStormSchema,
+  start: wxwatchEditionsQueryStartSchema,
+  end: wxwatchEditionsQueryEndSchema,
+  latest: wxwatchEditionsQueryLatestSchema,
+  offset: wxwatchEditionsQueryOffsetSchema,
+  limit: wxwatchEditionsQueryLimitSchema,
 });

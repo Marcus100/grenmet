@@ -10,11 +10,11 @@ export const employeeDeductionCreateSchema = z.object({
   user_id: z.uuid(),
   deduction_type_id: z.uuid(),
   employee_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
   authorisation_reference: z
-    .union([z.string().min(3).max(200), z.null()])
+    .union([z.string().min(3).max(200), z.null().nullable()])
     .optional(),
 });

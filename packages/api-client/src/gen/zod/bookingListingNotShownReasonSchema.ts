@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * Why a business is not on the home page. The values are the keys of
+ * ``service.listing_conditions``.
+ */
 export const bookingListingNotShownReasonSchema = z
   .enum([
     "not_listed",

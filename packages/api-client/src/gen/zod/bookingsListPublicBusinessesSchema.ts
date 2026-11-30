@@ -11,15 +11,18 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const bookingsListPublicBusinessesQueryQSchema = z
-  .union([z.string().max(80), z.null()])
+  .union([z.string().max(80), z.null().nullable()])
   .optional();
 
 export const bookingsListPublicBusinessesQueryCategorySchema = z
-  .union([z.string().max(80), z.null()])
+  .union([z.string().max(80), z.null().nullable()])
   .optional();
 
+/**
+ * Keep one business type.
+ */
 export const bookingsListPublicBusinessesQueryTypeSchema = z
-  .union([bookingBusinessTypeSchema, z.null()])
+  .union([bookingBusinessTypeSchema, z.null().nullable()])
   .optional()
   .describe("Keep one business type.");
 
@@ -52,11 +55,8 @@ export const bookingsListPublicBusinessesErrorSchema = z.union([
 ]);
 
 export const bookingsListPublicBusinessesQuerySchema = z.object({
-  q: z.union([z.string().max(80), z.null()]).optional(),
-  category: z.union([z.string().max(80), z.null()]).optional(),
-  type: z
-    .union([bookingBusinessTypeSchema, z.null()])
-    .optional()
-    .describe("Keep one business type."),
-  page: z.int().min(1).max(1000).optional().default(1),
+  q: bookingsListPublicBusinessesQueryQSchema,
+  category: bookingsListPublicBusinessesQueryCategorySchema,
+  type: bookingsListPublicBusinessesQueryTypeSchema,
+  page: bookingsListPublicBusinessesQueryPageSchema,
 });

@@ -42,5 +42,5 @@ export const printixSetEventOrganisationBodySchema =
   printixEventOrganisationUpdateSchema;
 
 export const printixSetEventOrganisationPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixSetEventOrganisationPathEventIdSchema,
 });

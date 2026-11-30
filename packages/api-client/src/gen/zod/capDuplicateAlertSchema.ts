@@ -39,5 +39,5 @@ export const capDuplicateAlertErrorSchema = z.union([
 ]);
 
 export const capDuplicateAlertPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capDuplicateAlertPathAlertIdSchema,
 });

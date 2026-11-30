@@ -10,13 +10,16 @@ import { paymentIntentListPublicSchema } from "./paymentIntentListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const paymentsAdminListIntentsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const paymentsAdminListIntentsQueryStatusSchema = z
-  .union([intentStatusSchema, z.null()])
+  .union([intentStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const paymentsAdminListIntentsQueryPageSchema = z
   .int()
   .min(1)
@@ -25,6 +28,9 @@ export const paymentsAdminListIntentsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const paymentsAdminListIntentsQuerySizeSchema = z
   .int()
   .min(1)
@@ -59,20 +65,8 @@ export const paymentsAdminListIntentsErrorSchema = z.union([
 ]);
 
 export const paymentsAdminListIntentsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  status: z.union([intentStatusSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: paymentsAdminListIntentsQueryOrganisationIdSchema,
+  status: paymentsAdminListIntentsQueryStatusSchema,
+  page: paymentsAdminListIntentsQueryPageSchema,
+  size: paymentsAdminListIntentsQuerySizeSchema,
 });

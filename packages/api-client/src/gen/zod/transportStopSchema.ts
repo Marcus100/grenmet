@@ -7,11 +7,11 @@ import * as z from "zod";
 
 export const transportStopSchema = z.object({
   id: z.int(),
-  code: z.union([z.string(), z.null()]),
+  code: z.union([z.string(), z.null().nullable()]),
   name: z.string(),
-  landmark: z.union([z.string(), z.null()]),
-  latitude: z.union([z.number(), z.null()]),
-  longitude: z.union([z.number(), z.null()]),
+  landmark: z.union([z.string(), z.null().nullable()]),
+  latitude: z.union([z.number(), z.null().nullable()]),
+  longitude: z.union([z.number(), z.null().nullable()]),
   active: z.boolean(),
   routeNumbers: z
     .array(z.int())

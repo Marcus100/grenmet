@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixUnvoidTicket } from "../clients/printixUnvoidTicket.js";
-import type {
-  PrintixUnvoidTicketOptions,
-  PrintixUnvoidTicketStatus200,
-  PrintixUnvoidTicketStatus401,
-  PrintixUnvoidTicketStatus403,
-  PrintixUnvoidTicketStatus404,
-  PrintixUnvoidTicketStatus409,
-  PrintixUnvoidTicketStatus422,
-} from "../models/PrintixUnvoidTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPublic } from "../models/PrintixTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixUnvoidTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixUnvoidTicketMutationKey = () =>
   [{ url: "/api/v1/printix/admin/tickets/:ticket_id/unvoid" }] as const;
 
 export function printixUnvoidTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixUnvoidTicketMutationKey();
   return mutationOptions<
-    PrintixUnvoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidTicketStatus401
-      | PrintixUnvoidTicketStatus403
-      | PrintixUnvoidTicketStatus404
-      | PrintixUnvoidTicketStatus409
-      | PrintixUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixUnvoidTicketOptions,
     TContext
@@ -54,26 +56,31 @@ export function printixUnvoidTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.
  * @summary Restore a void Printix ticket
- * {@link /api/v1/printix/admin/tickets/:ticket_id/unvoid}
  */
 export function usePrintixUnvoidTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixUnvoidTicketStatus200,
+      PrintixTicketPublic,
       ResponseErrorConfig<
-        | PrintixUnvoidTicketStatus401
-        | PrintixUnvoidTicketStatus403
-        | PrintixUnvoidTicketStatus404
-        | PrintixUnvoidTicketStatus409
-        | PrintixUnvoidTicketStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixUnvoidTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function usePrintixUnvoidTicket<TContext>(
   const baseOptions = printixUnvoidTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixUnvoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidTicketStatus401
-      | PrintixUnvoidTicketStatus403
-      | PrintixUnvoidTicketStatus404
-      | PrintixUnvoidTicketStatus409
-      | PrintixUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixUnvoidTicketOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixUnvoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidTicketStatus401
-      | PrintixUnvoidTicketStatus403
-      | PrintixUnvoidTicketStatus404
-      | PrintixUnvoidTicketStatus409
-      | PrintixUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixUnvoidTicketOptions,
     TContext
@@ -116,13 +115,9 @@ export function usePrintixUnvoidTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixUnvoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidTicketStatus401
-      | PrintixUnvoidTicketStatus403
-      | PrintixUnvoidTicketStatus404
-      | PrintixUnvoidTicketStatus409
-      | PrintixUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixUnvoidTicketOptions,
     TContext

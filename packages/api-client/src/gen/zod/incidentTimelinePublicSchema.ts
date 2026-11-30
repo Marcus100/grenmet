@@ -13,7 +13,7 @@ export const incidentTimelinePublicSchema = z.object({
   ),
   occurred_at: z.iso.datetime(),
   author_id: z.uuid(),
-  author_name: z.union([z.string(), z.null()]),
+  author_name: z.union([z.string(), z.null().nullable()]),
   text: z.string(),
   created_at: z.iso.datetime(),
 });

@@ -11,13 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetParkingPermits } from "../clients/hrGetParkingPermits.js";
-import type {
-  HrGetParkingPermitsOptions,
-  HrGetParkingPermitsStatus200,
-  HrGetParkingPermitsStatus403,
-  HrGetParkingPermitsStatus422,
-} from "../models/HrGetParkingPermits.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitListPublic } from "../models/ParkingPermitListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetParkingPermitsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    department_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetParkingPermitsQueryKey = ({
   query,
@@ -31,16 +40,17 @@ type HrGetParkingPermitsQueryKey = ReturnType<
 export function hrGetParkingPermitsQueryOptions(
   { query }: HrGetParkingPermitsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetParkingPermitsQueryKey({ query });
   return queryOptions<
-    HrGetParkingPermitsStatus200,
-    ResponseErrorConfig<
-      HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
-    >,
-    HrGetParkingPermitsStatus200,
+    ParkingPermitListPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    ParkingPermitListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +66,13 @@ export function hrGetParkingPermitsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/parking-permits`
  * @description List parking permits (own or by department). Department filter requires parking.permit.read.department.
  * @summary List parking permits
- * {@link /api/v1/hr/parking-permits}
  */
 export function useHrGetParkingPermits<
-  TData = HrGetParkingPermitsStatus200,
-  TQueryData = HrGetParkingPermitsStatus200,
+  TData = ParkingPermitListPublic,
+  TQueryData = ParkingPermitListPublic,
   TQueryKey extends QueryKey = HrGetParkingPermitsQueryKey,
 >(
   {
@@ -75,17 +85,24 @@ export function useHrGetParkingPermits<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetParkingPermitsStatus200,
-        ResponseErrorConfig<
-          HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
-        >,
+        ParkingPermitListPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -106,12 +123,8 @@ export function useHrGetParkingPermits<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

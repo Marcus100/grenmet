@@ -9,8 +9,11 @@ import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for (active member).
+ */
 export const modelsCreateAccessRequestHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe("Id of the organisation the request acts for (active member).");
 
@@ -52,8 +55,6 @@ export const modelsCreateAccessRequestErrorSchema = z.union([
 export const modelsCreateAccessRequestBodySchema = accessRequestCreateSchema;
 
 export const modelsCreateAccessRequestHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the request acts for (active member)."),
+  "X-Barrels-Organisation":
+    modelsCreateAccessRequestHeaderXBarrelsOrganisationSchema,
 });

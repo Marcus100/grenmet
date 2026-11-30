@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSaveMySignature } from "../clients/hrSaveMySignature.js";
-import type {
-  HrSaveMySignatureOptions,
-  HrSaveMySignatureStatus200,
-  HrSaveMySignatureStatus400,
-  HrSaveMySignatureStatus401,
-  HrSaveMySignatureStatus422,
-} from "../models/HrSaveMySignature.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignatureInput } from "../models/SignatureInput.js";
+import type { SignaturePublic } from "../models/SignaturePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSaveMySignatureOptions = {
+  body: SignatureInput;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrSaveMySignatureMutationKey = () =>
   [{ url: "/api/v1/hr/signature/me" }] as const;
 
 export function hrSaveMySignatureMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSaveMySignatureMutationKey();
   return mutationOptions<
-    HrSaveMySignatureStatus200,
-    ResponseErrorConfig<
-      | HrSaveMySignatureStatus400
-      | HrSaveMySignatureStatus401
-      | HrSaveMySignatureStatus422
-    >,
+    SignaturePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrSaveMySignatureOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function hrSaveMySignatureMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/signature/me`
  * @description Creates or replaces your private PNG signature. Previously signed documents remain unchanged.
  * @summary Save my signature
- * {@link /api/v1/hr/signature/me}
  */
 export function useHrSaveMySignature<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSaveMySignatureStatus200,
-      ResponseErrorConfig<
-        | HrSaveMySignatureStatus400
-        | HrSaveMySignatureStatus401
-        | HrSaveMySignatureStatus422
-      >,
+      SignaturePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrSaveMySignatureOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useHrSaveMySignature<TContext>(
   const baseOptions = hrSaveMySignatureMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSaveMySignatureStatus200,
-    ResponseErrorConfig<
-      | HrSaveMySignatureStatus400
-      | HrSaveMySignatureStatus401
-      | HrSaveMySignatureStatus422
-    >,
+    SignaturePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrSaveMySignatureOptions,
     TContext
   >;
 
   return useMutation<
-    HrSaveMySignatureStatus200,
-    ResponseErrorConfig<
-      | HrSaveMySignatureStatus400
-      | HrSaveMySignatureStatus401
-      | HrSaveMySignatureStatus422
-    >,
+    SignaturePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrSaveMySignatureOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useHrSaveMySignature<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSaveMySignatureStatus200,
-    ResponseErrorConfig<
-      | HrSaveMySignatureStatus400
-      | HrSaveMySignatureStatus401
-      | HrSaveMySignatureStatus422
-    >,
+    SignaturePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrSaveMySignatureOptions,
     TContext
   >;

@@ -38,5 +38,5 @@ export const featureDeleteFlagErrorSchema = z.union([
 ]);
 
 export const featureDeleteFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureDeleteFlagPathFlagIdSchema,
 });

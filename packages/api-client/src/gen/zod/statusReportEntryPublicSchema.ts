@@ -7,12 +7,12 @@ import * as z from "zod";
 import { personnelStatusSchema } from "./personnelStatusSchema.js";
 
 export const statusReportEntryPublicSchema = z.object({
-  employee_name: z.union([z.string(), z.null()]).optional(),
+  employee_name: z.union([z.string(), z.null().nullable()]).optional(),
   id: z.uuid(),
   status_report_id: z.uuid(),
   user_id: z.uuid(),
   personnel_status: personnelStatusSchema,
-  arrival_time: z.union([z.string(), z.null()]).optional(),
-  departure_time: z.union([z.string(), z.null()]).optional(),
-  notes: z.union([z.string(), z.null()]).optional(),
+  arrival_time: z.union([z.string(), z.null().nullable()]).optional(),
+  departure_time: z.union([z.string(), z.null().nullable()]).optional(),
+  notes: z.union([z.string(), z.null().nullable()]).optional(),
 });

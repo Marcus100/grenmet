@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
+/**
+ * A webhook as staff see it. The signing secret is not part of this shape.
+ */
 export const capWebhookPublicSchema = z
   .object({
     id: z.uuid(),

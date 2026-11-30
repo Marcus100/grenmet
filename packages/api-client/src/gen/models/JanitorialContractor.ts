@@ -7,7 +7,6 @@ export type JanitorialContractor = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

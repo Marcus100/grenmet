@@ -9,7 +9,7 @@ import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const outlookProductWriteSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   id: z.uuid(),
   expectedRevision: z.int().min(0),
   values: outlookValuesDraftSchema,

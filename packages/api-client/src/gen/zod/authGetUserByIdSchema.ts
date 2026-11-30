@@ -29,5 +29,5 @@ export const authGetUserByIdErrorSchema = z.union([
 ]);
 
 export const authGetUserByIdPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authGetUserByIdPathUserIdSchema,
 });

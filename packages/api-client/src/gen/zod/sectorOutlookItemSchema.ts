@@ -8,27 +8,36 @@ import { publicWarningPropertiesColourAnyOfEnumSchema } from "./publicWarningPro
 import { sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema } from "./sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema.js";
 import { sectorOutlookItemPropertiesSourceEnumSchema } from "./sectorOutlookItemPropertiesSourceEnumSchema.js";
 
+/**
+ * One alert or warning that applies to the coming days, with its sectors.
+ */
 export const sectorOutlookItemSchema = z
   .object({
     source: sectorOutlookItemPropertiesSourceEnumSchema,
     title: z.string(),
     product: z.string(),
     colour: z
-      .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null()])
+      .union([
+        publicWarningPropertiesColourAnyOfEnumSchema,
+        z.null().nullable(),
+      ])
       .optional(),
-    likelihood: z.union([z.string(), z.null()]).optional(),
-    impact: z.union([z.string(), z.null()]).optional(),
+    likelihood: z.union([z.string(), z.null().nullable()]).optional(),
+    impact: z.union([z.string(), z.null().nullable()]).optional(),
     impacts: z.string(),
     response: z.string(),
-    valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+    valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     reference: z.string(),
-    identifier: z.union([z.string(), z.null()]).optional(),
-    product_id: z.union([z.uuid(), z.null()]).optional(),
+    identifier: z.union([z.string(), z.null().nullable()]).optional(),
+    product_id: z.union([z.uuid(), z.null().nullable()]).optional(),
     sectors: z.array(z.string()),
     affects_everyone: z.boolean(),
     notice_type: z
-      .union([sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema, z.null()])
+      .union([
+        sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema,
+        z.null().nullable(),
+      ])
       .optional(),
   })
   .describe(

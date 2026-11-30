@@ -9,20 +9,29 @@ import { bookingMyBookingListSchema } from "./bookingMyBookingListSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first.
+ */
 export const bookingsListMyBookingsQueryUpcomingSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional()
   .describe(
     "True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first."
   );
 
+/**
+ * True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false).
+ */
 export const bookingsListMyBookingsQueryCancelledSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional()
   .describe(
     "True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false)."
   );
 
+/**
+ * Page number (1-indexed)
+ */
 export const bookingsListMyBookingsQueryPageSchema = z
   .int()
   .min(1)
@@ -31,6 +40,9 @@ export const bookingsListMyBookingsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const bookingsListMyBookingsQuerySizeSchema = z
   .int()
   .min(1)
@@ -70,30 +82,8 @@ export const bookingsListMyBookingsErrorSchema = z.union([
 ]);
 
 export const bookingsListMyBookingsQuerySchema = z.object({
-  upcoming: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first."
-    ),
-  cancelled: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false)."
-    ),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  upcoming: bookingsListMyBookingsQueryUpcomingSchema,
+  cancelled: bookingsListMyBookingsQueryCancelledSchema,
+  page: bookingsListMyBookingsQueryPageSchema,
+  size: bookingsListMyBookingsQuerySizeSchema,
 });

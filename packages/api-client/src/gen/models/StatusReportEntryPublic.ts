@@ -10,19 +10,16 @@ export type StatusReportEntryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   status_report_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   personnel_status: PersonnelStatus;

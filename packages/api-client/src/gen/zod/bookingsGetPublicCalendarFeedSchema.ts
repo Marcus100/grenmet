@@ -35,5 +35,5 @@ export const bookingsGetPublicCalendarFeedErrorSchema = z.union([
 ]);
 
 export const bookingsGetPublicCalendarFeedPathSchema = z.object({
-  token: z.string(),
+  token: bookingsGetPublicCalendarFeedPathTokenSchema,
 });

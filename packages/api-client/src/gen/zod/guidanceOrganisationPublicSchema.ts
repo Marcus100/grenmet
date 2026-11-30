@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * An organisation the caller belongs to, with its GMS Dashboard standing.
+ */
 export const guidanceOrganisationPublicSchema = z
   .object({
     id: z.string(),
@@ -12,7 +15,7 @@ export const guidanceOrganisationPublicSchema = z
     role: z.string(),
     entitled: z.boolean(),
     request_status: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe("Status of the organisation's latest access request, if any."),
   })
   .describe(

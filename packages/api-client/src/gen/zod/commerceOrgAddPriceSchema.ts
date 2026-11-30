@@ -11,15 +11,21 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const commerceOrgAddPricePathProductIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const commerceOrgAddPriceHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgAddPriceHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -67,20 +73,10 @@ export const commerceOrgAddPriceErrorSchema = z.union([
 export const commerceOrgAddPriceBodySchema = priceCreateSchema;
 
 export const commerceOrgAddPricePathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgAddPricePathProductIdSchema,
 });
 
 export const commerceOrgAddPriceHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation": commerceOrgAddPriceHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgAddPriceHeaderIdempotencyKeySchema,
 });

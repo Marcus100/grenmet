@@ -11,13 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetPublicBookingIcs } from "../clients/bookingsGetPublicBookingIcs.js";
-import type {
-  BookingsGetPublicBookingIcsOptions,
-  BookingsGetPublicBookingIcsStatus200,
-  BookingsGetPublicBookingIcsStatus404,
-  BookingsGetPublicBookingIcsStatus422,
-} from "../models/BookingsGetPublicBookingIcs.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicBookingIcsOptions = {
+  body?: never;
+  path: {
+    token: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsGetPublicBookingIcsQueryKey = ({
   path,
@@ -33,17 +39,17 @@ type BookingsGetPublicBookingIcsQueryKey = ReturnType<
 export function bookingsGetPublicBookingIcsQueryOptions(
   { path }: BookingsGetPublicBookingIcsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetPublicBookingIcsQueryKey({ path });
   return queryOptions<
-    BookingsGetPublicBookingIcsStatus200,
-    ResponseErrorConfig<
-      | BookingsGetPublicBookingIcsStatus404
-      | BookingsGetPublicBookingIcsStatus422
-    >,
-    BookingsGetPublicBookingIcsStatus200,
+    string,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +65,13 @@ export function bookingsGetPublicBookingIcsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/bookings/{token}/ics`
  * @description The booking as an iCalendar (RFC 5545) event, UTC times.
  * @summary Download a booking as a calendar file
- * {@link /api/v1/bookings/public/bookings/:token/ics}
  */
 export function useBookingsGetPublicBookingIcs<
-  TData = BookingsGetPublicBookingIcsStatus200,
-  TQueryData = BookingsGetPublicBookingIcsStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = BookingsGetPublicBookingIcsQueryKey,
 >(
   {
@@ -78,18 +84,24 @@ export function useBookingsGetPublicBookingIcs<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetPublicBookingIcsStatus200,
-        ResponseErrorConfig<
-          | BookingsGetPublicBookingIcsStatus404
-          | BookingsGetPublicBookingIcsStatus422
-        >,
+        string,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,13 +121,8 @@ export function useBookingsGetPublicBookingIcs<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BookingsGetPublicBookingIcsStatus404
-      | BookingsGetPublicBookingIcsStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

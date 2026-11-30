@@ -7,5 +7,5 @@ import * as z from "zod";
 
 export const membershipGrantCreateSchema = z.object({
   role_key: z.string().min(1).max(60),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

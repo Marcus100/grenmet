@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRevokeActivation } from "../clients/authRevokeActivation.js";
-import type {
-  AuthRevokeActivationOptions,
-  AuthRevokeActivationStatus204,
-  AuthRevokeActivationStatus403,
-  AuthRevokeActivationStatus404,
-  AuthRevokeActivationStatus422,
-} from "../models/AuthRevokeActivation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeActivationOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRevokeActivationMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/activation" }] as const;
 
 export function authRevokeActivationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRevokeActivationMutationKey();
   return mutationOptions<
-    AuthRevokeActivationStatus204,
-    ResponseErrorConfig<
-      | AuthRevokeActivationStatus403
-      | AuthRevokeActivationStatus404
-      | AuthRevokeActivationStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthRevokeActivationOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authRevokeActivationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/onboarding/{user_id}/activation`
  * @description Superuser invalidates outstanding activation links for an account.
  * @summary Revoke an activation link
- * {@link /api/v1/auth/onboarding/:user_id/activation}
  */
 export function useAuthRevokeActivation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRevokeActivationStatus204,
-      ResponseErrorConfig<
-        | AuthRevokeActivationStatus403
-        | AuthRevokeActivationStatus404
-        | AuthRevokeActivationStatus422
-      >,
+      unknown,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthRevokeActivationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthRevokeActivation<TContext>(
   const baseOptions = authRevokeActivationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRevokeActivationStatus204,
-    ResponseErrorConfig<
-      | AuthRevokeActivationStatus403
-      | AuthRevokeActivationStatus404
-      | AuthRevokeActivationStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthRevokeActivationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRevokeActivationStatus204,
-    ResponseErrorConfig<
-      | AuthRevokeActivationStatus403
-      | AuthRevokeActivationStatus404
-      | AuthRevokeActivationStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthRevokeActivationOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthRevokeActivation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRevokeActivationStatus204,
-    ResponseErrorConfig<
-      | AuthRevokeActivationStatus403
-      | AuthRevokeActivationStatus404
-      | AuthRevokeActivationStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthRevokeActivationOptions,
     TContext
   >;

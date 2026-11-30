@@ -13,7 +13,7 @@ export const organiserCreateSchema = z.object({
         .string()
         .max(60)
         .regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
   bio: z.string().max(500).optional().default(""),

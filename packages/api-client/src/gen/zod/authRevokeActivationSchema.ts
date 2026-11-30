@@ -34,5 +34,5 @@ export const authRevokeActivationErrorSchema = z.union([
 ]);
 
 export const authRevokeActivationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authRevokeActivationPathUserIdSchema,
 });

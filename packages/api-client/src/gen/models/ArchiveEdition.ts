@@ -10,7 +10,6 @@ export type ArchiveEdition = {
   bulletin_code?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   has_bulletin?: boolean;
   id: string;
@@ -23,7 +22,6 @@ export type ArchiveEdition = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   first_received_at: string;
   storage_path: string | null;

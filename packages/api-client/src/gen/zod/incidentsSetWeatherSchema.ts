@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const incidentsSetWeatherPathIncidentIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsSetWeatherHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -64,14 +67,9 @@ export const incidentsSetWeatherBodySchema = incidentWeatherSetSchema.describe(
 );
 
 export const incidentsSetWeatherPathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsSetWeatherPathIncidentIdSchema,
 });
 
 export const incidentsSetWeatherHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": incidentsSetWeatherHeaderXBarrelsOrganisationSchema,
 });

@@ -11,21 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixExportOrgScans } from "../clients/printixExportOrgScans.js";
-import type {
-  PrintixExportOrgScansOptions,
-  PrintixExportOrgScansStatus200,
-  PrintixExportOrgScansStatus400,
-  PrintixExportOrgScansStatus401,
-  PrintixExportOrgScansStatus403,
-  PrintixExportOrgScansStatus404,
-  PrintixExportOrgScansStatus413,
-  PrintixExportOrgScansStatus422,
-} from "../models/PrintixExportOrgScans.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixExportOrgScansOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixExportOrgScansQueryKey = ({
   path,
-}: Omit<PrintixExportOrgScansOptions, "headers">) =>
+  headers,
+}: Omit<PrintixExportOrgScansOptions, "headers"> & {
+  headers?: PrintixExportOrgScansOptions["headers"];
+}) =>
   [
     { url: "/api/v1/printix/org/events/:event_id/scans/export", params: path },
   ] as const;
@@ -37,21 +44,24 @@ type PrintixExportOrgScansQueryKey = ReturnType<
 export function printixExportOrgScansQueryOptions(
   { path, headers }: PrintixExportOrgScansOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixExportOrgScansQueryKey({ path });
+  const queryKey = printixExportOrgScansQueryKey({ path, headers });
   return queryOptions<
-    PrintixExportOrgScansStatus200,
+    string,
     ResponseErrorConfig<
-      | PrintixExportOrgScansStatus400
-      | PrintixExportOrgScansStatus401
-      | PrintixExportOrgScansStatus403
-      | PrintixExportOrgScansStatus404
-      | PrintixExportOrgScansStatus413
-      | PrintixExportOrgScansStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    PrintixExportOrgScansStatus200,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +78,13 @@ export function printixExportOrgScansQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/scans/export`
  * @description Every scan, oldest first: time (Grenada clock), gate, printed number, outcome, entry (scanned or typed) and offline. Printed numbers only, never barcodes. Cells that start with =, +, - or @ (also after spaces) get a leading apostrophe. The last line is `# end,<rows> rows`: a file without it was cut short. Streamed, Cache-Control no-store, at most six downloads a minute. Needs printix.events.manage or printix.gates.manage.
  * @summary Download the scan log of my organisation's event as CSV
- * {@link /api/v1/printix/org/events/:event_id/scans/export}
  */
 export function usePrintixExportOrgScans<
-  TData = PrintixExportOrgScansStatus200,
-  TQueryData = PrintixExportOrgScansStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = PrintixExportOrgScansQueryKey,
 >(
   {
@@ -91,14 +101,14 @@ export function usePrintixExportOrgScans<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixExportOrgScansStatus200,
+        string,
         ResponseErrorConfig<
-          | PrintixExportOrgScansStatus400
-          | PrintixExportOrgScansStatus401
-          | PrintixExportOrgScansStatus403
-          | PrintixExportOrgScansStatus404
-          | PrintixExportOrgScansStatus413
-          | PrintixExportOrgScansStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +116,16 @@ export function usePrintixExportOrgScans<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,16 +148,14 @@ export function usePrintixExportOrgScans<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixExportOrgScansStatus400
-      | PrintixExportOrgScansStatus401
-      | PrintixExportOrgScansStatus403
-      | PrintixExportOrgScansStatus404
-      | PrintixExportOrgScansStatus413
-      | PrintixExportOrgScansStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

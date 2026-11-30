@@ -50,12 +50,9 @@ export const profileImagesShowErrorSchema = z.union([
 ]);
 
 export const profileImagesShowPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: profileImagesShowPathUserIdSchema,
 });
 
 export const profileImagesShowQuerySchema = z.object({
-  size: profileImageSizeSchema
-    .optional()
-    .default(256)
-    .describe("Square sizes stored for each photo, in pixels."),
+  size: profileImagesShowQuerySizeSchema,
 });

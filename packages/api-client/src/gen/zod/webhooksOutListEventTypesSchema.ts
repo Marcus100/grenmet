@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { webhookEventTypeListSchema } from "./webhookEventTypeListSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutListEventTypesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -51,10 +54,6 @@ export const webhooksOutListEventTypesErrorSchema = z.union([
 ]);
 
 export const webhooksOutListEventTypesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutListEventTypesHeaderXBarrelsOrganisationSchema,
 });

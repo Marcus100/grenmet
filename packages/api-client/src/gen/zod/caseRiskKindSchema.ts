@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ``initial`` is before controls; ``residual`` is after them.
+ */
 export const caseRiskKindSchema = z
   .enum(["initial", "residual"])
   .describe("``initial`` is before controls; ``residual`` is after them.");

@@ -6,6 +6,11 @@
 import * as z from "zod";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 
+/**
+ * One published snapshot by id, for editorial links to a product.
+ * Unlike the feed it stays readable after its validity window; `current` says
+ * whether it is still in force. Withdrawn products are not returned.
+ */
 export const publicProductDetailSchema = z
   .object({
     id: z.uuid(),

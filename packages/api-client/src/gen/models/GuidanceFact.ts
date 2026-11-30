@@ -11,7 +11,6 @@ export type GuidanceFact = {
   /**
    * @description
    * Format: `uuid`
-   * @type string | undefined
    */
   id?: string;
   key: GuidanceFactPropertiesKeyEnum;
@@ -23,7 +22,6 @@ export type GuidanceFact = {
   /**
    * @maxLength 2000
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   qualifier?: string | null;
@@ -32,7 +30,6 @@ export type GuidanceFact = {
   /**
    * @maxLength 12000
    * @default ''
-   * @type string | undefined
    */
   source_text?: string;
   sample?: GuidanceGridSample | null;
@@ -41,7 +38,6 @@ export type GuidanceFact = {
   valid_to?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   edited?: boolean;
   source_value?: number | null;

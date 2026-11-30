@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * The uptime probe answer: a verdict and failing check names, nothing personal.
+ * Failing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,
+ * ``telemetry``, ``email_outbox.stale_pending`` or
+ * ``email_outbox.dead_last_window``.
+ */
 export const probeReportSchema = z
   .object({
     healthy: z.boolean(),

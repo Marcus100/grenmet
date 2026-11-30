@@ -7,9 +7,9 @@ import * as z from "zod";
 
 export const incidentDamagePublicSchema = z.object({
   id: z.string(),
-  item: z.union([z.string(), z.null()]),
+  item: z.union([z.string(), z.null().nullable()]),
   description: z.string(),
-  estimated_cost_minor: z.union([z.int(), z.null()]),
+  estimated_cost_minor: z.union([z.int(), z.null().nullable()]),
   currency: z.string(),
   created_at: z.iso.datetime(),
 });

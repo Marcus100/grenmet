@@ -17,12 +17,10 @@ export type ApiKeyCreated = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description The full key. Shown once; only its hash is stored.
-   * @type string
    */
   secret: string;
 };

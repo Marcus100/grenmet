@@ -12,9 +12,12 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const eventsOrgListOrdersPathListingIdSchema = z.uuid();
 
 export const eventsOrgListOrdersQueryStatusSchema = z
-  .union([orderPublicPropertiesStatusEnumSchema, z.null()])
+  .union([orderPublicPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const eventsOrgListOrdersQueryPageSchema = z
   .int()
   .min(1)
@@ -23,6 +26,9 @@ export const eventsOrgListOrdersQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const eventsOrgListOrdersQuerySizeSchema = z
   .int()
   .min(1)
@@ -31,8 +37,11 @@ export const eventsOrgListOrdersQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgListOrdersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
@@ -69,32 +78,15 @@ export const eventsOrgListOrdersErrorSchema = z.union([
 ]);
 
 export const eventsOrgListOrdersPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOrgListOrdersPathListingIdSchema,
 });
 
 export const eventsOrgListOrdersQuerySchema = z.object({
-  status: z.union([orderPublicPropertiesStatusEnumSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: eventsOrgListOrdersQueryStatusSchema,
+  page: eventsOrgListOrdersQueryPageSchema,
+  size: eventsOrgListOrdersQuerySizeSchema,
 });
 
 export const eventsOrgListOrdersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation": eventsOrgListOrdersHeaderXBarrelsOrganisationSchema,
 });

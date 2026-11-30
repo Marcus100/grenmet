@@ -10,5 +10,5 @@ export const bookingExceptionCreateSchema = z.object({
   kind: bookingExceptionKindSchema,
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
-  reason: z.union([z.string().max(200), z.null()]).optional(),
+  reason: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

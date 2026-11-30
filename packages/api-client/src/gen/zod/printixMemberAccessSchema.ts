@@ -7,6 +7,9 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { printixAccessSchema } from "./printixAccessSchema.js";
 
+/**
+ * One member of an organisation and what they can do in Printix.
+ */
 export const printixMemberAccessSchema = z
   .object({
     membership_id: z.string(),

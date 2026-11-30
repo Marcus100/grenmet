@@ -37,5 +37,5 @@ export const eregisterListRegistryStationsErrorSchema = z.union([
 ]);
 
 export const eregisterListRegistryStationsQuerySchema = z.object({
-  include_inactive: z.boolean().optional().default(true),
+  include_inactive: eregisterListRegistryStationsQueryIncludeInactiveSchema,
 });

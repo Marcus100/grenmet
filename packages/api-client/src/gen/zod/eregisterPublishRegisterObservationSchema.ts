@@ -53,5 +53,5 @@ export const eregisterPublishRegisterObservationBodySchema =
     );
 
 export const eregisterPublishRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterPublishRegisterObservationPathObservationIdSchema,
 });

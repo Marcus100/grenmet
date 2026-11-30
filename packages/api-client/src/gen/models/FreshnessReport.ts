@@ -12,7 +12,6 @@ export type FreshnessReport = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   checked_at: string;
   telemetry_available: boolean;

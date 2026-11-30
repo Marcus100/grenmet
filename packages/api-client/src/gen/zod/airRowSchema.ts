@@ -8,13 +8,13 @@ import * as z from "zod";
 export const airRowSchema = z.object({
   time: z.iso.datetime(),
   uv_index: z
-    .union([z.number(), z.null()])
+    .union([z.number(), z.null().nullable()])
     .optional()
     .describe(
       "UV index averaged over the preceding 3-hour forecast step; the midday peak is higher"
     ),
   dust_aod_550: z
-    .union([z.number(), z.null()])
+    .union([z.number(), z.null().nullable()])
     .optional()
     .describe("Dust aerosol optical depth at 550 nm (unitless)"),
 });

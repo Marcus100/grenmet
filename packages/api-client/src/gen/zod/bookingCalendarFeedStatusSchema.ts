@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Whether the business has a calendar feed. The URL is never shown again.
+ */
 export const bookingCalendarFeedStatusSchema = z
   .object({
     enabled: z.boolean(),
-    created_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    rotated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    created_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    rotated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   })
   .describe(
     "Whether the business has a calendar feed. The URL is never shown again."

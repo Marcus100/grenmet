@@ -39,5 +39,5 @@ export const capGetAlertErrorSchema = z.union([
 ]);
 
 export const capGetAlertPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capGetAlertPathAlertIdSchema,
 });

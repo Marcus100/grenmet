@@ -9,7 +9,6 @@ import type { UserPublicPropertiesCmsAccessEnum } from "./UserPublicPropertiesCm
 export type UserUpdate = {
   /**
    * @default 'none'
-   * @type string | undefined
    */
   cms_access?: UserPublicPropertiesCmsAccessEnum;
   email?: string | null;

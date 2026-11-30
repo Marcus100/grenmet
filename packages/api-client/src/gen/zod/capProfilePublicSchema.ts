@@ -15,7 +15,7 @@ export const capProfilePublicSchema = z.object({
   state: capProfilePublicPropertiesStateEnumSchema,
   created_by: z.uuid(),
   created_at: z.iso.datetime(),
-  approved_by: z.union([z.uuid(), z.null()]),
-  approved_at: z.union([z.iso.datetime(), z.null()]),
+  approved_by: z.union([z.uuid(), z.null().nullable()]),
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
   approval_errors: z.array(z.string()),
 });

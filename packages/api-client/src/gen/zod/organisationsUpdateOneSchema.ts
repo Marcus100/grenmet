@@ -52,5 +52,5 @@ export const organisationsUpdateOneBodySchema =
   );
 
 export const organisationsUpdateOnePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsUpdateOnePathOrganisationIdSchema,
 });

@@ -10,7 +10,6 @@ export type AppSubscriptionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   app_key: string;
@@ -25,7 +24,6 @@ export type AppSubscriptionPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

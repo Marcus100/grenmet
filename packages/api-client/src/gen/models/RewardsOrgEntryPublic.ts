@@ -8,19 +8,16 @@ import type { EntryStatus } from "./EntryStatus.js";
 
 /**
  * @description A ledger entry as the funding organisation sees it: no account identity.
- * @type object
  */
 export type RewardsOrgEntryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
   program_name: string;
@@ -32,7 +29,6 @@ export type RewardsOrgEntryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   settled_at: string | null;

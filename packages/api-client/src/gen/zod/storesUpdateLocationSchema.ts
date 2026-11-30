@@ -53,5 +53,5 @@ export const storesUpdateLocationErrorSchema = z.union([
 export const storesUpdateLocationBodySchema = locationUpdateSchema;
 
 export const storesUpdateLocationPathSchema = z.object({
-  location_id: z.uuid(),
+  location_id: storesUpdateLocationPathLocationIdSchema,
 });

@@ -11,8 +11,11 @@ export const organisationsRevokeInvitationPathOrganisationIdSchema = z.string();
 
 export const organisationsRevokeInvitationPathInvitationIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsRevokeInvitationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -53,15 +56,11 @@ export const organisationsRevokeInvitationErrorSchema = z.union([
 ]);
 
 export const organisationsRevokeInvitationPathSchema = z.object({
-  organisation_id: z.string(),
-  invitation_id: z.string(),
+  organisation_id: organisationsRevokeInvitationPathOrganisationIdSchema,
+  invitation_id: organisationsRevokeInvitationPathInvitationIdSchema,
 });
 
 export const organisationsRevokeInvitationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsRevokeInvitationHeaderXBarrelsOrganisationSchema,
 });

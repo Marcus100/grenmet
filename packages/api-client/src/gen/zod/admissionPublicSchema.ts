@@ -9,8 +9,8 @@ export const admissionPublicSchema = z.object({
   ticket_id: z.uuid(),
   code: z.string(),
   tier_name: z.string(),
-  holder_name: z.union([z.string(), z.null()]).optional(),
+  holder_name: z.union([z.string(), z.null().nullable()]).optional(),
   admitted_at: z.iso.datetime(),
-  admitted_by_name: z.union([z.string(), z.null()]).optional(),
+  admitted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   repeat: z.boolean().optional().default(false),
 });

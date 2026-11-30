@@ -11,25 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdateRole } from "../clients/authUpdateRole.js";
-import type {
-  AuthUpdateRoleOptions,
-  AuthUpdateRoleStatus200,
-  AuthUpdateRoleStatus404,
-  AuthUpdateRoleStatus422,
-} from "../models/AuthUpdateRole.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RolePublic } from "../models/RolePublic.js";
+import type { RoleUpdate } from "../models/RoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateRoleOptions = {
+  body: RoleUpdate;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdateRoleMutationKey = () =>
   [{ url: "/api/v1/auth/roles/:role_id" }] as const;
 
 export function authUpdateRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdateRoleMutationKey();
   return mutationOptions<
-    AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    RolePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthUpdateRoleOptions,
     TContext
   >({
@@ -46,20 +56,29 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/roles/{role_id}`
  * @description Update a role's name or description (superuser only).
  * @summary Update role
- * {@link /api/v1/auth/roles/:role_id}
  */
 export function useAuthUpdateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdateRoleStatus200,
-      ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+      RolePublic,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       AuthUpdateRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -71,15 +90,15 @@ export function useAuthUpdateRole<TContext>(
   const baseOptions = authUpdateRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    RolePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthUpdateRoleOptions,
     TContext
   >;
 
   return useMutation<
-    AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    RolePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthUpdateRoleOptions,
     TContext
   >(
@@ -90,8 +109,8 @@ export function useAuthUpdateRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    RolePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthUpdateRoleOptions,
     TContext
   >;

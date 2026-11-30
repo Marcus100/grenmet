@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 
+/**
+ * Why a SYNOP was refused: a summary and every issue, warnings included.
+ */
 export const synopValidationErrorDetailSchema = z
   .object({
     message: z

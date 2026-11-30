@@ -11,5 +11,5 @@ export const tableStatePublicSchema = z.object({
   rule_state: tableStateSchema.describe(
     "PROVISIONAL tables can be previewed but never approved for issue."
   ),
-  source_note: z.union([z.string(), z.null()]),
+  source_note: z.union([z.string(), z.null().nullable()]),
 });

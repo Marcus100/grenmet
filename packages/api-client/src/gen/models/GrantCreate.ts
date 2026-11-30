@@ -7,7 +7,6 @@ export type GrantCreate = {
   /**
    * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   buildingIds: number[];

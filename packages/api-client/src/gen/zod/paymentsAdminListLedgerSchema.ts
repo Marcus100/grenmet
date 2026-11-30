@@ -10,13 +10,16 @@ import { paymentLedgerListPublicSchema } from "./paymentLedgerListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const paymentsAdminListLedgerQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const paymentsAdminListLedgerQueryKindSchema = z
-  .union([ledgerKindSchema, z.null()])
+  .union([ledgerKindSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const paymentsAdminListLedgerQueryPageSchema = z
   .int()
   .min(1)
@@ -25,6 +28,9 @@ export const paymentsAdminListLedgerQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const paymentsAdminListLedgerQuerySizeSchema = z
   .int()
   .min(1)
@@ -59,20 +65,8 @@ export const paymentsAdminListLedgerErrorSchema = z.union([
 ]);
 
 export const paymentsAdminListLedgerQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  kind: z.union([ledgerKindSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: paymentsAdminListLedgerQueryOrganisationIdSchema,
+  kind: paymentsAdminListLedgerQueryKindSchema,
+  page: paymentsAdminListLedgerQueryPageSchema,
+  size: paymentsAdminListLedgerQuerySizeSchema,
 });

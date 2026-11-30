@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Whether you get this log's daily summary (bell and email).
+ */
 export const opsLogSummarySubscriptionSchema = z
   .object({
     subscribed: z.boolean(),

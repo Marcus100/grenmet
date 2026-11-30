@@ -5,34 +5,45 @@
 
 import * as z from "zod";
 
+/**
+ * SI values decoded from the coded groups; missing or unobserved is null.
+ */
 export const synopDecodedSchema = z
   .object({
-    international_data_subcategory: z.union([z.int(), z.null()]).optional(),
+    international_data_subcategory: z
+      .union([z.int(), z.null().nullable()])
+      .optional(),
     is_nil_report: z.boolean().optional().default(false),
-    air_temperature_k: z.union([z.number(), z.null()]).optional(),
-    wet_bulb_k: z.union([z.number(), z.null()]).optional(),
-    dew_point_k: z.union([z.number(), z.null()]).optional(),
-    max_temperature_k: z.union([z.number(), z.null()]).optional(),
-    min_temperature_k: z.union([z.number(), z.null()]).optional(),
-    station_pressure_pa: z.union([z.number(), z.null()]).optional(),
-    mean_sea_level_pressure_pa: z.union([z.number(), z.null()]).optional(),
-    wind_direction_deg: z.union([z.int(), z.null()]).optional(),
-    wind_speed_ms: z.union([z.number(), z.null()]).optional(),
-    wind_gust_ms: z.union([z.number(), z.null()]).optional(),
-    relative_humidity_percent: z.union([z.int(), z.null()]).optional(),
-    visibility_m: z.union([z.number(), z.null()]).optional(),
-    total_cloud_percent: z.union([z.int(), z.null()]).optional(),
-    precipitation_kg_m2: z.union([z.number(), z.null()]).optional(),
-    rainfall_24h_kg_m2: z.union([z.number(), z.null()]).optional(),
-    pressure_change_24h_pa: z.union([z.number(), z.null()]).optional(),
-    sunshine_24h_hours: z.union([z.number(), z.null()]).optional(),
-    ground_state: z.union([z.int(), z.null()]).optional(),
+    air_temperature_k: z.union([z.number(), z.null().nullable()]).optional(),
+    wet_bulb_k: z.union([z.number(), z.null().nullable()]).optional(),
+    dew_point_k: z.union([z.number(), z.null().nullable()]).optional(),
+    max_temperature_k: z.union([z.number(), z.null().nullable()]).optional(),
+    min_temperature_k: z.union([z.number(), z.null().nullable()]).optional(),
+    station_pressure_pa: z.union([z.number(), z.null().nullable()]).optional(),
+    mean_sea_level_pressure_pa: z
+      .union([z.number(), z.null().nullable()])
+      .optional(),
+    wind_direction_deg: z.union([z.int(), z.null().nullable()]).optional(),
+    wind_speed_ms: z.union([z.number(), z.null().nullable()]).optional(),
+    wind_gust_ms: z.union([z.number(), z.null().nullable()]).optional(),
+    relative_humidity_percent: z
+      .union([z.int(), z.null().nullable()])
+      .optional(),
+    visibility_m: z.union([z.number(), z.null().nullable()]).optional(),
+    total_cloud_percent: z.union([z.int(), z.null().nullable()]).optional(),
+    precipitation_kg_m2: z.union([z.number(), z.null().nullable()]).optional(),
+    rainfall_24h_kg_m2: z.union([z.number(), z.null().nullable()]).optional(),
+    pressure_change_24h_pa: z
+      .union([z.number(), z.null().nullable()])
+      .optional(),
+    sunshine_24h_hours: z.union([z.number(), z.null().nullable()]).optional(),
+    ground_state: z.union([z.int(), z.null().nullable()]).optional(),
     qfe_pa: z
-      .union([z.number(), z.null()])
+      .union([z.number(), z.null().nullable()])
       .optional()
       .describe("QFE from the station pressure and the station's QFE offset."),
     qnh_pa: z
-      .union([z.number(), z.null()])
+      .union([z.number(), z.null().nullable()])
       .optional()
       .describe(
         "QNH from the mean sea level pressure and the station's QNH offset."

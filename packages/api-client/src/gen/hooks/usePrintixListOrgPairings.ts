@@ -11,20 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListOrgPairings } from "../clients/printixListOrgPairings.js";
-import type {
-  PrintixListOrgPairingsOptions,
-  PrintixListOrgPairingsStatus200,
-  PrintixListOrgPairingsStatus400,
-  PrintixListOrgPairingsStatus401,
-  PrintixListOrgPairingsStatus403,
-  PrintixListOrgPairingsStatus404,
-  PrintixListOrgPairingsStatus422,
-} from "../models/PrintixListOrgPairings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgPairingsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type PrintixListOrgPairingsStatus200 = PrintixPairingPublic[];
 
 export const printixListOrgPairingsQueryKey = ({
   path,
-}: Omit<PrintixListOrgPairingsOptions, "headers">) =>
+  headers,
+}: Omit<PrintixListOrgPairingsOptions, "headers"> & {
+  headers?: PrintixListOrgPairingsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/printix/org/events/:event_id/pairings", params: path },
   ] as const;
@@ -36,18 +47,17 @@ type PrintixListOrgPairingsQueryKey = ReturnType<
 export function printixListOrgPairingsQueryOptions(
   { path, headers }: PrintixListOrgPairingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixListOrgPairingsQueryKey({ path });
+  const queryKey = printixListOrgPairingsQueryKey({ path, headers });
   return queryOptions<
     PrintixListOrgPairingsStatus200,
     ResponseErrorConfig<
-      | PrintixListOrgPairingsStatus400
-      | PrintixListOrgPairingsStatus401
-      | PrintixListOrgPairingsStatus403
-      | PrintixListOrgPairingsStatus404
-      | PrintixListOrgPairingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixListOrgPairingsStatus200,
     typeof queryKey
@@ -66,9 +76,9 @@ export function printixListOrgPairingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/pairings`
  * @description Every gate pairing of one event, newest first. Secrets are never returned here; the secret is shown once, when the code is made. Needs printix.gates.manage.
  * @summary List gate QR codes of my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/pairings}
  */
 export function usePrintixListOrgPairings<
   TData = PrintixListOrgPairingsStatus200,
@@ -91,11 +101,7 @@ export function usePrintixListOrgPairings<
       QueryObserverOptions<
         PrintixListOrgPairingsStatus200,
         ResponseErrorConfig<
-          | PrintixListOrgPairingsStatus400
-          | PrintixListOrgPairingsStatus401
-          | PrintixListOrgPairingsStatus403
-          | PrintixListOrgPairingsStatus404
-          | PrintixListOrgPairingsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +109,16 @@ export function usePrintixListOrgPairings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -126,15 +141,9 @@ export function usePrintixListOrgPairings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListOrgPairingsStatus400
-      | PrintixListOrgPairingsStatus401
-      | PrintixListOrgPairingsStatus403
-      | PrintixListOrgPairingsStatus404
-      | PrintixListOrgPairingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

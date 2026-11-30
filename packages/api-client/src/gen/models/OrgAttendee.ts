@@ -10,13 +10,11 @@ export type OrgAttendee = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   ticket_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   order_id: string;
   code: string;
@@ -24,14 +22,12 @@ export type OrgAttendee = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   tier_id: string;
   tier_name: string;
   holder_name: string | null;
   /**
    * @default 'online'
-   * @type string
    */
   channel: ManifestRowPropertiesChannelEnum;
   admitted_at: string | null;

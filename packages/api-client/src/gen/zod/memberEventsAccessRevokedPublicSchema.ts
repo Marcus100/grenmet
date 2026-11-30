@@ -5,6 +5,11 @@
 
 import * as z from "zod";
 
+/**
+ * Answer to an Events app session's removal: only Events access ended.
+ * The membership stays (``DELETE .../members/{membership_id}`` answers 204 for an
+ * account session, which removes it from the whole organisation).
+ */
 export const memberEventsAccessRevokedPublicSchema = z
   .object({
     membership_id: z.string(),

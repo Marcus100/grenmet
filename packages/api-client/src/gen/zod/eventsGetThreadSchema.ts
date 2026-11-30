@@ -41,5 +41,5 @@ export const eventsGetThreadErrorSchema = z.union([
 ]);
 
 export const eventsGetThreadPathSchema = z.object({
-  thread_id: z.uuid(),
+  thread_id: eventsGetThreadPathThreadIdSchema,
 });

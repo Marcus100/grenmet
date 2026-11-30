@@ -7,6 +7,10 @@ import * as z from "zod";
 import { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 import { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
 
+/**
+ * Wording for one cell of the matrix, replacing the defaults built from the
+ * impact level and the colour.
+ */
 export const capProfileCellTextSchema = z
   .object({
     likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,

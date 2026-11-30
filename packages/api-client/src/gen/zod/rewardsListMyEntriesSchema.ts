@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardEntryListPublicSchema } from "./rewardEntryListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const rewardsListMyEntriesQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const rewardsListMyEntriesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const rewardsListMyEntriesQuerySizeSchema = z
   .int()
   .min(1)
@@ -49,18 +55,6 @@ export const rewardsListMyEntriesErrorSchema = z.union([
 ]);
 
 export const rewardsListMyEntriesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: rewardsListMyEntriesQueryPageSchema,
+  size: rewardsListMyEntriesQuerySizeSchema,
 });

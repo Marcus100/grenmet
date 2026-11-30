@@ -8,21 +8,23 @@ import { observationRecordPropertiesKindEnumSchema } from "./observationRecordPr
 
 export const registerObservationCreateSchema = z.strictObject({
   station_id: z.string().min(1).max(64),
-  station_name: z.union([z.string().max(200), z.null()]).optional(),
-  aerodrome_icao: z.union([z.string().min(4).max(4), z.null()]).optional(),
+  station_name: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  aerodrome_icao: z
+    .union([z.string().min(4).max(4), z.null().nullable()])
+    .optional(),
   kind: observationRecordPropertiesKindEnumSchema,
   observed_at: z.iso.datetime(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   body: z.looseObject({}).optional(),
-  raw_tac: z.union([z.string().max(12000), z.null()]).optional(),
+  raw_tac: z.union([z.string().max(12000), z.null().nullable()]).optional(),
   bufr: z
-    .union([z.looseObject({}), z.null()])
+    .union([z.looseObject({}), z.null().nullable()])
     .optional()
     .describe(
       "Read-only: ignored on write. The server writes the BUFR record (and any reviewer override) at acceptance and sending; a save stores none, or an error record when the station settings could not be read."
     ),
   iwxxm: z
-    .union([z.looseObject({}), z.null()])
+    .union([z.looseObject({}), z.null().nullable()])
     .optional()
     .describe(
       "Read-only: ignored on write. The server writes the IWXXM record at acceptance and sending; a save stores none, or an error record when the station settings could not be read."

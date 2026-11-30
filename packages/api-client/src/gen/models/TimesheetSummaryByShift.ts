@@ -10,7 +10,6 @@ export type TimesheetSummaryByShift = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   timesheet_id: string;
   shifts: ShiftHoursSummary[];
@@ -19,7 +18,6 @@ export type TimesheetSummaryByShift = {
   grand_total_overtime: string;
   /**
    * @description Overtime hours by rate multiplier for the whole timesheet.
-   * @type array | undefined
    */
   overtime_bands?: OvertimeBandPublic[];
 };

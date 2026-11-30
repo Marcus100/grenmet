@@ -9,7 +9,7 @@ import { departmentSetupSchema } from "./departmentSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetSetupDepartmentsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetSetupDepartmentsStatus200Schema = z.array(
@@ -44,5 +44,5 @@ export const hrGetSetupDepartmentsErrorSchema = z.union([
 ]);
 
 export const hrGetSetupDepartmentsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupDepartmentsQueryOrganisationIdSchema,
 });

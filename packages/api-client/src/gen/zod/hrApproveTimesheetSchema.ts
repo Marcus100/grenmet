@@ -52,5 +52,5 @@ export const hrApproveTimesheetBodySchema = timesheetApproveRequestSchema
   .default({});
 
 export const hrApproveTimesheetPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrApproveTimesheetPathTimesheetIdSchema,
 });

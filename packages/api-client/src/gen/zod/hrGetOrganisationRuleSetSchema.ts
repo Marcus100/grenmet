@@ -31,5 +31,5 @@ export const hrGetOrganisationRuleSetErrorSchema = z.union([
 ]);
 
 export const hrGetOrganisationRuleSetPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrGetOrganisationRuleSetPathOrganisationIdSchema,
 });

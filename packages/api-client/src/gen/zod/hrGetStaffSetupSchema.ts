@@ -9,7 +9,7 @@ import { staffSetupSchema } from "./staffSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetStaffSetupQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetStaffSetupQueryUnassignedSchema = z
@@ -51,6 +51,6 @@ export const hrGetStaffSetupErrorSchema = z.union([
 ]);
 
 export const hrGetStaffSetupQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  unassigned: z.boolean().optional().default(false),
+  organisation_id: hrGetStaffSetupQueryOrganisationIdSchema,
+  unassigned: hrGetStaffSetupQueryUnassignedSchema,
 });

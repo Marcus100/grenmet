@@ -32,5 +32,5 @@ export const storagePublicFileErrorSchema = z.union([
 ]);
 
 export const storagePublicFilePathSchema = z.object({
-  file_id: z.uuid(),
+  file_id: storagePublicFilePathFileIdSchema,
 });

@@ -39,5 +39,5 @@ export const hrRemoveTerminalUserErrorSchema = z.union([
 ]);
 
 export const hrRemoveTerminalUserPathSchema = z.object({
-  terminal_user_id: z.uuid(),
+  terminal_user_id: hrRemoveTerminalUserPathTerminalUserIdSchema,
 });

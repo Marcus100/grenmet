@@ -13,8 +13,11 @@ export const bookingsSearchStudioBookingsQueryReferenceSchema = z
   .min(1)
   .max(20);
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsSearchStudioBookingsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -53,14 +56,10 @@ export const bookingsSearchStudioBookingsErrorSchema = z.union([
 ]);
 
 export const bookingsSearchStudioBookingsQuerySchema = z.object({
-  reference: z.string().min(1).max(20),
+  reference: bookingsSearchStudioBookingsQueryReferenceSchema,
 });
 
 export const bookingsSearchStudioBookingsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsSearchStudioBookingsHeaderXBarrelsOrganisationSchema,
 });

@@ -7,12 +7,12 @@ import * as z from "zod";
 
 export const capAuditEventPublicSchema = z.object({
   id: z.uuid(),
-  alert_id: z.union([z.uuid(), z.null()]).optional(),
-  actor_user_id: z.union([z.uuid(), z.null()]).optional(),
+  alert_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   action: z.string(),
-  previous_state: z.union([z.string(), z.null()]).optional(),
-  next_state: z.union([z.string(), z.null()]).optional(),
-  note: z.union([z.string(), z.null()]).optional(),
+  previous_state: z.union([z.string(), z.null().nullable()]).optional(),
+  next_state: z.union([z.string(), z.null().nullable()]).optional(),
+  note: z.union([z.string(), z.null().nullable()]).optional(),
   payload: z.looseObject({}).optional(),
   created_at: z.iso.datetime(),
 });

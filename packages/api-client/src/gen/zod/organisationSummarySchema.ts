@@ -13,5 +13,5 @@ export const organisationSummarySchema = z.object({
   name: z.string(),
   kind: organisationKindSchema,
   status: organisationStatusSchema,
-  verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

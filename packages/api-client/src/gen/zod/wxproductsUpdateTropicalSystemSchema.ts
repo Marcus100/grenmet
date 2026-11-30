@@ -49,5 +49,5 @@ export const wxproductsUpdateTropicalSystemBodySchema =
   );
 
 export const wxproductsUpdateTropicalSystemPathSchema = z.object({
-  system_id: z.uuid(),
+  system_id: wxproductsUpdateTropicalSystemPathSystemIdSchema,
 });

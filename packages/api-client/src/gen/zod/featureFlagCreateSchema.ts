@@ -20,8 +20,10 @@ export const featureFlagCreateSchema = z.object({
     .describe(
       "Who a flag is on for. Any matching rule includes the subject; the\nenvironment allowlist (when not empty) gates all of them."
     ),
-  success_metric: z.union([z.string().max(4000), z.null()]).optional(),
-  owner: z.union([z.string().max(255), z.null()]).optional(),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  review_by: z.union([z.iso.datetime(), z.null()]).optional(),
+  success_metric: z
+    .union([z.string().max(4000), z.null().nullable()])
+    .optional(),
+  owner: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  review_by: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

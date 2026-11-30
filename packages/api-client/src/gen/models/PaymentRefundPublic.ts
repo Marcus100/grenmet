@@ -9,13 +9,11 @@ export type PaymentRefundPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   intent_id: string;
   amount_minor: number;
@@ -24,7 +22,6 @@ export type PaymentRefundPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

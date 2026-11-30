@@ -12,7 +12,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrListPeriodsQueryDepartmentIdSchema = z.string();
 
 export const hrListPeriodsQueryPeriodStatusSchema = z
-  .union([rosterPeriodStatusSchema, z.null()])
+  .union([rosterPeriodStatusSchema, z.null().nullable()])
   .optional();
 
 export const hrListPeriodsStatus200Schema = rosterPeriodsPublicSchema;
@@ -34,6 +34,6 @@ export const hrListPeriodsErrorSchema = z.union([
 ]);
 
 export const hrListPeriodsQuerySchema = z.object({
-  department_id: z.string(),
-  period_status: z.union([rosterPeriodStatusSchema, z.null()]).optional(),
+  department_id: hrListPeriodsQueryDepartmentIdSchema,
+  period_status: hrListPeriodsQueryPeriodStatusSchema,
 });

@@ -8,7 +8,6 @@ export type SectionCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   note?: string | null;

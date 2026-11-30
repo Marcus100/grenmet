@@ -13,15 +13,15 @@ export const statusStaffingEntrySchema = z.object({
   user_id: z.uuid(),
   employee_name: z.string(),
   scheduled_shift_code: z.string(),
-  scheduled_start_time: z.union([z.string(), z.null()]).optional(),
-  scheduled_end_time: z.union([z.string(), z.null()]).optional(),
+  scheduled_start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  scheduled_end_time: z.union([z.string(), z.null().nullable()]).optional(),
   ends_next_day: z.boolean(),
   availability: rosterAvailabilitySchema,
   personnel_status: personnelStatusSchema,
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  arrived_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  attendance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  arrived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   attendance_review_status: z
-    .union([workflowStatusSchema, z.null()])
+    .union([workflowStatusSchema, z.null().nullable()])
     .optional(),
 });

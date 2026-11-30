@@ -11,7 +11,7 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 export const bookingAgendaItemSchema = z.object({
   id: z.uuid(),
   reference: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("The short reference, such as BBB-1001 (null before backfill)."),
   provider_id: z.uuid(),
@@ -45,7 +45,7 @@ export const bookingAgendaItemSchema = z.object({
   currency: z.string(),
   add_on_names: z.array(z.string()).optional(),
   deposit_received_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "When staff marked the deposit paid to the business as received."
@@ -58,7 +58,7 @@ export const bookingAgendaItemSchema = z.object({
       "A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts."
     ),
   accepted_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay."
@@ -85,13 +85,13 @@ export const bookingAgendaItemSchema = z.object({
       "Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit."
     ),
   expires_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "For a request waiting for confirmation (`pending`): when it cancels itself if not confirmed, the earlier of `pending_expiry_hours` after it was made and its start. Null for any other status."
     ),
   hold_expires_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "While `status` is `pending_payment`: when the unpaid deposit hold releases the slot if the payment has not arrived. Null otherwise."

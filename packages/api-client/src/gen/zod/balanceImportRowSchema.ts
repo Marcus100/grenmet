@@ -10,7 +10,7 @@ export const balanceImportRowSchema = z.object({
   row: z.int(),
   employee_number: z.string(),
   leave_type: z.string(),
-  balance: z.union([z.string(), z.null()]).optional(),
+  balance: z.union([z.string(), z.null().nullable()]).optional(),
   status: balanceImportRowPropertiesStatusEnumSchema,
-  message: z.union([z.string(), z.null()]).optional(),
+  message: z.union([z.string(), z.null().nullable()]).optional(),
 });

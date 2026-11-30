@@ -10,13 +10,11 @@ export type PayItemRatePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   pay_item_id: string;
   organisation_id: string;
@@ -29,13 +27,11 @@ export type PayItemRatePublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;
   /**
    * @description PROVISIONAL until the organisation confirms the rule in writing.
-   * @type string
    */
   rule_state: RuleState;
   source_reference: string | null;

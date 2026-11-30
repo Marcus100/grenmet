@@ -34,5 +34,5 @@ export const wxwatchImageErrorSchema = z.union([
 ]);
 
 export const wxwatchImagePathSchema = z.object({
-  image_id: z.int(),
+  image_id: wxwatchImagePathImageIdSchema,
 });

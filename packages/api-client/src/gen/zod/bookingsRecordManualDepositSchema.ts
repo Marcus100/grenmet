@@ -9,19 +9,28 @@ import { bookingManualDepositCreateSchema } from "./bookingManualDepositCreateSc
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The booking's id.
+ */
 export const bookingsRecordManualDepositPathBookingIdSchema = z
   .uuid()
   .describe("The booking's id.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRecordManualDepositHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsRecordManualDepositHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -70,20 +79,11 @@ export const bookingsRecordManualDepositBodySchema =
   );
 
 export const bookingsRecordManualDepositPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsRecordManualDepositPathBookingIdSchema,
 });
 
 export const bookingsRecordManualDepositHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRecordManualDepositHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": bookingsRecordManualDepositHeaderIdempotencyKeySchema,
 });

@@ -10,7 +10,6 @@ export type PassportTrailPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

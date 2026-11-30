@@ -12,13 +12,16 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const eventsOrgListAttendeesPathListingIdSchema = z.uuid();
 
 export const eventsOrgListAttendeesQueryStatusSchema = z
-  .union([orgAttendeePropertiesStatusEnumSchema, z.null()])
+  .union([orgAttendeePropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
 export const eventsOrgListAttendeesQueryTierIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const eventsOrgListAttendeesQueryPageSchema = z
   .int()
   .min(1)
@@ -27,6 +30,9 @@ export const eventsOrgListAttendeesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const eventsOrgListAttendeesQuerySizeSchema = z
   .int()
   .min(1)
@@ -35,8 +41,11 @@ export const eventsOrgListAttendeesQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgListAttendeesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
@@ -73,33 +82,17 @@ export const eventsOrgListAttendeesErrorSchema = z.union([
 ]);
 
 export const eventsOrgListAttendeesPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOrgListAttendeesPathListingIdSchema,
 });
 
 export const eventsOrgListAttendeesQuerySchema = z.object({
-  status: z.union([orgAttendeePropertiesStatusEnumSchema, z.null()]).optional(),
-  tier_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: eventsOrgListAttendeesQueryStatusSchema,
+  tier_id: eventsOrgListAttendeesQueryTierIdSchema,
+  page: eventsOrgListAttendeesQueryPageSchema,
+  size: eventsOrgListAttendeesQuerySizeSchema,
 });
 
 export const eventsOrgListAttendeesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgListAttendeesHeaderXBarrelsOrganisationSchema,
 });

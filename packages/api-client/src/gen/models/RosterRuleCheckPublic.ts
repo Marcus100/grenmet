@@ -11,7 +11,6 @@ export type RosterRuleCheckPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   period_id: string;
   rules: RosterRulesPublic;

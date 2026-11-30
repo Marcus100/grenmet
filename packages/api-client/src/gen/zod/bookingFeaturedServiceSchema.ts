@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A service shown on a home page card. Public fields only.
+ */
 export const bookingFeaturedServiceSchema = z
   .object({
     id: z.uuid(),

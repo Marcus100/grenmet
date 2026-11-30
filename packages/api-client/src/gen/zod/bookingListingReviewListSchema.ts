@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { bookingListingReviewSchema } from "./bookingListingReviewSchema.js";
 
+/**
+ * One page of listings for staff review, oldest business first.
+ */
 export const bookingListingReviewListSchema = z
   .object({
     data: z.array(bookingListingReviewSchema),

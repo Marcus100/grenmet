@@ -14,7 +14,7 @@ export const orgAttendeeSchema = z.object({
   status: orgAttendeePropertiesStatusEnumSchema,
   tier_id: z.uuid(),
   tier_name: z.string(),
-  holder_name: z.union([z.string(), z.null()]),
+  holder_name: z.union([z.string(), z.null().nullable()]),
   channel: manifestRowPropertiesChannelEnumSchema.default("online"),
-  admitted_at: z.union([z.iso.datetime(), z.null()]),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

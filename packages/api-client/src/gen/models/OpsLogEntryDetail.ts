@@ -15,7 +15,6 @@ export type OpsLogEntryDetail = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   author_id: string | null;
@@ -30,13 +29,11 @@ export type OpsLogEntryDetail = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   comments: OpsLogCommentPublic[];
   /**
    * @default []
-   * @type array | undefined
    */
   attachments?: OpsLogAttachmentPublic[];
 };

@@ -31,5 +31,5 @@ export const notificationsMarkNotificationReadErrorSchema = z.union([
 ]);
 
 export const notificationsMarkNotificationReadPathSchema = z.object({
-  notification_id: z.uuid(),
+  notification_id: notificationsMarkNotificationReadPathNotificationIdSchema,
 });

@@ -8,7 +8,7 @@ import { leaveTypeSchema } from "./leaveTypeSchema.js";
 import { profAppointmentTypeSchema } from "./profAppointmentTypeSchema.js";
 
 export const leaveRequestCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
   department_id: z.string(),
   leave_type: leaveTypeSchema,
   start_date: z.iso.date(),
@@ -17,17 +17,17 @@ export const leaveRequestCreateSchema = z.object({
   days_with_pay: z.union([z.number(), z.string()]).optional().default("0.0"),
   days_without_pay: z.union([z.number(), z.string()]).optional().default("0.0"),
   professional_appointment_subtype: z
-    .union([profAppointmentTypeSchema, z.null()])
+    .union([profAppointmentTypeSchema, z.null().nullable()])
     .optional(),
-  reason: z.union([z.string(), z.null()]).optional(),
-  contact_phone: z.union([z.string(), z.null()]).optional(),
-  leave_address: z.union([z.string(), z.null()]).optional(),
-  travel_from_date: z.union([z.iso.date(), z.null()]).optional(),
-  travel_to_date: z.union([z.iso.date(), z.null()]).optional(),
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
+  contact_phone: z.union([z.string(), z.null().nullable()]).optional(),
+  leave_address: z.union([z.string(), z.null().nullable()]).optional(),
+  travel_from_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  travel_to_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
   salary_in_advance: z.boolean().optional().default(false),
   requires_acting_appointment: z.boolean().optional().default(false),
-  acting_officer_id: z.union([z.uuid(), z.null()]).optional(),
-  expected_return_date: z.union([z.iso.date(), z.null()]).optional(),
+  acting_officer_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  expected_return_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
   co_approver_user_ids: z.array(z.uuid()).optional(),
   as_draft: z.boolean().optional().default(false),
 });

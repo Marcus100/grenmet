@@ -9,7 +9,7 @@ import { payCalendarsPublicSchema } from "./payCalendarsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListPayCalendarsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const hrListPayCalendarsStatus200Schema = payCalendarsPublicSchema;
@@ -52,5 +52,5 @@ export const hrListPayCalendarsErrorSchema = z.union([
 ]);
 
 export const hrListPayCalendarsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayCalendarsQueryOrganisationIdSchema,
 });

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateHrEmploymentOptions,
-  HrUpdateHrEmploymentResponses,
-} from "../models/HrUpdateHrEmployment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmploymentAdminUpdate } from "../models/EmploymentAdminUpdate.js";
+import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateHrEmploymentResponses = {
+  "200": UserProfilePublic;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/employment/{user_id}`
  * @description Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility.
  * @summary Update employment (admin)
- * {@link /api/v1/hr/employment/:user_id}
  */
 export function hrUpdateHrEmployment<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateHrEmploymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmploymentAdminUpdate;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateHrEmploymentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateHrEmploymentResponses, ThrowOnError>>(
+    apiClient<HrUpdateHrEmploymentResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/employment/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateHrEmploymentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

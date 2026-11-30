@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Body returned when the API cannot serve requests because its database is unavailable or its schema is out of date.
+ */
 export const readinessUnavailableSchema = z
   .object({
     detail: z.string(),

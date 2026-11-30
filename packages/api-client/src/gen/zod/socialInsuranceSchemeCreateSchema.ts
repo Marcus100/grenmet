@@ -14,9 +14,9 @@ export const socialInsuranceSchemeCreateSchema = z.object({
   monthly_ceiling_minor: z.int().min(0).max(10000000000),
   weekly_ceiling_minor: z.int().min(0).max(10000000000),
   fortnightly_ceiling_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

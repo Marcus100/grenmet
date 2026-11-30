@@ -47,6 +47,6 @@ export const organisationsDeleteMemberAdminBodySchema =
   platformMemberRemoveSchema;
 
 export const organisationsDeleteMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsDeleteMemberAdminPathOrganisationIdSchema,
+  membership_id: organisationsDeleteMemberAdminPathMembershipIdSchema,
 });

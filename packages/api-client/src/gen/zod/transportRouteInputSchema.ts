@@ -8,6 +8,6 @@ import * as z from "zod";
 export const transportRouteInputSchema = z.object({
   number: z.int().min(1).max(999),
   name: z.string().min(1).max(200),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   active: z.boolean().optional().default(true),
 });

@@ -44,5 +44,5 @@ export const authAdminResendVerificationBodySchema =
   );
 
 export const authAdminResendVerificationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminResendVerificationPathUserIdSchema,
 });

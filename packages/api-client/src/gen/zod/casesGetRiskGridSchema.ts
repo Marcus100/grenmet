@@ -8,14 +8,20 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { caseRiskGridPublicSchema } from "./caseRiskGridPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The programme: safety.
+ */
 export const casesGetRiskGridPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesGetRiskGridHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -58,18 +64,9 @@ export const casesGetRiskGridErrorSchema = z.union([
 ]);
 
 export const casesGetRiskGridPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesGetRiskGridPathProgrammeSchema,
 });
 
 export const casesGetRiskGridHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesGetRiskGridHeaderXBarrelsOrganisationSchema,
 });

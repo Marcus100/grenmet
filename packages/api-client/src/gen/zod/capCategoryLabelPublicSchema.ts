@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { capCategorySchema } from "./capCategorySchema.js";
 
+/**
+ * One CAP category and the name the desk shows for it (a closed set).
+ */
 export const capCategoryLabelPublicSchema = z
   .object({
     key: capCategorySchema,

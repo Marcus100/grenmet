@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Location key
+ */
 export const almanacGetAstronomyParametersSchemaEnumSchema = z
   .enum(["mbia", "lauriston"])
   .describe("Location key");

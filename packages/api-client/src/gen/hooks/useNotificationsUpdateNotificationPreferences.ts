@@ -11,12 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { notificationsUpdateNotificationPreferences } from "../clients/notificationsUpdateNotificationPreferences.js";
-import type {
-  NotificationsUpdateNotificationPreferencesOptions,
-  NotificationsUpdateNotificationPreferencesStatus200,
-  NotificationsUpdateNotificationPreferencesStatus400,
-  NotificationsUpdateNotificationPreferencesStatus422,
-} from "../models/NotificationsUpdateNotificationPreferences.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationPreferencePublic } from "../models/NotificationPreferencePublic.js";
+import type { NotificationPreferenceUpdateList } from "../models/NotificationPreferenceUpdateList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsUpdateNotificationPreferencesStatus200 =
+  NotificationPreferencePublic[];
+
+type NotificationsUpdateNotificationPreferencesOptions = {
+  body: NotificationPreferenceUpdateList;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const notificationsUpdateNotificationPreferencesMutationKey = () =>
   [{ url: "/api/v1/notifications/preferences" }] as const;
@@ -25,16 +33,16 @@ export function notificationsUpdateNotificationPreferencesMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = notificationsUpdateNotificationPreferencesMutationKey();
   return mutationOptions<
     NotificationsUpdateNotificationPreferencesStatus200,
-    ResponseErrorConfig<
-      | NotificationsUpdateNotificationPreferencesStatus400
-      | NotificationsUpdateNotificationPreferencesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     NotificationsUpdateNotificationPreferencesOptions,
     TContext
   >({
@@ -50,23 +58,29 @@ export function notificationsUpdateNotificationPreferencesMutationOptions<
 }
 
 /**
+ * `PUT /api/v1/notifications/preferences`
  * @description Turn the bell and email on or off per notification (leave a channel out to keep it). Urgent notifications always appear in the bell; approval requests cannot be muted by email.
  * @summary Update my bell and email preferences
- * {@link /api/v1/notifications/preferences}
  */
 export function useNotificationsUpdateNotificationPreferences<TContext>(
   options: {
     mutation?: UseMutationOptions<
       NotificationsUpdateNotificationPreferencesStatus200,
-      ResponseErrorConfig<
-        | NotificationsUpdateNotificationPreferencesStatus400
-        | NotificationsUpdateNotificationPreferencesStatus422
-      >,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       NotificationsUpdateNotificationPreferencesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,20 +94,14 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
     config
   ) as UseMutationOptions<
     NotificationsUpdateNotificationPreferencesStatus200,
-    ResponseErrorConfig<
-      | NotificationsUpdateNotificationPreferencesStatus400
-      | NotificationsUpdateNotificationPreferencesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     NotificationsUpdateNotificationPreferencesOptions,
     TContext
   >;
 
   return useMutation<
     NotificationsUpdateNotificationPreferencesStatus200,
-    ResponseErrorConfig<
-      | NotificationsUpdateNotificationPreferencesStatus400
-      | NotificationsUpdateNotificationPreferencesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     NotificationsUpdateNotificationPreferencesOptions,
     TContext
   >(
@@ -105,10 +113,7 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
     queryClient
   ) as UseMutationResult<
     NotificationsUpdateNotificationPreferencesStatus200,
-    ResponseErrorConfig<
-      | NotificationsUpdateNotificationPreferencesStatus400
-      | NotificationsUpdateNotificationPreferencesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     NotificationsUpdateNotificationPreferencesOptions,
     TContext
   >;

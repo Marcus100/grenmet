@@ -12,12 +12,12 @@ export const taxTablePublicSchema = z.object({
   rule_state: tableStateSchema.describe(
     "PROVISIONAL tables can be previewed but never approved for issue."
   ),
-  created_by_user_id: z.union([z.uuid(), z.null()]),
-  created_by_name: z.union([z.string(), z.null()]),
-  confirmed_by_user_id: z.union([z.uuid(), z.null()]),
-  confirmed_by_name: z.union([z.string(), z.null()]),
-  confirmed_at: z.union([z.iso.datetime(), z.null()]),
-  confirmation_note: z.union([z.string(), z.null()]),
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  created_by_name: z.union([z.string(), z.null().nullable()]),
+  confirmed_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  confirmed_by_name: z.union([z.string(), z.null().nullable()]),
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  confirmation_note: z.union([z.string(), z.null().nullable()]),
   id: z.uuid(),
   organisation_id: z.string(),
   code: z.string(),
@@ -26,7 +26,7 @@ export const taxTablePublicSchema = z.object({
   annual_allowance_minor: z.int(),
   deduct_social_insurance: z.boolean(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  source_note: z.union([z.string(), z.null()]),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  source_note: z.union([z.string(), z.null().nullable()]),
   bands: z.array(taxBandPublicSchema).optional().default([]),
 });

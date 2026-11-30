@@ -12,17 +12,14 @@ import type { CapStatus } from "./CapStatus.js";
 
 /**
  * @description An alert as the anonymous public sees it.
- *
  * Staff-only fields are left out: the schema check result, the imported marker,
  * and who created or last changed the alert. The note is kept on purpose: the
  * public XML publishes it as ``<note>``.
- * @type object
  */
 export type CapAlertPublicView = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   identifier: string;
@@ -30,7 +27,6 @@ export type CapAlertPublicView = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   sent: string;
   status: CapStatus;
@@ -48,13 +44,11 @@ export type CapAlertPublicView = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   references?: CapReferencePublic[];

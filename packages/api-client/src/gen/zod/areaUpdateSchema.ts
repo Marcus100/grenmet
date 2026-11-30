@@ -7,10 +7,10 @@ import * as z from "zod";
 import { areaCreatePropertiesSpaceTypeAnyOfEnumSchema } from "./areaCreatePropertiesSpaceTypeAnyOfEnumSchema.js";
 
 export const areaUpdateSchema = z.object({
-  sectionId: z.union([z.int(), z.null()]),
+  sectionId: z.union([z.int(), z.null().nullable()]),
   name: z.string().min(1).max(200),
   spaceType: areaCreatePropertiesSpaceTypeAnyOfEnumSchema,
-  cleanlinessLevel: z.union([z.int().min(1).max(5), z.null()]),
+  cleanlinessLevel: z.union([z.int().min(1).max(5), z.null().nullable()]),
   quantity: z.int().min(1).max(1000),
   active: z.boolean(),
   expectedRevision: z.int().min(1),

@@ -9,7 +9,7 @@ import { publishedProductsSchema } from "./publishedProductsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxproductsListPublicProductsQueryKindSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxproductsListPublicProductsStatus200Schema =
@@ -36,5 +36,5 @@ export const wxproductsListPublicProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsListPublicProductsQuerySchema = z.object({
-  kind: z.union([z.string(), z.null()]).optional(),
+  kind: wxproductsListPublicProductsQueryKindSchema,
 });

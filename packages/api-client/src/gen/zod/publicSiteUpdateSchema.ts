@@ -6,25 +6,35 @@
 import * as z from "zod";
 import { turnstileModeSchema } from "./turnstileModeSchema.js";
 
+/**
+ * Only the fields sent change. Send ``null`` to clear a nullable setting,
+ * including ``turnstile_secret``. The key and owner never change.
+ */
 export const publicSiteUpdateSchema = z
   .object({
-    name: z.union([z.string().min(1).max(255), z.null()]).optional(),
+    name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
     site_url: z
       .union([
         z
           .string()
           .max(255)
           .regex(/^https?:\/\/[^/\s?#]+$/),
-        z.null(),
+        z.null().nullable(),
       ])
       .optional(),
-    contact_recipient: z.union([z.email(), z.null()]).optional(),
-    accepts_contact: z.union([z.boolean(), z.null()]).optional(),
-    accepts_subscriptions: z.union([z.boolean(), z.null()]).optional(),
-    turnstile_mode: z.union([turnstileModeSchema, z.null()]).optional(),
-    turnstile_site_key: z.union([z.string().max(255), z.null()]).optional(),
+    contact_recipient: z.union([z.email(), z.null().nullable()]).optional(),
+    accepts_contact: z.union([z.boolean(), z.null().nullable()]).optional(),
+    accepts_subscriptions: z
+      .union([z.boolean(), z.null().nullable()])
+      .optional(),
+    turnstile_mode: z
+      .union([turnstileModeSchema, z.null().nullable()])
+      .optional(),
+    turnstile_site_key: z
+      .union([z.string().max(255), z.null().nullable()])
+      .optional(),
     turnstile_secret: z
-      .union([z.string().min(1).max(255), z.null()])
+      .union([z.string().min(1).max(255), z.null().nullable()])
       .optional(),
   })
   .describe(

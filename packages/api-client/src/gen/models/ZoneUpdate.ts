@@ -7,14 +7,12 @@ export type ZoneUpdate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   areaIds: number[];
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

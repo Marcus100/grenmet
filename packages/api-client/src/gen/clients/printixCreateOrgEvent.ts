@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixCreateOrgEventOptions,
-  PrintixCreateOrgEventResponses,
-} from "../models/PrintixCreateOrgEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { PrintixOrgEventCreate } from "../models/PrintixOrgEventCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreateOrgEventResponses = {
+  "201": PrintixEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/org/events`
  * @description Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs printix.events.manage.
  * @summary Create a Printix event for my organisation
- * {@link /api/v1/printix/org/events}
  */
 export function printixCreateOrgEvent<ThrowOnError extends boolean = true>(
-  options: Options<PrintixCreateOrgEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixOrgEventCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixCreateOrgEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixCreateOrgEventResponses, ThrowOnError>
+  >(
+    apiClient<PrintixCreateOrgEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/org/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixCreateOrgEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

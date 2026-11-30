@@ -8,7 +8,7 @@ import { achievementRuleSchema } from "./achievementRuleSchema.js";
 
 export const rewardsAchievementDefinitionPublicSchema = z.object({
   id: z.uuid(),
-  organisation_id: z.union([z.string(), z.null()]),
+  organisation_id: z.union([z.string(), z.null().nullable()]),
   key: z.string(),
   name: z.string(),
   description: z.string(),

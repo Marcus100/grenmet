@@ -36,5 +36,5 @@ export const hrGetTimesheetSummaryErrorSchema = z.union([
 ]);
 
 export const hrGetTimesheetSummaryPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrGetTimesheetSummaryPathTimesheetIdSchema,
 });

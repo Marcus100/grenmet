@@ -8,7 +8,7 @@ import { timesheetPrefillEntrySchema } from "./timesheetPrefillEntrySchema.js";
 import { timesheetPrefillHolidaySchema } from "./timesheetPrefillHolidaySchema.js";
 
 export const timesheetPrefillPublicSchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
   period: z.string(),
   period_start: z.iso.date(),
   period_end: z.iso.date(),

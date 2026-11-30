@@ -46,5 +46,5 @@ export const wxwatchSourceChecksErrorSchema = z.union([
 ]);
 
 export const wxwatchSourceChecksQuerySchema = z.object({
-  edition_ids: z.array(z.uuid()).min(1).max(30),
+  edition_ids: wxwatchSourceChecksQueryEditionIdsSchema,
 });

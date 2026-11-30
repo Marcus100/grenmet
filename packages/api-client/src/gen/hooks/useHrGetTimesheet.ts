@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetTimesheet } from "../clients/hrGetTimesheet.js";
-import type {
-  HrGetTimesheetOptions,
-  HrGetTimesheetStatus200,
-  HrGetTimesheetStatus403,
-  HrGetTimesheetStatus404,
-  HrGetTimesheetStatus422,
-} from "../models/HrGetTimesheet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetDetails } from "../models/TimesheetDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetOptions = {
+  body?: never;
+  path: {
+    timesheet_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetTimesheetQueryKey = ({
   path,
@@ -30,18 +36,17 @@ type HrGetTimesheetQueryKey = ReturnType<typeof hrGetTimesheetQueryKey>;
 export function hrGetTimesheetQueryOptions(
   { path }: HrGetTimesheetOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetTimesheetQueryKey({ path });
   return queryOptions<
-    HrGetTimesheetStatus200,
-    ResponseErrorConfig<
-      | HrGetTimesheetStatus403
-      | HrGetTimesheetStatus404
-      | HrGetTimesheetStatus422
-    >,
-    HrGetTimesheetStatus200,
+    TimesheetDetails,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TimesheetDetails,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +62,13 @@ export function hrGetTimesheetQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/timesheets/{timesheet_id}`
  * @description Return a timesheet and its entries. Owner, explicitly named reviewer, or timesheet.read.department within the filing department. Employee transfers do not change historical access.
  * @summary Get timesheet details
- * {@link /api/v1/hr/timesheets/:timesheet_id}
  */
 export function useHrGetTimesheet<
-  TData = HrGetTimesheetStatus200,
-  TQueryData = HrGetTimesheetStatus200,
+  TData = TimesheetDetails,
+  TQueryData = TimesheetDetails,
   TQueryKey extends QueryKey = HrGetTimesheetQueryKey,
 >(
   {
@@ -74,19 +79,24 @@ export function useHrGetTimesheet<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetTimesheetStatus200,
-        ResponseErrorConfig<
-          | HrGetTimesheetStatus403
-          | HrGetTimesheetStatus404
-          | HrGetTimesheetStatus422
-        >,
+        TimesheetDetails,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -105,14 +115,8 @@ export function useHrGetTimesheet<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetTimesheetStatus403
-      | HrGetTimesheetStatus404
-      | HrGetTimesheetStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

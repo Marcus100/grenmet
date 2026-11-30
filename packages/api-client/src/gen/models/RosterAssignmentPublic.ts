@@ -9,32 +9,27 @@ export type RosterAssignmentPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   roster_period_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   assignment_date: string;
   shift_code: string;
   remarks?: string | null;
   /**
    * @default 'SCHEDULED'
-   * @type string | undefined
    */
   availability?: RosterAvailability;
 };

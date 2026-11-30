@@ -5,6 +5,11 @@
 
 import * as z from "zod";
 
+/**
+ * Bot check for one public site's forms.
+ * ``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check
+ * and ``enforce`` requires the site's own secret (503 while it is unset).
+ */
 export const turnstileModeSchema = z
   .enum(["inherit", "off", "enforce"])
   .describe(

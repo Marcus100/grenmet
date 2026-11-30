@@ -10,13 +10,17 @@ export const bodyHrUploadDocumentSchema = z.object({
   file: z.instanceof(Blob).describe("The document to store"),
   user_id: z.uuid(),
   title: z.string().min(1).max(255),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
   category: documentCategorySchema.optional().default("OTHER"),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
-  issued_date: z.union([z.iso.date(), z.null()]).optional(),
-  expiry_date: z.union([z.iso.date(), z.null()]).optional(),
-  issuing_authority: z.union([z.string().max(255), z.null()]).optional(),
-  reference_number: z.union([z.string().max(120), z.null()]).optional(),
-  entity_type: z.union([z.string(), z.null()]).optional(),
-  entity_id: z.union([z.uuid(), z.null()]).optional(),
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  issued_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  expiry_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  issuing_authority: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  reference_number: z
+    .union([z.string().max(120), z.null().nullable()])
+    .optional(),
+  entity_type: z.union([z.string(), z.null().nullable()]).optional(),
+  entity_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

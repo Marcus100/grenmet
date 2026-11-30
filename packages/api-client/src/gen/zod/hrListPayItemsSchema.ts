@@ -9,7 +9,7 @@ import { payItemsPublicSchema } from "./payItemsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListPayItemsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const hrListPayItemsStatus200Schema = payItemsPublicSchema;
@@ -51,5 +51,5 @@ export const hrListPayItemsErrorSchema = z.union([
 ]);
 
 export const hrListPayItemsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayItemsQueryOrganisationIdSchema,
 });

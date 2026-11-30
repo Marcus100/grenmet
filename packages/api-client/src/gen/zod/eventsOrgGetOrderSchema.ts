@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsOrgGetOrderPathOrderIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgGetOrderHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
@@ -46,14 +49,9 @@ export const eventsOrgGetOrderErrorSchema = z.union([
 ]);
 
 export const eventsOrgGetOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgGetOrderPathOrderIdSchema,
 });
 
 export const eventsOrgGetOrderHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation": eventsOrgGetOrderHeaderXBarrelsOrganisationSchema,
 });

@@ -12,25 +12,25 @@ export const deductionTypeCreateSchema = z.object({
   name: z.string().min(1).max(120),
   kind: deductionKindSchema,
   employee_rate: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
   employer_rate: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
   employee_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   employer_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   premium_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
   employee_share: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
   is_active: z.boolean().optional().default(true),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

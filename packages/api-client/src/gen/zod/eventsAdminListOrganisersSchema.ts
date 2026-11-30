@@ -9,9 +9,12 @@ import { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseSta
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const eventsAdminListOrganisersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const eventsAdminListOrganisersQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const eventsAdminListOrganisersQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const eventsAdminListOrganisersQuerySizeSchema = z
   .int()
   .min(1)
@@ -54,19 +60,7 @@ export const eventsAdminListOrganisersErrorSchema = z.union([
 ]);
 
 export const eventsAdminListOrganisersQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: eventsAdminListOrganisersQueryQSchema,
+  page: eventsAdminListOrganisersQueryPageSchema,
+  size: eventsAdminListOrganisersQuerySizeSchema,
 });

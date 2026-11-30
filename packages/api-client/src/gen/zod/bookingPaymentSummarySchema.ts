@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { bookingPaymentStatusSchema } from "./bookingPaymentStatusSchema.js";
 
+/**
+ * What the customer paid when booking, as they see it.
+ */
 export const bookingPaymentSummarySchema = z
   .object({
     status: bookingPaymentStatusSchema.describe(
@@ -21,7 +24,7 @@ export const bookingPaymentSummarySchema = z
       ),
     currency: z.string(),
     checkout_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Hosted page to finish paying, only while `status` is `due` and the payment is online."

@@ -7,6 +7,9 @@ import * as z from "zod";
 import { captionsSchema } from "./captionsSchema.js";
 import { deliveryOutcomePropertiesPlatformEnumSchema } from "./deliveryOutcomePropertiesPlatformEnumSchema.js";
 
+/**
+ * What the CMS sends when an editor approves a post for social.
+ */
 export const postInSchema = z
   .object({
     collection: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/),
@@ -25,14 +28,14 @@ export const postInSchema = z
       .array(deliveryOutcomePropertiesPlatformEnumSchema)
       .min(1)
       .max(3),
-    publishAt: z.union([z.iso.datetime(), z.null()]).optional(),
+    publishAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     imageUrl: z
       .union([
         z
           .string()
           .max(2000)
           .regex(/^https:\/\/[^\s]{4,1990}$/),
-        z.null(),
+        z.null().nullable(),
       ])
       .optional(),
   })

@@ -10,11 +10,14 @@ import { bookingLateFeeSchema } from "./bookingLateFeeSchema.js";
 import { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
+/**
+ * A booking as its customer sees it.
+ */
 export const bookingPublicDetailSchema = z
   .object({
     id: z.uuid(),
     reference: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "The short reference, such as BBB-1001, to quote to the business. It does not open the booking."
@@ -54,7 +57,7 @@ export const bookingPublicDetailSchema = z
         "This booking's terms: true when a deposit paid on a confirmed booking is kept on cancellation. Set when the booking was made."
       ),
     booking_policy: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "The business's plain-text booking policy, or null when it has none."
@@ -67,7 +70,7 @@ export const bookingPublicDetailSchema = z
         "The deposit the customer pays the business by hand, outside Barrels (0 = none). Set when the booking was made."
       ),
     deposit_instructions: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "How to pay that deposit (plain text); only set while `deposit_to_business_minor` is above 0 and it is not yet received."
@@ -80,7 +83,7 @@ export const bookingPublicDetailSchema = z
         "The business has confirmed the deposit paid to it by hand (`deposit_to_business_minor`) arrived. Show it as paid; no method or reference is shown to the customer."
       ),
     late_fee: z
-      .union([bookingLateFeeSchema, z.null()])
+      .union([bookingLateFeeSchema, z.null().nullable()])
       .optional()
       .describe("The late-arrival fee rule, or null when none."),
     can_cancel: z
@@ -92,11 +95,11 @@ export const bookingPublicDetailSchema = z
       "How to reach the business when the booking cannot be changed online."
     ),
     payment: z
-      .union([bookingPaymentSummarySchema, z.null()])
+      .union([bookingPaymentSummarySchema, z.null().nullable()])
       .optional()
       .describe("Null when nothing was due at booking (pay at the business)."),
     account_invite_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account."
@@ -107,26 +110,28 @@ export const bookingPublicDetailSchema = z
       .default(false)
       .describe("The service is for first-time clients only."),
     first_visit_lead_days: z
-      .union([z.int(), z.null()])
+      .union([z.int(), z.null().nullable()])
       .optional()
       .describe(
         "Only for a new-clients-only service: it is meant to be booked at least this many days before the first appointment in `first_visit_categories`."
       ),
-    first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
+    first_visit_categories: z
+      .union([z.array(z.string()), z.null().nullable()])
+      .optional(),
     rebook_reminder_days: z
-      .union([z.int(), z.null()])
+      .union([z.int(), z.null().nullable()])
       .optional()
       .describe(
         "The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off."
       ),
     hold_ends_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .optional()
       .describe(
         "While `status` is `pending_payment`: when the unpaid hold is released if the payment has not arrived. Null otherwise."
       ),
     hold_minutes: z
-      .union([z.int(), z.null()])
+      .union([z.int(), z.null().nullable()])
       .optional()
       .describe(
         "While `status` is `pending_payment`: the length of the hold in minutes (the business's setting, capped at 120 for an online card checkout made at booking). Show it as 'Your time is held for N hours until your deposit is received'. Null otherwise."

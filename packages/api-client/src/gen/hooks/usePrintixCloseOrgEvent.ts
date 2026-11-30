@@ -11,33 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixCloseOrgEvent } from "../clients/printixCloseOrgEvent.js";
-import type {
-  PrintixCloseOrgEventOptions,
-  PrintixCloseOrgEventStatus200,
-  PrintixCloseOrgEventStatus400,
-  PrintixCloseOrgEventStatus401,
-  PrintixCloseOrgEventStatus403,
-  PrintixCloseOrgEventStatus404,
-  PrintixCloseOrgEventStatus422,
-} from "../models/PrintixCloseOrgEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCloseOrgEventOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixCloseOrgEventMutationKey = () =>
   [{ url: "/api/v1/printix/org/events/:event_id/close" }] as const;
 
 export function printixCloseOrgEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixCloseOrgEventMutationKey();
   return mutationOptions<
-    PrintixCloseOrgEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseOrgEventStatus400
-      | PrintixCloseOrgEventStatus401
-      | PrintixCloseOrgEventStatus403
-      | PrintixCloseOrgEventStatus404
-      | PrintixCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseOrgEventOptions,
     TContext
@@ -55,26 +59,31 @@ export function printixCloseOrgEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/org/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs printix.events.manage.
  * @summary Close my organisation's Printix event
- * {@link /api/v1/printix/org/events/:event_id/close}
  */
 export function usePrintixCloseOrgEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixCloseOrgEventStatus200,
+      PrintixEventPublic,
       ResponseErrorConfig<
-        | PrintixCloseOrgEventStatus400
-        | PrintixCloseOrgEventStatus401
-        | PrintixCloseOrgEventStatus403
-        | PrintixCloseOrgEventStatus404
-        | PrintixCloseOrgEventStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixCloseOrgEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +95,18 @@ export function usePrintixCloseOrgEvent<TContext>(
   const baseOptions = printixCloseOrgEventMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixCloseOrgEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseOrgEventStatus400
-      | PrintixCloseOrgEventStatus401
-      | PrintixCloseOrgEventStatus403
-      | PrintixCloseOrgEventStatus404
-      | PrintixCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseOrgEventOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixCloseOrgEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseOrgEventStatus400
-      | PrintixCloseOrgEventStatus401
-      | PrintixCloseOrgEventStatus403
-      | PrintixCloseOrgEventStatus404
-      | PrintixCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseOrgEventOptions,
     TContext
@@ -117,13 +118,9 @@ export function usePrintixCloseOrgEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixCloseOrgEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseOrgEventStatus400
-      | PrintixCloseOrgEventStatus401
-      | PrintixCloseOrgEventStatus403
-      | PrintixCloseOrgEventStatus404
-      | PrintixCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseOrgEventOptions,
     TContext

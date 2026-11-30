@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * An organiser's new event. The organisation is the caller's, never sent.
+ */
 export const printixOrgEventCreateSchema = z
   .object({
     name: z.string().min(1).max(120),

@@ -7,7 +7,6 @@ export type InvoiceLinePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   position: number;

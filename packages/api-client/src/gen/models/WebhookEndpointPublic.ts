@@ -7,7 +7,6 @@ import type { EndpointStatus } from "./EndpointStatus.js";
 
 /**
  * @description Never carries the signing secret.
- * @type object
  */
 export type WebhookEndpointPublic = {
   id: string;
@@ -21,13 +20,11 @@ export type WebhookEndpointPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

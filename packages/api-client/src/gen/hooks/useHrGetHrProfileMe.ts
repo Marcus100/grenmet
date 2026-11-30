@@ -11,12 +11,11 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetHrProfileMe } from "../clients/hrGetHrProfileMe.js";
-import type {
-  HrGetHrProfileMeStatus200,
-  HrGetHrProfileMeStatus404,
-  HrGetHrProfileMeStatus422,
-} from "../models/HrGetHrProfileMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrGetHrProfileMeQueryKey = () =>
   [{ url: "/api/v1/hr/profile/me" }] as const;
@@ -25,14 +24,17 @@ type HrGetHrProfileMeQueryKey = ReturnType<typeof hrGetHrProfileMeQueryKey>;
 
 export function hrGetHrProfileMeQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetHrProfileMeQueryKey();
   return queryOptions<
-    HrGetHrProfileMeStatus200,
-    ResponseErrorConfig<HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422>,
-    HrGetHrProfileMeStatus200,
+    UserProfilePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    UserProfilePublic,
     typeof queryKey
   >({
     queryKey,
@@ -47,29 +49,36 @@ export function hrGetHrProfileMeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/profile/me`
  * @description Return the current user's HR profile (identity, employment, address, preferences).
  * @summary Get my HR profile
- * {@link /api/v1/hr/profile/me}
  */
 export function useHrGetHrProfileMe<
-  TData = HrGetHrProfileMeStatus200,
-  TQueryData = HrGetHrProfileMeStatus200,
+  TData = UserProfilePublic,
+  TQueryData = UserProfilePublic,
   TQueryKey extends QueryKey = HrGetHrProfileMeQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetHrProfileMeStatus200,
-        ResponseErrorConfig<
-          HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422
-        >,
+        UserProfilePublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,10 +95,8 @@ export function useHrGetHrProfileMe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

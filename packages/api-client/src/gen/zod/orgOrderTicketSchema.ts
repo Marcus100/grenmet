@@ -11,5 +11,5 @@ export const orgOrderTicketSchema = z.object({
   code: z.string(),
   status: orgAttendeePropertiesStatusEnumSchema,
   tier_name: z.string(),
-  admitted_at: z.union([z.iso.datetime(), z.null()]),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

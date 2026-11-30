@@ -9,8 +9,11 @@ import { bookingCustomerListSchema } from "./bookingCustomerListSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Part of a name, email or phone.
+ */
 export const bookingsListCustomersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional()
   .describe("Part of a name, email or phone.");
 
@@ -28,8 +31,11 @@ export const bookingsListCustomersQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsListCustomersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -79,19 +85,12 @@ export const bookingsListCustomersErrorSchema = z.union([
 ]);
 
 export const bookingsListCustomersQuerySchema = z.object({
-  q: z
-    .union([z.string().max(100), z.null()])
-    .optional()
-    .describe("Part of a name, email or phone."),
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  q: bookingsListCustomersQueryQSchema,
+  limit: bookingsListCustomersQueryLimitSchema,
+  offset: bookingsListCustomersQueryOffsetSchema,
 });
 
 export const bookingsListCustomersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListCustomersHeaderXBarrelsOrganisationSchema,
 });

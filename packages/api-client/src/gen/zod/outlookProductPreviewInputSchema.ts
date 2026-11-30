@@ -8,7 +8,7 @@ import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const outlookProductPreviewInputSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   values: outlookValuesDraftSchema,
   expectedRevision: z.int().min(0),
   changeSummary: z.string().max(1000),

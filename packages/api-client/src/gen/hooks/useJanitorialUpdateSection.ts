@@ -11,34 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialUpdateSection } from "../clients/janitorialUpdateSection.js";
-import type {
-  JanitorialUpdateSectionOptions,
-  JanitorialUpdateSectionStatus200,
-  JanitorialUpdateSectionStatus403,
-  JanitorialUpdateSectionStatus404,
-  JanitorialUpdateSectionStatus409,
-  JanitorialUpdateSectionStatus422,
-  JanitorialUpdateSectionStatus503,
-} from "../models/JanitorialUpdateSection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSection } from "../models/JanitorialSection.js";
+import type { SectionUpdate } from "../models/SectionUpdate.js";
+
+type JanitorialUpdateSectionOptions = {
+  body: SectionUpdate;
+  path: {
+    section_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialUpdateSectionMutationKey = () =>
   [{ url: "/api/v1/janitorial/sections/:section_id" }] as const;
 
 export function janitorialUpdateSectionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialUpdateSectionMutationKey();
   return mutationOptions<
-    JanitorialUpdateSectionStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateSectionStatus403
-      | JanitorialUpdateSectionStatus404
-      | JanitorialUpdateSectionStatus409
-      | JanitorialUpdateSectionStatus422
-      | JanitorialUpdateSectionStatus503
-    >,
+    JanitorialSection,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateSectionOptions,
     TContext
   >({
@@ -55,26 +55,29 @@ export function janitorialUpdateSectionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/janitorial/sections/{section_id}`
  * @description Renames, annotates or (de)activates a section. Send the revision you last read.
  * @summary Update a section
- * {@link /api/v1/janitorial/sections/:section_id}
  */
 export function useJanitorialUpdateSection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialUpdateSectionStatus200,
-      ResponseErrorConfig<
-        | JanitorialUpdateSectionStatus403
-        | JanitorialUpdateSectionStatus404
-        | JanitorialUpdateSectionStatus409
-        | JanitorialUpdateSectionStatus422
-        | JanitorialUpdateSectionStatus503
-      >,
+      JanitorialSection,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialUpdateSectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,27 +89,15 @@ export function useJanitorialUpdateSection<TContext>(
   const baseOptions = janitorialUpdateSectionMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialUpdateSectionStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateSectionStatus403
-      | JanitorialUpdateSectionStatus404
-      | JanitorialUpdateSectionStatus409
-      | JanitorialUpdateSectionStatus422
-      | JanitorialUpdateSectionStatus503
-    >,
+    JanitorialSection,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateSectionOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialUpdateSectionStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateSectionStatus403
-      | JanitorialUpdateSectionStatus404
-      | JanitorialUpdateSectionStatus409
-      | JanitorialUpdateSectionStatus422
-      | JanitorialUpdateSectionStatus503
-    >,
+    JanitorialSection,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateSectionOptions,
     TContext
   >(
@@ -117,14 +108,8 @@ export function useJanitorialUpdateSection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialUpdateSectionStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateSectionStatus403
-      | JanitorialUpdateSectionStatus404
-      | JanitorialUpdateSectionStatus409
-      | JanitorialUpdateSectionStatus422
-      | JanitorialUpdateSectionStatus503
-    >,
+    JanitorialSection,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateSectionOptions,
     TContext
   >;

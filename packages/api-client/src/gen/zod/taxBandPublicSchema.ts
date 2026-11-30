@@ -6,7 +6,9 @@
 import * as z from "zod";
 
 export const taxBandPublicSchema = z.object({
-  width_minor: z.union([z.int().min(0).max(10000000000), z.null()]).optional(),
+  width_minor: z
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
+    .optional(),
   rate: z.string(),
   id: z.uuid(),
   sort_order: z.int(),

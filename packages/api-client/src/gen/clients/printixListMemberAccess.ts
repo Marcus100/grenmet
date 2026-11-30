@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixListMemberAccessOptions,
-  PrintixListMemberAccessResponses,
-} from "../models/PrintixListMemberAccess.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixMemberAccessPage } from "../models/PrintixMemberAccessPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListMemberAccessResponses = {
+  "200": PrintixMemberAccessPage;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/admin/organisations/{organisation_id}/members`
  * @description Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.
  * @summary List an organisation's members with their Printix access
- * {@link /api/v1/printix/admin/organisations/:organisation_id/members}
  */
 export function printixListMemberAccess<ThrowOnError extends boolean = true>(
-  options: Options<PrintixListMemberAccessOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixListMemberAccessResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixListMemberAccessResponses, ThrowOnError>
+  >(
+    apiClient<PrintixListMemberAccessResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/admin/organisations/{organisation_id}/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixListMemberAccessResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

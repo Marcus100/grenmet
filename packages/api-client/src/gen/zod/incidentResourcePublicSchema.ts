@@ -9,8 +9,8 @@ export const incidentResourcePublicSchema = z.object({
   id: z.string(),
   name: z.string(),
   quantity: z.int(),
-  started_at: z.union([z.iso.datetime(), z.null()]),
-  ended_at: z.union([z.iso.datetime(), z.null()]),
-  notes: z.union([z.string(), z.null()]),
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  ended_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  notes: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

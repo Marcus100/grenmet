@@ -36,5 +36,5 @@ export const hrRotateClockSiteErrorSchema = z.union([
 ]);
 
 export const hrRotateClockSitePathSchema = z.object({
-  site_id: z.uuid(),
+  site_id: hrRotateClockSitePathSiteIdSchema,
 });

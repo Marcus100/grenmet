@@ -10,5 +10,5 @@ export const staffCreateSchema = z.object({
   email: z.email(),
   contractorId: z.uuid(),
   role: janitorialStaffMemberPropertiesRoleEnumSchema.optional(),
-  badgeNo: z.union([z.string().min(1).max(40), z.null()]).optional(),
+  badgeNo: z.union([z.string().min(1).max(40), z.null().nullable()]).optional(),
 });

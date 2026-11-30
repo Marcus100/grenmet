@@ -10,13 +10,11 @@ export type RewardEntryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
   program_name: string;
@@ -29,7 +27,6 @@ export type RewardEntryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

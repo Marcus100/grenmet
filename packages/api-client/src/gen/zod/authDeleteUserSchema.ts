@@ -39,5 +39,5 @@ export const authDeleteUserErrorSchema = z.union([
 ]);
 
 export const authDeleteUserPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authDeleteUserPathUserIdSchema,
 });

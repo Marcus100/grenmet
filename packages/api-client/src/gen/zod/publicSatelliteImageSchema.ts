@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * One ingested GOES image, with only fields that are safe to publish.
+ */
 export const publicSatelliteImageSchema = z
   .object({
     id: z.int(),
@@ -13,8 +16,8 @@ export const publicSatelliteImageSchema = z
     observed_at: z.iso.datetime(),
     image_url: z.string(),
     media_type: z.string(),
-    width: z.union([z.int(), z.null()]).optional(),
-    height: z.union([z.int(), z.null()]).optional(),
+    width: z.union([z.int(), z.null().nullable()]).optional(),
+    height: z.union([z.int(), z.null().nullable()]).optional(),
     source: z.string(),
     attribution: z.string(),
   })

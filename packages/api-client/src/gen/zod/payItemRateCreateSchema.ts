@@ -9,15 +9,21 @@ import { rateKindSchema } from "./rateKindSchema.js";
 export const payItemRateCreateSchema = z.object({
   pay_item_id: z.uuid(),
   rate_kind: rateKindSchema,
-  multiplier: z.union([z.number().gt(0), z.string(), z.null()]).optional(),
-  amount_minor: z.union([z.int().min(0).max(100000000), z.null()]).optional(),
+  multiplier: z
+    .union([z.number().gt(0), z.string(), z.null().nullable()])
+    .optional(),
+  amount_minor: z
+    .union([z.int().min(0).max(100000000), z.null().nullable()])
+    .optional(),
   guaranteed_hours: z
-    .union([z.number().gt(0), z.string(), z.null()])
+    .union([z.number().gt(0), z.string(), z.null().nullable()])
     .optional(),
   guaranteed_multiplier: z
-    .union([z.number().gt(0), z.string(), z.null()])
+    .union([z.number().gt(0), z.string(), z.null().nullable()])
     .optional(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_reference: z.union([z.string().max(300), z.null()]).optional(),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  source_reference: z
+    .union([z.string().max(300), z.null().nullable()])
+    .optional(),
 });

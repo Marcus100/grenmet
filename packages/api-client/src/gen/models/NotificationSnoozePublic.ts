@@ -7,7 +7,6 @@ export type NotificationSnoozePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   event_key: string;
@@ -16,14 +15,12 @@ export type NotificationSnoozePublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   until: string;
   reason: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

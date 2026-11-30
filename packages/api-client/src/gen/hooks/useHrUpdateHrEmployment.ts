@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateHrEmployment } from "../clients/hrUpdateHrEmployment.js";
-import type {
-  HrUpdateHrEmploymentOptions,
-  HrUpdateHrEmploymentStatus200,
-  HrUpdateHrEmploymentStatus400,
-  HrUpdateHrEmploymentStatus403,
-  HrUpdateHrEmploymentStatus404,
-  HrUpdateHrEmploymentStatus422,
-} from "../models/HrUpdateHrEmployment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmploymentAdminUpdate } from "../models/EmploymentAdminUpdate.js";
+import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateHrEmploymentOptions = {
+  body: EmploymentAdminUpdate;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateHrEmploymentMutationKey = () =>
   [{ url: "/api/v1/hr/employment/:user_id" }] as const;
 
 export function hrUpdateHrEmploymentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateHrEmploymentMutationKey();
   return mutationOptions<
-    HrUpdateHrEmploymentStatus200,
+    UserProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateHrEmploymentStatus400
-      | HrUpdateHrEmploymentStatus403
-      | HrUpdateHrEmploymentStatus404
-      | HrUpdateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHrEmploymentOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrUpdateHrEmploymentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/employment/{user_id}`
  * @description Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility.
  * @summary Update employment (admin)
- * {@link /api/v1/hr/employment/:user_id}
  */
 export function useHrUpdateHrEmployment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateHrEmploymentStatus200,
+      UserProfilePublic,
       ResponseErrorConfig<
-        | HrUpdateHrEmploymentStatus400
-        | HrUpdateHrEmploymentStatus403
-        | HrUpdateHrEmploymentStatus404
-        | HrUpdateHrEmploymentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateHrEmploymentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrUpdateHrEmployment<TContext>(
   const baseOptions = hrUpdateHrEmploymentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateHrEmploymentStatus200,
+    UserProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateHrEmploymentStatus400
-      | HrUpdateHrEmploymentStatus403
-      | HrUpdateHrEmploymentStatus404
-      | HrUpdateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHrEmploymentOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateHrEmploymentStatus200,
+    UserProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateHrEmploymentStatus400
-      | HrUpdateHrEmploymentStatus403
-      | HrUpdateHrEmploymentStatus404
-      | HrUpdateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHrEmploymentOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrUpdateHrEmployment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateHrEmploymentStatus200,
+    UserProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateHrEmploymentStatus400
-      | HrUpdateHrEmploymentStatus403
-      | HrUpdateHrEmploymentStatus404
-      | HrUpdateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHrEmploymentOptions,
     TContext

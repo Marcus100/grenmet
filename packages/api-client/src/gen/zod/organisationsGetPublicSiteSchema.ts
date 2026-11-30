@@ -32,5 +32,5 @@ export const organisationsGetPublicSiteErrorSchema = z.union([
 ]);
 
 export const organisationsGetPublicSitePathSchema = z.object({
-  site_key: z.string().max(40),
+  site_key: organisationsGetPublicSitePathSiteKeySchema,
 });

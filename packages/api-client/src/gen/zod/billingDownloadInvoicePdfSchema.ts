@@ -39,5 +39,5 @@ export const billingDownloadInvoicePdfErrorSchema = z.union([
 ]);
 
 export const billingDownloadInvoicePdfPathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingDownloadInvoicePdfPathInvoiceIdSchema,
 });

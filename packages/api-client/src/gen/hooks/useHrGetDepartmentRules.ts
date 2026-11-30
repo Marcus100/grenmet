@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetDepartmentRules } from "../clients/hrGetDepartmentRules.js";
-import type {
-  HrGetDepartmentRulesOptions,
-  HrGetDepartmentRulesStatus200,
-  HrGetDepartmentRulesStatus403,
-  HrGetDepartmentRulesStatus422,
-} from "../models/HrGetDepartmentRules.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRulesPublic } from "../models/RosterRulesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDepartmentRulesOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetDepartmentRulesQueryKey = ({
   path,
@@ -36,16 +43,17 @@ type HrGetDepartmentRulesQueryKey = ReturnType<
 export function hrGetDepartmentRulesQueryOptions(
   { path }: HrGetDepartmentRulesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetDepartmentRulesQueryKey({ path });
   return queryOptions<
-    HrGetDepartmentRulesStatus200,
-    ResponseErrorConfig<
-      HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
-    >,
-    HrGetDepartmentRulesStatus200,
+    RosterRulesPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    RosterRulesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,14 +69,14 @@ export function hrGetDepartmentRulesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rules`
  * @description Deprecated: use GET /departments/{department_id}/rule-set. Returns the effective consecutive-shift and weekly-hour limits; min_rest_hours is always null (there is no minimum-rest rule). Requires roster.view within the department scope.
  * @summary Read department roster rule limits (deprecated)
  * @deprecated
- * {@link /api/v1/hr/rosters/departments/:department_id/rules}
  */
 export function useHrGetDepartmentRules<
-  TData = HrGetDepartmentRulesStatus200,
-  TQueryData = HrGetDepartmentRulesStatus200,
+  TData = RosterRulesPublic,
+  TQueryData = RosterRulesPublic,
   TQueryKey extends QueryKey = HrGetDepartmentRulesQueryKey,
 >(
   {
@@ -81,17 +89,24 @@ export function useHrGetDepartmentRules<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetDepartmentRulesStatus200,
-        ResponseErrorConfig<
-          HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
-        >,
+        RosterRulesPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -110,12 +125,8 @@ export function useHrGetDepartmentRules<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

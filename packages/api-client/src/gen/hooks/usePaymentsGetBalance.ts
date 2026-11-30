@@ -11,35 +11,43 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsGetBalance } from "../clients/paymentsGetBalance.js";
-import type {
-  PaymentsGetBalanceOptions,
-  PaymentsGetBalanceStatus200,
-  PaymentsGetBalanceStatus401,
-  PaymentsGetBalanceStatus403,
-  PaymentsGetBalanceStatus422,
-} from "../models/PaymentsGetBalance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentBalanceListPublic } from "../models/PaymentBalanceListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const paymentsGetBalanceQueryKey = () =>
-  [{ url: "/api/v1/payments/org/balance" }] as const;
+type PaymentsGetBalanceOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const paymentsGetBalanceQueryKey = ({
+  headers,
+}: Omit<PaymentsGetBalanceOptions, "headers"> & {
+  headers?: PaymentsGetBalanceOptions["headers"];
+} = {}) => [{ url: "/api/v1/payments/org/balance" }] as const;
 
 type PaymentsGetBalanceQueryKey = ReturnType<typeof paymentsGetBalanceQueryKey>;
 
 export function paymentsGetBalanceQueryOptions(
   { headers }: PaymentsGetBalanceOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = paymentsGetBalanceQueryKey();
+  const queryKey = paymentsGetBalanceQueryKey({ headers });
   return queryOptions<
-    PaymentsGetBalanceStatus200,
-    ResponseErrorConfig<
-      | PaymentsGetBalanceStatus401
-      | PaymentsGetBalanceStatus403
-      | PaymentsGetBalanceStatus422
-    >,
-    PaymentsGetBalanceStatus200,
+    PaymentBalanceListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaymentBalanceListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +63,13 @@ export function paymentsGetBalanceQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/org/balance`
  * @description The ledger balance per currency: charges less refunds, fees and payouts.
  * @summary What Barrels holds for the organisation
- * {@link /api/v1/payments/org/balance}
  */
 export function usePaymentsGetBalance<
-  TData = PaymentsGetBalanceStatus200,
-  TQueryData = PaymentsGetBalanceStatus200,
+  TData = PaymentBalanceListPublic,
+  TQueryData = PaymentBalanceListPublic,
   TQueryKey extends QueryKey = PaymentsGetBalanceQueryKey,
 >(
   {
@@ -74,19 +82,24 @@ export function usePaymentsGetBalance<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsGetBalanceStatus200,
-        ResponseErrorConfig<
-          | PaymentsGetBalanceStatus401
-          | PaymentsGetBalanceStatus403
-          | PaymentsGetBalanceStatus422
-        >,
+        PaymentBalanceListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,7 +108,8 @@ export function usePaymentsGetBalance<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? paymentsGetBalanceQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? paymentsGetBalanceQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -106,14 +120,8 @@ export function usePaymentsGetBalance<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PaymentsGetBalanceStatus401
-      | PaymentsGetBalanceStatus403
-      | PaymentsGetBalanceStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

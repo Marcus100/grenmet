@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const caseActionCreateSchema = z.object({
   title: z.string().min(1).max(200),
-  description: z.union([z.string().max(10000), z.null()]).optional(),
+  description: z.union([z.string().max(10000), z.null().nullable()]).optional(),
   owner_user_id: z.uuid(),
   due_date: z.iso.date(),
 });

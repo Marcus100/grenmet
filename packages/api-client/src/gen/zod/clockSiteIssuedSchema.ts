@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Returned only when a site is created or its token rotated.
+ */
 export const clockSiteIssuedSchema = z
   .object({
     id: z.uuid(),

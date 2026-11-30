@@ -9,17 +9,20 @@ import { stockMovementListPublicSchema } from "./stockMovementListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const storesListStockMovementsQueryItemIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const storesListStockMovementsQueryLocationIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const storesListStockMovementsQueryRequisitionIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const storesListStockMovementsQueryPageSchema = z
   .int()
   .min(1)
@@ -28,6 +31,9 @@ export const storesListStockMovementsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const storesListStockMovementsQuerySizeSchema = z
   .int()
   .min(1)
@@ -62,21 +68,9 @@ export const storesListStockMovementsErrorSchema = z.union([
 ]);
 
 export const storesListStockMovementsQuerySchema = z.object({
-  item_id: z.union([z.uuid(), z.null()]).optional(),
-  location_id: z.union([z.uuid(), z.null()]).optional(),
-  requisition_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  item_id: storesListStockMovementsQueryItemIdSchema,
+  location_id: storesListStockMovementsQueryLocationIdSchema,
+  requisition_id: storesListStockMovementsQueryRequisitionIdSchema,
+  page: storesListStockMovementsQueryPageSchema,
+  size: storesListStockMovementsQuerySizeSchema,
 });

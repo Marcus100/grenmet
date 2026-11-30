@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetTemplates } from "../clients/hrGetTemplates.js";
-import type {
-  HrGetTemplatesOptions,
-  HrGetTemplatesStatus200,
-  HrGetTemplatesStatus403,
-  HrGetTemplatesStatus422,
-} from "../models/HrGetTemplates.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowTemplatesPublic } from "../models/WorkflowTemplatesPublic.js";
+
+type HrGetTemplatesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    department_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrGetTemplatesQueryKey = ({
   query,
@@ -32,14 +39,17 @@ type HrGetTemplatesQueryKey = ReturnType<typeof hrGetTemplatesQueryKey>;
 export function hrGetTemplatesQueryOptions(
   { query }: HrGetTemplatesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetTemplatesQueryKey({ query });
   return queryOptions<
-    HrGetTemplatesStatus200,
-    ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>,
-    HrGetTemplatesStatus200,
+    WorkflowTemplatesPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    WorkflowTemplatesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +65,13 @@ export function hrGetTemplatesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/workflows/templates`
  * @description List workflow templates, optionally filtered by department_id. Requires workflow.template.view permission.
  * @summary List workflow templates
- * {@link /api/v1/hr/workflows/templates}
  */
 export function useHrGetTemplates<
-  TData = HrGetTemplatesStatus200,
-  TQueryData = HrGetTemplatesStatus200,
+  TData = WorkflowTemplatesPublic,
+  TQueryData = WorkflowTemplatesPublic,
   TQueryKey extends QueryKey = HrGetTemplatesQueryKey,
 >(
   {
@@ -74,15 +84,24 @@ export function useHrGetTemplates<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetTemplatesStatus200,
-        ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>,
+        WorkflowTemplatesPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,10 +122,8 @@ export function useHrGetTemplates<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

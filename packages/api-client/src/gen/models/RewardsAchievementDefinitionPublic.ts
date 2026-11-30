@@ -9,7 +9,6 @@ export type RewardsAchievementDefinitionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string | null;

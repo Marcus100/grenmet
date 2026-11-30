@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const billingRecordPaymentPathInvoiceIdSchema = z.uuid();
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const billingRecordPaymentHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -60,14 +63,9 @@ export const billingRecordPaymentErrorSchema = z.union([
 export const billingRecordPaymentBodySchema = paymentCreateSchema;
 
 export const billingRecordPaymentPathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingRecordPaymentPathInvoiceIdSchema,
 });
 
 export const billingRecordPaymentHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "Idempotency-Key": billingRecordPaymentHeaderIdempotencyKeySchema,
 });

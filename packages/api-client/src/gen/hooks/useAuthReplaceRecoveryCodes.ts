@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authReplaceRecoveryCodes } from "../clients/authReplaceRecoveryCodes.js";
-import type {
-  AuthReplaceRecoveryCodesOptions,
-  AuthReplaceRecoveryCodesStatus200,
-  AuthReplaceRecoveryCodesStatus400,
-  AuthReplaceRecoveryCodesStatus422,
-  AuthReplaceRecoveryCodesStatus429,
-} from "../models/AuthReplaceRecoveryCodes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { RecoveryCodesPublic } from "../models/RecoveryCodesPublic.js";
+import type { SecurityProof } from "../models/SecurityProof.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthReplaceRecoveryCodesStatus429 = ApiError | ErrorMessage;
+
+type AuthReplaceRecoveryCodesOptions = {
+  body: SecurityProof;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authReplaceRecoveryCodesMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/recovery-codes" }] as const;
 
 export function authReplaceRecoveryCodesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authReplaceRecoveryCodesMutationKey();
   return mutationOptions<
-    AuthReplaceRecoveryCodesStatus200,
+    RecoveryCodesPublic,
     ResponseErrorConfig<
-      | AuthReplaceRecoveryCodesStatus400
-      | AuthReplaceRecoveryCodesStatus422
-      | AuthReplaceRecoveryCodesStatus429
+      ApiError | ValidationErrorResponse | AuthReplaceRecoveryCodesStatus429
     >,
     AuthReplaceRecoveryCodesOptions,
     TContext
@@ -50,24 +58,31 @@ export function authReplaceRecoveryCodesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/security/recovery-codes`
  * @description Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.
  * @summary Replace MFA recovery codes
- * {@link /api/v1/auth/users/me/security/recovery-codes}
  */
 export function useAuthReplaceRecoveryCodes<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthReplaceRecoveryCodesStatus200,
+      RecoveryCodesPublic,
       ResponseErrorConfig<
-        | AuthReplaceRecoveryCodesStatus400
-        | AuthReplaceRecoveryCodesStatus422
-        | AuthReplaceRecoveryCodesStatus429
+        ApiError | ValidationErrorResponse | AuthReplaceRecoveryCodesStatus429
       >,
       AuthReplaceRecoveryCodesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useAuthReplaceRecoveryCodes<TContext>(
   const baseOptions = authReplaceRecoveryCodesMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthReplaceRecoveryCodesStatus200,
+    RecoveryCodesPublic,
     ResponseErrorConfig<
-      | AuthReplaceRecoveryCodesStatus400
-      | AuthReplaceRecoveryCodesStatus422
-      | AuthReplaceRecoveryCodesStatus429
+      ApiError | ValidationErrorResponse | AuthReplaceRecoveryCodesStatus429
     >,
     AuthReplaceRecoveryCodesOptions,
     TContext
   >;
 
   return useMutation<
-    AuthReplaceRecoveryCodesStatus200,
+    RecoveryCodesPublic,
     ResponseErrorConfig<
-      | AuthReplaceRecoveryCodesStatus400
-      | AuthReplaceRecoveryCodesStatus422
-      | AuthReplaceRecoveryCodesStatus429
+      ApiError | ValidationErrorResponse | AuthReplaceRecoveryCodesStatus429
     >,
     AuthReplaceRecoveryCodesOptions,
     TContext
@@ -106,11 +117,9 @@ export function useAuthReplaceRecoveryCodes<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthReplaceRecoveryCodesStatus200,
+    RecoveryCodesPublic,
     ResponseErrorConfig<
-      | AuthReplaceRecoveryCodesStatus400
-      | AuthReplaceRecoveryCodesStatus422
-      | AuthReplaceRecoveryCodesStatus429
+      ApiError | ValidationErrorResponse | AuthReplaceRecoveryCodesStatus429
     >,
     AuthReplaceRecoveryCodesOptions,
     TContext

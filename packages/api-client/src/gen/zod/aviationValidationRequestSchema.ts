@@ -6,17 +6,20 @@
 import * as z from "zod";
 import { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 
+/**
+ * A coded message to check; same fields as a draft, nothing is saved.
+ */
 export const aviationValidationRequestSchema = z
   .strictObject({
     kind: aviationDraftReadPropertiesKindEnumSchema,
     station: z.string().regex(/^[A-Z]{4}$/),
     message: z.string().min(1).max(6000),
-    observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+    observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     previous_message: z
-      .union([z.string().max(6000), z.null()])
+      .union([z.string().max(6000), z.null().nullable()])
       .optional()
       .describe(
         "The preceding METAR or SPECI. For a SPECI it is compared with the Annex 3 App. 3 2.3 criteria (advisory warnings)."

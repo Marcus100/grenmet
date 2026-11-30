@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Why a superuser is using an admin power; stored in the audit trail.
+ */
 export const superuserActionReasonSchema = z
   .object({
     reason: z.string().min(10).max(500),

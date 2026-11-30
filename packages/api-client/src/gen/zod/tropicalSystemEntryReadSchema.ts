@@ -7,6 +7,9 @@ import * as z from "zod";
 import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 import { tropicalSystemEntryReadPropertiesActionEnumSchema } from "./tropicalSystemEntryReadPropertiesActionEnumSchema.js";
 
+/**
+ * Staff view of an entry, drafts included.
+ */
 export const tropicalSystemEntryReadSchema = z
   .object({
     product_id: z.uuid(),
@@ -14,12 +17,12 @@ export const tropicalSystemEntryReadSchema = z
     issued_at: z.iso.datetime(),
     name: z.string(),
     feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-    latitude: z.union([z.number(), z.null()]),
-    longitude: z.union([z.number(), z.null()]),
-    movement_direction: z.union([z.string(), z.null()]),
-    movement_speed_kt: z.union([z.number(), z.null()]),
-    formation_48h: z.union([z.int(), z.null()]),
-    formation_7d: z.union([z.int(), z.null()]),
+    latitude: z.union([z.number(), z.null().nullable()]),
+    longitude: z.union([z.number(), z.null().nullable()]),
+    movement_direction: z.union([z.string(), z.null().nullable()]),
+    movement_speed_kt: z.union([z.number(), z.null().nullable()]),
+    formation_48h: z.union([z.int(), z.null().nullable()]),
+    formation_7d: z.union([z.int(), z.null().nullable()]),
     action: tropicalSystemEntryReadPropertiesActionEnumSchema,
     source_edition_ids: z.array(z.uuid()),
   })

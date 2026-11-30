@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const opslogCreateCategoryPathLogIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogCreateCategoryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const opslogCreateCategoryErrorSchema = z.union([
 export const opslogCreateCategoryBodySchema = opsLogCategoryCreateSchema;
 
 export const opslogCreateCategoryPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogCreateCategoryPathLogIdSchema,
 });
 
 export const opslogCreateCategoryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogCreateCategoryHeaderXBarrelsOrganisationSchema,
 });

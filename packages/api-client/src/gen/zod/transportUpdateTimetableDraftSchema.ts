@@ -46,5 +46,5 @@ export const transportUpdateTimetableDraftBodySchema =
   timetableVersionUpdateSchema;
 
 export const transportUpdateTimetableDraftPathSchema = z.object({
-  version_id: z.int(),
+  version_id: transportUpdateTimetableDraftPathVersionIdSchema,
 });

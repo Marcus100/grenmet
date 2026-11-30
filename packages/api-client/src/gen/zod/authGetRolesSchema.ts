@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseRolePublicSchema } from "./paginatedResponseRolePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const authGetRolesQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const authGetRolesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const authGetRolesQuerySizeSchema = z
   .int()
   .min(1)
@@ -48,18 +54,6 @@ export const authGetRolesErrorSchema = z.union([
 ]);
 
 export const authGetRolesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: authGetRolesQueryPageSchema,
+  size: authGetRolesQuerySizeSchema,
 });

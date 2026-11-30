@@ -7,6 +7,9 @@ import * as z from "zod";
 import { legacyProductPreviewInputSchema } from "./legacyProductPreviewInputSchema.js";
 import { outlookProductPreviewInputSchema } from "./outlookProductPreviewInputSchema.js";
 
+/**
+ * A draft product to validate or render as a PDF preview, discriminated by kind.
+ */
 export const productPreviewBodySchema = z
   .discriminatedUnion("kind", [
     outlookProductPreviewInputSchema.extend({

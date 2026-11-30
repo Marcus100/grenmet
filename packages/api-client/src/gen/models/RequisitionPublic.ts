@@ -10,7 +10,6 @@ export type RequisitionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: number;
@@ -22,7 +21,6 @@ export type RequisitionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   requester_user_id: string;
   requester_name: string;
@@ -37,13 +35,11 @@ export type RequisitionPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   can_edit: boolean;

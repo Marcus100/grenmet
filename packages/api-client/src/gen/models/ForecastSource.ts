@@ -9,7 +9,6 @@ export type ForecastSource = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   revision: number;
@@ -17,13 +16,11 @@ export type ForecastSource = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   issued_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   published_at: string;
 };

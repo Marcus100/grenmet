@@ -10,7 +10,7 @@ export const contactConsentPublicSchema = z.object({
   purpose: consentPurposeSchema,
   granted: z.boolean(),
   source: z.string(),
-  granted_at: z.union([z.iso.datetime(), z.null()]),
-  revoked_at: z.union([z.iso.datetime(), z.null()]),
+  granted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]),
   recorded_at: z.iso.datetime(),
 });

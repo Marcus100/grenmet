@@ -8,7 +8,6 @@ import type { PublicObservationPropertiesStatusEnum } from "./PublicObservationP
 
 /**
  * @description Decoded, public subset of one MBIA SYNOP; no staff or QC fields.
- * @type object
  */
 export type PublicObservation = {
   station_id: string;
@@ -16,7 +15,6 @@ export type PublicObservation = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   observed_at: string;
   status: PublicObservationPropertiesStatusEnum;
@@ -25,7 +23,6 @@ export type PublicObservation = {
   relative_humidity?: number | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   wind_calm?: boolean;
   wind_direction_deg?: number | null;
@@ -38,7 +35,6 @@ export type PublicObservation = {
   rain_mm?: number | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   rain_trace?: boolean;
   rain_period_hours?: number | null;

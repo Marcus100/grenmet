@@ -42,6 +42,6 @@ export const transportDeleteTimetableTripErrorSchema = z.union([
 ]);
 
 export const transportDeleteTimetableTripPathSchema = z.object({
-  version_id: z.int(),
-  trip_id: z.int(),
+  version_id: transportDeleteTimetableTripPathVersionIdSchema,
+  trip_id: transportDeleteTimetableTripPathTripIdSchema,
 });

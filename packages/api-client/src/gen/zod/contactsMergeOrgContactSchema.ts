@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const contactsMergeOrgContactPathContactIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsMergeOrgContactHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const contactsMergeOrgContactErrorSchema = z.union([
 export const contactsMergeOrgContactBodySchema = contactMergeSchema;
 
 export const contactsMergeOrgContactPathSchema = z.object({
-  contact_id: z.string(),
+  contact_id: contactsMergeOrgContactPathContactIdSchema,
 });
 
 export const contactsMergeOrgContactHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsMergeOrgContactHeaderXBarrelsOrganisationSchema,
 });

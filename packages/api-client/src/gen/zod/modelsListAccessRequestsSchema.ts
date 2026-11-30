@@ -9,7 +9,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const modelsListAccessRequestsQueryStatusSchema = z
-  .union([z.string().regex(/^(pending|approved|rejected)$/), z.null()])
+  .union([
+    z.string().regex(/^(pending|approved|rejected)$/),
+    z.null().nullable(),
+  ])
   .optional();
 
 export const modelsListAccessRequestsStatus200Schema = z.array(
@@ -39,7 +42,5 @@ export const modelsListAccessRequestsErrorSchema = z.union([
 ]);
 
 export const modelsListAccessRequestsQuerySchema = z.object({
-  status: z
-    .union([z.string().regex(/^(pending|approved|rejected)$/), z.null()])
-    .optional(),
+  status: modelsListAccessRequestsQueryStatusSchema,
 });

@@ -17,7 +17,7 @@ export const printixOfflineAnalyticsSchema = z.object({
       "Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed."
     ),
   longest_delay_seconds: z
-    .union([z.int(), z.null()])
+    .union([z.int(), z.null().nullable()])
     .optional()
     .describe("The longest wait between an offline admission and its sync."),
 });

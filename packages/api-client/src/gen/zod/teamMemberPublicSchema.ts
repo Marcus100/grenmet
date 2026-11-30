@@ -7,6 +7,9 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { teamMemberGrantPublicSchema } from "./teamMemberGrantPublicSchema.js";
 
+/**
+ * A roster row for team managers. Display name only; never an email.
+ */
 export const teamMemberPublicSchema = z
   .object({
     membership_id: z.string(),

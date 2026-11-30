@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixCloseOrgEventOptions,
-  PrintixCloseOrgEventResponses,
-} from "../models/PrintixCloseOrgEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCloseOrgEventResponses = {
+  "200": PrintixEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/org/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs printix.events.manage.
  * @summary Close my organisation's Printix event
- * {@link /api/v1/printix/org/events/:event_id/close}
  */
 export function printixCloseOrgEvent<ThrowOnError extends boolean = true>(
-  options: Options<PrintixCloseOrgEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixCloseOrgEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixCloseOrgEventResponses, ThrowOnError>>(
+    apiClient<PrintixCloseOrgEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/org/events/{event_id}/close",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixCloseOrgEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

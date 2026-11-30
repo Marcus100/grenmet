@@ -9,11 +9,11 @@ import { contactListPublicSchema } from "./contactListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const contactsListAdminContactsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const contactsListAdminContactsQueryQSchema = z
-  .union([z.string().max(254), z.null()])
+  .union([z.string().max(254), z.null().nullable()])
   .optional();
 
 export const contactsListAdminContactsQueryIncludeErasedSchema = z
@@ -21,6 +21,9 @@ export const contactsListAdminContactsQueryIncludeErasedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const contactsListAdminContactsQueryPageSchema = z
   .int()
   .min(1)
@@ -29,6 +32,9 @@ export const contactsListAdminContactsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const contactsListAdminContactsQuerySizeSchema = z
   .int()
   .min(1)
@@ -67,21 +73,9 @@ export const contactsListAdminContactsErrorSchema = z.union([
 ]);
 
 export const contactsListAdminContactsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  q: z.union([z.string().max(254), z.null()]).optional(),
-  include_erased: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: contactsListAdminContactsQueryOrganisationIdSchema,
+  q: contactsListAdminContactsQueryQSchema,
+  include_erased: contactsListAdminContactsQueryIncludeErasedSchema,
+  page: contactsListAdminContactsQueryPageSchema,
+  size: contactsListAdminContactsQuerySizeSchema,
 });

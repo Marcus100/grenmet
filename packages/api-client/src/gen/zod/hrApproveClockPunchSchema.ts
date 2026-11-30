@@ -47,5 +47,5 @@ export const hrApproveClockPunchBodySchema = clockPunchApproveBodySchema
   );
 
 export const hrApproveClockPunchPathSchema = z.object({
-  punch_id: z.uuid(),
+  punch_id: hrApproveClockPunchPathPunchIdSchema,
 });

@@ -9,7 +9,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { workflowTemplatesPublicSchema } from "./workflowTemplatesPublicSchema.js";
 
 export const hrGetTemplatesQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetTemplatesStatus200Schema = workflowTemplatesPublicSchema;
@@ -31,5 +31,5 @@ export const hrGetTemplatesErrorSchema = z.union([
 ]);
 
 export const hrGetTemplatesQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  department_id: hrGetTemplatesQueryDepartmentIdSchema,
 });

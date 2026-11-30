@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixEventSummary } from "../clients/printixEventSummary.js";
-import type {
-  PrintixEventSummaryOptions,
-  PrintixEventSummaryStatus200,
-  PrintixEventSummaryStatus401,
-  PrintixEventSummaryStatus403,
-  PrintixEventSummaryStatus404,
-  PrintixEventSummaryStatus422,
-} from "../models/PrintixEventSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventSummary } from "../models/PrintixEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixEventSummaryOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixEventSummaryQueryKey = ({
   path,
@@ -35,19 +40,19 @@ type PrintixEventSummaryQueryKey = ReturnType<
 export function printixEventSummaryQueryOptions(
   { path }: PrintixEventSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixEventSummaryQueryKey({ path });
   return queryOptions<
-    PrintixEventSummaryStatus200,
+    PrintixEventSummary,
     ResponseErrorConfig<
-      | PrintixEventSummaryStatus401
-      | PrintixEventSummaryStatus403
-      | PrintixEventSummaryStatus404
-      | PrintixEventSummaryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixEventSummaryStatus200,
+    PrintixEventSummary,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function printixEventSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/admin/events/{event_id}/summary`
  * @description Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.
  * @summary Printix event summary
- * {@link /api/v1/printix/admin/events/:event_id/summary}
  */
 export function usePrintixEventSummary<
-  TData = PrintixEventSummaryStatus200,
-  TQueryData = PrintixEventSummaryStatus200,
+  TData = PrintixEventSummary,
+  TQueryData = PrintixEventSummary,
   TQueryKey extends QueryKey = PrintixEventSummaryQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function usePrintixEventSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixEventSummaryStatus200,
+        PrintixEventSummary,
         ResponseErrorConfig<
-          | PrintixEventSummaryStatus401
-          | PrintixEventSummaryStatus403
-          | PrintixEventSummaryStatus404
-          | PrintixEventSummaryStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function usePrintixEventSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function usePrintixEventSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixEventSummaryStatus401
-      | PrintixEventSummaryStatus403
-      | PrintixEventSummaryStatus404
-      | PrintixEventSummaryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

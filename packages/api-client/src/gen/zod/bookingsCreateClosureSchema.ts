@@ -9,8 +9,11 @@ import { bookingClosureCreatedSchema } from "./bookingClosureCreatedSchema.js";
 import { bookingClosureCreateSchema } from "./bookingClosureCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsCreateClosureHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -58,10 +61,6 @@ export const bookingsCreateClosureErrorSchema = z.union([
 export const bookingsCreateClosureBodySchema = bookingClosureCreateSchema;
 
 export const bookingsCreateClosureHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsCreateClosureHeaderXBarrelsOrganisationSchema,
 });

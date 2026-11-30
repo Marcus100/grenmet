@@ -10,19 +10,16 @@ export type TimesheetEntryPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   timesheet_id: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   entry_date: string;
   shift_code?: string | null;
@@ -37,12 +34,10 @@ export type TimesheetEntryPublic = {
   comments?: string | null;
   /**
    * @default 'SCHEDULED'
-   * @type string | undefined
    */
   availability?: RosterAvailability;
   /**
    * @description Overtime hours by rate multiplier (hours only, no pay).
-   * @type array | undefined
    */
   overtime_bands?: OvertimeBandPublic[];
 };

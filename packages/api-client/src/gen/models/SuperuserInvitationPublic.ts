@@ -7,7 +7,6 @@ export type SuperuserInvitationPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   email: string;
@@ -16,13 +15,11 @@ export type SuperuserInvitationPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

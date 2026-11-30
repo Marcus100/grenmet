@@ -36,6 +36,6 @@ export const rewardsWithdrawFromLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsWithdrawFromLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsWithdrawFromLeaderboardPathScopeKindSchema,
+  scope_id: rewardsWithdrawFromLeaderboardPathScopeIdSchema,
 });

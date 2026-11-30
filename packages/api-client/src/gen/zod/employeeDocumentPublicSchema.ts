@@ -15,18 +15,22 @@ export const employeeDocumentPublicSchema = z.object({
   category: documentCategorySchema,
   sensitivity: documentSensitivitySchema,
   title: z.string().min(1).max(255),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   original_filename: z.string(),
   content_type: z.string(),
   size_bytes: z.int(),
-  issued_date: z.union([z.iso.date(), z.null()]).optional(),
-  expiry_date: z.union([z.iso.date(), z.null()]).optional(),
-  issuing_authority: z.union([z.string().max(255), z.null()]).optional(),
-  reference_number: z.union([z.string().max(120), z.null()]).optional(),
-  entity_type: z.union([z.string(), z.null()]).optional(),
-  entity_id: z.union([z.uuid(), z.null()]).optional(),
-  uploaded_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  archived_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  issued_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  expiry_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  issuing_authority: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  reference_number: z
+    .union([z.string().max(120), z.null().nullable()])
+    .optional(),
+  entity_type: z.union([z.string(), z.null().nullable()]).optional(),
+  entity_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  uploaded_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

@@ -10,19 +10,16 @@ export type DerivationInput = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   output_asset_id: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   processor: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   processor_version: string;
   options?: {

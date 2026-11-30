@@ -7,23 +7,25 @@ import * as z from "zod";
 import { absenceReasonSchema } from "./absenceReasonSchema.js";
 
 export const absenteeReportCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
   user_id: z.uuid(),
   department_id: z.string(),
   report_date: z.iso.date(),
-  expected_shift_code: z.union([z.string().max(10), z.null()]).optional(),
+  expected_shift_code: z
+    .union([z.string().max(10), z.null().nullable()])
+    .optional(),
   absence_start_time: z
-    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null().nullable()])
     .optional(),
   absence_end_time: z
-    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null().nullable()])
     .optional(),
   reason: absenceReasonSchema,
-  notes: z.union([z.string().max(1000), z.null()]).optional(),
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
   contact_attempted: z.boolean().optional().default(false),
-  contact_method: z.union([z.string().max(50), z.null()]).optional(),
+  contact_method: z.union([z.string().max(50), z.null().nullable()]).optional(),
   replacement_arranged: z.boolean().optional().default(false),
-  replacement_user_id: z.union([z.uuid(), z.null()]).optional(),
+  replacement_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   co_approver_user_ids: z.array(z.uuid()).optional(),
   as_draft: z.boolean().optional().default(false),
 });

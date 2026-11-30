@@ -44,5 +44,5 @@ export const featureUpdateFlagBodySchema = featureFlagUpdateSchema.describe(
 );
 
 export const featureUpdateFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureUpdateFlagPathFlagIdSchema,
 });

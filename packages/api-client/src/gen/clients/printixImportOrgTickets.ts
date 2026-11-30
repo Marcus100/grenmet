@@ -4,30 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixImportOrgTicketsOptions,
-  PrintixImportOrgTicketsResponses,
-} from "../models/PrintixImportOrgTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyPrintixImportOrgTickets } from "../models/BodyPrintixImportOrgTickets.js";
+import type { PrintixImportReport } from "../models/PrintixImportReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixImportOrgTicketsResponses = {
+  "200": PrintixImportReport;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "413": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/org/events/{event_id}/tickets/import`
  * @description Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it writes nothing and reports every problem with its line, plus the number of barcodes shorter than 12 characters and of barcodes equal to their printed number (offline scanning stays off while either is above zero). Without dry_run it writes every row, or nothing when any row has a problem. Needs printix.events.manage.
  * @summary Import the printer's ticket list for my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/tickets/import}
  */
 export function printixImportOrgTickets<ThrowOnError extends boolean = true>(
-  options: Options<PrintixImportOrgTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BodyPrintixImportOrgTickets;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        dry_run?: boolean;
+        allow_number_as_barcode?: boolean;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixImportOrgTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixImportOrgTicketsResponses, ThrowOnError>
+  >(
+    apiClient<PrintixImportOrgTicketsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/org/events/{event_id}/tickets/import",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "multipart/form-data" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixImportOrgTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

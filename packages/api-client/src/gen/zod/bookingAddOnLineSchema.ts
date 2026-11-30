@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * An add-on on a booking, as it was priced and timed when booked.
+ */
 export const bookingAddOnLineSchema = z
   .object({
     name: z.string(),

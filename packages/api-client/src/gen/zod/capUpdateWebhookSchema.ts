@@ -42,5 +42,5 @@ export const capUpdateWebhookBodySchema = capWebhookUpdateSchema.describe(
 );
 
 export const capUpdateWebhookPathSchema = z.object({
-  webhook_id: z.uuid(),
+  webhook_id: capUpdateWebhookPathWebhookIdSchema,
 });

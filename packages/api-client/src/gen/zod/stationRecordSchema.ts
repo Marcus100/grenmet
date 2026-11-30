@@ -7,12 +7,15 @@ import * as z from "zod";
 import { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 import { stationRecordPropertiesScheduleEnumSchema } from "./stationRecordPropertiesScheduleEnumSchema.js";
 
+/**
+ * One station in the observation station registry (ADR-0032).
+ */
 export const stationRecordSchema = z
   .object({
     station_id: z.string(),
-    name: z.union([z.string(), z.null()]).optional(),
+    name: z.union([z.string(), z.null().nullable()]).optional(),
     wigos_id: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe("WIGOS identifier, for example 0-20000-0-78958."),
     source_kind: stationCreatePropertiesSourceKindEnumSchema,

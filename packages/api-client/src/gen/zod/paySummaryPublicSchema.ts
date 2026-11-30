@@ -10,8 +10,8 @@ export const paySummaryPublicSchema = z.object({
   period_id: z.uuid(),
   currency: z.string(),
   provisional_figures: z.boolean(),
-  label: z.union([z.string(), z.null()]),
+  label: z.union([z.string(), z.null().nullable()]),
   blocking_tables: z.array(z.string()),
-  issue_approved_at: z.union([z.iso.datetime(), z.null()]),
+  issue_approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
   employees: z.array(employeePaySummarySchema),
 });

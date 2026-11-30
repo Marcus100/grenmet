@@ -15,7 +15,6 @@ export type WeatherImage = {
   productKey?: string | null;
   /**
    * @default 'legacy_unknown'
-   * @type string | undefined
    */
   timeBasis?: string;
   id: number;
@@ -29,7 +28,6 @@ export type WeatherImage = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   fetchedAt: string;
   name: string | null;

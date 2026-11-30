@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrLoadProvisionalHolidays } from "../clients/hrLoadProvisionalHolidays.js";
-import type {
-  HrLoadProvisionalHolidaysOptions,
-  HrLoadProvisionalHolidaysStatus201,
-  HrLoadProvisionalHolidaysStatus400,
-  HrLoadProvisionalHolidaysStatus403,
-  HrLoadProvisionalHolidaysStatus422,
-} from "../models/HrLoadProvisionalHolidays.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProvisionalHolidaysRequest } from "../models/ProvisionalHolidaysRequest.js";
+import type { PublicHolidaysPublic } from "../models/PublicHolidaysPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrLoadProvisionalHolidaysOptions = {
+  body: ProvisionalHolidaysRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrLoadProvisionalHolidaysMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/public-holidays/provisional" }] as const;
 
 export function hrLoadProvisionalHolidaysMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrLoadProvisionalHolidaysMutationKey();
   return mutationOptions<
-    HrLoadProvisionalHolidaysStatus201,
-    ResponseErrorConfig<
-      | HrLoadProvisionalHolidaysStatus400
-      | HrLoadProvisionalHolidaysStatus403
-      | HrLoadProvisionalHolidaysStatus422
-    >,
+    PublicHolidaysPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrLoadProvisionalHolidaysOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function hrLoadProvisionalHolidaysMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/public-holidays/provisional`
  * @description Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.
  * @summary Load provisional public holidays
- * {@link /api/v1/hr/rosters/public-holidays/provisional}
  */
 export function useHrLoadProvisionalHolidays<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrLoadProvisionalHolidaysStatus201,
-      ResponseErrorConfig<
-        | HrLoadProvisionalHolidaysStatus400
-        | HrLoadProvisionalHolidaysStatus403
-        | HrLoadProvisionalHolidaysStatus422
-      >,
+      PublicHolidaysPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrLoadProvisionalHolidaysOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useHrLoadProvisionalHolidays<TContext>(
   const baseOptions = hrLoadProvisionalHolidaysMutationOptions(
     config
   ) as UseMutationOptions<
-    HrLoadProvisionalHolidaysStatus201,
-    ResponseErrorConfig<
-      | HrLoadProvisionalHolidaysStatus400
-      | HrLoadProvisionalHolidaysStatus403
-      | HrLoadProvisionalHolidaysStatus422
-    >,
+    PublicHolidaysPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrLoadProvisionalHolidaysOptions,
     TContext
   >;
 
   return useMutation<
-    HrLoadProvisionalHolidaysStatus201,
-    ResponseErrorConfig<
-      | HrLoadProvisionalHolidaysStatus400
-      | HrLoadProvisionalHolidaysStatus403
-      | HrLoadProvisionalHolidaysStatus422
-    >,
+    PublicHolidaysPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrLoadProvisionalHolidaysOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useHrLoadProvisionalHolidays<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrLoadProvisionalHolidaysStatus201,
-    ResponseErrorConfig<
-      | HrLoadProvisionalHolidaysStatus400
-      | HrLoadProvisionalHolidaysStatus403
-      | HrLoadProvisionalHolidaysStatus422
-    >,
+    PublicHolidaysPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrLoadProvisionalHolidaysOptions,
     TContext
   >;

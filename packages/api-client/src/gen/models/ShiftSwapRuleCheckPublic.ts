@@ -8,13 +8,11 @@ import type { RuleViolationPublic } from "./RuleViolationPublic.js";
 
 /**
  * @description Warn-only rule breaches the exchange would introduce, never blocking it.
- * @type object
  */
 export type ShiftSwapRuleCheckPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   shift_swap_id: string;
   rules: RosterRulesPublic;

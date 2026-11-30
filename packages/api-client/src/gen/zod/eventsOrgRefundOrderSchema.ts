@@ -11,15 +11,21 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsOrgRefundOrderPathOrderIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgRefundOrderHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const eventsOrgRefundOrderHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -67,20 +73,11 @@ export const eventsOrgRefundOrderErrorSchema = z.union([
 export const eventsOrgRefundOrderBodySchema = orgOrderRefundCreateSchema;
 
 export const eventsOrgRefundOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgRefundOrderPathOrderIdSchema,
 });
 
 export const eventsOrgRefundOrderHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgRefundOrderHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": eventsOrgRefundOrderHeaderIdempotencyKeySchema,
 });

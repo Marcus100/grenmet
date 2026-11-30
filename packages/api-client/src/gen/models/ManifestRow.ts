@@ -9,7 +9,6 @@ export type ManifestRow = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   ticket_id: string;
   code: string;
@@ -18,7 +17,6 @@ export type ManifestRow = {
   admitted_at?: string | null;
   /**
    * @default 'online'
-   * @type string | undefined
    */
   channel?: ManifestRowPropertiesChannelEnum;
 };

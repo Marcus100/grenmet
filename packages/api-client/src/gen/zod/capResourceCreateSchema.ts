@@ -8,8 +8,8 @@ import * as z from "zod";
 export const capResourceCreateSchema = z.object({
   resource_desc: z.string().min(1).max(255),
   mime_type: z.string().min(1).max(120),
-  size: z.union([z.int().min(0), z.null()]).optional(),
-  uri: z.union([z.string().max(1000), z.null()]).optional(),
-  deref_uri: z.union([z.string(), z.null()]).optional(),
-  digest: z.union([z.string().max(255), z.null()]).optional(),
+  size: z.union([z.int().min(0), z.null().nullable()]).optional(),
+  uri: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  deref_uri: z.union([z.string(), z.null().nullable()]).optional(),
+  digest: z.union([z.string().max(255), z.null().nullable()]).optional(),
 });

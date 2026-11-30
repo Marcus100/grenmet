@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
+/**
+ * A hazard's own likelihood-by-impact grid; absent means the WMO grid.
+ */
 export const capProfileMatrixSchema = z
   .object({
     cells: z.array(z.array(gmsColourSchema)),

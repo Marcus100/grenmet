@@ -39,5 +39,5 @@ export const hrOffboardStaffErrorSchema = z.union([
 ]);
 
 export const hrOffboardStaffPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrOffboardStaffPathUserIdSchema,
 });

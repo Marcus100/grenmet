@@ -13,7 +13,6 @@ export type ProductHistoryEntry = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   createdAt: string;
 };

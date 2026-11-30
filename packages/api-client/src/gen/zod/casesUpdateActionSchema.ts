@@ -13,14 +13,20 @@ export const casesUpdateActionPathCaseIdSchema = z.string();
 
 export const casesUpdateActionPathActionIdSchema = z.string();
 
+/**
+ * The programme: safety.
+ */
 export const casesUpdateActionPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesUpdateActionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -69,20 +75,11 @@ export const casesUpdateActionBodySchema = caseActionUpdateSchema.describe(
 );
 
 export const casesUpdateActionPathSchema = z.object({
-  case_id: z.string(),
-  action_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesUpdateActionPathCaseIdSchema,
+  action_id: casesUpdateActionPathActionIdSchema,
+  programme: casesUpdateActionPathProgrammeSchema,
 });
 
 export const casesUpdateActionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesUpdateActionHeaderXBarrelsOrganisationSchema,
 });

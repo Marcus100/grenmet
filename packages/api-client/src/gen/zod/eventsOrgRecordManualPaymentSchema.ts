@@ -11,15 +11,21 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsOrgRecordManualPaymentPathOrderIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgRecordManualPaymentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -63,20 +69,11 @@ export const eventsOrgRecordManualPaymentBodySchema =
   orgManualPaymentCreateSchema;
 
 export const eventsOrgRecordManualPaymentPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgRecordManualPaymentPathOrderIdSchema,
 });
 
 export const eventsOrgRecordManualPaymentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgRecordManualPaymentHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema,
 });

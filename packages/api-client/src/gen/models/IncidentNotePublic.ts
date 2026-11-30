@@ -8,7 +8,6 @@ export type IncidentNotePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   author_id: string;
   author_name: string | null;
@@ -17,7 +16,6 @@ export type IncidentNotePublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

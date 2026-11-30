@@ -14,14 +14,12 @@ export type CapAlertPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   identifier: string;
   sender: string;
   /**
    * @default true
-   * @type boolean | undefined
    */
   schema_conformant?: boolean;
   schema_error?: string | null;
@@ -29,7 +27,6 @@ export type CapAlertPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   sent: string;
   status: CapStatus;
@@ -45,7 +42,6 @@ export type CapAlertPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   created_by_user_id: string;
   updated_by_user_id?: string | null;
@@ -56,13 +52,11 @@ export type CapAlertPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   references?: CapReferencePublic[];

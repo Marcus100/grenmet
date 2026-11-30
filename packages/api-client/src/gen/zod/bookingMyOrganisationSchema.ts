@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * An organisation the caller can open in the studio, with their role in it.
+ */
 export const bookingMyOrganisationSchema = z
   .object({
     id: z.string(),
@@ -13,7 +16,7 @@ export const bookingMyOrganisationSchema = z
     slug: z.string(),
     role: membershipRoleSchema,
     paused_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .optional()
       .describe("Set while the business is paused (ADR-0066)."),
   })

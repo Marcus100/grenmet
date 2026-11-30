@@ -53,5 +53,5 @@ export const eregisterEmailRegisterObservationBodySchema =
     );
 
 export const eregisterEmailRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterEmailRegisterObservationPathObservationIdSchema,
 });

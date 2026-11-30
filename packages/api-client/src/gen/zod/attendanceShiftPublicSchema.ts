@@ -18,18 +18,20 @@ export const attendanceShiftPublicSchema = z.object({
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
   scheduled_start: z.iso.datetime(),
   scheduled_end: z.iso.datetime(),
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  arrived_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  attendance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  arrived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   break_minutes: z.int().optional().default(0),
-  actual_hours: z.union([z.string(), z.null()]).optional(),
-  elapsed_hours: z.union([z.string(), z.null()]).optional(),
+  actual_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  elapsed_hours: z.union([z.string(), z.null().nullable()]).optional(),
   revision: z.int().optional().default(0),
-  notes: z.union([z.string(), z.null()]).optional(),
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
-  review_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  reviewer_name: z.union([z.string(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  notes: z.union([z.string(), z.null().nullable()]).optional(),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  review_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  reviewer_name: z.union([z.string(), z.null().nullable()]).optional(),
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   overtime_bands: z
     .array(overtimeBandPublicSchema)
     .optional()

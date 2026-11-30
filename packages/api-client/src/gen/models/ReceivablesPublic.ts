@@ -10,7 +10,6 @@ export type ReceivablesPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   as_of: string;
   currency: string;

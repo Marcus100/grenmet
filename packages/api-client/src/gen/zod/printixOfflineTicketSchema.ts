@@ -17,11 +17,11 @@ export const printixOfflineTicketSchema = z.object({
     "A ticket's state in the offline list: may enter, void, or already in."
   ),
   admitted_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe("For admitted, the first admission's time."),
   admitted_gate: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("For admitted, the first admission's gate."),
 });

@@ -13,6 +13,6 @@ export const productPublicSchema = z.object({
   base_unit: baseUnitSchema.describe(
     "The unit a product is counted in. Quantities arrive with the stock slice."
   ),
-  current_price: z.union([pricePublicSchema, z.null()]),
+  current_price: z.union([pricePublicSchema, z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

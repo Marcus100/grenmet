@@ -6,11 +6,21 @@
 import * as z from "zod";
 
 export const userUpdateMeSchema = z.object({
-  email: z.union([z.email(), z.null()]).optional(),
-  username: z.union([z.string().min(3).max(255), z.null()]).optional(),
-  first_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  middle_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  current_password: z.union([z.string().max(256), z.null()]).optional(),
-  email_code: z.union([z.string().min(6).max(6), z.null()]).optional(),
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  username: z
+    .union([z.string().min(3).max(255), z.null().nullable()])
+    .optional(),
+  first_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  last_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  current_password: z
+    .union([z.string().max(256), z.null().nullable()])
+    .optional(),
+  email_code: z
+    .union([z.string().min(6).max(6), z.null().nullable()])
+    .optional(),
 });

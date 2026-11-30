@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const invoiceIssueSchema = z.object({
   issue_date: z
-    .union([z.iso.date(), z.null()])
+    .union([z.iso.date(), z.null().nullable()])
     .optional()
     .describe("Defaults to today in Grenada (UTC-4)"),
 });

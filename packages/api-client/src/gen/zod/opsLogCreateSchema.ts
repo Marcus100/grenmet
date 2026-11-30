@@ -8,13 +8,13 @@ import { opsLogEditRuleSchema } from "./opsLogEditRuleSchema.js";
 
 export const opsLogCreateSchema = z.object({
   name: z.string().min(1).max(80),
-  description: z.union([z.string().max(500), z.null()]).optional(),
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
   edit_rule: opsLogEditRuleSchema
     .optional()
     .default("open")
     .describe("What may change after an entry is written."),
   edit_window_minutes: z
-    .union([z.int().min(1).max(10080), z.null()])
+    .union([z.int().min(1).max(10080), z.null().nullable()])
     .optional(),
   automatic_entries: z.boolean().optional().default(true),
 });

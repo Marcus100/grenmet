@@ -11,18 +11,24 @@ export const userUpdateSchema = z.object({
   cms_access: userPublicPropertiesCmsAccessEnumSchema
     .optional()
     .default("none"),
-  email: z.union([z.email(), z.null()]).optional(),
-  username: z.union([z.string().min(3).max(255), z.null()]).optional(),
-  title: z.union([titleSchema, z.null()]).optional(),
-  first_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  middle_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  username: z
+    .union([z.string().min(3).max(255), z.null().nullable()])
+    .optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  first_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  last_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
   password: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe(
       "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
     ),
-  is_active: z.union([z.boolean(), z.null()]).optional(),
-  is_superuser: z.union([z.boolean(), z.null()]).optional(),
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
+  is_superuser: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

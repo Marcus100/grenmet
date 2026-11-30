@@ -34,5 +34,5 @@ export const hrListClockSitesErrorSchema = z.union([
 ]);
 
 export const hrListClockSitesQuerySchema = z.object({
-  department_id: z.string(),
+  department_id: hrListClockSitesQueryDepartmentIdSchema,
 });

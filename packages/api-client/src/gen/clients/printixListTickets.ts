@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixListTicketsOptions,
-  PrintixListTicketsResponses,
-} from "../models/PrintixListTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPage } from "../models/PrintixTicketPage.js";
+import type { PrintixTicketStatus } from "../models/PrintixTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListTicketsResponses = {
+  "200": PrintixTicketPage;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/admin/events/{event_id}/tickets`
  * @description Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.
  * @summary List Printix tickets
- * {@link /api/v1/printix/admin/events/:event_id/tickets}
  */
 export function printixListTickets<ThrowOnError extends boolean = true>(
-  options: Options<PrintixListTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        status?: PrintixTicketStatus | null;
+        admitted?: boolean | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixListTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixListTicketsResponses, ThrowOnError>>(
+    apiClient<PrintixListTicketsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/admin/events/{event_id}/tickets",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixListTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

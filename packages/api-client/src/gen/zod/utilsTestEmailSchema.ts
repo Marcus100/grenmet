@@ -34,5 +34,5 @@ export const utilsTestEmailErrorSchema = z.union([
 ]);
 
 export const utilsTestEmailQuerySchema = z.object({
-  email_to: z.email(),
+  email_to: utilsTestEmailQueryEmailToSchema,
 });

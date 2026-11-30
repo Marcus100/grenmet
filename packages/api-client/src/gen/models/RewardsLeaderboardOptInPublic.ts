@@ -13,7 +13,6 @@ export type RewardsLeaderboardOptInPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   opted_in_at: string;
   active: boolean;

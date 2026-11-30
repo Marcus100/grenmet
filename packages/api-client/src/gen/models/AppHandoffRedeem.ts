@@ -7,19 +7,16 @@ export type AppHandoffRedeem = {
   /**
    * @minLength 16
    * @maxLength 200
-   * @type string
    */
   code: string;
   /**
    * @minLength 16
    * @maxLength 200
-   * @type string
    */
   state: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   client_secret: string;
 };

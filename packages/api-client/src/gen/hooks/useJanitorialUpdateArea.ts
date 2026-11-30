@@ -11,34 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialUpdateArea } from "../clients/janitorialUpdateArea.js";
-import type {
-  JanitorialUpdateAreaOptions,
-  JanitorialUpdateAreaStatus200,
-  JanitorialUpdateAreaStatus403,
-  JanitorialUpdateAreaStatus404,
-  JanitorialUpdateAreaStatus409,
-  JanitorialUpdateAreaStatus422,
-  JanitorialUpdateAreaStatus503,
-} from "../models/JanitorialUpdateArea.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AreaUpdate } from "../models/AreaUpdate.js";
+import type { JanitorialArea } from "../models/JanitorialArea.js";
+
+type JanitorialUpdateAreaOptions = {
+  body: AreaUpdate;
+  path: {
+    area_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialUpdateAreaMutationKey = () =>
   [{ url: "/api/v1/janitorial/areas/:area_id" }] as const;
 
 export function janitorialUpdateAreaMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialUpdateAreaMutationKey();
   return mutationOptions<
-    JanitorialUpdateAreaStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateAreaStatus403
-      | JanitorialUpdateAreaStatus404
-      | JanitorialUpdateAreaStatus409
-      | JanitorialUpdateAreaStatus422
-      | JanitorialUpdateAreaStatus503
-    >,
+    JanitorialArea,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateAreaOptions,
     TContext
   >({
@@ -55,26 +55,29 @@ export function janitorialUpdateAreaMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/janitorial/areas/{area_id}`
  * @description Updates an area's name, section, space type, APPA level, quantity or active state. Send the revision you last read.
  * @summary Update an area
- * {@link /api/v1/janitorial/areas/:area_id}
  */
 export function useJanitorialUpdateArea<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialUpdateAreaStatus200,
-      ResponseErrorConfig<
-        | JanitorialUpdateAreaStatus403
-        | JanitorialUpdateAreaStatus404
-        | JanitorialUpdateAreaStatus409
-        | JanitorialUpdateAreaStatus422
-        | JanitorialUpdateAreaStatus503
-      >,
+      JanitorialArea,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialUpdateAreaOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,27 +89,15 @@ export function useJanitorialUpdateArea<TContext>(
   const baseOptions = janitorialUpdateAreaMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialUpdateAreaStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateAreaStatus403
-      | JanitorialUpdateAreaStatus404
-      | JanitorialUpdateAreaStatus409
-      | JanitorialUpdateAreaStatus422
-      | JanitorialUpdateAreaStatus503
-    >,
+    JanitorialArea,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateAreaOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialUpdateAreaStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateAreaStatus403
-      | JanitorialUpdateAreaStatus404
-      | JanitorialUpdateAreaStatus409
-      | JanitorialUpdateAreaStatus422
-      | JanitorialUpdateAreaStatus503
-    >,
+    JanitorialArea,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateAreaOptions,
     TContext
   >(
@@ -117,14 +108,8 @@ export function useJanitorialUpdateArea<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialUpdateAreaStatus200,
-    ResponseErrorConfig<
-      | JanitorialUpdateAreaStatus403
-      | JanitorialUpdateAreaStatus404
-      | JanitorialUpdateAreaStatus409
-      | JanitorialUpdateAreaStatus422
-      | JanitorialUpdateAreaStatus503
-    >,
+    JanitorialArea,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialUpdateAreaOptions,
     TContext
   >;

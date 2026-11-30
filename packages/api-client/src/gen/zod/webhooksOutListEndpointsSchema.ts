@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { webhookEndpointListSchema } from "./webhookEndpointListSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const webhooksOutListEndpointsQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const webhooksOutListEndpointsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const webhooksOutListEndpointsQuerySizeSchema = z
   .int()
   .min(1)
@@ -24,8 +30,11 @@ export const webhooksOutListEndpointsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutListEndpointsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -67,27 +76,11 @@ export const webhooksOutListEndpointsErrorSchema = z.union([
 ]);
 
 export const webhooksOutListEndpointsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: webhooksOutListEndpointsQueryPageSchema,
+  size: webhooksOutListEndpointsQuerySizeSchema,
 });
 
 export const webhooksOutListEndpointsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutListEndpointsHeaderXBarrelsOrganisationSchema,
 });

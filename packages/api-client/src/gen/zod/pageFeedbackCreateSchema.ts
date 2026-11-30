@@ -12,6 +12,8 @@ export const pageFeedbackCreateSchema = z.object({
     .max(300)
     .regex(/^\/[^?#\s]{0,298}$/),
   helpful: z.boolean(),
-  comment: z.union([z.string().max(1000), z.null()]).optional(),
-  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+  comment: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

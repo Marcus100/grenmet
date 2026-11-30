@@ -29,5 +29,5 @@ export const authGetRoleErrorSchema = z.union([
 ]);
 
 export const authGetRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authGetRolePathRoleIdSchema,
 });

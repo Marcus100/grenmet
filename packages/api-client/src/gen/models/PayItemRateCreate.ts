@@ -9,7 +9,6 @@ export type PayItemRateCreate = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   pay_item_id: string;
   rate_kind: RateKind;
@@ -20,7 +19,6 @@ export type PayItemRateCreate = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

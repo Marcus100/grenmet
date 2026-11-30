@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixRevokeOrgPairingPathPairingIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixRevokeOrgPairingHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -53,14 +56,10 @@ export const printixRevokeOrgPairingErrorSchema = z.union([
 ]);
 
 export const printixRevokeOrgPairingPathSchema = z.object({
-  pairing_id: z.uuid(),
+  pairing_id: printixRevokeOrgPairingPathPairingIdSchema,
 });
 
 export const printixRevokeOrgPairingHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation":
+    printixRevokeOrgPairingHeaderXBarrelsOrganisationSchema,
 });

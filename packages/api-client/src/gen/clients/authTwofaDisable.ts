@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthTwofaDisableOptions,
-  AuthTwofaDisableResponses,
-} from "../models/AuthTwofaDisable.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorDisableRequest } from "../models/TwoFactorDisableRequest.js";
+import type { TwoFactorStatusPublic } from "../models/TwoFactorStatusPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaDisableResponses = {
+  "200": TwoFactorStatusPublic;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/disable`
  * @description Disable 2FA after confirming the account password.
  * @summary Disable 2FA
- * {@link /api/v1/auth/users/me/security/2fa/disable}
  */
 export function authTwofaDisable<ThrowOnError extends boolean = true>(
-  options: Options<AuthTwofaDisableOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TwoFactorDisableRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthTwofaDisableResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthTwofaDisableResponses, ThrowOnError>>(
+    apiClient<AuthTwofaDisableResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/security/2fa/disable",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthTwofaDisableResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

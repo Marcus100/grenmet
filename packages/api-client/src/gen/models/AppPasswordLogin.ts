@@ -7,13 +7,11 @@ export type AppPasswordLogin = {
   /**
    * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @minLength 8
    * @maxLength 128
-   * @type string
    */
   password: string;
   totp_code?: string | null;

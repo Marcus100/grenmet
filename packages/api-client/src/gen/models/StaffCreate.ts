@@ -9,13 +9,11 @@ export type StaffCreate = {
   /**
    * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   role?: JanitorialStaffMemberPropertiesRoleEnum;

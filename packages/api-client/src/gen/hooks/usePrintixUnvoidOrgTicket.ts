@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixUnvoidOrgTicket } from "../clients/printixUnvoidOrgTicket.js";
-import type {
-  PrintixUnvoidOrgTicketOptions,
-  PrintixUnvoidOrgTicketStatus200,
-  PrintixUnvoidOrgTicketStatus400,
-  PrintixUnvoidOrgTicketStatus401,
-  PrintixUnvoidOrgTicketStatus403,
-  PrintixUnvoidOrgTicketStatus404,
-  PrintixUnvoidOrgTicketStatus409,
-  PrintixUnvoidOrgTicketStatus422,
-} from "../models/PrintixUnvoidOrgTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPublic } from "../models/PrintixTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixUnvoidOrgTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixUnvoidOrgTicketMutationKey = () =>
   [{ url: "/api/v1/printix/org/tickets/:ticket_id/unvoid" }] as const;
 
 export function printixUnvoidOrgTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixUnvoidOrgTicketMutationKey();
   return mutationOptions<
-    PrintixUnvoidOrgTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidOrgTicketStatus400
-      | PrintixUnvoidOrgTicketStatus401
-      | PrintixUnvoidOrgTicketStatus403
-      | PrintixUnvoidOrgTicketStatus404
-      | PrintixUnvoidOrgTicketStatus409
-      | PrintixUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixUnvoidOrgTicketOptions,
     TContext
@@ -57,27 +64,36 @@ export function printixUnvoidOrgTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/org/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. Needs printix.events.manage.
  * @summary Restore a void ticket of my organisation's event
- * {@link /api/v1/printix/org/tickets/:ticket_id/unvoid}
  */
 export function usePrintixUnvoidOrgTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixUnvoidOrgTicketStatus200,
+      PrintixTicketPublic,
       ResponseErrorConfig<
-        | PrintixUnvoidOrgTicketStatus400
-        | PrintixUnvoidOrgTicketStatus401
-        | PrintixUnvoidOrgTicketStatus403
-        | PrintixUnvoidOrgTicketStatus404
-        | PrintixUnvoidOrgTicketStatus409
-        | PrintixUnvoidOrgTicketStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PrintixUnvoidOrgTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function usePrintixUnvoidOrgTicket<TContext>(
   const baseOptions = printixUnvoidOrgTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixUnvoidOrgTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidOrgTicketStatus400
-      | PrintixUnvoidOrgTicketStatus401
-      | PrintixUnvoidOrgTicketStatus403
-      | PrintixUnvoidOrgTicketStatus404
-      | PrintixUnvoidOrgTicketStatus409
-      | PrintixUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixUnvoidOrgTicketOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixUnvoidOrgTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidOrgTicketStatus400
-      | PrintixUnvoidOrgTicketStatus401
-      | PrintixUnvoidOrgTicketStatus403
-      | PrintixUnvoidOrgTicketStatus404
-      | PrintixUnvoidOrgTicketStatus409
-      | PrintixUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixUnvoidOrgTicketOptions,
     TContext
@@ -122,14 +138,14 @@ export function usePrintixUnvoidOrgTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixUnvoidOrgTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixUnvoidOrgTicketStatus400
-      | PrintixUnvoidOrgTicketStatus401
-      | PrintixUnvoidOrgTicketStatus403
-      | PrintixUnvoidOrgTicketStatus404
-      | PrintixUnvoidOrgTicketStatus409
-      | PrintixUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixUnvoidOrgTicketOptions,
     TContext

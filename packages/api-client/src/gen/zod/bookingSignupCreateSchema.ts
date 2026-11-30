@@ -7,6 +7,9 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 
+/**
+ * A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial.
+ */
 export const bookingSignupCreateSchema = z
   .object({
     name: z
@@ -18,16 +21,21 @@ export const bookingSignupCreateSchema = z
       "The fixed business types a home page visitor filters by (owner request\n24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is\nseparate and unchanged."
     ),
     town: z
-      .union([z.string().min(1).max(80), z.null()])
+      .union([z.string().min(1).max(80), z.null().nullable()])
       .optional()
       .describe("Town or city for the home page card."),
     template: z
-      .union([bookingSignupCreatePropertiesTemplateAnyOfEnumSchema, z.null()])
+      .union([
+        bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
+        z.null().nullable(),
+      ])
       .optional()
       .describe(
         "Starter services for the business type; null starts with none."
       ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+    turnstile_token: z
+      .union([z.string().max(2048), z.null().nullable()])
+      .optional(),
   })
   .describe(
     "A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial."

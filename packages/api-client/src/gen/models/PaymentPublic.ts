@@ -9,7 +9,6 @@ export type PaymentPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   method: PaymentMethod;
@@ -18,13 +17,11 @@ export type PaymentPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   paid_date: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

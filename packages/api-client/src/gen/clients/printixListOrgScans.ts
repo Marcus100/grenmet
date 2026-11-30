@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixListOrgScansOptions,
-  PrintixListOrgScansResponses,
-} from "../models/PrintixListOrgScans.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixScanPage } from "../models/PrintixScanPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgScansResponses = {
+  "200": PrintixScanPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/scans`
  * @description Scans of one event, newest first, 20 a page by default and at most 100. Each has the time, gate, printed number (empty when no ticket matched), outcome, whether it was typed and whether it was synced late. The scanned barcode is never returned. Needs printix.events.manage or printix.gates.manage.
  * @summary Recent scans of my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/scans}
  */
 export function printixListOrgScans<ThrowOnError extends boolean = true>(
-  options: Options<PrintixListOrgScansOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixListOrgScansResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixListOrgScansResponses, ThrowOnError>>(
+    apiClient<PrintixListOrgScansResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/org/events/{event_id}/scans",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixListOrgScansResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

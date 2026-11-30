@@ -10,17 +10,20 @@ import { paymentIntentListPublicSchema } from "./paymentIntentListPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const paymentsListIntentsQueryStatusSchema = z
-  .union([intentStatusSchema, z.null()])
+  .union([intentStatusSchema, z.null().nullable()])
   .optional();
 
 export const paymentsListIntentsQuerySourceTypeSchema = z
-  .union([z.string().max(60), z.null()])
+  .union([z.string().max(60), z.null().nullable()])
   .optional();
 
 export const paymentsListIntentsQuerySourceIdSchema = z
-  .union([z.string().max(120), z.null()])
+  .union([z.string().max(120), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const paymentsListIntentsQueryPageSchema = z
   .int()
   .min(1)
@@ -29,6 +32,9 @@ export const paymentsListIntentsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const paymentsListIntentsQuerySizeSchema = z
   .int()
   .min(1)
@@ -37,8 +43,11 @@ export const paymentsListIntentsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsListIntentsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -69,30 +78,13 @@ export const paymentsListIntentsErrorSchema = z.union([
 ]);
 
 export const paymentsListIntentsQuerySchema = z.object({
-  status: z.union([intentStatusSchema, z.null()]).optional(),
-  source_type: z.union([z.string().max(60), z.null()]).optional(),
-  source_id: z.union([z.string().max(120), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: paymentsListIntentsQueryStatusSchema,
+  source_type: paymentsListIntentsQuerySourceTypeSchema,
+  source_id: paymentsListIntentsQuerySourceIdSchema,
+  page: paymentsListIntentsQueryPageSchema,
+  size: paymentsListIntentsQuerySizeSchema,
 });
 
 export const paymentsListIntentsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": paymentsListIntentsHeaderXBarrelsOrganisationSchema,
 });

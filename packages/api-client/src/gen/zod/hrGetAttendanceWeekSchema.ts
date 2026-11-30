@@ -11,7 +11,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrGetAttendanceWeekQueryDaySchema = z.iso.date();
 
 export const hrGetAttendanceWeekQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetAttendanceWeekStatus200Schema = attendanceWeekPublicSchema;
@@ -49,6 +49,6 @@ export const hrGetAttendanceWeekErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceWeekQuerySchema = z.object({
-  day: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
+  day: hrGetAttendanceWeekQueryDaySchema,
+  department_id: hrGetAttendanceWeekQueryDepartmentIdSchema,
 });

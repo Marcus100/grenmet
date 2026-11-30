@@ -9,7 +9,6 @@ export type ReceivableRowPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   invoice_id: string;
   number: string;
@@ -17,7 +16,6 @@ export type ReceivableRowPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   due_date: string;
   days_overdue: number;

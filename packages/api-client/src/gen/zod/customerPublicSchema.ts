@@ -10,6 +10,6 @@ export const customerPublicSchema = z.object({
   organisation_id: z.string(),
   organisation_name: z.string(),
   billing_email: z.string(),
-  address: z.union([z.string(), z.null()]),
+  address: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

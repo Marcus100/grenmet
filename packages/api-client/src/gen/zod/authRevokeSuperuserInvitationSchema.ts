@@ -38,5 +38,5 @@ export const authRevokeSuperuserInvitationErrorSchema = z.union([
 ]);
 
 export const authRevokeSuperuserInvitationPathSchema = z.object({
-  invitation_id: z.uuid(),
+  invitation_id: authRevokeSuperuserInvitationPathInvitationIdSchema,
 });

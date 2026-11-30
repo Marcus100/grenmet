@@ -11,15 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListTickets } from "../clients/printixListTickets.js";
-import type {
-  PrintixListTicketsOptions,
-  PrintixListTicketsStatus200,
-  PrintixListTicketsStatus401,
-  PrintixListTicketsStatus403,
-  PrintixListTicketsStatus404,
-  PrintixListTicketsStatus422,
-} from "../models/PrintixListTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPage } from "../models/PrintixTicketPage.js";
+import type { PrintixTicketStatus } from "../models/PrintixTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListTicketsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    status?: PrintixTicketStatus | null;
+    admitted?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const printixListTicketsQueryKey = ({
   path,
@@ -35,19 +46,19 @@ type PrintixListTicketsQueryKey = ReturnType<typeof printixListTicketsQueryKey>;
 export function printixListTicketsQueryOptions(
   { path, query }: PrintixListTicketsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixListTicketsQueryKey({ path, query });
   return queryOptions<
-    PrintixListTicketsStatus200,
+    PrintixTicketPage,
     ResponseErrorConfig<
-      | PrintixListTicketsStatus401
-      | PrintixListTicketsStatus403
-      | PrintixListTicketsStatus404
-      | PrintixListTicketsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixListTicketsStatus200,
+    PrintixTicketPage,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +75,13 @@ export function printixListTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/admin/events/{event_id}/tickets`
  * @description Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.
  * @summary List Printix tickets
- * {@link /api/v1/printix/admin/events/:event_id/tickets}
  */
 export function usePrintixListTickets<
-  TData = PrintixListTicketsStatus200,
-  TQueryData = PrintixListTicketsStatus200,
+  TData = PrintixTicketPage,
+  TQueryData = PrintixTicketPage,
   TQueryKey extends QueryKey = PrintixListTicketsQueryKey,
 >(
   {
@@ -87,12 +98,9 @@ export function usePrintixListTickets<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListTicketsStatus200,
+        PrintixTicketPage,
         ResponseErrorConfig<
-          | PrintixListTicketsStatus401
-          | PrintixListTicketsStatus403
-          | PrintixListTicketsStatus404
-          | PrintixListTicketsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -100,7 +108,16 @@ export function usePrintixListTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -123,14 +140,9 @@ export function usePrintixListTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListTicketsStatus401
-      | PrintixListTicketsStatus403
-      | PrintixListTicketsStatus404
-      | PrintixListTicketsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

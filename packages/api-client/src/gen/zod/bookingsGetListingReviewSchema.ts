@@ -51,5 +51,5 @@ export const bookingsGetListingReviewErrorSchema = z.union([
 ]);
 
 export const bookingsGetListingReviewPathSchema = z.object({
-  organisation_id: z.string().min(1).max(100),
+  organisation_id: bookingsGetListingReviewPathOrganisationIdSchema,
 });

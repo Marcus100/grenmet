@@ -35,5 +35,5 @@ export const hrCheckPeriodRulesErrorSchema = z.union([
 ]);
 
 export const hrCheckPeriodRulesPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrCheckPeriodRulesPathPeriodIdSchema,
 });

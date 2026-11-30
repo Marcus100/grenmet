@@ -10,28 +10,34 @@ import { caseSourcePublicSchema } from "./caseSourcePublicSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { investigationPublicSchema } from "./investigationPublicSchema.js";
 
+/**
+ * Assessments oldest first; actions by due date. ``investigation`` is null until
+ * the investigation is first written.
+ */
 export const caseDetailSchema = z
   .object({
     id: z.string(),
     programme: z.string(),
     reference: z.string(),
     title: z.string(),
-    description: z.union([z.string(), z.null()]),
-    location: z.union([z.string(), z.null()]),
-    occurred_at: z.union([z.iso.datetime(), z.null()]),
+    description: z.union([z.string(), z.null().nullable()]),
+    location: z.union([z.string(), z.null().nullable()]),
+    occurred_at: z.union([z.iso.datetime(), z.null().nullable()]),
     status: caseStatusSchema,
-    source: z.union([caseSourcePublicSchema, z.null()]),
+    source: z.union([caseSourcePublicSchema, z.null().nullable()]),
     reported_by: z.uuid(),
-    reported_by_name: z.union([z.string(), z.null()]),
-    closed_at: z.union([z.iso.datetime(), z.null()]),
-    closed_by: z.union([z.uuid(), z.null()]),
+    reported_by_name: z.union([z.string(), z.null().nullable()]),
+    closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    closed_by: z.union([z.uuid(), z.null().nullable()]),
     closed_no_risk: z.boolean(),
-    close_reason: z.union([z.string(), z.null()]),
+    close_reason: z.union([z.string(), z.null().nullable()]),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     risk_assessments: z.array(caseRiskAssessmentPublicSchema),
     actions: z.array(caseActionPublicSchema),
-    investigation: z.union([investigationPublicSchema, z.null()]).optional(),
+    investigation: z
+      .union([investigationPublicSchema, z.null().nullable()])
+      .optional(),
   })
   .describe(
     "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."

@@ -11,19 +11,29 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsGetIntent } from "../clients/paymentsGetIntent.js";
-import type {
-  PaymentsGetIntentOptions,
-  PaymentsGetIntentStatus200,
-  PaymentsGetIntentStatus401,
-  PaymentsGetIntentStatus403,
-  PaymentsGetIntentStatus404,
-  PaymentsGetIntentStatus422,
-} from "../models/PaymentsGetIntent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentIntentDetailPublic } from "../models/PaymentIntentDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsGetIntentOptions = {
+  body?: never;
+  path: {
+    intent_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsGetIntentQueryKey = ({
   path,
-}: Omit<PaymentsGetIntentOptions, "headers">) =>
+  headers,
+}: Omit<PaymentsGetIntentOptions, "headers"> & {
+  headers?: PaymentsGetIntentOptions["headers"];
+}) =>
   [{ url: "/api/v1/payments/org/intents/:intent_id", params: path }] as const;
 
 type PaymentsGetIntentQueryKey = ReturnType<typeof paymentsGetIntentQueryKey>;
@@ -31,19 +41,19 @@ type PaymentsGetIntentQueryKey = ReturnType<typeof paymentsGetIntentQueryKey>;
 export function paymentsGetIntentQueryOptions(
   { path, headers }: PaymentsGetIntentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = paymentsGetIntentQueryKey({ path });
+  const queryKey = paymentsGetIntentQueryKey({ path, headers });
   return queryOptions<
-    PaymentsGetIntentStatus200,
+    PaymentIntentDetailPublic,
     ResponseErrorConfig<
-      | PaymentsGetIntentStatus401
-      | PaymentsGetIntentStatus403
-      | PaymentsGetIntentStatus404
-      | PaymentsGetIntentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PaymentsGetIntentStatus200,
+    PaymentIntentDetailPublic,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +70,13 @@ export function paymentsGetIntentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/org/intents/{intent_id}`
  * @description One payment with its attempts and refunds.
  * @summary Get a payment
- * {@link /api/v1/payments/org/intents/:intent_id}
  */
 export function usePaymentsGetIntent<
-  TData = PaymentsGetIntentStatus200,
-  TQueryData = PaymentsGetIntentStatus200,
+  TData = PaymentIntentDetailPublic,
+  TQueryData = PaymentIntentDetailPublic,
   TQueryKey extends QueryKey = PaymentsGetIntentQueryKey,
 >(
   {
@@ -83,12 +93,9 @@ export function usePaymentsGetIntent<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsGetIntentStatus200,
+        PaymentIntentDetailPublic,
         ResponseErrorConfig<
-          | PaymentsGetIntentStatus401
-          | PaymentsGetIntentStatus403
-          | PaymentsGetIntentStatus404
-          | PaymentsGetIntentStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +103,16 @@ export function usePaymentsGetIntent<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +135,9 @@ export function usePaymentsGetIntent<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PaymentsGetIntentStatus401
-      | PaymentsGetIntentStatus403
-      | PaymentsGetIntentStatus404
-      | PaymentsGetIntentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

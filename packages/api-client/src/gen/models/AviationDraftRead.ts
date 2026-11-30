@@ -9,13 +9,11 @@ export type AviationDraftRead = {
   kind: AviationDraftReadPropertiesKindEnum;
   /**
    * @pattern ^[A-Z]{4}$
-   * @type string
    */
   station: string;
   /**
    * @minLength 1
    * @maxLength 6000
-   * @type string
    */
   message: string;
   observed_at?: string | null;
@@ -25,7 +23,6 @@ export type AviationDraftRead = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   revision: number;
@@ -34,17 +31,14 @@ export type AviationDraftRead = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   /**
    * @default 'draft'
-   * @type string | undefined
    */
   state?: "draft";
   /**
    * @default 'staff_supplied'
-   * @type string | undefined
    */
   time_basis?: "staff_supplied";
 };

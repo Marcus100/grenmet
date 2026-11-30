@@ -7,26 +7,22 @@ export type PrintixPairingPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   gate: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   revoked_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   allow_typed_numbers?: boolean;
 };

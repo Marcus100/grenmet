@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const storageGetFilePathFileIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageGetFileHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe("Id of the organisation the upload belongs to (active member).");
 
@@ -49,12 +52,9 @@ export const storageGetFileErrorSchema = z.union([
 ]);
 
 export const storageGetFilePathSchema = z.object({
-  file_id: z.uuid(),
+  file_id: storageGetFilePathFileIdSchema,
 });
 
 export const storageGetFileHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation": storageGetFileHeaderXBarrelsOrganisationSchema,
 });

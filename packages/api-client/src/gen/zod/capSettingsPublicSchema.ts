@@ -9,12 +9,14 @@ export const capSettingsPublicSchema = z.object({
   id: z.uuid(),
   sender: z.string(),
   sender_name: z.string(),
-  wmo_oid: z.union([z.string(), z.null()]).optional(),
-  web: z.union([z.string(), z.null()]).optional(),
-  contact: z.union([z.string(), z.null()]).optional(),
+  wmo_oid: z.union([z.string(), z.null().nullable()]).optional(),
+  web: z.union([z.string(), z.null().nullable()]).optional(),
+  contact: z.union([z.string(), z.null().nullable()]).optional(),
   feed_limit: z.int(),
   signing_enabled: z.boolean(),
-  signing_certificate_ref: z.union([z.string(), z.null()]).optional(),
+  signing_certificate_ref: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

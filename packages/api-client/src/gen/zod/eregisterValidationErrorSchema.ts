@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { synopValidationErrorDetailSchema } from "./synopValidationErrorDetailSchema.js";
 
+/**
+ * 422 body when a SYNOP workbook fails validation on save, correct or accept.
+ */
 export const eregisterValidationErrorSchema = z
   .object({
     detail: synopValidationErrorDetailSchema.describe(

@@ -10,7 +10,7 @@ export const invoiceLineInputSchema = z.object({
   quantity: z.number().max(1000000000).gt(0),
   unit_price_minor: z.int().min(0).max(1000000000000),
   tax_rate: z
-    .union([z.number().min(0).max(100), z.null()])
+    .union([z.number().min(0).max(100), z.null().nullable()])
     .optional()
     .describe("VAT percent; the configured default when omitted"),
 });

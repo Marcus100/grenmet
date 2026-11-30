@@ -9,7 +9,7 @@ import { scopeKindSchema } from "./scopeKindSchema.js";
 export const rewardsLeaderboardOptInPublicSchema = z.object({
   scope_kind: scopeKindSchema,
   scope_id: z.string(),
-  display_alias: z.union([z.string(), z.null()]),
+  display_alias: z.union([z.string(), z.null().nullable()]),
   show_name: z.boolean(),
   opted_in_at: z.iso.datetime(),
   active: z.boolean(),

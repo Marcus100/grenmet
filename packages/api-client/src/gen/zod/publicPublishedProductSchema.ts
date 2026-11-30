@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 
+/**
+ * Compatibility response shape for anonymous public consumers.
+ */
 export const publicPublishedProductSchema = z
   .object({
     id: z.uuid(),

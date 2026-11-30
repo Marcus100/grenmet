@@ -9,27 +9,23 @@ export type PrintixEventPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   event_date: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   closes_at: string;
   status: PrintixEventStatus;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   organisation_id?: string | null;

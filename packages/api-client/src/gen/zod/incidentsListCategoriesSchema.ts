@@ -13,8 +13,11 @@ export const incidentsListCategoriesQueryIncludeArchivedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsListCategoriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -56,14 +59,10 @@ export const incidentsListCategoriesErrorSchema = z.union([
 ]);
 
 export const incidentsListCategoriesQuerySchema = z.object({
-  include_archived: z.boolean().optional().default(false),
+  include_archived: incidentsListCategoriesQueryIncludeArchivedSchema,
 });
 
 export const incidentsListCategoriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsListCategoriesHeaderXBarrelsOrganisationSchema,
 });

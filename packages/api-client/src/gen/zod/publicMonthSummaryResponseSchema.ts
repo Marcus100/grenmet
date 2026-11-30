@@ -7,5 +7,5 @@ import * as z from "zod";
 import { publicMonthSummarySchema } from "./publicMonthSummarySchema.js";
 
 export const publicMonthSummaryResponseSchema = z.object({
-  summary: z.union([publicMonthSummarySchema, z.null()]).optional(),
+  summary: z.union([publicMonthSummarySchema, z.null().nullable()]).optional(),
 });

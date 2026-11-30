@@ -53,5 +53,5 @@ export const hrGetPayslipPdfErrorSchema = z.union([
 ]);
 
 export const hrGetPayslipPdfPathSchema = z.object({
-  payslip_id: z.uuid(),
+  payslip_id: hrGetPayslipPdfPathPayslipIdSchema,
 });

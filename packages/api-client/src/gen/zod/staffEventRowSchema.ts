@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { listingUpsertPropertiesStatusEnumSchema } from "./listingUpsertPropertiesStatusEnumSchema.js";
 
+/**
+ * One event in the Barrels staff picker. No personal data.
+ */
 export const staffEventRowSchema = z
   .object({
     listing_id: z.uuid(),

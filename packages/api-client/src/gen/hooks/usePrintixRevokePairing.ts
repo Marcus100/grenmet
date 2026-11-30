@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixRevokePairing } from "../clients/printixRevokePairing.js";
-import type {
-  PrintixRevokePairingOptions,
-  PrintixRevokePairingStatus200,
-  PrintixRevokePairingStatus401,
-  PrintixRevokePairingStatus403,
-  PrintixRevokePairingStatus404,
-  PrintixRevokePairingStatus422,
-} from "../models/PrintixRevokePairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingPublic } from "../models/PrintixPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixRevokePairingOptions = {
+  body?: never;
+  path: {
+    pairing_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixRevokePairingMutationKey = () =>
   [{ url: "/api/v1/printix/admin/pairings/:pairing_id/revoke" }] as const;
 
 export function printixRevokePairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixRevokePairingMutationKey();
   return mutationOptions<
-    PrintixRevokePairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokePairingStatus401
-      | PrintixRevokePairingStatus403
-      | PrintixRevokePairingStatus404
-      | PrintixRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokePairingOptions,
     TContext
@@ -52,25 +56,31 @@ export function printixRevokePairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once, for a lost or stolen phone. Its next scan is refused. Revoking a revoked pairing changes nothing.
  * @summary Revoke a gate pairing
- * {@link /api/v1/printix/admin/pairings/:pairing_id/revoke}
  */
 export function usePrintixRevokePairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixRevokePairingStatus200,
+      PrintixPairingPublic,
       ResponseErrorConfig<
-        | PrintixRevokePairingStatus401
-        | PrintixRevokePairingStatus403
-        | PrintixRevokePairingStatus404
-        | PrintixRevokePairingStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixRevokePairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function usePrintixRevokePairing<TContext>(
   const baseOptions = printixRevokePairingMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixRevokePairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokePairingStatus401
-      | PrintixRevokePairingStatus403
-      | PrintixRevokePairingStatus404
-      | PrintixRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokePairingOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixRevokePairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokePairingStatus401
-      | PrintixRevokePairingStatus403
-      | PrintixRevokePairingStatus404
-      | PrintixRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokePairingOptions,
     TContext
@@ -111,12 +115,9 @@ export function usePrintixRevokePairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixRevokePairingStatus200,
+    PrintixPairingPublic,
     ResponseErrorConfig<
-      | PrintixRevokePairingStatus401
-      | PrintixRevokePairingStatus403
-      | PrintixRevokePairingStatus404
-      | PrintixRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixRevokePairingOptions,
     TContext

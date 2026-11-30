@@ -57,6 +57,6 @@ export const hrSetStatutoryTableStateErrorSchema = z.union([
 export const hrSetStatutoryTableStateBodySchema = tableStateUpdateSchema;
 
 export const hrSetStatutoryTableStatePathSchema = z.object({
-  kind: z.string().regex(/^(tax|social-insurance|deduction)$/),
-  table_id: z.uuid(),
+  kind: hrSetStatutoryTableStatePathKindSchema,
+  table_id: hrSetStatutoryTableStatePathTableIdSchema,
 });

@@ -41,5 +41,5 @@ export const eventsAcceptConnectionErrorSchema = z.union([
 ]);
 
 export const eventsAcceptConnectionPathSchema = z.object({
-  connection_id: z.uuid(),
+  connection_id: eventsAcceptConnectionPathConnectionIdSchema,
 });

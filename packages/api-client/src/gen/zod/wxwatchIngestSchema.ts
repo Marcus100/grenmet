@@ -9,7 +9,7 @@ import { imageResultSchema } from "./imageResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchIngestHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxwatchIngestStatus200Schema = imageResultSchema;
@@ -26,5 +26,5 @@ export const wxwatchIngestErrorSchema = wxwatchIngestStatus422Schema;
 export const wxwatchIngestBodySchema = imageInputSchema;
 
 export const wxwatchIngestHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchIngestHeaderAuthorizationSchema,
 });

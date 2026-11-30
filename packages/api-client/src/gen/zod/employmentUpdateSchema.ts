@@ -8,22 +8,32 @@ import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 
 export const employmentUpdateSchema = z.object({
-  employee_number: z.union([z.string().max(50), z.null()]).optional(),
-  department_id: z.union([z.string().max(100), z.null()]).optional(),
-  position: z.union([z.string().max(150), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
+  employee_number: z
+    .union([z.string().max(50), z.null().nullable()])
+    .optional(),
+  department_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  position: z.union([z.string().max(150), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
   end_date: z
-    .union([z.iso.date(), z.null()])
+    .union([z.iso.date(), z.null().nullable()])
     .optional()
     .describe(
       "Last day of employment; roles work through that day and end at midnight Grenada time. Send null to clear it."
     ),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string().max(255), z.null()]).optional(),
-  status: z.union([employmentStatusSchema, z.null()]).optional(),
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  work_location: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  status: z.union([employmentStatusSchema, z.null().nullable()]).optional(),
 });

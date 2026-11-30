@@ -11,14 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRevokeSuperuserInvitation } from "../clients/authRevokeSuperuserInvitation.js";
-import type {
-  AuthRevokeSuperuserInvitationOptions,
-  AuthRevokeSuperuserInvitationStatus200,
-  AuthRevokeSuperuserInvitationStatus403,
-  AuthRevokeSuperuserInvitationStatus404,
-  AuthRevokeSuperuserInvitationStatus409,
-  AuthRevokeSuperuserInvitationStatus422,
-} from "../models/AuthRevokeSuperuserInvitation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSuperuserInvitationOptions = {
+  body?: never;
+  path: {
+    invitation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRevokeSuperuserInvitationMutationKey = () =>
   [
@@ -29,17 +33,17 @@ export function authRevokeSuperuserInvitationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRevokeSuperuserInvitationMutationKey();
   return mutationOptions<
-    AuthRevokeSuperuserInvitationStatus200,
+    SuperuserInvitationPublic,
     ResponseErrorConfig<
-      | AuthRevokeSuperuserInvitationStatus403
-      | AuthRevokeSuperuserInvitationStatus404
-      | AuthRevokeSuperuserInvitationStatus409
-      | AuthRevokeSuperuserInvitationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSuperuserInvitationOptions,
     TContext
@@ -56,25 +60,31 @@ export function authRevokeSuperuserInvitationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/{invitation_id}/revoke`
  * @description Superuser only, with a two-step sign-in. An open invitation stops working at once. Accepted, revoked and unknown invitations are refused.
  * @summary Revoke a superuser invitation
- * {@link /api/v1/auth/superuser-invitations/:invitation_id/revoke}
  */
 export function useAuthRevokeSuperuserInvitation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRevokeSuperuserInvitationStatus200,
+      SuperuserInvitationPublic,
       ResponseErrorConfig<
-        | AuthRevokeSuperuserInvitationStatus403
-        | AuthRevokeSuperuserInvitationStatus404
-        | AuthRevokeSuperuserInvitationStatus409
-        | AuthRevokeSuperuserInvitationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRevokeSuperuserInvitationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,24 +96,18 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
   const baseOptions = authRevokeSuperuserInvitationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRevokeSuperuserInvitationStatus200,
+    SuperuserInvitationPublic,
     ResponseErrorConfig<
-      | AuthRevokeSuperuserInvitationStatus403
-      | AuthRevokeSuperuserInvitationStatus404
-      | AuthRevokeSuperuserInvitationStatus409
-      | AuthRevokeSuperuserInvitationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSuperuserInvitationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRevokeSuperuserInvitationStatus200,
+    SuperuserInvitationPublic,
     ResponseErrorConfig<
-      | AuthRevokeSuperuserInvitationStatus403
-      | AuthRevokeSuperuserInvitationStatus404
-      | AuthRevokeSuperuserInvitationStatus409
-      | AuthRevokeSuperuserInvitationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSuperuserInvitationOptions,
     TContext
@@ -115,12 +119,9 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRevokeSuperuserInvitationStatus200,
+    SuperuserInvitationPublic,
     ResponseErrorConfig<
-      | AuthRevokeSuperuserInvitationStatus403
-      | AuthRevokeSuperuserInvitationStatus404
-      | AuthRevokeSuperuserInvitationStatus409
-      | AuthRevokeSuperuserInvitationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSuperuserInvitationOptions,
     TContext

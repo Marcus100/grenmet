@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixAdmitTicketOptions,
-  PrintixAdmitTicketResponses,
-} from "../models/PrintixAdmitTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixScanRequest } from "../models/PrintixScanRequest.js";
+import type { PrintixScanResult } from "../models/PrintixScanResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixAdmitTicketResponses = {
+  "200": PrintixScanResult;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/printix/public/admissions`
  * @description Admits a scanned barcode value, or a typed printed number when the pairing allows typed numbers, to the pairing's event. Outcomes: admitted; already_admitted (with the first admission's time and gate); void; unknown (not a ticket for this event, whether or not it is one for another event); event_closed. Exactly one of two concurrent scans of the same ticket is admitted. Control characters are refused with 422.
  * @summary Admit a scanned ticket
- * {@link /api/v1/printix/public/admissions}
  */
 export function printixAdmitTicket<ThrowOnError extends boolean = true>(
-  options: Options<PrintixAdmitTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixScanRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixAdmitTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixAdmitTicketResponses, ThrowOnError>>(
+    apiClient<PrintixAdmitTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/public/admissions",
-      security: [{ type: "apiKey", name: "Authorization", in: "header" }],
+      security: [securitySchemes.PrintixPairing],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixAdmitTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

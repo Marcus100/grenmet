@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSendEmailChangeCodeOptions,
-  AuthSendEmailChangeCodeResponses,
-} from "../models/AuthSendEmailChangeCode.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSendEmailChangeCodeResponses = {
+  "200": Message;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/email-change/code`
  * @description For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.
  * @summary Send a code to change the email address
- * {@link /api/v1/auth/users/me/email-change/code}
  */
 export function authSendEmailChangeCode<ThrowOnError extends boolean = true>(
-  options: Options<AuthSendEmailChangeCodeOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>
+  >(
+    apiClient<AuthSendEmailChangeCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/email-change/code",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateTemplateStep } from "../clients/hrCreateTemplateStep.js";
-import type {
-  HrCreateTemplateStepOptions,
-  HrCreateTemplateStepStatus200,
-  HrCreateTemplateStepStatus201,
-  HrCreateTemplateStepStatus403,
-  HrCreateTemplateStepStatus404,
-  HrCreateTemplateStepStatus422,
-} from "../models/HrCreateTemplateStep.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowStepTemplateCreate } from "../models/WorkflowStepTemplateCreate.js";
+import type { WorkflowStepTemplatePublic } from "../models/WorkflowStepTemplatePublic.js";
+
+type HrCreateTemplateStepOptions = {
+  body: WorkflowStepTemplateCreate;
+  path: {
+    template_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateTemplateStepMutationKey = () =>
   [{ url: "/api/v1/hr/workflows/templates/:template_id/steps" }] as const;
 
 export function hrCreateTemplateStepMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateTemplateStepMutationKey();
   return mutationOptions<
-    HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStepStatus403
-      | HrCreateTemplateStepStatus404
-      | HrCreateTemplateStepStatus422
-    >,
+    unknown | WorkflowStepTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateStepOptions,
     TContext
   >({
@@ -52,24 +56,29 @@ export function hrCreateTemplateStepMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/workflows/templates/{template_id}/steps`
  * @description Create a step template for a workflow template. Requires workflow.template.manage permission.
  * @summary Add step to workflow template
- * {@link /api/v1/hr/workflows/templates/:template_id/steps}
  */
 export function useHrCreateTemplateStep<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
-      ResponseErrorConfig<
-        | HrCreateTemplateStepStatus403
-        | HrCreateTemplateStepStatus404
-        | HrCreateTemplateStepStatus422
-      >,
+      unknown | WorkflowStepTemplatePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrCreateTemplateStepOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,23 +90,15 @@ export function useHrCreateTemplateStep<TContext>(
   const baseOptions = hrCreateTemplateStepMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStepStatus403
-      | HrCreateTemplateStepStatus404
-      | HrCreateTemplateStepStatus422
-    >,
+    unknown | WorkflowStepTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateStepOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStepStatus403
-      | HrCreateTemplateStepStatus404
-      | HrCreateTemplateStepStatus422
-    >,
+    unknown | WorkflowStepTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateStepOptions,
     TContext
   >(
@@ -108,12 +109,8 @@ export function useHrCreateTemplateStep<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStepStatus403
-      | HrCreateTemplateStepStatus404
-      | HrCreateTemplateStepStatus422
-    >,
+    unknown | WorkflowStepTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateStepOptions,
     TContext
   >;

@@ -9,5 +9,5 @@ export const parkingPermitIssueSchema = z.object({
   decal_number: z.string().min(1).max(50),
   valid_from: z.iso.date(),
   valid_to: z.iso.date(),
-  received_by: z.union([z.string().max(255), z.null()]).optional(),
+  received_by: z.union([z.string().max(255), z.null().nullable()]).optional(),
 });

@@ -37,5 +37,5 @@ export const hrPutRuleProfileErrorSchema = z.union([
 export const hrPutRuleProfileBodySchema = rosterRuleProfileUpdateSchema;
 
 export const hrPutRuleProfilePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrPutRuleProfilePathUserIdSchema,
 });

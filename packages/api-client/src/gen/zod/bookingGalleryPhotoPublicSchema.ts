@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * One gallery photograph as the studio sees it.
+ */
 export const bookingGalleryPhotoPublicSchema = z
   .object({
     id: z.uuid(),

@@ -11,13 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportListTimetableVersions } from "../clients/transportListTimetableVersions.js";
-import type {
-  TransportListTimetableVersionsStatus200,
-  TransportListTimetableVersionsStatus403,
-  TransportListTimetableVersionsStatus422,
-  TransportListTimetableVersionsStatus503,
-} from "../models/TransportListTimetableVersions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionSummary } from "../models/TimetableVersionSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportListTimetableVersionsStatus200 = TimetableVersionSummary[];
 
 export const transportListTimetableVersionsQueryKey = () =>
   [{ url: "/api/v1/transport/timetable/versions" }] as const;
@@ -28,17 +28,16 @@ type TransportListTimetableVersionsQueryKey = ReturnType<
 
 export function transportListTimetableVersionsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportListTimetableVersionsQueryKey();
   return queryOptions<
     TransportListTimetableVersionsStatus200,
-    ResponseErrorConfig<
-      | TransportListTimetableVersionsStatus403
-      | TransportListTimetableVersionsStatus422
-      | TransportListTimetableVersionsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
     TransportListTimetableVersionsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function transportListTimetableVersionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/timetable/versions`
  * @description Returns every timetable version, newest first, with its lifecycle state (draft, scheduled, current, superseded, discarded).
  * @summary List timetable versions
- * {@link /api/v1/transport/timetable/versions}
  */
 export function useTransportListTimetableVersions<
   TData = TransportListTimetableVersionsStatus200,
@@ -67,18 +66,23 @@ export function useTransportListTimetableVersions<
     query?: Partial<
       QueryObserverOptions<
         TransportListTimetableVersionsStatus200,
-        ResponseErrorConfig<
-          | TransportListTimetableVersionsStatus403
-          | TransportListTimetableVersionsStatus422
-          | TransportListTimetableVersionsStatus503
-        >,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useTransportListTimetableVersions<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | TransportListTimetableVersionsStatus403
-      | TransportListTimetableVersionsStatus422
-      | TransportListTimetableVersionsStatus503
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | ApiError>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

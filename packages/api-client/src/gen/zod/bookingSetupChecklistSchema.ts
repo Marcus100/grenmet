@@ -7,6 +7,9 @@ import * as z from "zod";
 import { bookingSetupItemKeySchema } from "./bookingSetupItemKeySchema.js";
 import { bookingSetupItemSchema } from "./bookingSetupItemSchema.js";
 
+/**
+ * What a business still needs before it can open online booking.
+ */
 export const bookingSetupChecklistSchema = z
   .object({
     items: z.array(bookingSetupItemSchema),

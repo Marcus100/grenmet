@@ -15,20 +15,17 @@ export type AbsenteeReportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   expected_shift_code?: string | null;
@@ -45,19 +42,16 @@ export type AbsenteeReportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   submitted_by_user_id: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

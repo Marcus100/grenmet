@@ -30,5 +30,5 @@ export const authRevokeSecuritySessionErrorSchema = z.union([
 ]);
 
 export const authRevokeSecuritySessionPathSchema = z.object({
-  session_id: z.uuid(),
+  session_id: authRevokeSecuritySessionPathSessionIdSchema,
 });

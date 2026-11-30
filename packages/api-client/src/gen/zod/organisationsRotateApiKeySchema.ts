@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const organisationsRotateApiKeyPathKeyIdSchema = z.string().max(100);
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsRotateApiKeyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const organisationsRotateApiKeyErrorSchema = z.union([
 export const organisationsRotateApiKeyBodySchema = apiKeyRotateSchema;
 
 export const organisationsRotateApiKeyPathSchema = z.object({
-  key_id: z.string().max(100),
+  key_id: organisationsRotateApiKeyPathKeyIdSchema,
 });
 
 export const organisationsRotateApiKeyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsRotateApiKeyHeaderXBarrelsOrganisationSchema,
 });

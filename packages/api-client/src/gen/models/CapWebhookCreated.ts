@@ -7,13 +7,11 @@ import type { CapIntegrationStatus } from "./CapIntegrationStatus.js";
 
 /**
  * @description Returned once by create. ``signing_secret`` is shown to staff then and never again.
- * @type object
  */
 export type CapWebhookCreated = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
@@ -22,13 +20,11 @@ export type CapWebhookCreated = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   signing_secret: string;

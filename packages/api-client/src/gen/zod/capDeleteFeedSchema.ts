@@ -38,5 +38,5 @@ export const capDeleteFeedErrorSchema = z.union([
 ]);
 
 export const capDeleteFeedPathSchema = z.object({
-  feed_id: z.uuid(),
+  feed_id: capDeleteFeedPathFeedIdSchema,
 });

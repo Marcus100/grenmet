@@ -8,7 +8,7 @@ import { paymentMethodSchema } from "./paymentMethodSchema.js";
 
 export const paymentCreateSchema = z.object({
   method: paymentMethodSchema,
-  reference: z.union([z.string().max(200), z.null()]).optional(),
+  reference: z.union([z.string().max(200), z.null().nullable()]).optional(),
   amount_minor: z.int().max(1000000000000).gt(0),
   paid_date: z.iso.date(),
 });

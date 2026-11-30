@@ -6,10 +6,13 @@
 import * as z from "zod";
 import { printixAccessSchema } from "./printixAccessSchema.js";
 
+/**
+ * Add an existing account to the organisation with a Printix access.
+ */
 export const printixMemberAddSchema = z
   .object({
-    user_id: z.union([z.uuid(), z.null()]).optional(),
-    email: z.union([z.email(), z.null()]).optional(),
+    user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+    email: z.union([z.email(), z.null().nullable()]).optional(),
     access: printixAccessSchema,
     reason: z.string().min(10).max(500),
   })

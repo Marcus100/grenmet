@@ -6,5 +6,5 @@
 import * as z from "zod";
 
 export const capAlertActionSchema = z.object({
-  note: z.union([z.string().max(2000), z.null()]).optional(),
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
 });

@@ -38,9 +38,9 @@ export const hrListRuleOverridesErrorSchema = z.union([
 ]);
 
 export const hrListRuleOverridesPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrListRuleOverridesPathDepartmentIdSchema,
 });
 
 export const hrListRuleOverridesQuerySchema = z.object({
-  limit: z.int().min(1).max(200).optional().default(50),
+  limit: hrListRuleOverridesQueryLimitSchema,
 });

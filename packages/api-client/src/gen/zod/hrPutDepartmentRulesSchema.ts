@@ -35,5 +35,5 @@ export const hrPutDepartmentRulesBodySchema = rosterRulesUpdateSchema.describe(
 );
 
 export const hrPutDepartmentRulesPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrPutDepartmentRulesPathDepartmentIdSchema,
 });

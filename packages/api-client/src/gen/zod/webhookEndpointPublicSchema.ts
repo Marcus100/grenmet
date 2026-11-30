@@ -6,16 +6,19 @@
 import * as z from "zod";
 import { endpointStatusSchema } from "./endpointStatusSchema.js";
 
+/**
+ * Never carries the signing secret.
+ */
 export const webhookEndpointPublicSchema = z
   .object({
     id: z.string(),
     organisation_id: z.string(),
     url: z.string(),
-    description: z.union([z.string(), z.null()]).optional(),
+    description: z.union([z.string(), z.null().nullable()]).optional(),
     event_types: z.array(z.string()),
     status: endpointStatusSchema,
     consecutive_failures: z.int(),
-    disabled_reason: z.union([z.string(), z.null()]).optional(),
+    disabled_reason: z.union([z.string(), z.null().nullable()]).optional(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
   })

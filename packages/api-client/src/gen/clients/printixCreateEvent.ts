@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixCreateEventOptions,
-  PrintixCreateEventResponses,
-} from "../models/PrintixCreateEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventCreate } from "../models/PrintixEventCreate.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreateEventResponses = {
+  "201": PrintixEventPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/events`
  * @description Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date.
  * @summary Create a Printix event
- * {@link /api/v1/printix/admin/events}
  */
 export function printixCreateEvent<ThrowOnError extends boolean = true>(
-  options: Options<PrintixCreateEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixEventCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixCreateEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixCreateEventResponses, ThrowOnError>>(
+    apiClient<PrintixCreateEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixCreateEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

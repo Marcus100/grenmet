@@ -21,13 +21,18 @@ export const groupDetailSchema = z.object({
   parish: groupDetailPropertiesParishEnumSchema,
   join_policy: groupDetailPropertiesJoinPolicyEnumSchema,
   member_count: z.int(),
-  next_listing_starts_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  next_listing_starts_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   viewer_status: z
-    .union([groupDetailPropertiesViewerStatusAnyOfEnumSchema, z.null()])
+    .union([
+      groupDetailPropertiesViewerStatusAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
   about: z.string(),
   announcements: z.array(announcementPublicSchema),
   members: z.array(groupMemberPublicSchema),
   upcoming: z.array(listingCardSchema),
-  chat_thread_id: z.union([z.uuid(), z.null()]).optional(),
+  chat_thread_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

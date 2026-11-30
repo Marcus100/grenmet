@@ -7,7 +7,7 @@ import * as z from "zod";
 import { swapTypeSchema } from "./swapTypeSchema.js";
 
 export const shiftSwapRequestCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
   counterpart_user_id: z.uuid(),
   department_id: z.string(),
   swap_type: swapTypeSchema.optional().default("TEMPORARY"),
@@ -15,9 +15,9 @@ export const shiftSwapRequestCreateSchema = z.object({
   source_shift_code: z.string().min(1).max(10),
   target_date: z.iso.date(),
   target_shift_code: z.string().min(1).max(10),
-  effective_date: z.union([z.iso.date(), z.null()]).optional(),
-  restoration_date: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string().max(1000), z.null()]).optional(),
+  effective_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  restoration_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
   co_approver_user_ids: z.array(z.uuid()).optional(),
   as_draft: z.boolean().optional().default(false),
 });

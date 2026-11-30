@@ -15,7 +15,7 @@ export const bookingStudioDeclineSchema = z.object({
       "Why the request is declined. Shown to the customer in the email."
     ),
   reason_code: z
-    .union([bookingEventReasonSchema, z.null()])
+    .union([bookingEventReasonSchema, z.null().nullable()])
     .optional()
     .describe(
       "The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason."

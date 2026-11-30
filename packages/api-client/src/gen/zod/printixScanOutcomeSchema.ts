@@ -5,6 +5,11 @@
 
 import * as z from "zod";
 
+/**
+ * Stable machine codes returned to the scanner. ``unknown`` covers both a
+ * value that is not on the event and one that is on another event, so a
+ * pairing never learns whether another event's ticket exists.
+ */
 export const printixScanOutcomeSchema = z
   .enum(["admitted", "already_admitted", "void", "unknown", "event_closed"])
   .describe(

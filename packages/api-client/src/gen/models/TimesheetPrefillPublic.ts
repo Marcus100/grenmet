@@ -12,20 +12,17 @@ export type TimesheetPrefillPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   roster_published: boolean;
   entries: TimesheetPrefillEntry[];
   /**
    * @default []
-   * @type array | undefined
    */
   holidays?: TimesheetPrefillHoliday[];
 };

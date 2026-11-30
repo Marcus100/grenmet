@@ -2,7 +2,7 @@
 
 import {
   type ProfileImagePublic,
-  type ProfileImagesSetMineOptions,
+  type profileImagesSetMine,
   useProfileImagesRemoveMine,
   useProfileImagesSetMine,
 } from "@barrelsgd/api-client";
@@ -49,11 +49,14 @@ interface Notice {
   readonly tone: "error" | "success";
 }
 
+/** Upload variables, typed from the generated client (the generator no longer exports a named options type). */
+type ProfileImageUploadVariables = Parameters<typeof profileImagesSetMine>[0];
+
 /** The upload body, with the Content-Type literal the generated types require. */
 function uploadVariables(
   file: File,
   type: ProfilePhotoType
-): ProfileImagesSetMineOptions {
+): ProfileImageUploadVariables {
   if (type === "image/png") {
     return { body: file, contentType: { request: "image/png" } };
   }

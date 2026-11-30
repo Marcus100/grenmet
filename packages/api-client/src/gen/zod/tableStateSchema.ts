@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PROVISIONAL tables can be previewed but never approved for issue.
+ */
 export const tableStateSchema = z
   .enum(["PROVISIONAL", "OWNER_CONFIRMED", "CONFIRMED"])
   .describe(

@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrValidateGrid } from "../clients/hrValidateGrid.js";
-import type {
-  HrValidateGridOptions,
-  HrValidateGridStatus200,
-  HrValidateGridStatus403,
-  HrValidateGridStatus404,
-  HrValidateGridStatus422,
-} from "../models/HrValidateGrid.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterGridImportRequest } from "../models/RosterGridImportRequest.js";
+import type { RosterGridPreview } from "../models/RosterGridPreview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrValidateGridOptions = {
+  body: RosterGridImportRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrValidateGridMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/import-grid/validate" }] as const;
 
 export function hrValidateGridMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrValidateGridMutationKey();
   return mutationOptions<
-    HrValidateGridStatus200,
-    ResponseErrorConfig<
-      | HrValidateGridStatus403
-      | HrValidateGridStatus404
-      | HrValidateGridStatus422
-    >,
+    RosterGridPreview,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateGridOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function hrValidateGridMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/import-grid/validate`
  * @description Parse a name×day grid CSV, match names to department staff, and report unmatched names / invalid codes without importing. Requires roster.manage permission.
  * @summary Preview a grid roster import
- * {@link /api/v1/hr/rosters/import-grid/validate}
  */
 export function useHrValidateGrid<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrValidateGridStatus200,
-      ResponseErrorConfig<
-        | HrValidateGridStatus403
-        | HrValidateGridStatus404
-        | HrValidateGridStatus422
-      >,
+      RosterGridPreview,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrValidateGridOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useHrValidateGrid<TContext>(
   const baseOptions = hrValidateGridMutationOptions(
     config
   ) as UseMutationOptions<
-    HrValidateGridStatus200,
-    ResponseErrorConfig<
-      | HrValidateGridStatus403
-      | HrValidateGridStatus404
-      | HrValidateGridStatus422
-    >,
+    RosterGridPreview,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateGridOptions,
     TContext
   >;
 
   return useMutation<
-    HrValidateGridStatus200,
-    ResponseErrorConfig<
-      | HrValidateGridStatus403
-      | HrValidateGridStatus404
-      | HrValidateGridStatus422
-    >,
+    RosterGridPreview,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateGridOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useHrValidateGrid<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrValidateGridStatus200,
-    ResponseErrorConfig<
-      | HrValidateGridStatus403
-      | HrValidateGridStatus404
-      | HrValidateGridStatus422
-    >,
+    RosterGridPreview,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrValidateGridOptions,
     TContext
   >;

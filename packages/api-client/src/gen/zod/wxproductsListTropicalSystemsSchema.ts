@@ -10,11 +10,11 @@ import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystem
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxproductsListTropicalSystemsQueryStatusSchema = z
-  .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
+  .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
 export const wxproductsListTropicalSystemsQuerySeasonSchema = z
-  .union([z.int().min(2000).max(2100), z.null()])
+  .union([z.int().min(2000).max(2100), z.null().nullable()])
   .optional();
 
 export const wxproductsListTropicalSystemsQueryLimitSchema = z
@@ -59,10 +59,8 @@ export const wxproductsListTropicalSystemsErrorSchema = z.union([
 ]);
 
 export const wxproductsListTropicalSystemsQuerySchema = z.object({
-  status: z
-    .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
-    .optional(),
-  season: z.union([z.int().min(2000).max(2100), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(100),
-  offset: z.int().min(0).max(10000).optional().default(0),
+  status: wxproductsListTropicalSystemsQueryStatusSchema,
+  season: wxproductsListTropicalSystemsQuerySeasonSchema,
+  limit: wxproductsListTropicalSystemsQueryLimitSchema,
+  offset: wxproductsListTropicalSystemsQueryOffsetSchema,
 });

@@ -9,8 +9,8 @@ import { manifestRowPropertiesChannelEnumSchema } from "./manifestRowPropertiesC
 export const manifestRowSchema = z.object({
   ticket_id: z.uuid(),
   code: z.string(),
-  holder_name: z.union([z.string(), z.null()]).optional(),
+  holder_name: z.union([z.string(), z.null().nullable()]).optional(),
   tier_name: z.string(),
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   channel: manifestRowPropertiesChannelEnumSchema.optional().default("online"),
 });

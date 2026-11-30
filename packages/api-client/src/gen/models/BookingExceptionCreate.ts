@@ -10,13 +10,11 @@ export type BookingExceptionCreate = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   reason?: string | null;

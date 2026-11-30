@@ -15,6 +15,19 @@ export const wxproductsPreviewProductPdfStatus403Schema = authoringErrorSchema;
 
 export const wxproductsPreviewProductPdfStatus422Schema = authoringErrorSchema;
 
+export const wxproductsPreviewProductPdfStatus200HeadersSchema = z.object({
+  "X-Sheet-Pages": z
+    .int()
+    .optional()
+    .describe("Number of pages the sheet rendered to."),
+  "X-Sheet-Warning": z
+    .string()
+    .optional()
+    .describe(
+      "Present only when the sheet runs past its designed page count; plain-language advice to shorten the longest text."
+    ),
+});
+
 export const wxproductsPreviewProductPdfResponseSchema =
   wxproductsPreviewProductPdfStatus200Schema;
 

@@ -9,9 +9,9 @@ import { incidentChecklistItemPublicSchema } from "./incidentChecklistItemPublic
 export const incidentCategoryPublicSchema = z.object({
   id: z.string(),
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
-  manager_user_id: z.union([z.uuid(), z.null()]),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  description: z.union([z.string(), z.null().nullable()]),
+  manager_user_id: z.union([z.uuid(), z.null().nullable()]),
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
   created_at: z.iso.datetime(),
   checklist: z.array(incidentChecklistItemPublicSchema),
 });

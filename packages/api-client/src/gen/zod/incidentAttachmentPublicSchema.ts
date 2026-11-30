@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Read the photo with ``GET /storage/files/{file_id}``.
+ */
 export const incidentAttachmentPublicSchema = z
   .object({
     id: z.string(),
     file_id: z.uuid(),
-    caption: z.union([z.string(), z.null()]),
+    caption: z.union([z.string(), z.null().nullable()]),
     added_by: z.uuid(),
     created_at: z.iso.datetime(),
   })

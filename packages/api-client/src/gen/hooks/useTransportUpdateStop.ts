@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportUpdateStop } from "../clients/transportUpdateStop.js";
-import type {
-  TransportUpdateStopOptions,
-  TransportUpdateStopStatus200,
-  TransportUpdateStopStatus403,
-  TransportUpdateStopStatus404,
-  TransportUpdateStopStatus409,
-  TransportUpdateStopStatus422,
-  TransportUpdateStopStatus503,
-} from "../models/TransportUpdateStop.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportStop } from "../models/TransportStop.js";
+import type { TransportStopInput } from "../models/TransportStopInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportUpdateStopOptions = {
+  body: TransportStopInput;
+  path: {
+    stop_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportUpdateStopMutationKey = () =>
   [{ url: "/api/v1/transport/stops/:stop_id" }] as const;
 
 export function transportUpdateStopMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportUpdateStopMutationKey();
   return mutationOptions<
-    TransportUpdateStopStatus200,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportUpdateStopStatus403
-      | TransportUpdateStopStatus404
-      | TransportUpdateStopStatus409
-      | TransportUpdateStopStatus422
-      | TransportUpdateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportUpdateStopOptions,
     TContext
@@ -55,26 +58,31 @@ export function transportUpdateStopMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/transport/stops/{stop_id}`
  * @description Changes a stop's code, name, landmark, map location or active flag. Takes effect immediately.
  * @summary Update a stop
- * {@link /api/v1/transport/stops/:stop_id}
  */
 export function useTransportUpdateStop<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportUpdateStopStatus200,
+      TransportStop,
       ResponseErrorConfig<
-        | TransportUpdateStopStatus403
-        | TransportUpdateStopStatus404
-        | TransportUpdateStopStatus409
-        | TransportUpdateStopStatus422
-        | TransportUpdateStopStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       TransportUpdateStopOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useTransportUpdateStop<TContext>(
   const baseOptions = transportUpdateStopMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportUpdateStopStatus200,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportUpdateStopStatus403
-      | TransportUpdateStopStatus404
-      | TransportUpdateStopStatus409
-      | TransportUpdateStopStatus422
-      | TransportUpdateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportUpdateStopOptions,
     TContext
   >;
 
   return useMutation<
-    TransportUpdateStopStatus200,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportUpdateStopStatus403
-      | TransportUpdateStopStatus404
-      | TransportUpdateStopStatus409
-      | TransportUpdateStopStatus422
-      | TransportUpdateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportUpdateStopOptions,
     TContext
@@ -117,13 +117,9 @@ export function useTransportUpdateStop<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportUpdateStopStatus200,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportUpdateStopStatus403
-      | TransportUpdateStopStatus404
-      | TransportUpdateStopStatus409
-      | TransportUpdateStopStatus422
-      | TransportUpdateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportUpdateStopOptions,
     TContext

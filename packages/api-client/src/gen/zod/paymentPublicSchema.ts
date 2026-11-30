@@ -9,7 +9,7 @@ import { paymentMethodSchema } from "./paymentMethodSchema.js";
 export const paymentPublicSchema = z.object({
   id: z.uuid(),
   method: paymentMethodSchema,
-  reference: z.union([z.string(), z.null()]),
+  reference: z.union([z.string(), z.null().nullable()]),
   amount_minor: z.int(),
   paid_date: z.iso.date(),
   created_at: z.iso.datetime(),

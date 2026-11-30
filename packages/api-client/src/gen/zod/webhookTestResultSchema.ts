@@ -5,11 +5,15 @@
 
 import * as z from "zod";
 
+/**
+ * Outcome of a synchronous ping. A failed ping does not count towards
+ * auto-disable.
+ */
 export const webhookTestResultSchema = z
   .object({
     delivered: z.boolean(),
-    response_status: z.union([z.int(), z.null()]).optional(),
-    error: z.union([z.string(), z.null()]).optional(),
+    response_status: z.union([z.int(), z.null().nullable()]).optional(),
+    error: z.union([z.string(), z.null().nullable()]).optional(),
     duration_ms: z.int(),
   })
   .describe(

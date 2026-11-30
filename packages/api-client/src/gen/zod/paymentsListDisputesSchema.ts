@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { disputeListPublicSchema } from "./disputeListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const paymentsListDisputesQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const paymentsListDisputesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const paymentsListDisputesQuerySizeSchema = z
   .int()
   .min(1)
@@ -24,8 +30,11 @@ export const paymentsListDisputesQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsListDisputesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -56,27 +65,11 @@ export const paymentsListDisputesErrorSchema = z.union([
 ]);
 
 export const paymentsListDisputesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: paymentsListDisputesQueryPageSchema,
+  size: paymentsListDisputesQuerySizeSchema,
 });
 
 export const paymentsListDisputesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsListDisputesHeaderXBarrelsOrganisationSchema,
 });

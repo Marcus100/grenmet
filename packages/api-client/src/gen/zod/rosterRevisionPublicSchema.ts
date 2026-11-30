@@ -12,7 +12,7 @@ export const rosterRevisionPublicSchema = z.object({
   revision_number: z.int(),
   action: rosterRevisionActionSchema,
   changed_by_user_id: z.uuid(),
-  summary: z.union([z.string(), z.null()]).optional(),
+  summary: z.union([z.string(), z.null().nullable()]).optional(),
   snapshot: z.looseObject({}),
   created_at: z.iso.datetime(),
 });

@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixCloseEvent } from "../clients/printixCloseEvent.js";
-import type {
-  PrintixCloseEventOptions,
-  PrintixCloseEventStatus200,
-  PrintixCloseEventStatus401,
-  PrintixCloseEventStatus403,
-  PrintixCloseEventStatus404,
-  PrintixCloseEventStatus422,
-} from "../models/PrintixCloseEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCloseEventOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixCloseEventMutationKey = () =>
   [{ url: "/api/v1/printix/admin/events/:event_id/close" }] as const;
 
 export function printixCloseEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixCloseEventMutationKey();
   return mutationOptions<
-    PrintixCloseEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseEventStatus401
-      | PrintixCloseEventStatus403
-      | PrintixCloseEventStatus404
-      | PrintixCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseEventOptions,
     TContext
@@ -52,25 +56,31 @@ export function printixCloseEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.
  * @summary Close a Printix event
- * {@link /api/v1/printix/admin/events/:event_id/close}
  */
 export function usePrintixCloseEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixCloseEventStatus200,
+      PrintixEventPublic,
       ResponseErrorConfig<
-        | PrintixCloseEventStatus401
-        | PrintixCloseEventStatus403
-        | PrintixCloseEventStatus404
-        | PrintixCloseEventStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixCloseEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function usePrintixCloseEvent<TContext>(
   const baseOptions = printixCloseEventMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixCloseEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseEventStatus401
-      | PrintixCloseEventStatus403
-      | PrintixCloseEventStatus404
-      | PrintixCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseEventOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixCloseEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseEventStatus401
-      | PrintixCloseEventStatus403
-      | PrintixCloseEventStatus404
-      | PrintixCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseEventOptions,
     TContext
@@ -111,12 +115,9 @@ export function usePrintixCloseEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixCloseEventStatus200,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCloseEventStatus401
-      | PrintixCloseEventStatus403
-      | PrintixCloseEventStatus404
-      | PrintixCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCloseEventOptions,
     TContext

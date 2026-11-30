@@ -15,8 +15,8 @@ export const appSubscriptionPublicSchema = z.object({
   status: appSubscriptionStatusSchema,
   currency: z.string(),
   amount_minor: z.int(),
-  current_period_end: z.union([z.iso.datetime(), z.null()]),
+  current_period_end: z.union([z.iso.datetime(), z.null().nullable()]),
   cancel_at_period_end: z.boolean(),
-  trial_end: z.union([z.iso.datetime(), z.null()]),
+  trial_end: z.union([z.iso.datetime(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

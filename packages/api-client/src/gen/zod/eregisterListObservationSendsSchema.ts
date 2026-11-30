@@ -34,5 +34,5 @@ export const eregisterListObservationSendsErrorSchema = z.union([
 ]);
 
 export const eregisterListObservationSendsPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterListObservationSendsPathObservationIdSchema,
 });

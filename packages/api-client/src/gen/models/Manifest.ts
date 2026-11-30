@@ -9,20 +9,17 @@ export type Manifest = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   title: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   issued: number;

@@ -9,7 +9,7 @@ import { manualMethodSchema } from "./manualMethodSchema.js";
 export const manualPaymentCreateSchema = z.object({
   method: manualMethodSchema,
   reference: z
-    .union([z.string().max(200), z.null()])
+    .union([z.string().max(200), z.null().nullable()])
     .optional()
     .describe("Receipt, cheque or transfer number."),
 });

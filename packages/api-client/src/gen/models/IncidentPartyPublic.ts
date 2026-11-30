@@ -9,7 +9,6 @@ import type { IncidentPartyKind } from "./IncidentPartyKind.js";
 /**
  * @description ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
  * holds ``incidents.incidents.private``.
- * @type object
  */
 export type IncidentPartyPublic = {
   id: string;
@@ -25,13 +24,11 @@ export type IncidentPartyPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

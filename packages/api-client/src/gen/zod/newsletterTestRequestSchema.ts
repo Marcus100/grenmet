@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Staff test send: one address that has confirmed the newsletter.
+ */
 export const newsletterTestRequestSchema = z
   .object({
     email: z.email().max(254),

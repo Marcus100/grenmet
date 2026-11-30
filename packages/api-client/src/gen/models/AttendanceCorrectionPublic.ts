@@ -9,32 +9,27 @@ export type AttendanceCorrectionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   attendance_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   proposed_by_user_id: string;
   expected_revision: number;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   arrived_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   departed_at: string;
   break_minutes: number;
@@ -43,7 +38,6 @@ export type AttendanceCorrectionPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   review_status?: WorkflowStatus | null;

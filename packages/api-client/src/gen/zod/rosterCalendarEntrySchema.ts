@@ -7,17 +7,26 @@ import * as z from "zod";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 import { shiftCategorySchema } from "./shiftCategorySchema.js";
 
+/**
+ * One rostered day for one person, expanded to concrete time.
+ * `starts_at_local`/`ends_at_local` are ISO-8601 **without an offset**: they are
+ * department-local wall-clock times, exactly as the shift catalog records them
+ * and as the printed roster reads. They are deliberately not UtcDateTime — a
+ * 05:30 morning shift is 05:30 on the wall in Grenada, and stamping it UTC
+ * would move it four hours. Codes with no clock time (Off, Leave, Vacation,
+ * Study Leave) carry `all_day: true` and no times.
+ */
 export const rosterCalendarEntrySchema = z
   .object({
     user_id: z.uuid(),
     display_name: z.string(),
-    roster_name: z.union([z.string(), z.null()]).optional(),
+    roster_name: z.union([z.string(), z.null().nullable()]).optional(),
     assignment_date: z.iso.date(),
     shift_code: z.string(),
     label: z.string(),
     category: shiftCategorySchema,
-    starts_at_local: z.union([z.string(), z.null()]).optional(),
-    ends_at_local: z.union([z.string(), z.null()]).optional(),
+    starts_at_local: z.union([z.string(), z.null().nullable()]).optional(),
+    ends_at_local: z.union([z.string(), z.null().nullable()]).optional(),
     all_day: z.boolean(),
     is_draft: z.boolean(),
     availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),

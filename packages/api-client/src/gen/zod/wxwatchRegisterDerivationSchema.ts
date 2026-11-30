@@ -9,7 +9,7 @@ import { derivationResultSchema } from "./derivationResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchRegisterDerivationHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxwatchRegisterDerivationStatus200Schema = derivationResultSchema;
@@ -28,5 +28,5 @@ export const wxwatchRegisterDerivationErrorSchema =
 export const wxwatchRegisterDerivationBodySchema = derivationInputSchema;
 
 export const wxwatchRegisterDerivationHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchRegisterDerivationHeaderAuthorizationSchema,
 });

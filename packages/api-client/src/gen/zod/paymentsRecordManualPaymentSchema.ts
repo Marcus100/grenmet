@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const paymentsRecordManualPaymentPathIntentIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsRecordManualPaymentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -56,14 +59,10 @@ export const paymentsRecordManualPaymentErrorSchema = z.union([
 export const paymentsRecordManualPaymentBodySchema = manualPaymentCreateSchema;
 
 export const paymentsRecordManualPaymentPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsRecordManualPaymentPathIntentIdSchema,
 });
 
 export const paymentsRecordManualPaymentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsRecordManualPaymentHeaderXBarrelsOrganisationSchema,
 });

@@ -11,20 +11,29 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixOrgEventAnalytics } from "../clients/printixOrgEventAnalytics.js";
-import type {
-  PrintixOrgEventAnalyticsOptions,
-  PrintixOrgEventAnalyticsStatus200,
-  PrintixOrgEventAnalyticsStatus400,
-  PrintixOrgEventAnalyticsStatus401,
-  PrintixOrgEventAnalyticsStatus403,
-  PrintixOrgEventAnalyticsStatus404,
-  PrintixOrgEventAnalyticsStatus422,
-} from "../models/PrintixOrgEventAnalytics.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventAnalytics } from "../models/PrintixEventAnalytics.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixOrgEventAnalyticsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixOrgEventAnalyticsQueryKey = ({
   path,
-}: Omit<PrintixOrgEventAnalyticsOptions, "headers">) =>
+  headers,
+}: Omit<PrintixOrgEventAnalyticsOptions, "headers"> & {
+  headers?: PrintixOrgEventAnalyticsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/printix/org/events/:event_id/analytics", params: path },
   ] as const;
@@ -36,20 +45,19 @@ type PrintixOrgEventAnalyticsQueryKey = ReturnType<
 export function printixOrgEventAnalyticsQueryOptions(
   { path, headers }: PrintixOrgEventAnalyticsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixOrgEventAnalyticsQueryKey({ path });
+  const queryKey = printixOrgEventAnalyticsQueryKey({ path, headers });
   return queryOptions<
-    PrintixOrgEventAnalyticsStatus200,
+    PrintixEventAnalytics,
     ResponseErrorConfig<
-      | PrintixOrgEventAnalyticsStatus400
-      | PrintixOrgEventAnalyticsStatus401
-      | PrintixOrgEventAnalyticsStatus403
-      | PrintixOrgEventAnalyticsStatus404
-      | PrintixOrgEventAnalyticsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixOrgEventAnalyticsStatus200,
+    PrintixEventAnalytics,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function printixOrgEventAnalyticsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/analytics`
  * @description Arrivals per five minutes, the entry rate over the last ten minutes, the busiest periods, each gate's admitted and refused scans, typed share and last scan time, refusals by reason, offline syncs and conflicts, totals and the no-show rate. Times follow America/Grenada. No barcode is ever returned. Needs printix.events.manage or printix.gates.manage. Another organisation's event, or one with none, is 404.
  * @summary Live analytics and report for my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/analytics}
  */
 export function usePrintixOrgEventAnalytics<
-  TData = PrintixOrgEventAnalyticsStatus200,
-  TQueryData = PrintixOrgEventAnalyticsStatus200,
+  TData = PrintixEventAnalytics,
+  TQueryData = PrintixEventAnalytics,
   TQueryKey extends QueryKey = PrintixOrgEventAnalyticsQueryKey,
 >(
   {
@@ -89,13 +97,9 @@ export function usePrintixOrgEventAnalytics<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixOrgEventAnalyticsStatus200,
+        PrintixEventAnalytics,
         ResponseErrorConfig<
-          | PrintixOrgEventAnalyticsStatus400
-          | PrintixOrgEventAnalyticsStatus401
-          | PrintixOrgEventAnalyticsStatus403
-          | PrintixOrgEventAnalyticsStatus404
-          | PrintixOrgEventAnalyticsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +107,16 @@ export function usePrintixOrgEventAnalytics<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +140,9 @@ export function usePrintixOrgEventAnalytics<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixOrgEventAnalyticsStatus400
-      | PrintixOrgEventAnalyticsStatus401
-      | PrintixOrgEventAnalyticsStatus403
-      | PrintixOrgEventAnalyticsStatus404
-      | PrintixOrgEventAnalyticsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

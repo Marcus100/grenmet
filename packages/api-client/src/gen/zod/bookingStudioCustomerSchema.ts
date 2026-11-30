@@ -8,6 +8,6 @@ import * as z from "zod";
 export const bookingStudioCustomerSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  email: z.union([z.string(), z.null()]),
-  phone: z.union([z.string(), z.null()]),
+  email: z.union([z.string(), z.null().nullable()]),
+  phone: z.union([z.string(), z.null().nullable()]),
 });

@@ -8,8 +8,8 @@ import * as z from "zod";
 export const janitorialGrantSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
-  name: z.union([z.string(), z.null()]),
-  email: z.union([z.string(), z.null()]),
+  name: z.union([z.string(), z.null().nullable()]),
+  email: z.union([z.string(), z.null().nullable()]),
   buildingId: z.int(),
   grantedBy: z.uuid(),
   grantedAt: z.iso.datetime(),

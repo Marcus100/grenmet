@@ -44,5 +44,5 @@ export const wxwatchWeatherImageErrorSchema = z.union([
 ]);
 
 export const wxwatchWeatherImagePathSchema = z.object({
-  storage_path: z.string(),
+  storage_path: wxwatchWeatherImagePathStoragePathSchema,
 });

@@ -44,5 +44,5 @@ export const billingDeleteInvoiceErrorSchema = z.union([
 ]);
 
 export const billingDeleteInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingDeleteInvoicePathInvoiceIdSchema,
 });

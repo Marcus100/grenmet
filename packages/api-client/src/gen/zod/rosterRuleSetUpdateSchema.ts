@@ -7,6 +7,9 @@ import * as z from "zod";
 import { workerTypeSchema } from "./workerTypeSchema.js";
 import { workPatternSchema } from "./workPatternSchema.js";
 
+/**
+ * Replace every rule value; a null limit disables that rule.
+ */
 export const rosterRuleSetUpdateSchema = z
   .object({
     work_pattern: workPatternSchema
@@ -22,27 +25,29 @@ export const rosterRuleSetUpdateSchema = z
         "Which hour limits apply: shift workers or non-shift (Monday to Friday) staff."
       ),
     max_consecutive_shifts: z
-      .union([z.int().min(1).max(31), z.null()])
+      .union([z.int().min(1).max(31), z.null().nullable()])
       .optional(),
     min_days_off_after_run: z
-      .union([z.int().min(1).max(14), z.null()])
+      .union([z.int().min(1).max(14), z.null().nullable()])
       .optional(),
     shift_daily_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
+      .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
       .optional(),
     shift_weekly_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
+      .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
       .optional(),
     non_shift_daily_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
+      .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
       .optional(),
     non_shift_weekly_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
+      .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
       .optional(),
     weekend_window_weeks: z
-      .union([z.int().min(1).max(13), z.null()])
+      .union([z.int().min(1).max(13), z.null().nullable()])
       .optional(),
-    notice_days: z.union([z.int().min(1).max(60), z.null()]).optional(),
+    notice_days: z
+      .union([z.int().min(1).max(60), z.null().nullable()])
+      .optional(),
     overtime_bands_enabled: z.boolean().optional().default(true),
     weekday_first_hours: z
       .union([z.number().min(0).max(24), z.string()])

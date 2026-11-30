@@ -7,12 +7,12 @@ import * as z from "zod";
 import { weatherImageSchema } from "./weatherImageSchema.js";
 
 export const synopticSlotsSchema = z.object({
-  "12": z.union([weatherImageSchema, z.null()]),
-  "15": z.union([weatherImageSchema, z.null()]),
-  "18": z.union([weatherImageSchema, z.null()]),
-  "21": z.union([weatherImageSchema, z.null()]),
-  "00": z.union([weatherImageSchema, z.null()]),
-  "03": z.union([weatherImageSchema, z.null()]),
-  "06": z.union([weatherImageSchema, z.null()]),
-  "09": z.union([weatherImageSchema, z.null()]),
+  "12": z.union([weatherImageSchema, z.null().nullable()]),
+  "15": z.union([weatherImageSchema, z.null().nullable()]),
+  "18": z.union([weatherImageSchema, z.null().nullable()]),
+  "21": z.union([weatherImageSchema, z.null().nullable()]),
+  "00": z.union([weatherImageSchema, z.null().nullable()]),
+  "03": z.union([weatherImageSchema, z.null().nullable()]),
+  "06": z.union([weatherImageSchema, z.null().nullable()]),
+  "09": z.union([weatherImageSchema, z.null().nullable()]),
 });

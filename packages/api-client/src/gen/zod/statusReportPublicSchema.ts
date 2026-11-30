@@ -9,34 +9,46 @@ import { shiftPeriodSchema } from "./shiftPeriodSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
 export const statusReportPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
   id: z.uuid(),
   department_id: z.string(),
   report_date: z.iso.date(),
   shift_code: z.string(),
-  shift_period: z.union([shiftPeriodSchema, z.null()]).optional(),
+  shift_period: z.union([shiftPeriodSchema, z.null().nullable()]).optional(),
   submitted_by_user_id: z.uuid(),
-  all_personnel_reported_on_time: z.union([z.boolean(), z.null()]).optional(),
-  personnel_explanation: z.union([z.string(), z.null()]).optional(),
-  affected_operations: z.union([z.boolean(), z.null()]).optional(),
-  affected_operations_explanation: z.union([z.string(), z.null()]).optional(),
-  all_equipment_operational: z.union([z.boolean(), z.null()]).optional(),
-  equipment_issue_reason: z.union([z.string(), z.null()]).optional(),
-  equipment_remedy_action: z.union([z.string(), z.null()]).optional(),
-  incident_reports_submitted: z.union([z.boolean(), z.null()]).optional(),
-  incident_explanation: z.union([z.string(), z.null()]).optional(),
-  weather_summary: z.union([z.string(), z.null()]).optional(),
-  equipment_summary: z.union([z.string(), z.null()]).optional(),
-  personnel_summary: z.union([z.string(), z.null()]).optional(),
-  runway_status: z.union([z.string(), z.null()]).optional(),
-  navaids_status: z.union([z.string(), z.null()]).optional(),
-  communications_status: z.union([z.string(), z.null()]).optional(),
-  general_remarks: z.union([z.string(), z.null()]).optional(),
+  all_personnel_reported_on_time: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  personnel_explanation: z.union([z.string(), z.null().nullable()]).optional(),
+  affected_operations: z.union([z.boolean(), z.null().nullable()]).optional(),
+  affected_operations_explanation: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  all_equipment_operational: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  equipment_issue_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  equipment_remedy_action: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  incident_reports_submitted: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  incident_explanation: z.union([z.string(), z.null().nullable()]).optional(),
+  weather_summary: z.union([z.string(), z.null().nullable()]).optional(),
+  equipment_summary: z.union([z.string(), z.null().nullable()]).optional(),
+  personnel_summary: z.union([z.string(), z.null().nullable()]).optional(),
+  runway_status: z.union([z.string(), z.null().nullable()]).optional(),
+  navaids_status: z.union([z.string(), z.null().nullable()]).optional(),
+  communications_status: z.union([z.string(), z.null().nullable()]).optional(),
+  general_remarks: z.union([z.string(), z.null().nullable()]).optional(),
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

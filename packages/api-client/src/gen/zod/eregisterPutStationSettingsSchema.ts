@@ -46,5 +46,5 @@ export const eregisterPutStationSettingsBodySchema =
   );
 
 export const eregisterPutStationSettingsPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterPutStationSettingsPathStationIdSchema,
 });

@@ -5,19 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * The business's private notes about one customer (#2054). Staff only: never
+ * on a public page, an API-key read or an email.
+ */
 export const bookingCustomerNotesSchema = z
   .object({
     customer_id: z.uuid(),
     staff_notes: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "Plain text; render it as text with its line breaks, never as HTML."
       ),
     updated_at: z
-      .union([z.iso.datetime(), z.null()])
+      .union([z.iso.datetime(), z.null().nullable()])
       .describe("When the notes last changed; null when there are none."),
     updated_by_name: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted."

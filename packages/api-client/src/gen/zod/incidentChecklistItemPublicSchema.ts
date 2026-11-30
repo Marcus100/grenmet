@@ -11,5 +11,5 @@ export const incidentChecklistItemPublicSchema = z.object({
   label: z.string(),
   required: z.boolean(),
   position: z.int(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -16,6 +16,9 @@ export const hrGetTrainingEmployeesQuerySearchSchema = z
   .optional()
   .default("");
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetTrainingEmployeesQueryPageSchema = z
   .int()
   .min(1)
@@ -24,6 +27,9 @@ export const hrGetTrainingEmployeesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetTrainingEmployeesQuerySizeSchema = z
   .int()
   .min(1)
@@ -52,20 +58,8 @@ export const hrGetTrainingEmployeesErrorSchema = z.union([
 ]);
 
 export const hrGetTrainingEmployeesQuerySchema = z.object({
-  organisation_id: z.string(),
-  search: z.string().max(100).optional().default(""),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: hrGetTrainingEmployeesQueryOrganisationIdSchema,
+  search: hrGetTrainingEmployeesQuerySearchSchema,
+  page: hrGetTrainingEmployeesQueryPageSchema,
+  size: hrGetTrainingEmployeesQuerySizeSchema,
 });

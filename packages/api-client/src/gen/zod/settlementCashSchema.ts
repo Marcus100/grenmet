@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Cash across every till. Difference counts closed tills only.
+ */
 export const settlementCashSchema = z
   .object({
     collected_minor: z.int(),

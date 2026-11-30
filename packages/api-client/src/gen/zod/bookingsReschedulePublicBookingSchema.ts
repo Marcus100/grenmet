@@ -9,6 +9,9 @@ import { bookingPublicDetailSchema } from "./bookingPublicDetailSchema.js";
 import { bookingPublicRescheduleSchema } from "./bookingPublicRescheduleSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The manage token returned when the booking was made, or a signed manage link from a booking email.
+ */
 export const bookingsReschedulePublicBookingPathTokenSchema = z
   .string()
   .min(16)
@@ -44,11 +47,5 @@ export const bookingsReschedulePublicBookingBodySchema =
   bookingPublicRescheduleSchema;
 
 export const bookingsReschedulePublicBookingPathSchema = z.object({
-  token: z
-    .string()
-    .min(16)
-    .max(100)
-    .describe(
-      "The manage token returned when the booking was made, or a signed manage link from a booking email."
-    ),
+  token: bookingsReschedulePublicBookingPathTokenSchema,
 });

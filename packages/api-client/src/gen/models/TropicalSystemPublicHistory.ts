@@ -11,7 +11,6 @@ export type TropicalSystemPublicHistory = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   label: string;

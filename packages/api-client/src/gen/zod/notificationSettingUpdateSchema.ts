@@ -10,8 +10,12 @@ export const notificationSettingUpdateSchema = z.object({
   enabled: z.boolean(),
   email_enabled: z.boolean(),
   recipient_roles: z.array(z.string()).max(10).optional(),
-  title_template: z.union([z.string().max(200), z.null()]).optional(),
-  body_template: z.union([z.string().max(1000), z.null()]).optional(),
+  title_template: z
+    .union([z.string().max(200), z.null().nullable()])
+    .optional(),
+  body_template: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
   params: notificationParamsSchema
     .optional()
     .describe(

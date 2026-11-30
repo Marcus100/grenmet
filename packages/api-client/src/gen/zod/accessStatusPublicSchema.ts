@@ -9,6 +9,6 @@ import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 export const accessStatusPublicSchema = z.object({
   entitled: z.boolean().describe("Whether the organisation holds gmsdash."),
   request: z
-    .union([accessRequestPublicSchema, z.null()])
+    .union([accessRequestPublicSchema, z.null().nullable()])
     .describe("The organisation's most recent request, if any."),
 });

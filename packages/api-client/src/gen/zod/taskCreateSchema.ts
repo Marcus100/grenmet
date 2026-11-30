@@ -9,5 +9,5 @@ import { janitorialFrequencySchema } from "./janitorialFrequencySchema.js";
 export const taskCreateSchema = z.object({
   activity: z.string().min(1).max(200),
   frequency: janitorialFrequencySchema,
-  mode: z.union([z.string().max(40), z.null()]).optional(),
+  mode: z.union([z.string().max(40), z.null().nullable()]).optional(),
 });

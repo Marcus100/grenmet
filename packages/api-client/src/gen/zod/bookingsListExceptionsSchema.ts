@@ -11,15 +11,18 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const bookingsListExceptionsPathProviderIdSchema = z.uuid();
 
 export const bookingsListExceptionsQueryStartsFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
 export const bookingsListExceptionsQueryEndsBeforeSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsListExceptionsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -62,19 +65,15 @@ export const bookingsListExceptionsErrorSchema = z.union([
 ]);
 
 export const bookingsListExceptionsPathSchema = z.object({
-  provider_id: z.uuid(),
+  provider_id: bookingsListExceptionsPathProviderIdSchema,
 });
 
 export const bookingsListExceptionsQuerySchema = z.object({
-  starts_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  ends_before: z.union([z.iso.datetime(), z.null()]).optional(),
+  starts_from: bookingsListExceptionsQueryStartsFromSchema,
+  ends_before: bookingsListExceptionsQueryEndsBeforeSchema,
 });
 
 export const bookingsListExceptionsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListExceptionsHeaderXBarrelsOrganisationSchema,
 });

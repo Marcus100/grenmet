@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrClock } from "../clients/hrClock.js";
-import type {
-  HrClockOptions,
-  HrClockStatus200,
-  HrClockStatus400,
-  HrClockStatus403,
-  HrClockStatus404,
-  HrClockStatus409,
-  HrClockStatus422,
-} from "../models/HrClock.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockRequest } from "../models/ClockRequest.js";
+import type { ClockResult } from "../models/ClockResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClockOptions = {
+  body: ClockRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrClockMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock" }] as const;
 
 export function hrClockMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrClockMutationKey();
   return mutationOptions<
-    HrClockStatus200,
+    ClockResult,
     ResponseErrorConfig<
-      | HrClockStatus400
-      | HrClockStatus403
-      | HrClockStatus404
-      | HrClockStatus409
-      | HrClockStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClockOptions,
     TContext
@@ -50,26 +51,31 @@ export function hrClockMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/clock`
  * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only.
  * @summary Clock in or out at a clock point
- * {@link /api/v1/hr/attendance/clock}
  */
 export function useHrClock<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrClockStatus200,
+      ClockResult,
       ResponseErrorConfig<
-        | HrClockStatus400
-        | HrClockStatus403
-        | HrClockStatus404
-        | HrClockStatus409
-        | HrClockStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrClockOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,26 +84,18 @@ export function useHrClock<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? hrClockMutationKey();
 
   const baseOptions = hrClockMutationOptions(config) as UseMutationOptions<
-    HrClockStatus200,
+    ClockResult,
     ResponseErrorConfig<
-      | HrClockStatus400
-      | HrClockStatus403
-      | HrClockStatus404
-      | HrClockStatus409
-      | HrClockStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClockOptions,
     TContext
   >;
 
   return useMutation<
-    HrClockStatus200,
+    ClockResult,
     ResponseErrorConfig<
-      | HrClockStatus400
-      | HrClockStatus403
-      | HrClockStatus404
-      | HrClockStatus409
-      | HrClockStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClockOptions,
     TContext
@@ -109,13 +107,9 @@ export function useHrClock<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrClockStatus200,
+    ClockResult,
     ResponseErrorConfig<
-      | HrClockStatus400
-      | HrClockStatus403
-      | HrClockStatus404
-      | HrClockStatus409
-      | HrClockStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClockOptions,
     TContext

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A 409 that refuses offline mode for an event with weak barcodes.
+ */
 export const printixOfflineUnavailableBodySchema = z
   .object({
     detail: z.string(),

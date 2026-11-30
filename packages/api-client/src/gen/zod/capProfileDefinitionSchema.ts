@@ -25,5 +25,5 @@ export const capProfileDefinitionSchema = z.object({
     .array(capProfileDefinitionPropertiesChannelsItemsEnumSchema)
     .optional(),
   notes: z.string().max(5000).optional().default(""),
-  matrix: z.union([capProfileMatrixSchema, z.null()]).optional(),
+  matrix: z.union([capProfileMatrixSchema, z.null().nullable()]).optional(),
 });

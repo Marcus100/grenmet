@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * The record a case came from, for example ``incidents.incident``.
+ */
 export const caseRecordRefSchema = z
   .object({
     kind: z

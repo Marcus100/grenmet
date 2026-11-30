@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * A service the caller booked with this business, and the provider they had
+ * for it most recently. Ids only: the page matches them to its own storefront.
+ */
 export const bookingMyChoiceSchema = z
   .object({
     service_id: z.uuid(),

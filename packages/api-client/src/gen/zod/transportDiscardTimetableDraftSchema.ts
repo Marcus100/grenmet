@@ -42,5 +42,5 @@ export const transportDiscardTimetableDraftErrorSchema = z.union([
 ]);
 
 export const transportDiscardTimetableDraftPathSchema = z.object({
-  version_id: z.int(),
+  version_id: transportDiscardTimetableDraftPathVersionIdSchema,
 });

@@ -9,9 +9,12 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { webhookEndpointListSchema } from "./webhookEndpointListSchema.js";
 
 export const webhooksOutAdminListEndpointsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const webhooksOutAdminListEndpointsQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const webhooksOutAdminListEndpointsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const webhooksOutAdminListEndpointsQuerySizeSchema = z
   .int()
   .min(1)
@@ -60,19 +66,7 @@ export const webhooksOutAdminListEndpointsErrorSchema = z.union([
 ]);
 
 export const webhooksOutAdminListEndpointsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: webhooksOutAdminListEndpointsQueryOrganisationIdSchema,
+  page: webhooksOutAdminListEndpointsQueryPageSchema,
+  size: webhooksOutAdminListEndpointsQuerySizeSchema,
 });

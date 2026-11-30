@@ -5,12 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * The fields a person fills in after a quick sign-up. A field left out is not
+ * changed; a blank or null ``phone`` removes the number. A one-word name is
+ * allowed: the first name is required, the last name may be blank.
+ */
 export const accountProfileUpdateSchema = z
   .strictObject({
-    first_name: z.union([z.string().max(100), z.null()]).optional(),
-    last_name: z.union([z.string().max(100), z.null()]).optional(),
+    first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+    last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
     phone: z
-      .union([z.string().max(40), z.null()])
+      .union([z.string().max(40), z.null().nullable()])
       .optional()
       .describe(
         "With the country code, e.g. +1 473 440 1234. Stored as E.164."

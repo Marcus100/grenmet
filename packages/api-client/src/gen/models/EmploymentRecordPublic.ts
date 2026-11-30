@@ -11,13 +11,11 @@ export type EmploymentRecordPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_number?: string | null;

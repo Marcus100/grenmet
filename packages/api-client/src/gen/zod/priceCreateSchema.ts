@@ -14,5 +14,5 @@ export const priceCreateSchema = z.object({
     .describe(
       "ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3)."
     ),
-  effective_from: z.union([z.iso.datetime(), z.null()]).optional(),
+  effective_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

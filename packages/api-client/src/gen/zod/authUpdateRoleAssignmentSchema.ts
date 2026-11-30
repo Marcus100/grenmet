@@ -35,5 +35,5 @@ export const authUpdateRoleAssignmentBodySchema =
   userRoleAssignmentUpdateSchema;
 
 export const authUpdateRoleAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authUpdateRoleAssignmentPathAssignmentIdSchema,
 });

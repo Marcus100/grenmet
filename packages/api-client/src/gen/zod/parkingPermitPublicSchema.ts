@@ -9,30 +9,36 @@ import { requestStatusSchema } from "./requestStatusSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
 export const parkingPermitPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
   id: z.uuid(),
   user_id: z.uuid(),
   department_id: z.string(),
   submitted_by_user_id: z.uuid(),
-  company_name: z.union([z.string(), z.null()]).optional(),
-  phone: z.union([z.string(), z.null()]).optional(),
+  company_name: z.union([z.string(), z.null().nullable()]).optional(),
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
   vehicle_registration_no: z.string(),
-  vehicle_insurance_issue_date: z.union([z.iso.date(), z.null()]).optional(),
-  vehicle_insurance_expiry_date: z.union([z.iso.date(), z.null()]).optional(),
+  vehicle_insurance_issue_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  vehicle_insurance_expiry_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
   action_requested: parkingActionSchema,
-  action_other_detail: z.union([z.string(), z.null()]).optional(),
+  action_other_detail: z.union([z.string(), z.null().nullable()]).optional(),
   fee_amount: z.string(),
-  decal_number: z.union([z.string(), z.null()]).optional(),
-  valid_from: z.union([z.iso.date(), z.null()]).optional(),
-  valid_to: z.union([z.iso.date(), z.null()]).optional(),
-  issued_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  received_by: z.union([z.string(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  decal_number: z.union([z.string(), z.null().nullable()]).optional(),
+  valid_from: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  valid_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  issued_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  received_by: z.union([z.string(), z.null().nullable()]).optional(),
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

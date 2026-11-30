@@ -9,7 +9,7 @@ import { userStatusSchema } from "./userStatusSchema.js";
 export const profileIdentityPublicSchema = z.object({
   username: z.string(),
   email: z.string(),
-  phone: z.union([z.string(), z.null()]).optional(),
-  avatar_url: z.union([z.string(), z.null()]).optional(),
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  avatar_url: z.union([z.string(), z.null().nullable()]).optional(),
   status: userStatusSchema,
 });

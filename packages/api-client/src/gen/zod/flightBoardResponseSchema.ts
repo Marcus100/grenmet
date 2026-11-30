@@ -11,8 +11,8 @@ export const flightBoardResponseSchema = z.object({
   available: z.boolean(),
   airport: z.string(),
   board: flightBoardResponsePropertiesBoardEnumSchema,
-  source: z.union([z.string(), z.null()]).optional(),
-  fetched_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  fetched_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   is_sample: z.boolean().optional().default(false),
   rows: z.array(flightRowSchema).optional().default([]),
 });

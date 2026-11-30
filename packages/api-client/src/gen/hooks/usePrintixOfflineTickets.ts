@@ -11,15 +11,15 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixOfflineTickets } from "../clients/printixOfflineTickets.js";
-import type {
-  PrintixOfflineTicketsStatus200,
-  PrintixOfflineTicketsStatus401,
-  PrintixOfflineTicketsStatus403,
-  PrintixOfflineTicketsStatus409,
-  PrintixOfflineTicketsStatus422,
-  PrintixOfflineTicketsStatus429,
-} from "../models/PrintixOfflineTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PrintixOfflineList } from "../models/PrintixOfflineList.js";
+import type { PrintixOfflineUnavailableBody } from "../models/PrintixOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixOfflineTicketsStatus429 = ApiError | ErrorMessage;
 
 export const printixOfflineTicketsQueryKey = () =>
   [{ url: "/api/v1/printix/public/offline-tickets" }] as const;
@@ -30,20 +30,23 @@ type PrintixOfflineTicketsQueryKey = ReturnType<
 
 export function printixOfflineTicketsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixOfflineTicketsQueryKey();
   return queryOptions<
-    PrintixOfflineTicketsStatus200,
+    PrintixOfflineList,
     ResponseErrorConfig<
-      | PrintixOfflineTicketsStatus401
-      | PrintixOfflineTicketsStatus403
-      | PrintixOfflineTicketsStatus409
-      | PrintixOfflineTicketsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineTicketsStatus429
     >,
-    PrintixOfflineTicketsStatus200,
+    PrintixOfflineList,
     typeof queryKey
   >({
     queryKey,
@@ -58,24 +61,24 @@ export function printixOfflineTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/public/offline-tickets`
  * @description Every ticket on the pairing's event, so a phone can check tickets while it has no signal. Barcodes are never sent: each is an HMAC-SHA256 keyed with this pairing's hash_key, cut to 32 hex characters. States: valid, void, admitted (with the first admission's time and gate). No personal data. Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters, since the hashes could then be reversed. The key is known to the phone, so this stops correlation across pairings only, not guessing weak barcodes. Limited to 4 reads a minute per pairing.
  * @summary The event's ticket list for offline checking
- * {@link /api/v1/printix/public/offline-tickets}
  */
 export function usePrintixOfflineTickets<
-  TData = PrintixOfflineTicketsStatus200,
-  TQueryData = PrintixOfflineTicketsStatus200,
+  TData = PrintixOfflineList,
+  TQueryData = PrintixOfflineList,
   TQueryKey extends QueryKey = PrintixOfflineTicketsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixOfflineTicketsStatus200,
+        PrintixOfflineList,
         ResponseErrorConfig<
-          | PrintixOfflineTicketsStatus401
-          | PrintixOfflineTicketsStatus403
-          | PrintixOfflineTicketsStatus409
-          | PrintixOfflineTicketsStatus422
+          | ApiError
+          | ApiError
+          | PrintixOfflineUnavailableBody
+          | ValidationErrorResponse
           | PrintixOfflineTicketsStatus429
         >,
         TData,
@@ -84,7 +87,16 @@ export function usePrintixOfflineTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -102,15 +114,13 @@ export function usePrintixOfflineTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixOfflineTicketsStatus401
-      | PrintixOfflineTicketsStatus403
-      | PrintixOfflineTicketsStatus409
-      | PrintixOfflineTicketsStatus422
+      | ApiError
+      | ApiError
+      | PrintixOfflineUnavailableBody
+      | ValidationErrorResponse
       | PrintixOfflineTicketsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -34,5 +34,5 @@ export const wxproductsGetPublicProductErrorSchema = z.union([
 ]);
 
 export const wxproductsGetPublicProductPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: wxproductsGetPublicProductPathProductIdSchema,
 });

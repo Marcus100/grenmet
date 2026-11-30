@@ -50,5 +50,5 @@ export const bookingsGetMyChoicesErrorSchema = z.union([
 ]);
 
 export const bookingsGetMyChoicesPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetMyChoicesPathSlugSchema,
 });

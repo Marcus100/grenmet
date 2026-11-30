@@ -9,7 +9,7 @@ import { probeReportSchema } from "./probeReportSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const monitoringGetProbeHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const monitoringGetProbeStatus200Schema = probeReportSchema.describe(
@@ -49,5 +49,5 @@ export const monitoringGetProbeErrorSchema = z.union([
 ]);
 
 export const monitoringGetProbeHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: monitoringGetProbeHeaderAuthorizationSchema,
 });

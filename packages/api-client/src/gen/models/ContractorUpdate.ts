@@ -7,13 +7,11 @@ export type ContractorUpdate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

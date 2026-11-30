@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const paymentsSaveMerchantAccountPathProviderSchema = z.enum(["wipay"]);
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const paymentsSaveMerchantAccountHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -62,14 +65,10 @@ export const paymentsSaveMerchantAccountBodySchema =
   );
 
 export const paymentsSaveMerchantAccountPathSchema = z.object({
-  provider: z.enum(["wipay"]),
+  provider: paymentsSaveMerchantAccountPathProviderSchema,
 });
 
 export const paymentsSaveMerchantAccountHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    paymentsSaveMerchantAccountHeaderXBarrelsOrganisationSchema,
 });

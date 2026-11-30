@@ -13,7 +13,7 @@ export const notificationsUpdateNotificationSettingPathEventKeySchema =
   z.string();
 
 export const notificationsUpdateNotificationSettingQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsUpdateNotificationSettingStatus200Schema =
@@ -47,9 +47,10 @@ export const notificationsUpdateNotificationSettingBodySchema =
   notificationSettingUpdateSchema;
 
 export const notificationsUpdateNotificationSettingPathSchema = z.object({
-  event_key: z.string(),
+  event_key: notificationsUpdateNotificationSettingPathEventKeySchema,
 });
 
 export const notificationsUpdateNotificationSettingQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsUpdateNotificationSettingQueryOrganisationIdSchema,
 });

@@ -7,13 +7,11 @@ import type { AuditChangePublic } from "./AuditChangePublic.js";
 
 /**
  * @description One row of the global admin audit log: the entry plus the subject it groups under.
- * @type object
  */
 export type AuditEntryAdminPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   record_type: string;
@@ -28,7 +26,6 @@ export type AuditEntryAdminPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   entity_type: string;

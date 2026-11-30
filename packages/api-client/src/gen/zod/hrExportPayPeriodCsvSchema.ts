@@ -49,5 +49,5 @@ export const hrExportPayPeriodCsvErrorSchema = z.union([
 ]);
 
 export const hrExportPayPeriodCsvPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrExportPayPeriodCsvPathPeriodIdSchema,
 });

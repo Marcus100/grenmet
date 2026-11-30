@@ -7,7 +7,6 @@ export type RedemptionRequest = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
 };

@@ -7,20 +7,17 @@ export type PrintixEventCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   event_date: string;
   /**
    * @description When the event closes at the gate. Sent with a timezone.
    *
    * Format: `date-time`
-   * @type string
    */
   closes_at: string;
   /**

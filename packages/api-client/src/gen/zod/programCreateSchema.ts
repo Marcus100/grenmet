@@ -11,7 +11,7 @@ export const programCreateSchema = z.object({
   reward_description: z.string().min(1).max(500),
   stamps_per_source: z.int().min(1).max(10).optional().default(1),
   max_redemptions_per_account: z
-    .union([z.int().min(1).max(1000), z.null()])
+    .union([z.int().min(1).max(1000), z.null().nullable()])
     .optional(),
   qualifying_source_type: z.string().optional().default("events.admission"),
 });

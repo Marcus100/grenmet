@@ -11,7 +11,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrGetTrainingRecordsQueryOrganisationIdSchema = z.string();
 
 export const hrGetTrainingRecordsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrGetTrainingRecordsQueryIncludeArchivedSchema = z
@@ -19,6 +19,9 @@ export const hrGetTrainingRecordsQueryIncludeArchivedSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetTrainingRecordsQueryPageSchema = z
   .int()
   .min(1)
@@ -27,6 +30,9 @@ export const hrGetTrainingRecordsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetTrainingRecordsQuerySizeSchema = z
   .int()
   .min(1)
@@ -55,21 +61,9 @@ export const hrGetTrainingRecordsErrorSchema = z.union([
 ]);
 
 export const hrGetTrainingRecordsQuerySchema = z.object({
-  organisation_id: z.string(),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
-  include_archived: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: hrGetTrainingRecordsQueryOrganisationIdSchema,
+  user_id: hrGetTrainingRecordsQueryUserIdSchema,
+  include_archived: hrGetTrainingRecordsQueryIncludeArchivedSchema,
+  page: hrGetTrainingRecordsQueryPageSchema,
+  size: hrGetTrainingRecordsQuerySizeSchema,
 });

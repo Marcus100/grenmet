@@ -10,6 +10,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const commerceOrgListPricesPathProductIdSchema = z.uuid();
 
+/**
+ * Page number (1-indexed)
+ */
 export const commerceOrgListPricesQueryPageSchema = z
   .int()
   .min(1)
@@ -18,6 +21,9 @@ export const commerceOrgListPricesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const commerceOrgListPricesQuerySizeSchema = z
   .int()
   .min(1)
@@ -26,8 +32,11 @@ export const commerceOrgListPricesQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const commerceOrgListPricesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -64,31 +73,15 @@ export const commerceOrgListPricesErrorSchema = z.union([
 ]);
 
 export const commerceOrgListPricesPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgListPricesPathProductIdSchema,
 });
 
 export const commerceOrgListPricesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: commerceOrgListPricesQueryPageSchema,
+  size: commerceOrgListPricesQuerySizeSchema,
 });
 
 export const commerceOrgListPricesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgListPricesHeaderXBarrelsOrganisationSchema,
 });

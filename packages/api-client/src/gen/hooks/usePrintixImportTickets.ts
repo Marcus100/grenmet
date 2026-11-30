@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixImportTickets } from "../clients/printixImportTickets.js";
-import type {
-  PrintixImportTicketsOptions,
-  PrintixImportTicketsStatus200,
-  PrintixImportTicketsStatus401,
-  PrintixImportTicketsStatus403,
-  PrintixImportTicketsStatus404,
-  PrintixImportTicketsStatus409,
-  PrintixImportTicketsStatus413,
-  PrintixImportTicketsStatus422,
-} from "../models/PrintixImportTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyPrintixImportTickets } from "../models/BodyPrintixImportTickets.js";
+import type { PrintixImportReport } from "../models/PrintixImportReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixImportTicketsOptions = {
+  body: BodyPrintixImportTickets;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    dry_run?: boolean;
+    allow_number_as_barcode?: boolean;
+  };
+  headers?: never;
+};
 
 export const printixImportTicketsMutationKey = () =>
   [{ url: "/api/v1/printix/admin/events/:event_id/tickets/import" }] as const;
 
 export function printixImportTicketsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixImportTicketsMutationKey();
   return mutationOptions<
-    PrintixImportTicketsStatus200,
+    PrintixImportReport,
     ResponseErrorConfig<
-      | PrintixImportTicketsStatus401
-      | PrintixImportTicketsStatus403
-      | PrintixImportTicketsStatus404
-      | PrintixImportTicketsStatus409
-      | PrintixImportTicketsStatus413
-      | PrintixImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixImportTicketsOptions,
     TContext
@@ -58,27 +67,36 @@ export function printixImportTicketsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/events/{event_id}/tickets/import`
  * @description Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it only checks the file and reports every problem with its line, plus warnings. Without dry_run it writes every row, or nothing when any row has a problem. Refused for a closed event.
  * @summary Import the printer's ticket list
- * {@link /api/v1/printix/admin/events/:event_id/tickets/import}
  */
 export function usePrintixImportTickets<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixImportTicketsStatus200,
+      PrintixImportReport,
       ResponseErrorConfig<
-        | PrintixImportTicketsStatus401
-        | PrintixImportTicketsStatus403
-        | PrintixImportTicketsStatus404
-        | PrintixImportTicketsStatus409
-        | PrintixImportTicketsStatus413
-        | PrintixImportTicketsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PrintixImportTicketsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +108,28 @@ export function usePrintixImportTickets<TContext>(
   const baseOptions = printixImportTicketsMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixImportTicketsStatus200,
+    PrintixImportReport,
     ResponseErrorConfig<
-      | PrintixImportTicketsStatus401
-      | PrintixImportTicketsStatus403
-      | PrintixImportTicketsStatus404
-      | PrintixImportTicketsStatus409
-      | PrintixImportTicketsStatus413
-      | PrintixImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixImportTicketsOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixImportTicketsStatus200,
+    PrintixImportReport,
     ResponseErrorConfig<
-      | PrintixImportTicketsStatus401
-      | PrintixImportTicketsStatus403
-      | PrintixImportTicketsStatus404
-      | PrintixImportTicketsStatus409
-      | PrintixImportTicketsStatus413
-      | PrintixImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixImportTicketsOptions,
     TContext
@@ -123,14 +141,14 @@ export function usePrintixImportTickets<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixImportTicketsStatus200,
+    PrintixImportReport,
     ResponseErrorConfig<
-      | PrintixImportTicketsStatus401
-      | PrintixImportTicketsStatus403
-      | PrintixImportTicketsStatus404
-      | PrintixImportTicketsStatus409
-      | PrintixImportTicketsStatus413
-      | PrintixImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PrintixImportTicketsOptions,
     TContext

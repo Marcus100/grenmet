@@ -10,5 +10,5 @@ export const bookingClosureCreateSchema = z.object({
     .date()
     .describe("First closed day, the business's local date."),
   ends_on: z.iso.date().describe("Last closed day, inclusive, local date."),
-  reason: z.union([z.string().max(200), z.null()]).optional(),
+  reason: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

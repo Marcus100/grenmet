@@ -34,5 +34,5 @@ export const hrArchiveDocumentErrorSchema = z.union([
 ]);
 
 export const hrArchiveDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrArchiveDocumentPathDocumentIdSchema,
 });

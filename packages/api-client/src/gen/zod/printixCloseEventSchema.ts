@@ -39,5 +39,5 @@ export const printixCloseEventErrorSchema = z.union([
 ]);
 
 export const printixCloseEventPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixCloseEventPathEventIdSchema,
 });

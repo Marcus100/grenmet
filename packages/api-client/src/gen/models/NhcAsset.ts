@@ -7,7 +7,6 @@ export type NhcAsset = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   asset_id: string;
   role: string;

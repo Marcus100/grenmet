@@ -9,7 +9,7 @@ import { notificationSettingsPublicSchema } from "./notificationSettingsPublicSc
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const notificationsGetNotificationSettingsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsGetNotificationSettingsStatus200Schema =
@@ -32,5 +32,6 @@ export const notificationsGetNotificationSettingsErrorSchema = z.union([
 ]);
 
 export const notificationsGetNotificationSettingsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsGetNotificationSettingsQueryOrganisationIdSchema,
 });

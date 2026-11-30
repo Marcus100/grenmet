@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * A finished ``incident-photo`` upload (``POST /storage/uploads``).
+ */
 export const incidentAttachmentCreateSchema = z
   .object({
     file_id: z.uuid(),
-    caption: z.union([z.string().max(200), z.null()]).optional(),
+    caption: z.union([z.string().max(200), z.null().nullable()]).optional(),
   })
   .describe(
     "A finished ``incident-photo`` upload (``POST /storage/uploads``)."

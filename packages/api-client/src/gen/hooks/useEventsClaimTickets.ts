@@ -11,32 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsClaimTickets } from "../clients/eventsClaimTickets.js";
-import type {
-  EventsClaimTicketsOptions,
-  EventsClaimTicketsStatus201,
-  EventsClaimTicketsStatus401,
-  EventsClaimTicketsStatus404,
-  EventsClaimTicketsStatus409,
-  EventsClaimTicketsStatus422,
-  EventsClaimTicketsStatus429,
-} from "../models/EventsClaimTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrderCreate } from "../models/OrderCreate.js";
+import type { OrderPublic } from "../models/OrderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsClaimTicketsStatus429 = ApiError | ErrorMessage;
+
+type EventsClaimTicketsOptions = {
+  body: OrderCreate;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const eventsClaimTicketsMutationKey = () =>
   [{ url: "/api/v1/events/listings/:slug/orders" }] as const;
 
 export function eventsClaimTicketsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsClaimTicketsMutationKey();
   return mutationOptions<
-    EventsClaimTicketsStatus201,
+    OrderPublic,
     ResponseErrorConfig<
-      | EventsClaimTicketsStatus401
-      | EventsClaimTicketsStatus404
-      | EventsClaimTicketsStatus409
-      | EventsClaimTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsClaimTicketsStatus429
     >,
     EventsClaimTicketsOptions,
@@ -56,26 +68,35 @@ export function eventsClaimTicketsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/listings/{slug}/orders`
  * @description Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409).
  * @summary Claim or order tickets
- * {@link /api/v1/events/listings/:slug/orders}
  */
 export function useEventsClaimTickets<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsClaimTicketsStatus201,
+      OrderPublic,
       ResponseErrorConfig<
-        | EventsClaimTicketsStatus401
-        | EventsClaimTicketsStatus404
-        | EventsClaimTicketsStatus409
-        | EventsClaimTicketsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsClaimTicketsStatus429
       >,
       EventsClaimTicketsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,12 +108,12 @@ export function useEventsClaimTickets<TContext>(
   const baseOptions = eventsClaimTicketsMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsClaimTicketsStatus201,
+    OrderPublic,
     ResponseErrorConfig<
-      | EventsClaimTicketsStatus401
-      | EventsClaimTicketsStatus404
-      | EventsClaimTicketsStatus409
-      | EventsClaimTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsClaimTicketsStatus429
     >,
     EventsClaimTicketsOptions,
@@ -100,12 +121,12 @@ export function useEventsClaimTickets<TContext>(
   >;
 
   return useMutation<
-    EventsClaimTicketsStatus201,
+    OrderPublic,
     ResponseErrorConfig<
-      | EventsClaimTicketsStatus401
-      | EventsClaimTicketsStatus404
-      | EventsClaimTicketsStatus409
-      | EventsClaimTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsClaimTicketsStatus429
     >,
     EventsClaimTicketsOptions,
@@ -118,12 +139,12 @@ export function useEventsClaimTickets<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsClaimTicketsStatus201,
+    OrderPublic,
     ResponseErrorConfig<
-      | EventsClaimTicketsStatus401
-      | EventsClaimTicketsStatus404
-      | EventsClaimTicketsStatus409
-      | EventsClaimTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsClaimTicketsStatus429
     >,
     EventsClaimTicketsOptions,

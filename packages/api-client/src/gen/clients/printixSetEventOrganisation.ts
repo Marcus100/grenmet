@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixSetEventOrganisationOptions,
-  PrintixSetEventOrganisationResponses,
-} from "../models/PrintixSetEventOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventOrganisationUpdate } from "../models/PrintixEventOrganisationUpdate.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixSetEventOrganisationResponses = {
+  "200": PrintixEventPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/events/{event_id}/organisation`
  * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here.
  * @summary Set the organisation that owns a Printix event
- * {@link /api/v1/printix/admin/events/:event_id/organisation}
  */
 export function printixSetEventOrganisation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PrintixSetEventOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixEventOrganisationUpdate;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PrintixSetEventOrganisationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixSetEventOrganisationResponses, ThrowOnError>
+  >(
+    apiClient<PrintixSetEventOrganisationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/events/{event_id}/organisation",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PrintixSetEventOrganisationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

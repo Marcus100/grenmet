@@ -9,18 +9,15 @@ export type UserRoleAssignmentPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   role_id: string;
   /**
    * @default 'SELF'
-   * @type string | undefined
    */
   scope?: RoleAssignmentScope;
   department_id?: string | null;
@@ -28,32 +25,27 @@ export type UserRoleAssignmentPublic = {
   authority_assignment_id?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_effective?: boolean;
   organisation_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   effective_from: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

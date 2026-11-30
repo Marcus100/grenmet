@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const bookingCustomerNotesUpdateSchema = z.object({
   staff_notes: z
-    .union([z.string().max(2000), z.null()])
+    .union([z.string().max(2000), z.null().nullable()])
     .describe(
       "Colour formula, allergies, preferences: anything staff should know. Plain text: line endings become `\\n`, control characters are dropped, blank clears it."
     ),

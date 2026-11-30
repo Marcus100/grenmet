@@ -8,6 +8,10 @@ import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskLikelihoodSchema } from "./caseRiskLikelihoodSchema.js";
 import { caseRiskSeveritySchema } from "./caseRiskSeveritySchema.js";
 
+/**
+ * ``cells`` maps an index such as ``4B`` to its band. ``custom`` is false
+ * while the organisation uses the ICAO Doc 9859 example grid.
+ */
 export const caseRiskGridPublicSchema = z
   .object({
     likelihoods: z.array(caseRiskLikelihoodSchema),

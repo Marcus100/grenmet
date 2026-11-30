@@ -35,6 +35,6 @@ export const settlementSchema = z.object({
   discrepancies: z.array(settlementIssueSchema),
   refunds: z.array(refundPublicSchema),
   online_payments: z
-    .union([settlementOnlinePaymentsSchema, z.null()])
+    .union([settlementOnlinePaymentsSchema, z.null().nullable()])
     .optional(),
 });

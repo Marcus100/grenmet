@@ -9,7 +9,7 @@ export const superuserInvitationPublicSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   reason: z.string(),
-  invited_by_user_id: z.union([z.uuid(), z.null()]),
+  invited_by_user_id: z.union([z.uuid(), z.null().nullable()]),
   created_at: z.iso.datetime(),
   expires_at: z.iso.datetime(),
 });

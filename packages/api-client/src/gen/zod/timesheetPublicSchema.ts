@@ -7,17 +7,17 @@ import * as z from "zod";
 import { timesheetStatusSchema } from "./timesheetStatusSchema.js";
 
 export const timesheetPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   id: z.uuid(),
   user_id: z.uuid(),
   department_id: z.string(),
   period_start: z.iso.date(),
   period_end: z.iso.date(),
   status: timesheetStatusSchema,
-  submitted_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  approved_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  approved_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  submitted_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  approved_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

@@ -18,7 +18,6 @@ export type UserProfilePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   identity: ProfileIdentityPublic;

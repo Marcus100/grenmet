@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
+ */
 export const factorCategorySchema = z
   .enum([
     "human_factors",

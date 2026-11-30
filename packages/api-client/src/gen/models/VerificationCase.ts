@@ -10,7 +10,6 @@ export type VerificationCase = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   organiser_id: string;
   organiser_slug: string;
@@ -19,7 +18,6 @@ export type VerificationCase = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   requested_at: string;
   decided_at?: string | null;

@@ -9,7 +9,6 @@ export type RosterCsvImportResponse = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   job_id: string;
   status: ImportStatus;

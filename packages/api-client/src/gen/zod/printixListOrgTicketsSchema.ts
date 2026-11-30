@@ -11,16 +11,25 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixListOrgTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Only valid or only void tickets.
+ */
 export const printixListOrgTicketsQueryStatusSchema = z
-  .union([printixTicketStatusSchema, z.null()])
+  .union([printixTicketStatusSchema, z.null().nullable()])
   .optional()
   .describe("Only valid or only void tickets.");
 
+/**
+ * True for admitted tickets, false for those not yet in.
+ */
 export const printixListOrgTicketsQueryAdmittedSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional()
   .describe("True for admitted tickets, false for those not yet in.");
 
+/**
+ * Page number (1-indexed)
+ */
 export const printixListOrgTicketsQueryPageSchema = z
   .int()
   .min(1)
@@ -29,6 +38,9 @@ export const printixListOrgTicketsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const printixListOrgTicketsQuerySizeSchema = z
   .int()
   .min(1)
@@ -37,8 +49,11 @@ export const printixListOrgTicketsQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixListOrgTicketsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -79,39 +94,17 @@ export const printixListOrgTicketsErrorSchema = z.union([
 ]);
 
 export const printixListOrgTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixListOrgTicketsPathEventIdSchema,
 });
 
 export const printixListOrgTicketsQuerySchema = z.object({
-  status: z
-    .union([printixTicketStatusSchema, z.null()])
-    .optional()
-    .describe("Only valid or only void tickets."),
-  admitted: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe("True for admitted tickets, false for those not yet in."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: printixListOrgTicketsQueryStatusSchema,
+  admitted: printixListOrgTicketsQueryAdmittedSchema,
+  page: printixListOrgTicketsQueryPageSchema,
+  size: printixListOrgTicketsQuerySizeSchema,
 });
 
 export const printixListOrgTicketsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation":
+    printixListOrgTicketsHeaderXBarrelsOrganisationSchema,
 });

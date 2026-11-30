@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const opslogGetEntryPathEntryIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogGetEntryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -51,14 +54,9 @@ export const opslogGetEntryErrorSchema = z.union([
 ]);
 
 export const opslogGetEntryPathSchema = z.object({
-  entry_id: z.string(),
+  entry_id: opslogGetEntryPathEntryIdSchema,
 });
 
 export const opslogGetEntryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": opslogGetEntryHeaderXBarrelsOrganisationSchema,
 });

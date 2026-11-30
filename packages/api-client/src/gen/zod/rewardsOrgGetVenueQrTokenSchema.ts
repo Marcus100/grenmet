@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const rewardsOrgGetVenueQrTokenPathVenueIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgGetVenueQrTokenHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -58,14 +61,10 @@ export const rewardsOrgGetVenueQrTokenErrorSchema = z.union([
 ]);
 
 export const rewardsOrgGetVenueQrTokenPathSchema = z.object({
-  venue_id: z.uuid(),
+  venue_id: rewardsOrgGetVenueQrTokenPathVenueIdSchema,
 });
 
 export const rewardsOrgGetVenueQrTokenHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgGetVenueQrTokenHeaderXBarrelsOrganisationSchema,
 });

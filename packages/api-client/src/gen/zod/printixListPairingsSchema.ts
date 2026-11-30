@@ -42,5 +42,5 @@ export const printixListPairingsErrorSchema = z.union([
 ]);
 
 export const printixListPairingsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixListPairingsPathEventIdSchema,
 });

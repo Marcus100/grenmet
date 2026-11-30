@@ -7,7 +7,6 @@ export type OrganiserOption = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;
@@ -15,7 +14,6 @@ export type OrganiserOption = {
   organisation_id?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   verified?: boolean;
 };

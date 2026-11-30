@@ -11,19 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListTeamMembers } from "../clients/organisationsListTeamMembers.js";
-import type {
-  OrganisationsListTeamMembersOptions,
-  OrganisationsListTeamMembersStatus200,
-  OrganisationsListTeamMembersStatus401,
-  OrganisationsListTeamMembersStatus403,
-  OrganisationsListTeamMembersStatus404,
-  OrganisationsListTeamMembersStatus422,
-} from "../models/OrganisationsListTeamMembers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TeamMemberListPublic } from "../models/TeamMemberListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListTeamMembersOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsListTeamMembersQueryKey = ({
   query,
-}: Omit<OrganisationsListTeamMembersOptions, "headers"> = {}) =>
+  headers,
+}: Omit<OrganisationsListTeamMembersOptions, "headers"> & {
+  headers?: OrganisationsListTeamMembersOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/organisations/org/team/members" },
     ...(query ? [query] : []),
@@ -36,19 +47,19 @@ type OrganisationsListTeamMembersQueryKey = ReturnType<
 export function organisationsListTeamMembersQueryOptions(
   { query, headers }: OrganisationsListTeamMembersOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListTeamMembersQueryKey({ query });
+  const queryKey = organisationsListTeamMembersQueryKey({ query, headers });
   return queryOptions<
-    OrganisationsListTeamMembersStatus200,
+    TeamMemberListPublic,
     ResponseErrorConfig<
-      | OrganisationsListTeamMembersStatus401
-      | OrganisationsListTeamMembersStatus403
-      | OrganisationsListTeamMembersStatus404
-      | OrganisationsListTeamMembersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsListTeamMembersStatus200,
+    TeamMemberListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +76,13 @@ export function organisationsListTeamMembersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/team/members`
  * @description Active members with their live role grants, limited to the products the caller manages. Display names only. Needs a team-manage permission (owners and admins hold it).
  * @summary List the team roster
- * {@link /api/v1/organisations/org/team/members}
  */
 export function useOrganisationsListTeamMembers<
-  TData = OrganisationsListTeamMembersStatus200,
-  TQueryData = OrganisationsListTeamMembersStatus200,
+  TData = TeamMemberListPublic,
+  TQueryData = TeamMemberListPublic,
   TQueryKey extends QueryKey = OrganisationsListTeamMembersQueryKey,
 >(
   {
@@ -88,12 +99,9 @@ export function useOrganisationsListTeamMembers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListTeamMembersStatus200,
+        TeamMemberListPublic,
         ResponseErrorConfig<
-          | OrganisationsListTeamMembersStatus401
-          | OrganisationsListTeamMembersStatus403
-          | OrganisationsListTeamMembersStatus404
-          | OrganisationsListTeamMembersStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +109,16 @@ export function useOrganisationsListTeamMembers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,14 +142,9 @@ export function useOrganisationsListTeamMembers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListTeamMembersStatus401
-      | OrganisationsListTeamMembersStatus403
-      | OrganisationsListTeamMembersStatus404
-      | OrganisationsListTeamMembersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

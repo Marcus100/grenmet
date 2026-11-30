@@ -10,6 +10,6 @@ export const payLineManualCreateSchema = z.object({
   pay_item_id: z.uuid(),
   quantity: z.union([z.number(), z.string()]),
   reason: z.string().min(3).max(500),
-  work_date: z.union([z.iso.date(), z.null()]).optional(),
-  adjusts_line_id: z.union([z.uuid(), z.null()]).optional(),
+  work_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  adjusts_line_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

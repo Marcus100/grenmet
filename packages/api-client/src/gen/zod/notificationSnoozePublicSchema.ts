@@ -8,8 +8,8 @@ import * as z from "zod";
 export const notificationSnoozePublicSchema = z.object({
   id: z.uuid(),
   event_key: z.string(),
-  entity_type: z.union([z.string(), z.null()]),
-  entity_id: z.union([z.string(), z.null()]),
+  entity_type: z.union([z.string(), z.null().nullable()]),
+  entity_id: z.union([z.string(), z.null().nullable()]),
   until: z.iso.datetime(),
   reason: z.string(),
   created_at: z.iso.datetime(),

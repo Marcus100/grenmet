@@ -9,12 +9,10 @@ export type BodyAuthLoginAccessToken = {
   /**
    * @description
    * Format: `password`
-   * @type string
    */
   password: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   scope?: string;
   client_id?: string | null;

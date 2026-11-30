@@ -25,7 +25,5 @@ export const environmentGetAirResponseSchema = environmentGetAirStatus200Schema;
 export const environmentGetAirErrorSchema = environmentGetAirStatus422Schema;
 
 export const environmentGetAirQuerySchema = z.object({
-  point: environmentGetMarineParametersSchemaEnumSchema
-    .optional()
-    .default("st-georges"),
+  point: environmentGetAirQueryPointSchema,
 });

@@ -11,19 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListOrgEvents } from "../clients/printixListOrgEvents.js";
-import type {
-  PrintixListOrgEventsOptions,
-  PrintixListOrgEventsStatus200,
-  PrintixListOrgEventsStatus400,
-  PrintixListOrgEventsStatus401,
-  PrintixListOrgEventsStatus403,
-  PrintixListOrgEventsStatus422,
-} from "../models/PrintixListOrgEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPage } from "../models/PrintixEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgEventsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixListOrgEventsQueryKey = ({
   query,
-}: Omit<PrintixListOrgEventsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<PrintixListOrgEventsOptions, "headers"> & {
+  headers?: PrintixListOrgEventsOptions["headers"];
+} = {}) =>
   [{ url: "/api/v1/printix/org/events" }, ...(query ? [query] : [])] as const;
 
 type PrintixListOrgEventsQueryKey = ReturnType<
@@ -33,19 +44,19 @@ type PrintixListOrgEventsQueryKey = ReturnType<
 export function printixListOrgEventsQueryOptions(
   { query, headers }: PrintixListOrgEventsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixListOrgEventsQueryKey({ query });
+  const queryKey = printixListOrgEventsQueryKey({ query, headers });
   return queryOptions<
-    PrintixListOrgEventsStatus200,
+    PrintixEventPage,
     ResponseErrorConfig<
-      | PrintixListOrgEventsStatus400
-      | PrintixListOrgEventsStatus401
-      | PrintixListOrgEventsStatus403
-      | PrintixListOrgEventsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixListOrgEventsStatus200,
+    PrintixEventPage,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +73,13 @@ export function printixListOrgEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events`
  * @description The events of the organisation named in X-Barrels-Organisation, newest date first. Needs printix.events.manage or printix.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.
  * @summary List my organisation's Printix events
- * {@link /api/v1/printix/org/events}
  */
 export function usePrintixListOrgEvents<
-  TData = PrintixListOrgEventsStatus200,
-  TQueryData = PrintixListOrgEventsStatus200,
+  TData = PrintixEventPage,
+  TQueryData = PrintixEventPage,
   TQueryKey extends QueryKey = PrintixListOrgEventsQueryKey,
 >(
   {
@@ -85,12 +96,9 @@ export function usePrintixListOrgEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListOrgEventsStatus200,
+        PrintixEventPage,
         ResponseErrorConfig<
-          | PrintixListOrgEventsStatus400
-          | PrintixListOrgEventsStatus401
-          | PrintixListOrgEventsStatus403
-          | PrintixListOrgEventsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -98,7 +106,16 @@ export function usePrintixListOrgEvents<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,14 +138,9 @@ export function usePrintixListOrgEvents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListOrgEventsStatus400
-      | PrintixListOrgEventsStatus401
-      | PrintixListOrgEventsStatus403
-      | PrintixListOrgEventsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

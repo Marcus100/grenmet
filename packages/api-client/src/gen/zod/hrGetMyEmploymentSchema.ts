@@ -42,5 +42,5 @@ export const hrGetMyEmploymentErrorSchema = z.union([
 ]);
 
 export const hrGetMyEmploymentQuerySchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrGetMyEmploymentQueryOrganisationIdSchema,
 });

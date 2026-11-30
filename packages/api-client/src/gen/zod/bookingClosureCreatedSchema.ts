@@ -10,7 +10,7 @@ export const bookingClosureCreatedSchema = z.object({
   id: z.uuid(),
   starts_on: z.iso.date(),
   ends_on: z.iso.date(),
-  reason: z.union([z.string(), z.null()]),
+  reason: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
   affected_bookings: z
     .array(bookingClosureAffectedSchema)

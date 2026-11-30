@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetRoleAssignment } from "../clients/authGetRoleAssignment.js";
-import type {
-  AuthGetRoleAssignmentOptions,
-  AuthGetRoleAssignmentStatus200,
-  AuthGetRoleAssignmentStatus404,
-  AuthGetRoleAssignmentStatus422,
-} from "../models/AuthGetRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRoleAssignmentOptions = {
+  body?: never;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetRoleAssignmentQueryKey = ({
   path,
@@ -33,16 +40,17 @@ type AuthGetRoleAssignmentQueryKey = ReturnType<
 export function authGetRoleAssignmentQueryOptions(
   { path }: AuthGetRoleAssignmentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetRoleAssignmentQueryKey({ path });
   return queryOptions<
-    AuthGetRoleAssignmentStatus200,
-    ResponseErrorConfig<
-      AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
-    >,
-    AuthGetRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    UserRoleAssignmentPublic,
     typeof queryKey
   >({
     queryKey,
@@ -58,13 +66,13 @@ export function authGetRoleAssignmentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/role-assignments/{assignment_id}`
  * @description Return a role assignment by ID (within active user.manage scope).
  * @summary Get role assignment by ID
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function useAuthGetRoleAssignment<
-  TData = AuthGetRoleAssignmentStatus200,
-  TQueryData = AuthGetRoleAssignmentStatus200,
+  TData = UserRoleAssignmentPublic,
+  TQueryData = UserRoleAssignmentPublic,
   TQueryKey extends QueryKey = AuthGetRoleAssignmentQueryKey,
 >(
   {
@@ -77,17 +85,24 @@ export function useAuthGetRoleAssignment<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetRoleAssignmentStatus200,
-        ResponseErrorConfig<
-          AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
-        >,
+        UserRoleAssignmentPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -106,12 +121,8 @@ export function useAuthGetRoleAssignment<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,10 +7,10 @@ import * as z from "zod";
 
 export const archiveRetrievalSchema = z.object({
   event_kind: z.string().optional().default("downloaded"),
-  checked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  checked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   is_imported: z.boolean().optional().default(false),
   id: z.string(),
-  retrieved_at: z.union([z.iso.datetime(), z.null()]),
+  retrieved_at: z.union([z.iso.datetime(), z.null().nullable()]),
   recorded_at: z.iso.datetime(),
   image_url: z.string(),
 });

@@ -37,5 +37,5 @@ export const hrPutOrganisationRuleSetBodySchema =
   );
 
 export const hrPutOrganisationRuleSetPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrPutOrganisationRuleSetPathOrganisationIdSchema,
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * Who collects the deposit. ``online``: Barrels does, through payments (today's
+ * behaviour). ``business``: the customer pays the business by hand (PayPal, bank
+ * transfer, cash), outside Barrels; the booking only shows the amount and the
+ * business's instructions.
+ */
 export const bookingDepositCollectionSchema = z
   .enum(["online", "business"])
   .describe(

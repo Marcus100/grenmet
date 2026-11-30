@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const emergencyContactUpdateSchema = z.object({
-  name: z.union([z.string().max(255), z.null()]).optional(),
-  phone: z.union([z.string().max(30), z.null()]).optional(),
-  relationship: z.union([z.string().max(100), z.null()]).optional(),
+  name: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  phone: z.union([z.string().max(30), z.null().nullable()]).optional(),
+  relationship: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * The operator vouches for the exact address they saw on the account.
+ */
 export const adminActivationSchema = z
   .object({
     reason: z.string().min(10).max(500),

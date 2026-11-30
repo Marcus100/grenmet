@@ -9,7 +9,6 @@ export type TaxBandPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sort_order: number;

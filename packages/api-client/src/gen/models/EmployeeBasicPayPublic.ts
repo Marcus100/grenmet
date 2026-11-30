@@ -9,13 +9,11 @@ export type EmployeeBasicPayPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_name: string;
@@ -27,7 +25,6 @@ export type EmployeeBasicPayPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;

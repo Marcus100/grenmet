@@ -5,12 +5,15 @@
 
 import * as z from "zod";
 
+/**
+ * An achievement as the account sees it; derived from records.
+ */
 export const rewardsAchievementPublicSchema = z
   .object({
     key: z.string(),
     name: z.string(),
     description: z.string(),
     earned: z.boolean(),
-    awarded_at: z.union([z.iso.datetime(), z.null()]),
+    awarded_at: z.union([z.iso.datetime(), z.null().nullable()]),
   })
   .describe("An achievement as the account sees it; derived from records.");

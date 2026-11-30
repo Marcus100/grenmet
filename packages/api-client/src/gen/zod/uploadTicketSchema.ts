@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A short-lived presigned PUT. Send the file bytes with exactly these headers.
+ */
 export const uploadTicketSchema = z
   .object({
     id: z.uuid(),

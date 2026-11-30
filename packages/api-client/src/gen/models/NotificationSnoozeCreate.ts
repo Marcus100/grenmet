@@ -6,7 +6,6 @@
 export type NotificationSnoozeCreate = {
   /**
    * @maxLength 80
-   * @type string
    */
   event_key: string;
   entity_type?: string | null;
@@ -14,13 +13,11 @@ export type NotificationSnoozeCreate = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   until: string;
   /**
    * @maxLength 300
    * @default ''
-   * @type string | undefined
    */
   reason?: string;
 };

@@ -7,7 +7,6 @@ export type MyDeductionPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   deduction_code: string;
@@ -15,7 +14,6 @@ export type MyDeductionPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;

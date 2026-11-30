@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixCreatePairingOptions,
-  PrintixCreatePairingResponses,
-} from "../models/PrintixCreatePairing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixPairingCreate } from "../models/PrintixPairingCreate.js";
+import type { PrintixPairingCreated } from "../models/PrintixPairingCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreatePairingResponses = {
+  "201": PrintixPairingCreated;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/events/{event_id}/pairings`
  * @description Creates a pairing for one gate of one event. The response carries the secret once; it is not stored and never returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set.
  * @summary Create a gate pairing
- * {@link /api/v1/printix/admin/events/:event_id/pairings}
  */
 export function printixCreatePairing<ThrowOnError extends boolean = true>(
-  options: Options<PrintixCreatePairingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PrintixPairingCreate;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixCreatePairingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixCreatePairingResponses, ThrowOnError>>(
+    apiClient<PrintixCreatePairingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/events/{event_id}/pairings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixCreatePairingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

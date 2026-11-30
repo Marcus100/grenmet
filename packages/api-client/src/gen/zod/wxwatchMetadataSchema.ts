@@ -34,5 +34,5 @@ export const wxwatchMetadataErrorSchema = z.union([
 ]);
 
 export const wxwatchMetadataQuerySchema = z.object({
-  day: z.iso.date(),
+  day: wxwatchMetadataQueryDaySchema,
 });

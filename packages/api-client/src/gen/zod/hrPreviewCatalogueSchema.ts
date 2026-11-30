@@ -40,5 +40,5 @@ export const hrPreviewCatalogueErrorSchema = z.union([
 ]);
 
 export const hrPreviewCatalogueQuerySchema = z.object({
-  department_id: z.string(),
+  department_id: hrPreviewCatalogueQueryDepartmentIdSchema,
 });

@@ -10,7 +10,6 @@ import type { TaxMethod } from "./TaxMethod.js";
 export type TaxTablePublic = {
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
   created_by_user_id: string | null;
@@ -22,7 +21,6 @@ export type TaxTablePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -34,14 +32,12 @@ export type TaxTablePublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;
   source_note: string | null;
   /**
    * @default []
-   * @type array | undefined
    */
   bands?: TaxBandPublic[];
 };

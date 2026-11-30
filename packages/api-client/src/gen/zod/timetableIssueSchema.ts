@@ -10,6 +10,6 @@ export const timetableIssueSchema = z.object({
   severity: timetableIssueSeveritySchema,
   code: z.string(),
   message: z.string(),
-  tripId: z.union([z.int(), z.null()]).optional(),
-  routeId: z.union([z.int(), z.null()]).optional(),
+  tripId: z.union([z.int(), z.null().nullable()]).optional(),
+  routeId: z.union([z.int(), z.null().nullable()]).optional(),
 });

@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * One event: the UTC instant and the same instant in Grenada local time.
+ */
 export const timeOfDaySchema = z
   .object({
-    utc: z.union([z.iso.datetime(), z.null()]).optional(),
+    utc: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     local: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe("ISO 8601 in America/Grenada (UTC-4, no daylight saving)"),
   })

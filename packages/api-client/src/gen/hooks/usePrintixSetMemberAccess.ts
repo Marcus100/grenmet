@@ -11,15 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixSetMemberAccess } from "../clients/printixSetMemberAccess.js";
-import type {
-  PrintixSetMemberAccessOptions,
-  PrintixSetMemberAccessStatus200,
-  PrintixSetMemberAccessStatus401,
-  PrintixSetMemberAccessStatus403,
-  PrintixSetMemberAccessStatus404,
-  PrintixSetMemberAccessStatus409,
-  PrintixSetMemberAccessStatus422,
-} from "../models/PrintixSetMemberAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixMemberAccess } from "../models/PrintixMemberAccess.js";
+import type { PrintixMemberAccessUpdate } from "../models/PrintixMemberAccessUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixSetMemberAccessOptions = {
+  body: PrintixMemberAccessUpdate;
+  path: {
+    organisation_id: string;
+    membership_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixSetMemberAccessMutationKey = () =>
   [
@@ -30,18 +35,17 @@ export const printixSetMemberAccessMutationKey = () =>
 
 export function printixSetMemberAccessMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixSetMemberAccessMutationKey();
   return mutationOptions<
-    PrintixSetMemberAccessStatus200,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixSetMemberAccessStatus401
-      | PrintixSetMemberAccessStatus403
-      | PrintixSetMemberAccessStatus404
-      | PrintixSetMemberAccessStatus409
-      | PrintixSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetMemberAccessOptions,
     TContext
@@ -59,26 +63,31 @@ export function printixSetMemberAccessMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/printix/admin/organisations/{organisation_id}/members/{membership_id}/access`
  * @description Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target.
  * @summary Set a member's Printix access (audited)
- * {@link /api/v1/printix/admin/organisations/:organisation_id/members/:membership_id/access}
  */
 export function usePrintixSetMemberAccess<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixSetMemberAccessStatus200,
+      PrintixMemberAccess,
       ResponseErrorConfig<
-        | PrintixSetMemberAccessStatus401
-        | PrintixSetMemberAccessStatus403
-        | PrintixSetMemberAccessStatus404
-        | PrintixSetMemberAccessStatus409
-        | PrintixSetMemberAccessStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixSetMemberAccessOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,26 +99,18 @@ export function usePrintixSetMemberAccess<TContext>(
   const baseOptions = printixSetMemberAccessMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixSetMemberAccessStatus200,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixSetMemberAccessStatus401
-      | PrintixSetMemberAccessStatus403
-      | PrintixSetMemberAccessStatus404
-      | PrintixSetMemberAccessStatus409
-      | PrintixSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetMemberAccessOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixSetMemberAccessStatus200,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixSetMemberAccessStatus401
-      | PrintixSetMemberAccessStatus403
-      | PrintixSetMemberAccessStatus404
-      | PrintixSetMemberAccessStatus409
-      | PrintixSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetMemberAccessOptions,
     TContext
@@ -121,13 +122,9 @@ export function usePrintixSetMemberAccess<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixSetMemberAccessStatus200,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixSetMemberAccessStatus401
-      | PrintixSetMemberAccessStatus403
-      | PrintixSetMemberAccessStatus404
-      | PrintixSetMemberAccessStatus409
-      | PrintixSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixSetMemberAccessOptions,
     TContext

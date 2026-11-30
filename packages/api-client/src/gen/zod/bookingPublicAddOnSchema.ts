@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * An add-on a customer can add to one of the main services it follows.
+ */
 export const bookingPublicAddOnSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    description: z.union([z.string(), z.null()]),
+    description: z.union([z.string(), z.null().nullable()]),
     duration_min: z.int().describe("Minutes added to the main service."),
     price_minor: z.int().describe("Added to the main service's price."),
     service_ids: z

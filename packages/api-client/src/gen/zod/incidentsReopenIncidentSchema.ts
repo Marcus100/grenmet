@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const incidentsReopenIncidentPathIncidentIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsReopenIncidentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -63,14 +66,10 @@ export const incidentsReopenIncidentErrorSchema = z.union([
 export const incidentsReopenIncidentBodySchema = incidentReopenSchema;
 
 export const incidentsReopenIncidentPathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsReopenIncidentPathIncidentIdSchema,
 });
 
 export const incidentsReopenIncidentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsReopenIncidentHeaderXBarrelsOrganisationSchema,
 });

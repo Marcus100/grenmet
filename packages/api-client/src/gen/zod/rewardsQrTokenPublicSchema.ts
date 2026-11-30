@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * The current code for the venue's display screen; refetch before it expires.
+ */
 export const rewardsQrTokenPublicSchema = z
   .object({
     token: z.string(),

@@ -13,7 +13,7 @@ export const paymentsAdminGetReconciliationCsvQueryStartDateSchema =
 export const paymentsAdminGetReconciliationCsvQueryEndDateSchema = z.iso.date();
 
 export const paymentsAdminGetReconciliationCsvQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const paymentsAdminGetReconciliationCsvStatus200Schema = z.string();
@@ -39,7 +39,7 @@ export const paymentsAdminGetReconciliationCsvErrorSchema = z.union([
 ]);
 
 export const paymentsAdminGetReconciliationCsvQuerySchema = z.object({
-  start_date: z.iso.date(),
-  end_date: z.iso.date(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  start_date: paymentsAdminGetReconciliationCsvQueryStartDateSchema,
+  end_date: paymentsAdminGetReconciliationCsvQueryEndDateSchema,
+  organisation_id: paymentsAdminGetReconciliationCsvQueryOrganisationIdSchema,
 });

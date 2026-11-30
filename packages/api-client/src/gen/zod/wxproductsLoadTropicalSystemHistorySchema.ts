@@ -42,5 +42,5 @@ export const wxproductsLoadTropicalSystemHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadTropicalSystemHistoryPathSchema = z.object({
-  system_id: z.uuid(),
+  system_id: wxproductsLoadTropicalSystemHistoryPathSystemIdSchema,
 });

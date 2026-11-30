@@ -14,11 +14,11 @@ export const bookingsGetAgendaQueryFromDateSchema = z.iso.date();
 export const bookingsGetAgendaQueryToDateSchema = z.iso.date();
 
 export const bookingsGetAgendaQueryProviderIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const bookingsGetAgendaQueryStatusSchema = z
-  .union([z.array(bookingStatusSchema), z.null()])
+  .union([z.array(bookingStatusSchema), z.null().nullable()])
   .optional();
 
 export const bookingsGetAgendaQueryLimitSchema = z
@@ -35,8 +35,11 @@ export const bookingsGetAgendaQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsGetAgendaHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -78,19 +81,14 @@ export const bookingsGetAgendaErrorSchema = z.union([
 ]);
 
 export const bookingsGetAgendaQuerySchema = z.object({
-  from_date: z.iso.date(),
-  to_date: z.iso.date(),
-  provider_id: z.union([z.uuid(), z.null()]).optional(),
-  status: z.union([z.array(bookingStatusSchema), z.null()]).optional(),
-  limit: z.int().min(1).max(500).optional().default(200),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  from_date: bookingsGetAgendaQueryFromDateSchema,
+  to_date: bookingsGetAgendaQueryToDateSchema,
+  provider_id: bookingsGetAgendaQueryProviderIdSchema,
+  status: bookingsGetAgendaQueryStatusSchema,
+  limit: bookingsGetAgendaQueryLimitSchema,
+  offset: bookingsGetAgendaQueryOffsetSchema,
 });
 
 export const bookingsGetAgendaHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation": bookingsGetAgendaHeaderXBarrelsOrganisationSchema,
 });

@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixVoidOrgTicketPathTicketIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixVoidOrgTicketHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -57,14 +60,10 @@ export const printixVoidOrgTicketErrorSchema = z.union([
 ]);
 
 export const printixVoidOrgTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: printixVoidOrgTicketPathTicketIdSchema,
 });
 
 export const printixVoidOrgTicketHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation":
+    printixVoidOrgTicketHeaderXBarrelsOrganisationSchema,
 });

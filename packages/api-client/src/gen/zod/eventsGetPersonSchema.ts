@@ -31,5 +31,5 @@ export const eventsGetPersonErrorSchema = z.union([
 ]);
 
 export const eventsGetPersonPathSchema = z.object({
-  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
+  handle: eventsGetPersonPathHandleSchema,
 });

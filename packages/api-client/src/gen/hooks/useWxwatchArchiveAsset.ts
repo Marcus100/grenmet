@@ -11,14 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchArchiveAsset } from "../clients/wxwatchArchiveAsset.js";
-import type {
-  WxwatchArchiveAssetOptions,
-  WxwatchArchiveAssetStatus200,
-  WxwatchArchiveAssetStatus404,
-  WxwatchArchiveAssetStatus422,
-  WxwatchArchiveAssetStatus503,
-} from "../models/WxwatchArchiveAsset.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchArchiveAssetOptions = {
+  body?: never;
+  path: {
+    asset_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchArchiveAssetQueryKey = ({
   path,
@@ -32,18 +37,17 @@ type WxwatchArchiveAssetQueryKey = ReturnType<
 export function wxwatchArchiveAssetQueryOptions(
   { path }: WxwatchArchiveAssetOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchArchiveAssetQueryKey({ path });
   return queryOptions<
-    WxwatchArchiveAssetStatus200,
-    ResponseErrorConfig<
-      | WxwatchArchiveAssetStatus404
-      | WxwatchArchiveAssetStatus422
-      | WxwatchArchiveAssetStatus503
-    >,
-    WxwatchArchiveAssetStatus200,
+    Blob,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +63,13 @@ export function wxwatchArchiveAssetQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/assets/{asset_id}`
  * @description Deliver verified bytes by stable asset ID; storage locations stay private.
  * @summary Archive Asset
- * {@link /api/v1/wxwatch/assets/:asset_id}
  */
 export function useWxwatchArchiveAsset<
-  TData = WxwatchArchiveAssetStatus200,
-  TQueryData = WxwatchArchiveAssetStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = WxwatchArchiveAssetQueryKey,
 >(
   {
@@ -78,19 +82,24 @@ export function useWxwatchArchiveAsset<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchArchiveAssetStatus200,
-        ResponseErrorConfig<
-          | WxwatchArchiveAssetStatus404
-          | WxwatchArchiveAssetStatus422
-          | WxwatchArchiveAssetStatus503
-        >,
+        Blob,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +118,8 @@ export function useWxwatchArchiveAsset<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | WxwatchArchiveAssetStatus404
-      | WxwatchArchiveAssetStatus422
-      | WxwatchArchiveAssetStatus503
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

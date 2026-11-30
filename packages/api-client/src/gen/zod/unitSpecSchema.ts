@@ -8,6 +8,6 @@ import * as z from "zod";
 export const unitSpecSchema = z.object({
   id: z.string(),
   name: z.string(),
-  parent_id: z.union([z.string(), z.null()]),
+  parent_id: z.union([z.string(), z.null().nullable()]),
   source_slide: z.int(),
 });

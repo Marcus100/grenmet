@@ -5,14 +5,19 @@
 
 import * as z from "zod";
 
+/**
+ * Tunable timings. Each event uses only the ones it lists as defaults.
+ */
 export const notificationParamsSchema = z
   .object({
-    remind_after_days: z.union([z.int().min(1).max(365), z.null()]).optional(),
+    remind_after_days: z
+      .union([z.int().min(1).max(365), z.null().nullable()])
+      .optional(),
     escalate_after_days: z
-      .union([z.int().min(1).max(365), z.null()])
+      .union([z.int().min(1).max(365), z.null().nullable()])
       .optional(),
     expiry_days_before: z
-      .union([z.array(z.int()).min(1).max(5), z.null()])
+      .union([z.array(z.int()).min(1).max(5), z.null().nullable()])
       .optional(),
   })
   .describe(

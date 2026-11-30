@@ -7,7 +7,7 @@ import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 
 export const userRoleAssignmentUpdateSchema = z.object({
-  scope: z.union([roleAssignmentScopeSchema, z.null()]).optional(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  effective_to: z.union([z.iso.datetime(), z.null()]).optional(),
+  scope: z.union([roleAssignmentScopeSchema, z.null().nullable()]).optional(),
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

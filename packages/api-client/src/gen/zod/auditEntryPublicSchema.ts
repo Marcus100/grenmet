@@ -12,10 +12,10 @@ export const auditEntryPublicSchema = z.object({
   record_label: z.string(),
   record_id: z.string(),
   action: z.string(),
-  actor_user_id: z.union([z.uuid(), z.null()]),
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]),
   actor_name: z.string(),
-  actor_session: z.union([z.string(), z.null()]).optional(),
-  actor_app: z.union([z.string(), z.null()]).optional(),
+  actor_session: z.union([z.string(), z.null().nullable()]).optional(),
+  actor_app: z.union([z.string(), z.null().nullable()]).optional(),
   changes: z.array(auditChangePublicSchema),
   created_at: z.iso.datetime(),
 });

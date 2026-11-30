@@ -15,7 +15,7 @@ export const platformOrganisationCreateSchema = z.object({
         .string()
         .max(100)
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional()
     .describe(

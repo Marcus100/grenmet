@@ -36,5 +36,5 @@ export const hrListDepartmentMembersErrorSchema = z.union([
 ]);
 
 export const hrListDepartmentMembersPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrListDepartmentMembersPathDepartmentIdSchema,
 });

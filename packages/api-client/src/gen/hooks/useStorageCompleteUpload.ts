@@ -11,35 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storageCompleteUpload } from "../clients/storageCompleteUpload.js";
-import type {
-  StorageCompleteUploadOptions,
-  StorageCompleteUploadStatus200,
-  StorageCompleteUploadStatus401,
-  StorageCompleteUploadStatus403,
-  StorageCompleteUploadStatus404,
-  StorageCompleteUploadStatus409,
-  StorageCompleteUploadStatus422,
-  StorageCompleteUploadStatus503,
-} from "../models/StorageCompleteUpload.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StoredFile } from "../models/StoredFile.js";
+
+type StorageCompleteUploadOptions = {
+  body?: never;
+  path: {
+    upload_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const storageCompleteUploadMutationKey = () =>
   [{ url: "/api/v1/storage/uploads/:upload_id/complete" }] as const;
 
 export function storageCompleteUploadMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storageCompleteUploadMutationKey();
   return mutationOptions<
-    StorageCompleteUploadStatus200,
+    StoredFile,
     ResponseErrorConfig<
-      | StorageCompleteUploadStatus401
-      | StorageCompleteUploadStatus403
-      | StorageCompleteUploadStatus404
-      | StorageCompleteUploadStatus409
-      | StorageCompleteUploadStatus422
-      | StorageCompleteUploadStatus503
+      ApiError | ApiError | ApiError | ApiError | unknown | unknown
     >,
     StorageCompleteUploadOptions,
     TContext
@@ -57,27 +58,31 @@ export function storageCompleteUploadMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/storage/uploads/{upload_id}/complete`
  * @description Checks the object exists with the declared type and size, then marks it complete.
  * @summary Confirm an organisation upload
- * {@link /api/v1/storage/uploads/:upload_id/complete}
  */
 export function useStorageCompleteUpload<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StorageCompleteUploadStatus200,
+      StoredFile,
       ResponseErrorConfig<
-        | StorageCompleteUploadStatus401
-        | StorageCompleteUploadStatus403
-        | StorageCompleteUploadStatus404
-        | StorageCompleteUploadStatus409
-        | StorageCompleteUploadStatus422
-        | StorageCompleteUploadStatus503
+        ApiError | ApiError | ApiError | ApiError | unknown | unknown
       >,
       StorageCompleteUploadOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +94,18 @@ export function useStorageCompleteUpload<TContext>(
   const baseOptions = storageCompleteUploadMutationOptions(
     config
   ) as UseMutationOptions<
-    StorageCompleteUploadStatus200,
+    StoredFile,
     ResponseErrorConfig<
-      | StorageCompleteUploadStatus401
-      | StorageCompleteUploadStatus403
-      | StorageCompleteUploadStatus404
-      | StorageCompleteUploadStatus409
-      | StorageCompleteUploadStatus422
-      | StorageCompleteUploadStatus503
+      ApiError | ApiError | ApiError | ApiError | unknown | unknown
     >,
     StorageCompleteUploadOptions,
     TContext
   >;
 
   return useMutation<
-    StorageCompleteUploadStatus200,
+    StoredFile,
     ResponseErrorConfig<
-      | StorageCompleteUploadStatus401
-      | StorageCompleteUploadStatus403
-      | StorageCompleteUploadStatus404
-      | StorageCompleteUploadStatus409
-      | StorageCompleteUploadStatus422
-      | StorageCompleteUploadStatus503
+      ApiError | ApiError | ApiError | ApiError | unknown | unknown
     >,
     StorageCompleteUploadOptions,
     TContext
@@ -122,14 +117,9 @@ export function useStorageCompleteUpload<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StorageCompleteUploadStatus200,
+    StoredFile,
     ResponseErrorConfig<
-      | StorageCompleteUploadStatus401
-      | StorageCompleteUploadStatus403
-      | StorageCompleteUploadStatus404
-      | StorageCompleteUploadStatus409
-      | StorageCompleteUploadStatus422
-      | StorageCompleteUploadStatus503
+      ApiError | ApiError | ApiError | ApiError | unknown | unknown
     >,
     StorageCompleteUploadOptions,
     TContext

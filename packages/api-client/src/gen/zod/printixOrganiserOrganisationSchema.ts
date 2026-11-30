@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * An organisation the signed-in person may run Printix organiser routes for.
+ */
 export const printixOrganiserOrganisationSchema = z
   .object({
     id: z.string(),

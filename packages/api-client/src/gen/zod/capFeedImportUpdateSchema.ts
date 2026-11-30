@@ -7,7 +7,7 @@ import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
 export const capFeedImportUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(255), z.null()]).optional(),
-  url: z.union([z.string().min(1).max(1000), z.null()]).optional(),
-  status: z.union([capIntegrationStatusSchema, z.null()]).optional(),
+  name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  url: z.union([z.string().min(1).max(1000), z.null().nullable()]).optional(),
+  status: z.union([capIntegrationStatusSchema, z.null().nullable()]).optional(),
 });

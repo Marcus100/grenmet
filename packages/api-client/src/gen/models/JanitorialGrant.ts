@@ -7,13 +7,11 @@ export type JanitorialGrant = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   userId: string;
   name: string | null;
@@ -22,13 +20,11 @@ export type JanitorialGrant = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   grantedBy: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   grantedAt: string;
 };

@@ -6,6 +6,11 @@
 import * as z from "zod";
 import { bookingSetupItemKeySchema } from "./bookingSetupItemKeySchema.js";
 
+/**
+ * One checklist item. ``services``: at least one active service. ``hours``: an
+ * active provider with working hours who offers an active service. ``contact``: a
+ * phone, WhatsApp, Instagram or email. ``branding``: a logo or colour (optional).
+ */
 export const bookingSetupItemSchema = z
   .object({
     key: bookingSetupItemKeySchema,

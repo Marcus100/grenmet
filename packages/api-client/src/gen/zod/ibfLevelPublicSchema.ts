@@ -7,5 +7,5 @@ import * as z from "zod";
 
 export const ibfLevelPublicSchema = z.object({
   label: z.string(),
-  percent: z.union([z.int(), z.null()]).optional(),
+  percent: z.union([z.int(), z.null().nullable()]).optional(),
 });

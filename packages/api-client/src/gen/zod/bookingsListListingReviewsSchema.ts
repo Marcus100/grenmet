@@ -15,6 +15,9 @@ export const bookingsListListingReviewsQueryQueueSchema =
     .default("pending")
     .describe("Which listings to show.");
 
+/**
+ * Page number (1-indexed)
+ */
 export const bookingsListListingReviewsQueryPageSchema = z
   .int()
   .min(1)
@@ -23,6 +26,9 @@ export const bookingsListListingReviewsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const bookingsListListingReviewsQuerySizeSchema = z
   .int()
   .min(1)
@@ -57,22 +63,7 @@ export const bookingsListListingReviewsErrorSchema = z.union([
 ]);
 
 export const bookingsListListingReviewsQuerySchema = z.object({
-  queue: bookingListingQueueSchema
-    .optional()
-    .default("pending")
-    .describe("Which listings to show."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  queue: bookingsListListingReviewsQueryQueueSchema,
+  page: bookingsListListingReviewsQueryPageSchema,
+  size: bookingsListListingReviewsQuerySizeSchema,
 });

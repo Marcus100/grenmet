@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialCatalogueSchema } from "./janitorialCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site code, e.g. GND or CRU
+ */
 export const janitorialGetCatalogueQuerySiteSchema = z
-  .union([z.string().regex(/^[A-Za-z]{3}$/), z.null()])
+  .union([z.string().regex(/^[A-Za-z]{3}$/), z.null().nullable()])
   .optional()
   .describe("Site code, e.g. GND or CRU");
 
@@ -43,8 +46,5 @@ export const janitorialGetCatalogueErrorSchema = z.union([
 ]);
 
 export const janitorialGetCatalogueQuerySchema = z.object({
-  site: z
-    .union([z.string().regex(/^[A-Za-z]{3}$/), z.null()])
-    .optional()
-    .describe("Site code, e.g. GND or CRU"),
+  site: janitorialGetCatalogueQuerySiteSchema,
 });

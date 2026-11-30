@@ -12,8 +12,11 @@ export const organisationsDeleteMemberPathOrganisationIdSchema = z.string();
 
 export const organisationsDeleteMemberPathMembershipIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsDeleteMemberHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
@@ -66,15 +69,11 @@ export const organisationsDeleteMemberErrorSchema = z.union([
 ]);
 
 export const organisationsDeleteMemberPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsDeleteMemberPathOrganisationIdSchema,
+  membership_id: organisationsDeleteMemberPathMembershipIdSchema,
 });
 
 export const organisationsDeleteMemberHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsDeleteMemberHeaderXBarrelsOrganisationSchema,
 });

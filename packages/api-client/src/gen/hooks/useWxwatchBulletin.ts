@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchBulletin } from "../clients/wxwatchBulletin.js";
-import type {
-  WxwatchBulletinOptions,
-  WxwatchBulletinStatus200,
-  WxwatchBulletinStatus401,
-  WxwatchBulletinStatus403,
-  WxwatchBulletinStatus404,
-  WxwatchBulletinStatus422,
-} from "../models/WxwatchBulletin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ArchiveBulletin } from "../models/ArchiveBulletin.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchBulletinOptions = {
+  body?: never;
+  path: {
+    edition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchBulletinQueryKey = ({
   path,
@@ -33,19 +38,19 @@ type WxwatchBulletinQueryKey = ReturnType<typeof wxwatchBulletinQueryKey>;
 export function wxwatchBulletinQueryOptions(
   { path }: WxwatchBulletinOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchBulletinQueryKey({ path });
   return queryOptions<
-    WxwatchBulletinStatus200,
+    ArchiveBulletin,
     ResponseErrorConfig<
-      | WxwatchBulletinStatus401
-      | WxwatchBulletinStatus403
-      | WxwatchBulletinStatus404
-      | WxwatchBulletinStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WxwatchBulletinStatus200,
+    ArchiveBulletin,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function wxwatchBulletinQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/archive/{edition_id}/bulletin`
  * @description Returns the bulletin associated with one archived weather-image edition.
  * @summary Get an archived bulletin
- * {@link /api/v1/wxwatch/archive/:edition_id/bulletin}
  */
 export function useWxwatchBulletin<
-  TData = WxwatchBulletinStatus200,
-  TQueryData = WxwatchBulletinStatus200,
+  TData = ArchiveBulletin,
+  TQueryData = ArchiveBulletin,
   TQueryKey extends QueryKey = WxwatchBulletinQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useWxwatchBulletin<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchBulletinStatus200,
+        ArchiveBulletin,
         ResponseErrorConfig<
-          | WxwatchBulletinStatus401
-          | WxwatchBulletinStatus403
-          | WxwatchBulletinStatus404
-          | WxwatchBulletinStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useWxwatchBulletin<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,14 +124,9 @@ export function useWxwatchBulletin<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchBulletinStatus401
-      | WxwatchBulletinStatus403
-      | WxwatchBulletinStatus404
-      | WxwatchBulletinStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

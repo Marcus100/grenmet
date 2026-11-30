@@ -9,7 +9,7 @@ import { gradeSetupSchema } from "./gradeSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetSetupGradesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetSetupGradesStatus200Schema = z.array(gradeSetupSchema);
@@ -41,5 +41,5 @@ export const hrGetSetupGradesErrorSchema = z.union([
 ]);
 
 export const hrGetSetupGradesQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupGradesQueryOrganisationIdSchema,
 });

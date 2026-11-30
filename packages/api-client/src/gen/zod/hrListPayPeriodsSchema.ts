@@ -9,11 +9,11 @@ import { payPeriodsPublicSchema } from "./payPeriodsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListPayPeriodsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const hrListPayPeriodsQueryCalendarIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrListPayPeriodsQuerySkipSchema = z
@@ -69,8 +69,8 @@ export const hrListPayPeriodsErrorSchema = z.union([
 ]);
 
 export const hrListPayPeriodsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  calendar_id: z.union([z.uuid(), z.null()]).optional(),
-  skip: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(500).optional().default(50),
+  organisation_id: hrListPayPeriodsQueryOrganisationIdSchema,
+  calendar_id: hrListPayPeriodsQueryCalendarIdSchema,
+  skip: hrListPayPeriodsQuerySkipSchema,
+  limit: hrListPayPeriodsQueryLimitSchema,
 });

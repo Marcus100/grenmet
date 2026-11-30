@@ -37,5 +37,5 @@ export const hrDownloadDocumentErrorSchema = z.union([
 ]);
 
 export const hrDownloadDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrDownloadDocumentPathDocumentIdSchema,
 });

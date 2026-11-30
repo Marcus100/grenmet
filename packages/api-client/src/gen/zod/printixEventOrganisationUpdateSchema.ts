@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const printixEventOrganisationUpdateSchema = z.object({
   organisation_id: z
-    .union([z.string().max(100), z.null()])
+    .union([z.string().max(100), z.null().nullable()])
     .describe(
       "The owning organisation, or null to take the event away from every organisation."
     ),

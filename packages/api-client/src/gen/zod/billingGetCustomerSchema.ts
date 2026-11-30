@@ -40,5 +40,5 @@ export const billingGetCustomerErrorSchema = z.union([
 ]);
 
 export const billingGetCustomerPathSchema = z.object({
-  customer_id: z.uuid(),
+  customer_id: billingGetCustomerPathCustomerIdSchema,
 });

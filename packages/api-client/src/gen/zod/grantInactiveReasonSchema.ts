@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Why a listed grant gives no access. Only set when the grant is not active (#1501).
+ */
 export const grantInactiveReasonSchema = z
   .enum(["granter_inactive"])
   .describe(

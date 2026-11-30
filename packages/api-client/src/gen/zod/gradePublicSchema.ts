@@ -9,5 +9,5 @@ export const gradePublicSchema = z.object({
   code: z.string(),
   label: z.string(),
   rank: z.int(),
-  establishment_band: z.union([z.string(), z.null()]).optional(),
+  establishment_band: z.union([z.string(), z.null().nullable()]).optional(),
 });

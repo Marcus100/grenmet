@@ -8,7 +8,7 @@ import * as z from "zod";
 export const vapidPublicKeySchema = z.object({
   enabled: z.boolean().describe("False when browser push is not configured."),
   public_key: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe("applicationServerKey for pushManager.subscribe."),
 });

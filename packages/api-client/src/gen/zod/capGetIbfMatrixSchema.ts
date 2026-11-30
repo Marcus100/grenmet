@@ -38,5 +38,5 @@ export const capGetIbfMatrixErrorSchema = z.union([
 ]);
 
 export const capGetIbfMatrixQuerySchema = z.object({
-  kind: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+  kind: capGetIbfMatrixQueryKindSchema,
 });

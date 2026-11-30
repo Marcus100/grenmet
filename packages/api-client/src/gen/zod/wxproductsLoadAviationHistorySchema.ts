@@ -34,5 +34,5 @@ export const wxproductsLoadAviationHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadAviationHistoryPathSchema = z.object({
-  draft_id: z.uuid(),
+  draft_id: wxproductsLoadAviationHistoryPathDraftIdSchema,
 });

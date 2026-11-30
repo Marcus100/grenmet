@@ -8,6 +8,6 @@ import { areaViewSchema } from "./areaViewSchema.js";
 
 export const sectionViewSchema = z.object({
   areas: z.array(areaViewSchema),
-  id: z.union([z.int(), z.null()]),
-  name: z.union([z.string(), z.null()]),
+  id: z.union([z.int(), z.null().nullable()]),
+  name: z.union([z.string(), z.null().nullable()]),
 });

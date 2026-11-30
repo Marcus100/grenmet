@@ -9,13 +9,16 @@ import { registerObservationListSchema } from "./registerObservationListSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const eregisterListRegisterObservationsQueryStationIdSchema = z
-  .union([z.string().max(64), z.null()])
+  .union([z.string().max(64), z.null().nullable()])
   .optional();
 
 export const eregisterListRegisterObservationsQueryKindSchema = z
-  .union([z.string().regex(/^(SYNOP|METAR|SPECI)$/), z.null()])
+  .union([z.string().regex(/^(SYNOP|METAR|SPECI)$/), z.null().nullable()])
   .optional();
 
+/**
+ * Only observations in these QC states, comma separated. Awaiting acceptance: draft,qc_pending.
+ */
 export const eregisterListRegisterObservationsQueryStateSchema = z
   .union([
     z
@@ -23,36 +26,48 @@ export const eregisterListRegisterObservationsQueryStateSchema = z
       .regex(
         /^(draft|qc_pending|accepted|rejected|superseded|historical)(,(draft|qc_pending|accepted|rejected|superseded|historical))*$/
       ),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional()
   .describe(
     "Only observations in these QC states, comma separated. Awaiting acceptance: draft,qc_pending."
   );
 
+/**
+ * true: only reviewed observations; false: only unreviewed (the review queue is state=accepted, reviewed=false).
+ */
 export const eregisterListRegisterObservationsQueryReviewedSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional()
   .describe(
     "true: only reviewed observations; false: only unreviewed (the review queue is state=accepted, reviewed=false)."
   );
 
+/**
+ * Only observations for exactly this UTC time (to find the record occupying an hour).
+ */
 export const eregisterListRegisterObservationsQueryObservedAtSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional()
   .describe(
     "Only observations for exactly this UTC time (to find the record occupying an hour)."
   );
 
+/**
+ * Only observations at or after this UTC time (inclusive start of a range).
+ */
 export const eregisterListRegisterObservationsQueryObservedFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional()
   .describe(
     "Only observations at or after this UTC time (inclusive start of a range)."
   );
 
+/**
+ * Only observations before this UTC time (exclusive end of a range).
+ */
 export const eregisterListRegisterObservationsQueryObservedToSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional()
   .describe(
     "Only observations before this UTC time (exclusive end of a range)."
@@ -96,47 +111,13 @@ export const eregisterListRegisterObservationsErrorSchema = z.union([
 ]);
 
 export const eregisterListRegisterObservationsQuerySchema = z.object({
-  station_id: z.union([z.string().max(64), z.null()]).optional(),
-  kind: z
-    .union([z.string().regex(/^(SYNOP|METAR|SPECI)$/), z.null()])
-    .optional(),
-  state: z
-    .union([
-      z
-        .string()
-        .regex(
-          /^(draft|qc_pending|accepted|rejected|superseded|historical)(,(draft|qc_pending|accepted|rejected|superseded|historical))*$/
-        ),
-      z.null(),
-    ])
-    .optional()
-    .describe(
-      "Only observations in these QC states, comma separated. Awaiting acceptance: draft,qc_pending."
-    ),
-  reviewed: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "true: only reviewed observations; false: only unreviewed (the review queue is state=accepted, reviewed=false)."
-    ),
-  observed_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "Only observations for exactly this UTC time (to find the record occupying an hour)."
-    ),
-  observed_from: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "Only observations at or after this UTC time (inclusive start of a range)."
-    ),
-  observed_to: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "Only observations before this UTC time (exclusive end of a range)."
-    ),
-  limit: z.int().min(1).max(500).optional().default(100),
-  offset: z.int().min(0).max(10000000).optional().default(0),
+  station_id: eregisterListRegisterObservationsQueryStationIdSchema,
+  kind: eregisterListRegisterObservationsQueryKindSchema,
+  state: eregisterListRegisterObservationsQueryStateSchema,
+  reviewed: eregisterListRegisterObservationsQueryReviewedSchema,
+  observed_at: eregisterListRegisterObservationsQueryObservedAtSchema,
+  observed_from: eregisterListRegisterObservationsQueryObservedFromSchema,
+  observed_to: eregisterListRegisterObservationsQueryObservedToSchema,
+  limit: eregisterListRegisterObservationsQueryLimitSchema,
+  offset: eregisterListRegisterObservationsQueryOffsetSchema,
 });

@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const rosterRulesPublicSchema = z.object({
   department_id: z.string(),
-  min_rest_hours: z.union([z.string(), z.null()]).optional(),
-  max_consecutive_days: z.union([z.int(), z.null()]).optional(),
-  max_weekly_hours: z.union([z.string(), z.null()]).optional(),
+  min_rest_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  max_consecutive_days: z.union([z.int(), z.null().nullable()]).optional(),
+  max_weekly_hours: z.union([z.string(), z.null().nullable()]).optional(),
 });

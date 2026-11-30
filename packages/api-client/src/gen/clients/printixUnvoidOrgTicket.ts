@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixUnvoidOrgTicketOptions,
-  PrintixUnvoidOrgTicketResponses,
-} from "../models/PrintixUnvoidOrgTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPublic } from "../models/PrintixTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixUnvoidOrgTicketResponses = {
+  "200": PrintixTicketPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/org/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. Needs printix.events.manage.
  * @summary Restore a void ticket of my organisation's event
- * {@link /api/v1/printix/org/tickets/:ticket_id/unvoid}
  */
 export function printixUnvoidOrgTicket<ThrowOnError extends boolean = true>(
-  options: Options<PrintixUnvoidOrgTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixUnvoidOrgTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PrintixUnvoidOrgTicketResponses, ThrowOnError>
+  >(
+    apiClient<PrintixUnvoidOrgTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/org/tickets/{ticket_id}/unvoid",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixUnvoidOrgTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

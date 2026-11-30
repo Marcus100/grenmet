@@ -15,12 +15,10 @@ export type PrintixEventAnalytics = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   /**
    * @description The clock all buckets follow: America/Grenada.
-   * @type string
    */
   timezone: string;
   issued: number;
@@ -28,7 +26,6 @@ export type PrintixEventAnalytics = {
   admitted: number;
   /**
    * @description Valid tickets not yet admitted.
-   * @type integer
    */
   not_yet_in: number;
   /**
@@ -40,12 +37,10 @@ export type PrintixEventAnalytics = {
   admitted_last_10_minutes: number;
   /**
    * @description Admissions in the last ten minutes divided by ten.
-   * @type number
    */
   entry_rate_per_minute: number;
   /**
    * @description Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours).
-   * @type array
    */
   arrivals: PrintixArrivalBucket[];
   busiest_5_minutes?: PrintixBusyPeriod | null;

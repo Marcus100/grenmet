@@ -11,6 +11,6 @@ export const paymentAttemptPublicSchema = z.object({
   id: z.uuid(),
   provider: providerKeySchema,
   status: attemptStatusSchema,
-  failure_code: z.union([z.string(), z.null()]),
+  failure_code: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
 });

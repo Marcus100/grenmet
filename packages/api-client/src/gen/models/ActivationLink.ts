@@ -8,7 +8,6 @@ export type ActivationLink = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

@@ -34,5 +34,5 @@ export const wxproductsGetPublicTropicalSystemErrorSchema = z.union([
 ]);
 
 export const wxproductsGetPublicTropicalSystemPathSchema = z.object({
-  system_id: z.uuid(),
+  system_id: wxproductsGetPublicTropicalSystemPathSystemIdSchema,
 });

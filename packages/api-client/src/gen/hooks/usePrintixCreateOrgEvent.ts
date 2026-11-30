@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixCreateOrgEvent } from "../clients/printixCreateOrgEvent.js";
-import type {
-  PrintixCreateOrgEventOptions,
-  PrintixCreateOrgEventStatus201,
-  PrintixCreateOrgEventStatus400,
-  PrintixCreateOrgEventStatus401,
-  PrintixCreateOrgEventStatus403,
-  PrintixCreateOrgEventStatus422,
-} from "../models/PrintixCreateOrgEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPublic } from "../models/PrintixEventPublic.js";
+import type { PrintixOrgEventCreate } from "../models/PrintixOrgEventCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixCreateOrgEventOptions = {
+  body: PrintixOrgEventCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixCreateOrgEventMutationKey = () =>
   [{ url: "/api/v1/printix/org/events" }] as const;
 
 export function printixCreateOrgEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixCreateOrgEventMutationKey();
   return mutationOptions<
-    PrintixCreateOrgEventStatus201,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCreateOrgEventStatus400
-      | PrintixCreateOrgEventStatus401
-      | PrintixCreateOrgEventStatus403
-      | PrintixCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCreateOrgEventOptions,
     TContext
@@ -53,25 +58,31 @@ export function printixCreateOrgEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/org/events`
  * @description Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs printix.events.manage.
  * @summary Create a Printix event for my organisation
- * {@link /api/v1/printix/org/events}
  */
 export function usePrintixCreateOrgEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixCreateOrgEventStatus201,
+      PrintixEventPublic,
       ResponseErrorConfig<
-        | PrintixCreateOrgEventStatus400
-        | PrintixCreateOrgEventStatus401
-        | PrintixCreateOrgEventStatus403
-        | PrintixCreateOrgEventStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixCreateOrgEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function usePrintixCreateOrgEvent<TContext>(
   const baseOptions = printixCreateOrgEventMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixCreateOrgEventStatus201,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCreateOrgEventStatus400
-      | PrintixCreateOrgEventStatus401
-      | PrintixCreateOrgEventStatus403
-      | PrintixCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCreateOrgEventOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixCreateOrgEventStatus201,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCreateOrgEventStatus400
-      | PrintixCreateOrgEventStatus401
-      | PrintixCreateOrgEventStatus403
-      | PrintixCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCreateOrgEventOptions,
     TContext
@@ -112,12 +117,9 @@ export function usePrintixCreateOrgEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixCreateOrgEventStatus201,
+    PrintixEventPublic,
     ResponseErrorConfig<
-      | PrintixCreateOrgEventStatus400
-      | PrintixCreateOrgEventStatus401
-      | PrintixCreateOrgEventStatus403
-      | PrintixCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixCreateOrgEventOptions,
     TContext

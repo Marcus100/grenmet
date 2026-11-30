@@ -8,8 +8,8 @@ import * as z from "zod";
 export const bookingServicePublicSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  category: z.union([z.string(), z.null()]),
-  description: z.union([z.string(), z.null()]),
+  category: z.union([z.string(), z.null().nullable()]),
+  description: z.union([z.string(), z.null().nullable()]),
   duration_min: z.int(),
   buffer_before_min: z.int(),
   buffer_after_min: z.int(),
@@ -20,9 +20,13 @@ export const bookingServicePublicSchema = z.object({
   sort_order: z.int(),
   is_add_on: z.boolean().optional().default(false),
   also_add_on: z.boolean().optional().default(false),
-  add_on_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  add_on_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
   new_clients_only: z.boolean().optional().default(false),
-  first_visit_lead_days: z.union([z.int(), z.null()]).optional(),
-  first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
-  rebook_after_days: z.union([z.int(), z.null()]).optional(),
+  first_visit_lead_days: z.union([z.int(), z.null().nullable()]).optional(),
+  first_visit_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  rebook_after_days: z.union([z.int(), z.null().nullable()]).optional(),
 });

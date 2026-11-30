@@ -16,8 +16,8 @@ export const stockMovementPublicSchema = z.object({
   kind: movementKindSchema,
   quantity_delta: z.int(),
   balance_after: z.int(),
-  reason: z.union([z.string(), z.null()]),
-  requisition_id: z.union([z.uuid(), z.null()]),
+  reason: z.union([z.string(), z.null().nullable()]),
+  requisition_id: z.union([z.uuid(), z.null().nullable()]),
   created_by_user_id: z.uuid(),
   created_at: z.iso.datetime(),
 });

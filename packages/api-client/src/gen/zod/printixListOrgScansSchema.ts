@@ -10,6 +10,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixListOrgScansPathEventIdSchema = z.uuid();
 
+/**
+ * Page number (1-indexed)
+ */
 export const printixListOrgScansQueryPageSchema = z
   .int()
   .min(1)
@@ -18,6 +21,9 @@ export const printixListOrgScansQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Scans per page
+ */
 export const printixListOrgScansQuerySizeSchema = z
   .int()
   .min(1)
@@ -26,8 +32,11 @@ export const printixListOrgScansQuerySizeSchema = z
   .default(20)
   .describe("Scans per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixListOrgScansHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -68,31 +77,14 @@ export const printixListOrgScansErrorSchema = z.union([
 ]);
 
 export const printixListOrgScansPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixListOrgScansPathEventIdSchema,
 });
 
 export const printixListOrgScansQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .default(20)
-    .describe("Scans per page"),
+  page: printixListOrgScansQueryPageSchema,
+  size: printixListOrgScansQuerySizeSchema,
 });
 
 export const printixListOrgScansHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation": printixListOrgScansHeaderXBarrelsOrganisationSchema,
 });

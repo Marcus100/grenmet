@@ -35,5 +35,5 @@ export const authGetOnboardingStatusErrorSchema = z.union([
 ]);
 
 export const authGetOnboardingStatusPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authGetOnboardingStatusPathUserIdSchema,
 });

@@ -21,7 +21,7 @@ export const capSuggestIbfQueryImpactSchema =
   capProfileCellTextPropertiesImpactEnumSchema;
 
 export const capSuggestIbfQuerySubtypeSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
 export const capSuggestIbfStatus200Schema = ibfSuggestionSchema.describe(
@@ -50,8 +50,8 @@ export const capSuggestIbfErrorSchema = z.union([
 ]);
 
 export const capSuggestIbfQuerySchema = z.object({
-  kind: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
-  likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
-  impact: capProfileCellTextPropertiesImpactEnumSchema,
-  subtype: z.union([z.string().max(200), z.null()]).optional(),
+  kind: capSuggestIbfQueryKindSchema,
+  likelihood: capSuggestIbfQueryLikelihoodSchema,
+  impact: capSuggestIbfQueryImpactSchema,
+  subtype: capSuggestIbfQuerySubtypeSchema,
 });

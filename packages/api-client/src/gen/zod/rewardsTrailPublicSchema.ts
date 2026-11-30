@@ -10,12 +10,12 @@ import { trailStatusSchema } from "./trailStatusSchema.js";
 
 export const rewardsTrailPublicSchema = z.object({
   id: z.uuid(),
-  organisation_id: z.union([z.string(), z.null()]),
+  organisation_id: z.union([z.string(), z.null().nullable()]),
   name: z.string(),
   description: z.string(),
   kind: trailKindSchema,
-  starts_on: z.union([z.iso.date(), z.null()]),
-  ends_on: z.union([z.iso.date(), z.null()]),
+  starts_on: z.union([z.iso.date(), z.null().nullable()]),
+  ends_on: z.union([z.iso.date(), z.null().nullable()]),
   status: trailStatusSchema,
   stops: z.array(rewardsTrailStopPublicSchema),
 });

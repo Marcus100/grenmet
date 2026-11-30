@@ -1,15 +1,12 @@
 "use client";
 
 import {
-  type ApiError,
-  type EregisterValidationError,
   eregisterAcceptRegisterObservation,
   eregisterListRegisterObservations,
   eregisterRejectRegisterObservation,
   eregisterReopenRegisterObservation,
   eregisterReviewRegisterObservation,
   type RegisterObservationRead,
-  type ValidationErrorResponse,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
@@ -117,7 +114,8 @@ function utcLabel(iso: string): string {
 /** The four decision calls answer the same shapes; one type lets them share a caller. */
 interface DecisionResult {
   data?: RegisterObservationRead;
-  error?: ApiError | EregisterValidationError | ValidationErrorResponse;
+  /** Callers only inspect the error body; the generated per-status union (which now includes an empty body) is not needed here. */
+  error?: unknown;
   response?: Response;
 }
 

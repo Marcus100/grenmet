@@ -12,9 +12,9 @@ export const capProfileRuleSchema = z.object({
   level: capProfileDraftRequestPropertiesLevelEnumSchema.optional(),
   metric: z.string().max(200).optional().default(""),
   operator: capProfileRulePropertiesOperatorEnumSchema.optional().default(">="),
-  threshold: z.union([z.number(), z.null()]).optional(),
+  threshold: z.union([z.number(), z.null().nullable()]).optional(),
   unit: z.string().max(50).optional().default(""),
-  duration_minutes: z.union([z.int().min(1), z.null()]).optional(),
+  duration_minutes: z.union([z.int().min(1), z.null().nullable()]).optional(),
   area: z.string().max(1000).optional().default(""),
   evidence: z.string().max(2000).optional().default(""),
 });

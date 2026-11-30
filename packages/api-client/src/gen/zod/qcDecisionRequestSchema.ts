@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const qcDecisionRequestSchema = z.object({
   reason: z
-    .union([z.string().max(1000), z.null()])
+    .union([z.string().max(1000), z.null().nullable()])
     .optional()
     .describe("Required to reject or reopen; optional note when accepting."),
 });

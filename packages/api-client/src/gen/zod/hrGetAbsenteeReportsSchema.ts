@@ -9,9 +9,12 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetAbsenteeReportsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetAbsenteeReportsQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const hrGetAbsenteeReportsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetAbsenteeReportsQuerySizeSchema = z
   .int()
   .min(1)
@@ -49,19 +55,7 @@ export const hrGetAbsenteeReportsErrorSchema = z.union([
 ]);
 
 export const hrGetAbsenteeReportsQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetAbsenteeReportsQueryDepartmentIdSchema,
+  page: hrGetAbsenteeReportsQueryPageSchema,
+  size: hrGetAbsenteeReportsQuerySizeSchema,
 });

@@ -41,5 +41,5 @@ export const eventsGetMyOrderErrorSchema = z.union([
 ]);
 
 export const eventsGetMyOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsGetMyOrderPathOrderIdSchema,
 });

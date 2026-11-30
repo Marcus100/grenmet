@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPeriod } from "../clients/hrGetPeriod.js";
-import type {
-  HrGetPeriodOptions,
-  HrGetPeriodStatus200,
-  HrGetPeriodStatus403,
-  HrGetPeriodStatus404,
-  HrGetPeriodStatus422,
-} from "../models/HrGetPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodDetails } from "../models/RosterPeriodDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPeriodOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPeriodQueryKey = ({
   path,
@@ -30,16 +36,17 @@ type HrGetPeriodQueryKey = ReturnType<typeof hrGetPeriodQueryKey>;
 export function hrGetPeriodQueryOptions(
   { path }: HrGetPeriodOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPeriodQueryKey({ path });
   return queryOptions<
-    HrGetPeriodStatus200,
-    ResponseErrorConfig<
-      HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
-    >,
-    HrGetPeriodStatus200,
+    RosterPeriodDetails,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RosterPeriodDetails,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +62,13 @@ export function hrGetPeriodQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}`
  * @description Return a roster period and its assignments. Requires roster.view permission.
  * @summary Get roster period details
- * {@link /api/v1/hr/rosters/periods/:period_id}
  */
 export function useHrGetPeriod<
-  TData = HrGetPeriodStatus200,
-  TQueryData = HrGetPeriodStatus200,
+  TData = RosterPeriodDetails,
+  TQueryData = RosterPeriodDetails,
   TQueryKey extends QueryKey = HrGetPeriodQueryKey,
 >(
   {
@@ -70,17 +77,24 @@ export function useHrGetPeriod<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPeriodStatus200,
-        ResponseErrorConfig<
-          HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
-        >,
+        RosterPeriodDetails,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,12 +113,8 @@ export function useHrGetPeriod<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

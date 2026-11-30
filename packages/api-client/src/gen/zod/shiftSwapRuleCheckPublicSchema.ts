@@ -7,6 +7,9 @@ import * as z from "zod";
 import { rosterRulesPublicSchema } from "./rosterRulesPublicSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
+/**
+ * Warn-only rule breaches the exchange would introduce, never blocking it.
+ */
 export const shiftSwapRuleCheckPublicSchema = z
   .object({
     shift_swap_id: z.uuid(),

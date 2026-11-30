@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsOrgCancelEventPathListingIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgCancelEventHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
@@ -60,14 +63,10 @@ export const eventsOrgCancelEventErrorSchema = z.union([
 export const eventsOrgCancelEventBodySchema = orgEventCancelSchema;
 
 export const eventsOrgCancelEventPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOrgCancelEventPathListingIdSchema,
 });
 
 export const eventsOrgCancelEventHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgCancelEventHeaderXBarrelsOrganisationSchema,
 });

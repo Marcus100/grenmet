@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const rewardsUpdateProgramPathProgramIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsUpdateProgramHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const rewardsUpdateProgramErrorSchema = z.union([
 export const rewardsUpdateProgramBodySchema = programUpdateSchema;
 
 export const rewardsUpdateProgramPathSchema = z.object({
-  program_id: z.uuid(),
+  program_id: rewardsUpdateProgramPathProgramIdSchema,
 });
 
 export const rewardsUpdateProgramHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsUpdateProgramHeaderXBarrelsOrganisationSchema,
 });

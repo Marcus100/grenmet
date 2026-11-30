@@ -17,7 +17,6 @@ export type ApiKeyPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

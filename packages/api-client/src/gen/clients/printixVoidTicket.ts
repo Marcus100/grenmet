@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixVoidTicketOptions,
-  PrintixVoidTicketResponses,
-} from "../models/PrintixVoidTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPublic } from "../models/PrintixTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixVoidTicketResponses = {
+  "200": PrintixTicketPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/printix/admin/tickets/{ticket_id}/void`
  * @description A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.
  * @summary Void a Printix ticket
- * {@link /api/v1/printix/admin/tickets/:ticket_id/void}
  */
 export function printixVoidTicket<ThrowOnError extends boolean = true>(
-  options: Options<PrintixVoidTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PrintixVoidTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixVoidTicketResponses, ThrowOnError>>(
+    apiClient<PrintixVoidTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/printix/admin/tickets/{ticket_id}/void",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixVoidTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -38,6 +38,6 @@ export const wxproductsLoadAviationDraftsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadAviationDraftsQuerySchema = z.object({
-  kind: aviationDraftReadPropertiesKindEnumSchema,
-  station: z.string().regex(/^[A-Z]{4}$/),
+  kind: wxproductsLoadAviationDraftsQueryKindSchema,
+  station: wxproductsLoadAviationDraftsQueryStationSchema,
 });

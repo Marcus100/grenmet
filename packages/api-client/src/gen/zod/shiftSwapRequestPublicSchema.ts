@@ -9,10 +9,12 @@ import { swapTypeSchema } from "./swapTypeSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
 export const shiftSwapRequestPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
   id: z.uuid(),
   requesting_user_id: z.uuid(),
   counterpart_user_id: z.uuid(),
@@ -22,13 +24,15 @@ export const shiftSwapRequestPublicSchema = z.object({
   source_shift_code: z.string(),
   target_date: z.iso.date(),
   target_shift_code: z.string(),
-  effective_date: z.union([z.iso.date(), z.null()]).optional(),
-  restoration_date: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  effective_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  restoration_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
   counterpart_agreed: z.boolean(),
-  counterpart_agreed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  counterpart_agreed_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

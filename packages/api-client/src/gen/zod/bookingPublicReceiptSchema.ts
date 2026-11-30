@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { bookingPublicDetailSchema } from "./bookingPublicDetailSchema.js";
 
+/**
+ * The answer to a new booking. Only the token's hash is stored with the booking.
+ */
 export const bookingPublicReceiptSchema = z
   .object({
     booking: bookingPublicDetailSchema.describe(
@@ -15,7 +18,7 @@ export const bookingPublicReceiptSchema = z
       .string()
       .describe("Secret for the manage, cancel, reschedule and ICS endpoints."),
     manage_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe("The business's own manage page, when it configured one."),
     payment_required: z
       .boolean()
@@ -25,7 +28,7 @@ export const bookingPublicReceiptSchema = z
         "True when the booking holds the slot but waits for a payment (a deposit or the full price; `status` is `pending_payment`). It is cancelled and the slot released if it is not paid in time. False for a request paid after the business accepts (`booking.pay_after_acceptance`)."
       ),
     checkout_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .optional()
       .describe(
         "Hosted page where the customer pays. Null when no online payment is available and the business records the payment itself."

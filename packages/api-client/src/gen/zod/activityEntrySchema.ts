@@ -12,7 +12,7 @@ export const activityEntrySchema = z.object({
   entity_type: z.string(),
   entity_id: z.string(),
   actor_id: z.uuid(),
-  actor_name: z.union([z.string(), z.null()]).optional(),
+  actor_name: z.union([z.string(), z.null().nullable()]).optional(),
   actor_capacity: activityEntryPropertiesActorCapacityEnumSchema
     .optional()
     .default("member"),

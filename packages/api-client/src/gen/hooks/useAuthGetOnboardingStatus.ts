@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetOnboardingStatus } from "../clients/authGetOnboardingStatus.js";
-import type {
-  AuthGetOnboardingStatusOptions,
-  AuthGetOnboardingStatusStatus200,
-  AuthGetOnboardingStatusStatus403,
-  AuthGetOnboardingStatusStatus404,
-  AuthGetOnboardingStatusStatus422,
-} from "../models/AuthGetOnboardingStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OnboardingStatus } from "../models/OnboardingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetOnboardingStatusOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetOnboardingStatusQueryKey = ({
   path,
@@ -32,18 +38,17 @@ type AuthGetOnboardingStatusQueryKey = ReturnType<
 export function authGetOnboardingStatusQueryOptions(
   { path }: AuthGetOnboardingStatusOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetOnboardingStatusQueryKey({ path });
   return queryOptions<
-    AuthGetOnboardingStatusStatus200,
-    ResponseErrorConfig<
-      | AuthGetOnboardingStatusStatus403
-      | AuthGetOnboardingStatusStatus404
-      | AuthGetOnboardingStatusStatus422
-    >,
-    AuthGetOnboardingStatusStatus200,
+    OnboardingStatus,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    OnboardingStatus,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +64,13 @@ export function authGetOnboardingStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/onboarding/{user_id}`
  * @description Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.
  * @summary Explain account and app readiness
- * {@link /api/v1/auth/onboarding/:user_id}
  */
 export function useAuthGetOnboardingStatus<
-  TData = AuthGetOnboardingStatusStatus200,
-  TQueryData = AuthGetOnboardingStatusStatus200,
+  TData = OnboardingStatus,
+  TQueryData = OnboardingStatus,
   TQueryKey extends QueryKey = AuthGetOnboardingStatusQueryKey,
 >(
   {
@@ -78,19 +83,24 @@ export function useAuthGetOnboardingStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetOnboardingStatusStatus200,
-        ResponseErrorConfig<
-          | AuthGetOnboardingStatusStatus403
-          | AuthGetOnboardingStatusStatus404
-          | AuthGetOnboardingStatusStatus422
-        >,
+        OnboardingStatus,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -110,14 +120,8 @@ export function useAuthGetOnboardingStatus<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetOnboardingStatusStatus403
-      | AuthGetOnboardingStatusStatus404
-      | AuthGetOnboardingStatusStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

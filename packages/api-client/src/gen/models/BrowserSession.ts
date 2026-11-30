@@ -7,7 +7,6 @@ export type BrowserSession = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   userId: string;
   csrfToken: string;

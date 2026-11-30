@@ -39,5 +39,5 @@ export const hrDeleteLeaveRequestErrorSchema = z.union([
 ]);
 
 export const hrDeleteLeaveRequestPathSchema = z.object({
-  leave_request_id: z.uuid(),
+  leave_request_id: hrDeleteLeaveRequestPathLeaveRequestIdSchema,
 });

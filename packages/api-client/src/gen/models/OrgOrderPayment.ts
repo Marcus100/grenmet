@@ -10,7 +10,6 @@ export type OrgOrderPayment = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   intent_id: string;
   provider: ProviderKey;

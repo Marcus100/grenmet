@@ -12,8 +12,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsPostponeEventPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsPostponeEventQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -60,12 +63,9 @@ export const eventsPostponeEventErrorSchema = z.union([
 export const eventsPostponeEventBodySchema = postponeEventSchema;
 
 export const eventsPostponeEventPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsPostponeEventPathListingIdSchema,
 });
 
 export const eventsPostponeEventQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsPostponeEventQueryOrganiserSchema,
 });

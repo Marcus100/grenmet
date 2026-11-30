@@ -9,7 +9,7 @@ export const guidanceSourceSchema = z.object({
   edition_id: z.uuid(),
   product_key: z.string(),
   title: z.string(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   sha256: z.string(),
-  url: z.union([z.string(), z.null()]).optional(),
+  url: z.union([z.string(), z.null().nullable()]).optional(),
 });

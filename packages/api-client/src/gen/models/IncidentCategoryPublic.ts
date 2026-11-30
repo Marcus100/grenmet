@@ -14,7 +14,6 @@ export type IncidentCategoryPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   checklist: IncidentChecklistItemPublic[];

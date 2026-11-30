@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const verificationCaseEventSchema = z.object({
   action: z.string(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
   actor_name: z.string(),
   at: z.iso.datetime(),
 });

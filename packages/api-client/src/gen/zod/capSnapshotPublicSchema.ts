@@ -11,7 +11,7 @@ export const capSnapshotPublicSchema = z.object({
   identifier: z.string(),
   content_hash: z.string(),
   generated_at: z.iso.datetime(),
-  signed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  signing_key_ref: z.union([z.string(), z.null()]).optional(),
-  schema_mismatch: z.union([z.string(), z.null()]).optional(),
+  signed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  signing_key_ref: z.union([z.string(), z.null().nullable()]).optional(),
+  schema_mismatch: z.union([z.string(), z.null().nullable()]).optional(),
 });

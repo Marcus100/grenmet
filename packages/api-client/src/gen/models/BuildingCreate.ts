@@ -10,12 +10,10 @@ export type BuildingCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   /**
    * @default 'other'
-   * @type string | undefined
    */
   kind?: BuildingCreatePropertiesKindEnum;
 };

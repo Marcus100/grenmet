@@ -16,13 +16,11 @@ export type LeaveRequestPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
@@ -30,13 +28,11 @@ export type LeaveRequestPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   days_requested: string;
@@ -58,13 +54,11 @@ export type LeaveRequestPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   organisation_id?: string | null;

@@ -48,5 +48,5 @@ export const eregisterEditStationBodySchema = stationUpdateSchema.describe(
 );
 
 export const eregisterEditStationPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterEditStationPathStationIdSchema,
 });

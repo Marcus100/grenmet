@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateTrainingRecord } from "../clients/hrCreateTrainingRecord.js";
-import type {
-  HrCreateTrainingRecordOptions,
-  HrCreateTrainingRecordStatus201,
-  HrCreateTrainingRecordStatus400,
-  HrCreateTrainingRecordStatus403,
-  HrCreateTrainingRecordStatus422,
-} from "../models/HrCreateTrainingRecord.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingRecordInput } from "../models/TrainingRecordInput.js";
+import type { TrainingRecordPublic } from "../models/TrainingRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTrainingRecordOptions = {
+  body: TrainingRecordInput;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateTrainingRecordMutationKey = () =>
   [{ url: "/api/v1/hr/training-records" }] as const;
 
 export function hrCreateTrainingRecordMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateTrainingRecordMutationKey();
   return mutationOptions<
-    HrCreateTrainingRecordStatus201,
-    ResponseErrorConfig<
-      | HrCreateTrainingRecordStatus400
-      | HrCreateTrainingRecordStatus403
-      | HrCreateTrainingRecordStatus422
-    >,
+    TrainingRecordPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTrainingRecordOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function hrCreateTrainingRecordMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/training-records`
  * @description Requires an active hr.training.manage grant for the employee's department. A completion record does not certify competency.
  * @summary Record an employee training outcome
- * {@link /api/v1/hr/training-records}
  */
 export function useHrCreateTrainingRecord<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateTrainingRecordStatus201,
-      ResponseErrorConfig<
-        | HrCreateTrainingRecordStatus400
-        | HrCreateTrainingRecordStatus403
-        | HrCreateTrainingRecordStatus422
-      >,
+      TrainingRecordPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrCreateTrainingRecordOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useHrCreateTrainingRecord<TContext>(
   const baseOptions = hrCreateTrainingRecordMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateTrainingRecordStatus201,
-    ResponseErrorConfig<
-      | HrCreateTrainingRecordStatus400
-      | HrCreateTrainingRecordStatus403
-      | HrCreateTrainingRecordStatus422
-    >,
+    TrainingRecordPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTrainingRecordOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateTrainingRecordStatus201,
-    ResponseErrorConfig<
-      | HrCreateTrainingRecordStatus400
-      | HrCreateTrainingRecordStatus403
-      | HrCreateTrainingRecordStatus422
-    >,
+    TrainingRecordPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTrainingRecordOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useHrCreateTrainingRecord<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateTrainingRecordStatus201,
-    ResponseErrorConfig<
-      | HrCreateTrainingRecordStatus400
-      | HrCreateTrainingRecordStatus403
-      | HrCreateTrainingRecordStatus422
-    >,
+    TrainingRecordPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTrainingRecordOptions,
     TContext
   >;

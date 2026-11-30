@@ -14,6 +14,9 @@ export const rewardsOrgGetLeaderboardQueryMetricSchema = challengeMetricSchema
   .default("venue_check_ins")
   .describe("Real-world action to rank");
 
+/**
+ * Rows to return (max 50)
+ */
 export const rewardsOrgGetLeaderboardQueryLimitSchema = z
   .int()
   .min(1)
@@ -22,8 +25,11 @@ export const rewardsOrgGetLeaderboardQueryLimitSchema = z
   .default(10)
   .describe("Rows to return (max 50)");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgGetLeaderboardHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -70,24 +76,11 @@ export const rewardsOrgGetLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsOrgGetLeaderboardQuerySchema = z.object({
-  metric: challengeMetricSchema
-    .optional()
-    .default("venue_check_ins")
-    .describe("Real-world action to rank"),
-  limit: z
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10)
-    .describe("Rows to return (max 50)"),
+  metric: rewardsOrgGetLeaderboardQueryMetricSchema,
+  limit: rewardsOrgGetLeaderboardQueryLimitSchema,
 });
 
 export const rewardsOrgGetLeaderboardHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgGetLeaderboardHeaderXBarrelsOrganisationSchema,
 });

@@ -9,7 +9,6 @@ export type ActivityEntry = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   action: string;
@@ -18,13 +17,11 @@ export type ActivityEntry = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   actor_id: string;
   actor_name?: string | null;
   /**
    * @default 'member'
-   * @type string | undefined
    */
   actor_capacity?: ActivityEntryPropertiesActorCapacityEnum;
   summary: {
@@ -33,7 +30,6 @@ export type ActivityEntry = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

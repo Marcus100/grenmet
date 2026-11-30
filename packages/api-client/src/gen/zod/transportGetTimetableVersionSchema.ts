@@ -38,5 +38,5 @@ export const transportGetTimetableVersionErrorSchema = z.union([
 ]);
 
 export const transportGetTimetableVersionPathSchema = z.object({
-  version_id: z.int(),
+  version_id: transportGetTimetableVersionPathVersionIdSchema,
 });

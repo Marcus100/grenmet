@@ -14,7 +14,6 @@ export type ContactConsentPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   recorded_at: string;
 };

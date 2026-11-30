@@ -44,7 +44,7 @@ export const hrGetStatusStaffingErrorSchema = z.union([
 ]);
 
 export const hrGetStatusStaffingQuerySchema = z.object({
-  department_id: z.string(),
-  report_date: z.iso.date(),
-  shift_code: z.string(),
+  department_id: hrGetStatusStaffingQueryDepartmentIdSchema,
+  report_date: hrGetStatusStaffingQueryReportDateSchema,
+  shift_code: hrGetStatusStaffingQueryShiftCodeSchema,
 });

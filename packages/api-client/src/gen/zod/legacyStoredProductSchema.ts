@@ -8,11 +8,11 @@ import { legacyProductPreviewPropertiesKindEnumSchema } from "./legacyProductPre
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const legacyStoredProductSchema = z.object({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   id: z.uuid(),
   values: z.record(z.string(), z.string()),
   revision: z.int(),
-  publishedRevision: z.union([z.int(), z.null()]),
+  publishedRevision: z.union([z.int(), z.null().nullable()]),
   updatedAt: z.iso.datetime(),
   kind: legacyProductPreviewPropertiesKindEnumSchema,
 });

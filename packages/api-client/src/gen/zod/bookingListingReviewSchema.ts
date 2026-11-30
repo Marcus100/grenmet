@@ -6,17 +6,22 @@
 import * as z from "zod";
 import { bookingListingNotShownReasonSchema } from "./bookingListingNotShownReasonSchema.js";
 
+/**
+ * Staff view of one business's home page listing and the flags staff review.
+ */
 export const bookingListingReviewSchema = z
   .object({
     organisation_id: z.string(),
     public_slug: z.string(),
     display_name: z.string(),
     listed: z.boolean(),
-    listing_approved_at: z.union([z.iso.datetime(), z.null()]),
-    listing_approved_by_user_id: z.union([z.uuid(), z.null()]),
+    listing_approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    listing_approved_by_user_id: z.union([z.uuid(), z.null().nullable()]),
     self_created: z.boolean(),
-    owner_left_at: z.union([z.iso.datetime(), z.null()]),
-    sender_name_flagged_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    owner_left_at: z.union([z.iso.datetime(), z.null().nullable()]),
+    sender_name_flagged_at: z
+      .union([z.iso.datetime(), z.null().nullable()])
+      .optional(),
     on_home_page: z
       .boolean()
       .optional()

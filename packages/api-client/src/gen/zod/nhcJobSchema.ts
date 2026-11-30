@@ -13,8 +13,10 @@ export const nhcJobSchema = z.object({
   kind: nhcJobPropertiesKindEnumSchema,
   status: nhcJobPropertiesStatusEnumSchema,
   created_at: z.iso.datetime(),
-  started_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  finished_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  result: z.union([z.record(z.string(), jsonValueSchema), z.null()]).optional(),
-  error: z.union([z.string(), z.null()]).optional(),
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  finished_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  result: z
+    .union([z.record(z.string(), jsonValueSchema), z.null().nullable()])
+    .optional(),
+  error: z.union([z.string(), z.null().nullable()]).optional(),
 });

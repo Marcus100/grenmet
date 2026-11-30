@@ -60,6 +60,6 @@ export const rewardsOptInToLeaderboardBodySchema =
   );
 
 export const rewardsOptInToLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsOptInToLeaderboardPathScopeKindSchema,
+  scope_id: rewardsOptInToLeaderboardPathScopeIdSchema,
 });

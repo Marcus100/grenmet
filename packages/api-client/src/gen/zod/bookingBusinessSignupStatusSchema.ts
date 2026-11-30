@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * Whether a business can sign itself up right now (ADR-0066). Public, so the home
+ * page and the Studio can offer the sign-up only while it works.
+ */
 export const bookingBusinessSignupStatusSchema = z
   .object({
     enabled: z

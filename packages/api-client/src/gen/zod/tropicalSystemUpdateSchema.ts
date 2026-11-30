@@ -8,36 +8,45 @@ import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystemPublicPropertiesStatusEnumSchema.js";
 import { tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema } from "./tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema.js";
 
+/**
+ * Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged.
+ */
 export const tropicalSystemUpdateSchema = z
   .strictObject({
-    name: z.union([z.string().min(1).max(300), z.null()]).optional(),
+    name: z.union([z.string().min(1).max(300), z.null().nullable()]).optional(),
     feature_type: z
-      .union([guidanceSystemPropertiesFeatureTypeEnumSchema, z.null()])
+      .union([
+        guidanceSystemPropertiesFeatureTypeEnumSchema,
+        z.null().nullable(),
+      ])
       .optional(),
     nhc_storm_id: z
-      .union([z.string().max(20), z.null()])
+      .union([z.string().max(20), z.null().nullable()])
       .optional()
       .describe(
         "Must match al072026 when it changes; an unchanged older id is accepted."
       ),
     nhc_invest_id: z
-      .union([z.string().max(20), z.null()])
+      .union([z.string().max(20), z.null().nullable()])
       .optional()
       .describe(
         "Must match al942026 when it changes; an unchanged older id is accepted."
       ),
     status: z
-      .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
+      .union([
+        tropicalSystemPublicPropertiesStatusEnumSchema,
+        z.null().nullable(),
+      ])
       .optional(),
     closed_reason: z
       .union([
         tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema,
-        z.null(),
+        z.null().nullable(),
       ])
       .optional(),
-    continued_as_id: z.union([z.uuid(), z.null()]).optional(),
+    continued_as_id: z.union([z.uuid(), z.null().nullable()]).optional(),
     reason: z
-      .union([z.string().min(1).max(500), z.null()])
+      .union([z.string().min(1).max(500), z.null().nullable()])
       .optional()
       .describe("Why the change was made (audit trail)."),
   })

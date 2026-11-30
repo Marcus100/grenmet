@@ -51,5 +51,5 @@ export const authIssueSignInSetupErrorSchema = z.union([
 export const authIssueSignInSetupBodySchema = signInSetupIssueSchema;
 
 export const authIssueSignInSetupPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authIssueSignInSetupPathUserIdSchema,
 });

@@ -13,7 +13,7 @@ export const hrListEmployeeBasicPayQueryOrganisationIdSchema = z
   .max(100);
 
 export const hrListEmployeeBasicPayQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const hrListEmployeeBasicPayStatus200Schema =
@@ -57,6 +57,6 @@ export const hrListEmployeeBasicPayErrorSchema = z.union([
 ]);
 
 export const hrListEmployeeBasicPayQuerySchema = z.object({
-  organisation_id: z.string().max(100),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  organisation_id: hrListEmployeeBasicPayQueryOrganisationIdSchema,
+  user_id: hrListEmployeeBasicPayQueryUserIdSchema,
 });

@@ -9,7 +9,7 @@ import { policyPublicSchema } from "./policyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrGetSetupPoliciesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetSetupPoliciesStatus200Schema = z.array(policyPublicSchema);
@@ -42,5 +42,5 @@ export const hrGetSetupPoliciesErrorSchema = z.union([
 ]);
 
 export const hrGetSetupPoliciesQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupPoliciesQueryOrganisationIdSchema,
 });

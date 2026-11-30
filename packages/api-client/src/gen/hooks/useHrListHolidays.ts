@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListHolidays } from "../clients/hrListHolidays.js";
-import type {
-  HrListHolidaysOptions,
-  HrListHolidaysStatus200,
-  HrListHolidaysStatus403,
-  HrListHolidaysStatus422,
-} from "../models/HrListHolidays.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicHolidaysPublic } from "../models/PublicHolidaysPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListHolidaysOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    year?: number | null;
+  };
+  headers?: never;
+};
 
 export const hrListHolidaysQueryKey = ({
   query,
@@ -32,14 +39,17 @@ type HrListHolidaysQueryKey = ReturnType<typeof hrListHolidaysQueryKey>;
 export function hrListHolidaysQueryOptions(
   { query }: HrListHolidaysOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListHolidaysQueryKey({ query });
   return queryOptions<
-    HrListHolidaysStatus200,
-    ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>,
-    HrListHolidaysStatus200,
+    PublicHolidaysPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    PublicHolidaysPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +65,13 @@ export function hrListHolidaysQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/public-holidays`
  * @description Return public holidays, optionally filtered by year. Requires roster.view permission.
  * @summary List public holidays
- * {@link /api/v1/hr/rosters/public-holidays}
  */
 export function useHrListHolidays<
-  TData = HrListHolidaysStatus200,
-  TQueryData = HrListHolidaysStatus200,
+  TData = PublicHolidaysPublic,
+  TQueryData = PublicHolidaysPublic,
   TQueryKey extends QueryKey = HrListHolidaysQueryKey,
 >(
   {
@@ -74,15 +84,24 @@ export function useHrListHolidays<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListHolidaysStatus200,
-        ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>,
+        PublicHolidaysPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,10 +122,8 @@ export function useHrListHolidays<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

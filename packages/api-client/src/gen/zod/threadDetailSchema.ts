@@ -12,7 +12,7 @@ export const threadDetailSchema = z.object({
   id: z.uuid(),
   kind: threadDetailPropertiesKindEnumSchema,
   title: z.string(),
-  group_slug: z.union([z.string(), z.null()]),
+  group_slug: z.union([z.string(), z.null().nullable()]),
   participants: z.array(personChipSchema),
   messages: z.array(messagePublicSchema),
   can_send: z.boolean(),

@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * What the caller may do on the Team screen.
+ */
 export const teamCapabilitiesPublicSchema = z
   .object({
     role: membershipRoleSchema,

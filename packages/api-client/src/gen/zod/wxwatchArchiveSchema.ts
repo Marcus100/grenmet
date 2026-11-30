@@ -9,19 +9,19 @@ import { archivePageSchema } from "./archivePageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchArchiveQuerySourceSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const wxwatchArchiveQueryProductSchema = z
-  .union([z.string().max(300), z.null()])
+  .union([z.string().max(300), z.null().nullable()])
   .optional();
 
 export const wxwatchArchiveQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const wxwatchArchiveQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const wxwatchArchiveQueryUnknownTimeSchema = z
@@ -67,11 +67,11 @@ export const wxwatchArchiveErrorSchema = z.union([
 ]);
 
 export const wxwatchArchiveQuerySchema = z.object({
-  source: z.union([z.string().max(100), z.null()]).optional(),
-  product: z.union([z.string().max(300), z.null()]).optional(),
-  start: z.union([z.iso.date(), z.null()]).optional(),
-  end: z.union([z.iso.date(), z.null()]).optional(),
-  unknown_time: z.boolean().optional().default(false),
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  source: wxwatchArchiveQuerySourceSchema,
+  product: wxwatchArchiveQueryProductSchema,
+  start: wxwatchArchiveQueryStartSchema,
+  end: wxwatchArchiveQueryEndSchema,
+  unknown_time: wxwatchArchiveQueryUnknownTimeSchema,
+  offset: wxwatchArchiveQueryOffsetSchema,
+  limit: wxwatchArchiveQueryLimitSchema,
 });

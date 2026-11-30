@@ -40,5 +40,5 @@ export const printixRevokePairingErrorSchema = z.union([
 ]);
 
 export const printixRevokePairingPathSchema = z.object({
-  pairing_id: z.uuid(),
+  pairing_id: printixRevokePairingPathPairingIdSchema,
 });

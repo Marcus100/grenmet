@@ -28,5 +28,5 @@ export const capGetCapXmlErrorSchema = z.union([
 ]);
 
 export const capGetCapXmlPathSchema = z.object({
-  identifier: z.string(),
+  identifier: capGetCapXmlPathIdentifierSchema,
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A ticket's state in the offline list: may enter, void, or already in.
+ */
 export const printixOfflineTicketStateSchema = z
   .enum(["valid", "void", "admitted"])
   .describe(

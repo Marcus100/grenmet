@@ -9,7 +9,6 @@ export type CapFeedImportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
@@ -21,19 +20,16 @@ export type CapFeedImportPublic = {
   grace_ends_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   grace_expired?: boolean;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

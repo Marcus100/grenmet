@@ -5,41 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * Partial edit of an approved organiser's public profile: send only what changes.
+ * The slug is not editable here, so an unknown field (such as ``slug``) is a 422.
+ * Null is refused for name and bio; leave a field out to keep it. Null or blank
+ * clears ``brand_color`` and each public link. Links are stored normalised (see
+ * ``src.utils.social``), so a changed spelling of the same handle is no change.
+ */
 export const organiserProfileUpdateSchema = z
   .strictObject({
-    name: z.union([z.string().min(2).max(80), z.null()]).optional(),
-    bio: z.union([z.string().max(500), z.null()]).optional(),
-    brand_color: z.union([z.string().max(7), z.null()]).optional(),
+    name: z.union([z.string().min(2).max(80), z.null().nullable()]).optional(),
+    bio: z.union([z.string().max(500), z.null().nullable()]).optional(),
+    brand_color: z.union([z.string().max(7), z.null().nullable()]).optional(),
     website_url: z
-      .union([z.string().max(500), z.null()])
+      .union([z.string().max(500), z.null().nullable()])
       .optional()
       .describe("The organiser's own site; https only."),
     public_email: z
-      .union([z.email().max(254), z.null()])
+      .union([z.email().max(254), z.null().nullable()])
       .optional()
       .describe("Public contact email for buyers."),
     public_phone: z
-      .union([z.string().max(32), z.null()])
+      .union([z.string().max(32), z.null().nullable()])
       .optional()
       .describe("Public contact phone with its country code; stored in E.164."),
     whatsapp: z
-      .union([z.string().max(32), z.null()])
+      .union([z.string().max(32), z.null().nullable()])
       .optional()
       .describe("WhatsApp number with its country code; stored as digits."),
     instagram: z
-      .union([z.string().max(200), z.null()])
+      .union([z.string().max(200), z.null().nullable()])
       .optional()
       .describe(
         "Instagram handle, with or without @, or an https instagram.com profile address; stored as the handle."
       ),
     facebook: z
-      .union([z.string().max(200), z.null()])
+      .union([z.string().max(200), z.null().nullable()])
       .optional()
       .describe(
         "Facebook username or an https facebook.com profile address; stored as the username (or the numeric id of a profile.php address)."
       ),
     tiktok: z
-      .union([z.string().max(200), z.null()])
+      .union([z.string().max(200), z.null().nullable()])
       .optional()
       .describe(
         "TikTok handle, with or without @, or an https tiktok.com/@ address; stored as the handle."

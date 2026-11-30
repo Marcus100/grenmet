@@ -11,35 +11,43 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { modelsGetCatalogue } from "../clients/modelsGetCatalogue.js";
-import type {
-  ModelsGetCatalogueOptions,
-  ModelsGetCatalogueStatus200,
-  ModelsGetCatalogueStatus401,
-  ModelsGetCatalogueStatus403,
-  ModelsGetCatalogueStatus422,
-} from "../models/ModelsGetCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GuidanceCatalogue } from "../models/GuidanceCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const modelsGetCatalogueQueryKey = () =>
-  [{ url: "/api/v1/models/catalogue" }] as const;
+type ModelsGetCatalogueOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const modelsGetCatalogueQueryKey = ({
+  headers,
+}: Omit<ModelsGetCatalogueOptions, "headers"> & {
+  headers?: ModelsGetCatalogueOptions["headers"];
+} = {}) => [{ url: "/api/v1/models/catalogue" }] as const;
 
 type ModelsGetCatalogueQueryKey = ReturnType<typeof modelsGetCatalogueQueryKey>;
 
 export function modelsGetCatalogueQueryOptions(
   { headers }: ModelsGetCatalogueOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = modelsGetCatalogueQueryKey();
+  const queryKey = modelsGetCatalogueQueryKey({ headers });
   return queryOptions<
-    ModelsGetCatalogueStatus200,
-    ResponseErrorConfig<
-      | ModelsGetCatalogueStatus401
-      | ModelsGetCatalogueStatus403
-      | ModelsGetCatalogueStatus422
-    >,
-    ModelsGetCatalogueStatus200,
+    GuidanceCatalogue,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    GuidanceCatalogue,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +63,13 @@ export function modelsGetCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/models/catalogue`
  * @description Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
  * @summary Forecast points and models with their latest stored run
- * {@link /api/v1/models/catalogue}
  */
 export function useModelsGetCatalogue<
-  TData = ModelsGetCatalogueStatus200,
-  TQueryData = ModelsGetCatalogueStatus200,
+  TData = GuidanceCatalogue,
+  TQueryData = GuidanceCatalogue,
   TQueryKey extends QueryKey = ModelsGetCatalogueQueryKey,
 >(
   {
@@ -74,19 +82,24 @@ export function useModelsGetCatalogue<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ModelsGetCatalogueStatus200,
-        ResponseErrorConfig<
-          | ModelsGetCatalogueStatus401
-          | ModelsGetCatalogueStatus403
-          | ModelsGetCatalogueStatus422
-        >,
+        GuidanceCatalogue,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,7 +108,8 @@ export function useModelsGetCatalogue<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? modelsGetCatalogueQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? modelsGetCatalogueQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -106,14 +120,8 @@ export function useModelsGetCatalogue<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | ModelsGetCatalogueStatus401
-      | ModelsGetCatalogueStatus403
-      | ModelsGetCatalogueStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

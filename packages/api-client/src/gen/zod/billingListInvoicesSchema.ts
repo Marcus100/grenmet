@@ -10,15 +10,15 @@ import { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const billingListInvoicesQueryStatusSchema = z
-  .union([invoiceStatusSchema, z.null()])
+  .union([invoiceStatusSchema, z.null().nullable()])
   .optional();
 
 export const billingListInvoicesQueryCustomerIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const billingListInvoicesQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const billingListInvoicesQueryOverdueSchema = z
@@ -26,6 +26,9 @@ export const billingListInvoicesQueryOverdueSchema = z
   .optional()
   .default(false);
 
+/**
+ * Page number (1-indexed)
+ */
 export const billingListInvoicesQueryPageSchema = z
   .int()
   .min(1)
@@ -34,6 +37,9 @@ export const billingListInvoicesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const billingListInvoicesQuerySizeSchema = z
   .int()
   .min(1)
@@ -67,22 +73,10 @@ export const billingListInvoicesErrorSchema = z.union([
 ]);
 
 export const billingListInvoicesQuerySchema = z.object({
-  status: z.union([invoiceStatusSchema, z.null()]).optional(),
-  customer_id: z.union([z.uuid(), z.null()]).optional(),
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  overdue: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: billingListInvoicesQueryStatusSchema,
+  customer_id: billingListInvoicesQueryCustomerIdSchema,
+  q: billingListInvoicesQueryQSchema,
+  overdue: billingListInvoicesQueryOverdueSchema,
+  page: billingListInvoicesQueryPageSchema,
+  size: billingListInvoicesQuerySizeSchema,
 });

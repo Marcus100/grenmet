@@ -7,7 +7,6 @@ export type WorkingDayHoliday = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   holiday_date: string;
   name: string;

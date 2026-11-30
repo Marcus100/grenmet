@@ -13,7 +13,7 @@ export const tropicalSystemPublicSchema = z.object({
   label: z.string(),
   name: z.string(),
   feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-  nhc_storm_id: z.union([z.string(), z.null()]),
+  nhc_storm_id: z.union([z.string(), z.null().nullable()]),
   status: tropicalSystemPublicPropertiesStatusEnumSchema,
   latest: tropicalSystemPublicEntrySchema.describe(
     "One published outlook issue's view of a system."

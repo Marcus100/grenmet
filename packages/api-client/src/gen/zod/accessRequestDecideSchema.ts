@@ -8,5 +8,5 @@ import { guidanceDecisionSchema } from "./guidanceDecisionSchema.js";
 
 export const accessRequestDecideSchema = z.object({
   decision: guidanceDecisionSchema,
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

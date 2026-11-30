@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteUser } from "../clients/authDeleteUser.js";
-import type {
-  AuthDeleteUserOptions,
-  AuthDeleteUserStatus200,
-  AuthDeleteUserStatus403,
-  AuthDeleteUserStatus404,
-  AuthDeleteUserStatus409,
-  AuthDeleteUserStatus422,
-} from "../models/AuthDeleteUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteUserOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authDeleteUserMutationKey = () =>
   [{ url: "/api/v1/auth/users/:user_id" }] as const;
 
 export function authDeleteUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authDeleteUserMutationKey();
   return mutationOptions<
-    AuthDeleteUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthDeleteUserStatus403
-      | AuthDeleteUserStatus404
-      | AuthDeleteUserStatus409
-      | AuthDeleteUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteUserOptions,
     TContext
@@ -48,25 +52,31 @@ export function authDeleteUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/users/{user_id}`
  * @description Delete a global account by ID (superuser only). The account is anonymised, not removed. The last active superuser cannot be deleted (409).
  * @summary Delete user by ID
- * {@link /api/v1/auth/users/:user_id}
  */
 export function useAuthDeleteUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthDeleteUserStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthDeleteUserStatus403
-        | AuthDeleteUserStatus404
-        | AuthDeleteUserStatus409
-        | AuthDeleteUserStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthDeleteUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +88,18 @@ export function useAuthDeleteUser<TContext>(
   const baseOptions = authDeleteUserMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthDeleteUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthDeleteUserStatus403
-      | AuthDeleteUserStatus404
-      | AuthDeleteUserStatus409
-      | AuthDeleteUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteUserOptions,
     TContext
   >;
 
   return useMutation<
-    AuthDeleteUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthDeleteUserStatus403
-      | AuthDeleteUserStatus404
-      | AuthDeleteUserStatus409
-      | AuthDeleteUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteUserOptions,
     TContext
@@ -107,12 +111,9 @@ export function useAuthDeleteUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthDeleteUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthDeleteUserStatus403
-      | AuthDeleteUserStatus404
-      | AuthDeleteUserStatus409
-      | AuthDeleteUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteUserOptions,
     TContext

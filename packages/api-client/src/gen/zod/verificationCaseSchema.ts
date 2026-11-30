@@ -13,5 +13,5 @@ export const verificationCaseSchema = z.object({
   name: z.string(),
   verification_status: suggestionPublicPropertiesStatusEnumSchema,
   requested_at: z.iso.datetime(),
-  decided_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

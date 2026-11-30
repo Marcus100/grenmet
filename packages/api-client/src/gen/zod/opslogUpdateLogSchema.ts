@@ -11,8 +11,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const opslogUpdateLogPathLogIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogUpdateLogHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -61,14 +64,9 @@ export const opslogUpdateLogBodySchema = opsLogUpdateSchema.describe(
 );
 
 export const opslogUpdateLogPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogUpdateLogPathLogIdSchema,
 });
 
 export const opslogUpdateLogHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": opslogUpdateLogHeaderXBarrelsOrganisationSchema,
 });

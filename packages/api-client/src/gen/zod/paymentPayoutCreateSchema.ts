@@ -15,7 +15,7 @@ export const paymentPayoutCreateSchema = z.object({
     .default("XCD")
     .meta({ examples: ["XCD"] }),
   reference: z.string().min(1).max(200),
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
   request_id: z
     .uuid()
     .describe(

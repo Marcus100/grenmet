@@ -15,7 +15,7 @@ export const printixScanItemSchema = z.object({
     ),
   gate: z.string(),
   printed_number: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .optional()
     .describe(
       "Empty when the value matched no ticket. The scanned barcode is never returned."

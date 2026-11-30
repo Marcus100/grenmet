@@ -48,5 +48,5 @@ export const hrGetPayrollExportSettingsErrorSchema = z.union([
 ]);
 
 export const hrGetPayrollExportSettingsQuerySchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: hrGetPayrollExportSettingsQueryOrganisationIdSchema,
 });

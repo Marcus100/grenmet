@@ -11,14 +11,11 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetProductAccess } from "../clients/hrGetProductAccess.js";
-import type {
-  HrGetProductAccessStatus200,
-  HrGetProductAccessStatus403,
-  HrGetProductAccessStatus404,
-  HrGetProductAccessStatus409,
-  HrGetProductAccessStatus422,
-} from "../models/HrGetProductAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductAccessCurrent } from "../models/ProductAccessCurrent.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrGetProductAccessQueryKey = () =>
   [{ url: "/api/v1/hr/product-access/me" }] as const;
@@ -27,19 +24,19 @@ type HrGetProductAccessQueryKey = ReturnType<typeof hrGetProductAccessQueryKey>;
 
 export function hrGetProductAccessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetProductAccessQueryKey();
   return queryOptions<
-    HrGetProductAccessStatus200,
+    ProductAccessCurrent,
     ResponseErrorConfig<
-      | HrGetProductAccessStatus403
-      | HrGetProductAccessStatus404
-      | HrGetProductAccessStatus409
-      | HrGetProductAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetProductAccessStatus200,
+    ProductAccessCurrent,
     typeof queryKey
   >({
     queryKey,
@@ -54,24 +51,21 @@ export function hrGetProductAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/product-access/me`
  * @description Evaluate current GMS employment grade and per-product policies. CAP permissions are independent.
  * @summary Read current authored product access
- * {@link /api/v1/hr/product-access/me}
  */
 export function useHrGetProductAccess<
-  TData = HrGetProductAccessStatus200,
-  TQueryData = HrGetProductAccessStatus200,
+  TData = ProductAccessCurrent,
+  TQueryData = ProductAccessCurrent,
   TQueryKey extends QueryKey = HrGetProductAccessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetProductAccessStatus200,
+        ProductAccessCurrent,
         ResponseErrorConfig<
-          | HrGetProductAccessStatus403
-          | HrGetProductAccessStatus404
-          | HrGetProductAccessStatus409
-          | HrGetProductAccessStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -79,7 +73,16 @@ export function useHrGetProductAccess<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +100,9 @@ export function useHrGetProductAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetProductAccessStatus403
-      | HrGetProductAccessStatus404
-      | HrGetProductAccessStatus409
-      | HrGetProductAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,12 +7,10 @@ export type DeliveryLine = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   line_id: string;
   /**
    * @maximum 1000000
-   * @type integer
    */
   quantity: number;
 };

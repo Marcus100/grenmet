@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Money already paid for online orders is always refunded in full when the event is cancelled. This field is accepted for compatibility and ignored.
+ */
 export const cancelEventPropertiesRefundEnumSchema = z
   .enum(["full", "none", "follow_policy"])
   .default("none")

@@ -10,8 +10,11 @@ import { listingUpsertSchema } from "./listingUpsertSchema.js";
 import { managedListingSchema } from "./managedListingSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsCreateManagedListingQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -54,8 +57,5 @@ export const eventsCreateManagedListingErrorSchema = z.union([
 export const eventsCreateManagedListingBodySchema = listingUpsertSchema;
 
 export const eventsCreateManagedListingQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsCreateManagedListingQueryOrganiserSchema,
 });

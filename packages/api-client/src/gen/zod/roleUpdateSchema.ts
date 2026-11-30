@@ -6,6 +6,6 @@
 import * as z from "zod";
 
 export const roleUpdateSchema = z.object({
-  name: z.union([z.string(), z.null()]).optional(),
-  description: z.union([z.string(), z.null()]).optional(),
+  name: z.union([z.string(), z.null().nullable()]).optional(),
+  description: z.union([z.string(), z.null().nullable()]).optional(),
 });

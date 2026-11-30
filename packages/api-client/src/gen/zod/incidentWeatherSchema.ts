@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * The aerodrome weather report nearest the incident's time.
+ */
 export const incidentWeatherSchema = z
   .object({
     station: z.string(),
-    observed_at: z.union([z.iso.datetime(), z.null()]),
+    observed_at: z.union([z.iso.datetime(), z.null().nullable()]),
     report: z.string(),
     source: z.string(),
   })

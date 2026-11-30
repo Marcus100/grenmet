@@ -11,7 +11,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const wxwatchFinishRunPathRunIdSchema = z.uuid();
 
 export const wxwatchFinishRunHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxwatchFinishRunStatus204Schema = z.unknown();
@@ -40,9 +40,9 @@ export const wxwatchFinishRunErrorSchema = z.union([
 export const wxwatchFinishRunBodySchema = runFinishSchema;
 
 export const wxwatchFinishRunPathSchema = z.object({
-  run_id: z.uuid(),
+  run_id: wxwatchFinishRunPathRunIdSchema,
 });
 
 export const wxwatchFinishRunHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchFinishRunHeaderAuthorizationSchema,
 });

@@ -11,15 +11,21 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const paymentsCreateRefundPathIntentIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsCreateRefundHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const paymentsCreateRefundHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -73,20 +79,11 @@ export const paymentsCreateRefundErrorSchema = z.union([
 export const paymentsCreateRefundBodySchema = paymentRefundCreateSchema;
 
 export const paymentsCreateRefundPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsCreateRefundPathIntentIdSchema,
 });
 
 export const paymentsCreateRefundHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    paymentsCreateRefundHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": paymentsCreateRefundHeaderIdempotencyKeySchema,
 });

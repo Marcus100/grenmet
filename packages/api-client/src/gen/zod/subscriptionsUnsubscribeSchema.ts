@@ -29,5 +29,5 @@ export const subscriptionsUnsubscribeErrorSchema = z.union([
 ]);
 
 export const subscriptionsUnsubscribeQuerySchema = z.object({
-  token: z.string(),
+  token: subscriptionsUnsubscribeQueryTokenSchema,
 });

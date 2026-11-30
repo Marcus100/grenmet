@@ -11,6 +11,12 @@ import { capReferencePublicSchema } from "./capReferencePublicSchema.js";
 import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
+/**
+ * An alert as the anonymous public sees it.
+ * Staff-only fields are left out: the schema check result, the imported marker,
+ * and who created or last changed the alert. The note is kept on purpose: the
+ * public XML publishes it as ``<note>``.
+ */
 export const capAlertPublicViewSchema = z
   .object({
     id: z.uuid(),
@@ -19,25 +25,27 @@ export const capAlertPublicViewSchema = z
     sent: z.iso.datetime(),
     status: capStatusSchema,
     msg_type: capMessageTypeSchema,
-    source: z.union([z.string(), z.null()]).optional(),
+    source: z.union([z.string(), z.null().nullable()]).optional(),
     scope: capScopeSchema,
-    restriction: z.union([z.string(), z.null()]).optional(),
+    restriction: z.union([z.string(), z.null().nullable()]).optional(),
     addresses: z.array(z.string()).optional(),
     codes: z.array(z.string()).optional(),
     lifecycle_state: capLifecycleStateSchema,
-    submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    approved_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    published_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    expired_at: z.union([z.iso.datetime(), z.null()]).optional(),
+    submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    approved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    published_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    expired_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     references: z.array(capReferencePublicSchema).optional(),
     incidents: z.array(z.string()).optional(),
     info: z.array(capInfoPublicSchema).optional(),
-    xml_url: z.union([z.string(), z.null()]).optional(),
-    replaced_by_identifier: z.union([z.string(), z.null()]).optional(),
-    cancellation_reason: z.union([z.string(), z.null()]).optional(),
-    note: z.union([z.string(), z.null()]).optional(),
+    xml_url: z.union([z.string(), z.null().nullable()]).optional(),
+    replaced_by_identifier: z
+      .union([z.string(), z.null().nullable()])
+      .optional(),
+    cancellation_reason: z.union([z.string(), z.null().nullable()]).optional(),
+    note: z.union([z.string(), z.null().nullable()]).optional(),
   })
   .describe(
     "An alert as the anonymous public sees it.\n\nStaff-only fields are left out: the schema check result, the imported marker,\nand who created or last changed the alert. The note is kept on purpose: the\npublic XML publishes it as ``<note>``."

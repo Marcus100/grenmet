@@ -9,8 +9,11 @@ import { apiKeyCreatedSchema } from "./apiKeyCreatedSchema.js";
 import { apiKeyCreateSchema } from "./apiKeyCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsCreateApiKeyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -53,10 +56,6 @@ export const organisationsCreateApiKeyErrorSchema = z.union([
 export const organisationsCreateApiKeyBodySchema = apiKeyCreateSchema;
 
 export const organisationsCreateApiKeyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsCreateApiKeyHeaderXBarrelsOrganisationSchema,
 });

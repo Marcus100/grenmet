@@ -9,14 +9,20 @@ import { caseCreateSchema } from "./caseCreateSchema.js";
 import { caseDetailSchema } from "./caseDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The programme: safety.
+ */
 export const casesCreateCasePathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesCreateCaseHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -65,18 +71,9 @@ export const casesCreateCaseErrorSchema = z.union([
 export const casesCreateCaseBodySchema = caseCreateSchema;
 
 export const casesCreateCasePathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesCreateCasePathProgrammeSchema,
 });
 
 export const casesCreateCaseHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesCreateCaseHeaderXBarrelsOrganisationSchema,
 });

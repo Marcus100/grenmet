@@ -51,5 +51,5 @@ export const bookingsWithdrawListingErrorSchema = z.union([
 ]);
 
 export const bookingsWithdrawListingPathSchema = z.object({
-  organisation_id: z.string().min(1).max(100),
+  organisation_id: bookingsWithdrawListingPathOrganisationIdSchema,
 });

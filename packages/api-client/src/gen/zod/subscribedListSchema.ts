@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * A mailing list the address behind the link is confirmed on.
+ */
 export const subscribedListSchema = z
   .object({
     list_key: z.string(),

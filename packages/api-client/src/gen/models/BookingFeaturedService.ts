@@ -5,30 +5,25 @@
 
 /**
  * @description A service shown on a home page card. Public fields only.
- * @type object
  */
 export type BookingFeaturedService = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   /**
    * @description The service price in minor units.
-   * @type integer
    */
   price_minor: number;
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   /**
    * @description The business's currency, such as `XCD`.
-   * @type string
    */
   currency: string;
   duration_min: number;

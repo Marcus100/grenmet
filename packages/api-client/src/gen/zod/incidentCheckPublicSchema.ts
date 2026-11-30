@@ -10,6 +10,6 @@ export const incidentCheckPublicSchema = z.object({
   label: z.string(),
   required: z.boolean(),
   position: z.int(),
-  done_at: z.union([z.iso.datetime(), z.null()]),
-  done_by: z.union([z.uuid(), z.null()]),
+  done_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  done_by: z.union([z.uuid(), z.null().nullable()]),
 });

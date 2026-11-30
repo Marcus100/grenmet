@@ -15,19 +15,16 @@ export type ShiftSwapRequestPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   requesting_user_id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   counterpart_user_id: string;
   department_id: string;
@@ -35,14 +32,12 @@ export type ShiftSwapRequestPublic = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   source_date: string;
   source_shift_code: string;
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   target_date: string;
   target_shift_code: string;
@@ -56,13 +51,11 @@ export type ShiftSwapRequestPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

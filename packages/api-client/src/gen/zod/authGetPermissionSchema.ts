@@ -29,5 +29,5 @@ export const authGetPermissionErrorSchema = z.union([
 ]);
 
 export const authGetPermissionPathSchema = z.object({
-  permission_id: z.uuid(),
+  permission_id: authGetPermissionPathPermissionIdSchema,
 });

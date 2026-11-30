@@ -11,30 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPreviewShiftSwapPdf } from "../clients/hrPreviewShiftSwapPdf.js";
-import type {
-  HrPreviewShiftSwapPdfOptions,
-  HrPreviewShiftSwapPdfStatus200,
-  HrPreviewShiftSwapPdfStatus400,
-  HrPreviewShiftSwapPdfStatus403,
-  HrPreviewShiftSwapPdfStatus422,
-} from "../models/HrPreviewShiftSwapPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestCreate } from "../models/ShiftSwapRequestCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPreviewShiftSwapPdfOptions = {
+  body: ShiftSwapRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrPreviewShiftSwapPdfMutationKey = () =>
   [{ url: "/api/v1/hr/shift-swaps/preview-pdf" }] as const;
 
 export function hrPreviewShiftSwapPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPreviewShiftSwapPdfMutationKey();
   return mutationOptions<
-    HrPreviewShiftSwapPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewShiftSwapPdfStatus400
-      | HrPreviewShiftSwapPdfStatus403
-      | HrPreviewShiftSwapPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPreviewShiftSwapPdfOptions,
     TContext
   >({
@@ -50,24 +52,29 @@ export function hrPreviewShiftSwapPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/shift-swaps/preview-pdf`
  * @description Render unsaved exchange values with resolved employee names without creating a request or signature.
  * @summary Preview a shift exchange PDF
- * {@link /api/v1/hr/shift-swaps/preview-pdf}
  */
 export function useHrPreviewShiftSwapPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPreviewShiftSwapPdfStatus200,
-      ResponseErrorConfig<
-        | HrPreviewShiftSwapPdfStatus400
-        | HrPreviewShiftSwapPdfStatus403
-        | HrPreviewShiftSwapPdfStatus422
-      >,
+      Blob,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrPreviewShiftSwapPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +86,15 @@ export function useHrPreviewShiftSwapPdf<TContext>(
   const baseOptions = hrPreviewShiftSwapPdfMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPreviewShiftSwapPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewShiftSwapPdfStatus400
-      | HrPreviewShiftSwapPdfStatus403
-      | HrPreviewShiftSwapPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPreviewShiftSwapPdfOptions,
     TContext
   >;
 
   return useMutation<
-    HrPreviewShiftSwapPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewShiftSwapPdfStatus400
-      | HrPreviewShiftSwapPdfStatus403
-      | HrPreviewShiftSwapPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPreviewShiftSwapPdfOptions,
     TContext
   >(
@@ -106,12 +105,8 @@ export function useHrPreviewShiftSwapPdf<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPreviewShiftSwapPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewShiftSwapPdfStatus400
-      | HrPreviewShiftSwapPdfStatus403
-      | HrPreviewShiftSwapPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPreviewShiftSwapPdfOptions,
     TContext
   >;

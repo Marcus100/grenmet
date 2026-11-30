@@ -15,12 +15,10 @@ export type MeteogramPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   run_time: string;
   /**
    * @description Parallel arrays aligned with ``valid_times``; null where the model has no value.
-   * @type object
    */
   series: MeteogramSeries;
   units: MeteogramUnits;

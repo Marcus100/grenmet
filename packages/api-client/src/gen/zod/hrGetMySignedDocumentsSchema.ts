@@ -8,13 +8,19 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { signedDocumentListSchema } from "./signedDocumentListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Only documents for this form type, e.g. leave_request or timesheet.
+ */
 export const hrGetMySignedDocumentsQueryEntityTypeSchema = z
-  .union([z.string().max(60), z.null()])
+  .union([z.string().max(60), z.null().nullable()])
   .optional()
   .describe(
     "Only documents for this form type, e.g. leave_request or timesheet."
   );
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetMySignedDocumentsQueryPageSchema = z
   .int()
   .min(1)
@@ -23,6 +29,9 @@ export const hrGetMySignedDocumentsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetMySignedDocumentsQuerySizeSchema = z
   .int()
   .min(1)
@@ -56,24 +65,7 @@ export const hrGetMySignedDocumentsErrorSchema = z.union([
 ]);
 
 export const hrGetMySignedDocumentsQuerySchema = z.object({
-  entity_type: z
-    .union([z.string().max(60), z.null()])
-    .optional()
-    .describe(
-      "Only documents for this form type, e.g. leave_request or timesheet."
-    ),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  entity_type: hrGetMySignedDocumentsQueryEntityTypeSchema,
+  page: hrGetMySignedDocumentsQueryPageSchema,
+  size: hrGetMySignedDocumentsQuerySizeSchema,
 });

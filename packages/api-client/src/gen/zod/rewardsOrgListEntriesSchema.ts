@@ -10,13 +10,16 @@ import { rewardsOrgEntryListPublicSchema } from "./rewardsOrgEntryListPublicSche
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const rewardsOrgListEntriesQueryProgramIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
 export const rewardsOrgListEntriesQueryKindSchema = z
-  .union([entryKindSchema, z.null()])
+  .union([entryKindSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const rewardsOrgListEntriesQueryPageSchema = z
   .int()
   .min(1)
@@ -25,6 +28,9 @@ export const rewardsOrgListEntriesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const rewardsOrgListEntriesQuerySizeSchema = z
   .int()
   .min(1)
@@ -33,8 +39,11 @@ export const rewardsOrgListEntriesQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgListEntriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -76,29 +85,13 @@ export const rewardsOrgListEntriesErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListEntriesQuerySchema = z.object({
-  program_id: z.union([z.uuid(), z.null()]).optional(),
-  kind: z.union([entryKindSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  program_id: rewardsOrgListEntriesQueryProgramIdSchema,
+  kind: rewardsOrgListEntriesQueryKindSchema,
+  page: rewardsOrgListEntriesQueryPageSchema,
+  size: rewardsOrgListEntriesQuerySizeSchema,
 });
 
 export const rewardsOrgListEntriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListEntriesHeaderXBarrelsOrganisationSchema,
 });

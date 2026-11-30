@@ -52,5 +52,5 @@ export const hrUpdatePayrollDepartmentSettingBodySchema =
   payrollDepartmentSettingUpdateSchema;
 
 export const hrUpdatePayrollDepartmentSettingPathSchema = z.object({
-  department_id: z.string().max(100),
+  department_id: hrUpdatePayrollDepartmentSettingPathDepartmentIdSchema,
 });

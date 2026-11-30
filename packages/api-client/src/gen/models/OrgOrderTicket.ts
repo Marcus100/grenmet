@@ -9,7 +9,6 @@ export type OrgOrderTicket = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   code: string;

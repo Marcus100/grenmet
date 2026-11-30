@@ -11,7 +11,6 @@ export type OpsLogPublic = {
   description: string | null;
   /**
    * @description What may change after an entry is written.
-   * @type string
    */
   edit_rule: OpsLogEditRule;
   edit_window_minutes: number | null;
@@ -20,13 +19,11 @@ export type OpsLogPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

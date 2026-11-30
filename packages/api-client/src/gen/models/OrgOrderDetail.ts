@@ -15,23 +15,19 @@ export type OrgOrderDetail = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   /**
    * @default 'confirmed'
-   * @type string
    */
   status: OrderPublicPropertiesStatusEnum;
   /**
    * @default 'online'
-   * @type string
    */
   channel: ManifestRowPropertiesChannelEnum;
   payment_method: OrgOrderDetailPropertiesPaymentMethodEnum;
@@ -45,7 +41,6 @@ export type OrgOrderDetail = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   paid_at: string | null;
@@ -56,7 +51,6 @@ export type OrgOrderDetail = {
   payment_expires_at: string | null;
   /**
    * @default 0
-   * @type integer | undefined
    */
   cancellation_fee_kept_minor?: number;
   items: OrgOrderItem[];

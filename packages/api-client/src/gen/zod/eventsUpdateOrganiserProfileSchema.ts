@@ -9,8 +9,11 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { organiserProfileUpdateSchema } from "./organiserProfileUpdateSchema.js";
 import { organiserPublicSchema } from "./organiserPublicSchema.js";
 
+/**
+ * Organiser to act for when the member manages several.
+ */
 export const eventsUpdateOrganiserProfileQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional()
   .describe("Organiser to act for when the member manages several.");
 
@@ -55,8 +58,5 @@ export const eventsUpdateOrganiserProfileBodySchema =
   );
 
 export const eventsUpdateOrganiserProfileQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsUpdateOrganiserProfileQueryOrganiserSchema,
 });

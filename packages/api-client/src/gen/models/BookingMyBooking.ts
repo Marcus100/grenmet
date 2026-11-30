@@ -11,13 +11,11 @@ import type { BookingStatus } from "./BookingStatus.js";
  * stored manage token, notes, or other customers' details; ``manage_url`` is a
  * freshly signed link to the booking's manage page, the same kind the booking
  * email carries.
- * @type object
  */
 export type BookingMyBooking = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -28,13 +26,11 @@ export type BookingMyBooking = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   service_name: string;

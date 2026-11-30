@@ -8,7 +8,7 @@ import * as z from "zod";
 export const janitorialSectionSchema = z.object({
   id: z.int(),
   name: z.string(),
-  note: z.union([z.string(), z.null()]),
+  note: z.union([z.string(), z.null().nullable()]),
   active: z.boolean(),
   revision: z.int(),
 });

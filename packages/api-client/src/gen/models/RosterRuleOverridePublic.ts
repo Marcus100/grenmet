@@ -10,13 +10,11 @@ export type RosterRuleOverridePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   /**
    * @description Where a supervisor saved a change despite roster rule warnings.
-   * @type string
    */
   context: RuleOverrideContext;
   entity_type: string;
@@ -27,14 +25,12 @@ export type RosterRuleOverridePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   overridden_by_user_id: string;
   overridden_by_name: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

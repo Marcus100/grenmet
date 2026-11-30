@@ -7,7 +7,7 @@ import * as z from "zod";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
 export const legacyProductPreviewInputSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   values: z.record(z.string().max(80), z.string().max(12000)),
   expectedRevision: z.int().min(0),
   changeSummary: z.string().max(1000),

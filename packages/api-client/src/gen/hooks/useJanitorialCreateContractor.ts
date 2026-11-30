@@ -11,34 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateContractor } from "../clients/janitorialCreateContractor.js";
-import type {
-  JanitorialCreateContractorOptions,
-  JanitorialCreateContractorStatus201,
-  JanitorialCreateContractorStatus403,
-  JanitorialCreateContractorStatus404,
-  JanitorialCreateContractorStatus409,
-  JanitorialCreateContractorStatus422,
-  JanitorialCreateContractorStatus503,
-} from "../models/JanitorialCreateContractor.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContractorCreate } from "../models/ContractorCreate.js";
+import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+
+type JanitorialCreateContractorOptions = {
+  body: ContractorCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateContractorMutationKey = () =>
   [{ url: "/api/v1/janitorial/contractors" }] as const;
 
 export function janitorialCreateContractorMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateContractorMutationKey();
   return mutationOptions<
-    JanitorialCreateContractorStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateContractorStatus403
-      | JanitorialCreateContractorStatus404
-      | JanitorialCreateContractorStatus409
-      | JanitorialCreateContractorStatus422
-      | JanitorialCreateContractorStatus503
-    >,
+    JanitorialContractor,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateContractorOptions,
     TContext
   >({
@@ -54,26 +52,29 @@ export function janitorialCreateContractorMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/contractors`
  * @description Registers the company that supplies cleaning staff.
  * @summary Add a cleaning contractor
- * {@link /api/v1/janitorial/contractors}
  */
 export function useJanitorialCreateContractor<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateContractorStatus201,
-      ResponseErrorConfig<
-        | JanitorialCreateContractorStatus403
-        | JanitorialCreateContractorStatus404
-        | JanitorialCreateContractorStatus409
-        | JanitorialCreateContractorStatus422
-        | JanitorialCreateContractorStatus503
-      >,
+      JanitorialContractor,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialCreateContractorOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +86,15 @@ export function useJanitorialCreateContractor<TContext>(
   const baseOptions = janitorialCreateContractorMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateContractorStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateContractorStatus403
-      | JanitorialCreateContractorStatus404
-      | JanitorialCreateContractorStatus409
-      | JanitorialCreateContractorStatus422
-      | JanitorialCreateContractorStatus503
-    >,
+    JanitorialContractor,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateContractorOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateContractorStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateContractorStatus403
-      | JanitorialCreateContractorStatus404
-      | JanitorialCreateContractorStatus409
-      | JanitorialCreateContractorStatus422
-      | JanitorialCreateContractorStatus503
-    >,
+    JanitorialContractor,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateContractorOptions,
     TContext
   >(
@@ -116,14 +105,8 @@ export function useJanitorialCreateContractor<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateContractorStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateContractorStatus403
-      | JanitorialCreateContractorStatus404
-      | JanitorialCreateContractorStatus409
-      | JanitorialCreateContractorStatus422
-      | JanitorialCreateContractorStatus503
-    >,
+    JanitorialContractor,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateContractorOptions,
     TContext
   >;

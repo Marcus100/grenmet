@@ -38,5 +38,5 @@ export const hrListTerminalUsersErrorSchema = z.union([
 ]);
 
 export const hrListTerminalUsersQuerySchema = z.object({
-  department_id: z.string().min(1).max(64),
+  department_id: hrListTerminalUsersQueryDepartmentIdSchema,
 });

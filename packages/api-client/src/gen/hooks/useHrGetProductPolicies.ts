@@ -11,14 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetProductPolicies } from "../clients/hrGetProductPolicies.js";
-import type {
-  HrGetProductPoliciesStatus200,
-  HrGetProductPoliciesStatus403,
-  HrGetProductPoliciesStatus404,
-  HrGetProductPoliciesStatus409,
-  HrGetProductPoliciesStatus422,
-} from "../models/HrGetProductPolicies.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductAccessPublic } from "../models/ProductAccessPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetProductPoliciesStatus200 = ProductAccessPublic[];
 
 export const hrGetProductPoliciesQueryKey = () =>
   [{ url: "/api/v1/hr/setup/product-access" }] as const;
@@ -29,17 +28,17 @@ type HrGetProductPoliciesQueryKey = ReturnType<
 
 export function hrGetProductPoliciesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetProductPoliciesQueryKey();
   return queryOptions<
     HrGetProductPoliciesStatus200,
     ResponseErrorConfig<
-      | HrGetProductPoliciesStatus403
-      | HrGetProductPoliciesStatus404
-      | HrGetProductPoliciesStatus409
-      | HrGetProductPoliciesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetProductPoliciesStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function hrGetProductPoliciesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/product-access`
  * @description List the allowed GMS grades for each authored product. Administrators only.
  * @summary Review authored product grade policies
- * {@link /api/v1/hr/setup/product-access}
  */
 export function useHrGetProductPolicies<
   TData = HrGetProductPoliciesStatus200,
@@ -70,10 +69,7 @@ export function useHrGetProductPolicies<
       QueryObserverOptions<
         HrGetProductPoliciesStatus200,
         ResponseErrorConfig<
-          | HrGetProductPoliciesStatus403
-          | HrGetProductPoliciesStatus404
-          | HrGetProductPoliciesStatus409
-          | HrGetProductPoliciesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useHrGetProductPolicies<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +104,9 @@ export function useHrGetProductPolicies<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetProductPoliciesStatus403
-      | HrGetProductPoliciesStatus404
-      | HrGetProductPoliciesStatus409
-      | HrGetProductPoliciesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,6 +7,6 @@ import * as z from "zod";
 
 export const rewardsTrailStopCreateSchema = z.object({
   label: z.string().min(1).max(120),
-  venue_id: z.union([z.uuid(), z.null()]).optional(),
+  venue_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   required_check_in: z.boolean().optional().default(true),
 });

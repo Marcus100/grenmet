@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetDocument } from "../clients/hrGetDocument.js";
-import type {
-  HrGetDocumentOptions,
-  HrGetDocumentStatus200,
-  HrGetDocumentStatus403,
-  HrGetDocumentStatus404,
-  HrGetDocumentStatus422,
-} from "../models/HrGetDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDocumentOptions = {
+  body?: never;
+  path: {
+    document_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetDocumentQueryKey = ({
   path,
@@ -30,16 +36,17 @@ type HrGetDocumentQueryKey = ReturnType<typeof hrGetDocumentQueryKey>;
 export function hrGetDocumentQueryOptions(
   { path }: HrGetDocumentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetDocumentQueryKey({ path });
   return queryOptions<
-    HrGetDocumentStatus200,
-    ResponseErrorConfig<
-      HrGetDocumentStatus403 | HrGetDocumentStatus404 | HrGetDocumentStatus422
-    >,
-    HrGetDocumentStatus200,
+    EmployeeDocumentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    EmployeeDocumentPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +62,13 @@ export function hrGetDocumentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/documents/{document_id}`
  * @description Return a launch-category document within the same scope as document lists.
  * @summary Get an employee document
- * {@link /api/v1/hr/documents/:document_id}
  */
 export function useHrGetDocument<
-  TData = HrGetDocumentStatus200,
-  TQueryData = HrGetDocumentStatus200,
+  TData = EmployeeDocumentPublic,
+  TQueryData = EmployeeDocumentPublic,
   TQueryKey extends QueryKey = HrGetDocumentQueryKey,
 >(
   {
@@ -72,19 +79,24 @@ export function useHrGetDocument<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetDocumentStatus200,
-        ResponseErrorConfig<
-          | HrGetDocumentStatus403
-          | HrGetDocumentStatus404
-          | HrGetDocumentStatus422
-        >,
+        EmployeeDocumentPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +115,8 @@ export function useHrGetDocument<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrGetDocumentStatus403 | HrGetDocumentStatus404 | HrGetDocumentStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

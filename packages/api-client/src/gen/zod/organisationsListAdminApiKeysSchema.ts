@@ -9,9 +9,12 @@ import { apiKeyListPublicSchema } from "./apiKeyListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const organisationsListAdminApiKeysQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const organisationsListAdminApiKeysQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const organisationsListAdminApiKeysQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const organisationsListAdminApiKeysQuerySizeSchema = z
   .int()
   .min(1)
@@ -52,19 +58,7 @@ export const organisationsListAdminApiKeysErrorSchema = z.union([
 ]);
 
 export const organisationsListAdminApiKeysQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: organisationsListAdminApiKeysQueryOrganisationIdSchema,
+  page: organisationsListAdminApiKeysQueryPageSchema,
+  size: organisationsListAdminApiKeysQuerySizeSchema,
 });

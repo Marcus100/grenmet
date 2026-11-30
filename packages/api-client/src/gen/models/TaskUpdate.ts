@@ -9,7 +9,6 @@ export type TaskUpdate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   activity: string;
   frequency: JanitorialFrequency;
@@ -17,7 +16,6 @@ export type TaskUpdate = {
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Minimal user projection returned with browser session credentials.
+ */
 export const sessionUserPublicSchema = z
   .object({
     email: z.email(),

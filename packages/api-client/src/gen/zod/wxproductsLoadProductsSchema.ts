@@ -10,11 +10,11 @@ import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourceProperti
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxproductsLoadProductsQueryKindSchema = z
-  .union([forecastSourcePropertiesKindEnumSchema, z.null()])
+  .union([forecastSourcePropertiesKindEnumSchema, z.null().nullable()])
   .optional();
 
 export const wxproductsLoadProductsQueryIssueDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
 export const wxproductsLoadProductsQueryLimitSchema = z
@@ -55,8 +55,8 @@ export const wxproductsLoadProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadProductsQuerySchema = z.object({
-  kind: z.union([forecastSourcePropertiesKindEnumSchema, z.null()]).optional(),
-  issue_date: z.union([z.iso.date(), z.null()]).optional(),
-  limit: z.int().min(1).max(100).optional().default(100),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  kind: wxproductsLoadProductsQueryKindSchema,
+  issue_date: wxproductsLoadProductsQueryIssueDateSchema,
+  limit: wxproductsLoadProductsQueryLimitSchema,
+  offset: wxproductsLoadProductsQueryOffsetSchema,
 });

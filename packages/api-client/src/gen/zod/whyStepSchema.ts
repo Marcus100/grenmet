@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * One step of the "5 whys". ``answer`` may be empty while the investigation
+ * is a draft; submitting needs every step answered.
+ */
 export const whyStepSchema = z
   .object({
     question: z.string().min(1).max(500),

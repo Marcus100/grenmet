@@ -10,9 +10,9 @@ import { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesC
 export const userPublicSchema = z.object({
   email: z.email(),
   username: z.string(),
-  title: z.union([titleSchema, z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
   first_name: z.string(),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
   last_name: z.string(),
   is_active: z.boolean().optional().default(true),
   is_superuser: z.boolean().optional().default(false),
@@ -20,10 +20,12 @@ export const userPublicSchema = z.object({
     .optional()
     .default("none"),
   registration_pending: z.boolean().optional().default(false),
-  staff_access_requested_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  staff_access_requested_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   id: z.uuid(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
-  last_login_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  last_login_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   full_name: z.string(),
 });

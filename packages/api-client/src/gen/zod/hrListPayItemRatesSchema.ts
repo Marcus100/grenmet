@@ -50,5 +50,5 @@ export const hrListPayItemRatesErrorSchema = z.union([
 ]);
 
 export const hrListPayItemRatesQuerySchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: hrListPayItemRatesQueryOrganisationIdSchema,
 });

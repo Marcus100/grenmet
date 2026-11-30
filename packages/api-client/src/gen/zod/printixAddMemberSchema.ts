@@ -52,5 +52,5 @@ export const printixAddMemberBodySchema = printixMemberAddSchema.describe(
 );
 
 export const printixAddMemberPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: printixAddMemberPathOrganisationIdSchema,
 });

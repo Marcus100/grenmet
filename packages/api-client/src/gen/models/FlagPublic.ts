@@ -9,13 +9,11 @@ export type FlagPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   account_id: string;
   reason: FlagReason;
@@ -23,7 +21,6 @@ export type FlagPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   resolved_at: string | null;

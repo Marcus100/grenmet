@@ -6,10 +6,15 @@
 import * as z from "zod";
 import { capLifecycleStateSchema } from "./capLifecycleStateSchema.js";
 
+/**
+ * The CAP warning raised from a GMS alert, if one is open or published.
+ */
 export const capEscalationLookupSchema = z
   .object({
-    alert_id: z.union([z.uuid(), z.null()]).optional(),
-    lifecycle_state: z.union([capLifecycleStateSchema, z.null()]).optional(),
+    alert_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+    lifecycle_state: z
+      .union([capLifecycleStateSchema, z.null().nullable()])
+      .optional(),
   })
   .describe(
     "The CAP warning raised from a GMS alert, if one is open or published."

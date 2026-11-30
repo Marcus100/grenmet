@@ -13,6 +13,6 @@ export const janitorialShiftAssignmentSchema = z.object({
   staffId: z.uuid(),
   zoneId: z.int(),
   status: janitorialShiftAssignmentPropertiesStatusEnumSchema,
-  note: z.union([z.string(), z.null()]),
+  note: z.union([z.string(), z.null().nullable()]),
   revision: z.int(),
 });

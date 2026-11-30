@@ -11,12 +11,13 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListGroups } from "../clients/eventsListGroups.js";
-import type {
-  EventsListGroupsStatus200,
-  EventsListGroupsStatus401,
-  EventsListGroupsStatus422,
-} from "../models/EventsListGroups.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GroupSummary } from "../models/GroupSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListGroupsStatus200 = GroupSummary[];
 
 export const eventsListGroupsQueryKey = () =>
   [{ url: "/api/v1/events/groups" }] as const;
@@ -25,13 +26,16 @@ type EventsListGroupsQueryKey = ReturnType<typeof eventsListGroupsQueryKey>;
 
 export function eventsListGroupsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListGroupsQueryKey();
   return queryOptions<
     EventsListGroupsStatus200,
-    ResponseErrorConfig<EventsListGroupsStatus401 | EventsListGroupsStatus422>,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     EventsListGroupsStatus200,
     typeof queryKey
   >({
@@ -47,9 +51,9 @@ export function eventsListGroupsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/groups`
  * @description Every group with member counts and its next meetup.
  * @summary List groups
- * {@link /api/v1/events/groups}
  */
 export function useEventsListGroups<
   TData = EventsListGroupsStatus200,
@@ -60,16 +64,23 @@ export function useEventsListGroups<
     query?: Partial<
       QueryObserverOptions<
         EventsListGroupsStatus200,
-        ResponseErrorConfig<
-          EventsListGroupsStatus401 | EventsListGroupsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,10 +97,8 @@ export function useEventsListGroups<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<EventsListGroupsStatus401 | EventsListGroupsStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

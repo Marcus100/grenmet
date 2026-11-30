@@ -11,7 +11,6 @@ export type NhcJob = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: NhcJobPropertiesKindEnum;
@@ -19,7 +18,6 @@ export type NhcJob = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   started_at?: string | null;

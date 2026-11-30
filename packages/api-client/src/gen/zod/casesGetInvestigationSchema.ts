@@ -10,14 +10,20 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const casesGetInvestigationPathCaseIdSchema = z.string();
 
+/**
+ * The programme: safety.
+ */
 export const casesGetInvestigationPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesGetInvestigationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -58,19 +64,11 @@ export const casesGetInvestigationErrorSchema = z.union([
 ]);
 
 export const casesGetInvestigationPathSchema = z.object({
-  case_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesGetInvestigationPathCaseIdSchema,
+  programme: casesGetInvestigationPathProgrammeSchema,
 });
 
 export const casesGetInvestigationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesGetInvestigationHeaderXBarrelsOrganisationSchema,
 });

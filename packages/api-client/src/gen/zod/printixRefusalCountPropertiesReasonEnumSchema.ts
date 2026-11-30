@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart.
+ */
 export const printixRefusalCountPropertiesReasonEnumSchema = z
   .enum(["already_admitted", "void", "unknown", "event_closed"])
   .describe(

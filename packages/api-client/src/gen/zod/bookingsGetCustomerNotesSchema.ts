@@ -9,12 +9,18 @@ import { bookingCustomerNotesSchema } from "./bookingCustomerNotesSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The customer's id.
+ */
 export const bookingsGetCustomerNotesPathCustomerIdSchema = z
   .uuid()
   .describe("The customer's id.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsGetCustomerNotesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -64,14 +70,10 @@ export const bookingsGetCustomerNotesErrorSchema = z.union([
 ]);
 
 export const bookingsGetCustomerNotesPathSchema = z.object({
-  customer_id: z.uuid().describe("The customer's id."),
+  customer_id: bookingsGetCustomerNotesPathCustomerIdSchema,
 });
 
 export const bookingsGetCustomerNotesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsGetCustomerNotesHeaderXBarrelsOrganisationSchema,
 });

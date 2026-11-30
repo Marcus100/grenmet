@@ -8,19 +8,16 @@ import type { ObservationSendPropertiesTargetEnum } from "./ObservationSendPrope
 
 /**
  * @description One email or WIS2 hand-off of a register observation.
- * @type object
  */
 export type ObservationSend = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   observation_id: string;
   target: ObservationSendPropertiesTargetEnum;
@@ -31,13 +28,11 @@ export type ObservationSend = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   queued_at: string;
   sent_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_correction?: boolean;
 };

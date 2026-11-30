@@ -9,15 +9,21 @@ import { productCreateSchema } from "./productCreateSchema.js";
 import { productPublicSchema } from "./productPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const commerceOrgCreateProductHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
   );
 
+/**
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgCreateProductHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe(
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
@@ -65,16 +71,7 @@ export const commerceOrgCreateProductErrorSchema = z.union([
 export const commerceOrgCreateProductBodySchema = productCreateSchema;
 
 export const commerceOrgCreateProductHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgCreateProductHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgCreateProductHeaderIdempotencyKeySchema,
 });

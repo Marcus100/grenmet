@@ -9,13 +9,11 @@ export type JanitorialStaffMember = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   userId: string;
   name: string | null;
@@ -24,7 +22,6 @@ export type JanitorialStaffMember = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   role: JanitorialStaffMemberPropertiesRoleEnum;

@@ -9,6 +9,9 @@ import { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCe
 import { capSeveritySchema } from "./capSeveritySchema.js";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
+/**
+ * The colour and starting wording for one likelihood and impact.
+ */
 export const ibfSuggestionSchema = z
   .object({
     colour: gmsColourSchema,
@@ -19,11 +22,11 @@ export const ibfSuggestionSchema = z
     severity: capSeveritySchema,
     awareness_level: z.string(),
     available: z.boolean(),
-    subtype: z.union([z.string(), z.null()]).optional(),
+    subtype: z.union([z.string(), z.null().nullable()]).optional(),
     thresholds: z.array(z.string()).optional(),
     impacts: z.array(z.string()).optional(),
     response: z.string().optional().default(""),
-    library_key: z.union([z.string(), z.null()]).optional(),
-    library_version: z.union([z.int(), z.null()]).optional(),
+    library_key: z.union([z.string(), z.null().nullable()]).optional(),
+    library_version: z.union([z.int(), z.null().nullable()]).optional(),
   })
   .describe("The colour and starting wording for one likelihood and impact.");

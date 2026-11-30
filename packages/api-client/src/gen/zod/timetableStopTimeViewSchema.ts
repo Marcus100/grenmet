@@ -9,7 +9,7 @@ export const timetableStopTimeViewSchema = z.object({
   sequence: z.int().describe("1-based position of the stop on the trip"),
   stopId: z.int(),
   stopName: z.string(),
-  time: z.union([z.string(), z.null()]),
+  time: z.union([z.string(), z.null().nullable()]),
   timepoint: z
     .boolean()
     .describe(

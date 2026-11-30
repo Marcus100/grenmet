@@ -6,15 +6,29 @@
 import * as z from "zod";
 import { whyStepSchema } from "./whyStepSchema.js";
 
+/**
+ * Only the fields sent change. ``why_steps`` and ``contributing_factor_ids``
+ * replace the whole list when sent. Only a draft changes.
+ */
 export const investigationUpdateSchema = z
   .object({
-    what_happened: z.union([z.string().max(10000), z.null()]).optional(),
-    unsafe_acts: z.union([z.string().max(10000), z.null()]).optional(),
-    unsafe_conditions: z.union([z.string().max(10000), z.null()]).optional(),
-    why_steps: z.union([z.array(whyStepSchema).max(5), z.null()]).optional(),
-    root_cause: z.union([z.string().max(10000), z.null()]).optional(),
+    what_happened: z
+      .union([z.string().max(10000), z.null().nullable()])
+      .optional(),
+    unsafe_acts: z
+      .union([z.string().max(10000), z.null().nullable()])
+      .optional(),
+    unsafe_conditions: z
+      .union([z.string().max(10000), z.null().nullable()])
+      .optional(),
+    why_steps: z
+      .union([z.array(whyStepSchema).max(5), z.null().nullable()])
+      .optional(),
+    root_cause: z
+      .union([z.string().max(10000), z.null().nullable()])
+      .optional(),
     contributing_factor_ids: z
-      .union([z.array(z.string()).max(50), z.null()])
+      .union([z.array(z.string()).max(50), z.null().nullable()])
       .optional(),
   })
   .describe(

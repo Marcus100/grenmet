@@ -6,6 +6,11 @@
 import * as z from "zod";
 import { bookingAgendaDaySchema } from "./bookingAgendaDaySchema.js";
 
+/**
+ * Bookings grouped by local day. `total` counts every match so a client
+ * can page with `limit` and `offset`; days arrive in order and only days with
+ * bookings are listed.
+ */
 export const bookingAgendaSchema = z
   .object({
     timezone: z.string(),

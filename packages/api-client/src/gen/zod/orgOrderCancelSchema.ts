@@ -9,7 +9,7 @@ import { orgOrderCancelPropertiesInitiatedByEnumSchema } from "./orgOrderCancelP
 
 export const orgOrderCancelSchema = z.object({
   reason: z
-    .union([z.string().max(300), z.null()])
+    .union([z.string().max(300), z.null().nullable()])
     .optional()
     .describe("Required when the organiser keeps money on this order."),
   refund: cancelEventPropertiesRefundEnumSchema

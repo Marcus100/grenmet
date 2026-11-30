@@ -8,7 +8,7 @@ import * as z from "zod";
 export const incidentNotePublicSchema = z.object({
   id: z.string(),
   author_id: z.uuid(),
-  author_name: z.union([z.string(), z.null()]),
+  author_name: z.union([z.string(), z.null().nullable()]),
   text: z.string(),
   private: z.boolean(),
   created_at: z.iso.datetime(),

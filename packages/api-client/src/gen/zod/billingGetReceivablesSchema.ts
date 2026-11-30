@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const billingGetReceivablesQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const billingGetReceivablesQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const billingGetReceivablesQuerySizeSchema = z
   .int()
   .min(1)
@@ -49,18 +55,6 @@ export const billingGetReceivablesErrorSchema = z.union([
 ]);
 
 export const billingGetReceivablesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: billingGetReceivablesQueryPageSchema,
+  size: billingGetReceivablesQuerySizeSchema,
 });

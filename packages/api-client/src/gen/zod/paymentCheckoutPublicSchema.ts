@@ -6,11 +6,14 @@
 import * as z from "zod";
 import { paymentIntentPublicSchema } from "./paymentIntentPublicSchema.js";
 
+/**
+ * A new intent and, for an online rail, where to send the payer.
+ */
 export const paymentCheckoutPublicSchema = z
   .object({
     intent: paymentIntentPublicSchema,
     checkout_url: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe(
         "Hosted checkout for the payer; null for staff-recorded rails."
       ),

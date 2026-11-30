@@ -51,5 +51,5 @@ export const hrPublishPeriodBodySchema = rosterPublishRequestSchema
   .default({});
 
 export const hrPublishPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrPublishPeriodPathPeriodIdSchema,
 });

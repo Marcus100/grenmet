@@ -9,18 +9,15 @@ export type BuildingUpdate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   /**
    * @default 'other'
-   * @type string
    */
   kind: BuildingCreatePropertiesKindEnum;
   active: boolean;
   /**
    * @minimum 1
-   * @type integer
    */
   expectedRevision: number;
 };

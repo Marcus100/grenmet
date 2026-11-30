@@ -5,15 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * A booking the business enters itself: phone, walk-in or a re-entered
+ * appointment. Sent with an `Idempotency-Key` header.
+ */
 export const bookingStudioCreateSchema = z
   .object({
     service_id: z.uuid(),
     provider_id: z.uuid(),
     starts_at: z.iso.datetime(),
     customer_name: z.string().min(1).max(120),
-    customer_email: z.union([z.email().max(254), z.null()]).optional(),
-    customer_phone: z.union([z.string().max(40), z.null()]).optional(),
-    notes: z.union([z.string().max(1000), z.null()]).optional(),
+    customer_email: z
+      .union([z.email().max(254), z.null().nullable()])
+      .optional(),
+    customer_phone: z
+      .union([z.string().max(40), z.null().nullable()])
+      .optional(),
+    notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
     send_confirmation: z
       .boolean()
       .optional()

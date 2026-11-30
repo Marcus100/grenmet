@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * How a deposit paid to the business by hand arrived (staff record it; no money
+ * moves through Barrels).
+ */
 export const bookingDepositReceivedMethodSchema = z
   .enum(["cash", "bank_transfer", "paypal", "other"])
   .describe(

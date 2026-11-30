@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
+/**
+ * Returned once by create. ``signing_secret`` is shown to staff then and never again.
+ */
 export const capWebhookCreatedSchema = z
   .object({
     id: z.uuid(),

@@ -9,6 +9,9 @@ import { guidanceModelSchema } from "./guidanceModelSchema.js";
 import { meteogramPublicSchema } from "./meteogramPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Point key, e.g. `mbia`.
+ */
 export const modelsGetMeteogramQueryPointSchema = z
   .string()
   .max(40)
@@ -17,8 +20,11 @@ export const modelsGetMeteogramQueryPointSchema = z
 export const modelsGetMeteogramQueryModelSchema =
   guidanceModelSchema.describe("Model to read.");
 
+/**
+ * Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.
+ */
 export const modelsGetMeteogramHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
@@ -54,15 +60,10 @@ export const modelsGetMeteogramErrorSchema = z.union([
 ]);
 
 export const modelsGetMeteogramQuerySchema = z.object({
-  point: z.string().max(40).describe("Point key, e.g. `mbia`."),
-  model: guidanceModelSchema.describe("Model to read."),
+  point: modelsGetMeteogramQueryPointSchema,
+  model: modelsGetMeteogramQueryModelSchema,
 });
 
 export const modelsGetMeteogramHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-    ),
+  "X-Barrels-Organisation": modelsGetMeteogramHeaderXBarrelsOrganisationSchema,
 });

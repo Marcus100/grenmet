@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * How a pay item's quantity is found (``params`` holds the rule's numbers).
+ */
 export const payItemMethodSchema = z
   .enum([
     "ATTENDANCE_BASE",

@@ -10,7 +10,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrGetMySignatureStatus200Schema = z.union([
   signaturePublicSchema,
-  z.null(),
+  z.null().nullable(),
 ]);
 
 export const hrGetMySignatureStatus400Schema = apiErrorSchema.describe(

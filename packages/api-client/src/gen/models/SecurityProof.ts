@@ -8,7 +8,6 @@ export type SecurityProof = {
   /**
    * @minLength 6
    * @maxLength 64
-   * @type string
    */
   code: string;
 };

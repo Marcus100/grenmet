@@ -52,5 +52,5 @@ export const hrCreatePayLineErrorSchema = z.union([
 export const hrCreatePayLineBodySchema = payLineManualCreateSchema;
 
 export const hrCreatePayLinePathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrCreatePayLinePathPeriodIdSchema,
 });

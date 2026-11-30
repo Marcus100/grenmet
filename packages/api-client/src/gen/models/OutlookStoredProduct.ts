@@ -11,7 +11,6 @@ export type OutlookStoredProduct = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   values: OutlookValuesDraft;
@@ -20,7 +19,6 @@ export type OutlookStoredProduct = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updatedAt: string;
   kind: "outlook";

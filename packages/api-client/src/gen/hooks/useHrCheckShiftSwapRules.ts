@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrCheckShiftSwapRules } from "../clients/hrCheckShiftSwapRules.js";
-import type {
-  HrCheckShiftSwapRulesOptions,
-  HrCheckShiftSwapRulesStatus200,
-  HrCheckShiftSwapRulesStatus403,
-  HrCheckShiftSwapRulesStatus404,
-  HrCheckShiftSwapRulesStatus422,
-} from "../models/HrCheckShiftSwapRules.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRuleCheckPublic } from "../models/ShiftSwapRuleCheckPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCheckShiftSwapRulesOptions = {
+  body?: never;
+  path: {
+    shift_swap_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrCheckShiftSwapRulesQueryKey = ({
   path,
@@ -34,18 +40,17 @@ type HrCheckShiftSwapRulesQueryKey = ReturnType<
 export function hrCheckShiftSwapRulesQueryOptions(
   { path }: HrCheckShiftSwapRulesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrCheckShiftSwapRulesQueryKey({ path });
   return queryOptions<
-    HrCheckShiftSwapRulesStatus200,
-    ResponseErrorConfig<
-      | HrCheckShiftSwapRulesStatus403
-      | HrCheckShiftSwapRulesStatus404
-      | HrCheckShiftSwapRulesStatus422
-    >,
-    HrCheckShiftSwapRulesStatus200,
+    ShiftSwapRuleCheckPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ShiftSwapRuleCheckPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function hrCheckShiftSwapRulesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`
  * @description Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope.
  * @summary Check a shift exchange against department roster rules
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id/rule-check}
  */
 export function useHrCheckShiftSwapRules<
-  TData = HrCheckShiftSwapRulesStatus200,
-  TQueryData = HrCheckShiftSwapRulesStatus200,
+  TData = ShiftSwapRuleCheckPublic,
+  TQueryData = ShiftSwapRuleCheckPublic,
   TQueryKey extends QueryKey = HrCheckShiftSwapRulesQueryKey,
 >(
   {
@@ -80,19 +85,24 @@ export function useHrCheckShiftSwapRules<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrCheckShiftSwapRulesStatus200,
-        ResponseErrorConfig<
-          | HrCheckShiftSwapRulesStatus403
-          | HrCheckShiftSwapRulesStatus404
-          | HrCheckShiftSwapRulesStatus422
-        >,
+        ShiftSwapRuleCheckPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +121,8 @@ export function useHrCheckShiftSwapRules<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrCheckShiftSwapRulesStatus403
-      | HrCheckShiftSwapRulesStatus404
-      | HrCheckShiftSwapRulesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

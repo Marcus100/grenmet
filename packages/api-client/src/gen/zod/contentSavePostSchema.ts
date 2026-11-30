@@ -9,7 +9,7 @@ import { postAcceptedSchema } from "./postAcceptedSchema.js";
 import { postInSchema } from "./postInSchema.js";
 
 export const contentSavePostHeaderXCmsSecretSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const contentSavePostStatus202Schema = postAcceptedSchema;
@@ -35,5 +35,5 @@ export const contentSavePostBodySchema = postInSchema.describe(
 );
 
 export const contentSavePostHeadersSchema = z.object({
-  "x-cms-secret": z.union([z.string(), z.null()]).optional(),
+  "x-cms-secret": contentSavePostHeaderXCmsSecretSchema,
 });

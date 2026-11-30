@@ -12,6 +12,9 @@ export const auditGetHistoryPathEntityTypeSchema = z.string();
 
 export const auditGetHistoryPathEntityIdSchema = z.string();
 
+/**
+ * Page number (1-indexed)
+ */
 export const auditGetHistoryQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const auditGetHistoryQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const auditGetHistoryQuerySizeSchema = z
   .int()
   .min(1)
@@ -53,23 +59,11 @@ export const auditGetHistoryErrorSchema = z.union([
 ]);
 
 export const auditGetHistoryPathSchema = z.object({
-  entity_type: z.string(),
-  entity_id: z.string(),
+  entity_type: auditGetHistoryPathEntityTypeSchema,
+  entity_id: auditGetHistoryPathEntityIdSchema,
 });
 
 export const auditGetHistoryQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: auditGetHistoryQueryPageSchema,
+  size: auditGetHistoryQuerySizeSchema,
 });

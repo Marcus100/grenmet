@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateHrProfileMe } from "../clients/hrUpdateHrProfileMe.js";
-import type {
-  HrUpdateHrProfileMeOptions,
-  HrUpdateHrProfileMeStatus200,
-  HrUpdateHrProfileMeStatus404,
-  HrUpdateHrProfileMeStatus422,
-} from "../models/HrUpdateHrProfileMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { UserProfileUpdateMe } from "../models/UserProfileUpdateMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateHrProfileMeOptions = {
+  body: UserProfileUpdateMe;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateHrProfileMeMutationKey = () =>
   [{ url: "/api/v1/hr/profile/me" }] as const;
 
 export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateHrProfileMeMutationKey();
   return mutationOptions<
-    HrUpdateHrProfileMeStatus200,
-    ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
-    >,
+    UserProfilePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     HrUpdateHrProfileMeOptions,
     TContext
   >({
@@ -47,22 +53,29 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/profile/me`
  * @description Update the current user's HR profile (identity, address, preferences).
  * @summary Update my HR profile
- * {@link /api/v1/hr/profile/me}
  */
 export function useHrUpdateHrProfileMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateHrProfileMeStatus200,
-      ResponseErrorConfig<
-        HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
-      >,
+      UserProfilePublic,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       HrUpdateHrProfileMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +87,15 @@ export function useHrUpdateHrProfileMe<TContext>(
   const baseOptions = hrUpdateHrProfileMeMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateHrProfileMeStatus200,
-    ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
-    >,
+    UserProfilePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     HrUpdateHrProfileMeOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateHrProfileMeStatus200,
-    ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
-    >,
+    UserProfilePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     HrUpdateHrProfileMeOptions,
     TContext
   >(
@@ -97,10 +106,8 @@ export function useHrUpdateHrProfileMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateHrProfileMeStatus200,
-    ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
-    >,
+    UserProfilePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     HrUpdateHrProfileMeOptions,
     TContext
   >;

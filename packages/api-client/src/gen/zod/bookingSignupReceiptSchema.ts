@@ -7,6 +7,9 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 
+/**
+ * What a sign-up created. ``name_flagged`` means staff will review the name.
+ */
 export const bookingSignupReceiptSchema = z
   .object({
     organisation_id: z.string(),
@@ -18,7 +21,7 @@ export const bookingSignupReceiptSchema = z
     ),
     template: z.union([
       bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
-      z.null(),
+      z.null().nullable(),
     ]),
     trial_ends_at: z.iso.datetime(),
     name_flagged: z.boolean(),

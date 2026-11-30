@@ -37,5 +37,5 @@ export const hrApproveStaffRegistrationErrorSchema = z.union([
 ]);
 
 export const hrApproveStaffRegistrationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrApproveStaffRegistrationPathUserIdSchema,
 });

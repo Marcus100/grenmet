@@ -7,5 +7,7 @@ import * as z from "zod";
 import { publicObservationSchema } from "./publicObservationSchema.js";
 
 export const publicCurrentConditionsSchema = z.object({
-  observation: z.union([publicObservationSchema, z.null()]).optional(),
+  observation: z
+    .union([publicObservationSchema, z.null().nullable()])
+    .optional(),
 });

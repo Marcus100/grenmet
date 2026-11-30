@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { printixEventPageSchema } from "./printixEventPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page number (1-indexed)
+ */
 export const printixListEventsQueryPageSchema = z
   .int()
   .min(1)
@@ -16,6 +19,9 @@ export const printixListEventsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const printixListEventsQuerySizeSchema = z
   .int()
   .min(1)
@@ -48,18 +54,6 @@ export const printixListEventsErrorSchema = z.union([
 ]);
 
 export const printixListEventsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: printixListEventsQueryPageSchema,
+  size: printixListEventsQuerySizeSchema,
 });

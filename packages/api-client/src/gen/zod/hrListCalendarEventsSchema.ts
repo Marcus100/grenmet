@@ -13,7 +13,7 @@ export const hrListCalendarEventsQueryStartSchema = z.iso.date();
 export const hrListCalendarEventsQueryEndSchema = z.iso.date();
 
 export const hrListCalendarEventsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrListCalendarEventsQueryIncludeCancelledSchema = z
@@ -51,8 +51,8 @@ export const hrListCalendarEventsErrorSchema = z.union([
 ]);
 
 export const hrListCalendarEventsQuerySchema = z.object({
-  start: z.iso.date(),
-  end: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  include_cancelled: z.boolean().optional().default(false),
+  start: hrListCalendarEventsQueryStartSchema,
+  end: hrListCalendarEventsQueryEndSchema,
+  department_id: hrListCalendarEventsQueryDepartmentIdSchema,
+  include_cancelled: hrListCalendarEventsQueryIncludeCancelledSchema,
 });

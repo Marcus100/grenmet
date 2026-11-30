@@ -9,7 +9,6 @@ export type InvoiceDraftWrite = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   notes?: string | null;

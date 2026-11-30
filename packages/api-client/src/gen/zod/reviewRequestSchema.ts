@@ -9,11 +9,11 @@ import { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export const reviewRequestSchema = z.object({
   outcome: registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
   note: z
-    .union([z.string().max(1000), z.null()])
+    .union([z.string().max(1000), z.null().nullable()])
     .optional()
     .describe("Required for a query; optional for reviewed."),
   updated_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe(
       "`updated_at` of the record the reviewer opened. When sent and the record changed since, the review is refused with 409."

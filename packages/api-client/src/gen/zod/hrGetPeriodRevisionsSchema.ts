@@ -35,5 +35,5 @@ export const hrGetPeriodRevisionsErrorSchema = z.union([
 ]);
 
 export const hrGetPeriodRevisionsPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrGetPeriodRevisionsPathPeriodIdSchema,
 });

@@ -10,6 +10,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrGetDepartmentTimesheetsQueryDepartmentIdSchema = z.string();
 
+/**
+ * Page number (1-indexed)
+ */
 export const hrGetDepartmentTimesheetsQueryPageSchema = z
   .int()
   .min(1)
@@ -18,6 +21,9 @@ export const hrGetDepartmentTimesheetsQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const hrGetDepartmentTimesheetsQuerySizeSchema = z
   .int()
   .min(1)
@@ -52,19 +58,7 @@ export const hrGetDepartmentTimesheetsErrorSchema = z.union([
 ]);
 
 export const hrGetDepartmentTimesheetsQuerySchema = z.object({
-  department_id: z.string(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetDepartmentTimesheetsQueryDepartmentIdSchema,
+  page: hrGetDepartmentTimesheetsQueryPageSchema,
+  size: hrGetDepartmentTimesheetsQuerySizeSchema,
 });

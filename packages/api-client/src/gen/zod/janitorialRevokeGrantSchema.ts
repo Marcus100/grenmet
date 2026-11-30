@@ -42,5 +42,5 @@ export const janitorialRevokeGrantErrorSchema = z.union([
 ]);
 
 export const janitorialRevokeGrantPathSchema = z.object({
-  grant_id: z.uuid(),
+  grant_id: janitorialRevokeGrantPathGrantIdSchema,
 });

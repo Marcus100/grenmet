@@ -11,21 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListOrgScans } from "../clients/printixListOrgScans.js";
-import type {
-  PrintixListOrgScansOptions,
-  PrintixListOrgScansStatus200,
-  PrintixListOrgScansStatus400,
-  PrintixListOrgScansStatus401,
-  PrintixListOrgScansStatus403,
-  PrintixListOrgScansStatus404,
-  PrintixListOrgScansStatus422,
-} from "../models/PrintixListOrgScans.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixScanPage } from "../models/PrintixScanPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgScansOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const printixListOrgScansQueryKey = ({
   path,
   query,
-}: Omit<PrintixListOrgScansOptions, "headers">) =>
+  headers,
+}: Omit<PrintixListOrgScansOptions, "headers"> & {
+  headers?: PrintixListOrgScansOptions["headers"];
+}) =>
   [
     { url: "/api/v1/printix/org/events/:event_id/scans", params: path },
     ...(query ? [query] : []),
@@ -38,20 +50,19 @@ type PrintixListOrgScansQueryKey = ReturnType<
 export function printixListOrgScansQueryOptions(
   { path, query, headers }: PrintixListOrgScansOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = printixListOrgScansQueryKey({ path, query });
+  const queryKey = printixListOrgScansQueryKey({ path, query, headers });
   return queryOptions<
-    PrintixListOrgScansStatus200,
+    PrintixScanPage,
     ResponseErrorConfig<
-      | PrintixListOrgScansStatus400
-      | PrintixListOrgScansStatus401
-      | PrintixListOrgScansStatus403
-      | PrintixListOrgScansStatus404
-      | PrintixListOrgScansStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PrintixListOrgScansStatus200,
+    PrintixScanPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +80,13 @@ export function printixListOrgScansQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/org/events/{event_id}/scans`
  * @description Scans of one event, newest first, 20 a page by default and at most 100. Each has the time, gate, printed number (empty when no ticket matched), outcome, whether it was typed and whether it was synced late. The scanned barcode is never returned. Needs printix.events.manage or printix.gates.manage.
  * @summary Recent scans of my organisation's event
- * {@link /api/v1/printix/org/events/:event_id/scans}
  */
 export function usePrintixListOrgScans<
-  TData = PrintixListOrgScansStatus200,
-  TQueryData = PrintixListOrgScansStatus200,
+  TData = PrintixScanPage,
+  TQueryData = PrintixScanPage,
   TQueryKey extends QueryKey = PrintixListOrgScansQueryKey,
 >(
   {
@@ -96,13 +107,9 @@ export function usePrintixListOrgScans<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PrintixListOrgScansStatus200,
+        PrintixScanPage,
         ResponseErrorConfig<
-          | PrintixListOrgScansStatus400
-          | PrintixListOrgScansStatus401
-          | PrintixListOrgScansStatus403
-          | PrintixListOrgScansStatus404
-          | PrintixListOrgScansStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +117,16 @@ export function usePrintixListOrgScans<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +150,9 @@ export function usePrintixListOrgScans<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PrintixListOrgScansStatus400
-      | PrintixListOrgScansStatus401
-      | PrintixListOrgScansStatus403
-      | PrintixListOrgScansStatus404
-      | PrintixListOrgScansStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

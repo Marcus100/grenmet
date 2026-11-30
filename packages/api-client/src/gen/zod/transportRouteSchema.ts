@@ -9,6 +9,6 @@ export const transportRouteSchema = z.object({
   id: z.int(),
   number: z.int(),
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
+  description: z.union([z.string(), z.null().nullable()]),
   active: z.boolean(),
 });

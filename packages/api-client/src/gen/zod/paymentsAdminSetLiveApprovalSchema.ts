@@ -44,6 +44,6 @@ export const paymentsAdminSetLiveApprovalBodySchema =
   merchantLiveApprovalSchema;
 
 export const paymentsAdminSetLiveApprovalPathSchema = z.object({
-  organisation_id: z.string(),
-  provider: z.enum(["wipay"]),
+  organisation_id: paymentsAdminSetLiveApprovalPathOrganisationIdSchema,
+  provider: paymentsAdminSetLiveApprovalPathProviderSchema,
 });

@@ -11,12 +11,18 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const printixImportOrgTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Check only. Writes nothing when true.
+ */
 export const printixImportOrgTicketsQueryDryRunSchema = z
   .boolean()
   .optional()
   .default(true)
   .describe("Check only. Writes nothing when true.");
 
+/**
+ * Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag.
+ */
 export const printixImportOrgTicketsQueryAllowNumberAsBarcodeSchema = z
   .boolean()
   .optional()
@@ -25,8 +31,11 @@ export const printixImportOrgTicketsQueryAllowNumberAsBarcodeSchema = z
     "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
   );
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.
+ */
 export const printixImportOrgTicketsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
@@ -80,29 +89,16 @@ export const printixImportOrgTicketsBodySchema =
   bodyPrintixImportOrgTicketsSchema;
 
 export const printixImportOrgTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: printixImportOrgTicketsPathEventIdSchema,
 });
 
 export const printixImportOrgTicketsQuerySchema = z.object({
-  dry_run: z
-    .boolean()
-    .optional()
-    .default(true)
-    .describe("Check only. Writes nothing when true."),
-  allow_number_as_barcode: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-    ),
+  dry_run: printixImportOrgTicketsQueryDryRunSchema,
+  allow_number_as_barcode:
+    printixImportOrgTicketsQueryAllowNumberAsBarcodeSchema,
 });
 
 export const printixImportOrgTicketsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
-    ),
+  "X-Barrels-Organisation":
+    printixImportOrgTicketsHeaderXBarrelsOrganisationSchema,
 });

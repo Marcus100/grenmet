@@ -8,7 +8,6 @@ export type PrintixGatePhone = {
    * @description The gate code (pairing) this phone scans with.
    *
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -17,7 +16,6 @@ export type PrintixGatePhone = {
   last_scan_at?: string | null;
   /**
    * @description True while its gate code is neither cancelled nor past its expiry.
-   * @type boolean
    */
   active: boolean;
 };

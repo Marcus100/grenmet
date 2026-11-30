@@ -11,10 +11,10 @@ export const forecastPeriodSchema = z.object({
   date: z.string(),
   valid_from: z.iso.datetime(),
   valid_to: z.iso.datetime(),
-  source: z.union([forecastSourceSchema, z.null()]).optional(),
+  source: z.union([forecastSourceSchema, z.null().nullable()]).optional(),
   period_key: z.string().optional().default(""),
-  high: z.union([z.number(), z.null()]).optional(),
-  low: z.union([z.number(), z.null()]).optional(),
+  high: z.union([z.number(), z.null().nullable()]).optional(),
+  low: z.union([z.number(), z.null().nullable()]).optional(),
   details: z.record(z.string(), z.string()).optional(),
   conditions: z.array(forecastConditionSchema).optional(),
 });

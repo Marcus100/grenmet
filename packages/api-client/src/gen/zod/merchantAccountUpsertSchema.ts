@@ -6,6 +6,10 @@
 import * as z from "zod";
 import { merchantEnvironmentSchema } from "./merchantEnvironmentSchema.js";
 
+/**
+ * Set the business's WiPay account. A blank (omitted) secret keeps the stored one;
+ * a new account needs its ``api_key``. Secrets are never returned.
+ */
 export const merchantAccountUpsertSchema = z
   .object({
     environment: merchantEnvironmentSchema.describe(
@@ -17,17 +21,17 @@ export const merchantAccountUpsertSchema = z
       .default(false)
       .describe("Off: no checkout is started."),
     account_number: z
-      .union([z.string().regex(/^[0-9]{1,12}$/), z.null()])
+      .union([z.string().regex(/^[0-9]{1,12}$/), z.null().nullable()])
       .optional()
       .describe("The WiPay merchant account number (digits)."),
     api_key: z
-      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null()])
+      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null().nullable()])
       .optional()
       .describe(
         "The WiPay API key, used only on the server to verify returns."
       ),
     webhook_secret: z
-      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null()])
+      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null().nullable()])
       .optional()
       .describe(
         "The signing secret WiPay shows once for the webhook endpoint."

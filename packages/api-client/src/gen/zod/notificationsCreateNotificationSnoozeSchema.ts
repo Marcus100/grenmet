@@ -10,7 +10,7 @@ import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const notificationsCreateNotificationSnoozeQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsCreateNotificationSnoozeStatus201Schema =
@@ -44,5 +44,6 @@ export const notificationsCreateNotificationSnoozeBodySchema =
   notificationSnoozeCreateSchema;
 
 export const notificationsCreateNotificationSnoozeQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsCreateNotificationSnoozeQueryOrganisationIdSchema,
 });

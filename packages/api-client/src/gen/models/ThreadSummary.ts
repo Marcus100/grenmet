@@ -9,7 +9,6 @@ export type ThreadSummary = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: ThreadDetailPropertiesKindEnum;

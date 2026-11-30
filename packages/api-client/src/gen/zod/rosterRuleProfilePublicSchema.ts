@@ -9,10 +9,10 @@ import { workerTypeSchema } from "./workerTypeSchema.js";
 export const rosterRuleProfilePublicSchema = z.object({
   user_id: z.uuid(),
   full_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
   union_covered: z.boolean(),
   worker_type: z
-    .union([workerTypeSchema, z.null()])
+    .union([workerTypeSchema, z.null().nullable()])
     .optional()
     .describe("Per-employee override; null uses the department's."),
   effective_worker_type: workerTypeSchema.describe(

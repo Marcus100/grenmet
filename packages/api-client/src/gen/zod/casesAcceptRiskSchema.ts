@@ -13,14 +13,20 @@ export const casesAcceptRiskPathCaseIdSchema = z.string();
 
 export const casesAcceptRiskPathAssessmentIdSchema = z.string();
 
+/**
+ * The programme: safety.
+ */
 export const casesAcceptRiskPathProgrammeSchema = z
   .string()
   .max(40)
   .regex(/^[a-z]+(-[a-z]+)*$/)
   .describe("The programme: safety.");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesAcceptRiskHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -70,20 +76,11 @@ export const casesAcceptRiskErrorSchema = z.union([
 export const casesAcceptRiskBodySchema = caseRiskAcceptanceSchema;
 
 export const casesAcceptRiskPathSchema = z.object({
-  case_id: z.string(),
-  assessment_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesAcceptRiskPathCaseIdSchema,
+  assessment_id: casesAcceptRiskPathAssessmentIdSchema,
+  programme: casesAcceptRiskPathProgrammeSchema,
 });
 
 export const casesAcceptRiskHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesAcceptRiskHeaderXBarrelsOrganisationSchema,
 });

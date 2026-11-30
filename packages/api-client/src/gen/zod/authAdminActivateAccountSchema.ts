@@ -46,5 +46,5 @@ export const authAdminActivateAccountBodySchema =
   );
 
 export const authAdminActivateAccountPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminActivateAccountPathUserIdSchema,
 });

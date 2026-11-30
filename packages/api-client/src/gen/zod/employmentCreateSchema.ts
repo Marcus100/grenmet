@@ -9,13 +9,19 @@ import { employmentTypeSchema } from "./employmentTypeSchema.js";
 export const employmentCreateSchema = z.object({
   employee_number: z.string().max(50),
   department_id: z.string().max(100),
-  position: z.union([z.string().max(150), z.null()]).optional(),
+  position: z.union([z.string().max(150), z.null().nullable()]).optional(),
   employment_type: employmentTypeSchema.optional().default("FULL_TIME"),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string().max(255), z.null()]).optional(),
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  work_location: z.union([z.string().max(255), z.null().nullable()]).optional(),
 });

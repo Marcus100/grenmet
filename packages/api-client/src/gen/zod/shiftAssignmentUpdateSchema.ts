@@ -10,6 +10,6 @@ export const shiftAssignmentUpdateSchema = z.object({
   shiftPatternId: z.int(),
   zoneId: z.int(),
   status: janitorialShiftAssignmentPropertiesStatusEnumSchema,
-  note: z.union([z.string().max(4000), z.null()]).optional(),
+  note: z.union([z.string().max(4000), z.null().nullable()]).optional(),
   expectedRevision: z.int().min(1),
 });

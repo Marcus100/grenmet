@@ -47,5 +47,5 @@ export const eventsBlockMemberErrorSchema = z.union([
 ]);
 
 export const eventsBlockMemberPathSchema = z.object({
-  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
+  handle: eventsBlockMemberPathHandleSchema,
 });

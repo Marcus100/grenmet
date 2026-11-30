@@ -9,7 +9,6 @@ export type BookingProviderSettings = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

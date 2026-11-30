@@ -9,7 +9,6 @@ export type CapEscalationPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   alert_id: string;
   created: boolean;

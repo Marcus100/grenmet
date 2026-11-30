@@ -34,5 +34,5 @@ export const authRevokeSignInSetupErrorSchema = z.union([
 ]);
 
 export const authRevokeSignInSetupPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authRevokeSignInSetupPathUserIdSchema,
 });

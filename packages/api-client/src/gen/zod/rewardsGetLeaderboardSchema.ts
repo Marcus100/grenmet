@@ -19,6 +19,9 @@ export const rewardsGetLeaderboardQueryMetricSchema = challengeMetricSchema
   .default("venue_check_ins")
   .describe("Real-world action to rank");
 
+/**
+ * Rows to return (max 50)
+ */
 export const rewardsGetLeaderboardQueryLimitSchema = z
   .int()
   .min(1)
@@ -68,20 +71,11 @@ export const rewardsGetLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsGetLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsGetLeaderboardPathScopeKindSchema,
+  scope_id: rewardsGetLeaderboardPathScopeIdSchema,
 });
 
 export const rewardsGetLeaderboardQuerySchema = z.object({
-  metric: challengeMetricSchema
-    .optional()
-    .default("venue_check_ins")
-    .describe("Real-world action to rank"),
-  limit: z
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10)
-    .describe("Rows to return (max 50)"),
+  metric: rewardsGetLeaderboardQueryMetricSchema,
+  limit: rewardsGetLeaderboardQueryLimitSchema,
 });

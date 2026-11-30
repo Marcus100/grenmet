@@ -7,13 +7,11 @@ export type CapSnapshotPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   alert_id: string;
   identifier: string;
@@ -21,7 +19,6 @@ export type CapSnapshotPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   signed_at?: string | null;

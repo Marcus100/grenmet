@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixVoidTicket } from "../clients/printixVoidTicket.js";
-import type {
-  PrintixVoidTicketOptions,
-  PrintixVoidTicketStatus200,
-  PrintixVoidTicketStatus401,
-  PrintixVoidTicketStatus403,
-  PrintixVoidTicketStatus404,
-  PrintixVoidTicketStatus409,
-  PrintixVoidTicketStatus422,
-} from "../models/PrintixVoidTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixTicketPublic } from "../models/PrintixTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixVoidTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixVoidTicketMutationKey = () =>
   [{ url: "/api/v1/printix/admin/tickets/:ticket_id/void" }] as const;
 
 export function printixVoidTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixVoidTicketMutationKey();
   return mutationOptions<
-    PrintixVoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixVoidTicketStatus401
-      | PrintixVoidTicketStatus403
-      | PrintixVoidTicketStatus404
-      | PrintixVoidTicketStatus409
-      | PrintixVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixVoidTicketOptions,
     TContext
@@ -54,26 +56,31 @@ export function printixVoidTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/tickets/{ticket_id}/void`
  * @description A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.
  * @summary Void a Printix ticket
- * {@link /api/v1/printix/admin/tickets/:ticket_id/void}
  */
 export function usePrintixVoidTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixVoidTicketStatus200,
+      PrintixTicketPublic,
       ResponseErrorConfig<
-        | PrintixVoidTicketStatus401
-        | PrintixVoidTicketStatus403
-        | PrintixVoidTicketStatus404
-        | PrintixVoidTicketStatus409
-        | PrintixVoidTicketStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixVoidTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function usePrintixVoidTicket<TContext>(
   const baseOptions = printixVoidTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixVoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixVoidTicketStatus401
-      | PrintixVoidTicketStatus403
-      | PrintixVoidTicketStatus404
-      | PrintixVoidTicketStatus409
-      | PrintixVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixVoidTicketOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixVoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixVoidTicketStatus401
-      | PrintixVoidTicketStatus403
-      | PrintixVoidTicketStatus404
-      | PrintixVoidTicketStatus409
-      | PrintixVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixVoidTicketOptions,
     TContext
@@ -116,13 +115,9 @@ export function usePrintixVoidTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixVoidTicketStatus200,
+    PrintixTicketPublic,
     ResponseErrorConfig<
-      | PrintixVoidTicketStatus401
-      | PrintixVoidTicketStatus403
-      | PrintixVoidTicketStatus404
-      | PrintixVoidTicketStatus409
-      | PrintixVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixVoidTicketOptions,
     TContext

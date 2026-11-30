@@ -11,15 +11,16 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateShiftAssignment } from "../clients/janitorialCreateShiftAssignment.js";
-import type {
-  JanitorialCreateShiftAssignmentOptions,
-  JanitorialCreateShiftAssignmentStatus201,
-  JanitorialCreateShiftAssignmentStatus403,
-  JanitorialCreateShiftAssignmentStatus404,
-  JanitorialCreateShiftAssignmentStatus409,
-  JanitorialCreateShiftAssignmentStatus422,
-  JanitorialCreateShiftAssignmentStatus503,
-} from "../models/JanitorialCreateShiftAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftAssignment } from "../models/JanitorialShiftAssignment.js";
+import type { ShiftAssignmentCreate } from "../models/ShiftAssignmentCreate.js";
+
+type JanitorialCreateShiftAssignmentOptions = {
+  body: ShiftAssignmentCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateShiftAssignmentMutationKey = () =>
   [{ url: "/api/v1/janitorial/shift-assignments" }] as const;
@@ -28,19 +29,16 @@ export function janitorialCreateShiftAssignmentMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateShiftAssignmentMutationKey();
   return mutationOptions<
-    JanitorialCreateShiftAssignmentStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateShiftAssignmentStatus403
-      | JanitorialCreateShiftAssignmentStatus404
-      | JanitorialCreateShiftAssignmentStatus409
-      | JanitorialCreateShiftAssignmentStatus422
-      | JanitorialCreateShiftAssignmentStatus503
-    >,
+    JanitorialShiftAssignment,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateShiftAssignmentOptions,
     TContext
   >({
@@ -56,26 +54,29 @@ export function janitorialCreateShiftAssignmentMutationOptions<
 }
 
 /**
+ * `POST /api/v1/janitorial/shift-assignments`
  * @description Schedules one staff member on one shift and zone for a date. A person can hold one scheduled assignment per shift and date.
  * @summary Assign a staff member to a zone for a shift
- * {@link /api/v1/janitorial/shift-assignments}
  */
 export function useJanitorialCreateShiftAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateShiftAssignmentStatus201,
-      ResponseErrorConfig<
-        | JanitorialCreateShiftAssignmentStatus403
-        | JanitorialCreateShiftAssignmentStatus404
-        | JanitorialCreateShiftAssignmentStatus409
-        | JanitorialCreateShiftAssignmentStatus422
-        | JanitorialCreateShiftAssignmentStatus503
-      >,
+      JanitorialShiftAssignment,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialCreateShiftAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,27 +88,15 @@ export function useJanitorialCreateShiftAssignment<TContext>(
   const baseOptions = janitorialCreateShiftAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateShiftAssignmentStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateShiftAssignmentStatus403
-      | JanitorialCreateShiftAssignmentStatus404
-      | JanitorialCreateShiftAssignmentStatus409
-      | JanitorialCreateShiftAssignmentStatus422
-      | JanitorialCreateShiftAssignmentStatus503
-    >,
+    JanitorialShiftAssignment,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateShiftAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateShiftAssignmentStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateShiftAssignmentStatus403
-      | JanitorialCreateShiftAssignmentStatus404
-      | JanitorialCreateShiftAssignmentStatus409
-      | JanitorialCreateShiftAssignmentStatus422
-      | JanitorialCreateShiftAssignmentStatus503
-    >,
+    JanitorialShiftAssignment,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateShiftAssignmentOptions,
     TContext
   >(
@@ -118,14 +107,8 @@ export function useJanitorialCreateShiftAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateShiftAssignmentStatus201,
-    ResponseErrorConfig<
-      | JanitorialCreateShiftAssignmentStatus403
-      | JanitorialCreateShiftAssignmentStatus404
-      | JanitorialCreateShiftAssignmentStatus409
-      | JanitorialCreateShiftAssignmentStatus422
-      | JanitorialCreateShiftAssignmentStatus503
-    >,
+    JanitorialShiftAssignment,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialCreateShiftAssignmentOptions,
     TContext
   >;

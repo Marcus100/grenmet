@@ -7,24 +7,36 @@ import * as z from "zod";
 
 export const outlookValuesDraftSchema = z.strictObject({
   issuedAt: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
   validFrom: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
   validTo: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
-  validity: z.union([z.string(), z.null()]).optional(),
-  area: z.union([z.string(), z.null()]).optional(),
-  forecaster: z.union([z.string(), z.null()]).optional(),
-  source: z.union([z.string(), z.null()]).optional(),
-  specialInterest: z.union([z.string(), z.null()]).optional(),
-  systems: z.union([z.string(), z.null()]).optional(),
-  formation: z.union([z.string(), z.null()]).optional(),
-  formationChance48h: z.union([z.string(), z.null()]).optional(),
-  formationChance7d: z.union([z.string(), z.null()]).optional(),
+  validity: z.union([z.string(), z.null().nullable()]).optional(),
+  area: z.union([z.string(), z.null().nullable()]).optional(),
+  forecaster: z.union([z.string(), z.null().nullable()]).optional(),
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  specialInterest: z.union([z.string(), z.null().nullable()]).optional(),
+  systems: z.union([z.string(), z.null().nullable()]).optional(),
+  formation: z.union([z.string(), z.null().nullable()]).optional(),
+  formationChance48h: z.union([z.string(), z.null().nullable()]).optional(),
+  formationChance7d: z.union([z.string(), z.null().nullable()]).optional(),
   nextUpdate: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
 });

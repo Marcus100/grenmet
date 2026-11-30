@@ -11,15 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { printixAddMember } from "../clients/printixAddMember.js";
-import type {
-  PrintixAddMemberOptions,
-  PrintixAddMemberStatus201,
-  PrintixAddMemberStatus401,
-  PrintixAddMemberStatus403,
-  PrintixAddMemberStatus404,
-  PrintixAddMemberStatus409,
-  PrintixAddMemberStatus422,
-} from "../models/PrintixAddMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixMemberAccess } from "../models/PrintixMemberAccess.js";
+import type { PrintixMemberAdd } from "../models/PrintixMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixAddMemberOptions = {
+  body: PrintixMemberAdd;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const printixAddMemberMutationKey = () =>
   [
@@ -28,18 +32,17 @@ export const printixAddMemberMutationKey = () =>
 
 export function printixAddMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = printixAddMemberMutationKey();
   return mutationOptions<
-    PrintixAddMemberStatus201,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixAddMemberStatus401
-      | PrintixAddMemberStatus403
-      | PrintixAddMemberStatus404
-      | PrintixAddMemberStatus409
-      | PrintixAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixAddMemberOptions,
     TContext
@@ -57,26 +60,31 @@ export function printixAddMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/printix/admin/organisations/{organisation_id}/members`
  * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on.
  * @summary Add a person to a Printix organisation (audited)
- * {@link /api/v1/printix/admin/organisations/:organisation_id/members}
  */
 export function usePrintixAddMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PrintixAddMemberStatus201,
+      PrintixMemberAccess,
       ResponseErrorConfig<
-        | PrintixAddMemberStatus401
-        | PrintixAddMemberStatus403
-        | PrintixAddMemberStatus404
-        | PrintixAddMemberStatus409
-        | PrintixAddMemberStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PrintixAddMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,26 +96,18 @@ export function usePrintixAddMember<TContext>(
   const baseOptions = printixAddMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    PrintixAddMemberStatus201,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixAddMemberStatus401
-      | PrintixAddMemberStatus403
-      | PrintixAddMemberStatus404
-      | PrintixAddMemberStatus409
-      | PrintixAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixAddMemberOptions,
     TContext
   >;
 
   return useMutation<
-    PrintixAddMemberStatus201,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixAddMemberStatus401
-      | PrintixAddMemberStatus403
-      | PrintixAddMemberStatus404
-      | PrintixAddMemberStatus409
-      | PrintixAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixAddMemberOptions,
     TContext
@@ -119,13 +119,9 @@ export function usePrintixAddMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PrintixAddMemberStatus201,
+    PrintixMemberAccess,
     ResponseErrorConfig<
-      | PrintixAddMemberStatus401
-      | PrintixAddMemberStatus403
-      | PrintixAddMemberStatus404
-      | PrintixAddMemberStatus409
-      | PrintixAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PrintixAddMemberOptions,
     TContext

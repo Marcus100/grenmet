@@ -48,5 +48,5 @@ export const eregisterReopenRegisterObservationBodySchema = qcDecisionBodySchema
   .describe("Optional QC decision. An absent body and null are both accepted.");
 
 export const eregisterReopenRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterReopenRegisterObservationPathObservationIdSchema,
 });

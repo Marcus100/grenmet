@@ -13,6 +13,6 @@ export const requisitionLinePublicSchema = z.object({
   category: z.string(),
   unit: z.string(),
   requested_quantity: z.int(),
-  approved_quantity: z.union([z.int(), z.null()]),
+  approved_quantity: z.union([z.int(), z.null().nullable()]),
   delivered_quantity: z.int(),
 });

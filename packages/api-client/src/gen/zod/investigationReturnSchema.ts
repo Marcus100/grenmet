@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Why an investigation goes back to draft. Kept on the record.
+ */
 export const investigationReturnSchema = z
   .object({
     reason: z.string().min(1).max(1000),

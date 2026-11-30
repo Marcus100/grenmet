@@ -38,5 +38,5 @@ export const hrCheckShiftSwapRulesErrorSchema = z.union([
 ]);
 
 export const hrCheckShiftSwapRulesPathSchema = z.object({
-  shift_swap_id: z.uuid(),
+  shift_swap_id: hrCheckShiftSwapRulesPathShiftSwapIdSchema,
 });

@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetMySignedDocuments } from "../clients/hrGetMySignedDocuments.js";
-import type {
-  HrGetMySignedDocumentsOptions,
-  HrGetMySignedDocumentsStatus200,
-  HrGetMySignedDocumentsStatus400,
-  HrGetMySignedDocumentsStatus401,
-  HrGetMySignedDocumentsStatus422,
-} from "../models/HrGetMySignedDocuments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignedDocumentList } from "../models/SignedDocumentList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMySignedDocumentsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    entity_type?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetMySignedDocumentsQueryKey = ({
   query,
@@ -35,18 +43,17 @@ type HrGetMySignedDocumentsQueryKey = ReturnType<
 export function hrGetMySignedDocumentsQueryOptions(
   { query }: HrGetMySignedDocumentsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetMySignedDocumentsQueryKey({ query });
   return queryOptions<
-    HrGetMySignedDocumentsStatus200,
-    ResponseErrorConfig<
-      | HrGetMySignedDocumentsStatus400
-      | HrGetMySignedDocumentsStatus401
-      | HrGetMySignedDocumentsStatus422
-    >,
-    HrGetMySignedDocumentsStatus200,
+    SignedDocumentList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    SignedDocumentList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function hrGetMySignedDocumentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/signed-documents/me`
  * @description Lists permanent signed submissions you signed or that concern you.
  * @summary List my signed documents
- * {@link /api/v1/hr/signed-documents/me}
  */
 export function useHrGetMySignedDocuments<
-  TData = HrGetMySignedDocumentsStatus200,
-  TQueryData = HrGetMySignedDocumentsStatus200,
+  TData = SignedDocumentList,
+  TQueryData = SignedDocumentList,
   TQueryKey extends QueryKey = HrGetMySignedDocumentsQueryKey,
 >(
   {
@@ -81,19 +88,24 @@ export function useHrGetMySignedDocuments<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetMySignedDocumentsStatus200,
-        ResponseErrorConfig<
-          | HrGetMySignedDocumentsStatus400
-          | HrGetMySignedDocumentsStatus401
-          | HrGetMySignedDocumentsStatus422
-        >,
+        SignedDocumentList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +126,8 @@ export function useHrGetMySignedDocuments<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetMySignedDocumentsStatus400
-      | HrGetMySignedDocumentsStatus401
-      | HrGetMySignedDocumentsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

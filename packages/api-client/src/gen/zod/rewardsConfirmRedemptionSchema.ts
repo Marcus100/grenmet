@@ -9,8 +9,11 @@ import { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 import { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key.
+ */
 export const rewardsConfirmRedemptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
@@ -61,10 +64,6 @@ export const rewardsConfirmRedemptionErrorSchema = z.union([
 export const rewardsConfirmRedemptionBodySchema = redemptionConfirmSchema;
 
 export const rewardsConfirmRedemptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    rewardsConfirmRedemptionHeaderXBarrelsOrganisationSchema,
 });

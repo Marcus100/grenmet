@@ -6,6 +6,10 @@
 import * as z from "zod";
 import { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
 
+/**
+ * One page of the business's customers. `total` counts every match so a
+ * client can page with `limit` and `offset`.
+ */
 export const bookingCustomerListSchema = z
   .object({
     total: z.int(),

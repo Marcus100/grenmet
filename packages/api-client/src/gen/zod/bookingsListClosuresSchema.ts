@@ -8,13 +8,19 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingClosurePublicSchema } from "./bookingClosurePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Only closures that end on or after this date (the business's today for upcoming closures). Omit: every closure.
+ */
 export const bookingsListClosuresQueryEndsOnFromSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional()
   .describe(
     "Only closures that end on or after this date (the business's today for upcoming closures). Omit: every closure."
   );
 
+/**
+ * Page number (1-indexed)
+ */
 export const bookingsListClosuresQueryPageSchema = z
   .int()
   .min(1)
@@ -23,6 +29,9 @@ export const bookingsListClosuresQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const bookingsListClosuresQuerySizeSchema = z
   .int()
   .min(1)
@@ -31,8 +40,11 @@ export const bookingsListClosuresQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsListClosuresHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -75,33 +87,12 @@ export const bookingsListClosuresErrorSchema = z.union([
 ]);
 
 export const bookingsListClosuresQuerySchema = z.object({
-  ends_on_from: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe(
-      "Only closures that end on or after this date (the business's today for upcoming closures). Omit: every closure."
-    ),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  ends_on_from: bookingsListClosuresQueryEndsOnFromSchema,
+  page: bookingsListClosuresQueryPageSchema,
+  size: bookingsListClosuresQuerySizeSchema,
 });
 
 export const bookingsListClosuresHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListClosuresHeaderXBarrelsOrganisationSchema,
 });

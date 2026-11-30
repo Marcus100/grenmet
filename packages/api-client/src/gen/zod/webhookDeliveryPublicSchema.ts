@@ -13,9 +13,9 @@ export const webhookDeliveryPublicSchema = z.object({
   event_type: z.string(),
   attempts: z.int(),
   status: deliveryStatusSchema,
-  response_status: z.union([z.int(), z.null()]).optional(),
-  last_error: z.union([z.string(), z.null()]).optional(),
-  next_attempt_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  response_status: z.union([z.int(), z.null().nullable()]).optional(),
+  last_error: z.union([z.string(), z.null().nullable()]).optional(),
+  next_attempt_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

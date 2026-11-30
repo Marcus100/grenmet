@@ -45,7 +45,7 @@ export const janitorialGetShiftBoardErrorSchema = z.union([
 ]);
 
 export const janitorialGetShiftBoardQuerySchema = z.object({
-  site: z.string().regex(/^[A-Za-z]{3}$/),
-  from: z.iso.date(),
-  to: z.iso.date(),
+  site: janitorialGetShiftBoardQuerySiteSchema,
+  from: janitorialGetShiftBoardQueryFromSchema,
+  to: janitorialGetShiftBoardQueryToSchema,
 });

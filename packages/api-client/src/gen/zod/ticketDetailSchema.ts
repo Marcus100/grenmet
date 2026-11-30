@@ -19,6 +19,6 @@ export const ticketDetailSchema = z.object({
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   can_cancel: z.boolean(),
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   qr_token: z.string(),
 });

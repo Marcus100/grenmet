@@ -9,8 +9,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const bookingsRemoveGalleryPhotoPathPhotoIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRemoveGalleryPhotoHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
@@ -51,14 +54,10 @@ export const bookingsRemoveGalleryPhotoErrorSchema = z.union([
 ]);
 
 export const bookingsRemoveGalleryPhotoPathSchema = z.object({
-  photo_id: z.uuid(),
+  photo_id: bookingsRemoveGalleryPhotoPathPhotoIdSchema,
 });
 
 export const bookingsRemoveGalleryPhotoHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRemoveGalleryPhotoHeaderXBarrelsOrganisationSchema,
 });

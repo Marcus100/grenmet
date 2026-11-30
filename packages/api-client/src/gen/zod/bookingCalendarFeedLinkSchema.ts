@@ -12,5 +12,5 @@ export const bookingCalendarFeedLinkSchema = z.object({
       "The private https address to subscribe to (webcal:// opens it in Apple Calendar). Returned once: keep it, rotating ends it."
     ),
   created_at: z.iso.datetime(),
-  rotated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  rotated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

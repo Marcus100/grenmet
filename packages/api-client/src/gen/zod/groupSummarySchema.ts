@@ -18,8 +18,13 @@ export const groupSummarySchema = z.object({
   parish: groupDetailPropertiesParishEnumSchema,
   join_policy: groupDetailPropertiesJoinPolicyEnumSchema,
   member_count: z.int(),
-  next_listing_starts_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  next_listing_starts_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   viewer_status: z
-    .union([groupDetailPropertiesViewerStatusAnyOfEnumSchema, z.null()])
+    .union([
+      groupDetailPropertiesViewerStatusAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
 });

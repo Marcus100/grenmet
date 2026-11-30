@@ -9,9 +9,12 @@ import { customerListPublicSchema } from "./customerListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const billingListCustomersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page number (1-indexed)
+ */
 export const billingListCustomersQueryPageSchema = z
   .int()
   .min(1)
@@ -20,6 +23,9 @@ export const billingListCustomersQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const billingListCustomersQuerySizeSchema = z
   .int()
   .min(1)
@@ -53,19 +59,7 @@ export const billingListCustomersErrorSchema = z.union([
 ]);
 
 export const billingListCustomersQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: billingListCustomersQueryQSchema,
+  page: billingListCustomersQueryPageSchema,
+  size: billingListCustomersQuerySizeSchema,
 });

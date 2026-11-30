@@ -11,15 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrProposeAttendanceCorrection } from "../clients/hrProposeAttendanceCorrection.js";
-import type {
-  HrProposeAttendanceCorrectionOptions,
-  HrProposeAttendanceCorrectionStatus201,
-  HrProposeAttendanceCorrectionStatus400,
-  HrProposeAttendanceCorrectionStatus403,
-  HrProposeAttendanceCorrectionStatus404,
-  HrProposeAttendanceCorrectionStatus409,
-  HrProposeAttendanceCorrectionStatus422,
-} from "../models/HrProposeAttendanceCorrection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceCorrectionCreate } from "../models/AttendanceCorrectionCreate.js";
+import type { AttendanceCorrectionPublic } from "../models/AttendanceCorrectionPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrProposeAttendanceCorrectionOptions = {
+  body: AttendanceCorrectionCreate;
+  path: {
+    attendance_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrProposeAttendanceCorrectionMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/:attendance_id/corrections" }] as const;
@@ -28,18 +33,21 @@ export function hrProposeAttendanceCorrectionMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrProposeAttendanceCorrectionMutationKey();
   return mutationOptions<
-    HrProposeAttendanceCorrectionStatus201,
+    AttendanceCorrectionPublic,
     ResponseErrorConfig<
-      | HrProposeAttendanceCorrectionStatus400
-      | HrProposeAttendanceCorrectionStatus403
-      | HrProposeAttendanceCorrectionStatus404
-      | HrProposeAttendanceCorrectionStatus409
-      | HrProposeAttendanceCorrectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrProposeAttendanceCorrectionOptions,
     TContext
@@ -57,26 +65,35 @@ export function hrProposeAttendanceCorrectionMutationOptions<
 }
 
 /**
+ * `POST /api/v1/hr/attendance/{attendance_id}/corrections`
  * @description Preserves original arrival/departure while a reasoned correction awaits the department TIMESHEET supervisor workflow. Approval atomically replaces actual time and advances the revision; rejected proposals do not change hours.
  * @summary Propose an attendance correction
- * {@link /api/v1/hr/attendance/:attendance_id/corrections}
  */
 export function useHrProposeAttendanceCorrection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrProposeAttendanceCorrectionStatus201,
+      AttendanceCorrectionPublic,
       ResponseErrorConfig<
-        | HrProposeAttendanceCorrectionStatus400
-        | HrProposeAttendanceCorrectionStatus403
-        | HrProposeAttendanceCorrectionStatus404
-        | HrProposeAttendanceCorrectionStatus409
-        | HrProposeAttendanceCorrectionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrProposeAttendanceCorrectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,26 +105,26 @@ export function useHrProposeAttendanceCorrection<TContext>(
   const baseOptions = hrProposeAttendanceCorrectionMutationOptions(
     config
   ) as UseMutationOptions<
-    HrProposeAttendanceCorrectionStatus201,
+    AttendanceCorrectionPublic,
     ResponseErrorConfig<
-      | HrProposeAttendanceCorrectionStatus400
-      | HrProposeAttendanceCorrectionStatus403
-      | HrProposeAttendanceCorrectionStatus404
-      | HrProposeAttendanceCorrectionStatus409
-      | HrProposeAttendanceCorrectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrProposeAttendanceCorrectionOptions,
     TContext
   >;
 
   return useMutation<
-    HrProposeAttendanceCorrectionStatus201,
+    AttendanceCorrectionPublic,
     ResponseErrorConfig<
-      | HrProposeAttendanceCorrectionStatus400
-      | HrProposeAttendanceCorrectionStatus403
-      | HrProposeAttendanceCorrectionStatus404
-      | HrProposeAttendanceCorrectionStatus409
-      | HrProposeAttendanceCorrectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrProposeAttendanceCorrectionOptions,
     TContext
@@ -119,13 +136,13 @@ export function useHrProposeAttendanceCorrection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrProposeAttendanceCorrectionStatus201,
+    AttendanceCorrectionPublic,
     ResponseErrorConfig<
-      | HrProposeAttendanceCorrectionStatus400
-      | HrProposeAttendanceCorrectionStatus403
-      | HrProposeAttendanceCorrectionStatus404
-      | HrProposeAttendanceCorrectionStatus409
-      | HrProposeAttendanceCorrectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrProposeAttendanceCorrectionOptions,
     TContext

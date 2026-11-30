@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it.
+ */
 export const errorMessageSchema = z
   .object({
     error: z.string(),

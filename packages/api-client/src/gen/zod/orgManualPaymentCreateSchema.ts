@@ -9,7 +9,7 @@ import { orgManualPaymentCreatePropertiesMethodEnumSchema } from "./orgManualPay
 export const orgManualPaymentCreateSchema = z.object({
   method: orgManualPaymentCreatePropertiesMethodEnumSchema,
   reference: z
-    .union([z.string().max(200), z.null()])
+    .union([z.string().max(200), z.null().nullable()])
     .optional()
     .describe("Receipt or transfer number."),
 });

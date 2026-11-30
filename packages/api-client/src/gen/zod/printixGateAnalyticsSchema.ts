@@ -13,19 +13,19 @@ export const printixGateAnalyticsSchema = z.object({
   scans: z.int().describe("Admitted plus refused."),
   typed_scans: z.int().describe("Scans made by typing a printed number."),
   typed_share: z
-    .union([z.number(), z.null()])
+    .union([z.number(), z.null().nullable()])
     .optional()
     .describe(
       "Typed scans divided by scans, 0 to 1. Empty when the gate has no scans."
     ),
   admitted_share: z
-    .union([z.number(), z.null()])
+    .union([z.number(), z.null().nullable()])
     .optional()
     .describe(
       "This gate's share of everyone let in, 0 to 1. Empty when nobody is in."
     ),
   last_scan_at: z
-    .union([z.iso.datetime(), z.null()])
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional()
     .describe("The most recent scan of any phone at this gate."),
   phones: z.array(printixGatePhoneSchema),

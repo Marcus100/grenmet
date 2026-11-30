@@ -7,7 +7,7 @@ import * as z from "zod";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 
 export const staffSetupSchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
   account_active: z.boolean().optional().default(false),
   staff_approval_ready: z.boolean().optional().default(false),
   registration_pending: z.boolean().optional().default(false),
@@ -20,13 +20,21 @@ export const staffSetupSchema = z.object({
   mailbox_ready: z.boolean(),
   email_verified: z.boolean(),
   employment_ready: z.boolean(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   status: z.string(),
 });

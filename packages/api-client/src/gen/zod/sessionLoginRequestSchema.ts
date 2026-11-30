@@ -9,6 +9,6 @@ export const sessionLoginRequestSchema = z.object({
   email: z.email(),
   password: z.string().min(8).max(128),
   client_type: z.string().min(1).max(50).optional().default("web"),
-  app_name: z.union([z.string().max(100), z.null()]).optional(),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  app_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

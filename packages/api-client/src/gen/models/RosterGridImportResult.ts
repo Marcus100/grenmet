@@ -7,7 +7,6 @@ export type RosterGridImportResult = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   roster_period_id: string;
   total_assignments: number;
@@ -15,7 +14,6 @@ export type RosterGridImportResult = {
   /**
    * @description Roster rule warnings that stopped publishing; review them and publish from the roster screen.
    * @default 0
-   * @type integer | undefined
    */
   rule_warning_count?: number;
 };

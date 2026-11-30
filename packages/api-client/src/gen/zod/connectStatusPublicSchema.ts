@@ -5,11 +5,14 @@
 
 import * as z from "zod";
 
+/**
+ * Where the business's Stripe account stands.
+ */
 export const connectStatusPublicSchema = z
   .object({
     connected: z.boolean().describe("False until onboarding has started."),
     connected_account_id: z
-      .union([z.string(), z.null()])
+      .union([z.string(), z.null().nullable()])
       .describe("The Stripe account id (not a key)."),
     charges_enabled: z.boolean(),
     payouts_enabled: z.boolean(),
@@ -17,7 +20,7 @@ export const connectStatusPublicSchema = z
     requirements_due: z
       .array(z.string())
       .describe("What Stripe still needs from the business (field names)."),
-    disabled_reason: z.union([z.string(), z.null()]),
+    disabled_reason: z.union([z.string(), z.null().nullable()]),
     platform_fee_bps: z
       .int()
       .describe(

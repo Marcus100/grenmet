@@ -5,13 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * The signed-in person's own profile fields, for the account app's checklist.
+ */
 export const accountProfilePublicSchema = z
   .object({
     email: z.string(),
     first_name: z.string(),
     last_name: z.string(),
     name_is_placeholder: z.boolean(),
-    phone: z.union([z.string(), z.null()]).optional(),
+    phone: z.union([z.string(), z.null().nullable()]).optional(),
   })
   .describe(
     "The signed-in person's own profile fields, for the account app's checklist."

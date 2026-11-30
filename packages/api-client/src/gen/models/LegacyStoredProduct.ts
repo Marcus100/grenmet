@@ -11,7 +11,6 @@ export type LegacyStoredProduct = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   values: {
@@ -22,7 +21,6 @@ export type LegacyStoredProduct = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updatedAt: string;
   kind: LegacyProductPreviewPropertiesKindEnum;

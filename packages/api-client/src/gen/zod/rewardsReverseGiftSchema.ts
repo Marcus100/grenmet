@@ -49,5 +49,5 @@ export const rewardsReverseGiftErrorSchema = z.union([
 ]);
 
 export const rewardsReverseGiftPathSchema = z.object({
-  gift_id: z.uuid(),
+  gift_id: rewardsReverseGiftPathGiftIdSchema,
 });

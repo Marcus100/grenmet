@@ -8,8 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { guidanceCatalogueSchema } from "./guidanceCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.
+ */
 export const modelsGetCatalogueHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
@@ -40,10 +43,5 @@ export const modelsGetCatalogueErrorSchema = z.union([
 ]);
 
 export const modelsGetCatalogueHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-    ),
+  "X-Barrels-Organisation": modelsGetCatalogueHeaderXBarrelsOrganisationSchema,
 });

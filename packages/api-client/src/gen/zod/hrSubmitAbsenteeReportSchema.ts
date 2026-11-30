@@ -43,5 +43,5 @@ export const hrSubmitAbsenteeReportErrorSchema = z.union([
 export const hrSubmitAbsenteeReportBodySchema = absenteeReportSubmitSchema;
 
 export const hrSubmitAbsenteeReportPathSchema = z.object({
-  absentee_report_id: z.uuid(),
+  absentee_report_id: hrSubmitAbsenteeReportPathAbsenteeReportIdSchema,
 });

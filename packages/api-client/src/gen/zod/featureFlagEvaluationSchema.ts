@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Flag key to on/off for the caller. Only flags marked exposed appear.
+ */
 export const featureFlagEvaluationSchema = z
   .object({
     flags: z.record(z.string(), z.boolean()),

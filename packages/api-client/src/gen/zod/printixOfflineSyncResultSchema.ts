@@ -17,5 +17,5 @@ export const printixOfflineSyncResultSchema = z.object({
     .describe(
       "Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds."
     ),
-  retry_after_seconds: z.union([z.int(), z.null()]).optional(),
+  retry_after_seconds: z.union([z.int(), z.null().nullable()]).optional(),
 });

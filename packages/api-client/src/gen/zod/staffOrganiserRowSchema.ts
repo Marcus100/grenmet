@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * One organiser that staff can act for. No personal data.
+ */
 export const staffOrganiserRowSchema = z
   .object({
     organiser_id: z.uuid(),

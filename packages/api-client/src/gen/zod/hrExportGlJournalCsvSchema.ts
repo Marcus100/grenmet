@@ -49,5 +49,5 @@ export const hrExportGlJournalCsvErrorSchema = z.union([
 ]);
 
 export const hrExportGlJournalCsvPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrExportGlJournalCsvPathPeriodIdSchema,
 });

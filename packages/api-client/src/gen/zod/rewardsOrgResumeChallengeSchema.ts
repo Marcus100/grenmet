@@ -10,8 +10,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const rewardsOrgResumeChallengePathChallengeIdSchema = z.uuid();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const rewardsOrgResumeChallengeHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -60,14 +63,10 @@ export const rewardsOrgResumeChallengeErrorSchema = z.union([
 ]);
 
 export const rewardsOrgResumeChallengePathSchema = z.object({
-  challenge_id: z.uuid(),
+  challenge_id: rewardsOrgResumeChallengePathChallengeIdSchema,
 });
 
 export const rewardsOrgResumeChallengeHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgResumeChallengeHeaderXBarrelsOrganisationSchema,
 });

@@ -11,18 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { modelsGetAccessStatus } from "../clients/modelsGetAccessStatus.js";
-import type {
-  ModelsGetAccessStatusOptions,
-  ModelsGetAccessStatusStatus200,
-  ModelsGetAccessStatusStatus401,
-  ModelsGetAccessStatusStatus403,
-  ModelsGetAccessStatusStatus404,
-  ModelsGetAccessStatusStatus422,
-} from "../models/ModelsGetAccessStatus.js";
+import type { AccessStatusPublic } from "../models/AccessStatusPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const modelsGetAccessStatusQueryKey = () =>
-  [{ url: "/api/v1/models/access" }] as const;
+type ModelsGetAccessStatusOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const modelsGetAccessStatusQueryKey = ({
+  headers,
+}: Omit<ModelsGetAccessStatusOptions, "headers"> & {
+  headers?: ModelsGetAccessStatusOptions["headers"];
+} = {}) => [{ url: "/api/v1/models/access" }] as const;
 
 type ModelsGetAccessStatusQueryKey = ReturnType<
   typeof modelsGetAccessStatusQueryKey
@@ -31,19 +39,19 @@ type ModelsGetAccessStatusQueryKey = ReturnType<
 export function modelsGetAccessStatusQueryOptions(
   { headers }: ModelsGetAccessStatusOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = modelsGetAccessStatusQueryKey();
+  const queryKey = modelsGetAccessStatusQueryKey({ headers });
   return queryOptions<
-    ModelsGetAccessStatusStatus200,
+    AccessStatusPublic,
     ResponseErrorConfig<
-      | ModelsGetAccessStatusStatus401
-      | ModelsGetAccessStatusStatus403
-      | ModelsGetAccessStatusStatus404
-      | ModelsGetAccessStatusStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ModelsGetAccessStatusStatus200,
+    AccessStatusPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +67,13 @@ export function modelsGetAccessStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/models/access`
  * @description Any active member of the organisation named in `X-Barrels-Organisation`.
  * @summary Whether the organisation has GMS Dashboard access, and its latest request
- * {@link /api/v1/models/access}
  */
 export function useModelsGetAccessStatus<
-  TData = ModelsGetAccessStatusStatus200,
-  TQueryData = ModelsGetAccessStatusStatus200,
+  TData = AccessStatusPublic,
+  TQueryData = AccessStatusPublic,
   TQueryKey extends QueryKey = ModelsGetAccessStatusQueryKey,
 >(
   {
@@ -78,12 +86,9 @@ export function useModelsGetAccessStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ModelsGetAccessStatusStatus200,
+        AccessStatusPublic,
         ResponseErrorConfig<
-          | ModelsGetAccessStatusStatus401
-          | ModelsGetAccessStatusStatus403
-          | ModelsGetAccessStatusStatus404
-          | ModelsGetAccessStatusStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +96,16 @@ export function useModelsGetAccessStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,7 +114,8 @@ export function useModelsGetAccessStatus<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? modelsGetAccessStatusQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? modelsGetAccessStatusQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -112,14 +127,9 @@ export function useModelsGetAccessStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ModelsGetAccessStatusStatus401
-      | ModelsGetAccessStatusStatus403
-      | ModelsGetAccessStatusStatus404
-      | ModelsGetAccessStatusStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,20 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * Parallel arrays aligned with ``valid_times``; null where the model has no value.
+ */
 export const meteogramSeriesSchema = z
   .object({
     valid_times: z.array(z.iso.datetime()),
-    temperature_c: z.array(z.union([z.number(), z.null()])),
-    wind_speed_ms: z.array(z.union([z.number(), z.null()])),
-    wind_direction_deg: z.array(z.union([z.number(), z.null()])),
-    wind_gust_ms: z.array(z.union([z.number(), z.null()])),
+    temperature_c: z.array(z.union([z.number(), z.null().nullable()])),
+    wind_speed_ms: z.array(z.union([z.number(), z.null().nullable()])),
+    wind_direction_deg: z.array(z.union([z.number(), z.null().nullable()])),
+    wind_gust_ms: z.array(z.union([z.number(), z.null().nullable()])),
     precipitation_mm: z
-      .array(z.union([z.number(), z.null()]))
+      .array(z.union([z.number(), z.null().nullable()]))
       .describe(
         "Precipitation accumulated over the interval ending at each time."
       ),
-    mslp_hpa: z.array(z.union([z.number(), z.null()])),
-    cloud_cover_pct: z.array(z.union([z.number(), z.null()])),
+    mslp_hpa: z.array(z.union([z.number(), z.null().nullable()])),
+    cloud_cover_pct: z.array(z.union([z.number(), z.null().nullable()])),
   })
   .describe(
     "Parallel arrays aligned with ``valid_times``; null where the model has no value."

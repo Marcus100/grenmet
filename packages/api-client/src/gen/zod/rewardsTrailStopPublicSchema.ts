@@ -9,6 +9,6 @@ export const rewardsTrailStopPublicSchema = z.object({
   id: z.uuid(),
   position: z.int(),
   label: z.string(),
-  venue_id: z.union([z.uuid(), z.null()]),
+  venue_id: z.union([z.uuid(), z.null().nullable()]),
   required_check_in: z.boolean(),
 });

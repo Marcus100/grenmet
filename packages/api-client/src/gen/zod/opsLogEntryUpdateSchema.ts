@@ -5,12 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * Only the fields sent change. The earlier values stay in the history.
+ */
 export const opsLogEntryUpdateSchema = z
   .object({
-    text: z.union([z.string().min(1).max(5000), z.null()]).optional(),
-    occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    category_id: z.union([z.string().max(100), z.null()]).optional(),
-    location: z.union([z.string().max(200), z.null()]).optional(),
+    text: z
+      .union([z.string().min(1).max(5000), z.null().nullable()])
+      .optional(),
+    occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+    category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+    location: z.union([z.string().max(200), z.null().nullable()]).optional(),
   })
   .describe(
     "Only the fields sent change. The earlier values stay in the history."

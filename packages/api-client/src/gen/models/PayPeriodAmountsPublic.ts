@@ -10,7 +10,6 @@ export type PayPeriodAmountsPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   period_id: string;
   currency: string;

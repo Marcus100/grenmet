@@ -12,13 +12,11 @@ export type StatusReportCreate = {
   /**
    * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   /**
    * @minLength 1
    * @maxLength 10
-   * @type string
    */
   shift_code: string;
   shift_period?: ShiftPeriod | null;
@@ -42,7 +40,6 @@ export type StatusReportCreate = {
   co_approver_user_ids?: string[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   as_draft?: boolean;
 };

@@ -13,7 +13,7 @@ export const paymentsAdminGetReconciliationQueryStartDateSchema = z.iso.date();
 export const paymentsAdminGetReconciliationQueryEndDateSchema = z.iso.date();
 
 export const paymentsAdminGetReconciliationQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const paymentsAdminGetReconciliationStatus200Schema =
@@ -44,7 +44,7 @@ export const paymentsAdminGetReconciliationErrorSchema = z.union([
 ]);
 
 export const paymentsAdminGetReconciliationQuerySchema = z.object({
-  start_date: z.iso.date(),
-  end_date: z.iso.date(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  start_date: paymentsAdminGetReconciliationQueryStartDateSchema,
+  end_date: paymentsAdminGetReconciliationQueryEndDateSchema,
+  organisation_id: paymentsAdminGetReconciliationQueryOrganisationIdSchema,
 });

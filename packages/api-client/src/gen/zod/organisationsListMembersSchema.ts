@@ -10,6 +10,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const organisationsListMembersPathOrganisationIdSchema = z.string();
 
+/**
+ * Page number (1-indexed)
+ */
 export const organisationsListMembersQueryPageSchema = z
   .int()
   .min(1)
@@ -18,6 +21,9 @@ export const organisationsListMembersQueryPageSchema = z
   .default(1)
   .describe("Page number (1-indexed)");
 
+/**
+ * Items per page
+ */
 export const organisationsListMembersQuerySizeSchema = z
   .int()
   .min(1)
@@ -26,8 +32,11 @@ export const organisationsListMembersQuerySizeSchema = z
   .default(100)
   .describe("Items per page");
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsListMembersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -73,31 +82,15 @@ export const organisationsListMembersErrorSchema = z.union([
 ]);
 
 export const organisationsListMembersPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsListMembersPathOrganisationIdSchema,
 });
 
 export const organisationsListMembersQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: organisationsListMembersQueryPageSchema,
+  size: organisationsListMembersQuerySizeSchema,
 });
 
 export const organisationsListMembersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListMembersHeaderXBarrelsOrganisationSchema,
 });

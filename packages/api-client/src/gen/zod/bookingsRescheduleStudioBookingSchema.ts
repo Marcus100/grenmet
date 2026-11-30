@@ -9,12 +9,18 @@ import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { bookingStudioRescheduleSchema } from "./bookingStudioRescheduleSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * The booking's id.
+ */
 export const bookingsRescheduleStudioBookingPathBookingIdSchema = z
   .uuid()
   .describe("The booking's id.");
 
+/**
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsRescheduleStudioBookingHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
@@ -61,14 +67,10 @@ export const bookingsRescheduleStudioBookingBodySchema =
   bookingStudioRescheduleSchema;
 
 export const bookingsRescheduleStudioBookingPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsRescheduleStudioBookingPathBookingIdSchema,
 });
 
 export const bookingsRescheduleStudioBookingHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRescheduleStudioBookingHeaderXBarrelsOrganisationSchema,
 });

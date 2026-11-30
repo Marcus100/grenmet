@@ -7,18 +7,27 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capStatisticsPublicSchema } from "./capStatisticsPublicSchema.js";
 
+/**
+ * First day (Grenada time). Defaults to twelve months back.
+ */
 export const capGetStatisticsQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional()
   .describe("First day (Grenada time). Defaults to twelve months back.");
 
+/**
+ * Last day (Grenada time). Defaults to today.
+ */
 export const capGetStatisticsQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional()
   .describe("Last day (Grenada time). Defaults to today.");
 
+/**
+ * Only warnings whose CAP event is exactly this text.
+ */
 export const capGetStatisticsQueryHazardSchema = z
-  .union([z.string().max(255), z.null()])
+  .union([z.string().max(255), z.null().nullable()])
   .optional()
   .describe("Only warnings whose CAP event is exactly this text.");
 
@@ -46,16 +55,7 @@ export const capGetStatisticsErrorSchema = z.union([
 ]);
 
 export const capGetStatisticsQuerySchema = z.object({
-  start: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("First day (Grenada time). Defaults to twelve months back."),
-  end: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Last day (Grenada time). Defaults to today."),
-  hazard: z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe("Only warnings whose CAP event is exactly this text."),
+  start: capGetStatisticsQueryStartSchema,
+  end: capGetStatisticsQueryEndSchema,
+  hazard: capGetStatisticsQueryHazardSchema,
 });

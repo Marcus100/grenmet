@@ -8,8 +8,8 @@ import { approvalAuthorityUpdateSchema } from "./approvalAuthorityUpdateSchema.j
 import { employmentUpdateSchema } from "./employmentUpdateSchema.js";
 
 export const employmentAdminUpdateSchema = z.object({
-  employment: z.union([employmentUpdateSchema, z.null()]).optional(),
+  employment: z.union([employmentUpdateSchema, z.null().nullable()]).optional(),
   approval_authority: z
-    .union([approvalAuthorityUpdateSchema, z.null()])
+    .union([approvalAuthorityUpdateSchema, z.null().nullable()])
     .optional(),
 });

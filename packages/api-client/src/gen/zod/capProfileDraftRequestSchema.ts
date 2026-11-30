@@ -10,5 +10,5 @@ import { gmsColourSchema } from "./gmsColourSchema.js";
 export const capProfileDraftRequestSchema = z.object({
   subtype: z.string(),
   level: capProfileDraftRequestPropertiesLevelEnumSchema,
-  colour: z.union([gmsColourSchema, z.null()]).optional(),
+  colour: z.union([gmsColourSchema, z.null().nullable()]).optional(),
 });

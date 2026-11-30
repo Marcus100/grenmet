@@ -11,6 +11,6 @@ export const rewardsGiftPublicSchema = z.object({
   venue_name: z.string(),
   counterpart_name: z.string(),
   created_at: z.iso.datetime(),
-  reversed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  reversible_until: z.union([z.iso.datetime(), z.null()]).optional(),
+  reversed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  reversible_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

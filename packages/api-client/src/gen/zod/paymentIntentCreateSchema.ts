@@ -21,9 +21,11 @@ export const paymentIntentCreateSchema = z.object({
     .max(60)
     .regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/)
     .meta({ examples: ["bookings.deposit"] }),
-  source_id: z.union([z.string().min(1).max(120), z.null()]).optional(),
+  source_id: z
+    .union([z.string().min(1).max(120), z.null().nullable()])
+    .optional(),
   customer_email: z
-    .union([z.string().max(254), z.null()])
+    .union([z.string().max(254), z.null().nullable()])
     .optional()
     .describe("Hashed on receipt and never stored or sent to the provider."),
   metadata: z

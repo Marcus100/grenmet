@@ -6,6 +6,6 @@
 import * as z from "zod";
 
 export const contactUpdateSchema = z.object({
-  name: z.union([z.string().max(255), z.null()]).optional(),
-  phone: z.union([z.string().max(40), z.null()]).optional(),
+  name: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
 });

@@ -13,7 +13,6 @@ export type InvestigationPublic = {
   /**
    * @description ``not_needed`` is a recorded decision (with a reason) that no investigation
    * is required; it lets a case move on to actions like an approved one does.
-   * @type string
    */
   status: InvestigationStatus;
   what_happened: string | null;
@@ -33,13 +32,11 @@ export type InvestigationPublic = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -10,7 +10,6 @@ export type CapProfilePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   key: string;
@@ -20,13 +19,11 @@ export type CapProfilePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   created_by: string;
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   approved_by: string | null;

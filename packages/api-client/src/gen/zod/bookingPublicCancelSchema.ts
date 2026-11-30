@@ -6,5 +6,5 @@
 import * as z from "zod";
 
 export const bookingPublicCancelSchema = z.object({
-  reason: z.union([z.string().max(300), z.null()]).optional(),
+  reason: z.union([z.string().max(300), z.null().nullable()]).optional(),
 });

@@ -8,11 +8,13 @@ import { areaCreatePropertiesSpaceTypeAnyOfEnumSchema } from "./areaCreateProper
 
 export const areaCreateSchema = z.object({
   buildingId: z.int(),
-  sectionId: z.union([z.int(), z.null()]).optional(),
+  sectionId: z.union([z.int(), z.null().nullable()]).optional(),
   name: z.string().min(1).max(200),
   spaceType: z
-    .union([areaCreatePropertiesSpaceTypeAnyOfEnumSchema, z.null()])
+    .union([areaCreatePropertiesSpaceTypeAnyOfEnumSchema, z.null().nullable()])
     .optional(),
-  cleanlinessLevel: z.union([z.int().min(1).max(5), z.null()]).optional(),
+  cleanlinessLevel: z
+    .union([z.int().min(1).max(5), z.null().nullable()])
+    .optional(),
   quantity: z.int().min(1).max(1000).optional().default(1),
 });

@@ -9,7 +9,6 @@ export type RosterRuleProfilePublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   full_name: string;
@@ -21,7 +20,6 @@ export type RosterRuleProfilePublic = {
   worker_type?: WorkerType | null;
   /**
    * @description Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
-   * @type string
    */
   effective_worker_type: WorkerType;
 };

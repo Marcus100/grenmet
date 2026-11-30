@@ -9,7 +9,7 @@ import { departmentsPublicSchema } from "./departmentsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const hrListDepartmentsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrListDepartmentsStatus200Schema = departmentsPublicSchema;
@@ -31,5 +31,5 @@ export const hrListDepartmentsErrorSchema = z.union([
 ]);
 
 export const hrListDepartmentsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrListDepartmentsQueryOrganisationIdSchema,
 });

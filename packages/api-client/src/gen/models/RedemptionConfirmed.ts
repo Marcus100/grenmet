@@ -5,7 +5,6 @@
 
 /**
  * @description What staff need to hand over the reward; no personal data.
- * @type object
  */
 export type RedemptionConfirmed = {
   program_name: string;
@@ -14,7 +13,6 @@ export type RedemptionConfirmed = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   confirmed_at: string;
 };

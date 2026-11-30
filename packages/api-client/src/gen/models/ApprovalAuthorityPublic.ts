@@ -6,22 +6,18 @@
 export type ApprovalAuthorityPublic = {
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_approve_leave?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_approve_shift_swap?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_approve_timesheets?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_approve_absentee_reports?: boolean;
 };

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ``action`` is written by a responder; the others record a status change.
+ */
 export const incidentTimelineKindSchema = z
   .enum(["action", "opened", "closed", "reopened"])
   .describe(

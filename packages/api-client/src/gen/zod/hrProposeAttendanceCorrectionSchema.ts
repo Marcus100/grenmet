@@ -49,5 +49,5 @@ export const hrProposeAttendanceCorrectionBodySchema =
   attendanceCorrectionCreateSchema;
 
 export const hrProposeAttendanceCorrectionPathSchema = z.object({
-  attendance_id: z.uuid(),
+  attendance_id: hrProposeAttendanceCorrectionPathAttendanceIdSchema,
 });

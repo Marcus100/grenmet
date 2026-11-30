@@ -8,12 +8,12 @@ import { genderSchema } from "./genderSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
 export const profileDetailsPublicSchema = z.object({
-  title: z.union([titleSchema, z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
   first_name: z.string(),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
   last_name: z.string(),
-  display_name: z.union([z.string(), z.null()]).optional(),
-  date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
-  nationality: z.union([z.string(), z.null()]).optional(),
-  gender: z.union([genderSchema, z.null()]).optional(),
+  display_name: z.union([z.string(), z.null().nullable()]).optional(),
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  nationality: z.union([z.string(), z.null().nullable()]).optional(),
+  gender: z.union([genderSchema, z.null().nullable()]).optional(),
 });

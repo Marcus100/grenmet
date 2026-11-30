@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * The business's late-arrival rule: the fee, paid at the appointment, applies
+ * once the customer is more than `grace_min` minutes late.
+ */
 export const bookingLateFeeSchema = z
   .object({
     amount_minor: z.int(),

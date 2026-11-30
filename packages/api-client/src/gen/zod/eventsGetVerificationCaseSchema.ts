@@ -43,5 +43,5 @@ export const eventsGetVerificationCaseErrorSchema = z.union([
 ]);
 
 export const eventsGetVerificationCasePathSchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: eventsGetVerificationCasePathOrganisationIdSchema,
 });

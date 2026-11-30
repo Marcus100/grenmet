@@ -22,17 +22,21 @@ export const rosterRuleSetPublicSchema = z.object({
       "Which hour limits apply: shift workers or non-shift (Monday to Friday) staff."
     ),
   max_consecutive_shifts: z
-    .union([z.int().min(1).max(31), z.null()])
+    .union([z.int().min(1).max(31), z.null().nullable()])
     .optional(),
   min_days_off_after_run: z
-    .union([z.int().min(1).max(14), z.null()])
+    .union([z.int().min(1).max(14), z.null().nullable()])
     .optional(),
-  shift_daily_hours: z.union([z.string(), z.null()]).optional(),
-  shift_weekly_hours: z.union([z.string(), z.null()]).optional(),
-  non_shift_daily_hours: z.union([z.string(), z.null()]).optional(),
-  non_shift_weekly_hours: z.union([z.string(), z.null()]).optional(),
-  weekend_window_weeks: z.union([z.int().min(1).max(13), z.null()]).optional(),
-  notice_days: z.union([z.int().min(1).max(60), z.null()]).optional(),
+  shift_daily_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  shift_weekly_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  non_shift_daily_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  non_shift_weekly_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  weekend_window_weeks: z
+    .union([z.int().min(1).max(13), z.null().nullable()])
+    .optional(),
+  notice_days: z
+    .union([z.int().min(1).max(60), z.null().nullable()])
+    .optional(),
   overtime_bands_enabled: z.boolean().optional().default(true),
   weekday_first_hours: z.string().optional().default("4"),
   weekday_first_rate: z.string().optional().default("1.5"),
@@ -54,10 +58,10 @@ export const rosterRuleSetPublicSchema = z.object({
   rest_day_after_rate: z.string().optional().default("3"),
   after_midnight_rate: z.string().optional().default("2"),
   organisation_id: z.string(),
-  department_id: z.union([z.string(), z.null()]).optional(),
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
   source: ruleSetSourceSchema.describe(
     "Where an effective rule set comes from."
   ),
-  updated_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  updated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  updated_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

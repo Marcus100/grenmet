@@ -11,17 +11,25 @@ export const employmentRecordPublicSchema = z.object({
   organisation_id: z.string(),
   id: z.uuid(),
   user_id: z.uuid(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
   department_id: z.string(),
-  position: z.union([z.string(), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  end_date: z.union([z.iso.date(), z.null()]).optional(),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string(), z.null()]).optional(),
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  work_location: z.union([z.string(), z.null().nullable()]).optional(),
   status: employmentStatusSchema,
 });

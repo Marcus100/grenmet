@@ -9,12 +9,12 @@ import { janitorialStaffMemberPropertiesRoleEnumSchema } from "./janitorialStaff
 export const janitorialStaffMemberSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
-  name: z.union([z.string(), z.null()]),
-  email: z.union([z.string(), z.null()]),
+  name: z.union([z.string(), z.null().nullable()]),
+  email: z.union([z.string(), z.null().nullable()]),
   accountActive: z.boolean(),
   contractorId: z.uuid(),
   role: janitorialStaffMemberPropertiesRoleEnumSchema,
-  badgeNo: z.union([z.string(), z.null()]),
+  badgeNo: z.union([z.string(), z.null().nullable()]),
   active: z.boolean(),
   revision: z.int(),
 });

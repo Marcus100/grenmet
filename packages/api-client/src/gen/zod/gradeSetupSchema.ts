@@ -13,7 +13,9 @@ export const gradeSetupSchema = z.object({
     .regex(/^[A-Z0-9_]+$/),
   label: z.string().min(1).max(150),
   rank: z.int().min(1).max(1000),
-  establishment_band: z.union([z.string().max(100), z.null()]).optional(),
+  establishment_band: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
   is_active: z.boolean().optional().default(true),
   id: z.string(),
 });

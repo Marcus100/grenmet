@@ -11,13 +11,14 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { printixListMyOrganiserOrganisations } from "../clients/printixListMyOrganiserOrganisations.js";
-import type {
-  PrintixListMyOrganiserOrganisationsStatus200,
-  PrintixListMyOrganiserOrganisationsStatus401,
-  PrintixListMyOrganiserOrganisationsStatus403,
-  PrintixListMyOrganiserOrganisationsStatus422,
-} from "../models/PrintixListMyOrganiserOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixOrganiserOrganisation } from "../models/PrintixOrganiserOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListMyOrganiserOrganisationsStatus200 =
+  PrintixOrganiserOrganisation[];
 
 export const printixListMyOrganiserOrganisationsQueryKey = () =>
   [{ url: "/api/v1/printix/me/organisations" }] as const;
@@ -28,17 +29,16 @@ type PrintixListMyOrganiserOrganisationsQueryKey = ReturnType<
 
 export function printixListMyOrganiserOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = printixListMyOrganiserOrganisationsQueryKey();
   return queryOptions<
     PrintixListMyOrganiserOrganisationsStatus200,
-    ResponseErrorConfig<
-      | PrintixListMyOrganiserOrganisationsStatus401
-      | PrintixListMyOrganiserOrganisationsStatus403
-      | PrintixListMyOrganiserOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     PrintixListMyOrganiserOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +54,9 @@ export function printixListMyOrganiserOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/printix/me/organisations`
  * @description The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold printix.events.manage or printix.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.
  * @summary List the organisations I can run Printix for
- * {@link /api/v1/printix/me/organisations}
  */
 export function usePrintixListMyOrganiserOrganisations<
   TData = PrintixListMyOrganiserOrganisationsStatus200,
@@ -67,18 +67,23 @@ export function usePrintixListMyOrganiserOrganisations<
     query?: Partial<
       QueryObserverOptions<
         PrintixListMyOrganiserOrganisationsStatus200,
-        ResponseErrorConfig<
-          | PrintixListMyOrganiserOrganisationsStatus401
-          | PrintixListMyOrganiserOrganisationsStatus403
-          | PrintixListMyOrganiserOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +101,8 @@ export function usePrintixListMyOrganiserOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PrintixListMyOrganiserOrganisationsStatus401
-      | PrintixListMyOrganiserOrganisationsStatus403
-      | PrintixListMyOrganiserOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

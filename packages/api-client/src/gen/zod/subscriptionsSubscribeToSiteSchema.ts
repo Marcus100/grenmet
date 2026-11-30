@@ -40,5 +40,5 @@ export const subscriptionsSubscribeToSiteBodySchema =
   );
 
 export const subscriptionsSubscribeToSitePathSchema = z.object({
-  site_key: z.string().max(40),
+  site_key: subscriptionsSubscribeToSitePathSiteKeySchema,
 });

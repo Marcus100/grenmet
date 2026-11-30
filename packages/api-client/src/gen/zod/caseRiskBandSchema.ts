@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
+/**
+ * What a cell of the grid means (ICAO Doc 9859). The order is fixed; an
+ * organisation chooses which cells fall in which band, never what a band means.
+ */
 export const caseRiskBandSchema = z
   .enum(["acceptable", "tolerable", "intolerable"])
   .describe(

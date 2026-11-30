@@ -6,11 +6,15 @@
 import * as z from "zod";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 
+/**
+ * ``no_risk`` closes a case in which no hazard was found; it needs ``reason``.
+ * Reopening a closed case (to ``assessing``) needs ``reason`` too.
+ */
 export const caseStatusChangeSchema = z
   .object({
     status: caseStatusSchema,
     no_risk: z.boolean().optional().default(false),
-    reason: z.union([z.string().max(1000), z.null()]).optional(),
+    reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
   })
   .describe(
     "``no_risk`` closes a case in which no hazard was found; it needs ``reason``.\nReopening a closed case (to ``assessing``) needs ``reason`` too."

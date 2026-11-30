@@ -10,8 +10,8 @@ export const accessRequestPublicSchema = z.object({
   organisation_id: z.string(),
   organisation_name: z.string(),
   status: z.string(),
-  note: z.union([z.string(), z.null()]),
-  decision_note: z.union([z.string(), z.null()]),
+  note: z.union([z.string(), z.null().nullable()]),
+  decision_note: z.union([z.string(), z.null().nullable()]),
   created_at: z.iso.datetime(),
-  decided_at: z.union([z.iso.datetime(), z.null()]),
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

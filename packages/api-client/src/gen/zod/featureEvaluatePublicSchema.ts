@@ -9,6 +9,9 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { featureFlagEvaluationSchema } from "./featureFlagEvaluationSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Comma-separated kebab-case flag keys, at most 20.
+ */
 export const featureEvaluatePublicQueryKeysSchema = z
   .string()
   .max(1700)
@@ -39,9 +42,5 @@ export const featureEvaluatePublicErrorSchema = z.union([
 ]);
 
 export const featureEvaluatePublicQuerySchema = z.object({
-  keys: z
-    .string()
-    .max(1700)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(,[a-z0-9]+(?:-[a-z0-9]+)*){0,19}$/)
-    .describe("Comma-separated kebab-case flag keys, at most 20."),
+  keys: featureEvaluatePublicQueryKeysSchema,
 });

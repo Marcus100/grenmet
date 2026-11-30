@@ -6,10 +6,13 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * Superuser adds a person (by account id or email) as a member, with a reason.
+ */
 export const platformMemberAddSchema = z
   .object({
-    user_id: z.union([z.uuid(), z.null()]).optional(),
-    email: z.union([z.email(), z.null()]).optional(),
+    user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+    email: z.union([z.email(), z.null().nullable()]).optional(),
     role: membershipRoleSchema.optional().default("member"),
     reason: z.string().min(10).max(500),
   })

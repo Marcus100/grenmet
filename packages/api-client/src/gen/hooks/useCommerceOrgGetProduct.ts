@@ -11,19 +11,29 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgGetProduct } from "../clients/commerceOrgGetProduct.js";
-import type {
-  CommerceOrgGetProductOptions,
-  CommerceOrgGetProductStatus200,
-  CommerceOrgGetProductStatus401,
-  CommerceOrgGetProductStatus403,
-  CommerceOrgGetProductStatus404,
-  CommerceOrgGetProductStatus422,
-} from "../models/CommerceOrgGetProduct.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgGetProductOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgGetProductQueryKey = ({
   path,
-}: Omit<CommerceOrgGetProductOptions, "headers">) =>
+  headers,
+}: Omit<CommerceOrgGetProductOptions, "headers"> & {
+  headers?: CommerceOrgGetProductOptions["headers"];
+}) =>
   [{ url: "/api/v1/commerce/org/products/:product_id", params: path }] as const;
 
 type CommerceOrgGetProductQueryKey = ReturnType<
@@ -33,19 +43,19 @@ type CommerceOrgGetProductQueryKey = ReturnType<
 export function commerceOrgGetProductQueryOptions(
   { path, headers }: CommerceOrgGetProductOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgGetProductQueryKey({ path });
+  const queryKey = commerceOrgGetProductQueryKey({ path, headers });
   return queryOptions<
-    CommerceOrgGetProductStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgGetProductStatus401
-      | CommerceOrgGetProductStatus403
-      | CommerceOrgGetProductStatus404
-      | CommerceOrgGetProductStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgGetProductStatus200,
+    ProductPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +72,13 @@ export function commerceOrgGetProductQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/products/{product_id}`
  * @description One product of the organisation with the price in force now.
  * @summary Get product
- * {@link /api/v1/commerce/org/products/:product_id}
  */
 export function useCommerceOrgGetProduct<
-  TData = CommerceOrgGetProductStatus200,
-  TQueryData = CommerceOrgGetProductStatus200,
+  TData = ProductPublic,
+  TQueryData = ProductPublic,
   TQueryKey extends QueryKey = CommerceOrgGetProductQueryKey,
 >(
   {
@@ -85,12 +95,9 @@ export function useCommerceOrgGetProduct<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgGetProductStatus200,
+        ProductPublic,
         ResponseErrorConfig<
-          | CommerceOrgGetProductStatus401
-          | CommerceOrgGetProductStatus403
-          | CommerceOrgGetProductStatus404
-          | CommerceOrgGetProductStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -98,7 +105,16 @@ export function useCommerceOrgGetProduct<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,14 +137,9 @@ export function useCommerceOrgGetProduct<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgGetProductStatus401
-      | CommerceOrgGetProductStatus403
-      | CommerceOrgGetProductStatus404
-      | CommerceOrgGetProductStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

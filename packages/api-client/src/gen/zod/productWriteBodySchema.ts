@@ -7,6 +7,9 @@ import * as z from "zod";
 import { legacyProductWriteSchema } from "./legacyProductWriteSchema.js";
 import { outlookProductWriteSchema } from "./outlookProductWriteSchema.js";
 
+/**
+ * A product save: a forecast, bulletin or outlook, discriminated by kind.
+ */
 export const productWriteBodySchema = z
   .discriminatedUnion("kind", [
     outlookProductWriteSchema.extend({

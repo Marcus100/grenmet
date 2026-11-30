@@ -10,7 +10,7 @@ export const janitorialTaskSchema = z.object({
   id: z.int(),
   activity: z.string(),
   frequency: janitorialFrequencySchema,
-  mode: z.union([z.string(), z.null()]),
+  mode: z.union([z.string(), z.null().nullable()]),
   active: z.boolean(),
   revision: z.int(),
 });

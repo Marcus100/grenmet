@@ -39,5 +39,5 @@ export const hrDeleteDraftTimesheetErrorSchema = z.union([
 ]);
 
 export const hrDeleteDraftTimesheetPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrDeleteDraftTimesheetPathTimesheetIdSchema,
 });

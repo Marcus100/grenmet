@@ -5,6 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * The business-wide deposit rule (owner request 23 Nov 2026), used for a
+ * service only when its own ``deposit_minor`` is 0.
+ * ``none`` (default): no rule. ``percent``: ``deposit_percent`` of the price,
+ * rounded up to whole currency units. ``fixed``: ``deposit_fixed_minor`` per
+ * booking. Either way the deposit never exceeds the price.
+ */
 export const bookingDepositModeSchema = z
   .enum(["none", "percent", "fixed"])
   .describe(

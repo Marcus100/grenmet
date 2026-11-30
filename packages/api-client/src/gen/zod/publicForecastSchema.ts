@@ -12,6 +12,8 @@ export const publicForecastSchema = z.object({
   timezone: z.enum(["America/Grenada"]).optional().default("America/Grenada"),
   base_date: z.string(),
   periods: z.array(forecastPeriodSchema).min(5).max(5),
-  observation: z.union([forecastObservationSchema, z.null()]).optional(),
+  observation: z
+    .union([forecastObservationSchema, z.null().nullable()])
+    .optional(),
   today_issues: z.array(forecastPeriodSchema).optional(),
 });

@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PrintixListOrgEventsOptions,
-  PrintixListOrgEventsResponses,
-} from "../models/PrintixListOrgEvents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PrintixEventPage } from "../models/PrintixEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PrintixListOrgEventsResponses = {
+  "200": PrintixEventPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/printix/org/events`
  * @description The events of the organisation named in X-Barrels-Organisation, newest date first. Needs printix.events.manage or printix.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.
  * @summary List my organisation's Printix events
- * {@link /api/v1/printix/org/events}
  */
 export function printixListOrgEvents<ThrowOnError extends boolean = true>(
-  options: Options<PrintixListOrgEventsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PrintixListOrgEventsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PrintixListOrgEventsResponses, ThrowOnError>>(
+    apiClient<PrintixListOrgEventsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/printix/org/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PrintixListOrgEventsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

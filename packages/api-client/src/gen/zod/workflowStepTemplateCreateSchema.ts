@@ -9,8 +9,8 @@ import { workflowStepInstancePublicPropertiesPurposeEnumSchema } from "./workflo
 
 export const workflowStepTemplateCreateSchema = z.object({
   step_order: z.int().min(1),
-  required_role_id: z.union([z.uuid(), z.null()]).optional(),
-  required_user_id: z.union([z.uuid(), z.null()]).optional(),
+  required_role_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  required_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   required_scope: roleAssignmentScopeSchema.optional().default("SELF"),
   is_required: z.boolean().optional().default(true),
   scope_enforced: z.boolean().optional().default(true),

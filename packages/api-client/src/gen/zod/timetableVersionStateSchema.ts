@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Lifecycle as seen today: published versions are scheduled, current or superseded.
+ */
 export const timetableVersionStateSchema = z
   .enum(["draft", "scheduled", "current", "superseded", "discarded"])
   .describe(

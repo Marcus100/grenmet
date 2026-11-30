@@ -8,13 +8,13 @@ import { bookingNoteSourceSchema } from "./bookingNoteSourceSchema.js";
 
 export const bookingCustomerNoteVersionSchema = z.object({
   staff_notes: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .describe("The text as saved; null when the notes were cleared."),
   source: bookingNoteSourceSchema.describe(
     "`edit`: a team member saved it. `merge`: two customers were joined."
   ),
   changed_by_name: z
-    .union([z.string(), z.null()])
+    .union([z.string(), z.null().nullable()])
     .describe(
       "Who saved it; null for a merge, or a deleted or unnamed account."
     ),

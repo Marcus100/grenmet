@@ -26,6 +26,15 @@ export const wxproductsProductRevisionPdfStatus422Schema =
 
 export const wxproductsProductRevisionPdfStatus503Schema = authoringErrorSchema;
 
+export const wxproductsProductRevisionPdfStatus200HeadersSchema = z.object({
+  "Content-Disposition": z
+    .string()
+    .optional()
+    .describe(
+      "Attachment with a human, dated file name (ASCII filename plus RFC 6266 filename*)."
+    ),
+});
+
 export const wxproductsProductRevisionPdfResponseSchema =
   wxproductsProductRevisionPdfStatus200Schema;
 
@@ -38,6 +47,6 @@ export const wxproductsProductRevisionPdfErrorSchema = z.union([
 ]);
 
 export const wxproductsProductRevisionPdfPathSchema = z.object({
-  product_id: z.uuid(),
-  revision: z.int(),
+  product_id: wxproductsProductRevisionPdfPathProductIdSchema,
+  revision: wxproductsProductRevisionPdfPathRevisionSchema,
 });

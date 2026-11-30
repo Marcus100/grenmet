@@ -11,7 +11,6 @@ export type TerminalImportPublic = {
   /**
    * @description
    * Format: `uuid`
-   * @type string
    */
   import_id: string;
   department_id: string;
@@ -21,7 +20,6 @@ export type TerminalImportPublic = {
   errors: TerminalImportErrorPublic[];
   /**
    * @description How many punches ended in each outcome. Zero when none did.
-   * @type object
    */
   outcomes: TerminalOutcomeCounts;
   rows: TerminalPunchPublic[];

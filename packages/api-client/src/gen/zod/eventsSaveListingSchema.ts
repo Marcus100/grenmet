@@ -42,5 +42,5 @@ export const eventsSaveListingErrorSchema = z.union([
 ]);
 
 export const eventsSaveListingPathSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
+  slug: eventsSaveListingPathSlugSchema,
 });

@@ -27,7 +27,5 @@ export const environmentGetMarineErrorSchema =
   environmentGetMarineStatus422Schema;
 
 export const environmentGetMarineQuerySchema = z.object({
-  point: environmentGetMarineParametersSchemaEnumSchema
-    .optional()
-    .default("st-georges"),
+  point: environmentGetMarineQueryPointSchema,
 });

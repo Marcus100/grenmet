@@ -50,5 +50,5 @@ export const eregisterCorrectRegisterObservationBodySchema =
   );
 
 export const eregisterCorrectRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterCorrectRegisterObservationPathObservationIdSchema,
 });

@@ -6,6 +6,11 @@
 import * as z from "zod";
 import { feedStatusSchema } from "./feedStatusSchema.js";
 
+/**
+ * A scheduled worker job's last success, against the window its schedule allows.
+ * Shares ``FeedStatus`` with the feeds above: the five states mean the same thing
+ * for a job, and renaming that enum would break the generated client.
+ */
 export const jobFreshnessSchema = z
   .object({
     name: z.string(),
@@ -13,7 +18,7 @@ export const jobFreshnessSchema = z
       "fresh: last success within its window. stale: older than the window.\nnever: no success recorded yet. unknown: telemetry off or Redis unreachable.\ndisabled: the feed's flag is off, so it is not expected to run.\n\nShared with ``JobFreshness``. A job is never ``disabled``: every tracked job is\nscheduled, and whether it alerts is a separate field."
     ),
     alerts: z.boolean(),
-    last_success_at: z.union([z.iso.datetime(), z.null()]),
+    last_success_at: z.union([z.iso.datetime(), z.null().nullable()]),
     max_age_minutes: z.int(),
   })
   .describe(

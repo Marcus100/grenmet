@@ -53,6 +53,6 @@ export const printixSetMemberAccessErrorSchema = z.union([
 export const printixSetMemberAccessBodySchema = printixMemberAccessUpdateSchema;
 
 export const printixSetMemberAccessPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: printixSetMemberAccessPathOrganisationIdSchema,
+  membership_id: printixSetMemberAccessPathMembershipIdSchema,
 });

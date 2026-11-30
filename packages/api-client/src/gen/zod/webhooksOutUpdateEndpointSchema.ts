@@ -10,8 +10,11 @@ import { webhookEndpointUpdateSchema } from "./webhookEndpointUpdateSchema.js";
 
 export const webhooksOutUpdateEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutUpdateEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional()
   .describe(
     "Id of the organisation the request acts for. The caller must be an active member."
@@ -57,14 +60,10 @@ export const webhooksOutUpdateEndpointErrorSchema = z.union([
 export const webhooksOutUpdateEndpointBodySchema = webhookEndpointUpdateSchema;
 
 export const webhooksOutUpdateEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutUpdateEndpointPathEndpointIdSchema,
 });
 
 export const webhooksOutUpdateEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutUpdateEndpointHeaderXBarrelsOrganisationSchema,
 });

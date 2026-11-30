@@ -9,12 +9,14 @@ import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 
 export const guidanceSystemSchema = z.strictObject({
   id: z.uuid(),
-  source_feature_key: z.union([z.string(), z.null()]).optional(),
+  source_feature_key: z.union([z.string(), z.null().nullable()]).optional(),
   name: z.string().max(300),
   feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-  tracked_system_id: z.union([z.uuid(), z.null()]).optional(),
-  parent_system_id: z.union([z.uuid(), z.null()]).optional(),
-  suggested_parent_system_id: z.union([z.uuid(), z.null()]).optional(),
+  tracked_system_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  parent_system_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  suggested_parent_system_id: z
+    .union([z.uuid(), z.null().nullable()])
+    .optional(),
   relationship_confirmed: z.boolean().optional().default(false),
   narrative: z.string().max(12000).optional().default(""),
   local_assessment: z.string().max(12000).optional().default(""),

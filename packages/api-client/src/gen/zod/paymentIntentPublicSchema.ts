@@ -15,7 +15,7 @@ export const paymentIntentPublicSchema = z.object({
   status: intentStatusSchema,
   provider: providerKeySchema,
   source_type: z.string(),
-  source_id: z.union([z.string(), z.null()]),
+  source_id: z.union([z.string(), z.null().nullable()]),
   metadata: z.record(z.string(), z.union([z.string(), z.int(), z.boolean()])),
   captured_minor: z.int().describe("Money collected so far."),
   refunded_minor: z.int().describe("Money handed back or being handed back."),

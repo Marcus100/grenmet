@@ -10,7 +10,7 @@ export const myDeductionPublicSchema = z.object({
   deduction_code: z.string(),
   deduction_name: z.string(),
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  authorisation_reference: z.union([z.string(), z.null()]),
-  employee_confirmed_at: z.union([z.iso.datetime(), z.null()]),
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  authorisation_reference: z.union([z.string(), z.null().nullable()]),
+  employee_confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

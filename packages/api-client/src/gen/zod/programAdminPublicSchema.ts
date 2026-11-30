@@ -16,7 +16,7 @@ export const programAdminPublicSchema = z.object({
   reward_description: z.string(),
   qualifying_source_type: z.string(),
   stamps_per_source: z.int(),
-  max_redemptions_per_account: z.union([z.int(), z.null()]),
+  max_redemptions_per_account: z.union([z.int(), z.null().nullable()]),
   status: programStatusSchema,
   created_at: z.iso.datetime(),
   organisation_name: z.string(),

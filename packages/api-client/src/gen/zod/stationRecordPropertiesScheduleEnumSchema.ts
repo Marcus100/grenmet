@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`.
+ */
 export const stationRecordPropertiesScheduleEnumSchema = z
   .enum(["automatic", "manual", "hybrid"])
   .describe(

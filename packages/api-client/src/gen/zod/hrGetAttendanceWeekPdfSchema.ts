@@ -10,7 +10,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrGetAttendanceWeekPdfQueryDaySchema = z.iso.date();
 
 export const hrGetAttendanceWeekPdfQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetAttendanceWeekPdfStatus200Schema = z.instanceof(Blob);
@@ -48,6 +48,6 @@ export const hrGetAttendanceWeekPdfErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceWeekPdfQuerySchema = z.object({
-  day: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
+  day: hrGetAttendanceWeekPdfQueryDaySchema,
+  department_id: hrGetAttendanceWeekPdfQueryDepartmentIdSchema,
 });

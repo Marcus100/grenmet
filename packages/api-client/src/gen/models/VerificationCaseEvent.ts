@@ -10,7 +10,6 @@ export type VerificationCaseEvent = {
   /**
    * @description
    * Format: `date-time`
-   * @type string
    */
   at: string;
 };
