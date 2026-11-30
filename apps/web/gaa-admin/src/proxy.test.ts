@@ -199,3 +199,15 @@ it("sends signed-out /signin visitors to auth in one hop, keeping the return pat
   );
   expect(cookie).toContain("Path=/auth");
 });
+
+it("serves the expired sign-in page instead of starting another sign-in", () => {
+  const response = proxy(
+    new NextRequest("https://admin.test/signin?sign_in=expired&returnTo=%2Fhr")
+  );
+  // NextResponse.next(): no redirect, no state cookie, so the page can render
+  // "Sign-in did not finish" without looping between auth and the callback.
+  expect(response.status).toBe(200);
+  expect(response.headers.get("location")).toBeNull();
+  expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  expect(response.headers.get("set-cookie")).toBeNull();
+});

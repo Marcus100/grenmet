@@ -37,4 +37,17 @@ test.describe("unauthenticated visitors", () => {
     expect(location.searchParams.get("state")).toMatch(STATE_SHAPE);
     expect(response.headers()["set-cookie"]).toContain("Path=/auth");
   });
+
+  test("an expired hand-off stays on sign-in instead of looping back to auth", async ({
+    request,
+  }) => {
+    const response = await request.get("/signin?sign_in=expired", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(200);
+    expect(response.headers().location).toBeUndefined();
+    expect(response.headers()["set-cookie"]).toBeUndefined();
+    expect(await response.text()).toContain("Sign-in did not finish");
+  });
 });
