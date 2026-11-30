@@ -55,18 +55,23 @@ def get_session_expires_delta() -> timedelta:
 def issue_access_token_for_user(
     *,
     user: User,
+    db_session: AuthSession,
     expires_delta: timedelta | None = None,
     app: str | None = None,
-    db_session: AuthSession | None = None,
 ) -> tuple[str, Any]:
-    """Issue an access token and return its expiry timestamp."""
+    """Issue an access token for a persisted session and return its expiry.
+
+    The session is required: its id travels as ``sid`` so logout, sign out
+    everywhere and a password change end the token (``require_live_token_session``).
+    The only way to mint an access token in ``src`` (#2184,
+    ``tests/auth/test_bearer_paths_check_session.py``)."""
     ttl = expires_delta or get_legacy_access_token_expires_delta()
     expires_at = utc_now() + ttl
     return create_access_token(
         user.id,
         expires_delta=ttl,
         app=app,
-        session_id=str(db_session.id) if db_session else None,
+        session_id=str(db_session.id),
     ), expires_at
 
 
