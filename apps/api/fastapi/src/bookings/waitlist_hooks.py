@@ -9,13 +9,14 @@ here sends mail: a freed slot is queued on the outbox, and the worker's handler
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.utils.datetime import utc_now
 
 from .models import BookingProfile, WaitlistEntry, WaitlistStatus
+from .waitlist_transitions import move_entry
 
 SLOT_OPENED_TOPIC = "bookings.slot_opened"
 
@@ -64,10 +65,10 @@ async def close_for_booking(
     service_id: uuid.UUID,
     wanted_on: object,
 ) -> None:
-    """The customer booked this service on this local date: their waitlist entry
-    for it is done. Matched by contact, so the booking's own email decides. No commit."""
-    await session.execute(
-        update(WaitlistEntry)
+    """The customer booked this service on this local date: their active entry for it
+    is closed (``booked``), through the waitlist guard. No commit."""
+    entries = await session.scalars(
+        select(WaitlistEntry)
         .where(
             WaitlistEntry.organisation_id == organisation_id,
             WaitlistEntry.contact_id == contact_id,
@@ -75,5 +76,7 @@ async def close_for_booking(
             WaitlistEntry.wanted_on == wanted_on,
             WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
         )
-        .values(status=WaitlistStatus.BOOKED.value, closed_at=utc_now())
+        .with_for_update()
     )
+    for entry in entries:
+        move_entry(entry, WaitlistStatus.BOOKED, now=utc_now())

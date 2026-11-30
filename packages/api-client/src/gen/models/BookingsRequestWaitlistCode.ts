@@ -4,8 +4,8 @@
  */
 
 import type { ApiError } from "./ApiError.js";
-import type { BookingEmailCodeSent } from "./BookingEmailCodeSent.js";
 import type { BookingWaitlistCodeRequest } from "./BookingWaitlistCodeRequest.js";
+import type { BookingWaitlistCodeSent } from "./BookingWaitlistCodeSent.js";
 import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
@@ -17,7 +17,11 @@ export type BookingsRequestWaitlistCodePath = {
   slug: string;
 };
 
-export type BookingsRequestWaitlistCodeStatus200 = BookingEmailCodeSent;
+/**
+ * @description The code request's answer. The same shape for every address.
+ * @type object
+ */
+export type BookingsRequestWaitlistCodeStatus200 = BookingWaitlistCodeSent;
 
 /**
  * @description Stable error envelope for documented API failures.

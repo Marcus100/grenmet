@@ -102,6 +102,9 @@ INVENTORY: dict[str, Decision] = {
         "which reminder was sent; one row per stage, never updated"
     ),
     "src/bookings/models.py:Booking.status": _table("src/bookings/transitions.py"),
+    "src/bookings/models.py:WaitlistEntry.status": _table(
+        "src/bookings/waitlist_transitions.py"
+    ),
     "src/cap/models.py:CapAlert.status": _attribute(
         "the CAP 1.2 message status (Actual, Exercise, Test), set by the author"
     ),

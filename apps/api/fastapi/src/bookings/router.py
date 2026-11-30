@@ -131,9 +131,11 @@ from .schemas import (
     BookingStudioReschedule,
     BookingWaitlistCodeConfirm,
     BookingWaitlistCodeRequest,
+    BookingWaitlistCodeSent,
     BookingWaitlistEntry,
     BookingWaitlistJoin,
     BookingWaitlistList,
+    BookingWaitlistProof,
     BookingWaitlistReceipt,
     BookingWaitlistSettings,
     BookingWaitlistSettingsUpdate,
@@ -2261,7 +2263,7 @@ def _waitlist_receipt(entry: Any) -> BookingWaitlistReceipt:
 
 @router.post(
     "/public/{slug}/waitlist/email-code",
-    response_model=BookingEmailCodeSent,
+    response_model=BookingWaitlistCodeSent,
     summary="Email a code before joining the waitlist",
     description=(
         "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address "
@@ -2308,12 +2310,12 @@ async def request_waitlist_code(
         payer=payer,
     )
     await session.commit()
-    return BookingEmailCodeSent(required=ttl > 0, expires_in_seconds=ttl)
+    return BookingWaitlistCodeSent(required=ttl > 0, expires_in_seconds=ttl)
 
 
 @router.post(
     "/public/{slug}/waitlist/email-code/confirm",
-    response_model=BookingEmailProof,
+    response_model=BookingWaitlistProof,
     summary="Exchange the waitlist code for a proof",
     description=(
         "Checks the code from `waitlist/email-code`. A correct code is single use and "
@@ -2346,7 +2348,7 @@ async def confirm_waitlist_code(
         email=str(payload.customer_email),
         code=payload.code,
     )
-    return BookingEmailProof(proof=proof, expires_in_seconds=ttl)
+    return BookingWaitlistProof(proof=proof, expires_in_seconds=ttl)
 
 
 @router.post(
@@ -2406,7 +2408,7 @@ async def join_public_waitlist(
     # Unreachable Cloudflare is not fatal here: the emailed proof is always required,
     # and a signed-in payer's own verification does not stand in for it.
     payer = await optional_account(request, session, app="bookings")
-    entry = await waitlist.join(
+    joined = await waitlist.join(
         session,
         profile,
         service_id=payload.service_id,
@@ -2420,8 +2422,14 @@ async def join_public_waitlist(
         payer=payer,
         email_only=outcome is TurnstileOutcome.UNREACHABLE,
     )
-    await session.commit()
-    return _waitlist_receipt(entry)
+    receipt = _waitlist_receipt(joined.entry)
+    try:
+        await session.commit()
+    except BaseException:
+        # The commit failed, so the join never happened: give the proof back.
+        await joined.proof.release()
+        raise
+    return receipt
 
 
 @router.post(

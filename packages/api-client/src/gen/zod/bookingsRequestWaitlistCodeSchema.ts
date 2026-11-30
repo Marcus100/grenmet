@@ -5,15 +5,17 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { bookingEmailCodeSentSchema } from "./bookingEmailCodeSentSchema.js";
 import { bookingWaitlistCodeRequestSchema } from "./bookingWaitlistCodeRequestSchema.js";
+import { bookingWaitlistCodeSentSchema } from "./bookingWaitlistCodeSentSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const bookingsRequestWaitlistCodePathSlugSchema = z.string().max(60);
 
 export const bookingsRequestWaitlistCodeStatus200Schema =
-  bookingEmailCodeSentSchema;
+  bookingWaitlistCodeSentSchema.describe(
+    "The code request's answer. The same shape for every address."
+  );
 
 export const bookingsRequestWaitlistCodeStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");

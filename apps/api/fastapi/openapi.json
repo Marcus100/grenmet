@@ -18349,7 +18349,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingEmailCodeSent"
+                  "$ref": "#/components/schemas/BookingWaitlistCodeSent"
                 }
               }
             }
@@ -18454,7 +18454,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingEmailProof"
+                  "$ref": "#/components/schemas/BookingWaitlistProof"
                 }
               }
             }
@@ -96480,6 +96480,27 @@
         "title": "BookingWaitlistCodeRequest",
         "description": "Ask for the code that proves the address before joining the waitlist."
       },
+      "BookingWaitlistCodeSent": {
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "Code lifetime; 0 when `required` is false.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "required"
+        ],
+        "title": "BookingWaitlistCodeSent",
+        "description": "The code request's answer. The same shape for every address."
+      },
       "BookingWaitlistEntry": {
         "properties": {
           "id": {
@@ -96548,7 +96569,7 @@
           "notify_count": {
             "type": "integer",
             "title": "Notify Count",
-            "description": "Mails sent for this entry (at most 3)."
+            "description": "Notices queued for this entry: 'a time opened' mails (at most 3)."
           },
           "notified_at": {
             "anyOf": [
@@ -96727,6 +96748,27 @@
           "entries"
         ],
         "title": "BookingWaitlistList"
+      },
+      "BookingWaitlistProof": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "title": "Proof",
+            "description": "Send as `email_proof` in the join request. Single use."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "How long the proof can be used (15 minutes)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof",
+          "expires_in_seconds"
+        ],
+        "title": "BookingWaitlistProof",
+        "description": "The exchanged code: the proof to send when joining."
       },
       "BookingWaitlistReceipt": {
         "properties": {

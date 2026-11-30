@@ -21,6 +21,7 @@ Retention: ``sweep`` expires entries past their date and purges closed ones
 import hashlib
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -57,6 +58,7 @@ from .models import (
     WaitlistStatus,
 )
 from .schemas import BookingWaitlistWindow
+from .waitlist_transitions import move_entry
 
 logger = logging.getLogger(__name__)
 
@@ -198,9 +200,22 @@ async def confirm_code(
 ) -> tuple[str, int]:
     """Exchange the emailed code for the proof a join needs (single use, 15 minutes)."""
     _require_open(profile)
+    # Checked before the binding is built: a far past or future date must not overflow
+    # the local-midnight conversion.
+    _check_date(profile, wanted_on, utc_now())
     return await email_code.confirm_code(
         _binding(profile, email, service_id, wanted_on), code
     )
+
+
+@dataclass(frozen=True)
+class Joined:
+    """A join that changed nothing yet but the session. ``proof`` is the consumed
+    emailed proof: the route releases it if the request's commit fails, so a join
+    that never reached the database does not burn it."""
+
+    entry: WaitlistEntry
+    proof: email_code.ProofUse
 
 
 async def join(
@@ -218,7 +233,7 @@ async def join(
     payer: User | None,
     email_only: bool = False,
     now: datetime | None = None,
-) -> WaitlistEntry:
+) -> Joined:
     """Put the customer on the waitlist. Joining again for the same service and date
     returns the entry already held (no second row, no error), so a double tap is
     harmless. The caller commits."""
@@ -251,7 +266,7 @@ async def join(
         allow_exempt=not email_only,
     )
     try:
-        return await _join_entry(
+        entry = await _join_entry(
             session,
             profile,
             svc,
@@ -267,6 +282,7 @@ async def join(
         # The proof is single use, but a join that never happened must not burn it.
         await use.release()
         raise
+    return Joined(entry=entry, proof=use)
 
 
 async def _join_entry(
@@ -378,8 +394,7 @@ async def leave(
     if entry is None:
         raise BookingNotFoundError("Waitlist entry")
     if entry.status == WaitlistStatus.ACTIVE.value:
-        entry.status = WaitlistStatus.LEFT.value
-        entry.closed_at = moment
+        move_entry(entry, WaitlistStatus.LEFT, now=moment)
         await session.flush()
 
 
@@ -427,8 +442,7 @@ async def remove(
     if entry is None:
         raise BookingNotFoundError("Waitlist entry")
     if entry.status == WaitlistStatus.ACTIVE.value:
-        entry.status = WaitlistStatus.REMOVED.value
-        entry.closed_at = now or utc_now()
+        move_entry(entry, WaitlistStatus.REMOVED, now=now or utc_now())
         await session.flush()
 
 
@@ -447,8 +461,12 @@ async def set_enabled(
     return enabled
 
 
-def _local_days(starts_at: datetime, ends_at: datetime, tz: Any) -> list[date]:
-    first = utc_to_local(starts_at, tz).date()
+def _local_days(
+    starts_at: datetime, ends_at: datetime, tz: Any, today: date
+) -> list[date]:
+    """The local days a freed range touches, from today on, at most ``MAX_DAYS``.
+    The cap counts from today, so a long past range cannot use up the days ahead."""
+    first = max(utc_to_local(starts_at, tz).date(), today)
     last = utc_to_local(ends_at - timedelta(seconds=1), tz).date()
     days: list[date] = []
     day = first
@@ -491,9 +509,7 @@ async def notify_opened(
     tz = zone(profile.timezone)
     today = utc_to_local(moment, tz).date()
     queued = 0
-    for day in _local_days(starts_at, ends_at, tz):
-        if day < today:
-            continue
+    for day in _local_days(starts_at, ends_at, tz, today):
         day_start = local_to_utc(day, time(0), tz)
         day_end = local_to_utc(day + timedelta(days=1), time(0), tz)
         clip_from = max(starts_at, day_start)
@@ -664,11 +680,13 @@ async def sweep(
             )
             .order_by(WaitlistEntry.expires_at)
             .limit(SWEEP_BATCH)
+            # Locked as read: a row a leave or a booking closed a moment ago is no
+            # longer active when it is re-read, so it is skipped, not re-expired.
+            .with_for_update(of=WaitlistEntry, skip_locked=True)
         )
     )
     for entry in due:
-        entry.status = WaitlistStatus.EXPIRED.value
-        entry.closed_at = entry.expires_at
+        move_entry(entry, WaitlistStatus.EXPIRED, now=entry.expires_at)
     stale = (
         select(WaitlistEntry.id)
         .where(

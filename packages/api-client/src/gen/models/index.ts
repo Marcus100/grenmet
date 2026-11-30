@@ -2386,9 +2386,11 @@ export type {
 } from "./BookingsWithdrawListing.js";
 export type { BookingWaitlistCodeConfirm } from "./BookingWaitlistCodeConfirm.js";
 export type { BookingWaitlistCodeRequest } from "./BookingWaitlistCodeRequest.js";
+export type { BookingWaitlistCodeSent } from "./BookingWaitlistCodeSent.js";
 export type { BookingWaitlistEntry } from "./BookingWaitlistEntry.js";
 export type { BookingWaitlistJoin } from "./BookingWaitlistJoin.js";
 export type { BookingWaitlistList } from "./BookingWaitlistList.js";
+export type { BookingWaitlistProof } from "./BookingWaitlistProof.js";
 export type { BookingWaitlistReceipt } from "./BookingWaitlistReceipt.js";
 export type { BookingWaitlistSettings } from "./BookingWaitlistSettings.js";
 export type { BookingWaitlistSettingsUpdate } from "./BookingWaitlistSettingsUpdate.js";

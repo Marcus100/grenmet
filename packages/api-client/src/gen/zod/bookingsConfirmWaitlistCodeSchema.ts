@@ -5,15 +5,17 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { bookingEmailProofSchema } from "./bookingEmailProofSchema.js";
 import { bookingWaitlistCodeConfirmSchema } from "./bookingWaitlistCodeConfirmSchema.js";
+import { bookingWaitlistProofSchema } from "./bookingWaitlistProofSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const bookingsConfirmWaitlistCodePathSlugSchema = z.string().max(60);
 
 export const bookingsConfirmWaitlistCodeStatus200Schema =
-  bookingEmailProofSchema;
+  bookingWaitlistProofSchema.describe(
+    "The exchanged code: the proof to send when joining."
+  );
 
 export const bookingsConfirmWaitlistCodeStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");

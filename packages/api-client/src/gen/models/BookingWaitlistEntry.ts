@@ -37,7 +37,7 @@ export type BookingWaitlistEntry = {
   window: BookingWaitlistWindow;
   provider_id: string | null;
   /**
-   * @description Mails sent for this entry (at most 3).
+   * @description Notices queued for this entry: 'a time opened' mails (at most 3).
    * @type integer
    */
   notify_count: number;

@@ -2391,9 +2391,11 @@ export {
 } from "./bookingsWithdrawListingSchema.js";
 export { bookingWaitlistCodeConfirmSchema } from "./bookingWaitlistCodeConfirmSchema.js";
 export { bookingWaitlistCodeRequestSchema } from "./bookingWaitlistCodeRequestSchema.js";
+export { bookingWaitlistCodeSentSchema } from "./bookingWaitlistCodeSentSchema.js";
 export { bookingWaitlistEntrySchema } from "./bookingWaitlistEntrySchema.js";
 export { bookingWaitlistJoinSchema } from "./bookingWaitlistJoinSchema.js";
 export { bookingWaitlistListSchema } from "./bookingWaitlistListSchema.js";
+export { bookingWaitlistProofSchema } from "./bookingWaitlistProofSchema.js";
 export { bookingWaitlistReceiptSchema } from "./bookingWaitlistReceiptSchema.js";
 export { bookingWaitlistSettingsSchema } from "./bookingWaitlistSettingsSchema.js";
 export { bookingWaitlistSettingsUpdateSchema } from "./bookingWaitlistSettingsUpdateSchema.js";

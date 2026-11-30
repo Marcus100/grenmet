@@ -4,8 +4,8 @@
  */
 
 import type { ApiError } from "./ApiError.js";
-import type { BookingEmailProof } from "./BookingEmailProof.js";
 import type { BookingWaitlistCodeConfirm } from "./BookingWaitlistCodeConfirm.js";
+import type { BookingWaitlistProof } from "./BookingWaitlistProof.js";
 import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
@@ -17,7 +17,11 @@ export type BookingsConfirmWaitlistCodePath = {
   slug: string;
 };
 
-export type BookingsConfirmWaitlistCodeStatus200 = BookingEmailProof;
+/**
+ * @description The exchanged code: the proof to send when joining.
+ * @type object
+ */
+export type BookingsConfirmWaitlistCodeStatus200 = BookingWaitlistProof;
 
 /**
  * @description Stable error envelope for documented API failures.

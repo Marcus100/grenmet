@@ -18,7 +18,11 @@ export const bookingWaitlistEntrySchema = z
       "The part of the day a waitlist customer will take (local time)."
     ),
     provider_id: z.union([z.uuid(), z.null()]),
-    notify_count: z.int().describe("Mails sent for this entry (at most 3)."),
+    notify_count: z
+      .int()
+      .describe(
+        "Notices queued for this entry: 'a time opened' mails (at most 3)."
+      ),
     notified_at: z.union([z.iso.datetime(), z.null()]),
     created_at: z.iso.datetime(),
     expires_at: z.iso.datetime(),

@@ -1066,18 +1066,23 @@ contact_references.register(
 
 
 async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> None:
-    """A contact merge: the dropped contact's active entries move to the kept one,
-    except where the kept contact already waits for that service and date (the
-    dropped entry is then removed, since one active entry per key is kept)."""
-    moving = list(
+    """A contact merge: every entry of the dropped contact moves to the kept one. An
+    active entry the kept contact already has for that service and date is removed
+    instead (one active entry per key). Closed entries keep their status and history
+    and just change contact, so they stay until retention purges them. The status
+    write goes through the waitlist guard (``waitlist_transitions``), imported here
+    because that module imports this one."""
+    from .waitlist_transitions import move_entry
+
+    rows = list(
         await session.scalars(
-            sa.select(WaitlistEntry).where(
-                WaitlistEntry.contact_id == from_id,
-                WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
-            )
+            sa.select(WaitlistEntry).where(WaitlistEntry.contact_id == from_id)
         )
     )
-    for entry in moving:
+    for entry in rows:
+        if entry.status != WaitlistStatus.ACTIVE.value:
+            entry.contact_id = to_id
+            continue
         clash = await session.scalar(
             sa.select(WaitlistEntry.id).where(
                 WaitlistEntry.organisation_id == entry.organisation_id,
@@ -1087,11 +1092,10 @@ async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> No
                 WaitlistEntry.status == WaitlistStatus.ACTIVE.value,
             )
         )
-        if clash is None:
-            entry.contact_id = to_id
-        else:
-            entry.status = WaitlistStatus.REMOVED.value
-            entry.closed_at = utc_now()
+        if clash is not None:
+            move_entry(entry, WaitlistStatus.REMOVED, now=utc_now())
+        # Every row leaves the dropped contact, so its own delete cannot be blocked.
+        entry.contact_id = to_id
     await session.flush()
 
 

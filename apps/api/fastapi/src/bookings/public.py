@@ -241,12 +241,14 @@ async def transition(
     await session.flush()
     if target is BookingStatus.CANCELLED:
         # The time is free again: the waitlist may want it (#2054).
+        # The interval the booking held, buffers included (the exclusion constraint's
+        # range): the time the waitlist can now use.
         await waitlist_hooks.slot_freed(
             session,
             booking.organisation_id,
             provider_id=booking.provider_id,
-            starts_at=booking.starts_at,
-            ends_at=booking.ends_at,
+            starts_at=booking.blocked_from,
+            ends_at=booking.blocked_until,
             service_id=booking.service_id,
             event_key=str(event.id),
         )
@@ -1499,7 +1501,8 @@ async def move_booking(
     # time, add-ons included), so a later change to the offer or the service never
     # moves a booked appointment's end (#2054).
     ends_at = starts_at + (booking.ends_at - booking.starts_at)
-    freed_from, freed_until = booking.starts_at, booking.ends_at
+    # The range the booking held before the move, buffers included.
+    freed_from, freed_until = booking.blocked_from, booking.blocked_until
     try:
         async with session.begin_nested():
             booking.starts_at = starts_at

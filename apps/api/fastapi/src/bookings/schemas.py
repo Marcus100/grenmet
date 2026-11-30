@@ -2350,6 +2350,31 @@ class BookingWaitlistCodeConfirm(BaseModel):
     code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
 
 
+class BookingWaitlistCodeSent(BaseModel):
+    """The code request's answer. The same shape for every address."""
+
+    required: bool = Field(
+        description=(
+            "False only when the signed-in account already vouches for the email (no "
+            "code is sent); otherwise a code was emailed."
+        )
+    )
+    expires_in_seconds: int = Field(
+        default=0, description="Code lifetime; 0 when `required` is false."
+    )
+
+
+class BookingWaitlistProof(BaseModel):
+    """The exchanged code: the proof to send when joining."""
+
+    proof: str = Field(
+        description="Send as `email_proof` in the join request. Single use."
+    )
+    expires_in_seconds: int = Field(
+        description="How long the proof can be used (15 minutes)."
+    )
+
+
 class BookingWaitlistJoin(BaseModel):
     """A customer's request to be told when a time opens on one date."""
 
@@ -2396,7 +2421,9 @@ class BookingWaitlistEntry(BaseModel):
     wanted_on: date
     window: BookingWaitlistWindow
     provider_id: uuid.UUID | None
-    notify_count: int = Field(description="Mails sent for this entry (at most 3).")
+    notify_count: int = Field(
+        description="Notices queued for this entry: 'a time opened' mails (at most 3)."
+    )
     notified_at: UtcDateTime | None
     created_at: UtcDateTime
     expires_at: UtcDateTime
