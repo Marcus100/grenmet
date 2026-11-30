@@ -1880,6 +1880,73 @@ describe("booking request hygiene", () => {
   });
 });
 
+describe("reminder lead time", () => {
+  const REMINDERS = { section: "reminders", reminderLeadHours: "2" };
+
+  it("saves each choice and keeps every other stored field", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    for (const hours of [2, 12, 24, 48]) {
+      const result = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REMINDERS, reminderLeadHours: String(hours) })
+      );
+      expect(result).toMatchObject({
+        status: "success",
+        message: "Reminder setting saved.",
+      });
+      expect(saveProfile).toHaveBeenLastCalledWith(
+        "tok",
+        ORG_ID,
+        expect.objectContaining({
+          reminder_lead_hours: hours,
+          display_name: "Sea Salt Spa",
+        })
+      );
+    }
+  });
+
+  it("refuses any other value before any save", async () => {
+    vi.mocked(getProfile).mockResolvedValue(STORED);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    for (const value of ["", "0", "6", "36", "72", "24.5", "soon"]) {
+      const bad = await saveProfileAction(
+        SLUG,
+        IDLE,
+        form({ ...REMINDERS, reminderLeadHours: value })
+      );
+      expect(bad).toMatchObject({ status: "error", kind: "invalid" });
+    }
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stored lead time when another section saves", async () => {
+    vi.mocked(getProfile).mockResolvedValue({
+      ...(STORED as object),
+      reminder_lead_hours: 48,
+    } as never);
+    vi.mocked(saveProfile).mockResolvedValue({} as never);
+    await saveProfileAction(
+      SLUG,
+      IDLE,
+      form({ section: "policy", bookingPolicy: "No late arrivals." })
+    );
+    expect(saveProfile).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      expect.objectContaining({ reminder_lead_hours: 48 })
+    );
+  });
+
+  it("refuses a member before any save", async () => {
+    org("member");
+    const result = await saveProfileAction(SLUG, IDLE, form(REMINDERS));
+    expect(result).toMatchObject({ status: "error", kind: "forbidden" });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+});
+
 describe("deposit collection and instructions", () => {
   beforeEach(() => {
     vi.mocked(getProfile).mockResolvedValue({

@@ -1288,6 +1288,7 @@ export { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 export { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
 export { bookingPaymentStatusSchema } from "./bookingPaymentStatusSchema.js";
 export { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
+export { bookingProfilePublicPropertiesReminderLeadHoursEnumSchema } from "./bookingProfilePublicPropertiesReminderLeadHoursEnumSchema.js";
 export { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 export { bookingProfileUpdateSchema } from "./bookingProfileUpdateSchema.js";
 export { bookingProviderCreateSchema } from "./bookingProviderCreateSchema.js";

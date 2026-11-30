@@ -45,6 +45,7 @@ import {
   type GalleryPhotoView,
 } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
+import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
 import { getSession } from "@/lib/session";
@@ -316,7 +317,8 @@ type ProfileSection =
   | "deposit"
   | "policy"
   | "addons"
-  | "requests";
+  | "requests"
+  | "reminders";
 
 function profileSection(formData: FormData): ProfileSection {
   const value = field(formData, "section");
@@ -325,7 +327,8 @@ function profileSection(formData: FormData): ProfileSection {
     value === "deposit" ||
     value === "policy" ||
     value === "addons" ||
-    value === "requests"
+    value === "requests" ||
+    value === "reminders"
     ? value
     : "profile";
 }
@@ -383,6 +386,7 @@ const SECTION_SAVED: Record<ProfileSection, string> = {
   policy: "Booking policy saved.",
   addons: "Add-ons setting saved.",
   requests: "Booking request settings saved.",
+  reminders: "Reminder setting saved.",
 };
 
 /**
@@ -416,6 +420,9 @@ export async function saveProfileAction(
   }
   if (section === "requests") {
     return saveRequestsSection(orgSlug, auth, formData);
+  }
+  if (section === "reminders") {
+    return saveRemindersSection(orgSlug, auth, formData);
   }
   if (section === "contact") {
     return saveContactSection(orgSlug, auth, formData);
@@ -697,6 +704,36 @@ async function saveRequestsSection(
     return failed(orgSlug, error);
   }
   return saved(orgSlug, SECTION_SAVED.requests);
+}
+
+/**
+ * When the customer's reminder email goes out: 2, 12, 24 or 48 hours before
+ * the appointment. The API takes only those; this checks first.
+ */
+async function saveRemindersSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const lead = checkReminderLead(field(formData, "reminderLeadHours"));
+  if (!lead.ok) {
+    return invalid(lead.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then choose when reminders go out."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...storedFields(current),
+      reminder_lead_hours: lead.value,
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.reminders);
 }
 
 /**
