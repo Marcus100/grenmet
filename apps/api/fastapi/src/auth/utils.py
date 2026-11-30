@@ -21,15 +21,13 @@ ACCESS_TOKEN_TYPE = "access"
 ACCEPT_UNTYPED_ACCESS_TOKENS = True
 
 
-def decode_access_token(
-    token: str, *, options: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def decode_access_token(token: str) -> dict[str, Any]:
     """The verified claims of an access token. Raises ``jwt.InvalidTokenError``.
 
     The only place ``src`` verifies an access token's signature
     (``tests/auth/test_token_types.py``): it also refuses a JWT of another type."""
     claims: dict[str, Any] = jwt.decode(
-        token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM], options=options
+        token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
     )
     token_type = claims.get("typ")
     if token_type is None and ACCEPT_UNTYPED_ACCESS_TOKENS:
