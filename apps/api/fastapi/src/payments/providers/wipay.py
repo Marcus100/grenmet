@@ -43,6 +43,7 @@ from ..connect.models import ConnectedAccount
 from ..exceptions import (
     InvalidCallbackError,
     ManualRefundRequiredError,
+    MerchantConfigChangedError,
     ProviderRequestError,
     ProviderUnavailableError,
 )
@@ -238,6 +239,15 @@ def webhook_event(
     name = envelope.get("event")
 
     if name == "payment.success":
+        # #2124 item 4: a signed success with no hash is not credited on the HMAC alone:
+        # the docs read so far do not say the hash may be absent. A 503 makes WiPay
+        # retry; the owner confirms WiPay's behaviour before live (ADR-0027).
+        if not data.get("hash"):
+            logger.error(
+                "WiPay success webhook without a hash; refused so WiPay retries",
+                extra={"intent_id": str(intent.id)},
+            )
+            raise ProviderUnavailableError("WiPay success webhook has no hash yet")
         try:
             _refuse_unless_ours(
                 intent,
@@ -313,9 +323,13 @@ class WiPayProvider:
         account_number: str,
         api_key: str,
         webhook_secret: str | None,
+        config_version: int,
         config: PaymentsConfig | None = None,
     ) -> None:
         self.environment = environment
+        #: The merchant account's ``config_version`` this checkout is made under; the
+        #: intent records it so later callbacks are checked against the same settings.
+        self.config_version = config_version
         self._config = config or payments_settings
         self._credentials = Credentials(account_number, api_key, webhook_secret)
 
@@ -525,7 +539,22 @@ async def load_provider(
         account_number=creds.account_number,
         api_key=creds.api_key,
         webhook_secret=creds.webhook_secret,
+        config_version=account.config_version,
     )
+
+
+def _refuse_other_configuration(intent: Intent, account: MerchantAccount) -> None:
+    """Refuse a callback or return for a payment made under other settings (#2124).
+
+    The intent names the configuration version it was created under. A change of
+    environment or credentials bumps the account's version, so the old secrets are not
+    used for the old payment (we no longer hold them). Refused, logged, not credited."""
+    if intent.merchant_config_version != account.config_version:
+        logger.error(
+            "WiPay payment made under other settings; not verified with the current ones",
+            extra={"intent_id": str(intent.id)},
+        )
+        raise MerchantConfigChangedError()
 
 
 async def _intent_for_order(session: AsyncSession, order_id: object) -> Intent | None:
@@ -570,6 +599,7 @@ async def verify_webhook(
     account = await _merchant(session, intent.organisation_id)
     if account is None:
         raise ProviderUnavailableError("WiPay is not set up for this business")
+    _refuse_other_configuration(intent, account)
     creds = _credentials(account)
     if not creds.webhook_secret:
         logger.error(
@@ -595,6 +625,7 @@ async def event_from_return(
     account = await _merchant(session, intent.organisation_id)
     if account is None:
         raise ProviderUnavailableError("WiPay is not set up for this business")
+    _refuse_other_configuration(intent, account)
     return return_event(intent, params, api_key=_credentials(account).api_key)
 
 

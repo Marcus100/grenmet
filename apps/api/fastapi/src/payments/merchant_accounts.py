@@ -3,9 +3,10 @@
 - Credentials are one encrypted blob under the organisation keys
   (``ORG_SECRET_ENCRYPTION_KEYS``); with no keys saving is the existing 503.
 - Responses never carry a secret. A blank secret on save keeps the stored one.
-- Changing the environment, or any credential (account number, API key or webhook
-  secret), starts again: no sandbox proof and no live approval carry over, so
-  live -> sandbox -> live needs a new approval.
+- Changing the environment clears the live approval (the owner gives it again). Changing
+  any credential (account number, API key or webhook secret) also clears the sandbox
+  proof, which is bound to the credentials, not to the environment label. Either change
+  bumps ``config_version``, so earlier payments are not verified with the new settings.
 - The sandbox proof comes from a verified sandbox payment: the business's own sandbox
   checkout (``start_test_checkout``, the only way to test in production).
 Service functions flush; routers commit.
@@ -168,10 +169,15 @@ async def save(
         if credentials_changed:
             changes["credentials"] = ("stored", "replaced")
         if credentials_changed or environment_changed:
-            # A new environment or new secrets start again: live needs a new approval.
-            row.sandbox_verified_at = None
+            # Earlier payments stop verifying against this configuration (#2124).
+            row.config_version += 1
+            # A new environment needs a new live approval; the owner gives it again.
             row.live_approved_at = None
             row.live_approved_by_user_id = None
+        if credentials_changed:
+            # The sandbox proof is bound to the credentials: new secrets start it again.
+            # An environment switch keeps it, so verify -> switch to live -> approve works.
+            row.sandbox_verified_at = None
         row.updated_at = utc_now()
     await session.flush()
     moved = {name: pair for name, pair in changes.items() if pair[0] != pair[1]}
