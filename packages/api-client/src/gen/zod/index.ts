@@ -1293,6 +1293,8 @@ export { bookingProfilePublicPropertiesReminderLeadHoursEnumSchema } from "./boo
 export { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 export { bookingProfileUpdateSchema } from "./bookingProfileUpdateSchema.js";
 export { bookingProviderCreateSchema } from "./bookingProviderCreateSchema.js";
+export { bookingProviderOfferSchema } from "./bookingProviderOfferSchema.js";
+export { bookingProviderOfferUpdateSchema } from "./bookingProviderOfferUpdateSchema.js";
 export { bookingProviderPublicSchema } from "./bookingProviderPublicSchema.js";
 export { bookingProviderSettingsSchema } from "./bookingProviderSettingsSchema.js";
 export { bookingProviderUpdateSchema } from "./bookingProviderUpdateSchema.js";
@@ -1317,6 +1319,7 @@ export { bookingSetupItemSchema } from "./bookingSetupItemSchema.js";
 export { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 export { bookingSignupCreateSchema } from "./bookingSignupCreateSchema.js";
 export { bookingSignupReceiptSchema } from "./bookingSignupReceiptSchema.js";
+export { bookingSlotOfferSchema } from "./bookingSlotOfferSchema.js";
 export { bookingSlotSchema } from "./bookingSlotSchema.js";
 export { bookingSourceSchema } from "./bookingSourceSchema.js";
 export { bookingStarterTemplateSchema } from "./bookingStarterTemplateSchema.js";
@@ -1383,6 +1386,22 @@ export {
   bookingsCancelStudioBookingStatus409Schema,
   bookingsCancelStudioBookingStatus422Schema,
 } from "./bookingsCancelStudioBookingSchema.js";
+export {
+  bookingsClearProviderOfferErrorSchema,
+  bookingsClearProviderOfferHeadersSchema,
+  bookingsClearProviderOfferHeaderXBarrelsOrganisationSchema,
+  bookingsClearProviderOfferPathProviderIdSchema,
+  bookingsClearProviderOfferPathSchema,
+  bookingsClearProviderOfferPathServiceIdSchema,
+  bookingsClearProviderOfferResponseSchema,
+  bookingsClearProviderOfferStatus204Schema,
+  bookingsClearProviderOfferStatus400Schema,
+  bookingsClearProviderOfferStatus401Schema,
+  bookingsClearProviderOfferStatus403Schema,
+  bookingsClearProviderOfferStatus404Schema,
+  bookingsClearProviderOfferStatus409Schema,
+  bookingsClearProviderOfferStatus422Schema,
+} from "./bookingsClearProviderOfferSchema.js";
 export {
   bookingsCompleteStudioBookingErrorSchema,
   bookingsCompleteStudioBookingHeadersSchema,
@@ -1904,6 +1923,20 @@ export {
   bookingsListMyOrganisationsStatus422Schema,
 } from "./bookingsListMyOrganisationsSchema.js";
 export {
+  bookingsListProviderOffersErrorSchema,
+  bookingsListProviderOffersHeadersSchema,
+  bookingsListProviderOffersHeaderXBarrelsOrganisationSchema,
+  bookingsListProviderOffersPathProviderIdSchema,
+  bookingsListProviderOffersPathSchema,
+  bookingsListProviderOffersResponseSchema,
+  bookingsListProviderOffersStatus200Schema,
+  bookingsListProviderOffersStatus400Schema,
+  bookingsListProviderOffersStatus401Schema,
+  bookingsListProviderOffersStatus403Schema,
+  bookingsListProviderOffersStatus404Schema,
+  bookingsListProviderOffersStatus422Schema,
+} from "./bookingsListProviderOffersSchema.js";
+export {
   bookingsListProvidersErrorSchema,
   bookingsListProvidersHeadersSchema,
   bookingsListProvidersHeaderXBarrelsOrganisationSchema,
@@ -2160,6 +2193,23 @@ export {
   bookingsSetCustomerNotesStatus422Schema,
   bookingsSetCustomerNotesStatus429Schema,
 } from "./bookingsSetCustomerNotesSchema.js";
+export {
+  bookingsSetProviderOfferBodySchema,
+  bookingsSetProviderOfferErrorSchema,
+  bookingsSetProviderOfferHeadersSchema,
+  bookingsSetProviderOfferHeaderXBarrelsOrganisationSchema,
+  bookingsSetProviderOfferPathProviderIdSchema,
+  bookingsSetProviderOfferPathSchema,
+  bookingsSetProviderOfferPathServiceIdSchema,
+  bookingsSetProviderOfferResponseSchema,
+  bookingsSetProviderOfferStatus200Schema,
+  bookingsSetProviderOfferStatus400Schema,
+  bookingsSetProviderOfferStatus401Schema,
+  bookingsSetProviderOfferStatus403Schema,
+  bookingsSetProviderOfferStatus404Schema,
+  bookingsSetProviderOfferStatus409Schema,
+  bookingsSetProviderOfferStatus422Schema,
+} from "./bookingsSetProviderOfferSchema.js";
 export {
   bookingsStopRebookReminderErrorSchema,
   bookingsStopRebookReminderPathSchema,

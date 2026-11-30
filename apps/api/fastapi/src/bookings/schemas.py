@@ -850,6 +850,35 @@ class BookingProviderUpdate(BaseModel):
     service_ids: Annotated[list[uuid.UUID], Field(max_length=200)] | None = None
 
 
+class BookingProviderOfferUpdate(BaseModel):
+    """A provider's own price and length for one service (#2054). A null field uses
+    the service's own value; both null clears the offer."""
+
+    price_minor: Minor | None = Field(
+        default=None,
+        description="This provider's price in minor units, or null for the service's.",
+    )
+    duration_min: Annotated[int, Field(ge=5, le=720)] | None = Field(
+        default=None,
+        description="This provider's length in minutes, or null for the service's.",
+    )
+
+
+class BookingProviderOffer(BaseModel):
+    """An override a provider has set for a service, with the values bookings use."""
+
+    provider_id: uuid.UUID
+    service_id: uuid.UUID
+    price_minor: int | None = Field(
+        description="The override, or null when the service's own price applies."
+    )
+    duration_min: int | None = Field(
+        description="The override, or null when the service's own length applies."
+    )
+    effective_price_minor: int
+    effective_duration_min: int
+
+
 class BookingProviderPublic(BaseModel):
     id: uuid.UUID
     name: str
@@ -1462,8 +1491,20 @@ class BookingPublicService(BaseModel):
     name: str
     category: str | None
     description: str | None
-    duration_min: int
-    price_minor: int
+    duration_min: int = Field(
+        description="The shortest length, or the only one (see `duration_max_min`)."
+    )
+    duration_max_min: int | None = Field(
+        default=None,
+        description="The longest length when the providers differ, else null.",
+    )
+    price_minor: int = Field(
+        description="The lowest price across the providers, or the only price."
+    )
+    price_max_minor: int | None = Field(
+        default=None,
+        description="The highest price when the providers differ, else null.",
+    )
     price_varies: bool = Field(
         default=False,
         description=(
@@ -1737,10 +1778,36 @@ class BookingPublicBusinessPage(BaseModel):
     )
 
 
+class BookingSlotOffer(BaseModel):
+    """One provider who can take the slot, with their own price and length (#2054)."""
+
+    provider_id: uuid.UUID
+    ends_at: UtcDateTime = Field(
+        description="When this provider's appointment would end (add-ons included)."
+    )
+    price_minor: int = Field(
+        description=(
+            "This provider's price for the main service, in minor units, before any "
+            "add-ons. Add-on prices are added at booking."
+        ),
+    )
+    duration_min: int = Field(
+        description="This provider's length for the main service, before add-ons."
+    )
+
+
 class BookingSlot(BaseModel):
     starts_at: UtcDateTime
-    ends_at: UtcDateTime
+    ends_at: UtcDateTime = Field(
+        description=(
+            "The earliest end among `offers` (each provider's own end is in `offers`)."
+        ),
+    )
     provider_ids: list[uuid.UUID]
+    offers: list[BookingSlotOffer] = Field(
+        default_factory=list,
+        description="The providers who can take this slot, each with their own price.",
+    )
 
 
 class BookingAvailability(BaseModel):
