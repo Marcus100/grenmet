@@ -1,5 +1,7 @@
+import { startAppSignIn } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
 
 const PUBLIC_PATHS = [
@@ -24,6 +26,10 @@ function isPublicPath(pathname: string): boolean {
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Signed-out visitors: one hop to auth, the same response /auth/start gives.
+  if (pathname === "/signin") {
+    return startAppSignIn(getAuthConfig(), request);
+  }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
     return NextResponse.next();
   }
