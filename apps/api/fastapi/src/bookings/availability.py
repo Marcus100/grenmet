@@ -18,7 +18,7 @@ All datetimes in and out are naive UTC; ``tz`` is the organisation's zone.
 """
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -50,6 +50,9 @@ class ProviderCalendar:
     periods: Sequence[WorkingPeriod]
     exceptions: Sequence[ScheduleException] = ()
     busy: Sequence[Interval] = ()  # existing blocked ranges, buffers included
+    #: This provider's own slot length (#2054: their price and length for the
+    #: service). None: the shared ``SlotRules.duration``.
+    duration: timedelta | None = None
 
 
 @dataclass(frozen=True)
@@ -64,9 +67,12 @@ class SlotRules:
 
 @dataclass
 class Slot:
+    #: The earliest end among the providers who can take the slot (each provider's
+    #: own end is in ``provider_ends``).
     starts_at: datetime
     ends_at: datetime
     provider_ids: list[str] = field(default_factory=list)
+    provider_ends: dict[str, datetime] = field(default_factory=dict)
 
 
 def merge(intervals: Iterable[Interval]) -> list[Interval]:
@@ -148,6 +154,8 @@ def provider_slots(
     now: datetime,
 ) -> list[Interval]:
     """Open ``(start, end)`` slots for one provider on one local date."""
+    if calendar.duration is not None:
+        rules = replace(rules, duration=calendar.duration)
     earliest = now + rules.lead_time
     latest = now + rules.horizon
     midnight = local_to_utc(day, time(0), tz)
@@ -186,7 +194,11 @@ def open_slots(
     while day <= last_day:
         for calendar in calendars:
             for start, end in provider_slots(calendar, rules, day=day, tz=tz, now=now):
-                slot = by_start.setdefault(start, Slot(starts_at=start, ends_at=end))
+                slot = by_start.get(start)
+                if slot is None:
+                    slot = by_start[start] = Slot(starts_at=start, ends_at=end)
                 slot.provider_ids.append(calendar.provider_id)
+                slot.provider_ends[calendar.provider_id] = end
+                slot.ends_at = min(slot.ends_at, end)
         day += timedelta(days=1)
     return [by_start[key] for key in sorted(by_start)]

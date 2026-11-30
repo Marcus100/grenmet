@@ -877,7 +877,8 @@ async def test_the_run_budget_defers_feeds_that_would_start_late(
 
 
 @pytest.mark.usefixtures("public_dns")
-async def test_feeds_are_read_least_recently_successful_first(
+@pytest.mark.usefixtures("public_dns")
+async def test_feeds_are_read_least_recently_attempted_first(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -901,12 +902,12 @@ async def test_feeds_are_read_least_recently_successful_first(
     await db_async.execute(
         update(ExternalCalendarFeed)
         .where(ExternalCalendarFeed.id == uuid.UUID(old.json()["id"]))
-        .values(last_success_at=utc_now() - timedelta(days=2))
+        .values(last_attempt_at=utc_now() - timedelta(days=2))
     )
     await db_async.execute(
         update(ExternalCalendarFeed)
         .where(ExternalCalendarFeed.id == uuid.UUID(recent.json()["id"]))
-        .values(last_success_at=utc_now() - timedelta(hours=1))
+        .values(last_attempt_at=utc_now() - timedelta(hours=1))
     )
     await db_async.commit()
     body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
@@ -927,6 +928,69 @@ async def test_feeds_are_read_least_recently_successful_first(
             async_session_factory, http_client=http
         )
     assert log == ["/ics/never.ics", "/ics/old.ics", "/ics/recent.ics"]
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_failing_feed_moves_to_the_back_after_its_attempt(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    await _connect(async_client, studio, url=f"https://{HOST}/ics/failing.ics")
+    second = await _second_provider(async_client, studio)
+    await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": second, "url": f"https://{HOST}/ics/good.ics"},
+    )
+    body = _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))
+    await db_async.execute(
+        update(ExternalCalendarFeed)
+        .where(ExternalCalendarFeed.organisation_id == studio.org_id)
+        .where(ExternalCalendarFeed.url.endswith("/ics/good.ics"))
+        .values(last_attempt_at=utc_now() - timedelta(days=1))
+    )
+    await db_async.commit()
+    monkeypatch.setattr(external_calendar, "WORKER_CONCURRENCY", 1)
+    monkeypatch.setattr(external_calendar, "RUN_BUDGET_SECONDS", 1e9)
+    # Run 1: failing (never attempted, so first) fails; good is read after it.
+    log: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        log.append(request.url.path)
+        if request.url.path == "/ics/failing.ics":
+            return httpx.Response(500)
+        return httpx.Response(200, content=body)
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(
+        external_calendar,
+        "client",
+        lambda: httpx.AsyncClient(transport=transport, trust_env=False),
+    )
+    async with external_calendar.client() as http:
+        await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    assert log == ["/ics/failing.ics", "/ics/good.ics"]
+    # Run 2: a feed added since has never been attempted, so it goes first.
+    third = await _second_provider(async_client, studio)
+    await async_client.post(
+        f"{API}/org/external-calendars",
+        headers=studio.headers,
+        json={"provider_id": third, "url": f"https://{HOST}/ics/fresh.ics"},
+    )
+    log.clear()
+    async with external_calendar.client() as http:
+        await external_calendar.refresh_due_feeds(
+            async_session_factory, http_client=http
+        )
+    # Never attempted first, then least recently attempted: the failing feed is no
+    # longer at the front once a newer feed exists.
+    assert log == ["/ics/fresh.ics", "/ics/failing.ics", "/ics/good.ics"]
 
 
 @pytest.mark.usefixtures("public_dns")

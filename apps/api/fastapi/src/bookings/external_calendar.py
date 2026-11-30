@@ -428,10 +428,11 @@ class _Target:
 
 
 async def _targets(session_factory: SessionFactory) -> list[_Target]:
-    """Enabled feeds, the least recently read successfully first.
+    """Enabled feeds, least recently attempted first (fair rotation).
 
-    Feeds that have never succeeded come first, then the oldest success, then the
-    oldest attempt. A run that runs out of budget leaves the rest for the next run.
+    A feed never attempted comes first, then the oldest attempt; ``id`` breaks ties.
+    Every attempt, successful or not, moves the feed to the back, so a feed that
+    keeps failing cannot hold the front of every run.
     """
     async with session_factory() as session:
         rows = await session.execute(
@@ -447,8 +448,8 @@ async def _targets(session_factory: SessionFactory) -> list[_Target]:
             )
             .where(ExternalCalendarFeed.enabled.is_(True))
             .order_by(
-                ExternalCalendarFeed.last_success_at.asc().nulls_first(),
                 ExternalCalendarFeed.last_attempt_at.asc().nulls_first(),
+                ExternalCalendarFeed.id.asc(),
             )
         )
         return [

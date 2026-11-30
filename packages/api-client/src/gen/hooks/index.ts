@@ -554,6 +554,11 @@ export {
   useBookingsCancelStudioBooking,
 } from "./useBookingsCancelStudioBooking.js";
 export {
+  bookingsClearProviderOfferMutationKey,
+  bookingsClearProviderOfferMutationOptions,
+  useBookingsClearProviderOffer,
+} from "./useBookingsClearProviderOffer.js";
+export {
   bookingsCompleteStudioBookingMutationKey,
   bookingsCompleteStudioBookingMutationOptions,
   useBookingsCompleteStudioBooking,
@@ -764,6 +769,11 @@ export {
   useBookingsListMyOrganisations,
 } from "./useBookingsListMyOrganisations.js";
 export {
+  bookingsListProviderOffersQueryKey,
+  bookingsListProviderOffersQueryOptions,
+  useBookingsListProviderOffers,
+} from "./useBookingsListProviderOffers.js";
+export {
   bookingsListProvidersQueryKey,
   bookingsListProvidersQueryOptions,
   useBookingsListProviders,
@@ -858,6 +868,11 @@ export {
   bookingsSetCustomerNotesMutationOptions,
   useBookingsSetCustomerNotes,
 } from "./useBookingsSetCustomerNotes.js";
+export {
+  bookingsSetProviderOfferMutationKey,
+  bookingsSetProviderOfferMutationOptions,
+  useBookingsSetProviderOffer,
+} from "./useBookingsSetProviderOffer.js";
 export {
   bookingsStopRebookReminderMutationKey,
   bookingsStopRebookReminderMutationOptions,
