@@ -1,8 +1,10 @@
+import { startAppSignIn } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
   getAuthApiBaseUrl,
   getAuthApiPrefix,
+  getAuthConfig,
   getSessionCookieName,
 } from "@/lib/auth-config";
 import { capDeskDestination } from "@/lib/cap-desk-paths";
@@ -52,6 +54,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(target);
   }
   const sessionToken = request.cookies.get(getSessionCookieName())?.value;
+
+  // Signed-out visitors: one hop to auth, the same response /auth/start gives.
+  if (path === "/signin") {
+    return startAppSignIn(getAuthConfig(), request);
+  }
 
   if (isPublicPath(path)) {
     return NextResponse.next();
