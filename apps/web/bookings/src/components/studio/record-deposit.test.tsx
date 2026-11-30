@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_ID } from "@/test/studio";
 
@@ -197,5 +203,54 @@ describe("record deposit", () => {
       "CHQ-1042"
     );
     expect(screen.getByLabelText("How was it paid?")).toHaveValue("cheque");
+  });
+});
+
+describe("record deposit on a payment link", () => {
+  const linkUi = () => (
+    <RecordDeposit
+      amountLabel="EC$25.00"
+      bookingId={BOOKING_ID}
+      due
+      orgSlug="sea-salt"
+      paymentLink
+      takesDeposit
+    />
+  );
+
+  it("offers Mark deposit received and pre-selects Payment link", async () => {
+    recordDepositAction.mockResolvedValue({ status: "idle" });
+    render(linkUi());
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark deposit received" })
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    expect(
+      (within(dialog).getByLabelText("How was it paid?") as HTMLSelectElement)
+        .value
+    ).toBe("payment_link");
+    expect(
+      within(dialog).getByRole("button", { name: "Mark deposit received" })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Record deposit received" })
+    ).toBeNull();
+  });
+
+  it("sends payment_link with a fresh key and no amount", async () => {
+    recordDepositAction.mockResolvedValue({ status: "idle" });
+    render(linkUi());
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark deposit received" })
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Mark deposit received" })
+    );
+    await waitFor(() => expect(recordDepositAction).toHaveBeenCalled());
+    const data = recordDepositAction.mock.calls[0]?.[3] as FormData;
+    expect(data.get("method")).toBe("payment_link");
+    expect(data.has("amount")).toBe(false);
+    expect(data.get("idempotencyKey")).toMatch(UUID);
   });
 });
