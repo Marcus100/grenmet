@@ -3,6 +3,7 @@ import {
   expectNoSidewaysScroll,
   focusedText,
   smallTargets,
+  tabTo,
   wcagViolations,
 } from "./phone-checks";
 import { chooseService, openCategory } from "./service-choice";
@@ -32,6 +33,17 @@ async function openStorefront(page: Page) {
 
 /** Layout and axe checks shared by every page state the customer sees. */
 async function expectPhoneReady(page: Page, state: string) {
+  // The step's entrance slide runs for 220 ms after a change: measure the page at rest.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .querySelector('.book-pane[data-active="true"]')
+            ?.getAnimations().length ?? 0
+      )
+    )
+    .toBe(0);
   await expectNoSidewaysScroll(page);
   expect(await smallTargets(page), `${state}: controls under 44 px`).toEqual(
     []
@@ -43,7 +55,6 @@ test("the storefront at 375 px: no sideways scroll, 44 px controls, no axe viola
   page,
 }) => {
   const form = await openStorefront(page);
-  await page.waitForLoadState("networkidle");
   await expect(form.getByRole("radio", { name: SERVICE })).toBeVisible();
   await expectPhoneReady(page, "storefront");
 });
@@ -78,21 +89,26 @@ test("each booking step moves focus to its heading and announces it", async ({
 test("keyboard alone: choose a service, continue, go back", async ({
   page,
 }) => {
+  // Every move is a Tab (or Shift+Tab) press, so this proves each control is
+  // reachable in ordinary tab order. The only code-driven focus is the step
+  // heading after Continue or Back.
   const form = await openStorefront(page);
   const service = form.getByRole("radio", { name: SERVICE });
-  await service.focus();
+  await tabTo(page, service);
   await page.keyboard.press("Space");
   await expect(service).toBeChecked();
 
   const next = form.getByRole("button", { name: "Continue" });
-  await next.focus();
+  await tabTo(page, next);
   await page.keyboard.press("Enter");
   await expect(
     form.getByRole("heading", { name: "Step 2 of 3: Time" })
   ).toBeFocused();
 
+  // Back comes before the heading in the form, so one Shift+Tab reaches it.
   const back = form.getByRole("button", { name: "Back", exact: true });
-  await back.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(back).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(
     form.getByRole("heading", { name: "Step 1 of 3: Service" })
@@ -164,6 +180,5 @@ test("the manage-booking page at 375 px: no sideways scroll, 44 px controls, no 
   await expect(
     page.getByRole("heading", { level: 1, name: "Your booking" })
   ).toBeVisible();
-  await page.waitForLoadState("networkidle");
   await expectPhoneReady(page, "manage");
 });

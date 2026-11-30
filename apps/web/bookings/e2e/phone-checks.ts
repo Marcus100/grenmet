@@ -1,9 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // Explicit checks for a phone-sized customer (375 px, docs/design/bookings.md).
 // axe finds only part of WCAG; these cover the rest of the BK-29 list: target
 // size, sideways scroll, and where focus lands after a step changes.
+//
+// Code passed to page.evaluate runs in the browser and cannot see functions
+// defined out here, so everything the browser needs is defined inside the
+// callback.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -16,40 +20,41 @@ export async function wcagViolations(page: Page): Promise<string[]> {
   );
 }
 
-/** Fails unless the page fits the viewport width (no sideways scroll). */
-export async function expectNoSidewaysScroll(page: Page): Promise<void> {
-  const widths = await page.evaluate(() => ({
-    scroll: document.scrollingElement?.scrollWidth ?? 0,
-    viewport: window.innerWidth,
-  }));
-  expect(widths.scroll, "page scroll width").toBeLessThanOrEqual(
-    widths.viewport
-  );
-}
-
-/** The element whose size is the touch target: a native choice's label, else the control. */
-function touchTargetOf(control: HTMLElement): HTMLElement {
-  const isNativeChoice =
-    control instanceof HTMLInputElement &&
-    (control.type === "radio" || control.type === "checkbox");
-  return isNativeChoice ? (control.closest("label") ?? control) : control;
-}
-
 /**
- * The box a finger meets. An inline label (a time chip) has a line box, not
- * the 44 px control inside it: measure the control.
+ * Fails unless the page fits the viewport width (no sideways scroll). On
+ * failure the message names the elements that reach past the viewport edge,
+ * so the element at fault is in the CI log.
  */
-function measuredBox(target: HTMLElement): DOMRect {
-  const inline = getComputedStyle(target).display === "inline";
-  const first = target.firstElementChild;
-  const measured = inline && first instanceof HTMLElement ? first : target;
-  return measured.getBoundingClientRect();
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const state = await page.evaluate(() => {
+    const edge = window.innerWidth;
+    const past: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      const right = element.getBoundingClientRect().right;
+      if (right > edge + 0.5 && past.length < 5) {
+        const classes = element.getAttribute("class") ?? "";
+        past.push(
+          `${element.tagName.toLowerCase()}.${classes.replace(/\s+/gu, ".")} right=${Math.round(right)}`
+        );
+      }
+    }
+    return {
+      past,
+      scroll: document.scrollingElement?.scrollWidth ?? 0,
+      viewport: edge,
+    };
+  });
+  expect(
+    state.scroll,
+    `page scroll width (past the edge: ${state.past.join(" | ") || "none"})`
+  ).toBeLessThanOrEqual(state.viewport);
 }
 
 /**
  * Visible controls smaller than 44 px in either direction, as short labels.
- * A native radio or checkbox is measured by its label (the visible target);
- * screen-reader-only text is skipped.
+ * A native radio or checkbox is measured by its label (the visible chip), never
+ * by the hidden input inside it. Screen-reader-only text is skipped, and so
+ * are links inside running text, which WCAG 2.5.8 exempts.
  */
 export function smallTargets(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -63,18 +68,51 @@ export function smallTargets(page: Page): Promise<string[]> {
       "input:not([type=hidden])",
       "[role=button]",
     ].join(",");
+
+    // The element a finger meets: a native choice's label, else the control.
+    // A native choice with no label has no visible target of its own: skip it.
+    const targetOf = (control: HTMLElement): HTMLElement | null => {
+      const isNativeChoice =
+        control instanceof HTMLInputElement &&
+        (control.type === "radio" || control.type === "checkbox");
+      if (!isNativeChoice) {
+        return control;
+      }
+      return control.closest("label");
+    };
+
+    // An inline label (a time chip) has a line box, not the 44 px control
+    // inside it: measure the control.
+    const boxOf = (target: HTMLElement): DOMRect => {
+      const first = target.firstElementChild;
+      const inline = getComputedStyle(target).display === "inline";
+      return (
+        inline && first instanceof HTMLElement ? first : target
+      ).getBoundingClientRect();
+    };
+
+    const isInlineLinkInText = (control: HTMLElement): boolean =>
+      control instanceof HTMLAnchorElement &&
+      getComputedStyle(control).display === "inline" &&
+      control.closest("p, li") !== null;
+
     const seen = new Set<HTMLElement>();
     const small: string[] = [];
     for (const control of document.querySelectorAll<HTMLElement>(selector)) {
-      const target = touchTargetOf(control);
-      if (control.closest(".book-sr-only") || seen.has(target)) {
+      const target = targetOf(control);
+      if (
+        target === null ||
+        control.closest(".book-sr-only") ||
+        isInlineLinkInText(control) ||
+        seen.has(target)
+      ) {
         continue;
       }
       seen.add(target);
       if (getComputedStyle(target).visibility === "hidden") {
         continue;
       }
-      const box = measuredBox(target);
+      const box = boxOf(target);
       if (box.width === 0 || box.height === 0) {
         continue;
       }
@@ -99,4 +137,22 @@ export function smallTargets(page: Page): Promise<string[]> {
 /** The text of the element that has keyboard focus, trimmed. */
 export function focusedText(page: Page): Promise<string> {
   return page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+}
+
+/**
+ * Presses Tab until `target` has focus, failing after `limit` presses. Proves
+ * the control is reachable by keyboard in ordinary tab order.
+ */
+export async function tabTo(
+  page: Page,
+  target: Locator,
+  limit = 80
+): Promise<void> {
+  for (let press = 0; press < limit; press += 1) {
+    if (await target.evaluate((el) => el === document.activeElement)) {
+      return;
+    }
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`focus never reached the target within ${limit} Tab presses`);
 }

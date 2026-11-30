@@ -768,6 +768,13 @@ fieldset.notice {
   .book-form[data-steps="on"] .book-pane[data-active="false"] {
     display: none;
   }
+  /* A step slides in 24 px from the side. Clipped here, that slide cannot
+     push the page sideways (it is counted as scrollable width while it runs). */
+  .book-form[data-steps="on"] {
+    overflow-x: clip;
+    /* Room for the 2 px heading focus ring at the edges. */
+    overflow-clip-margin: 4px;
+  }
   .book-form[data-steps="on"] .book-phone-only {
     display: grid;
   }
