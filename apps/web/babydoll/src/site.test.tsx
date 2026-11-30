@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import AboutPage from "@/app/about/page";
@@ -8,6 +8,7 @@ import PortfolioPage from "@/app/portfolio/page";
 import ServicesPage from "@/app/services/page";
 import TrainingPage from "@/app/training/page";
 import { BookBar } from "@/components/book-bar";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import {
   BOOKING_URL,
@@ -39,6 +40,11 @@ const HOURS_TEXT =
 // A dollar sign not preceded by "EC".
 const BARE_DOLLAR = /(?<!EC)\$/u;
 const OLD_LISTING = /True Blue|Fresha/u;
+const SUPPORT_TEXT = /Website support/iu;
+const SUPPORT_ADDRESS = /support@barrels\.gd/iu;
+const MAKE_APPOINTMENT = /Make an appointment/iu;
+const LOWER_MONT_TOUT = /Lower Mont Tout/u;
+const INSTAGRAM = /Instagram/u;
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/services" }));
 
@@ -191,6 +197,55 @@ describe("portfolio", () => {
     await userEvent.click(screen.getByRole("button", { name: "Skin" }));
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByText(SKIN_COMING_SOON)).toBeVisible();
+  });
+});
+
+describe("site footer and contact band", () => {
+  it.each(PAGES)(
+    "%s page renders with the footer and no support line or address",
+    (_, Page) => {
+      const { container } = render(
+        <>
+          <Page />
+          <SiteFooter />
+        </>
+      );
+      expect(container.textContent).not.toMatch(SUPPORT_TEXT);
+      expect(container.innerHTML).not.toMatch(SUPPORT_ADDRESS);
+    }
+  );
+
+  it("the home contact band has exactly one booking button", () => {
+    const { container } = render(<HomePage />);
+    const band = container.querySelector(".visit");
+    expect(band).not.toBeNull();
+    const booking = within(band as HTMLElement).getAllByRole("link", {
+      name: BOOK_ONLINE,
+    });
+    expect(booking).toHaveLength(1);
+    expect(booking[0]).toHaveAttribute("href", siteBookingLink().href);
+    expect(
+      within(band as HTMLElement).queryByRole("link", {
+        name: MAKE_APPOINTMENT,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("the footer does not repeat the address, the pill or the socials", () => {
+    const { container } = render(
+      <>
+        <HomePage />
+        <SiteFooter />
+      </>
+    );
+    const footer = container.querySelector("footer") as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(within(footer).queryByText(LOWER_MONT_TOUT)).toBeNull();
+    expect(within(footer).queryByText("By appointment only")).toBeNull();
+    expect(
+      within(footer).queryByRole("navigation", { name: "Social" })
+    ).toBeNull();
+    expect(within(footer).queryByRole("link", { name: INSTAGRAM })).toBeNull();
   });
 });
 
