@@ -1,0 +1,204 @@
+"""Bookings: reading a provider's external ICS feed into busy periods (pure, no DB).
+
+The reader keeps only when the provider is busy: it skips transparent and
+cancelled events, reports recurring series it does not expand, and never keeps
+titles or descriptions. Floating and unknown-zone times use the business zone.
+"""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from src.bookings import ics_reader
+
+GRENADA = ZoneInfo("America/Grenada")
+WINDOW_START = datetime(2026, 12, 1, 0, 0)
+WINDOW_END = datetime(2027, 6, 1, 0, 0)
+
+
+def _calendar(*events: str) -> bytes:
+    body = "\r\n".join(
+        [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//test//EN",
+            *events,
+            "END:VCALENDAR",
+        ]
+    )
+    return (body + "\r\n").encode()
+
+
+def _event(*lines: str) -> str:
+    return "\r\n".join(["BEGIN:VEVENT", "UID:x-1@example.test", *lines, "END:VEVENT"])
+
+
+def _read(body: bytes):
+    return ics_reader.read_busy(
+        body, zone=GRENADA, window_start=WINDOW_START, window_end=WINDOW_END
+    )
+
+
+def test_timed_utc_event_is_kept_as_naive_utc() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z", "DTEND:20261205T140000Z", "SUMMARY:Dentist"
+            )
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.recurring_skipped == 0
+
+
+def test_tzid_event_is_converted_from_its_own_zone() -> None:
+    # 09:00 in New York (UTC-5 in December) is 14:00 UTC.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART;TZID=America/New_York:20261205T090000",
+                "DTEND;TZID=America/New_York:20261205T100000",
+            )
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 14), datetime(2026, 12, 5, 15))]
+
+
+def test_unknown_tzid_falls_back_to_the_business_zone() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART;TZID=W. Europe Standard Time:20261205T090000",
+                "DTEND;TZID=W. Europe Standard Time:20261205T100000",
+            )
+        )
+    )
+    # Business zone Grenada is UTC-4 with no daylight saving.
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_floating_time_uses_the_business_zone() -> None:
+    reading = _read(
+        _calendar(_event("DTSTART:20261205T090000", "DTEND:20261205T093000"))
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 13, 30))]
+
+
+def test_all_day_event_blocks_the_whole_local_day() -> None:
+    reading = _read(
+        _calendar(_event("DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261226"))
+    )
+    # Local midnight 24 Dec to local midnight 26 Dec, in UTC.
+    assert reading.busy == [(datetime(2026, 12, 24, 4), datetime(2026, 12, 26, 4))]
+
+
+def test_all_day_event_without_end_is_one_day() -> None:
+    reading = _read(_calendar(_event("DTSTART;VALUE=DATE:20261224")))
+    assert reading.busy == [(datetime(2026, 12, 24, 4), datetime(2026, 12, 25, 4))]
+
+
+def test_duration_instead_of_end() -> None:
+    reading = _read(_calendar(_event("DTSTART:20261205T130000Z", "DURATION:PT1H30M")))
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14, 30))]
+
+
+def test_transparent_and_cancelled_events_are_skipped() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "TRANSP:TRANSPARENT",
+            ),
+            _event(
+                "DTSTART:20261205T150000Z", "DTEND:20261205T160000Z", "STATUS:CANCELLED"
+            ),
+            _event(
+                "DTSTART:20261205T170000Z", "DTEND:20261205T180000Z", "TRANSP:OPAQUE"
+            ),
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+
+
+def test_recurring_events_are_counted_not_expanded() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;BYDAY=SA",
+            ),
+            _event("DTSTART:20261206T130000Z", "DTEND:20261206T140000Z"),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [(datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))]
+
+
+def test_folded_lines_are_unfolded_before_reading() -> None:
+    body = _calendar(
+        "BEGIN:VEVENT\r\n"
+        "DTSTART:20261205T1300\r\n"
+        " 00Z\r\n"
+        "DTEND:20261205T14\r\n"
+        "\t0000Z\r\n"
+        "END:VEVENT"
+    )
+    reading = _read(body)
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_lf_only_line_endings_are_accepted() -> None:
+    body = (
+        b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261205T130000Z\n"
+        b"DTEND:20261205T140000Z\nEND:VEVENT\nEND:VCALENDAR\n"
+    )
+    assert _read(body).busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_events_outside_the_window_and_zero_length_are_dropped() -> None:
+    reading = _read(
+        _calendar(
+            _event("DTSTART:20250101T130000Z", "DTEND:20250101T140000Z"),
+            _event("DTSTART:20261205T130000Z", "DTEND:20261205T130000Z"),
+            _event("DTSTART:20261205T130000Z"),
+            _event("DTSTART:20261205T130000Z", "DTEND:20261205T140000Z"),
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_titles_and_descriptions_are_never_returned() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "SUMMARY:Confidential surgery",
+                "DESCRIPTION:Private note about the client",
+                "LOCATION:Room 4",
+            )
+        )
+    )
+    dumped = repr(reading)
+    assert "Confidential" not in dumped
+    assert "Private" not in dumped
+    assert "Room 4" not in dumped
+
+
+def test_a_body_that_is_not_a_calendar_is_refused() -> None:
+    with pytest.raises(ics_reader.IcsReadError):
+        _read(b"<html><body>Not a calendar</body></html>")
+
+
+def test_garbage_event_values_are_skipped_not_raised() -> None:
+    reading = _read(
+        _calendar(
+            _event("DTSTART:20261399T130000Z", "DTEND:20261205T140000Z"),
+            _event("DTSTART:20261205T130000Z", "DURATION:PTXH"),
+            _event("DTSTART:20261205T170000Z", "DTEND:20261205T180000Z"),
+        )
+    )
+    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]

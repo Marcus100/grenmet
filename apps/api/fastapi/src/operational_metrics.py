@@ -76,6 +76,7 @@ JOBS = frozenset(
         "run_notification_sweeps",
         "purge_scan_log",
         "enqueue_booking_reminders",
+        "refresh_external_calendars",
         "expire_unpaid_bookings",
         "expire_pending_bookings",
         "complete_finished_bookings",

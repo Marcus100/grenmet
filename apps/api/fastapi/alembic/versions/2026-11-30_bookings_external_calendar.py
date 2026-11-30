@@ -1,0 +1,115 @@
+"""Bookings: external ICS calendars per provider (issue #1977, slice 1). Two new tables.
+
+- ``bookings.external_calendar_feed``: one row per provider with an external ICS
+  calendar. The URL is stored as given (a secret token, never logged or echoed),
+  with the enabled flag, the stale window, the last attempt and last success, a
+  short error code and the count of recurring series not expanded.
+- ``bookings.external_busy_period``: the busy periods read from each feed (naive
+  UTC, no title or reason), removed with their feed.
+
+Additive: nothing existing is altered. The tables are new and empty, so their
+constraints are created with the table in one transaction (no validation scan of
+live rows is needed). Re-runnable: each table is created only when it is missing,
+so a retry after a failure skips what exists. The downgrade drops only these two
+tables.
+
+Revision ID: bookingexternalcal20261130
+Revises: bookingreminderlead20261130
+"""
+
+import sqlalchemy as sa
+
+from alembic import op
+
+revision = "bookingexternalcal20261130"
+down_revision = "bookingreminderlead20261130"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    inspector = sa.inspect(op.get_bind())
+    if not inspector.has_table("external_calendar_feed", schema="bookings"):
+        op.create_table(
+            "external_calendar_feed",
+            sa.Column("id", sa.Uuid(), nullable=False),
+            sa.Column("organisation_id", sa.String(100), nullable=False),
+            sa.Column("provider_id", sa.Uuid(), nullable=False),
+            sa.Column("url", sa.String(2048), nullable=False),
+            sa.Column("enabled", sa.Boolean(), nullable=False),
+            sa.Column("stale_after_minutes", sa.Integer(), nullable=False),
+            sa.Column("created_by", sa.Uuid(), nullable=True),
+            sa.Column("created_at", sa.DateTime(), nullable=False),
+            sa.Column("updated_at", sa.DateTime(), nullable=False),
+            sa.Column("last_attempt_at", sa.DateTime(), nullable=True),
+            sa.Column("last_success_at", sa.DateTime(), nullable=True),
+            sa.Column("last_error", sa.String(40), nullable=True),
+            sa.Column("recurring_skipped", sa.Integer(), nullable=False),
+            sa.CheckConstraint(
+                "stale_after_minutes BETWEEN 15 AND 1440",
+                name="external_calendar_feed_stale_window_check",
+            ),
+            sa.CheckConstraint(
+                "recurring_skipped >= 0",
+                name="external_calendar_feed_recurring_check",
+            ),
+            sa.ForeignKeyConstraint(
+                ["organisation_id"],
+                ["org.organisation.id"],
+                name="external_calendar_feed_organisation_id_fkey",
+            ),
+            sa.ForeignKeyConstraint(
+                ["provider_id"],
+                ["bookings.provider.id"],
+                name="external_calendar_feed_provider_id_fkey",
+                ondelete="CASCADE",
+            ),
+            sa.ForeignKeyConstraint(
+                ["created_by"],
+                ["user.id"],
+                name="external_calendar_feed_created_by_fkey",
+                ondelete="SET NULL",
+            ),
+            sa.PrimaryKeyConstraint("id", name="external_calendar_feed_pkey"),
+            sa.UniqueConstraint(
+                "provider_id", name="external_calendar_feed_provider_key"
+            ),
+            schema="bookings",
+        )
+        op.create_index(
+            "ix_external_calendar_feed_organisation",
+            "external_calendar_feed",
+            ["organisation_id"],
+            schema="bookings",
+        )
+
+    if not inspector.has_table("external_busy_period", schema="bookings"):
+        op.create_table(
+            "external_busy_period",
+            sa.Column("id", sa.Uuid(), nullable=False),
+            sa.Column("feed_id", sa.Uuid(), nullable=False),
+            sa.Column("starts_at", sa.DateTime(), nullable=False),
+            sa.Column("ends_at", sa.DateTime(), nullable=False),
+            sa.CheckConstraint(
+                "ends_at > starts_at", name="external_busy_period_period_check"
+            ),
+            sa.ForeignKeyConstraint(
+                ["feed_id"],
+                ["bookings.external_calendar_feed.id"],
+                name="external_busy_period_feed_id_fkey",
+                ondelete="CASCADE",
+            ),
+            sa.PrimaryKeyConstraint("id", name="external_busy_period_pkey"),
+            schema="bookings",
+        )
+        op.create_index(
+            "ix_external_busy_period_feed_starts",
+            "external_busy_period",
+            ["feed_id", "starts_at"],
+            schema="bookings",
+        )
+
+
+def downgrade() -> None:
+    op.drop_table("external_busy_period", schema="bookings")
+    op.drop_table("external_calendar_feed", schema="bookings")

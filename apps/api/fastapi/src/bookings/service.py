@@ -35,7 +35,14 @@ from src.storage.public_url import public_file_url
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, zone
 
-from . import add_ons, availability, deposit_payments, gallery, go_live
+from . import (
+    add_ons,
+    availability,
+    deposit_payments,
+    external_calendar,
+    gallery,
+    go_live,
+)
 from .exceptions import (
     BookingConflictError,
     BookingNotFoundError,
@@ -1335,6 +1342,17 @@ async def available_slots(
             availability.ScheduleException(
                 change.starts_at, change.ends_at, change.kind
             )
+        )
+    # Busy time imported from an external ICS calendar (#1977) is time off too.
+    # A stale feed keeps its last known busy time: it is never treated as all free.
+    for provider_id, busy_from, busy_until in await external_calendar.busy_exceptions(
+        session,
+        ids,
+        window_start=window_start,
+        window_end=window_end,
+    ):
+        exceptions[provider_id].append(
+            availability.ScheduleException(busy_from, busy_until, "time_off")
         )
     # A business closure (BK-20) is time off for every provider at once.
     closures = await session.scalars(
