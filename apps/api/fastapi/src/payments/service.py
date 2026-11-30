@@ -337,6 +337,9 @@ async def create_intent(
         provider_environment=provider.environment
         if isinstance(provider, wipay.WiPayProvider)
         else None,
+        merchant_config_version=provider.config_version
+        if isinstance(provider, wipay.WiPayProvider)
+        else None,
         source_type=payload.source_type,
         source_id=payload.source_id,
         customer_email_hash=hash_email(payload.customer_email)

@@ -319,13 +319,22 @@ async def test_the_live_switch_needs_the_payments_live_approve_permission(
     )
     assert refused.status_code == 403
 
-    # Granted through a role: that user can switch live on.
+    # Granted through a role: still refused. Live approval is the owner's (superuser)
+    # act, so the permission key alone does not open it (#2124, ADR-0027).
     approver = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "payments.live.approve")
     await assign_role(db_async, user=approver, role=role)
-    approved = await async_client.post(
+    held = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
         headers=headers_for(approver),
+        json={"approved": True},
+    )
+    assert held.status_code == 403
+    # The owner (a superuser) switches live on.
+    owner = await make_user(db_async, superuser=True)
+    approved = await async_client.post(
+        f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
+        headers=headers_for(owner),
         json={"approved": True},
     )
     assert approved.status_code == 200, approved.text

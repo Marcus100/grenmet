@@ -530,10 +530,13 @@ async def admin_set_live_approval(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    _owner: AdminUser,
     organisation_id: str,
     provider: MerchantProvider,
     payload: schemas.MerchantLiveApproval,
 ) -> Any:
+    # #2124: the owner's switch is superuser-only (ADR-0027). The permission key alone is
+    # not enough: any role could be granted it.
     del provider  # the path names the provider; WiPay is the only one
     require_permission(
         current_user=current_user, permission_key="payments.live.approve"

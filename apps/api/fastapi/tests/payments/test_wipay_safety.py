@@ -121,7 +121,7 @@ async def test_an_org_admin_cannot_create_a_wipay_intent_directly(
 
 
 @pytest.mark.usefixtures("wipay_env")
-async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
+async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_both(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -135,7 +135,8 @@ async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
     )
     assert approved.status_code == 200, approved.text
 
-    # sandbox -> live: the approval and the proof are cleared.
+    # sandbox -> live: the approval is cleared; the proof is bound to the credentials,
+    # not the environment, so it stands (verify, switch, approve works).
     live = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
@@ -143,9 +144,9 @@ async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
     )
     assert live.status_code == 200, live.text
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is None
+    assert row.live_approved_at is None and row.sandbox_verified_at is not None
 
-    # live -> sandbox -> live again needs a new approval: the proof is gone too.
+    # live -> sandbox -> live again needs a new approval.
     back = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
