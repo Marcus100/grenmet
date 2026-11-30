@@ -8,7 +8,7 @@ import logging
 import uuid
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contacts import service as contacts_service
@@ -16,6 +16,7 @@ from src.contacts.models import Contact, ContactConsent
 from src.events import buyer_contacts
 from src.events.models import Order, Organiser
 from src.organisations.models import MembershipRole
+from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory
 from tests.events.test_online_buyer_contacts import make_verified_user
 from tests.events.test_outlet import cash_event, open_till, sell
@@ -56,7 +57,7 @@ async def _contact_id_of(events_db: SessionFactory, order_id: uuid.UUID) -> str 
 
 async def _run_backfill(events_db: SessionFactory, limit: int = 100) -> int:
     async with events_db() as events:
-        done = await buyer_contacts.backfill_batch(events, limit=limit)
+        done = (await buyer_contacts.backfill_batch(events, limit=limit)).linked
         await events.commit()
         return done
 
@@ -372,7 +373,9 @@ async def test_the_backfill_job_logs_counts_and_no_personal_data(
         target.setLevel(old_level)
 
     messages = [r.getMessage() for r in captured if "backfill_event" in r.getMessage()]
-    assert messages == ["backfill_event_buyer_contacts linked=2 job_id=job-slice-3"]
+    assert messages == [
+        "backfill_event_buyer_contacts linked=2 examined=1 refused=0 job_id=job-slice-3"
+    ]
     logged = "\n".join(r.getMessage() for r in captured)
     for personal in ("Secret Walkin", "473-555-0199", buyer.email):
         assert personal not in logged
@@ -468,3 +471,119 @@ async def test_a_new_cash_sale_links_its_walk_in_at_once(
     assert contact.name == "Marcia"
     assert contact.email_hash is None
     assert contact.organisation_id == org.id
+
+
+@pytest.mark.asyncio
+async def test_an_erase_landing_after_the_check_is_not_written_back(
+    db_async: AsyncSession, events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check saw a live contact; an erase commits before the link writes. The
+    backfill must leave the erased tombstone without details and must not revive it."""
+    shop = await _shop(db_async, events_db, linked=True)
+    buyer = await make_verified_user(db_async)
+    live = await contacts_service.upsert_contact(
+        db_async,
+        shop.organisation_id,
+        email=buyer.email,
+        name="Forgotten",
+        source="bookings",
+    )
+    await db_async.commit()
+    order = await _order(events_db, shop, channel="online", user_id=buyer.id)
+    contact_id = live.id
+
+    real_find = contacts_service.find_by_email
+
+    async def check_then_erase(
+        session: AsyncSession,
+        organisation_id: str,
+        email: str,
+        *,
+        lock: bool = False,
+    ) -> Contact | None:
+        found = await real_find(session, organisation_id, email, lock=lock)
+        if found is not None and found.erased_at is None:
+            await session.execute(
+                update(Contact)
+                .where(Contact.id == contact_id)
+                .values(
+                    erased_at=utc_now(),
+                    email=None,
+                    name=None,
+                    phone=None,
+                    user_id=None,
+                )
+            )
+        return found
+
+    monkeypatch.setattr(contacts_service, "find_by_email", check_then_erase)
+    await _run_backfill(events_db)
+    monkeypatch.undo()
+
+    assert await _contact_id_of(events_db, order) == contact_id
+    await db_async.refresh(live)
+    assert live.erased_at is not None
+    assert live.email is None and live.name is None and live.phone is None
+    assert live.user_id is None
+    count = await db_async.scalar(
+        select(func.count())
+        .select_from(Contact)
+        .where(Contact.organisation_id == shop.organisation_id)
+    )
+    assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_upsert_without_revive_returns_an_erased_contact_untouched(
+    db_async: AsyncSession,
+) -> None:
+    org = (await make_org(db_async, "Revive test")).id
+    gone = await contacts_service.upsert_contact(
+        db_async, org, email="gone@example.com", name="Gone", source="events"
+    )
+    await contacts_service.erase_contact(db_async, gone)
+    await db_async.commit()
+
+    same = await contacts_service.upsert_contact(
+        db_async,
+        org,
+        email="gone@example.com",
+        name="Returned",
+        source="events",
+        revive=False,
+    )
+
+    assert same.id == gone.id
+    assert same.erased_at is not None
+    assert same.email is None and same.name is None
+    # The default still revives (a new purchase by a returning person).
+    revived = await contacts_service.upsert_contact(
+        db_async, org, email="gone@example.com", name="Again", source="events"
+    )
+    assert revived.erased_at is None and revived.name == "Again"
+
+
+@pytest.mark.asyncio
+async def test_refused_orders_do_not_stall_the_backfill(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """Orders whose contact is linked to another account are refused every run. The
+    cursor steps past them within one run, so the linkable order behind them is
+    still linked."""
+    shop = await _shop(db_async, events_db, linked=True)
+    refused_buyer = await make_verified_user(db_async)
+    contact = await contacts_service.upsert_contact(
+        db_async, shop.organisation_id, email=refused_buyer.email, source="bookings"
+    )
+    contact.user_id = uuid.uuid4()  # linked to some other account
+    await db_async.commit()
+    for _ in range(3):
+        await _order(events_db, shop, channel="online", user_id=refused_buyer.id)
+    fine_buyer = await make_verified_user(db_async)
+    fine = await _order(events_db, shop, channel="online", user_id=fine_buyer.id)
+
+    page = await buyer_contacts.backfill_all(events_db, page_size=1, max_pages=10)
+
+    assert page.linked == 1
+    assert page.refused == 3
+    assert await _contact_id_of(events_db, fine) is not None

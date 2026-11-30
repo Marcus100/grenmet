@@ -381,21 +381,23 @@ async def expire_unpaid_event_orders(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="*/10 * * * *", checkin_margin=5, max_runtime=5)
 async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
-    """Link a bounded batch of event orders to buyer contacts (#1986 slices 1 to 3).
-    Cash walk-ins and verified online buyers. Idempotent: a run that dies before its
+    """Link event orders to buyer contacts in bounded pages (#1986 slices 1 to 3).
+    Cash walk-ins and verified online buyers. Idempotent: a page that dies before its
     commit is redone, and an empty backlog costs two queries. Logs counts only."""
     from src.database import async_session_factory
     from src.events import buyer_contacts
 
-    async with async_session_factory() as session:
-        linked = await buyer_contacts.backfill_batch(session, limit=200)
-        await session.commit()
+    page = await buyer_contacts.backfill_all(
+        async_session_factory, page_size=200, max_pages=10
+    )
     logger.info(
-        "backfill_event_buyer_contacts linked=%s job_id=%s",
-        linked,
+        "backfill_event_buyer_contacts linked=%s examined=%s refused=%s job_id=%s",
+        page.linked,
+        page.examined,
+        page.refused,
         ctx.get("job_id", ""),
     )
-    return linked
+    return page.linked
 
 
 @monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)

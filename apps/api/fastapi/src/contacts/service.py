@@ -51,15 +51,21 @@ async def get_contact(
 
 
 async def find_by_email(
-    session: AsyncSession, organisation_id: str, email: str
+    session: AsyncSession, organisation_id: str, email: str, *, lock: bool = False
 ) -> Contact | None:
-    """Exact email-hash lookup within one organisation (erased contacts included)."""
-    found: Contact | None = await session.scalar(
-        select(Contact).where(
-            Contact.organisation_id == organisation_id,
-            Contact.email_hash == hash_email(email),
-        )
+    """Exact email-hash lookup within one organisation (erased contacts included).
+
+    ``lock`` takes the row ``FOR UPDATE`` and re-reads it from the database, so a
+    caller that decides on what it read (the event backfill) holds the contact
+    until its transaction ends; an erase of that contact waits for it.
+    """
+    query = select(Contact).where(
+        Contact.organisation_id == organisation_id,
+        Contact.email_hash == hash_email(email),
     )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    found: Contact | None = await session.scalar(query)
     return found
 
 
@@ -171,13 +177,16 @@ async def upsert_contact(
     phone: str | None = None,
     source: str,
     consents: Mapping[ConsentPurpose, bool] | None = None,
+    revive: bool = True,
 ) -> Contact:
     """Create the contact for ``email`` or update the existing one.
 
     Matches the exact email hash only. Existing name and phone are kept when
     set (a form never overwrites curated details); blanks are filled. An erased
     contact that comes back is revived with only what is supplied now and no
-    consent carried over.
+    consent carried over. ``revive=False`` returns an erased contact untouched
+    instead (no write, no consent), for callers that must not bring a forgotten
+    person back, such as a backfill of old orders.
     """
     contact = await find_by_email(session, organisation_id, email)
     if contact is None:
@@ -200,6 +209,8 @@ async def upsert_contact(
             contact = await find_by_email(session, organisation_id, email)
             if contact is None:
                 raise
+    elif contact.erased_at is not None and not revive:
+        return contact
     else:
         if contact.erased_at is not None:
             contact.erased_at = None
