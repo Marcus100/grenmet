@@ -2279,7 +2279,8 @@ async def join_public_waitlist(
     )
     if outcome is TurnstileOutcome.REJECTED:
         raise VerificationFailedError
-    # Unreachable Cloudflare is not fatal here: the emailed proof is always required.
+    # Unreachable Cloudflare is not fatal here: the emailed proof is always required,
+    # and a signed-in payer's own verification does not stand in for it.
     payer = await optional_account(request, session, app="bookings")
     entry = await waitlist.join(
         session,
@@ -2293,6 +2294,7 @@ async def join_public_waitlist(
         phone=payload.customer_phone,
         email_proof=payload.email_proof,
         payer=payer,
+        email_only=outcome is TurnstileOutcome.UNREACHABLE,
     )
     await session.commit()
     return _waitlist_receipt(entry)

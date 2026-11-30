@@ -216,6 +216,7 @@ async def join(
     phone: str | None,
     email_proof: str | None,
     payer: User | None,
+    email_only: bool = False,
     now: datetime | None = None,
 ) -> WaitlistEntry:
     """Put the customer on the waitlist. Joining again for the same service and date
@@ -238,6 +239,8 @@ async def join(
         )
         if offers is None:
             raise BookingNotFoundError("Provider")
+    # Cloudflare unreachable (``email_only``): the emailed proof is the only check,
+    # so a signed-in payer's own verification does not stand in for it (as booking).
     use = await email_code.require_proof(
         session,
         _binding(profile, email, svc.id, wanted_on),
@@ -245,6 +248,7 @@ async def join(
         email=email,
         proof=email_proof,
         action="join the waitlist",
+        allow_exempt=not email_only,
     )
     try:
         return await _join_entry(

@@ -19,9 +19,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox, turnstile
+from src.auth.email_verification import EmailNotVerifiedError
 from src.bookings import email_code, outbox_handlers, waitlist, waitlist_hooks
+from src.bookings import service as booking_service
 from src.bookings.manage_link import PURPOSE_MANAGE, PURPOSE_WAITLIST_LEAVE, mint
 from src.bookings.models import WaitlistEntry, WaitlistStatus
+from src.bookings.schemas import BookingWaitlistWindow
 from src.contacts import references as contact_references
 from src.notifications.outbox_handlers import EMAIL_SEND
 from src.outbox import Outbox
@@ -36,6 +39,7 @@ from tests.bookings.test_public_bookings import (
     _studio,
 )
 from tests.email_payload import payload_html
+from tests.factories import make_user
 
 GRENADA = zone("America/Grenada")
 NOTICE = "waitlist-slot:"
@@ -745,3 +749,37 @@ async def test_the_live_entry_count_is_bounded_per_contact(
         )
     )
     assert count == 1
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_an_unreachable_cloudflare_does_not_let_a_signed_in_payer_skip_the_proof(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    # Booking refuses the account exemption when Cloudflare cannot be reached; the
+    # waitlist join does the same (the emailed proof is then the only check).
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("payer")
+    payer = await make_user(db_async, email=email)
+    await db_async.commit()
+    profile = await booking_service.get_public_profile(db_async, studio.slug)
+    join_args: dict[str, Any] = {
+        "service_id": uuid.UUID(studio.service_id),
+        "wanted_on": date.fromisoformat(DAY),
+        "window": BookingWaitlistWindow.ANY,
+        "provider_id": None,
+        "name": "Pat Payer",
+        "email": email,
+        "phone": None,
+        "email_proof": None,
+        "payer": payer,
+    }
+    with pytest.raises(EmailNotVerifiedError):
+        await waitlist.join(db_async, profile, email_only=True, **join_args)
+    await db_async.rollback()
+    assert await _entries(db_async, studio) == []
+
+    # Cloudflare reachable: the verified account vouches for its own address.
+    entry = await waitlist.join(db_async, profile, email_only=False, **join_args)
+    await db_async.commit()
+    assert entry.status == WaitlistStatus.ACTIVE.value
