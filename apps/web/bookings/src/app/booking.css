@@ -657,9 +657,10 @@
   display: grid;
   gap: 2px;
 }
+/* Ink, not muted: muted is 4.28:1 on the confirmation's secondary surface (AA needs 4.5:1). */
 .summary dt {
   font-size: 0.8125rem;
-  color: var(--muted-foreground);
+  color: var(--foreground);
 }
 .summary dd {
   margin: 0;

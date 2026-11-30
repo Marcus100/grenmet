@@ -15,6 +15,8 @@ const ONE_ROW_COLUMNS = /grid-template-columns:\s*auto minmax\(0, 1fr\) auto/u;
 const SPAN_ORDER = /\.slots-nav > span \{[^}]*order:/u;
 const ZERO_MIN_HEIGHT = /min-height:\s*0/u;
 const RULE_BODY = /\{([^}]*)\}/u;
+const INK_COLOR = /color:\s*var\(--foreground\)/u;
+const MUTED_TOKEN = /--muted-foreground/u;
 const OVERFLOW_X_CLIP = /overflow-x:\s*clip/u;
 const OVERFLOW_X_SCROLL = /overflow-x:\s*(hidden|auto|scroll)/u;
 
@@ -49,6 +51,12 @@ describe("booking.css brand accent", () => {
 describe("booking.css phone steps", () => {
   it("shows every pane (display: contents) outside the phone layout", () => {
     expect(blockFor(".book-pane")).toMatch(DISPLAY_CONTENTS);
+  });
+
+  it("labels the summary terms in ink, not muted, so they pass AA on the confirmation surface", () => {
+    const block = blockFor(".summary dt");
+    expect(block).toMatch(INK_COLOR);
+    expect(block).not.toMatch(MUTED_TOKEN);
   });
 
   it("clips the step form sideways so a sliding step cannot widen the page", () => {
