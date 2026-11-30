@@ -66,7 +66,7 @@ from src.contacts.models import Contact
 from src.utils.datetime import utc_now
 from src.utils.email_hash import normalise_email
 
-from . import emails, public, references
+from . import emails, offers, public, references
 from . import service as booking_service
 from .contact import normalise_phone
 from .models import (
@@ -77,6 +77,7 @@ from .models import (
     BookingStatus,
     Customer,
     Provider,
+    ProviderService,
     Service,
 )
 
@@ -540,6 +541,8 @@ class _Importer:
         self.now = now
         self.already = already
         self.seen: set[str] = set()
+        # The provider_service link per (provider, service), read once per pair.
+        self._links: dict[tuple[uuid.UUID, uuid.UUID], ProviderService | None] = {}
         self.services = _ServiceMatcher(services, options.service_map)
         self.report = ImportReport(notify=options.notify)
         # Created bookings, numbered and mailed in _finish, after the loop.
@@ -647,6 +650,8 @@ class _Importer:
             if reason == R_UNKNOWN_STAFF:
                 _count_unmatched(report.unknown_staff, values.get("calendar", ""))
             return report.skip(reason or R_NO_STAFF, number)
+        # The provider's own price and length for the service (#2054).
+        offer = offers.effective_offer(svc, await self._link(provider.id, svc.id))
 
         raw_email = values.get("email", "")
         email = _valid_email(raw_email)
@@ -672,7 +677,7 @@ class _Importer:
         if name is not None and len(name) > NAME_MAX:
             return report.skip(R_NAME_TOO_LONG, number)
 
-        ends_at = starts_at + timedelta(minutes=svc.duration_min)
+        ends_at = starts_at + timedelta(minutes=offer.duration_min)
         blocked_from = starts_at - timedelta(minutes=svc.buffer_before_min)
         blocked_until = ends_at + timedelta(minutes=svc.buffer_after_min)
         acuity_end = parse_local_time(values.get("end"), self.zone)
@@ -707,7 +712,7 @@ class _Importer:
                     blocked_until=blocked_until,
                     status=BookingStatus.CONFIRMED.value,
                     source=BookingSource.STUDIO.value,
-                    price_minor=svc.price_minor,
+                    price_minor=offer.price_minor,
                     price_varies=svc.price_varies,
                     deposit_minor=0,
                     currency=self.profile.currency,
@@ -737,6 +742,19 @@ class _Importer:
         )
         report.created_rows.append(number)
         self.pending.append((booking, svc, provider, customer, contact))
+
+    async def _link(
+        self, provider_id: uuid.UUID, service_id: uuid.UUID
+    ) -> ProviderService | None:
+        key = (provider_id, service_id)
+        if key not in self._links:
+            self._links[key] = await self.session.scalar(
+                select(ProviderService).where(
+                    ProviderService.provider_id == provider_id,
+                    ProviderService.service_id == service_id,
+                )
+            )
+        return self._links[key]
 
     async def _overlaps(
         self, provider_id: uuid.UUID, start: datetime, end: datetime

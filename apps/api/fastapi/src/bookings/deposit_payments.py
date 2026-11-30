@@ -135,9 +135,12 @@ def planned_deposit(
     """Pure: the deposit a booking of ``svc`` carries, before entitlement. The
     service's own deposit wins when set; otherwise the business rule applies to
     ``price_minor`` (the booking's combined price with add-ons, default the price)."""
+    price = svc.price_minor if price_minor is None else price_minor
     if svc.deposit_minor > 0:
-        return svc.deposit_minor
-    return rule_deposit(svc.price_minor if price_minor is None else price_minor, rule)
+        # Capped at the price: a provider's own, lower offer price can be below the
+        # service's fixed deposit (#2054).
+        return min(svc.deposit_minor, price)
+    return rule_deposit(price, rule)
 
 
 def collected_by_business(profile: BookingProfile) -> bool:
@@ -333,9 +336,15 @@ async def amount_due(
 
 
 async def due_by_service(
-    session: AsyncSession, profile: BookingProfile, services: list[Service]
+    session: AsyncSession,
+    profile: BookingProfile,
+    services: list[Service],
+    *,
+    prices: dict[object, int] | None = None,
 ) -> dict[object, int]:
-    """``amount_due`` for a whole storefront, with one entitlement query."""
+    """``amount_due`` for a whole storefront, with one entitlement query. ``prices``
+    gives each service's highest offer price across its providers (#2054), so the
+    storefront shows at least what the booking will ask; default the service's own."""
     if collected_by_business(profile):
         return {svc.id: 0 for svc in services}
     if await deposit_route(session, profile) is DepositRoute.NONE:
@@ -345,8 +354,15 @@ async def due_by_service(
     )
     full_price = charges_full_price(profile)
     rule = deposit_rule_of(profile)
+    prices = prices or {}
     return {
-        svc.id: due_for(svc, full_price=full_price, entitled=entitled, rule=rule)
+        svc.id: due_for(
+            svc,
+            full_price=full_price,
+            entitled=entitled,
+            rule=rule,
+            price_minor=prices.get(svc.id),
+        )
         for svc in services
     }
 

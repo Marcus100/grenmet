@@ -12820,6 +12820,375 @@
         }
       }
     },
+    "/api/v1/bookings/org/providers/{provider_id}/offers": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "List a provider's own prices and lengths",
+        "description": "The services this provider charges or takes a different length for. A service with no override is not listed: the service's own values apply.",
+        "operationId": "bookingsListProviderOffers",
+        "security": [
+          {
+            "OrganisationApiKey": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingProviderOffer"
+                  },
+                  "title": "Response Bookingslistprovideroffers"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer": {
+      "put": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Set a provider's own price or length for a service",
+        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs.",
+        "operationId": "bookingsSetProviderOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingProviderOfferUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingProviderOffer"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Clear a provider's own price and length for a service",
+        "description": "The service's own price and length apply to this provider again.",
+        "operationId": "bookingsClearProviderOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/providers/{provider_id}/hours": {
       "get": {
         "tags": [
@@ -92458,6 +92827,98 @@
         ],
         "title": "BookingProviderCreate"
       },
+      "BookingProviderOffer": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor",
+            "description": "The override, or null when the service's own price applies."
+          },
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min",
+            "description": "The override, or null when the service's own length applies."
+          },
+          "effective_price_minor": {
+            "type": "integer",
+            "title": "Effective Price Minor"
+          },
+          "effective_duration_min": {
+            "type": "integer",
+            "title": "Effective Duration Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "service_id",
+          "price_minor",
+          "duration_min",
+          "effective_price_minor",
+          "effective_duration_min"
+        ],
+        "title": "BookingProviderOffer",
+        "description": "An override a provider has set for a service, with the values bookings use."
+      },
+      "BookingProviderOfferUpdate": {
+        "properties": {
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor",
+            "description": "This provider's price in minor units, or null for the service's."
+          },
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min",
+            "description": "This provider's length in minutes, or null for the service's."
+          }
+        },
+        "type": "object",
+        "title": "BookingProviderOfferUpdate",
+        "description": "A provider's own price and length for one service (#2054). A null field uses\nthe service's own value; both null clears the offer."
+      },
       "BookingProviderPublic": {
         "properties": {
           "id": {
@@ -93405,11 +93866,37 @@
           },
           "duration_min": {
             "type": "integer",
-            "title": "Duration Min"
+            "title": "Duration Min",
+            "description": "The shortest length, or the only one (see `duration_max_min`)."
+          },
+          "duration_max_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Max Min",
+            "description": "The longest length when the providers differ, else null."
           },
           "price_minor": {
             "type": "integer",
-            "title": "Price Minor"
+            "title": "Price Minor",
+            "description": "The lowest price across the providers, or the only price."
+          },
+          "price_max_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Max Minor",
+            "description": "The highest price when the providers differ, else null."
           },
           "price_varies": {
             "type": "boolean",
@@ -94297,7 +94784,8 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Ends At"
+            "title": "Ends At",
+            "description": "The earliest end among `offers` (each provider's own end is in `offers`)."
           },
           "provider_ids": {
             "items": {
@@ -94306,6 +94794,14 @@
             },
             "type": "array",
             "title": "Provider Ids"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/BookingSlotOffer"
+            },
+            "type": "array",
+            "title": "Offers",
+            "description": "The providers who can take this slot, each with their own price."
           }
         },
         "type": "object",
@@ -94315,6 +94811,40 @@
           "provider_ids"
         ],
         "title": "BookingSlot"
+      },
+      "BookingSlotOffer": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At",
+            "description": "When this provider's appointment would end (add-ons included)."
+          },
+          "price_minor": {
+            "type": "integer",
+            "title": "Price Minor",
+            "description": "This provider's price for the main service, in minor units, before any add-ons. Add-on prices are added at booking."
+          },
+          "duration_min": {
+            "type": "integer",
+            "title": "Duration Min",
+            "description": "This provider's length for the main service, before add-ons."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "ends_at",
+          "price_minor",
+          "duration_min"
+        ],
+        "title": "BookingSlotOffer",
+        "description": "One provider who can take the slot, with their own price and length (#2054)."
       },
       "BookingSource": {
         "type": "string",

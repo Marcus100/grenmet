@@ -44,6 +44,7 @@ from . import (
     emails,
     ics,
     manage_link,
+    offers,
     references,
     service,
     transitions,
@@ -97,8 +98,10 @@ class Managed:
 
 
 def total_minutes(managed: Managed) -> int:
-    """The booking's length as sold: the main service plus its add-ons."""
-    return managed.service.duration_min + sum(a.duration_min for a in managed.add_ons)
+    """The booking's length as booked: its provider's own length plus its add-ons
+    (#2054). The stored range is the source, not the service's current length."""
+    booked = managed.booking.ends_at - managed.booking.starts_at
+    return int(booked.total_seconds() // 60)
 
 
 async def add_on_lines(
@@ -628,10 +631,11 @@ async def _candidate_providers(
     now: datetime,
     exclude_booking_id: uuid.UUID | None = None,
     add_on_ids: Sequence[uuid.UUID] = (),
-    extra_minutes: int = 0,
-) -> list[uuid.UUID]:
-    """Providers whose open slots include exactly ``starts_at``; availability is
-    recomputed inside the booking transaction, never trusted from the client."""
+    length_min: int | None = None,
+) -> list[tuple[uuid.UUID, datetime]]:
+    """Providers whose open slots include exactly ``starts_at``, each with the end
+    their own length gives (#2054). Availability is recomputed inside the booking
+    transaction, never trusted from the client."""
     day = utc_to_local(starts_at, zone(profile.timezone)).date()
     slots = await service.available_slots(
         session,
@@ -643,11 +647,13 @@ async def _candidate_providers(
         now=now,
         exclude_booking_id=exclude_booking_id,
         add_on_ids=add_on_ids,
-        extra_minutes=extra_minutes,
+        length_min=length_min,
     )
     for slot in slots:
         if slot.starts_at == starts_at:
-            return [uuid.UUID(pid) for pid in slot.provider_ids]
+            return [
+                (uuid.UUID(pid), slot.provider_ends[pid]) for pid in slot.provider_ids
+            ]
     return []
 
 
@@ -750,17 +756,33 @@ async def price_booking(
     *,
     service_id: uuid.UUID,
     add_on_ids: Sequence[uuid.UUID],
+    provider_id: uuid.UUID | None = None,
 ) -> PricedBooking:
     """The one pricing path for a booking: the service and add-ons are checked on
     the server, and ``due_minor`` is what the booking charges at booking (0 =
-    nothing). Create, the emailed-code request and availability all call it."""
+    nothing). Create, the emailed-code request and availability all call it.
+
+    With a ``provider_id`` the price is that provider's offer (#2054). Without one
+    (any provider) it is the highest offer, so the emailed-code gate is never
+    under-asked; create then charges the offer of the provider it actually books."""
     svc = await service.get_service(
         session, service_id, organisation_id=profile.organisation_id
     )
     if not svc.active or svc.is_add_on:
         raise BookingNotFoundError("Service")
     chosen = await service.resolve_add_ons(session, profile, svc, add_on_ids)
-    price_minor = svc.price_minor + sum(a.price_minor for a in chosen)
+    provider_prices = await offers.provider_offers(
+        session, profile.organisation_id, svc.id
+    )
+    if provider_id is None:
+        base = max(
+            (offer.price_minor for offer in provider_prices.values()),
+            default=svc.price_minor,
+        )
+    else:
+        offer = provider_prices.get(provider_id)
+        base = svc.price_minor if offer is None else offer.price_minor
+    price_minor = base + sum(a.price_minor for a in chosen)
     due = await deposit_payments.amount_due(
         session, profile, svc, price_minor=price_minor
     )
@@ -871,9 +893,9 @@ async def create_booking(
         profile,
         service_id=payload.service_id,
         add_on_ids=payload.add_on_ids,
+        provider_id=payload.provider_id,
     )
     svc, chosen, deposit = priced.service, priced.add_ons, priced.due_minor
-    to_business = priced.to_business_minor
     use = email_code.ProofUse(None)
     email = str(payload.customer_email)
     # A free booking needs the proof only for an address the business already has
@@ -898,11 +920,9 @@ async def create_booking(
             profile,
             payload,
             svc,
-            deposit,
             chosen,
             payer=payer,
             now=now,
-            to_business=to_business,
         )
     except BaseException:
         # The proof is single use, but a booking that never happened must not burn it.
@@ -998,12 +1018,10 @@ async def _create_booking(
     profile: BookingProfile,
     payload: BookingPublicCreate,
     svc: Service,
-    deposit: int,
     chosen: list[Service],
     *,
     payer: User | None,
     now: datetime | None,
-    to_business: int = 0,
 ) -> tuple[int, dict[str, Any]]:
     moment = now or utc_now()
     starts_at = service.as_naive_utc(payload.starts_at)
@@ -1043,29 +1061,41 @@ async def _create_booking(
         session, profile, contact
     )
     token, token_hash = new_manage_token()
-    ends_at = starts_at + timedelta(
-        minutes=svc.duration_min + sum(a.duration_min for a in chosen)
-    )
-    price_minor = svc.price_minor + sum(a.price_minor for a in chosen)
+    add_on_price = sum(a.price_minor for a in chosen)
     # A new-clients-only service is always a request staff confirm, so every
     # client gets the same answer whatever their history.
     request = deposit_payments.needs_acceptance(profile, svc)
-    if request:
-        # A request first: nothing is asked and no payment hold starts until the
-        # business accepts it (``studio.confirm``), whatever is due.
-        initial = BookingStatus.PENDING
-    elif deposit > 0:
-        # The exclusion constraint already holds the slot while the deposit is
-        # paid; the expiry sweeper releases it if it is not.
-        initial = BookingStatus.PENDING_PAYMENT
-    else:
-        initial = BookingStatus.CONFIRMED
+    # Each provider's own price and length (#2054). The deposit and the status are
+    # decided for the provider the booking lands with, not for the quote.
+    provider_prices = await offers.provider_offers(
+        session, profile.organisation_id, svc.id
+    )
     # One number for the booking whichever provider takes it. A losing attempt rolls
     # back only its own savepoint, so the number is simply not used by that attempt.
     reference = await references.next_reference(session, profile)
     booking: Booking | None = None
     lines: list[BookingAddOn] = []
-    for provider_id in candidates:
+    initial = BookingStatus.CONFIRMED
+    deposit = 0
+    for provider_id, ends_at in candidates:
+        offer = provider_prices.get(
+            provider_id, offers.Offer(svc.price_minor, svc.duration_min)
+        )
+        price_minor = offer.price_minor + add_on_price
+        deposit = await deposit_payments.amount_due(
+            session, profile, svc, price_minor=price_minor
+        )
+        to_business = deposit_payments.deposit_to_business(profile, svc, price_minor)
+        if request:
+            # A request first: nothing is asked and no payment hold starts until the
+            # business accepts it (``studio.confirm``), whatever is due.
+            initial = BookingStatus.PENDING
+        elif deposit > 0:
+            # The exclusion constraint already holds the slot while the deposit is
+            # paid; the expiry sweeper releases it if it is not.
+            initial = BookingStatus.PENDING_PAYMENT
+        else:
+            initial = BookingStatus.CONFIRMED
         attempt = Booking(
             organisation_id=profile.organisation_id,
             provider_id=provider_id,
@@ -1370,10 +1400,10 @@ async def move_booking(
     The ``booking_no_overlap`` constraint is the last word: a clash (or the
     deadlock two racing moves can end in) is a 409 and leaves the booking as it
     was. The caller records the event and queues the mail."""
-    # The booking keeps its add-ons, so its length is the main service's plus
-    # the add-on lines it already has (stored at booking time).
-    extra = await service.booking_add_on_minutes(session, booking.id)
-    ends_at = starts_at + timedelta(minutes=svc.duration_min + extra)
+    # The booking keeps the length it was made with (its provider's length at the
+    # time, add-ons included), so a later change to the offer or the service never
+    # moves a booked appointment's end (#2054).
+    ends_at = starts_at + (booking.ends_at - booking.starts_at)
     try:
         async with session.begin_nested():
             booking.starts_at = starts_at
@@ -1415,9 +1445,9 @@ async def reschedule_booking(
         starts_at=starts_at,
         now=moment,
         exclude_booking_id=booking.id,
-        extra_minutes=sum(a.duration_min for a in managed.add_ons),
+        length_min=total_minutes(managed),
     )
-    if booking.provider_id not in open_providers:
+    if booking.provider_id not in {pid for pid, _ends in open_providers}:
         raise BookingConflictError(SLOT_TAKEN)
 
     previous, previous_ends = booking.starts_at, booking.ends_at

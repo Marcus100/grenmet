@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from src import idempotency
+from src.audit import service as audit_service
 from src.auth.email_verification import require_verified_email
 from src.auth.models import User
 from src.auth.policy import require_permission
@@ -57,6 +58,7 @@ from . import (
     gallery,
     go_live,
     listing_review,
+    offers,
     public,
     service,
     signup,
@@ -100,6 +102,8 @@ from .schemas import (
     BookingProfilePublic,
     BookingProfileUpdate,
     BookingProviderCreate,
+    BookingProviderOffer,
+    BookingProviderOfferUpdate,
     BookingProviderPublic,
     BookingProviderUpdate,
     BookingPublicBusinessPage,
@@ -115,6 +119,7 @@ from .schemas import (
     BookingSignupCreate,
     BookingSignupReceipt,
     BookingSlot,
+    BookingSlotOffer,
     BookingStarterTemplate,
     BookingStorefront,
     BookingStudioCancel,
@@ -678,6 +683,90 @@ async def update_provider(
     row = await service.update_provider(session, provider, payload)
     await session.commit()
     return row
+
+
+@router.get(
+    "/org/providers/{provider_id}/offers",
+    response_model=list[BookingProviderOffer],
+    summary="List a provider's own prices and lengths",
+    description=(
+        "The services this provider charges or takes a different length for. A "
+        "service with no override is not listed: the service's own values apply."
+    ),
+    operation_id="bookingsListProviderOffers",
+    responses=READ_ERRORS,
+)
+async def list_provider_offers(
+    *, session: SessionDep, org: BookingsOrgRead, provider_id: uuid.UUID
+) -> Any:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    return await service.list_offer_views(session, provider)
+
+
+@router.put(
+    "/org/providers/{provider_id}/services/{service_id}/offer",
+    response_model=BookingProviderOffer,
+    summary="Set a provider's own price or length for a service",
+    description=(
+        "Give this provider their own price and/or length for a service they offer "
+        "(a senior and a junior stylist, for example). A null field uses the "
+        "service's own value; both null clears the offer. Bookings made from now on "
+        "use the provider's values; bookings already made keep theirs."
+    ),
+    operation_id="bookingsSetProviderOffer",
+    responses=WRITE_ERRORS,
+)
+async def set_provider_offer(
+    *,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    provider_id: uuid.UUID,
+    service_id: uuid.UUID,
+    payload: BookingProviderOfferUpdate,
+) -> Any:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    audit_service.set_actor(session, org.user.id)
+    link = await service.set_offer(
+        session,
+        provider,
+        service_id,
+        price_minor=payload.price_minor,
+        duration_min=payload.duration_min,
+    )
+    svc = await service.get_service(
+        session, service_id, organisation_id=org.organisation_id
+    )
+    row = service.offer_out(link, svc)
+    await session.commit()
+    return row
+
+
+@router.delete(
+    "/org/providers/{provider_id}/services/{service_id}/offer",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Clear a provider's own price and length for a service",
+    description="The service's own price and length apply to this provider again.",
+    operation_id="bookingsClearProviderOffer",
+    responses=WRITE_ERRORS,
+)
+async def clear_provider_offer(
+    *,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    provider_id: uuid.UUID,
+    service_id: uuid.UUID,
+) -> Response:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    audit_service.set_actor(session, org.user.id)
+    await service.clear_offer(session, provider, service_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(
@@ -1606,6 +1695,7 @@ async def get_availability(
         service_id=service_id,
         add_on_ids=add_on_ids or [],
     )
+    prices = await offers.provider_offers(session, profile.organisation_id, service_id)
     return BookingAvailability(
         timezone=profile.timezone,
         service_id=service_id,
@@ -1616,6 +1706,15 @@ async def get_availability(
                 starts_at=slot.starts_at,
                 ends_at=slot.ends_at,
                 provider_ids=[uuid.UUID(pid) for pid in slot.provider_ids],
+                offers=[
+                    BookingSlotOffer(
+                        provider_id=uuid.UUID(pid),
+                        ends_at=end,
+                        price_minor=prices[uuid.UUID(pid)].price_minor,
+                        duration_min=prices[uuid.UUID(pid)].duration_min,
+                    )
+                    for pid, end in slot.provider_ends.items()
+                ],
             )
             for slot in slots
         ],
