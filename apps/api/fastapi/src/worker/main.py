@@ -417,6 +417,23 @@ async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
     return sealed
 
 
+@monitored(schedule="40 * * * *", checkin_margin=10, max_runtime=10)
+async def backfill_booking_references(ctx: dict[str, Any]) -> int:
+    """Give a reference to any booking without one (#2118). Rolling-deploy inserts
+    from the previous release have none. Idempotent: one business per transaction, and
+    an empty backlog costs one query."""
+    from src.bookings import references
+    from src.database import async_session_factory
+
+    numbered = await references.backfill_pending(async_session_factory)
+    logger.info(
+        "backfill_booking_references numbered=%s job_id=%s",
+        numbered,
+        ctx.get("job_id", ""),
+    )
+    return numbered
+
+
 @monitored(schedule="17 5 * * *", checkin_margin=30, max_runtime=15)
 async def evaluate_paused_businesses(ctx: dict[str, Any]) -> int:
     """Pause or resume Bookings businesses by their trial and subscription (ADR-0066
@@ -1052,6 +1069,7 @@ class WorkerSettings:
         expire_unpaid_bookings,
         expire_pending_bookings,
         complete_finished_bookings,
+        backfill_booking_references,
         evaluate_paused_businesses,
         expire_unpaid_event_orders,
         backfill_event_buyer_contacts,
@@ -1132,6 +1150,8 @@ class WorkerSettings:
         ),
         # Confirmed bookings that ended 48 hours ago are closed as completed, hourly.
         cron(complete_finished_bookings, minute={27}, run_at_startup=False),
+        # Bookings without a reference (old-release inserts during a deploy), hourly.
+        cron(backfill_booking_references, minute={40}, run_at_startup=False),
         # Businesses whose trial and subscription ran out are paused, or resumed, daily
         # (ADR-0066; only acts while BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION is on).
         cron(evaluate_paused_businesses, hour={5}, minute={17}, run_at_startup=False),
