@@ -371,3 +371,105 @@ describe("installErrorIntake: offline queue", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("installErrorIntake: the stored queue", () => {
+  const fresh = () => new Date(NOW - 60_000).toISOString();
+  const validRow = (id: string, count: number) => ({
+    id,
+    app: "printix",
+    area: "offline-sync",
+    error_class: "TypeError",
+    occurred_at: fresh(),
+    count,
+  });
+
+  it("drops malformed rows and sends only the valid ones", async () => {
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([
+        null,
+        "text",
+        { id: "no-fields" },
+        { ...validRow("bad-count", 1), count: 0 },
+        { ...validRow("bad-area", 1), area: "Scan Value 4711" },
+        { ...validRow("bad-date", 1), occurred_at: "not a date" },
+        validRow("good", 2),
+      ])
+    );
+
+    install();
+    await settle();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body.count).toBe(2);
+    expect(JSON.stringify(sent)).not.toContain("4711");
+  });
+
+  it("fills a waiting row to the limit and keeps the remainder as a new row", async () => {
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([validRow("waiting", 45)])
+    );
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    install();
+
+    for (let i = 0; i < 10; i++) {
+      reportError(new TypeError("a"), "offline-sync");
+    }
+    await settle();
+
+    const rows = queued();
+    expect(rows.map((row) => row.count)).toEqual([QUEUE_LIMIT, 5]);
+    expect(rows.reduce((total, row) => total + (row.count as number), 0)).toBe(
+      55
+    );
+  });
+
+  it("subtracts only the sent count when a flush added occurrences meanwhile", async () => {
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([validRow("row-1", 1)])
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init: RequestInit) => {
+        sent.push({
+          url,
+          body: JSON.parse(String(init.body)) as Record<string, unknown>,
+        });
+        // While the send is in flight, three more occurrences join the same row.
+        const rows = JSON.parse(
+          window.localStorage.getItem(QUEUE_KEY) ?? "[]"
+        ) as {
+          id: string;
+          count: number;
+        }[];
+        for (const row of rows) {
+          if (row.id === "row-1") row.count += 3;
+        }
+        window.localStorage.setItem(QUEUE_KEY, JSON.stringify(rows));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
+
+    install();
+    await settle();
+
+    expect(queued()).toEqual([
+      expect.objectContaining({ id: "row-1", count: 3 }),
+    ]);
+  });
+
+  it("removes the row once the sent count is all that was there", async () => {
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([validRow("row-2", 2)])
+    );
+
+    install();
+    await settle();
+
+    expect(sent).toHaveLength(1);
+    expect(queued()).toEqual([]);
+  });
+});

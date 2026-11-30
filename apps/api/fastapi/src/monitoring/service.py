@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 CLIENT_ERROR_MAX_BYTES = 2048
 CLIENT_ERROR_MAX_AGE = timedelta(hours=24)
+# A phone's clock can run a little ahead of the server; anything further is refused.
+CLIENT_ERROR_CLOCK_SKEW = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -332,13 +334,16 @@ def parse_client_error(raw: bytes) -> ClientErrorReport:
 
 
 def check_client_error_age(report: ClientErrorReport, now: datetime) -> None:
-    """Refuses a report stamped in the future or more than a day old."""
+    """Refuses a report stamped more than the clock skew into the future, or over a day old."""
     occurred = report.occurred_at
     if occurred.tzinfo is None:
         occurred = occurred.replace(tzinfo=UTC)
     if now.tzinfo is None:
         now = now.replace(tzinfo=UTC)
-    if occurred > now or now - occurred > CLIENT_ERROR_MAX_AGE:
+    if (
+        occurred > now + CLIENT_ERROR_CLOCK_SKEW
+        or now - occurred > CLIENT_ERROR_MAX_AGE
+    ):
         raise ClientErrorRefusedError()
 
 

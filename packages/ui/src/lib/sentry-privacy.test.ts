@@ -53,7 +53,7 @@ describe("scrubSentryEvent tags", () => {
         release: "1.15.0",
         area: "offline-sync",
       },
-    } as never);
+    });
     expect(event.tags).toEqual({
       app: "printix",
       error_class: "TypeError",
@@ -69,14 +69,14 @@ describe("scrubSentryEvent tags", () => {
         error_class: "Error: token 12345",
         release: "x".repeat(40),
       },
-    } as never);
+    });
     expect(event.tags).toBeUndefined();
   });
 
   it("never keeps an inherited property name as a tag", () => {
     const event = scrubSentryEvent({
       tags: { constructor: "anything", area: "offline-sync" },
-    } as never);
+    });
     expect(event.tags).toEqual({ area: "offline-sync" });
   });
 });

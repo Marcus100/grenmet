@@ -7,7 +7,7 @@ the app sends (app, area, error_class, digest, release).
 import logging
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -401,3 +401,47 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     await forward_budget.note_dropped(hour)
 
     assert results == [True, True, False]
+
+
+@pytest.mark.asyncio
+async def test_accepts_a_timestamp_slightly_ahead_within_the_clock_skew(
+    async_client: httpx.AsyncClient, sentry: _Captured
+) -> None:
+    ahead = (utc_now() + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+    response = await async_client.post(ENDPOINT, json=_report(occurred_at=ahead))
+
+    assert response.status_code == 204
+    assert len(sentry) == 1
+
+
+@pytest.mark.asyncio
+async def test_refuses_a_timestamp_beyond_the_clock_skew(
+    async_client: httpx.AsyncClient, sentry: _Captured
+) -> None:
+    ahead = (utc_now() + timedelta(minutes=6)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+    response = await async_client.post(ENDPOINT, json=_report(occurred_at=ahead))
+
+    assert response.status_code == 422
+    assert sentry == []
+
+
+@pytest.mark.asyncio
+async def test_a_body_streamed_without_content_length_is_still_capped(
+    async_client: httpx.AsyncClient, sentry: _Captured
+) -> None:
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b'{"app":"printix","pad":"'
+        for _ in range(40):
+            yield b"x" * 100
+        yield b'"}'
+
+    response = await async_client.post(
+        ENDPOINT,
+        content=chunks(),
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert sentry == []

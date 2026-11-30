@@ -68,11 +68,11 @@ const SAFE_TAGS = new Set([
  * value rule, so only a code name or a short version gets through. Mirrors
  * `CLIENT_ERROR_TAG_RULES` in `apps/api/fastapi/src/telemetry.py`.
  */
-const CLIENT_ERROR_TAG_RULES: Readonly<Record<string, RegExp>> = {
-  app: /^[a-z][a-z0-9-]{0,39}$/u,
-  error_class: /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u,
-  release: /^[A-Za-z0-9._+-]{1,32}$/u,
-};
+const CLIENT_ERROR_TAG_RULES = new Map<string, RegExp>([
+  ["app", /^[a-z][a-z0-9-]{0,39}$/u],
+  ["error_class", /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u],
+  ["release", /^[A-Za-z0-9._+-]{1,32}$/u],
+]);
 
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
@@ -94,13 +94,12 @@ function keepUserId(user: unknown): { id: string } | undefined {
 function keepSafeTags(tags: unknown): Record<string, string> | undefined {
   if (!tags || typeof tags !== "object") return undefined;
   const kept = Object.fromEntries(
-    Object.entries(tags).filter(
-      ([key, value]) =>
-        typeof value === "string" &&
-        (Object.hasOwn(CLIENT_ERROR_TAG_RULES, key)
-          ? CLIENT_ERROR_TAG_RULES[key].test(value)
-          : SAFE_TAGS.has(key) && (key !== "user_id" || isOpaqueId(value)))
-    )
+    Object.entries(tags).filter(([key, value]) => {
+      if (typeof value !== "string") return false;
+      const clientRule = CLIENT_ERROR_TAG_RULES.get(key);
+      if (clientRule) return clientRule.test(value);
+      return SAFE_TAGS.has(key) && (key !== "user_id" || isOpaqueId(value));
+    })
   );
   return Object.keys(kept).length > 0 ? kept : undefined;
 }

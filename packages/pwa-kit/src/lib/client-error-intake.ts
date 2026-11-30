@@ -79,13 +79,39 @@ function safeStorage(preferred: Storage | null | undefined): Storage | null {
   }
 }
 
+/** A stored row is kept only if it has the shape and value rules the API takes. */
+function isStoredReport(value: unknown): value is QueuedReport {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const row = value as Record<string, unknown>;
+  const { id, app, area, error_class, occurred_at, count, release } = row;
+  return (
+    typeof id === "string" &&
+    typeof app === "string" &&
+    typeof area === "string" &&
+    AREA_RULE.test(area) &&
+    typeof error_class === "string" &&
+    CLASS_RULE.test(error_class) &&
+    typeof occurred_at === "string" &&
+    Number.isFinite(Date.parse(occurred_at)) &&
+    typeof count === "number" &&
+    Number.isInteger(count) &&
+    count >= 1 &&
+    count <= QUEUE_LIMIT &&
+    (release === undefined ||
+      (typeof release === "string" && RELEASE_RULE.test(release)))
+  );
+}
+
+/** Rows read back from storage; anything malformed (or tampered with) is dropped. */
 function parseQueue(raw: string | null): QueuedReport[] {
   if (!raw) {
     return [];
   }
   try {
     const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? (value as QueuedReport[]) : [];
+    return Array.isArray(value) ? value.filter(isStoredReport) : [];
   } catch {
     return [];
   }
@@ -141,19 +167,32 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
   };
 
   /** Adds to the queue: a matching waiting report takes the count, the rest are bounded. */
+  /**
+   * Adds to the queue. Waiting rows for the same error take the count up to
+   * QUEUE_LIMIT; the remainder becomes a new row, so no occurrence is lost.
+   */
   const enqueue = (report: ClientErrorBody): void => {
     const queue = readQueue().filter(isFresh);
-    const same = queue.find(
-      (item) =>
+    let remaining = report.count;
+    for (const item of queue) {
+      if (remaining === 0) {
+        break;
+      }
+      if (
         item.area === report.area &&
         item.error_class === report.error_class &&
         item.count < QUEUE_LIMIT
-    );
-    if (same) {
-      same.count = Math.min(QUEUE_LIMIT, same.count + report.count);
-    } else {
+      ) {
+        const room = Math.min(remaining, QUEUE_LIMIT - item.count);
+        item.count += room;
+        remaining -= room;
+      }
+    }
+    while (remaining > 0) {
+      const take = Math.min(remaining, QUEUE_LIMIT);
       idCounter += 1;
-      queue.push({ ...report, id: `${clock()}-${idCounter}` });
+      queue.push({ ...report, count: take, id: `${clock()}-${idCounter}` });
+      remaining -= take;
     }
     writeQueue(queue.slice(-QUEUE_LIMIT));
   };
@@ -203,8 +242,19 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
           // The server is busy or failing: keep it and try again later.
           return;
         }
-        // Re-read after the await: reports queued meanwhile must survive.
-        writeQueue(readQueue().filter((item) => item.id !== next.id));
+        // Re-read after the await. Only the submitted count leaves the row: a
+        // flush may have added occurrences to it meanwhile, and those must stay.
+        const current = readQueue();
+        const row = current.find((item) => item.id === next.id);
+        const remaining = row ? row.count - next.count : 0;
+        writeQueue(
+          current.flatMap((item) => {
+            if (item.id !== next.id) {
+              return [item];
+            }
+            return remaining > 0 ? [{ ...item, count: remaining }] : [];
+          })
+        );
       }
     } finally {
       sending = false;
