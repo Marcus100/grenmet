@@ -57,7 +57,12 @@ def _row_query(
     )
     # Writers lock the row so concurrent saves cannot both read the same
     # config_version and commit it twice with different settings (#2124).
-    return query.with_for_update() if for_update else query
+    if not for_update:
+        return query
+    # populate_existing: the row may already be in this session's identity map
+    # (read unlocked earlier in the request); without it the locked read would
+    # return the stale cached values, not the row as committed (#2140 review).
+    return query.with_for_update().execution_options(populate_existing=True)
 
 
 async def _row(

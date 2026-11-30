@@ -277,6 +277,13 @@ def test_writers_lock_the_merchant_row_and_readers_do_not() -> None:
     unlocked = str(merchant_accounts._row_query("org-1").compile(dialect=dialect))
     assert "FOR UPDATE" in locked
     assert "FOR UPDATE" not in unlocked
+    # A locked read refreshes a row already loaded in the session.
+    assert (
+        merchant_accounts._row_query("org-1", for_update=True)
+        .get_execution_options()
+        .get("populate_existing")
+        is True
+    )
 
 
 @pytest.mark.usefixtures("wipay_env", "org_secret_keys")
