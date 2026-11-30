@@ -8,6 +8,7 @@ token already gets. Older links (the legacy token and signed links) keep working
 
 import hashlib
 import re
+import secrets
 import uuid
 
 import httpx
@@ -15,7 +16,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings import manage_link, manage_secret, public
+from src.bookings import manage_link, manage_secret, public, references
 from src.bookings.models import Booking
 from tests.bookings.test_manage_links import (
     MANAGE_PREFIX,
@@ -90,6 +91,41 @@ def test_a_booking_without_a_reference_keeps_the_legacy_token() -> None:
     assert manage_secret.parse(issued.token) is None
     assert issued.token_hash == public.hash_token(issued.token)
     assert issued.secret_hash is None
+
+
+@pytest.mark.parametrize("reference", ["bad ref", "TOOLONGPREFIX-1", "sal-1001"])
+def test_a_reference_the_shape_does_not_fit_keeps_the_legacy_token(
+    reference: str,
+) -> None:
+    issued = public.issue_manage_token(reference)
+    assert len(issued.token) == 43
+    assert manage_secret.parse(issued.token) is None
+    assert issued.token_hash == public.hash_token(issued.token)
+    assert issued.secret_hash is None
+
+
+async def test_a_booking_whose_reference_does_not_fit_opens_by_legacy_token(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A future prefix shape or an imported reference never gets a link that 404s."""
+
+    async def odd_reference(*_args: object) -> str:
+        return f"TOOLONGPREFIX-{secrets.randbelow(10**6)}"
+
+    monkeypatch.setattr(references, "next_reference", odd_reference)
+    _, receipt, _ = await _booked(db_async, async_client)
+    token = receipt["manage_token"]
+    assert receipt["booking"]["reference"].startswith("TOOLONGPREFIX-")
+    assert len(token) == 43
+    assert manage_secret.parse(token) is None
+    booking = await _booking_for(db_async, receipt["booking"]["id"])
+    assert booking.manage_secret_hash is None
+    assert booking.manage_token_hash == public.hash_token(token)
+    opened = await _open(async_client, token)
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["id"] == receipt["booking"]["id"]
 
 
 def test_a_booking_with_a_reference_gets_the_readable_token() -> None:

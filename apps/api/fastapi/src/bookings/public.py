@@ -135,14 +135,16 @@ def issue_manage_token(reference: str | None) -> IssuedManageToken:
     With a reference the customer gets the readable form ``<REFERENCE>-<secret>``
     (``manage_secret``). The booking still stores a legacy token hash, whose
     plaintext is thrown away: that column stays the one switch retention clears to
-    revoke signed links. Without a reference it is the legacy random token."""
+    revoke signed links. Without a reference, or with one the readable shape does
+    not fit (a link that could never open), it is the legacy random token."""
     token, token_hash = new_manage_token()
     if not reference:
         return IssuedManageToken(token, token_hash, None)
     secret, secret_hash = manage_secret.new_secret()
-    return IssuedManageToken(
-        manage_secret.compose(reference, secret), token_hash, secret_hash
-    )
+    readable = manage_secret.compose(reference, secret)
+    if manage_secret.parse(readable) != (reference, secret):
+        return IssuedManageToken(token, token_hash, None)
+    return IssuedManageToken(readable, token_hash, secret_hash)
 
 
 def manage_url(profile: BookingProfile, token: str) -> str | None:
