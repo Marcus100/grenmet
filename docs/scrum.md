@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29  
+**Last updated:** 2026-12-01 (one rule for opening the staging pull request; v1.15.0 published)  
 **Started:** Monday 30 November 2026
 
 Grenmet runs one-week Scrum sprints. This page records what the owner and the
@@ -47,9 +47,11 @@ urgent (production is broken, data is at risk, or the owner says so).
 ## Weekly release train
 
 1. **Tuesday 09:00, cut.** The owner asked for a standing weekly cut (29
-   November 2026), so the Scrum Master opens the `dev → staging` pull request
-   with a recap every Tuesday without a separate request, unless the owner says
-   otherwise (`docs/operations/release-runbook.md`). The owner merges it by
+   November 2026). The one rule for opening the `dev → staging` pull request:
+   the Scrum Master opens it, with a recap, at the Tuesday 09:00 cut without a
+   separate request, or when the owner asks for a release on request (below).
+   Nobody opens it after ordinary merges into `dev`
+   (`docs/operations/release-runbook.md`). The owner merges it by
    midday. From then until the release, only release fixes are added to that
    pull request. This is a convention, not a block: work keeps landing on
    `dev` and waits for the next cut. While the repository variable
@@ -76,8 +78,9 @@ The owner can call a release on any day (first used on 29 November 2026 for
    request into `dev` that has green CI and a clean review, including
    CodeRabbit's comments read (owner, 29 November 2026). Work still being
    built waits for the next release instead of holding this one.
-2. **Cut.** The `dev → staging` pull request is opened, or reused, **ready
-   for review, not as a draft**: GitHub hides the merge button on a draft.
+2. **Cut.** The Scrum Master opens the `dev → staging` pull request, or
+   reuses the open one, **ready for review, not as a draft**: GitHub hides the
+   merge button on a draft.
    The owner merges it once every required check is green on the final `dev`
    head. Each new merge into `dev` restarts those checks.
 3. **Staging check.** The Scrum Master watches the staging pipeline and the
@@ -152,5 +155,6 @@ Progress before the sprint started (29 November, evening):
 - The Sentry cron seat watches the production outbox (#1856).
 
 The owner called `v1.15.0` on request the same night: it reached staging on 30
-November, and the owner publishes it to production. Its production deploy is
-the first to run the enforced backup gate and the bot check.
+November, and the owner published it at 08:29 UTC on 30 November. Its
+production pipeline succeeded and was the first to run the enforced backup gate
+and the bot check.

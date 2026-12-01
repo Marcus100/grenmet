@@ -1,14 +1,16 @@
 # Autonomous build plan
 
-**Status:** Active plan  
+**Status:** Superseded by [backlog-queue.md](backlog-queue.md) (1 Dec 2026); kept as the record of the October waves  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-21
+**Last updated:** 2026-12-01 (status only: superseded; the waves below are not re-checked)
 
 What agents build next without owner input, in waves, from the ADR decisions of
 2026-10-20 (ADR-0003, 0018, 0020, 0027–0041) and the open items in
-[product-and-hardening-handoff.md](product-and-hardening-handoff.md). Nothing on
-the Barrels platform is live yet, so schema changes are cheap
-([ADR-0034](../adr/0034-go-live-checklist.md)); that is why the schema lanes come first.
+[product-and-hardening-handoff.md](product-and-hardening-handoff.md). When it was
+written nothing on the Barrels platform was live, so schema changes were cheap
+([ADR-0034](../adr/0034-go-live-checklist.md)); that is why the schema lanes came
+first. Production has been live since November 2026, so that reasoning no longer
+holds: destructive schema changes are Ask first (`AGENTS.md`).
 
 ## Rules for every lane
 
@@ -33,7 +35,7 @@ the Barrels platform is live yet, so schema changes are cheap
 - Each lane ends with a run record (`run-record.mjs --from-session latest`) and,
   if anything was worked around, `file-friction`.
 
-## Wave 1: schema and policy foundations (now; nothing is live)
+## Wave 1: schema and policy foundations (October 2026, before production went live)
 
 Alembic note: lanes 1.1 and 1.2 both add migrations to the main chain, so they
 run **in sequence in one agent**, not in parallel.
