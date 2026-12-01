@@ -11,10 +11,13 @@ NOT_CONFIGURED_CHANNELS).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 import uuid
 from collections.abc import Callable
+from itertools import zip_longest
 from typing import Any
 
 import httpx
@@ -71,23 +74,172 @@ def _new_webhook_client() -> httpx.AsyncClient:
 webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client
 
 
+#: The worker kills a job after 300 s. A job starts a hook only if that hook can finish
+#: inside this budget; the rest wait for the retry (their delivery is saved as it goes).
+JOB_BUDGET_SECONDS = 240.0
+#: The monotonic clock the job budget is measured on. Tests replace it.
+_clock: Callable[[], float] = time.monotonic
+
+
+def batch_deadline() -> float:
+    """When a batch that starts now must stop starting work. The worker cancels the whole
+    batch at its job timeout, so a POST that is still running then would be cut short."""
+    return _clock() + JOB_BUDGET_SECONDS
+
+
+def batch_open(deadline: float) -> bool:
+    """True while there is time for at least one more hook before ``deadline``."""
+    return deadline - _clock() >= HOOK_BUDGET_SECONDS
+
+
+def _interleave_families(addresses: list[str]) -> list[str]:
+    """IPv6 and IPv4 addresses alternate, starting with the family of the first one, so
+    the first attempts are not all one family (an unreachable family would then block
+    every attempt)."""
+    v6 = [address for address in addresses if ":" in address]
+    v4 = [address for address in addresses if ":" not in address]
+    first_is_v6 = bool(addresses) and ":" in addresses[0]
+    pairs = zip_longest(v6, v4) if first_is_v6 else zip_longest(v4, v6)
+    return [address for pair in pairs for address in pair if address is not None]
+
+
+#: How many validated addresses one POST tries before its hook fails. Each attempt may
+#: wait the full request timeout, and deliveries run one after another in the job, so
+#: the cap bounds how long one hook can hold up the others.
+MAX_CONNECT_ATTEMPTS = 3
+#: The most one hook can take: every connect attempt times out, then one more request.
+HOOK_BUDGET_SECONDS = (MAX_CONNECT_ATTEMPTS + 1) * pinned_post.TIMEOUT_SECONDS
+
+
+async def _post_to_a_reachable_address(
+    client: httpx.AsyncClient,
+    *,
+    url: str,
+    addresses: list[str],
+    body: bytes,
+    headers: dict[str, str],
+) -> httpx.Response:
+    """POST to the first validated address that accepts the connection.
+
+    Only a connection that could not be made (refused, unreachable, or timed out while
+    connecting) moves on to the next address: the request was not sent then. Any other
+    failure ends the attempt, because the receiver may already have the alert and a
+    second POST would deliver it twice (#2207). At most ``MAX_CONNECT_ATTEMPTS``
+    addresses are tried.
+    """
+    failure: httpx.TransportError | None = None
+    for address in _interleave_families(addresses)[:MAX_CONNECT_ATTEMPTS]:
+        try:
+            return await pinned_post.post_pinned(
+                client, url=url, address=address, body=body, headers=headers
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            failure = exc
+    if failure is None:
+        # check_url never returns an empty list; refuse rather than send unpinned.
+        raise UnsafeTargetError("The host has no validated address")
+    raise failure
+
+
+def _prior_next_hook(result: object) -> str | None:
+    """The hook where the previous attempt stopped (its first unattempted hook), from
+    job.result. ``None`` when the previous attempt went through every hook."""
+    if not isinstance(result, dict):
+        return None
+    next_hook = result.get("next_hook")
+    return str(next_hook) if next_hook is not None else None
+
+
+def _start_at(
+    hooks: list[tuple[str, str, str | None]], next_hook: str | None
+) -> list[tuple[str, str, str | None]]:
+    """The hook list, starting at the first hook not before ``next_hook`` (ids compare
+    like their canonical text) and wrapping. A stopped hook that was deleted is skipped
+    to the next one in id order."""
+    if next_hook is None:
+        return hooks
+    start = next((i for i, hook in enumerate(hooks) if hook[0] >= next_hook), 0)
+    return hooks[start:] + hooks[:start]
+
+
+async def _save_progress(
+    session: AsyncSession,
+    job: CapJobEvent,
+    delivered: list[str],
+    next_hook: str | None,
+) -> None:
+    """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
+    or timed out before it ends keeps them, so its retry does not POST to those hooks
+    again, and starts at ``next_hook`` (#2207)."""
+    job.result = {"delivered": list(delivered), "next_hook": next_hook}
+    session.add(job)
+    await session.commit()
+
+
+async def _deliver_to_hook(
+    *, url: str, secret_ref: str | None, body: bytes
+) -> httpx.Response | str:
+    """The receiver's response, or the failure record for a hook refused before any POST.
+
+    The DNS check and the POST both run inside the caller's hook budget.
+    """
+    try:
+        # Rows written before the save-time guard are checked here, and the POST goes
+        # only to addresses that passed this check.
+        _parts, addresses = await check_url(url)
+    except UnsafeTargetError as exc:
+        logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+        return "unsafe webhook target"
+    headers = {"Content-Type": "application/json"}
+    if secret_ref:
+        try:
+            key = webhook_secrets.read_signing_secret(secret_ref)
+        except secret_box.SecretBoxError:
+            # Never send unsigned when a secret was set: skip this receiver.
+            return "signing secret unreadable"
+        headers["X-Cap-Signature"] = sign_body(key, body)
+    # One connection pool per hook. Hooks whose hostnames share an address would
+    # otherwise share a pooled TLS connection, and with it the first hook's SNI
+    # (#2207). The pool is closed when this hook's POST is done.
+    async with webhook_client_factory() as client:
+        return await _post_to_a_reachable_address(
+            client, url=url, addresses=addresses, body=body, headers=headers
+        )
+
+
 async def publish_webhooks(
     *,
     session: AsyncSession,
     job: CapJobEvent,
     http_client: httpx.AsyncClient,
+    deadline: float | None = None,
 ) -> dict[str, Any]:
     """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set).
 
-    Each POST goes to the address the SSRF guard validated just before it, with the
+    Each POST goes to an address the SSRF guard validated just before it, with the
     hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
-    Failure records hold only the error class or the HTTP status, never the URL.
+    Each hook's delivery is saved as it finishes. A hook starts only when it can finish
+    before ``deadline`` (the batch's, by default this job's own budget); the rest are
+    left for the retry. Each hook (its DNS check and its POST) is cut off after
+    ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
+    status, never the URL.
     """
     del http_client  # dispatch passes it to every publisher; this one pins its own
+    if deadline is None:
+        deadline = batch_deadline()
     result = await session.execute(
-        select(CapWebhook).where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
+        select(CapWebhook)
+        .where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
+        .order_by(CapWebhook.id)
     )
-    hooks = list(result.scalars().all())
+    # Plain values: the loop commits, and nothing below reads the ORM rows again.
+    hooks = [
+        (str(hook.id), hook.url, hook.secret_ref) for hook in result.scalars().all()
+    ]
+    # Each attempt starts where the last one stopped (job.result["next_hook"]), so a
+    # hook that always times out cannot keep the hooks after it from ever being reached:
+    # a retry that used the batch time on slow hooks no longer restarts one position on.
+    hooks = _start_at(hooks, _prior_next_hook(job.result))
     body = json.dumps(job.payload, default=str).encode()
 
     # Idempotent retries: a hook delivered on an earlier attempt (recorded in
@@ -97,59 +249,41 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    async with webhook_client_factory() as client:
-        for hook in hooks:
-            if str(hook.id) in already_delivered:
-                continue
-            try:
-                # Rows written before the save-time guard are checked here, and the
-                # POST goes to the address that passed this check.
-                _parts, addresses = await check_url(hook.url)
-            except UnsafeTargetError as exc:
-                logger.info("CAP webhook skipped", extra={"reason": str(exc)})
-                failures.append(
-                    {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
-                )
-                continue
-            headers = {"Content-Type": "application/json"}
-            if hook.secret_ref:
-                try:
-                    key = webhook_secrets.read_signing_secret(hook.secret_ref)
-                except secret_box.SecretBoxError:
-                    # Never send unsigned when a secret was set: skip this receiver.
-                    failures.append(
-                        {
-                            "webhook_id": str(hook.id),
-                            "error": "signing secret unreadable",
-                        }
-                    )
-                    continue
-                headers["X-Cap-Signature"] = sign_body(key, body)
-            try:
-                response = await pinned_post.post_pinned(
-                    client,
-                    url=hook.url,
-                    address=addresses[0],
-                    body=body,
-                    headers=headers,
-                )
-            except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
-                failures.append(
-                    {"webhook_id": str(hook.id), "error": type(exc).__name__}
-                )
-                continue
-            if response.is_success:
-                delivered.append(str(hook.id))
+    stopped_at: str | None = None
+    for index, (hook_id, url, secret_ref) in enumerate(hooks):
+        if hook_id in already_delivered:
+            continue
+        if _clock() + HOOK_BUDGET_SECONDS > deadline:
+            # Not enough time left to finish another hook inside the batch: stop, and
+            # let the retry start at this hook.
+            failures.append({"webhook_id": hook_id, "error": "time budget reached"})
+            stopped_at = hook_id
+            break
+        try:
+            async with asyncio.timeout(HOOK_BUDGET_SECONDS):
+                sent = await _deliver_to_hook(url=url, secret_ref=secret_ref, body=body)
+        except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
+            failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
+        else:
+            if isinstance(sent, str):
+                failures.append({"webhook_id": hook_id, "error": sent})
+            elif sent.is_success:
+                delivered.append(hook_id)
             else:
                 error = (
                     "redirect not followed"
-                    if response.is_redirect
-                    else f"HTTP {response.status_code}"
+                    if sent.is_redirect
+                    else f"HTTP {sent.status_code}"
                 )
-                failures.append({"webhook_id": str(hook.id), "error": error})
+                failures.append({"webhook_id": hook_id, "error": error})
+        next_index = index + 1
+        next_hook = hooks[next_index][0] if next_index < len(hooks) else None
+        await _save_progress(session, job, delivered, next_hook)
 
     if failures:
-        raise PublishError({"delivered": delivered, "failures": failures})
+        raise PublishError(
+            {"delivered": delivered, "failures": failures, "next_hook": stopped_at}
+        )
     return {"delivered": delivered, "count": len(delivered)}
 
 
