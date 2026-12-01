@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
+from src.auth import assignments
 from src.auth.admin_schemas import (
     AdminPersonOrganisation,
     AdminPersonPublic,
@@ -20,17 +21,20 @@ from src.auth.admin_schemas import (
 )
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
+    ERROR_ROLE_ASSIGNMENT_NOT_FOUND,
     ERROR_ROLE_IN_USE,
     ERROR_ROLE_NOT_FOUND,
     ERROR_USER_NOT_FOUND,
 )
+from src.auth.email_verification import require_verified_or_admin_activated
 from src.auth.models import (
     Role,
     User,
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import require_permission
+from src.auth.policy import active_assignments_of, require_permission
+from src.auth.schemas import RoleCreate, RoleUpdate, UserRoleAssignmentCreate
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
@@ -56,6 +60,18 @@ async def require_people_reader(session: AsyncSession, user: User) -> None:
     require_permission(current_user=user, permission_key=PEOPLE_READ_PERMISSION)
 
 
+def acting_role(actor: User, key: str | None = None) -> str:
+    """Who the actor was: ``superuser``, or the console roles that carry ``key``."""
+    if actor.is_superuser:
+        return "superuser"
+    names = sorted(
+        role.name
+        for role in actor.roles
+        if key is None or any(p.key == key for p in role.permissions)
+    )
+    return ",".join(names)[:100] or "none"
+
+
 async def _audit(
     session: AsyncSession,
     actor: User,
@@ -63,8 +79,12 @@ async def _audit(
     action: str,
     entity_id: str,
     changes: dict[str, tuple[object, object]],
+    acting_as: str | None = None,
 ) -> None:
+    """Add one audit row to the open transaction; the caller commits once, so a
+    failed audit write rolls the change back."""
     audit_service.set_actor(session, actor.id)
+    changes = {"acting_as": (None, acting_as or acting_role(actor)), **changes}
     await audit_service.record_change(
         session,
         entity_type=AUDIT_ENTITY,
@@ -82,15 +102,19 @@ async def _audit(
 async def _role_public(
     session: AsyncSession, roles: Sequence[Role]
 ) -> list[AdminRolePublic]:
+    """Holder count = plain links + organisation assignments, the same total that
+    blocks deleting the role."""
     ids = [role.id for role in roles]
     holders: dict[uuid.UUID, int] = {}
     if ids:
-        rows = await session.execute(
-            select(UserRoleLink.role_id, func.count())
-            .where(UserRoleLink.role_id.in_(ids))
-            .group_by(UserRoleLink.role_id)
-        )
-        holders = {row[0]: row[1] for row in rows.all()}
+        for model in (UserRoleLink, UserRoleAssignment):
+            rows = await session.execute(
+                select(model.role_id, func.count())
+                .where(model.role_id.in_(ids))
+                .group_by(model.role_id)
+            )
+            for role_id, count in rows.all():
+                holders[role_id] = holders.get(role_id, 0) + count
     return [
         AdminRolePublic(
             id=role.id,
@@ -130,15 +154,60 @@ async def get_role(session: AsyncSession, role_id: uuid.UUID) -> AdminRolePublic
     return (await _role_public(session, [role]))[0]
 
 
-async def record_role_write(
-    session: AsyncSession, actor: User, *, action: str, role_id: uuid.UUID, name: str
-) -> None:
+async def create_role(
+    session: AsyncSession, actor: User, role_in: RoleCreate
+) -> uuid.UUID:
+    role = Role(**role_in.model_dump())
+    session.add(role)
+    await session.flush()
     await _audit(
         session,
         actor,
-        action=action,
+        action="role_create",
+        entity_id=str(role.id),
+        changes={"name": (None, role.name), "description": (None, role.description)},
+    )
+    role_id = role.id
+    await session.commit()
+    return role_id
+
+
+async def update_role(
+    session: AsyncSession, actor: User, role_id: uuid.UUID, role_in: RoleUpdate
+) -> None:
+    role = await session.get(Role, role_id)
+    if role is None:
+        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
+    changes: dict[str, tuple[object, object]] = {}
+    for field, value in role_in.model_dump(exclude_unset=True).items():
+        old = getattr(role, field)
+        if value != old:
+            changes[field] = (old, value)
+            setattr(role, field, value)
+    role.updated_at = utc_now()
+    await session.flush()
+    await _audit(
+        session, actor, action="role_update", entity_id=str(role_id), changes=changes
+    )
+    await session.commit()
+
+
+async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) -> None:
+    role = await session.get(Role, role_id, options=[selectinload(Role.permissions)])
+    if role is None:
+        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
+    await ensure_role_deletable(session, role_id)
+    name = role.name
+    role.permissions.clear()
+    await session.flush()
+    await session.delete(role)
+    await session.flush()
+    await _audit(
+        session,
+        actor,
+        action="role_delete",
         entity_id=str(role_id),
-        changes={"role": (None, name)},
+        changes={"name": (name, None)},
     )
     await session.commit()
 
@@ -179,7 +248,10 @@ async def grant_role_link(
 ) -> None:
     """Idempotent plain ``user_role`` link: no employment record or organisation
     needed (ADR-0070 section 1)."""
-    _, role = await _user_and_role(session, user_id, role_id)
+    target, role = await _user_and_role(session, user_id, role_id)
+    if not target.is_active:
+        raise AppException("The account is inactive", 400)
+    await require_verified_or_admin_activated(session, target, "receive a console role")
     existing = await session.get(UserRoleLink, (user_id, role_id))
     if existing is None:
         session.add(UserRoleLink(user_id=user_id, role_id=role_id))
@@ -210,26 +282,66 @@ async def revoke_role_link(
         await session.commit()
 
 
-async def record_assignment_write(
-    session: AsyncSession,
-    actor: User,
-    *,
-    action: str,
-    user_id: uuid.UUID,
-    role_id: uuid.UUID,
-    organisation_id: str | None,
-) -> None:
+async def grant_assignment(
+    session: AsyncSession, actor: User, assignment_in: UserRoleAssignmentCreate
+) -> UserRoleAssignment:
+    """Organisation assignment in any organisation, with its audit row, in one
+    transaction (the service call only flushes)."""
+    assignment = await assignments.create_user_role_assignment(
+        session=session, assignment_in=assignment_in, current_user=None, commit=False
+    )
     await _audit(
         session,
         actor,
-        action=action,
-        entity_id=str(user_id),
+        action="role_grant",
+        entity_id=str(assignment.user_id),
         changes={
-            "role_id": (None, str(role_id)),
-            "organisation_id": (None, organisation_id),
+            "role_id": (None, str(assignment.role_id)),
+            "organisation_id": (None, assignment.organisation_id),
         },
     )
     await session.commit()
+    await session.refresh(assignment)
+    return assignment
+
+
+async def revoke_assignment(
+    session: AsyncSession, actor: User, assignment_id: uuid.UUID
+) -> None:
+    assignment = await assignments.get_user_role_assignment(
+        session=session, assignment_id=assignment_id
+    )
+    if assignment is None:
+        raise NotFoundError(ERROR_ROLE_ASSIGNMENT_NOT_FOUND)
+    user_id, role_id, org_id = (
+        assignment.user_id,
+        assignment.role_id,
+        assignment.organisation_id,
+    )
+    await assignments.delete_user_role_assignment(
+        session=session, db_assignment=assignment, commit=False
+    )
+    await _audit(
+        session,
+        actor,
+        action="role_revoke",
+        entity_id=str(user_id),
+        changes={
+            "role_id": (str(role_id), None),
+            "organisation_id": (org_id, None),
+        },
+    )
+    await session.commit()
+
+
+async def active_assignment_ids(
+    session: AsyncSession, user_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Ids of live assignments of these users, in one query."""
+    if not user_ids:
+        return set()
+    live = await active_assignments_of(session=session, user_ids=user_ids)
+    return {a.id for a in live}
 
 
 # People ---------------------------------------------------------------------
@@ -323,20 +435,23 @@ async def list_people(
             .join(Role, Role.id == UserRoleLink.role_id)
             .where(UserRoleLink.user_id.in_(ids))
         )
-        now = utc_now()
-        assignment_rows = await session.execute(
-            select(UserRoleAssignment.user_id, Role.name)
-            .join(Role, Role.id == UserRoleAssignment.role_id)
-            .where(
-                UserRoleAssignment.user_id.in_(ids),
-                or_(
-                    UserRoleAssignment.effective_to.is_(None),
-                    UserRoleAssignment.effective_to > now,
-                ),
-            )
-        )
-        for user_id, name in [*link_rows.all(), *assignment_rows.all()]:
+        live = await active_assignments_of(session=session, user_ids=ids)
+        live_names: dict[uuid.UUID, str] = {}
+        if live:
+            for role_id, role_name in (
+                await session.execute(
+                    select(Role.id, Role.name).where(
+                        Role.id.in_({a.role_id for a in live})
+                    )
+                )
+            ).all():
+                live_names[role_id] = role_name
+        for user_id, name in link_rows.all():
             role_names.setdefault(user_id, set()).add(name)
+        for assignment in live:
+            role_names.setdefault(assignment.user_id, set()).add(
+                live_names[assignment.role_id]
+            )
     people = [
         AdminPersonPublic(
             id=user.id,
@@ -357,6 +472,7 @@ async def list_people(
         actor,
         action="people_read",
         entity_id="people",
+        acting_as=acting_role(actor, PEOPLE_READ_PERMISSION),
         changes={
             "returned": (None, len(people)),
             "searched": (None, bool(search)),

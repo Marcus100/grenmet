@@ -49,7 +49,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
     ),
     # Admin console (ADR-0070). Held through the console-* roles; superusers pass
-    # everywhere. Routes honour them only while the admin-console-roles flag is on.
+    # everywhere. The new admin-zone people route honours user.read.all only while
+    # the admin-console-roles flag is on. The existing keys the console roles also
+    # carry (feature_flags.manage, audit.entries.read, billing.manage) are honoured
+    # by their legacy routes whatever the flag says.
     PermissionDef(
         "app.barrels-admin.access",
         "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",

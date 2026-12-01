@@ -18,7 +18,6 @@ from src.auth.admin_schemas import (
     AdminRolePublic,
     PersonStatus,
 )
-from src.auth.constants import ERROR_ROLE_ASSIGNMENT_NOT_FOUND, ERROR_ROLE_NOT_FOUND
 from src.auth.schemas import (
     RoleCreate,
     RoleUpdate,
@@ -27,7 +26,6 @@ from src.auth.schemas import (
     UserRoleAssignmentsPublic,
 )
 from src.dependencies import AdminUser, CurrentUser, MfaAdminUser, SessionDep
-from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 from src.pagination import PaginatedResponse, PaginationDep
@@ -42,18 +40,19 @@ _NOT_SUPERUSER: dict[int | str, dict[str, Any]] = {
 }
 
 
-async def _assignment_public(
-    session: SessionDep, assignment: Any
-) -> UserRoleAssignmentPublic:
-    from src.auth.policy import _active_assignments
-
-    active = {
-        a.id
-        for a in await _active_assignments(session=session, user_id=assignment.user_id)
-    }
-    return UserRoleAssignmentPublic.model_validate(
-        assignment, from_attributes=True
-    ).model_copy(update={"is_effective": assignment.id in active})
+async def _assignments_public(
+    session: SessionDep, assignments: list[Any]
+) -> list[UserRoleAssignmentPublic]:
+    """One query for the live set of every holder, not one per row."""
+    active = await admin_service.active_assignment_ids(
+        session, list({a.user_id for a in assignments})
+    )
+    return [
+        UserRoleAssignmentPublic.model_validate(a, from_attributes=True).model_copy(
+            update={"is_effective": a.id in active}
+        )
+        for a in assignments
+    ]
 
 
 # Roles ----------------------------------------------------------------------
@@ -106,11 +105,8 @@ async def admin_read_role(
 async def admin_create_role(
     *, session: SessionDep, admin: MfaAdminUser, role_in: RoleCreate
 ) -> Any:
-    role = await service.create_role(session=session, role_in=role_in)
-    await admin_service.record_role_write(
-        session, admin, action="role_create", role_id=role.id, name=role.name
-    )
-    return await admin_service.get_role(session, role.id)
+    role_id = await admin_service.create_role(session, admin, role_in)
+    return await admin_service.get_role(session, role_id)
 
 
 # step-up: added with ADR-0070 step 2
@@ -132,14 +128,8 @@ async def admin_update_role(
     role_id: uuid.UUID,
     role_in: RoleUpdate,
 ) -> Any:
-    role = await service.get_role(session=session, role_id=role_id)
-    if role is None:
-        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
-    role = await service.update_role(session=session, db_role=role, role_in=role_in)
-    await admin_service.record_role_write(
-        session, admin, action="role_update", role_id=role.id, name=role.name
-    )
-    return await admin_service.get_role(session, role.id)
+    await admin_service.update_role(session, admin, role_id, role_in)
+    return await admin_service.get_role(session, role_id)
 
 
 # step-up: added with ADR-0070 step 2
@@ -161,15 +151,7 @@ async def admin_update_role(
 async def admin_delete_role(
     *, session: SessionDep, admin: MfaAdminUser, role_id: uuid.UUID
 ) -> Response:
-    role = await service.get_role(session=session, role_id=role_id)
-    if role is None:
-        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
-    await admin_service.ensure_role_deletable(session, role_id)
-    name = role.name
-    await service.delete_role(session=session, db_role=role)
-    await admin_service.record_role_write(
-        session, admin, action="role_delete", role_id=role_id, name=name
-    )
+    await admin_service.delete_role(session, admin, role_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -190,7 +172,7 @@ async def admin_list_role_assignments(
         session=session, user_id=user_id
     )
     return UserRoleAssignmentsPublic(
-        data=[await _assignment_public(session, a) for a in assignments],
+        data=await _assignments_public(session, assignments),
         count=len(assignments),
     )
 
@@ -210,18 +192,8 @@ async def admin_grant_role_assignment(
     admin: MfaAdminUser,
     assignment_in: UserRoleAssignmentCreate,
 ) -> Any:
-    assignment = await service.create_user_role_assignment(
-        session=session, assignment_in=assignment_in, current_user=None
-    )
-    await admin_service.record_assignment_write(
-        session,
-        admin,
-        action="role_grant",
-        user_id=assignment.user_id,
-        role_id=assignment.role_id,
-        organisation_id=assignment.organisation_id,
-    )
-    return await _assignment_public(session, assignment)
+    assignment = await admin_service.grant_assignment(session, admin, assignment_in)
+    return (await _assignments_public(session, [assignment]))[0]
 
 
 # step-up: added with ADR-0070 step 2
@@ -242,25 +214,7 @@ async def admin_grant_role_assignment(
 async def admin_revoke_role_assignment(
     *, session: SessionDep, admin: MfaAdminUser, assignment_id: uuid.UUID
 ) -> Response:
-    assignment = await service.get_user_role_assignment(
-        session=session, assignment_id=assignment_id
-    )
-    if assignment is None:
-        raise NotFoundError(ERROR_ROLE_ASSIGNMENT_NOT_FOUND)
-    user_id, role_id, org_id = (
-        assignment.user_id,
-        assignment.role_id,
-        assignment.organisation_id,
-    )
-    await service.delete_user_role_assignment(session=session, db_assignment=assignment)
-    await admin_service.record_assignment_write(
-        session,
-        admin,
-        action="role_revoke",
-        user_id=user_id,
-        role_id=role_id,
-        organisation_id=org_id,
-    )
+    await admin_service.revoke_assignment(session, admin, assignment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

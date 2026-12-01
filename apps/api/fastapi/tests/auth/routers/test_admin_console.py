@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import Role, UserRoleLink
+from src.auth.models import Role, UserRoleAssignment, UserRoleLink
 from src.auth.permissions import (
     ALL_PERMISSION_KEYS,
     DEFAULT_ROLES,
@@ -408,4 +408,144 @@ async def test_organisation_admin_cannot_read_people(
     await _flag_on(db_async, await make_user(db_async, superuser=True))
     assert (
         await async_client.get(f"{BASE}/people", headers=headers)
+    ).status_code == 403
+
+
+# Atomic audit ---------------------------------------------------------------
+
+
+class _AuditDown(RuntimeError):
+    pass
+
+
+async def _audit_fails(*_args: object, **_kwargs: object) -> None:
+    raise _AuditDown
+
+
+async def test_failed_audit_write_rolls_the_change_back(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    mfa_admin,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.audit import service as audit_service
+    from src.hr.models import Organisation
+
+    _, headers = await mfa_admin()
+    target = await make_user(db_async)
+    target_id = target.id
+    org = await db_async.scalar(select(Organisation))
+    staff = await db_async.scalar(select(Role).where(Role.name == "staff"))
+    console = await db_async.scalar(select(Role).where(Role.name == "console-staff"))
+    org_id, staff_id, console_id = org.id, staff.id, console.id
+    kept = (
+        await async_client.post(
+            f"{BASE}/roles",
+            headers=headers,
+            json={"name": f"keep-{uuid.uuid4().hex[:6]}"},
+        )
+    ).json()
+    assignment = await async_client.post(
+        f"{BASE}/role-assignments",
+        headers=headers,
+        json={
+            "user_id": str(target_id),
+            "role_id": str(staff_id),
+            "organisation_id": org_id,
+        },
+    )
+    assert assignment.status_code == 201
+    monkeypatch.setattr(audit_service, "record_change", _audit_fails)
+    new_name = f"gone-{uuid.uuid4().hex[:6]}"
+    attempts = [
+        ("post", f"{BASE}/roles", {"json": {"name": new_name}}),
+        ("patch", f"{BASE}/roles/{kept['id']}", {"json": {"description": "changed"}}),
+        ("delete", f"{BASE}/roles/{kept['id']}", {}),
+        ("put", f"{BASE}/people/{target_id}/roles/{console_id}", {}),
+        (
+            "post",
+            f"{BASE}/role-assignments",
+            {
+                "json": {
+                    "user_id": str(target_id),
+                    "role_id": str(console_id),
+                    "organisation_id": org_id,
+                }
+            },
+        ),
+        ("delete", f"{BASE}/role-assignments/{assignment.json()['id']}", {}),
+    ]
+    for method, url, kwargs in attempts:
+        with pytest.raises(_AuditDown):
+            await getattr(async_client, method)(url, headers=headers, **kwargs)
+    db_async.expire_all()
+    assert await db_async.scalar(select(Role).where(Role.name == new_name)) is None
+    still = await db_async.get(Role, uuid.UUID(kept["id"]))
+    assert still is not None and still.description != "changed"
+    assert await db_async.get(UserRoleLink, (target_id, console_id)) is None
+    live = list(
+        await db_async.scalars(
+            select(UserRoleAssignment.id).where(UserRoleAssignment.user_id == target_id)
+        )
+    )
+    assert [str(i) for i in live] == [assignment.json()["id"]]
+
+
+async def test_role_audit_records_before_and_after_and_acting_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    admin, headers = await mfa_admin()
+    admin_id = admin.id
+    created = (
+        await async_client.post(
+            f"{BASE}/roles",
+            headers=headers,
+            json={"name": "alpha-role", "description": "a"},
+        )
+    ).json()
+    await async_client.patch(
+        f"{BASE}/roles/{created['id']}", headers=headers, json={"name": "beta-role"}
+    )
+    await async_client.delete(f"{BASE}/roles/{created['id']}", headers=headers)
+    rows = {
+        e.action: {c["field"]: (c["old"], c["new"]) for c in e.changes}
+        for e in await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.actor_user_id == admin_id)
+        )
+    }
+    assert rows["role_create"]["name"] == (None, "alpha-role")
+    assert rows["role_update"] == {
+        "acting_as": (None, "superuser"),
+        "name": ("alpha-role", "beta-role"),
+    }
+    assert rows["role_delete"]["name"] == ("beta-role", None)
+
+
+async def test_holder_count_includes_assignments_and_link_needs_a_live_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    from src.hr.models import Organisation
+
+    _, headers = await mfa_admin()
+    target = await make_user(db_async)
+    inactive = await make_user(db_async)
+    inactive.is_active = False
+    unverified = await make_user(db_async, verified=False)
+    org = await db_async.scalar(select(Organisation))
+    role = await db_async.scalar(select(Role).where(Role.name == "staff"))
+    ids = (target.id, inactive.id, unverified.id, org.id, role.id)
+    t_id, i_id, u_id, org_id, role_id = ids
+    await db_async.commit()
+    await async_client.post(
+        f"{BASE}/role-assignments",
+        headers=headers,
+        json={"user_id": str(t_id), "role_id": str(role_id), "organisation_id": org_id},
+    )
+    shown = (await async_client.get(f"{BASE}/roles/{role_id}", headers=headers)).json()
+    assert shown["holder_count"] >= 1
+    assert (
+        await async_client.put(f"{BASE}/people/{i_id}/roles/{role_id}", headers=headers)
+    ).status_code == 400
+    assert (
+        await async_client.put(f"{BASE}/people/{u_id}/roles/{role_id}", headers=headers)
     ).status_code == 403
