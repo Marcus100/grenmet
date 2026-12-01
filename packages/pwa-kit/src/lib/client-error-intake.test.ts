@@ -473,3 +473,131 @@ describe("installErrorIntake: the stored queue", () => {
     expect(queued()).toEqual([]);
   });
 });
+
+describe("installErrorIntake: retries without a browser event", () => {
+  const fresh = () => new Date(NOW - 60_000).toISOString();
+  const row = (count: number) => ({
+    id: "retry-row",
+    app: "printix",
+    area: "offline-sync",
+    error_class: "TypeError",
+    occurred_at: fresh(),
+    count,
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("retries after a 429 once Retry-After has passed, with no further event", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([row(1)]));
+    const calls: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        calls.push(Date.now());
+        const status = calls.length === 1 ? 429 : 204;
+        const headers = new Headers(
+          status === 429 ? { "Retry-After": "2" } : {}
+        );
+        return Promise.resolve(new Response(null, { status, headers }));
+      })
+    );
+
+    install({ now: () => Date.now() });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(calls).toHaveLength(1);
+    expect(queued()).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toHaveLength(2);
+    expect(queued()).toEqual([]);
+  });
+
+  it("backs off after a network failure while online, then recovers", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([row(1)]));
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        attempts += 1;
+        if (attempts === 1) {
+          return Promise.reject(new TypeError("Failed to fetch"));
+        }
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
+
+    install({ now: () => Date.now() });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempts).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(attempts).toBe(2);
+    expect(queued()).toEqual([]);
+  });
+
+  it("stops retrying once the queue is empty", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([row(1)]));
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response(null, { status: 503 }))
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    install({ now: () => Date.now() });
+    await vi.advanceTimersByTimeAsync(0);
+    window.localStorage.setItem(QUEUE_KEY, "[]");
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("installErrorIntake: memory fallback", () => {
+  const brokenStorage = {
+    getItem: () => null,
+    setItem: () => {
+      throw new DOMException("full", "QuotaExceededError");
+    },
+    removeItem: () => undefined,
+    clear: () => undefined,
+    key: () => null,
+    length: 0,
+  };
+
+  it("keeps the occurrences coalesced during a send that is still pending", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    let release: (status: number) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        if (bodies.length > 1) {
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        return new Promise<Response>((resolve) => {
+          release = (status) => resolve(new Response(null, { status }));
+        });
+      })
+    );
+    install({ storage: brokenStorage as unknown as Storage });
+
+    reportError(new TypeError("a"), "offline-sync");
+    await settle();
+    expect(bodies).toHaveLength(1);
+    for (let i = 0; i < 3; i++) {
+      reportError(new TypeError("a"), "offline-sync");
+    }
+    await settle();
+    release(204);
+    await settle();
+
+    window.dispatchEvent(new Event("online"));
+    await settle();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.count).toBe(3);
+  });
+});

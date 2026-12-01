@@ -17,6 +17,10 @@ export const QUEUE_LIMIT = 50;
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** How long a repeat waits to be coalesced before it is sent. */
 const DEFAULT_FLUSH_DELAY_MS = 5000;
+/** First retry delay after a refused or failed send; doubles each time, up to the cap. */
+const RETRY_BASE_MS = 30_000;
+const RETRY_MAX_MS = 600_000;
+const DIGITS = /^\d+$/u;
 
 const AREA_RULE = /^[a-z][a-z0-9-]{1,39}$/u;
 const CLASS_RULE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u;
@@ -52,6 +56,22 @@ export interface ErrorIntakeOptions {
 }
 
 let idCounter = 0;
+
+/** Retry-After as milliseconds: a count of seconds, or an HTTP date. */
+function retryAfterMilliseconds(
+  value: string | null,
+  now: number
+): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (DIGITS.test(trimmed)) {
+    return Number(trimmed) * 1000;
+  }
+  const at = Date.parse(trimmed);
+  return Number.isFinite(at) ? Math.max(0, at - now) : undefined;
+}
 
 /** The error's class name, read from `name` (never the message). */
 export function errorClassName(error: unknown): string {
@@ -134,6 +154,8 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
   let memoryQueue: QueuedReport[] = [];
   const pending = new Map<string, ClientErrorBody>();
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
   let sending = false;
   let disposed = false;
 
@@ -197,7 +219,9 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     writeQueue(queue.slice(-QUEUE_LIMIT));
   };
 
-  const post = async (report: ClientErrorBody): Promise<number> => {
+  const post = async (
+    report: ClientErrorBody
+  ): Promise<{ status: number; retryAfterMs: number | undefined }> => {
     // Explicit fields only: the queue's internal id is never sent.
     const body: ClientErrorBody = {
       app: report.app,
@@ -214,13 +238,58 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
       keepalive: true,
       credentials: "omit",
     });
-    return response.status;
+    return {
+      status: response.status,
+      retryAfterMs: retryAfterMilliseconds(
+        response.headers.get("retry-after"),
+        clock()
+      ),
+    };
+  };
+
+  /**
+   * Schedules the next send after a refused or failed one, with no browser event
+   * needed. Retry-After is honoured; otherwise the wait doubles up to the cap.
+   */
+  const scheduleRetry = (retryAfterMs: number | undefined): void => {
+    if (disposed || retryTimer !== undefined) {
+      return;
+    }
+    failures += 1;
+    const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (failures - 1));
+    const delay = Math.min(RETRY_MAX_MS, retryAfterMs ?? backoff);
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void sendQueue();
+    }, delay);
+  };
+
+  /**
+   * Removes the submitted count from a row once it has been accepted. Re-reads
+   * first: a flush may have added occurrences to the row meanwhile, and those stay.
+   */
+  const dropSubmitted = (id: string, submitted: number): void => {
+    const current = readQueue();
+    const row = current.find((item) => item.id === id);
+    const remaining = row ? row.count - submitted : 0;
+    writeQueue(
+      current.flatMap((item) => {
+        if (item.id !== id) {
+          return [item];
+        }
+        return remaining > 0 ? [{ ...item, count: remaining }] : [];
+      })
+    );
   };
 
   /** Sends the queue oldest first. Stops at a network failure or a busy server; drops refused reports. */
   const sendQueue = async (): Promise<void> => {
     if (sending || disposed || navigator.onLine === false) {
       return;
+    }
+    if (retryTimer !== undefined) {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
     }
     sending = true;
     try {
@@ -231,30 +300,24 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
           writeQueue(readQueue().filter(isFresh));
           return;
         }
-        let status: number;
+        // Snapshot before the await: with the memory fallback `next` is the very
+        // object a coalesced occurrence mutates, so reading it later would be wrong.
+        const submitted = next.count;
+        let outcome: { status: number; retryAfterMs: number | undefined };
         try {
-          status = await post(next);
+          outcome = await post({ ...next });
         } catch {
-          // No signal: the report stays queued for the next online event.
+          // No signal (or the request failed): keep it and retry after a backoff.
+          scheduleRetry(undefined);
           return;
         }
-        if (status === 429 || status >= 500) {
-          // The server is busy or failing: keep it and try again later.
+        if (outcome.status === 429 || outcome.status >= 500) {
+          // The server is busy or failing: keep it and retry (Retry-After first).
+          scheduleRetry(outcome.retryAfterMs);
           return;
         }
-        // Re-read after the await. Only the submitted count leaves the row: a
-        // flush may have added occurrences to it meanwhile, and those must stay.
-        const current = readQueue();
-        const row = current.find((item) => item.id === next.id);
-        const remaining = row ? row.count - next.count : 0;
-        writeQueue(
-          current.flatMap((item) => {
-            if (item.id !== next.id) {
-              return [item];
-            }
-            return remaining > 0 ? [{ ...item, count: remaining }] : [];
-          })
-        );
+        failures = 0;
+        dropSubmitted(next.id, submitted);
       }
     } finally {
       sending = false;
@@ -336,6 +399,9 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     disposed = true;
     if (flushTimer !== undefined) {
       clearTimeout(flushTimer);
+    }
+    if (retryTimer !== undefined) {
+      clearTimeout(retryTimer);
     }
     window.removeEventListener(ERROR_REPORT_EVENT, onReport);
     window.removeEventListener("error", onScriptError);

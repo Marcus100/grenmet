@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
+from src.openapi_responses import RateLimitedBody
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 
@@ -99,7 +100,10 @@ async def get_probe(*, session: SessionDep, response: Response) -> ProbeReport:
     responses={
         413: {"model": ApiError, "description": "Report over 2 KB"},
         422: {"model": ApiError, "description": "Report breaks the intake rules"},
-        429: {"model": ApiError, "description": "Too many reports from this address"},
+        429: {
+            "model": RateLimitedBody,
+            "description": "Too many reports from this address",
+        },
     },
 )
 @limiter.limit("30/minute;300/hour")

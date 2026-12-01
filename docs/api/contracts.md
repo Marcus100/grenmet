@@ -1341,8 +1341,8 @@ public, anonymous, cookie-less intake for errors the phone apps catch (Printix f
 Body is strict JSON (`extra` refused): `app` (`printix`), `area` (short code), `error_class`
 (class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
 not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
-is 422 with no echo, 30 a minute and 300 an hour per address is 429, and a report that
-passes answers 204. It goes to Sentry with only the tags `app`, `area`, `error_class`,
+is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared
+`{error}` or `{detail}` rate-limit body), and a report that passes answers 204. It goes to Sentry with only the tags `app`, `area`, `error_class`,
 `digest` and `release` (ADR-0037), or only logs its arrival when Sentry is not configured.
 Additive: no existing route changes.
 

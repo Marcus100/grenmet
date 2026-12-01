@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ClientErrorReport } from "./ClientErrorReport.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 
 export type MonitoringReportClientErrorStatus204 = unknown;
 
@@ -20,11 +21,7 @@ export type MonitoringReportClientErrorStatus413 = ApiError;
  */
 export type MonitoringReportClientErrorStatus422 = ApiError;
 
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type MonitoringReportClientErrorStatus429 = ApiError;
+export type MonitoringReportClientErrorStatus429 = ApiError | ErrorMessage;
 
 /**
  * @description One error a phone app caught, sent once per coalesced group (ADR-0037).

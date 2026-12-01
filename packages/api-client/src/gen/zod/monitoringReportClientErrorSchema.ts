@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { clientErrorReportSchema } from "./clientErrorReportSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 
 export const monitoringReportClientErrorStatus204Schema = z.unknown();
 
@@ -15,8 +16,10 @@ export const monitoringReportClientErrorStatus413Schema =
 export const monitoringReportClientErrorStatus422Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
-export const monitoringReportClientErrorStatus429Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+export const monitoringReportClientErrorStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
 
 export const monitoringReportClientErrorResponseSchema =
   monitoringReportClientErrorStatus204Schema;
