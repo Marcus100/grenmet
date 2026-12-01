@@ -11,6 +11,7 @@ import inspect
 import re
 import uuid
 from datetime import UTC, timedelta
+from typing import Any
 
 import pyotp
 import pytest
@@ -422,9 +423,9 @@ def _template(path: str) -> str:
     return re.sub(r"\{[^}]*\}", "{}", path)
 
 
-def _api_routes(routes: object, prefix: str):
+def _api_routes(routes: Any, prefix: str):
     """Every APIRoute with its full path, through ``include_router`` wrappers."""
-    for route in routes:  # type: ignore[attr-defined]
+    for route in routes:
         inner = getattr(route, "original_router", None)
         if inner is not None:
             yield from _api_routes(inner.routes, prefix + route.include_context.prefix)
@@ -442,10 +443,10 @@ def _gate_names(dependant: object) -> set[str]:
     return found
 
 
-def _gates_inline(route: object) -> bool:
+def _gates_inline(route: Any) -> bool:
     """True when the endpoint itself calls ``step_up.require_step_up``."""
     try:
-        source = inspect.getsource(route.endpoint)  # type: ignore[attr-defined]
+        source = inspect.getsource(route.endpoint)
     except OSError, TypeError:
         return False
     return "step_up.require_step_up(" in source
