@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contacts import service as contacts_service
-from src.contacts.exceptions import ContactMergeError
+from src.contacts.exceptions import ContactErasedError, ContactMergeError
 from src.contacts.models import Contact
 from tests.factories import make_user
 from tests.organisations.support import make_org
@@ -40,10 +40,13 @@ async def test_a_merge_refuses_two_different_former_handles(
     keep_handle, drop_handle = keep.former_user_id, drop.former_user_id
     await db_async.commit()
 
-    with pytest.raises(ContactMergeError, match="Erase the contact"):
+    with pytest.raises(
+        ContactMergeError, match="Erase the contact whose details"
+    ) as refusal:
         await contacts_service.merge_contacts(
             db_async, actor, str(keep_id), str(drop_id), organisation_id=org
         )
+    assert "then merge" not in str(refusal.value)
     await db_async.rollback()
 
     refreshed = await db_async.get(Contact, keep_id)
@@ -54,6 +57,19 @@ async def test_a_merge_refuses_two_different_former_handles(
         keep_handle,
         drop_handle,
     )
+
+    # The recovery the message gives: erase the unwanted contact, keep the other.
+    await contacts_service.erase_contact(db_async, still_there)
+    await db_async.commit()
+    kept = await db_async.get(Contact, keep_id)
+    assert kept is not None
+    assert kept.erased_at is None
+    assert kept.former_user_id == keep_handle
+    # A merge after that erasure is refused, which is why the message says not to merge.
+    with pytest.raises(ContactErasedError):
+        await contacts_service.merge_contacts(
+            db_async, actor, str(keep_id), str(drop_id), organisation_id=org
+        )
 
 
 @pytest.mark.asyncio
@@ -67,15 +83,25 @@ async def test_a_merge_refuses_a_former_handle_beside_a_live_link(
     keep_id, drop_id = keep.id, drop.id
     await db_async.commit()
 
-    with pytest.raises(ContactMergeError, match="Erase the contact kept"):
+    with pytest.raises(ContactMergeError, match="Erase the contact kept") as refusal:
         await contacts_service.merge_contacts(
             db_async, actor, str(keep_id), str(drop_id), organisation_id=org
         )
+    assert "then merge" not in str(refusal.value)
     await db_async.rollback()
 
     still_there = await db_async.get(Contact, drop_id)
     assert still_there is not None
     assert still_there.former_user_id is not None
+
+    # The recovery the message gives: erase the deleted-account contact, keep the
+    # live-linked one as it is.
+    await contacts_service.erase_contact(db_async, still_there)
+    await db_async.commit()
+    live = await db_async.get(Contact, keep_id)
+    assert live is not None
+    assert live.erased_at is None
+    assert live.user_id is not None
 
 
 @pytest.mark.asyncio

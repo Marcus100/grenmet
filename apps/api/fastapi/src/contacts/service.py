@@ -476,15 +476,16 @@ async def merge_contacts(
         raise ContactMergeError(
             "Both contacts were kept for different deleted accounts, and one contact "
             "can keep only one of those links. Erase the contact whose details you no "
-            "longer need (erasure removes its link), then merge the other into the "
-            "contact you keep."
+            "longer need (erasure removes its link) and keep the other contact as it "
+            "is. Erased contacts cannot be merged, so do not merge afterwards."
         )
     if handles and (keep.user_id or drop.user_id) is not None:
         raise ContactMergeError(
             "One contact is kept for a deleted account and the other is linked to a "
             "live account. Keeping both would let that deleted account's erasure reach "
-            "the live account's record. Erase the contact kept for the deleted account, "
-            "then merge."
+            "the live account's record. Erase the contact kept for the deleted account "
+            "(erasure removes its link) and keep the other contact as it is. Erased "
+            "contacts cannot be merged, so do not merge afterwards."
         )
     audit_service.set_actor(session, actor.id)
     await session.execute(
