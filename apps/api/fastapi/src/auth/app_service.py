@@ -832,14 +832,29 @@ def _require_sso(app: AppDefinition) -> None:
     raise AppException("This app doesn't accept single sign-on", 404)
 
 
+#: The account app's own key (ADR-0057): account.barrels.gd manages the person's account.
+ACCOUNT_APP_KEY = "account"
+
+
 async def _account_session_user(
-    session: AsyncSession, session_token: str
+    session: AsyncSession, session_token: str, *, allow_account_app: bool = False
 ) -> tuple[LoginSession, User]:
-    """The live auth.barrels.gd session and its user; app sessions don't count."""
+    """The live session and its user, for the account page's own calls.
+
+    The auth.barrels.gd session always counts. With ``allow_account_app`` the
+    account app's own session counts too (ADR-0057), so account.barrels.gd can
+    list, join and leave apps. Every other registered app's session is refused,
+    and so is an inactive user. Handoffs never pass ``allow_account_app``: no app
+    session may mint access to another app.
+    """
     account = await service.get_active_session_by_secret(
         session=session, session_secret=session_token
     )
-    if account is None or is_registered(account.app_name):
+    if account is None:
+        raise AppException("Sign in again", 401)
+    if is_registered(account.app_name) and not (
+        allow_account_app and account.app_name == ACCOUNT_APP_KEY
+    ):
         raise AppException("Sign in again", 401)
     user = await service.get_user_by_id(session=session, user_id=account.user_id)
     if user is None or not user.is_active:
@@ -1089,7 +1104,9 @@ async def list_account_apps(
     *, session: AsyncSession, session_token: str
 ) -> list[AccountAppPublic]:
     """Every single sign-on app, and whether this account can use it now."""
-    _, user = await _account_session_user(session, session_token)
+    _, user = await _account_session_user(
+        session, session_token, allow_account_app=True
+    )
     apps: list[AccountAppPublic] = []
     for app in registered_apps():
         joined = await _uses_app(session, user, app)
@@ -1103,7 +1120,7 @@ async def list_account_apps(
                 and not joined
                 and user.registration_pending
                 and user.staff_access_requested_at is not None,
-                can_leave=_self_service(app),
+                can_leave=_self_service(app) and app.key != ACCOUNT_APP_KEY,
             )
         )
     return apps
@@ -1117,7 +1134,9 @@ async def join_account_app(
     Self-service apps join instantly; a staff app records an access request
     for an administrator to approve.
     """
-    _, user = await _account_session_user(session, session_token)
+    _, user = await _account_session_user(
+        session, session_token, allow_account_app=True
+    )
     if app.scope == "staff":
         if not app.allows(user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
@@ -1143,7 +1162,12 @@ async def leave_account_app(
     The account and every other app are untouched. Idempotent. Staff apps are
     granted by an administrator, so they can't be left here.
     """
-    _, user = await _account_session_user(session, session_token)
+    _, user = await _account_session_user(
+        session, session_token, allow_account_app=True
+    )
+    if app.key == ACCOUNT_APP_KEY:
+        # Leaving the account would end the very session that asks for it.
+        raise AppException("Your Barrels account can't be left from here.", 403)
     if not _self_service(app):
         raise AppException("Access to this app is managed by your administrators.", 403)
     role_id = await session.scalar(select(Role.id).where(Role.name == app.default_role))

@@ -41,8 +41,8 @@ from src.auth.schemas import (
     UserUpdateMe,
 )
 from src.dependencies import (
-    AccountUser,
     CurrentUser,
+    OwnAccountAnyUser,
     OwnAccountUser,
     RateLimitedAccountUser,
     RateLimitedOwnAccountUser,
@@ -168,7 +168,7 @@ async def _deliver_welcome_email(*, email_to: str) -> None:
         status.HTTP_200_OK: {"description": "Current user returned"},
     },
 )
-async def read_user_me(current_user: AccountUser) -> Any:
+async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     """
     Get current user.
     """
@@ -352,7 +352,7 @@ async def update_password_me(
     },
 )
 async def request_staff_access(
-    *, session: SessionDep, current_user: AccountUser
+    *, session: SessionDep, current_user: OwnAccountAnyUser
 ) -> Any:
     return await service.request_staff_access(session=session, user=current_user)
 
