@@ -7,7 +7,8 @@ spec: `docs/design/commit.md`.
 
 Commit is the Barrels Grenada engineering blog: one post per release describing
 what changed (owner, 30 Nov 2026: not weekly), written before the release cut
-so it reaches `main` with the release. It is a Barrels
+so it reaches `main` with the release; release notes still ship with every
+release (`docs/releases/`). It is a Barrels
 property; never add GAA or GMS marks, and never publish anything that is not
 already public (release notes, merged PRs, public docs). No client-confidential
 detail, personal data or internal hostnames.
