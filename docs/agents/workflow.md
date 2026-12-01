@@ -177,21 +177,30 @@ agent merge its own rule change).
 
   It refuses to run without the `codex` CLI. The PR is untrusted code, so it
   is never checked out (a checkout would run hooks the PR adds under
-  `.husky/_`): its files are unpacked with `git archive` into a private temp
-  directory with no `.git`, every `AGENTS.md`, `AGENTS.override.md`,
-  `CLAUDE.md`, `.codex/` and `.agents/` in that copy, at any depth, is
-  replaced by the base branch's, and every symlink is deleted. The diff is computed between commits: the head against its
-  merge-base, or with `--merged`, the merge commit against its first parent.
-  `codex exec` runs read-only with stdin closed, a minimal environment (no
-  `GH_*`, token or key variables; `HOME` is an empty scratch directory and
-  `CODEX_HOME` the real one, for the login) and a prompt that treats the diff
-  and files as untrusted data and the diff as the source of truth. The script prints the final message and the last
-  `Verdict:` line, which must name the reviewed sha (exit 0 clean, 1
-  blocking, 3 no valid verdict), deletes the temp directory unless `--keep` is
+  `.husky/_`). Its regular files are written from `git ls-tree` and
+  `git cat-file --batch` into a private temp directory: no `.git`, no
+  symlinks or submodules, and no `.gitattributes` processing, so
+  `export-ignore` cannot hide a file and `export-subst` cannot rewrite one.
+  Every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `.codex/` and
+  `.agents/` comes from the base branch, never from the PR. The diff is
+  computed between commits: the head against its merge-base, or with
+  `--merged`, the merge commit against its first parent. Codex's own
+  read-only sandbox still lets it read any host file, so the script runs it
+  inside bubblewrap (`bwrap`). Codex sees `/usr`, a few `/etc` files, its
+  toolchain, the copy (read-only) and the temp directory, and nothing else of
+  the home directory. Its `CODEX_HOME` is a copy of `auth.json` alone and its
+  `HOME` an empty directory, and its environment is an allow-list (no `GH_*`,
+  token or key variables). Without a working `bwrap` the script refuses;
+  `--unconfined` overrides that knowingly, and the header then says
+  UNCONFINED. The verdict is the exact last non-empty line of Codex's final
+  message, `Verdict: no blocking findings (<sha>)` or
+  `Verdict: blocking findings (<sha>)`. Anything else, such as quoting,
+  formatting, another sha or text after it, is no verdict (exit 3). Exit 0
+  clean, 1 blocking. The script deletes the temp directory unless `--keep` is
   given, and posts nothing to GitHub. **Exit 0 is advisory evidence for the
-  author, not a merge gate**: the merge rules above still decide.
-  The output can quote what the PR contains, secrets included: scan it for
-  secrets before quoting any of it in the PR comment.
+  author, not a merge gate**: the merge rules above still decide. The output
+  can quote what the PR contains, secrets included: scan it for secrets
+  before quoting any of it in the PR comment.
   **Model and effort.** Codex reviews use `gpt-6-sol` at high reasoning
   effort (owner, 1 Dec 2026; `gpt-6-astra` hit the plan's usage limit): the
   script defaults to it with `model_reasoning_effort=high`, takes `--model` or
