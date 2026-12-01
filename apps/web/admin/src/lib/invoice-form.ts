@@ -182,28 +182,57 @@ export function parsePayment(data: FormData): Parsed<PaymentBody> {
   };
 }
 
-/** Query parameter that carries a payment's key back after a failed submit. */
-export const PAYMENT_KEY_PARAM = "payment_key";
-
 /** A payment idempotency key as the form posts it (a UUID), or undefined. */
 export function parsePaymentKey(value: unknown): string | undefined {
   return typeof value === "string" && UUID.test(value) ? value : undefined;
 }
 
 /**
- * The `Idempotency-Key` the payment form renders with: the one a failed or
- * unknown-outcome submit carried back (`?payment_key=`), so the retry replays
- * a payment FastAPI may already have recorded instead of recording it twice;
- * otherwise a fresh one for a new payment. A confirmed success redirects
- * without the parameter, so the next payment always gets a new key.
+ * A refusal whose answer may come from a proxy after the origin committed the payment
+ * (408, 425, 429, and any 5xx): the payment may be recorded, so the outcome is unknown.
  */
-export function paymentKeyForView(
-  carried: string | string[] | undefined
-): string {
-  return (
-    parsePaymentKey(Array.isArray(carried) ? carried[0] : carried) ??
-    crypto.randomUUID()
-  );
+export function isUncertainStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+/** The values a payment form shows, as typed. */
+export interface PaymentValues {
+  amount: string;
+  method: string;
+  paid_date: string;
+  reference: string;
+}
+
+/**
+ * What the payment form keeps between submits, as action state. A failed or unknown
+ * outcome returns its key and the values it was sent with here, never through a URL:
+ * query strings reach access logs, error reports and browser history.
+ */
+export interface PaymentFormState {
+  /** Bumps on every outcome, so the form's focus effect runs once per outcome. */
+  attempt: number;
+  /** One key per payment attempt; a retry sends the same key. */
+  key: string;
+  notice?: NoticeCode;
+  values: PaymentValues;
+}
+
+/** The form before any submit: the outstanding balance, today, a fresh key. */
+export function initialPaymentState(
+  key: string,
+  outstandingMinor: number,
+  today: string
+): PaymentFormState {
+  return {
+    attempt: 0,
+    key,
+    values: {
+      amount: formatMinor(outstandingMinor).replaceAll(",", ""),
+      method: "bank_transfer",
+      paid_date: today,
+      reference: "",
+    },
+  };
 }
 
 export interface CustomerBody {
@@ -250,7 +279,11 @@ export const NOTICES = {
   },
   conflict: {
     tone: "problem",
-    text: "That conflicts with the invoice's current state or an existing record.",
+    text: "That conflicts with the invoice's current state or an existing record. If the payment details changed, start a new payment.",
+  },
+  unknown: {
+    tone: "problem",
+    text: "No answer came back, so the payment may or may not have been recorded. Check the payments list on this invoice before you retry. Retrying with the same details is safe.",
   },
   overpaid: {
     tone: "problem",
