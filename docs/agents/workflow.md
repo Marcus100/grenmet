@@ -131,9 +131,10 @@ Every PR, in this order:
    `true`, stop and report it under step 5 rather than retrying.
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
-   a PR comment that names the reviewer. A `risk:high` PR also has a clean
-   `security-reviewer` pass, named in the PR body, and a cross-family review
-   with no blocking finding (below).
+   a PR comment in the record format under [Review layers](#review-layers)
+   (`Reviewer:`, `Head:` and `Verdict:` lines). A `risk:high` PR also has a
+   clean `security-reviewer` pass, named in the PR body, and a cross-family
+   review with a clean verdict (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
    and continue only on exit 0. Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
@@ -157,27 +158,58 @@ pinned to the PR head:
 
 - **CI:** the facts. Required checks, `CI Success` and `Build Web Apps` green.
 - **CodeRabbit:** line-level coverage on every push. Every Major or Critical
-  inline finding is answered before the merge, as a reply in its own thread
-  (`gh api repos/Marcus100/grenmet/pulls/<num>/comments/<id>/replies -F body=@<file>`):
-  `Fixed in <sha>` (a commit on the PR), or `Not applicable: <reason>` or
-  `Won't fix: <reason>`. A finding that is outdated and whose file changed later
-  also counts. Minor and Trivial findings are advisory.
-- **Claude `code-reviewer`:** intent, scope and tests; a fresh-context review
-  posted as a PR comment naming the reviewer and the full head sha.
+  finding, inline or in a review body's outside-diff section, is answered
+  before the merge. Minor and Trivial findings are advisory.
+- **Claude `code-reviewer`:** intent, scope and tests.
 - **Claude `security-reviewer`:** abuse; required for `risk:high`, as the
   `Security review:` body line for the head.
-- **Codex:** a cross-family second opinion at high reasoning effort that reads
-  every changed file in full; required for `risk:high`, as a
-  `Cross-family review: Codex` comment naming the head.
+- **Cross-family reviewer:** Codex for a Claude-authored PR, Claude for a
+  Codex-authored one; a second opinion at high reasoning effort that reads every
+  changed file in full. Required for `risk:high`, with a clean verdict.
 
 A reviewer's claim that something is blocking is verified against the code
-before acting on it. Before any merge, run
-`node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate <num>`)
-and merge only on exit 0, with the command it prints. Exit 1 lists each FAIL;
+before acting on it.
+
+**Review record format.** One PR comment per reviewer, posted by a repository
+member (author association OWNER, MEMBER or COLLABORATOR; anyone else's
+comments are ignored), each line on its own:
+
+```text
+**Fresh-context review**            (or **Cross-family review: <reviewer>**)
+Reviewer: code-reviewer             (a *-reviewer role, codex or claude)
+Head: <full 40-character head sha>
+...findings...
+Verdict: no blocking findings       (clean: no blocking, no open, clean, approve, pass, LGTM)
+```
+
+The gate takes the latest record per reviewer for the head and its last
+`Verdict:` line, so a later record from one reviewer never overrides another's
+blocking verdict. A new push changes the head: post new records.
+
+**Answering CodeRabbit.** The safety hook refuses agent writes to
+`pulls/<num>/comments/<id>/replies`, so agents answer in a PR comment
+(`gh pr comment <num> --body-file <file>`), one line per finding, keyed by the
+inline comment id or, for an outside-diff finding, its `path:lines`:
+
+```text
+CodeRabbit 4734888930: Fixed in <sha>
+CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
+CodeRabbit 4734888931: Won't fix: <reason>
+```
+
+`Fixed in <sha>` counts only for a PR commit dated after the finding that
+changed the finding's file. A member's reply in the finding's own thread counts
+the same way. Being outdated answers nothing.
+
+**The gate.** Before any merge, run `node scripts/agents/review-gate.mjs <num>`
+(`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it
+prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
+FAIL, or WAIT while required checks are still running (wait, do not fix);
 exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
-and hand the PR to the owner. The gate reads GitHub over REST only and changes
-nothing; it also checks the `risk:*` label against `risk-tier.mjs` and refuses
-`Co-Authored-By` trailers.
+and hand the PR to the owner. It also fails a fork PR, an already merged PR, a
+`risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. Required
+check names come from `infra/github/rulesets.json` on the base branch and are
+matched by name, not by the app that reported them.
 
 ### Cross-family review for risk:high
 
@@ -220,9 +252,9 @@ agent merge its own rule change).
 - **Codex author, Claude reviewer.** A fresh-context Claude session or
   subagent given `.claude/agents/code-reviewer.md` and the diff, with the same
   untrusted-data instruction.
-- Post a PR comment that names the reviewer, its family, the full head sha, the
-  findings and the verdict, written by the author agent after reading the
-  output. Never paste the raw output: the repository is public. A new push
+- Post a PR comment in the record format under [Review layers](#review-layers)
+  (`**Cross-family review: Codex**`, `Reviewer:`, `Head:`, findings, then
+  `Verdict:`), written by the author agent after reading the output. Never paste the raw output: the repository is public. A new push
   changes the head, so review it again.
 - A session without the other family's tool (cloud sessions and routines have
   no `codex` CLI) does not merge a `risk:high` PR: it leaves the PR open with

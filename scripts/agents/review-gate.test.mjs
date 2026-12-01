@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { findBlockedPattern } from "../../.claude/hooks/block-dangerous-git.mjs";
 import {
   answer,
+  bodyFindings,
   checkCi,
   checkCodeRabbit,
   checkCommits,
@@ -11,10 +24,13 @@ import {
   checkOwnerPaths,
   checkRiskTier,
   classifyPath,
+  cleanVerdict,
   EXIT_FAIL,
   EXIT_OWNER_MERGE,
+  lastVerdict,
   makeApi,
   parseArgs,
+  parseRecord,
   render,
   runGate,
   severity,
@@ -23,29 +39,42 @@ import {
 const PENDING = /pending/u;
 const RISK_HIGH = /risk:high/u;
 const SECURITY_LINE = /Security review/u;
-const CODEX = /Codex/u;
+const CROSS = /Cross-family/u;
 const FINDING_11 = /service\.py:10 \(comment 11\)/u;
 const FINDING_12 = /comment 12/u;
+const FINDING_3 = /comment 3\)/u;
+const UNREADABLE = /severity unreadable/u;
 const QUERY = /\?.*$/u;
 const REPO_PREFIX = /^repos\/Marcus100\/grenmet\//u;
 const GRAPHQL = /graphql/iu;
 const PASS_HEAD = /^PASS {8}head/mu;
 const BLOCKED = /^BLOCKED/mu;
+const WAIT = /^WAIT:/mu;
 const OWNER_MERGE = /^OWNER-MERGE/mu;
 const USAGE = /Usage/u;
 const FULL_SHA_HINT = /40-character/u;
+const FORK = /fork PR/u;
+const MERGED = /already merged/u;
+const INCOMPLETE = /incomplete/u;
+
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 const FIX = "c".repeat(40);
+const OTHER = "d".repeat(40);
+const PATH = "apps/api/fastapi/src/example/service.py";
+const OUTSIDE_PATH = "packages/ui/src/lib/sentry-privacy.ts";
 const REQUIRED = new Set(["Biome Check", "CI Success", "Build Web Apps"]);
 const HUMAN = { login: "Marcus100", type: "User" };
+const STRANGER = { login: "someone-else", type: "User" };
 const RABBIT = { login: "coderabbitai[bot]", type: "Bot" };
 const CODEX_APP = { login: "chatgpt-codex-connector[bot]", type: "Bot" };
+const GATE = fileURLToPath(new URL("./review-gate.mjs", import.meta.url));
 
 const icon = (level) =>
   `<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src="https://example.test/${level.toLowerCase()}-16.svg" alt=""></picture> ${level}** · **Functional Correctness**\n\n**Handle the empty case.**\n\nBody text that says Major things.`;
 
 const finding = (id, level, extra = {}) => ({
+  author_association: "NONE",
   body: icon(level),
   commit_id: HEAD,
   created_at: "2026-11-30T10:00:00Z",
@@ -53,34 +82,57 @@ const finding = (id, level, extra = {}) => ({
   line: 10,
   original_commit_id: OLD,
   original_line: 10,
-  path: "apps/api/fastapi/src/example/service.py",
+  path: PATH,
   position: 4,
   user: RABBIT,
   ...extra,
 });
 
-const reply = (id, inReplyTo, body, user = HUMAN) => ({
+const reply = (id, inReplyTo, body, extra = {}) => ({
+  author_association: "OWNER",
   body,
   created_at: "2026-11-30T11:00:00Z",
   id,
   in_reply_to_id: inReplyTo,
-  path: "apps/api/fastapi/src/example/service.py",
-  user,
+  path: PATH,
+  user: HUMAN,
+  ...extra,
 });
 
-const freshReview = (sha = HEAD, verdict = "no blocking findings") => ({
-  body: `**Review record: code-reviewer (fresh context), head ${sha}. Verdict: ${verdict}.**`,
+const comment = (body, extra = {}) => ({
+  author_association: "OWNER",
+  body,
   created_at: "2026-11-30T12:00:00Z",
   html_url: "https://github.test/c/1",
   user: HUMAN,
+  ...extra,
 });
 
-const codexComment = (sha = HEAD) => ({
-  body: `**Cross-family review: Codex (OpenAI family)**\n\nCross-family review of head \`${sha}\`. No blocking findings.`,
-  created_at: "2026-11-30T12:30:00Z",
-  html_url: "https://github.test/c/2",
-  user: HUMAN,
-});
+const record = (
+  heading,
+  reviewer,
+  sha = HEAD,
+  verdict = "no blocking findings"
+) =>
+  `**${heading}**\n\nReviewer: ${reviewer}\nHead: \`${sha}\`\n\nFindings: none.\n\nVerdict: ${verdict}`;
+
+const fresh = (
+  reviewer = "code-reviewer",
+  sha = HEAD,
+  verdict = "no blocking findings",
+  extra = {}
+) => comment(record("Fresh-context review", reviewer, sha, verdict), extra);
+
+const cross = (
+  reviewer = "Codex",
+  sha = HEAD,
+  verdict = "no blocking findings",
+  extra = {}
+) =>
+  comment(record(`Cross-family review: ${reviewer}`, reviewer, sha, verdict), {
+    created_at: "2026-11-30T12:30:00Z",
+    ...extra,
+  });
 
 const run = (name, conclusion = "success", id = 1) => ({
   conclusion,
@@ -89,31 +141,48 @@ const run = (name, conclusion = "success", id = 1) => ({
   status: "completed",
 });
 
+const commitEntry = (sha, message, date = "2026-11-30T09:00:00Z") => ({
+  commit: { committer: { date }, message },
+  sha,
+});
+
+const REPO_REF = { full_name: "Marcus100/grenmet" };
+
 function data(overrides = {}) {
+  const commits = overrides.commits ?? [
+    commitEntry(HEAD, "feat(api): example"),
+    commitEntry(FIX, "fix(api): handle empty case", "2026-11-30T10:30:00Z"),
+  ];
+  const files = overrides.files ?? [{ filename: PATH }];
   const base = {
-    changedSince: () => new Set(),
     checkRuns: [run("Biome Check"), run("CI Success"), run("Build Web Apps")],
-    commits: [
-      { commit: { message: "fix(api): handle empty case" }, sha: FIX },
-      { commit: { message: "feat(api): example" }, sha: HEAD },
-    ],
-    files: [{ filename: "apps/api/fastapi/src/example/service.py" }],
+    commitFiles: (sha) => (sha === FIX ? new Set([PATH]) : new Set()),
     head: HEAD,
-    issueComments: [freshReview()],
+    issueComments: [fresh()],
     number: 7,
-    pull: {
-      base: { ref: "dev" },
-      body: "Fixes #1",
-      draft: false,
-      head: { sha: HEAD },
-      labels: [{ name: "risk:standard" }],
-      state: "open",
-    },
+    required: REQUIRED,
     reviewComments: [],
     reviews: [],
     statuses: [],
   };
-  return { ...base, ...overrides, pull: { ...base.pull, ...overrides.pull } };
+  const pull = {
+    base: { ref: "dev", repo: REPO_REF },
+    body: "Fixes #1",
+    changed_files: files.length,
+    commits: commits.length,
+    draft: false,
+    head: { repo: REPO_REF, sha: HEAD },
+    labels: [{ name: "risk:standard" }],
+    merged_at: null,
+    state: "open",
+  };
+  return {
+    ...base,
+    ...overrides,
+    commits,
+    files,
+    pull: { ...pull, ...overrides.pull },
+  };
 }
 
 // 1. Head
@@ -122,29 +191,49 @@ test("head passes on an open dev PR and pins to the head sha", () => {
   assert.equal(checkHead(data(), HEAD).status, "PASS");
 });
 
-test("head fails on a moved head, a draft or a non-dev base", () => {
+test("head fails on a moved head, a draft, a closed PR or a non-dev base", () => {
   assert.equal(checkHead(data(), OLD).status, "FAIL");
   assert.equal(checkHead(data({ pull: { draft: true } })).status, "FAIL");
   assert.equal(checkHead(data({ pull: { state: "closed" } })).status, "FAIL");
-  assert.equal(
-    checkHead(
-      data({ pull: { merged_at: "2026-11-30T12:00:00Z", state: "closed" } })
-    ).status,
-    "PASS"
+  const staging = data({ pull: { base: { ref: "staging", repo: REPO_REF } } });
+  assert.equal(checkHead(staging).status, "FAIL");
+});
+
+test("head fails on an already merged PR", () => {
+  const merged = checkHead(
+    data({ pull: { merged_at: "2026-11-30T12:00:00Z", state: "closed" } })
   );
-  assert.equal(
-    checkHead(data({ pull: { base: { ref: "staging" } } })).status,
-    "FAIL"
+  assert.equal(merged.status, "FAIL");
+  assert.match(merged.details.join(" "), MERGED);
+});
+
+test("head fails on a fork PR", () => {
+  const fork = checkHead(
+    data({
+      pull: { head: { repo: { full_name: "stranger/grenmet" }, sha: HEAD } },
+    })
+  );
+  assert.equal(fork.status, "FAIL");
+  assert.match(fork.details.join(" "), FORK);
+});
+
+test("head fails when the file or commit list is shorter than GitHub's count", () => {
+  assert.match(
+    checkHead(data({ pull: { changed_files: 5 } })).details.join(" "),
+    INCOMPLETE
+  );
+  assert.match(
+    checkHead(data({ pull: { commits: 300 } })).details.join(" "),
+    INCOMPLETE
   );
 });
 
 // 2. CI
 test("ci passes when every required check and both gate jobs are green", () => {
-  const outcome = checkCi(data(), REQUIRED);
-  assert.equal(outcome.status, "PASS");
+  assert.equal(checkCi(data(), REQUIRED).status, "PASS");
 });
 
-test("ci fails on a red, pending or missing required check", () => {
+test("ci fails on a red or never-reported required check", () => {
   const red = data({
     checkRuns: [run("Biome Check", "failure"), run("CI Success")],
   });
@@ -154,14 +243,18 @@ test("ci fails on a red, pending or missing required check", () => {
     "Biome Check: fail",
     "Build Web Apps: missing",
   ]);
+});
+
+test("ci says WAIT, not FAIL, while required checks are still running", () => {
   const pending = data({
     checkRuns: [
       run("Biome Check"),
-      run("CI Success"),
       { id: 2, name: "Build Web Apps", status: "in_progress" },
     ],
   });
-  assert.match(checkCi(pending, REQUIRED).details[0], PENDING);
+  const outcome = checkCi(pending, REQUIRED);
+  assert.equal(outcome.status, "WAIT");
+  assert.match(outcome.details[0], PENDING);
 });
 
 test("ci reads the latest rerun and falls back to commit statuses", () => {
@@ -183,10 +276,7 @@ test("ci fails closed when the required list is unknown", () => {
 // 3. Risk tier
 test("risk tier passes when the label is at or above the computed tier", () => {
   assert.equal(checkRiskTier(data()).status, "PASS");
-  const docs = data({
-    files: [{ filename: "docs/example.md" }],
-    pull: { labels: [{ name: "risk:standard" }] },
-  });
+  const docs = data({ files: [{ filename: "docs/example.md" }] });
   assert.equal(checkRiskTier(docs).status, "PASS");
 });
 
@@ -213,79 +303,142 @@ test("risk tier counts the old name of a renamed file", () => {
 });
 
 // 4. Fresh-context review
-test("fresh review passes on a record naming a reviewer and the head", () => {
+test("records need a heading, a known reviewer, a Head line and a Verdict line", () => {
+  assert.deepEqual(
+    parseRecord(record("Fresh-context review", "code-reviewer")),
+    {
+      head: HEAD,
+      kind: "fresh",
+      reviewer: "code-reviewer",
+      verdict: "no blocking findings",
+    }
+  );
+  assert.equal(parseRecord("Thanks, merged after the review."), null);
+  const prose = parseRecord("Review record for a PR: no reviewer was used.");
+  assert.equal(prose.reviewer, null);
+  assert.equal(prose.head, null);
+  const noReviewer = parseRecord(
+    `**Review record**\nno reviewer ran\nHead: ${HEAD}\nVerdict: clean`
+  );
+  assert.equal(noReviewer.reviewer, null);
+  assert.equal(parseRecord(record("Review record", "someone")).reviewer, null);
+});
+
+test("the last line-anchored Verdict wins; a clean verdict is required", () => {
+  assert.equal(
+    lastVerdict(
+      "Verdict: blocking findings\n...\n**Verdict: no blocking findings**"
+    ),
+    "no blocking findings"
+  );
+  assert.equal(lastVerdict("The verdict was fine. no Verdict: here"), null);
+  for (const verdict of [
+    "no blocking findings",
+    "no open findings",
+    "clean",
+    "approve",
+    "pass",
+    "LGTM",
+  ])
+    assert.ok(cleanVerdict(verdict), verdict);
+  for (const verdict of ["blocking findings", "one major, being fixed", null])
+    assert.ok(!cleanVerdict(verdict), String(verdict));
+});
+
+test("fresh review passes on a member's clean record for the head", () => {
   assert.equal(checkFreshReview(data()).status, "PASS");
-  const headed = data({
-    issueComments: [
-      {
-        ...freshReview(),
-        body: `**Fresh-context review of head \`${HEAD}\`** (code-reviewer): no blocking findings.`,
-      },
-    ],
+  const reviewBody = data({
+    issueComments: [],
+    reviews: [{ ...fresh(), submitted_at: "2026-11-30T12:00:00Z" }],
   });
-  assert.equal(checkFreshReview(headed).status, "PASS");
+  assert.equal(checkFreshReview(reviewBody).status, "PASS");
 });
 
-test("fresh review fails for an older head, a bot, or no reviewer named", () => {
-  assert.equal(
-    checkFreshReview(data({ issueComments: [freshReview(OLD)] })).status,
-    "FAIL"
-  );
-  assert.equal(
-    checkFreshReview(
-      data({ issueComments: [{ ...freshReview(), user: RABBIT }] })
-    ).status,
-    "FAIL"
-  );
-  assert.equal(
-    checkFreshReview(
-      data({
-        issueComments: [
-          { ...freshReview(), body: `Review record for ${HEAD}: fine.` },
-        ],
-      })
-    ).status,
-    "FAIL"
-  );
+test("fresh review fails for an older head, a bot, a non-member or no Verdict line", () => {
+  for (const issueComments of [
+    [fresh("code-reviewer", OLD)],
+    [fresh("code-reviewer", HEAD, undefined, { user: RABBIT })],
+    [
+      fresh("code-reviewer", HEAD, undefined, {
+        author_association: "CONTRIBUTOR",
+        user: STRANGER,
+      }),
+    ],
+    [
+      comment(
+        `**Fresh-context review**\nReviewer: code-reviewer\nHead: ${HEAD}`
+      ),
+    ],
+  ])
+    assert.equal(checkFreshReview(data({ issueComments })).status, "FAIL");
 });
 
-test("fresh review fails when the latest record has a blocking verdict", () => {
+test("fresh review fails when a reviewer's latest record is blocking", () => {
   const blocking = data({
-    issueComments: [freshReview(HEAD, "one major, being fixed")],
+    issueComments: [
+      fresh(),
+      fresh("code-reviewer", HEAD, "one major, being fixed", {
+        created_at: "2026-11-30T13:00:00Z",
+      }),
+    ],
   });
   assert.equal(checkFreshReview(blocking).status, "FAIL");
 });
 
+test("one reviewer's later record cannot override another's blocking verdict", () => {
+  const mixed = data({
+    issueComments: [
+      fresh("code-reviewer", HEAD, "blocking findings"),
+      fresh("security-reviewer", HEAD, "no open findings", {
+        created_at: "2026-11-30T13:00:00Z",
+      }),
+      cross("Codex", HEAD, "no blocking findings", {
+        created_at: "2026-11-30T14:00:00Z",
+      }),
+    ],
+  });
+  assert.equal(checkFreshReview(mixed).status, "FAIL");
+});
+
 // 5. risk:high
+const SECURITY_BODY = `Fixes #1\n\nSecurity review: no open findings (security-reviewer, ${HEAD})`;
 const high = (overrides = {}) =>
   data({
     ...overrides,
     pull: {
-      body: `Fixes #1\n\nSecurity review: no open findings (security-reviewer, ${HEAD})`,
+      body: SECURITY_BODY,
       labels: [{ name: "risk:high" }],
       ...overrides.pull,
     },
   });
+const appReview = (state, body = "") => ({
+  body,
+  commit_id: HEAD,
+  state,
+  submitted_at: "2026-11-30T12:00:00Z",
+  user: CODEX_APP,
+});
 
 test("high risk is skipped below risk:high", () => {
   assert.equal(checkHighRisk(data()).status, "SKIP");
 });
 
-test("high risk passes with the security line and a Codex comment or app review", () => {
+test("high risk passes with the security line and a clean cross-family record", () => {
   assert.equal(
-    checkHighRisk(high({ issueComments: [freshReview(), codexComment()] }))
-      .status,
+    checkHighRisk(high({ issueComments: [fresh(), cross()] })).status,
     "PASS"
   );
-  const app = high({
-    reviews: [{ body: "", commit_id: HEAD, user: CODEX_APP }],
+  const claudeReviewsCodex = high({
+    issueComments: [fresh(), cross("code-reviewer")],
   });
+  assert.equal(checkHighRisk(claudeReviewsCodex).status, "PASS");
+  const app = high({ reviews: [appReview("APPROVED")] });
   assert.equal(checkHighRisk(app).status, "PASS");
 });
 
-test("high risk fails on a stale security sha or a missing Codex review", () => {
+test("high risk fails on a stale security sha or a missing cross-family record", () => {
   const stale = high({
-    issueComments: [codexComment()],
+    issueComments: [cross()],
     pull: {
       body: `Security review: no open findings (security-reviewer, ${OLD})`,
     },
@@ -293,15 +446,48 @@ test("high risk fails on a stale security sha or a missing Codex review", () => 
   const outcome = checkHighRisk(stale);
   assert.equal(outcome.status, "FAIL");
   assert.match(outcome.details[0], SECURITY_LINE);
-  const noCodex = high({ issueComments: [codexComment(OLD)] });
-  assert.match(checkHighRisk(noCodex).details[0], CODEX);
+  const noCross = high({ issueComments: [cross("Codex", OLD)] });
+  assert.match(checkHighRisk(noCross).details[0], CROSS);
+});
+
+test("high risk fails when the cross-family verdict is blocking", () => {
+  const blocking = high({
+    issueComments: [cross("Codex", HEAD, "blocking findings")],
+  });
+  assert.equal(checkHighRisk(blocking).status, "FAIL");
+  const later = high({
+    issueComments: [
+      cross(),
+      cross("Codex", HEAD, "blocking findings", {
+        created_at: "2026-11-30T15:00:00Z",
+      }),
+    ],
+  });
+  assert.equal(checkHighRisk(later).status, "FAIL");
+  const appComment = high({
+    reviews: [appReview("COMMENTED", "Verdict: blocking findings")],
+  });
+  assert.equal(checkHighRisk(appComment).status, "FAIL");
+  const stranger = high({
+    issueComments: [
+      cross("Codex", HEAD, undefined, {
+        author_association: "NONE",
+        user: STRANGER,
+      }),
+    ],
+  });
+  assert.equal(checkHighRisk(stranger).status, "FAIL");
 });
 
 // 6. CodeRabbit
-test("severity reads CodeRabbit's header, not the finding text", () => {
+test("severity reads CodeRabbit's header in both formats, not the finding text", () => {
   assert.equal(severity(icon("Major")), "major");
   assert.equal(severity(icon("Critical")), "critical");
   assert.equal(severity(icon("Minor")), "minor");
+  assert.equal(
+    severity("_⚠️ Potential issue_ | _🟠 Major_\n\n**Fix it.**\n\nDetails."),
+    "major"
+  );
   assert.equal(severity("**Tidy this.**\n\nNo marker here at all."), "unknown");
 });
 
@@ -317,41 +503,76 @@ test("coderabbit passes with no findings and reports minors as INFO", () => {
 
 test("coderabbit fails on an unanswered Major or Critical with path:line and id", () => {
   const outcome = checkCodeRabbit(
-    data({
-      reviewComments: [finding(11, "Major"), finding(12, "Critical")],
-    })
+    data({ reviewComments: [finding(11, "Major"), finding(12, "Critical")] })
   );
   assert.equal(outcome.status, "FAIL");
   assert.match(outcome.details[0], FINDING_11);
   assert.match(outcome.details[1], FINDING_12);
 });
 
-test("a 'Fixed in <sha>' reply answers only when the sha is a PR commit", () => {
-  const fixed = data({
-    reviewComments: [
-      finding(1, "Major"),
-      reply(2, 1, `Fixed in ${FIX.slice(0, 9)}.`),
-    ],
+test("coderabbit fails on a finding whose severity cannot be read", () => {
+  const unknown = finding(1, "Major", {
+    body: "**Tidy this.**\n\nNo marker.",
   });
-  assert.equal(checkCodeRabbit(fixed).status, "PASS");
-  const unknown = data({
-    reviewComments: [
-      finding(1, "Major"),
-      reply(2, 1, `Fixed in ${"d".repeat(9)}.`),
-    ],
-  });
-  assert.equal(checkCodeRabbit(unknown).status, "FAIL");
+  const outcome = checkCodeRabbit(data({ reviewComments: [unknown] }));
+  assert.equal(outcome.status, "FAIL");
+  assert.match(outcome.details[0], UNREADABLE);
 });
 
-test("'Not applicable:' and 'Won't fix:' replies need a reason", () => {
-  for (const body of [
+test("a CodeRabbit finding posted as a reply in a thread still counts", () => {
+  const thread = data({
+    reviewComments: [
+      finding(1, "Minor"),
+      reply(2, 1, "Not applicable: the value is never user supplied."),
+      finding(3, "Major", {
+        created_at: "2026-11-30T11:30:00Z",
+        in_reply_to_id: 1,
+      }),
+      finding(4, "Minor", { body: "Thanks, noted.", in_reply_to_id: 1 }),
+    ],
+  });
+  const outcome = checkCodeRabbit(thread);
+  assert.equal(outcome.status, "FAIL");
+  assert.match(outcome.details[0], FINDING_3);
+});
+
+test("'Fixed in <sha>' needs a PR commit after the finding that touched its file", () => {
+  const ok = data({
+    issueComments: [
+      fresh(),
+      comment(`CodeRabbit 1: Fixed in ${FIX.slice(0, 9)}`),
+    ],
+    reviewComments: [finding(1, "Major")],
+  });
+  assert.equal(checkCodeRabbit(ok).status, "PASS");
+  const inThread = data({
+    reviewComments: [finding(1, "Major"), reply(2, 1, `Fixed in ${FIX}`)],
+  });
+  assert.equal(checkCodeRabbit(inThread).status, "PASS");
+  // OTHER is not a PR commit; HEAD predates the finding and did not touch it.
+  for (const sha of [OTHER, HEAD]) {
+    const weak = data({
+      reviewComments: [finding(1, "Major"), reply(2, 1, `Fixed in ${sha}`)],
+    });
+    assert.equal(checkCodeRabbit(weak).status, "FAIL", sha);
+  }
+  const otherFile = data({
+    commitFiles: () => new Set(["docs/other.md"]),
+    reviewComments: [finding(1, "Major"), reply(2, 1, `Fixed in ${FIX}`)],
+  });
+  assert.equal(checkCodeRabbit(otherFile).status, "FAIL");
+});
+
+test("'Not applicable:' and 'Won't fix:' answers need a reason", () => {
+  for (const text of [
     "Not applicable: the value is never user supplied.",
     "Won't fix: tracked in #12 for the next release.",
   ]) {
     const answered = data({
-      reviewComments: [finding(1, "Major"), reply(2, 1, body)],
+      issueComments: [fresh(), comment(`Answers:\n\nCodeRabbit 1: ${text}`)],
+      reviewComments: [finding(1, "Major")],
     });
-    assert.equal(checkCodeRabbit(answered).status, "PASS", body);
+    assert.equal(checkCodeRabbit(answered).status, "PASS", text);
   }
   const bare = data({
     reviewComments: [finding(1, "Major"), reply(2, 1, "Not applicable:")],
@@ -359,49 +580,85 @@ test("'Not applicable:' and 'Won't fix:' replies need a reason", () => {
   assert.equal(checkCodeRabbit(bare).status, "FAIL");
 });
 
-test("replies from bots, other threads or before the finding do not count", () => {
-  const bot = data({
+test("answers from bots, non-members, other ids or before the finding do not count", () => {
+  const ignored = data({
+    issueComments: [
+      comment("CodeRabbit 1: Won't fix: by a stranger.", {
+        author_association: "NONE",
+        user: STRANGER,
+      }),
+      comment("CodeRabbit 99: Won't fix: another finding."),
+      comment("CodeRabbit 1: Won't fix: too early.", {
+        created_at: "2026-11-29T00:00:00Z",
+      }),
+    ],
     reviewComments: [
       finding(1, "Major"),
-      reply(2, 1, `Fixed in ${FIX}`, RABBIT),
-      reply(3, 99, `Fixed in ${FIX}`),
-      { ...reply(4, 1, `Fixed in ${FIX}`), created_at: "2026-11-29T00:00:00Z" },
+      reply(2, 1, "Won't fix: said the bot.", { user: RABBIT }),
+      reply(3, 99, "Won't fix: wrong thread."),
     ],
   });
-  assert.equal(checkCodeRabbit(bot).status, "FAIL");
+  assert.equal(checkCodeRabbit(ignored).status, "FAIL");
 });
 
-test("an outdated finding counts as answered only when its file changed later", () => {
-  const outdated = finding(1, "Major", {
-    commit_id: OLD,
-    line: null,
-    position: null,
+test("an outdated finding is not answered by being outdated", () => {
+  const outdated = finding(1, "Major", { line: null, position: null });
+  assert.equal(answer(outdated, data(), ["1"]), null);
+});
+
+const OUTSIDE_DIFF = `> **⚠️ Outside diff range comments (1)**
+>
+> <details>
+> <summary><strong><picture><img src="https://example.test/major-16.svg" alt=""></picture> Major</strong> · Narrow the rule lookup. · <code>sentry-privacy.ts:96-105</code></summary><blockquote>
+>
+> \`${OUTSIDE_PATH}:96-105\`
+> **Major** · **Functional Correctness**`;
+
+test("Major findings in CodeRabbit review bodies are read and must be answered", () => {
+  const reviews = [
+    {
+      body: OUTSIDE_DIFF,
+      id: 55,
+      submitted_at: "2026-11-30T10:00:00Z",
+      user: RABBIT,
+    },
+  ];
+  assert.deepEqual(
+    bodyFindings(reviews).map((entry) => [entry.key, entry.level]),
+    [[`${OUTSIDE_PATH}:96-105`, "major"]]
+  );
+  assert.equal(checkCodeRabbit(data({ reviews })).status, "FAIL");
+  const answered = data({
+    commitFiles: (sha) => (sha === FIX ? new Set([OUTSIDE_PATH]) : new Set()),
+    issueComments: [
+      fresh(),
+      comment(`CodeRabbit ${OUTSIDE_PATH}:96-105: Fixed in ${FIX}`),
+    ],
+    reviews,
   });
-  const touched = data({
-    changedSince: (sha) => (sha === OLD ? new Set([outdated.path]) : new Set()),
-    reviewComments: [outdated],
-  });
-  assert.equal(answer(outdated, touched), "outdated, file changed since");
-  assert.equal(checkCodeRabbit(touched).status, "PASS");
-  const untouched = data({ reviewComments: [outdated] });
-  assert.equal(checkCodeRabbit(untouched).status, "FAIL");
-  const unknown = data({
-    changedSince: () => null,
-    reviewComments: [outdated],
-  });
-  assert.equal(checkCodeRabbit(unknown).status, "FAIL");
+  assert.equal(checkCodeRabbit(answered).status, "PASS");
+});
+
+test("the safety hook lets agents post answers as PR comments but not thread replies", () => {
+  assert.equal(
+    findBlockedPattern(
+      "gh api repos/Marcus100/grenmet/issues/7/comments -F body=@answers.md"
+    ),
+    undefined
+  );
+  assert.notEqual(
+    findBlockedPattern(
+      "gh api -X POST repos/Marcus100/grenmet/pulls/7/comments/11/replies -F body=@reply.md"
+    ),
+    undefined
+  );
 });
 
 // 7. Commits
 test("commits pass without and fail with a co-author trailer", () => {
   assert.equal(checkCommits(data()).status, "PASS");
   const trailer = data({
-    commits: [
-      {
-        commit: { message: "fix: x\n\nCo-Authored-By: Someone <a@b.test>" },
-        sha: FIX,
-      },
-    ],
+    commits: [commitEntry(FIX, "fix: x\n\nCo-Authored-By: Someone <a@b.test>")],
   });
   assert.equal(checkCommits(trailer).status, "FAIL");
 });
@@ -436,25 +693,35 @@ test("owner paths pass for ordinary files and stop on owner-merge files", () => 
 });
 
 test("owner paths fail closed on an unexpected hook message", () => {
-  const outcome = checkOwnerPaths(data(), () => "something new");
-  assert.equal(outcome.status, "FAIL");
+  assert.equal(checkOwnerPaths(data(), () => "something new").status, "FAIL");
 });
 
 // Wiring
-function fakeApi(pages, calls = []) {
-  return (path, options = {}) => {
-    calls.push({ options, path });
-    const key = path.replace(QUERY, "").replace(REPO_PREFIX, "");
-    if (!(key in pages)) throw new Error(`unexpected ${path}`);
-    return pages[key];
-  };
-}
+const RULESETS = [
+  {
+    name: "Protect dev",
+    rules: [
+      {
+        parameters: {
+          required_status_checks: [...REQUIRED].map((context) => ({
+            context,
+          })),
+        },
+        type: "required_status_checks",
+      },
+    ],
+  },
+];
 
 function pagesFor(overrides = {}) {
   const d = data();
   return {
-    "commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs": d.checkRuns,
-    "commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status": { statuses: [] },
+    [`commits/${HEAD}/check-runs`]: d.checkRuns,
+    [`commits/${HEAD}/status`]: { statuses: [] },
+    [`commits/${FIX}`]: { files: [{ filename: PATH }] },
+    "contents/infra/github/rulesets.json": {
+      content: Buffer.from(JSON.stringify(RULESETS)).toString("base64"),
+    },
     "issues/7/comments": d.issueComments,
     "pulls/7": d.pull,
     "pulls/7/comments": [],
@@ -465,43 +732,77 @@ function pagesFor(overrides = {}) {
   };
 }
 
+function fakeApi(pages, calls = []) {
+  return (path, options = {}) => {
+    calls.push({ options, path });
+    const key = path.replace(QUERY, "").replace(REPO_PREFIX, "");
+    if (!(key in pages)) throw new Error(`unexpected ${path}`);
+    return pages[key];
+  };
+}
+
 test("runGate exits 0 when every check passes and prints the merge command", () => {
   const calls = [];
-  const outcome = runGate(7, {
-    api: fakeApi(pagesFor(), calls),
-    required: REQUIRED,
-  });
-  assert.equal(outcome.exitCode, 0);
+  const outcome = runGate(7, { api: fakeApi(pagesFor(), calls) });
+  assert.equal(outcome.exitCode, 0, render(7, outcome));
   assert.ok(
     calls.every(({ path }) => path.startsWith("repos/Marcus100/grenmet/"))
   );
   assert.ok(calls.every(({ path }) => !GRAPHQL.test(path)));
+  assert.ok(calls.some(({ path }) => path.endsWith("rulesets.json?ref=dev")));
   const text = render(7, outcome);
   assert.match(text, PASS_HEAD);
-  assert.match(text, new RegExp(`--match-head-commit ${HEAD}$`, "u"));
+  assert.ok(text.endsWith(`--match-head-commit ${HEAD}`));
 });
 
-test("runGate exits 1 on any FAIL and 3 on owner-merge", () => {
+test("runGate exits 1 on FAIL, 1 with a WAIT line on pending CI, and 3 on owner-merge", () => {
   const failing = runGate(7, {
     api: fakeApi(pagesFor({ "issues/7/comments": [] })),
-    required: REQUIRED,
   });
   assert.equal(failing.exitCode, EXIT_FAIL);
   assert.match(render(7, failing), BLOCKED);
+  const waiting = runGate(7, {
+    api: fakeApi(
+      pagesFor({
+        [`commits/${HEAD}/check-runs`]: [
+          run("Biome Check"),
+          run("CI Success"),
+          { id: 3, name: "Build Web Apps", status: "queued" },
+        ],
+      })
+    ),
+  });
+  assert.equal(waiting.exitCode, EXIT_FAIL);
+  assert.match(render(7, waiting), WAIT);
   const owner = runGate(7, {
     api: fakeApi(
       pagesFor({ "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }] })
     ),
-    required: REQUIRED,
   });
   assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
   assert.match(render(7, owner), OWNER_MERGE);
 });
 
-test("runGate fails when GitHub cannot be read", () => {
-  const outcome = runGate(7, { api: fakeApi({}), required: REQUIRED });
+test("FAIL and OWNER-MERGE together exit 3 and still print the FAIL", () => {
+  const both = runGate(7, {
+    api: fakeApi(
+      pagesFor({
+        "issues/7/comments": [],
+        "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+      })
+    ),
+  });
+  assert.equal(both.exitCode, EXIT_OWNER_MERGE);
+  assert.ok(both.results.some((entry) => entry.status === "FAIL"));
+});
+
+test("runGate fails when GitHub or the rulesets cannot be read", () => {
+  const outcome = runGate(7, { api: fakeApi({}) });
   assert.equal(outcome.exitCode, EXIT_FAIL);
   assert.equal(outcome.results[0].status, "FAIL");
+  const { "contents/infra/github/rulesets.json": _rulesets, ...pages } =
+    pagesFor();
+  assert.equal(runGate(7, { api: fakeApi(pages) }).exitCode, EXIT_FAIL);
 });
 
 test("makeApi calls gh api over REST and flattens slurped pages", () => {
@@ -539,4 +840,39 @@ test("parseArgs takes a PR number and an optional full sha", () => {
   });
   assert.throws(() => parseArgs([]), USAGE);
   assert.throws(() => parseArgs(["12", "--sha", "abc"]), FULL_SHA_HINT);
+});
+
+const FAKE_GH = (fixtures) => `#!/usr/bin/env node
+const pages = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(fixtures)}, "utf8"));
+const [, path, ...flags] = process.argv.slice(2);
+const key = path.split("?")[0].replace("repos/Marcus100/grenmet/", "");
+if (!(key in pages)) { process.stderr.write("no fixture " + key); process.exit(1); }
+const data = pages[key];
+process.stdout.write(JSON.stringify(flags.includes("--slurp") ? [data] : data));
+`;
+
+test("the CLI run through a symlink prints the report and exits non-zero", () => {
+  const dir = mkdtempSync(join(tmpdir(), "review-gate-"));
+  try {
+    const fixtures = join(dir, "fixtures.json");
+    writeFileSync(
+      fixtures,
+      JSON.stringify(pagesFor({ "issues/7/comments": [] }))
+    );
+    // A fake `gh` on PATH answers from the fixtures; nothing touches the network.
+    const gh = join(dir, "gh");
+    writeFileSync(gh, FAKE_GH(fixtures));
+    chmodSync(gh, 0o755);
+    const link = join(dir, "review-gate");
+    symlinkSync(GATE, link);
+    const cli = spawnSync(process.execPath, [link, "7"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    });
+    assert.ok(cli.stdout.includes("review-gate PR #7"), cli.stderr);
+    assert.match(cli.stdout, BLOCKED);
+    assert.equal(cli.status, EXIT_FAIL);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
 });

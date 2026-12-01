@@ -6,22 +6,26 @@
 //   node scripts/agents/review-gate.mjs <pr-number> [--sha <full head sha>]
 //
 // Exit 0: every check passed, merge with --match-head-commit <head>.
-// Exit 1: at least one FAIL (or the gate could not read GitHub).
+// Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
 // Exit 3: OWNER-MERGE, the PR touches enforcement or agent-rules files; stop.
 //         It wins over exit 1; any FAIL lines are still printed for the owner.
 // Exit 2: bad arguments.
 //
 // Read-only: REST endpoints through `gh api` only (no GraphQL, which the
-// safety hook blocks for agents, and no writes of any kind).
+// safety hook blocks for agents, and no writes of any kind). Review records
+// count only from repository members (author_association OWNER, MEMBER or
+// COLLABORATOR); the formats it parses are in docs/agents/workflow.md →
+// Review layers.
 
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
-import { requiredContexts } from "./pr-queue.mjs";
+import { requiredContextsFrom } from "./pr-queue.mjs";
 
 export const REPO = "Marcus100/grenmet";
 export const EXIT_FAIL = 1;
@@ -29,16 +33,22 @@ export const EXIT_OWNER_MERGE = 3;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;
 const GATE_CHECKS = ["CI Success", "Build Web Apps"];
 const RISK_RANK = { low: 0, standard: 1, high: 2 };
+const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const CODERABBIT = "coderabbitai[bot]";
 const BLOCKING_SEVERITIES = new Set(["critical", "major"]);
-const SEVERITY = /\b(Critical|Major|Minor|Trivial|Nitpick)\b/iu;
-const FIXED_IN = /\bFixed in `?([0-9a-f]{7,40})\b/iu;
-const DECLINED = /^\s*(?:Not applicable|Won['’]t fix):\s*\S.{2,}/iu;
-const REVIEW_HEADING = /fresh-context review|review record|delta review/iu;
-const NAMES_REVIEWER = /\b[\w-]*reviewer\b/iu;
-const VERDICT = /Verdict:\s*([^\n]*)/iu;
-const CLEAN_VERDICT = /^\W*(?:no blocking|no open|approve|clean|pass)/iu;
-const CODEX_HEADING = /Cross-family review: Codex/iu;
+const SEVERITY =
+  /(?<![A-Za-z])(Critical|Major|Minor|Trivial|Nitpick)(?![A-Za-z])/iu;
+const FIXED_IN = /^\W*Fixed in\W*([0-9a-f]{7,40})\b/iu;
+const DECLINED = /^\W*(?:Not applicable|Won['’]t fix):\s*\S.{2,}/iu;
+const FRESH_HEADING =
+  /^\W*(?:fresh-context review|review record|delta review)\b/imu;
+const CROSS_HEADING = /^\W*Cross-family review:\W*([A-Za-z][\w.-]*)/imu;
+const REVIEWER_LINE = /^\W*Reviewer:\W*([A-Za-z][\w.-]*)/imu;
+const ROLE_NAME = /^(?:[a-z][\w.-]*-reviewer|codex|claude)$/iu;
+const HEAD_LINE = /^\W*Head:\W*([0-9a-f]{40})\b/imu;
+const VERDICT_LINE = /^\W*Verdict:\W*(.*)$/gimu;
+const CLEAN_VERDICT =
+  /^(?:no blocking|no open|clean|approved?|pass(?:ed|es)?|lgtm)\b/iu;
 const CODEX_APP = /codex/iu;
 const CO_AUTHOR = /^Co-Authored-By:/imu;
 const OWNER_ONLY_MESSAGE = /an enforcement file/u;
@@ -47,13 +57,25 @@ const BOT_LOGIN = /\[bot\]$/u;
 const RISK_LABEL = /^risk:(low|standard|high)$/u;
 const BOLD_LINE = /^\*\*[^<*][^*]*\*\*$/u;
 const PR_NUMBER = /^\d+$/u;
+const QUOTE_PREFIX = /^> ?/gmu;
+const HTML_TAG = /<[^>]*>/gu;
+const MARKDOWN = /[*_`]/gu;
+// A finding in a CodeRabbit review body (outside-diff or duplicate sections):
+// <summary><strong>…</picture> Major</strong> · Title · <code>file.ts:96-105</code></summary>
+const BODY_FINDING =
+  /<summary><strong>(?:(?!<\/strong>).)*?\b(Critical|Major|Minor|Trivial|Nitpick)<\/strong>\s*·\s*(.*?)\s*·\s*<code>[^<]*<\/code><\/summary>[\s\S]*?`([^`\s]+):(\d+(?:-\d+)?)`/gu;
+// An answer line in a PR comment, keyed by inline comment id or path:lines:
+//   CodeRabbit 4734888930: Fixed in <sha>
+//   CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
+const ANSWER_LINE = /^\W*CodeRabbit\s+(\d+|\S+:\d+(?:-\d+)?)\W*?:\s*(.+)$/gimu;
 const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
-const has = (text, sha) =>
-  typeof text === "string" && text.toLowerCase().includes(sha.toLowerCase());
+const trusted = (record) =>
+  TRUSTED.has(record?.author_association) && !isBot(record?.user);
 const short = (sha) => (sha ?? "").slice(0, 9);
+const after = (a, b) => String(a ?? "") >= String(b ?? "");
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
 export function makeApi(exec = execFileSync) {
@@ -72,6 +94,19 @@ export function makeApi(exec = execFileSync) {
   };
 }
 
+/** Required check names from the rulesets snapshot on the PR's base branch. */
+function readRequired(api, base, ref) {
+  try {
+    const file = api(
+      `${base}/contents/infra/github/rulesets.json?ref=${encodeURIComponent(ref)}`
+    );
+    const text = Buffer.from(file.content ?? "", "base64").toString("utf8");
+    return requiredContextsFrom(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
 /** Everything the checks need, read once for one PR. */
 export function loadPull(number, api) {
   const base = `repos/${REPO}`;
@@ -79,36 +114,38 @@ export function loadPull(number, api) {
   const head = pull.head.sha;
   const list = (path) =>
     api(`${base}/${path}?per_page=100`, { paginate: true });
-  const compared = new Map();
+  const touched = new Map();
   return {
-    number,
-    pull,
-    head,
-    files: list(`pulls/${number}/files`),
-    commits: list(`pulls/${number}/commits`),
-    issueComments: list(`issues/${number}/comments`),
-    reviews: list(`pulls/${number}/reviews`),
-    reviewComments: list(`pulls/${number}/comments`),
     checkRuns: list(`commits/${head}/check-runs`),
-    statuses: api(`${base}/commits/${head}/status?per_page=100`).statuses ?? [],
-    /** Paths changed from `sha` to the head, or null when GitHub can't say. */
-    changedSince(sha) {
-      if (!compared.has(sha)) {
-        let paths = null;
+    commits: list(`pulls/${number}/commits`),
+    /** Paths a commit changed, or null when GitHub can't say. */
+    commitFiles(sha) {
+      if (!touched.has(sha)) {
         try {
-          const diff = api(`${base}/compare/${sha}...${head}`);
-          paths = new Set(
-            (diff.files ?? []).flatMap((file) =>
-              [file.filename, file.previous_filename].filter(Boolean)
+          const commit = api(`${base}/commits/${sha}`);
+          touched.set(
+            sha,
+            new Set(
+              (commit.files ?? []).flatMap((file) =>
+                [file.filename, file.previous_filename].filter(Boolean)
+              )
             )
           );
         } catch {
-          paths = null;
+          touched.set(sha, null);
         }
-        compared.set(sha, paths);
       }
-      return compared.get(sha);
+      return touched.get(sha);
     },
+    files: list(`pulls/${number}/files`),
+    head,
+    issueComments: list(`issues/${number}/comments`),
+    number,
+    pull,
+    required: readRequired(api, base, pull.base.ref),
+    reviewComments: list(`pulls/${number}/comments`),
+    reviews: list(`pulls/${number}/reviews`),
+    statuses: api(`${base}/commits/${head}/status?per_page=100`).statuses ?? [],
   };
 }
 
@@ -134,19 +171,33 @@ const result = (name, status, summary, details = []) => ({
 // 1. Head: everything below is pinned to this sha.
 export function checkHead(data, expectedSha) {
   const { pull, head } = data;
-  const state = pull.merged_at ? "merged" : pull.state;
-  const where = `${head} (${state}, base ${pull.base.ref})`;
-  if (pull.base.ref !== "dev")
-    return result("head", "FAIL", `${where}: agents merge into dev only`);
-  if (expectedSha && expectedSha.toLowerCase() !== head.toLowerCase())
-    return result(
-      "head",
-      "FAIL",
-      `${where}: you asked about ${expectedSha}; review and pin the current head`
+  const where = `${head} (${pull.state}, base ${pull.base.ref})`;
+  const problems = [];
+  if (pull.base.ref !== "dev") problems.push("agents merge into dev only");
+  if (pull.merged_at) problems.push("already merged");
+  else if (pull.state !== "open") problems.push("closed without a merge");
+  if (pull.draft) problems.push("PR is a draft");
+  const headRepo = pull.head.repo?.full_name;
+  if (headRepo !== (pull.base.repo?.full_name ?? REPO))
+    problems.push(
+      `head is in ${headRepo ?? "an unknown repository"} (fork PR)`
     );
-  if (state === "closed")
-    return result("head", "FAIL", `${where}: PR is closed without a merge`);
-  if (pull.draft) return result("head", "FAIL", `${where}: PR is a draft`);
+  if (expectedSha && expectedSha.toLowerCase() !== head.toLowerCase())
+    problems.push(
+      `you asked about ${expectedSha}; review and pin the current head`
+    );
+  if (
+    typeof pull.changed_files === "number" &&
+    data.files.length !== pull.changed_files
+  )
+    problems.push(
+      `file list incomplete (${data.files.length} of ${pull.changed_files})`
+    );
+  if (typeof pull.commits === "number" && data.commits.length !== pull.commits)
+    problems.push(
+      `commit list incomplete (${data.commits.length} of ${pull.commits})`
+    );
+  if (problems.length > 0) return result("head", "FAIL", where, problems);
   return result("head", "PASS", where);
 }
 
@@ -168,17 +219,24 @@ export function checkOutcome(name, checkRuns, statuses) {
   return status.state === "pending" ? "pending" : "fail";
 }
 
-// 2. CI: the ruleset's required checks plus the two gate jobs, on the head.
-export function checkCi(data, required = requiredContexts()) {
+// 2. CI: the base branch's required checks plus the two gate jobs, on the head.
+// Names are matched without the reporting app's identity.
+export function checkCi(data, required = data.required) {
   const names = [...new Set([...(required ?? []), ...GATE_CHECKS])].sort();
-  const problems = names
-    .map((name) => [name, checkOutcome(name, data.checkRuns, data.statuses)])
+  const outcomes = names.map((name) => [
+    name,
+    checkOutcome(name, data.checkRuns, data.statuses),
+  ]);
+  const running = data.checkRuns.some((run) => run.status !== "completed");
+  const waiting = (outcome) =>
+    outcome === "pending" || (outcome === "missing" && running);
+  const problems = outcomes
     .filter(([, outcome]) => outcome !== "pass")
     .map(([name, outcome]) => `${name}: ${outcome}`);
   const details = [];
   if (required === null)
     details.push(
-      "required checks unknown (infra/github/rulesets.json unreadable)"
+      "required checks unknown (infra/github/rulesets.json on the base branch unreadable)"
     );
   const otherFailures = data.checkRuns
     .filter((run) => !names.includes(run.name))
@@ -188,6 +246,18 @@ export function checkCi(data, required = requiredContexts()) {
   if (otherFailures.length > 0)
     details.push(
       `INFO non-required checks not green: ${[...new Set(otherFailures)].join(", ")}`
+    );
+  const notGreen = outcomes.filter(([, outcome]) => outcome !== "pass");
+  if (
+    required !== null &&
+    notGreen.length > 0 &&
+    notGreen.every(([, outcome]) => waiting(outcome))
+  )
+    return result(
+      "ci",
+      "WAIT",
+      `${notGreen.length} required checks still running on ${short(data.head)}; wait, do not fix`,
+      [...problems, ...details]
     );
   if (problems.length > 0 || required === null)
     return result(
@@ -240,93 +310,137 @@ export function checkRiskTier(data) {
   );
 }
 
-/** Human-written comments and review bodies, oldest first. */
-function humanRecords(data) {
+/** The last "Verdict:" line of a record, or null. */
+export function lastVerdict(body) {
+  const verdicts = [...(body ?? "").matchAll(VERDICT_LINE)].map((match) =>
+    match[1].replace(MARKDOWN, "").trim()
+  );
+  return verdicts.at(-1) ?? null;
+}
+
+export const cleanVerdict = (verdict) =>
+  typeof verdict === "string" && CLEAN_VERDICT.test(verdict);
+
+/**
+ * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
+ * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
+ */
+export function parseRecord(body) {
+  const text = body ?? "";
+  const cross = CROSS_HEADING.exec(text);
+  if (!(cross || FRESH_HEADING.test(text))) return null;
+  const kind = cross ? "cross" : "fresh";
+  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? cross?.[1] ?? null;
+  return {
+    head: HEAD_LINE.exec(text)?.[1]?.toLowerCase() ?? null,
+    kind,
+    reviewer:
+      reviewer && ROLE_NAME.test(reviewer) ? reviewer.toLowerCase() : null,
+    verdict: lastVerdict(text),
+  };
+}
+
+/** Member-written comments and review bodies, oldest first. */
+function memberRecords(data) {
   return [
     ...data.issueComments.map((comment) => ({
+      ...comment,
       at: comment.created_at,
-      body: comment.body ?? "",
-      url: comment.html_url,
-      user: comment.user,
     })),
-    ...data.reviews.map((review) => ({
-      at: review.submitted_at,
-      body: review.body ?? "",
-      url: review.html_url,
-      user: review.user,
-    })),
+    ...data.reviews.map((review) => ({ ...review, at: review.submitted_at })),
   ]
-    .filter((record) => !isBot(record.user))
+    .filter(trusted)
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
-function firstLine(body) {
-  return (
-    body
-      .split("\n")
-      .map((line) => line.trim())
-      .find((line) => line.length > 0 && !line.startsWith("<!--")) ?? ""
-  ).slice(0, 140);
+/** The latest record of `kind` for the head, one per reviewer. */
+function latestPerReviewer(data, kind) {
+  const latest = new Map();
+  for (const record of memberRecords(data)) {
+    const parsed = parseRecord(record.body);
+    if (
+      parsed?.kind === kind &&
+      parsed.reviewer &&
+      parsed.head === data.head.toLowerCase()
+    )
+      latest.set(parsed.reviewer, { ...parsed, url: record.html_url });
+  }
+  return [...latest.values()];
 }
 
-// 4. Fresh-context review naming a reviewer and the full head sha.
-export function checkFreshReview(data) {
-  const records = humanRecords(data).filter(
-    (record) =>
-      has(record.body, data.head) &&
-      REVIEW_HEADING.test(record.body) &&
-      NAMES_REVIEWER.test(record.body)
+function judge(name, records, missing) {
+  if (records.length === 0) return result(name, "FAIL", missing);
+  const blocking = records.filter((record) => !cleanVerdict(record.verdict));
+  const lines = records.map((record) =>
+    `${record.reviewer}: Verdict: ${record.verdict ?? "(none)"} ${record.url ?? ""}`.trim()
   );
-  if (records.length === 0)
+  if (blocking.length > 0)
     return result(
-      "fresh-review",
+      name,
       "FAIL",
-      `no review comment names a reviewer and head ${data.head}`
+      `${blocking.length} reviewer(s) without a clean verdict for the head`,
+      lines
     );
-  const latest = records.at(-1);
-  const verdict = VERDICT.exec(latest.body)?.[1]?.trim();
-  if (verdict && !CLEAN_VERDICT.test(verdict))
-    return result(
-      "fresh-review",
-      "FAIL",
-      `latest review of the head says "Verdict: ${verdict.slice(0, 80)}"`,
-      [latest.url]
-    );
-  return result("fresh-review", "PASS", firstLine(latest.body), [latest.url]);
+  return result(
+    name,
+    "PASS",
+    `clean: ${records.map((record) => record.reviewer).join(", ")}`,
+    lines
+  );
 }
 
-// 5. risk:high: Security line in the body and a Codex cross-family review.
+// 4. Fresh-context review: the latest record per reviewer for the head is clean.
+export function checkFreshReview(data) {
+  return judge(
+    "fresh-review",
+    latestPerReviewer(data, "fresh"),
+    `no member's review record has "Reviewer:", "Head: ${data.head}" and "Verdict:" lines`
+  );
+}
+
+/** Codex app reviews on the head, as records (APPROVED counts as clean). */
+function appRecords(data) {
+  return data.reviews
+    .filter(
+      (review) =>
+        isBot(review.user) &&
+        CODEX_APP.test(review.user.login) &&
+        review.commit_id === data.head
+    )
+    .sort((a, b) =>
+      String(a.submitted_at).localeCompare(String(b.submitted_at))
+    )
+    .map((review) => ({
+      reviewer: review.user.login,
+      url: review.html_url,
+      verdict:
+        review.state === "APPROVED" ? "approved" : lastVerdict(review.body),
+    }))
+    .slice(-1);
+}
+
+// 5. risk:high: Security line in the body and a clean cross-family review.
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
-  const problems = [];
   const missing = missingReviewLines(data.pull.body ?? "", data.head);
   const security = missing.find((line) => line.startsWith("Security review"));
-  if (security) problems.push(`PR body lacks, alone on its line: ${security}`);
-  const codexComment = humanRecords(data).some(
-    (record) => CODEX_HEADING.test(record.body) && has(record.body, data.head)
+  const cross = judge(
+    "high-risk",
+    [...latestPerReviewer(data, "cross"), ...appRecords(data)],
+    `no member's "Cross-family review: <reviewer>" record (or Codex app review) for ${data.head}`
   );
-  const codexApp = data.reviews.some(
-    (review) =>
-      isBot(review.user) &&
-      CODEX_APP.test(review.user.login) &&
-      review.commit_id === data.head
-  );
-  if (!(codexComment || codexApp))
-    problems.push(
-      `no "Cross-family review: Codex" comment (or Codex app review) for ${data.head}`
-    );
-  if (problems.length > 0)
-    return result(
-      "high-risk",
-      "FAIL",
-      `${problems.length} risk:high review missing`,
-      problems
-    );
+  const details = [...cross.details];
+  if (cross.status === "FAIL") details.unshift(cross.summary);
+  if (security)
+    details.unshift(`PR body lacks, alone on its line: ${security}`);
+  if (security || cross.status === "FAIL")
+    return result("high-risk", "FAIL", "risk:high reviews incomplete", details);
   return result(
     "high-risk",
     "PASS",
-    "Security review line and Codex review both name the head"
+    `Security review line names the head; cross-family ${cross.summary}`,
+    details
   );
 }
 
@@ -338,7 +452,7 @@ export function severity(body) {
     .filter((line) => line.length > 0 && !line.startsWith("<!--"))
     .slice(0, 2)
     .join(" ")
-    .replace(/<[^>]*>/gu, " ");
+    .replace(HTML_TAG, " ");
   return SEVERITY.exec(header)?.[1]?.toLowerCase() ?? "unknown";
 }
 
@@ -348,64 +462,151 @@ function findingTitle(body) {
     .map((line) => line.trim())
     .filter((line) => BOLD_LINE.test(line))
     .at(0);
-  return (bold ?? "").replace(/\*\*/gu, "").slice(0, 90);
+  return (bold ?? "").replace(MARKDOWN, "").slice(0, 90);
+}
+
+/** Findings listed in CodeRabbit review bodies (outside the diff, duplicates). */
+export function bodyFindings(reviews) {
+  const findings = new Map();
+  const ordered = [...reviews]
+    .filter((review) => review.user?.login === CODERABBIT)
+    .sort((a, b) =>
+      String(a.submitted_at).localeCompare(String(b.submitted_at))
+    );
+  for (const review of ordered) {
+    const text = (review.body ?? "").replace(QUOTE_PREFIX, "");
+    for (const match of text.matchAll(BODY_FINDING)) {
+      const [, level, title, path, lines] = match;
+      const key = `${path}:${lines}`;
+      if (!findings.has(key))
+        findings.set(key, {
+          created_at: review.submitted_at,
+          key,
+          level: level.toLowerCase(),
+          path,
+          review: review.id,
+          title: title.replace(HTML_TAG, "").slice(0, 90),
+        });
+    }
+  }
+  return [...findings.values()];
+}
+
+/** Answer lines in members' PR comments: [{ key, text, at }]. */
+function answerLines(data) {
+  return data.issueComments.filter(trusted).flatMap((comment) =>
+    [...(comment.body ?? "").matchAll(ANSWER_LINE)].map((match) => ({
+      at: comment.created_at,
+      key: match[1],
+      text: match[2].trim(),
+    }))
+  );
+}
+
+/** How one answer text settles a finding, or null when it does not. */
+function settles(text, finding, data) {
+  const fixed = FIXED_IN.exec(text)?.[1]?.toLowerCase();
+  if (fixed) {
+    const commit = data.commits.find((entry) =>
+      entry.sha.toLowerCase().startsWith(fixed)
+    );
+    const date =
+      commit?.commit?.committer?.date ?? commit?.commit?.author?.date;
+    if (!(commit && after(date, finding.created_at))) return null;
+    return data.commitFiles(commit.sha)?.has(finding.path)
+      ? `fixed in ${short(commit.sha)}`
+      : null;
+  }
+  return DECLINED.test(text) ? text.slice(0, 80) : null;
 }
 
 /** How a CodeRabbit finding was answered, or null when it was not. */
-export function answer(finding, data) {
-  const commits = data.commits.map((commit) => commit.sha.toLowerCase());
-  const replies = data.reviewComments.filter(
-    (reply) =>
-      reply.in_reply_to_id === finding.id &&
-      !isBot(reply.user) &&
-      String(reply.created_at) >= String(finding.created_at)
-  );
-  for (const reply of replies) {
-    const fixed = FIXED_IN.exec(reply.body ?? "")?.[1]?.toLowerCase();
-    if (fixed && commits.some((sha) => sha.startsWith(fixed)))
-      return `fixed in ${short(fixed)}`;
-    if (DECLINED.test(reply.body ?? "")) return firstLine(reply.body);
-  }
-  const outdated = finding.line === null || finding.position === null;
-  if (outdated) {
-    const since = finding.commit_id ?? finding.original_commit_id;
-    const changed = since ? data.changedSince(since) : null;
-    if (changed?.has(finding.path)) return "outdated, file changed since";
+export function answer(finding, data, keys) {
+  const thread = finding.in_reply_to_id ?? finding.id;
+  const replies = data.reviewComments
+    .filter(
+      (reply) =>
+        thread !== undefined &&
+        reply.in_reply_to_id === thread &&
+        reply.id !== finding.id &&
+        trusted(reply) &&
+        after(reply.created_at, finding.created_at)
+    )
+    .map((reply) => reply.body ?? "");
+  const lines = answerLines(data)
+    .filter(
+      (line) => keys.includes(line.key) && after(line.at, finding.created_at)
+    )
+    .map((line) => line.text);
+  for (const text of [...replies, ...lines]) {
+    const how = settles(text, finding, data);
+    if (how) return how;
   }
   return null;
 }
 
-// 6. CodeRabbit: every Major or Critical inline finding is answered.
+/** Every CodeRabbit finding as { level, line, how } (how is null when unanswered). */
+function coderabbitFindings(data) {
+  const inline = data.reviewComments
+    .filter(
+      (comment) =>
+        comment.user?.login === CODERABBIT &&
+        (!comment.in_reply_to_id || severity(comment.body) !== "unknown")
+    )
+    .map((finding) => {
+      const level = severity(finding.body);
+      const where = `${finding.path}:${finding.line ?? finding.original_line ?? "?"} (comment ${finding.id})`;
+      return {
+        how: answer(finding, data, [String(finding.id)]),
+        level,
+        line: `${level} ${where} ${findingTitle(finding.body)}`.trim(),
+      };
+    });
+  const outside = bodyFindings(data.reviews).map((finding) => ({
+    how: answer(finding, data, [finding.key]),
+    level: finding.level,
+    line: `${finding.level} ${finding.key} (review ${finding.review}, outside diff) ${finding.title}`,
+  }));
+  return [...inline, ...outside];
+}
+
+// 6. CodeRabbit: every Major, Critical or unreadable finding is answered.
 export function checkCodeRabbit(data) {
-  const findings = data.reviewComments.filter(
-    (comment) => comment.user?.login === CODERABBIT && !comment.in_reply_to_id
-  );
-  const unanswered = [];
+  const findings = coderabbitFindings(data);
+  const failures = [];
   const info = [];
   const counts = {};
-  for (const finding of findings) {
-    const level = severity(finding.body);
+  for (const { how, level, line } of findings) {
     counts[level] = (counts[level] ?? 0) + 1;
-    const how = answer(finding, data);
-    const where = `${finding.path}:${finding.line ?? finding.original_line ?? "?"} (comment ${finding.id})`;
-    const line = `${level} ${where} ${findingTitle(finding.body)}`.trim();
-    if (BLOCKING_SEVERITIES.has(level)) {
-      if (how === null) unanswered.push(line);
-      else info.push(`INFO answered: ${line} -> ${how}`);
-    } else if (how === null) info.push(`INFO ${line}`);
+    const blocking = BLOCKING_SEVERITIES.has(level) || level === "unknown";
+    if (!blocking && how === null) info.push(`INFO ${line}`);
+    else if (blocking && how !== null)
+      info.push(`INFO answered: ${line} -> ${how}`);
+    else if (level === "unknown")
+      failures.push(`${line}: severity unreadable, read it and answer it`);
+    else if (blocking) failures.push(line);
   }
-  const tally = Object.entries(counts)
+  const counted = Object.entries(counts)
     .map(([level, count]) => `${count} ${level}`)
     .join(", ");
-  const summary = `${findings.length} inline findings${tally ? ` (${tally})` : ""}`;
-  if (unanswered.length > 0)
+  const summary = `${findings.length} findings${counted ? ` (${counted})` : ""}`;
+  if (failures.length > 0)
     return result(
       "coderabbit",
       "FAIL",
-      `${unanswered.length} Major/Critical unanswered; ${summary}`,
-      [...unanswered, ...info]
+      `${failures.length} Major/Critical/unreadable unanswered; ${summary}`,
+      [...failures, ...info]
     );
   return result("coderabbit", "PASS", summary, info);
+}
+
+function firstLine(body) {
+  return (
+    (body ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !line.startsWith("<!--")) ?? ""
+  ).slice(0, 140);
 }
 
 // 7. Commits: no co-author trailers (owner rule).
@@ -456,9 +657,8 @@ export function checkOwnerPaths(data, find = findBlockedPattern) {
   for (const path of filePaths(data.files)) {
     const kind = classifyPath(path, data.head, find);
     if (kind === "ordinary") continue;
-    (groups[kind] ?? groups.other).push(
-      kind in groups ? path : `${path}: ${kind}`
-    );
+    if (kind in groups) groups[kind].push(path);
+    else groups.other.push(`${path}: ${kind}`);
   }
   if (groups.other.length > 0)
     return result(
@@ -488,16 +688,10 @@ export function checkOwnerPaths(data, find = findBlockedPattern) {
 function exitCodeFor(results) {
   if (results.some((entry) => entry.status === "OWNER-MERGE"))
     return EXIT_OWNER_MERGE;
-  return results.some((entry) => entry.status === "FAIL") ? EXIT_FAIL : 0;
+  return results.some((entry) => ["FAIL", "WAIT"].includes(entry.status))
+    ? EXIT_FAIL
+    : 0;
 }
-
-const VERDICTS = {
-  [EXIT_FAIL]: () =>
-    "BLOCKED: fix or answer every FAIL, then run the gate again",
-  [EXIT_OWNER_MERGE]: () => "OWNER-MERGE: do not merge; tell the owner",
-  0: (number, head) =>
-    `MERGE OK: gh pr merge ${number} --repo ${REPO} --merge --match-head-commit ${head}`,
-};
 
 export function runGate(number, { api, expectedSha, required, find } = {}) {
   let data;
@@ -516,7 +710,7 @@ export function runGate(number, { api, expectedSha, required, find } = {}) {
   }
   const checks = [
     () => checkHead(data, expectedSha),
-    () => checkCi(data, required === undefined ? requiredContexts() : required),
+    () => checkCi(data, required === undefined ? data.required : required),
     () => checkRiskTier(data),
     () => checkFreshReview(data),
     () => checkHighRisk(data),
@@ -539,7 +733,18 @@ export function runGate(number, { api, expectedSha, required, find } = {}) {
   return { exitCode: exitCodeFor(results), head: data.head, results };
 }
 
-export function render(number, { exitCode, head, results }) {
+function verdictLine(number, { exitCode, head, results }) {
+  if (exitCode === 0)
+    return `MERGE OK: gh pr merge ${number} --repo ${REPO} --merge --match-head-commit ${head}`;
+  if (exitCode === EXIT_OWNER_MERGE)
+    return "OWNER-MERGE: do not merge; tell the owner";
+  if (results.every((entry) => entry.status !== "FAIL"))
+    return "WAIT: required checks are still running; wait and run the gate again, do not fix";
+  return "BLOCKED: fix or answer every FAIL, then run the gate again";
+}
+
+export function render(number, outcome) {
+  const { head, results } = outcome;
   const lines = [`review-gate PR #${number}${head ? ` head ${head}` : ""}`];
   for (const entry of results) {
     lines.push(
@@ -548,7 +753,7 @@ export function render(number, { exitCode, head, results }) {
     for (const detail of entry.details)
       lines.push(`${" ".repeat(14)}- ${detail}`);
   }
-  lines.push((VERDICTS[exitCode] ?? VERDICTS[EXIT_FAIL])(number, head));
+  lines.push(verdictLine(number, outcome));
   return lines.join("\n");
 }
 
@@ -563,7 +768,19 @@ export function parseArgs(argv) {
   return { expectedSha: sha, number: Number(number) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** True when this file is the entry point, also when run through a symlink. */
+function invokedDirectly() {
+  try {
+    return (
+      realpathSync(process.argv[1] ?? "") ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     const { number, expectedSha } = parseArgs(process.argv.slice(2));
     const outcome = runGate(number, { expectedSha });
