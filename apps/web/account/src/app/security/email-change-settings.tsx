@@ -6,9 +6,6 @@ import {
   useActionState,
   useState,
 } from "react";
-import { changeEmailAction, sendEmailChangeCodeAction } from "@/app/actions";
-import { initialEmailChangeState } from "@/app/actions-types";
-import { SettingsRow } from "@/components/account-layout";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -18,7 +15,10 @@ import {
   primaryButtonClass,
 } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
+import { SettingsRow } from "@/components/settings-rows";
+import { initialEmailChangeState } from "@/lib/security-types";
 import { useHydrated } from "@/lib/use-hydrated";
+import { changeEmailAction, sendEmailChangeCodeAction } from "./actions";
 
 // 44px tap target on phones; desktop keeps the compact button.
 const outlineButton =

@@ -146,7 +146,7 @@ export function planCopy(state: PlanState): PlanCopy {
       return {
         heading: "Ending",
         detail: state.endsOn
-          ? `Active until ${formatPlanDay(state.endsOn)}. It will not renew after that.`
+          ? `Ends on ${formatPlanDay(state.endsOn)}. It will not renew after that.`
           : "It will not renew after the current period.",
       };
     case "past_due":
@@ -231,4 +231,38 @@ export function checkoutReturnCopy(
     return "Thank you. Stripe has your checkout. The plan status below updates once Stripe confirms the payment, usually within a minute.";
   }
   return "Checkout was cancelled. Nothing was charged.";
+}
+
+/**
+ * Whether the studio offers Manage billing (Stripe Customer Portal): a subscription
+ * that is still running, in its trial, ending at period end, or past due. A cancelled,
+ * unpaid, pending or missing plan has no portal to open.
+ */
+export function canOpenBillingPortal(state: PlanState): boolean {
+  switch (state.kind) {
+    case "trial":
+    case "active":
+    case "ending":
+    case "past_due":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** What the page says beside Manage billing: the cancellation terms, in plain words. */
+export const BILLING_CANCEL_NOTE =
+  "Cancelling stops the plan at the end of the paid period. There is no refund for the current month.";
+
+/**
+ * The redirect target for the Customer Portal must be Stripe's billing page over
+ * HTTPS. The API builds the URL, but the studio does not send a browser anywhere else.
+ */
+export function isBillingPortalUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "billing.stripe.com";
+  } catch {
+    return false;
+  }
 }
