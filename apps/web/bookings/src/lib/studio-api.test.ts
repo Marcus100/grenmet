@@ -28,6 +28,7 @@ import {
   listCustomers,
   listMyOrganisations,
   listProviderOffers,
+  listWaitlist,
   markCompleted,
   markNoShow,
   setProviderOffer,
@@ -504,5 +505,54 @@ describe("provider offers API wrappers", () => {
     expect(calls).toEqual([
       { body: "", method: "DELETE", org: ORG, url: OFFER_PATH },
     ]);
+  });
+  it("reads every page of the waitlist until one is short", async () => {
+    const offsets: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: Request | string | URL) => {
+        const request = input instanceof Request ? input : new Request(input);
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        offsets.push(offset);
+        const size = offset < 1000 ? 500 : 3;
+        return Promise.resolve(
+          Response.json({
+            enabled: true,
+            entries: Array.from({ length: size }, (_, i) => ({
+              id: `${offset}-${i}`,
+            })),
+          })
+        );
+      })
+    );
+    const page = await listWaitlist("tok", ORG, {
+      serviceId: SERVICE,
+      wantedOn: "2027-01-05",
+    });
+    expect(page.entries).toHaveLength(1003);
+    expect(page.enabled).toBe(true);
+    expect(page.truncated).toBe(false);
+    expect(offsets).toEqual([0, 500, 1000]);
+  });
+
+  it("says the list is cut short when the safety cap is reached", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            enabled: false,
+            entries: Array.from({ length: 500 }, (_, i) => ({ id: `${i}` })),
+          })
+        )
+      )
+    );
+    const page = await listWaitlist("tok", ORG, {
+      serviceId: SERVICE,
+      wantedOn: "2027-01-05",
+    });
+    expect(page.truncated).toBe(true);
+    expect(page.entries).toHaveLength(10_000);
+    expect(fetch).toHaveBeenCalledTimes(20);
   });
 });

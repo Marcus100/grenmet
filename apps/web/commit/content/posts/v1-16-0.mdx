@@ -1,0 +1,86 @@
+---
+title: Readable booking links, prices per stylist and a stricter admin
+summary: Version 1.16.0 gives guests booking links they can read, lets each stylist have their own price and length for a service, blocks Studio slots from outside calendars, enforces the admin content security policy and ties every sign-in token to a session.
+date: 2026-12-01
+release: 1.16.0
+---
+
+Version 1.16.0 carries the work merged after v1.15.0. Most of it is Bookings,
+with a security pass on sign-in and the admin console.
+
+### Bookings
+
+- **Readable manage links:** the link a guest gets to view, move or cancel a
+  booking now starts with the booking's short reference, so guests and staff can
+  tell which booking a link is for. A random part still keeps it private, and
+  only a fingerprint of that part is stored. Later booking emails use the new
+  link too.
+- **Short references everywhere:** the short booking reference, such as
+  `SAL-1001`, now appears in emails, on the manage page and in Studio.
+- **A price and length per stylist:** a service can cost more, or take longer,
+  with one stylist than another. The storefront shows "From" with the lowest
+  price or the shortest length when they differ, and Studio has a screen to
+  set them.
+- **Outside calendars:** a provider's private calendar link (Google, Apple or
+  Outlook) can block their Studio slots, so personal appointments stop double
+  bookings. The link is stored as a secret and never shown again in full.
+  Businesses connect it from a Studio screen that shows when the calendar was
+  last read and how many of its events could not be used.
+- **Reminder timing:** each business chooses how many hours before a booking
+  its reminder goes out.
+- **Deposits:** a business can show its own payment link for a deposit, only
+  from an approved list of payment sites, and staff can mark a deposit as
+  received. WiPay stays in test mode until Barrels approves each business.
+- **Waitlist, switched off:** the server side of a waitlist for fully booked
+  days is in place, with a fair first-come order. It stays off until its
+  screens ship.
+- **Phones:** checks at 375 pixels wide found and fixed text that was too faint
+  on the confirmation page, tap targets smaller than 44 pixels, and a step
+  animation that let the page scroll sideways.
+
+### Events
+
+- **Organiser pages:** organisers can add links to their website and social
+  pages from a new Settings page.
+- **Buyers as contacts:** existing ticket orders now point at the buyer's
+  contact record, and orders read the buyer from there. A request to erase a
+  buyer reaches every order.
+
+### Sign-in and security
+
+- **Tokens tied to sessions:** every access token now names its type and the
+  sign-in session it came from. Signing out, or "sign out everywhere", ends the
+  token at once instead of when it expires.
+- **Admin content security policy enforced:** after two weeks of report-only
+  checks with no reports, the admin console now blocks any script, style or
+  connection that is not on its list.
+- **No more eval in the browser:** form validation in the client apps stopped
+  probing for `eval`, so the content security policies can stay strict.
+- **Fewer redirects:** the admin apps sign in with one redirect fewer, and a
+  sign-in that cannot finish now says so instead of looping.
+
+### Company sites
+
+- **barrels.gd** now has a real desktop layout instead of a stretched phone
+  page, keeps clear of phone notches and home bars, and links to the Babydoll
+  Beauty Bar's own site.
+- **Babydoll Beauty Bar:** the footer is shorter. The website-support line is
+  gone, and the address, the "by appointment only" note and the social links now live on the home
+  page and the contact page instead of on every page.
+
+### Reliability
+
+- **Restore drills** can now restore the oldest kept backup set, not only the
+  newest, so we know every copy we keep can be used.
+- **Booking tokens stay out of logs:** paths that carry a booking token no
+  longer write an access-log line.
+
+### Upgrades
+
+Traefik 3.8 and the PostHog Node library 6.
+
+### A rollback note
+
+This release adds nine database changes, all additive. The API refuses to
+start an image older than its database, so rolling back to v1.15.0 means
+running the downgrades first, newest first. Each one has been rehearsed.
