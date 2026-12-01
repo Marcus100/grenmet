@@ -68,6 +68,32 @@ def _keep_delivered(previous: object) -> dict[str, Any]:
     return {"delivered": delivered} if delivered else {}
 
 
+#: A webhook job whose batch ran out of time, after reaching new hooks, is resumed
+#: without spending an attempt. This ceiling bounds those resumed runs (#2207): about
+#: six hooks fit in one run, so 40 runs cover well over 200 hooks.
+WEBHOOK_PROGRESS_ROUNDS_MAX = 40
+
+
+def _progress_rounds(result: object) -> int:
+    """How many runs of this job moved on to new hooks without using an attempt."""
+    if not isinstance(result, dict):
+        return 0
+    rounds = result.get("progress_rounds", 0)
+    return rounds if isinstance(rounds, int) else 0
+
+
+def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
+    """True when this run of a webhook job stopped at a hook it had not stopped at before.
+
+    ``job.result`` is the failure record of this run, so its ``next_hook`` is where
+    this run stopped; a run that stopped where the last one did made no progress.
+    """
+    if job.kind != "publish.webhooks":
+        return False
+    stopped_at = _prior_next_hook(job.result)
+    return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
+
+
 KIND_HANDLERS: dict[str, Handler] = {
     "publish.webhooks": publishers.publish_webhooks,
     "publish.pdf": publishers.publish_pdf,
@@ -124,9 +150,21 @@ async def dispatch_job(
     except PublishError as exc:
         _set_status(job, CapJobStatus.FAILED)
         job.result = {**exc.details, "error_class": "PublishError"}
-        job.next_retry_at = utc_now() + timedelta(
-            seconds=_retry_delay_seconds(job.attempts)
-        )
+        rounds = _progress_rounds(previous_result)
+        if _webhooks_moved_on(job, previous_result) and rounds < (
+            WEBHOOK_PROGRESS_ROUNDS_MAX
+        ):
+            # The batch ran out of time after reaching new hooks: this run made progress,
+            # so it does not use up one of the job's attempts (#2207).
+            rounds += 1
+            job.attempts -= 1
+            job.next_retry_at = utc_now()
+        else:
+            job.next_retry_at = utc_now() + timedelta(
+                seconds=_retry_delay_seconds(job.attempts)
+            )
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
         logger.warning(
             "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
         )
@@ -146,6 +184,9 @@ async def dispatch_job(
         next_hook = _prior_next_hook(in_run)
         if next_hook is not None:
             job.result = {**job.result, "next_hook": next_hook}
+        rounds = _progress_rounds(in_run)
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
         job.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(job.attempts)
         )

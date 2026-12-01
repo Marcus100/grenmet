@@ -519,16 +519,16 @@ async def test_a_job_is_not_claimed_without_room_for_one_hook(
     assert len(receivers.seen) == 1
 
 
-async def test_retries_reach_a_healthy_hook_after_slow_hooks_use_the_batch(
+async def test_a_healthy_hook_after_30_slow_ones_is_reached(
     db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """11 hooks, the healthy one first in id order, the other ten each using their whole
-    reserved hook budget (40 s on the fake clock). Each attempt reaches only about six
-    hooks, so a retry must start where the last one stopped, not one position further
-    (the original cause of a lost alert, #2207). The job gets five attempts."""
+    """31 hooks; the first 30 by id each use their whole reserved hook budget (40 s on
+    the fake clock), the 31st is healthy. A batch reaches about six hooks, so five
+    attempts reach only 30 and the healthy one never gets the alert. A job must keep
+    going while each attempt moves its saved stop point on (#2207)."""
     clock = [0.0]
     monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
-    for index in range(11):
+    for index in range(31):
         await _add_hook(
             db_async, f"hook-{index}", f"https://h{index}.example.test/hook"
         )
@@ -537,7 +537,7 @@ async def test_retries_reach_a_healthy_hook_after_slow_hooks_use_the_batch(
             select(CapWebhook.id, CapWebhook.url).order_by(CapWebhook.id)
         )
     ).all()
-    healthy_id, healthy_url = str(ordered[0][0]), ordered[0][1]
+    healthy_id, healthy_url = str(ordered[-1][0]), ordered[-1][1]
 
     def slow_unless_healthy(request: httpx.Request) -> httpx.Response:
         # The POST goes to the validated IP; the hook's own name is in the Host header.
@@ -555,22 +555,23 @@ async def test_retries_reach_a_healthy_hook_after_slow_hooks_use_the_batch(
     db_async.add(job)
     await db_async.commit()
 
-    for _attempt in range(5):
-        clock[0] = 0.0  # each retry runs in a fresh batch
+    # Each pass is one worker run; the worker stops giving a job runs once its attempts
+    # are used up, and the loop stops as soon as the healthy hook has the alert.
+    for _run in range(100):
+        delivered = (
+            job.result.get("delivered", []) if isinstance(job.result, dict) else []
+        )
+        if healthy_id in delivered or job.status == CapJobStatus.SUCCEEDED:
+            break
+        if job.status == CapJobStatus.FAILED and job.attempts >= 5:
+            break
+        clock[0] = 0.0
         job = await dispatch_job(
             session=db_async,
             job=job,
             http_client=httpx.AsyncClient(),
             deadline=publishers.batch_deadline(),
         )
-        if job.status == CapJobStatus.SUCCEEDED:
-            break
-        job.next_retry_at = None
-        await db_async.commit()
 
-    # The other ten always fail, so the job uses all five attempts and ends FAILED. The
-    # healthy hook must have been reached on one of them.
-    assert job.attempts == 5
-    assert job.status == CapJobStatus.FAILED
     assert isinstance(job.result, dict)
     assert healthy_id in job.result["delivered"]
