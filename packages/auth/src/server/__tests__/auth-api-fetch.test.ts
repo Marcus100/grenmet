@@ -105,6 +105,40 @@ describe("authApiFetch timeout", () => {
 });
 
 describe("authApiFetch error detail", () => {
+  it("carries the API's machine-readable code on a 403", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse(
+        {
+          code: "step_up_required",
+          detail: "Enter a current authenticator code to continue.",
+        },
+        403
+      )
+    );
+
+    const error = await authApiFetch(config, "/ping", pingParser).catch(
+      (e: unknown) => e
+    );
+
+    expect(error).toBeInstanceOf(AuthApiError);
+    expect((error as AuthApiError).code).toBe("step_up_required");
+    expect((error as AuthApiError).detail).toBe(
+      "Enter a current authenticator code to continue."
+    );
+  });
+
+  it("leaves code undefined when the body has none", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({ detail: "Forbidden" }, 403)
+    );
+
+    const error = await authApiFetch(config, "/ping", pingParser).catch(
+      (e: unknown) => e
+    );
+
+    expect((error as AuthApiError).code).toBeUndefined();
+  });
+
   it("joins the messages of a validation error list into a sentence", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       jsonResponse(
