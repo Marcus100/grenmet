@@ -441,10 +441,13 @@ def render(config, environment, notices=None):
         raise ValueError("BILLING_STRIPE_LIVE_ENABLED must be false outside production")
     if live_switch == "true" and not stripe_key.startswith("sk_live_"):
         raise ValueError("BILLING_STRIPE_LIVE_ENABLED is true, so BILLING_STRIPE_SECRET_KEY must be a live key (sk_live_)")
-    if deployment_environment == "production" and stripe_key and live_switch != "true":
-        raise ValueError(
-            "BILLING_STRIPE_SECRET_KEY is set in production but BILLING_STRIPE_LIVE_ENABLED is not true;"
-            " the API would refuse the key (503). Set the variable to true, or remove the billing secrets"
+    # A live key with the switch off is the rollback state (ADR-0065): it deploys,
+    # and the API refuses the key, so checkout answers 503 until the switch is on.
+    if deployment_environment == "production" and stripe_key.startswith("sk_live_") and live_switch != "true":
+        print(
+            "::warning title=Billing live switch off::live key present but live switch off:"
+            " billing will refuse the key; checkout answers 503 (BILLING_STRIPE_LIVE_ENABLED=false)",
+            file=sys.stderr,
         )
     values["BILLING_STRIPE_LIVE_ENABLED"] = live_switch
     if stripe_key:
