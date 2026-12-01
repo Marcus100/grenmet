@@ -10,6 +10,7 @@ const TOKEN = "AbC_123-".repeat(6);
 const STEP_THREE = /Step 3 of 3 is on the same page/u;
 const NEEDS_LINK = /This page needs the link from your invitation email/u;
 const noop = vi.fn();
+const SECURITY_HREF = "https://account.test/security";
 
 function body(overrides: Partial<Parameters<typeof InviteBody>[0]> = {}) {
   return (
@@ -19,6 +20,7 @@ function body(overrides: Partial<Parameters<typeof InviteBody>[0]> = {}) {
       needsTotp={false}
       notice={null}
       pending={false}
+      securityHref={SECURITY_HREF}
       step="send"
       token={TOKEN}
       {...overrides}
@@ -31,7 +33,7 @@ describe("SuperuserInviteForm: reading the link", () => {
     window.history.replaceState(null, "", `/superuser-invite#token=${TOKEN}`);
     render(
       <StrictMode>
-        <SuperuserInviteForm />
+        <SuperuserInviteForm securityHref={SECURITY_HREF} />
       </StrictMode>
     );
     await waitFor(() =>
@@ -46,7 +48,7 @@ describe("SuperuserInviteForm: reading the link", () => {
     window.history.replaceState(null, "", "/superuser-invite");
     render(
       <StrictMode>
-        <SuperuserInviteForm />
+        <SuperuserInviteForm securityHref={SECURITY_HREF} />
       </StrictMode>
     );
     expect(await screen.findByText(NEEDS_LINK)).toBeInTheDocument();
@@ -98,7 +100,7 @@ describe("superuser invitation steps", () => {
     const link = screen.getByRole("link", {
       name: "Set up your authenticator",
     });
-    expect(link).toHaveAttribute("href", "/security");
+    expect(link).toHaveAttribute("href", SECURITY_HREF);
     expect(screen.getByText(STEP_THREE)).toBeInTheDocument();
   });
 

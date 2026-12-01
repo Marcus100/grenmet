@@ -1,6 +1,9 @@
 import "server-only";
 
-import { isAuthApiError } from "@barrelsgd/auth";
+import {
+  isAuthApiError,
+  type SessionAccessTokenResponse,
+} from "@barrelsgd/auth";
 import {
   exchangeSessionForAccessToken,
   readSessionCookie,
@@ -56,4 +59,28 @@ export async function requireSession(returnTo = "/"): Promise<AccountSession> {
     redirect(`/signin?${new URLSearchParams({ returnTo })}`);
   }
   return session;
+}
+
+/**
+ * The full sign-in response for the security pages: the current session's id
+ * and two-step state, not only the person's details. Sends signed-out visitors
+ * to sign in, and back to `returnTo` afterwards.
+ */
+export async function requireSessionDetails(
+  returnTo: string
+): Promise<SessionAccessTokenResponse> {
+  const config = getAuthConfig();
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+  try {
+    return await exchangeSessionForAccessToken(config, sessionToken);
+  } catch (error) {
+    if (
+      isAuthApiError(error) &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+    }
+    throw error;
+  }
 }

@@ -15,7 +15,6 @@ vi.mock("./actions", () => ({
   disableMfa: vi.fn(),
   replaceRecoveryCodes: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("./qr-code", () => ({
   QrCode: ({ value }: { value: string }) => <p>QR for {value}</p>,
 }));

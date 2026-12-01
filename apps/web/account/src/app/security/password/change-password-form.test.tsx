@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { changeAccountPassword } from "../security/actions";
+import { changeAccountPassword } from "../actions";
 import { ChangePasswordForm } from "./change-password-form";
 
-vi.mock("../security/actions", () => ({ changeAccountPassword: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("../actions", () => ({ changeAccountPassword: vi.fn() }));
 
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -14,7 +13,9 @@ function fill(label: string, value: string) {
 describe("ChangePasswordForm", () => {
   it("requires matching passwords, then sends the user to sign in", async () => {
     vi.mocked(changeAccountPassword).mockResolvedValue(undefined);
-    render(<ChangePasswordForm />);
+    render(
+      <ChangePasswordForm forgotPasswordHref="https://auth.test/forgot-password" />
+    );
     fill("Current password", "old-password-123");
     fill("New password", "new-password-4567");
     fill("Confirm new password", "different-password");
@@ -36,6 +37,6 @@ describe("ChangePasswordForm", () => {
       await screen.findByRole("link", {
         name: "Sign in with your new password",
       })
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/signin");
   });
 });

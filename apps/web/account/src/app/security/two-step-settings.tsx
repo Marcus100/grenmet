@@ -8,11 +8,10 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
-import { SettingsRow, StatusBadge } from "@/components/account-layout";
 import { CodeField } from "@/components/code-field";
 import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
+import { SettingsRow, StatusBadge } from "@/components/settings-rows";
 import { reportError } from "@/lib/report-error";
 import {
   activateMfa,
@@ -358,6 +357,7 @@ export function TwoStepSettings({
   const [remaining, setRemaining] = useState(recoveryCodesRemaining);
   const [setup, setSetup] = useState<SetupStep | null>(null);
   const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"replace" | "disable" | null>(null);
   const [newCodes, setNewCodes] = useState<string[]>([]);
 
@@ -370,8 +370,6 @@ export function TwoStepSettings({
       }}
       onOpenChange={(open) => {
         if (!open) {
-          if (setup?.kind !== "scan")
-            toast.success("Two-step verification is on");
           setSetup(null);
         }
       }}
@@ -390,6 +388,7 @@ export function TwoStepSettings({
               disabled={starting || !storageReady}
               onClick={async () => {
                 setStarting(true);
+                setStartError(null);
                 try {
                   const result = await beginMfa();
                   setSetup({
@@ -399,7 +398,7 @@ export function TwoStepSettings({
                     emailCodeRequired: result.email_code_required === true,
                   });
                 } catch {
-                  toast.error(
+                  setStartError(
                     "Unable to start authenticator setup. If you have tried several times, wait 30 minutes or try again tomorrow."
                   );
                 } finally {
@@ -415,6 +414,11 @@ export function TwoStepSettings({
           title="Authenticator app"
         >
           <StatusBadge tone="off">Off</StatusBadge>
+          {startError ? (
+            <p className="text-destructive text-sm" role="alert">
+              {startError}
+            </p>
+          ) : null}
         </SettingsRow>
         {setupDialog}
       </>
@@ -514,7 +518,6 @@ export function TwoStepSettings({
           setEnabled(false);
           setRemaining(0);
           setDialog(null);
-          toast.success("Two-step verification is off");
         }}
         onOpenChange={(open) => setDialog(open ? "disable" : null)}
         open={dialog === "disable"}
