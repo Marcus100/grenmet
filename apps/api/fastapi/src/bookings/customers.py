@@ -257,8 +257,14 @@ async def set_notes(
     An erased person's customer takes no new notes: erasure already ran, and nothing
     would clear health detail written afterwards (409)."""
     customer = await _own_customer(session, organisation_id, customer_id)
+    # The contact row is locked for this transaction: an erase of the same person
+    # waits for this save, and clears what it wrote, or it has committed and this
+    # refuses. Without the lock a commit between the check and the write restored
+    # the notes the erase had just cleared (#2071).
     erased = await session.scalar(
-        select(Contact.erased_at).where(Contact.id == customer.contact_id)
+        select(Contact.erased_at)
+        .where(Contact.id == customer.contact_id)
+        .with_for_update()
     )
     if erased is not None:
         raise BookingConflictError(

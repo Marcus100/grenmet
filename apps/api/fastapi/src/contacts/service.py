@@ -543,6 +543,9 @@ async def erase_contact(
     transaction (``references.erase_all``), and the mail addressed to the contact
     is deleted (queued) or redacted (sent) by ``address_log.clear_contact_mail``.
     """
+    # Lock the row and re-read it: a save in another domain that holds this contact
+    # (bookings' private notes, #2071) finishes first, and this erase sees its result.
+    await session.refresh(contact, with_for_update=True)
     if contact.erased_at is not None:
         # Erasing again applies today's rules: a domain hook registered after this
         # contact was erased must reach its copies too (#2028). The hooks are
