@@ -68,6 +68,14 @@ class AppSubscriptionCheckoutPublic(BaseModel):
     url: HttpUrl
 
 
+class BillingPortalSessionPublic(BaseModel):
+    """A Stripe Customer Portal session URL. The studio only redirects to it after
+    checking the host is billing.stripe.com. A plain string: the URL is Stripe's own,
+    so it is returned exactly as Stripe sent it."""
+
+    url: str
+
+
 # --- Invoicing -------------------------------------------------------------------
 # Money is always an integer in minor units (XCD cents).
 
