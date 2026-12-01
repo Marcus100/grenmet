@@ -182,70 +182,49 @@ export function parsePayment(data: FormData): Parsed<PaymentBody> {
   };
 }
 
-/** Query parameter that carries a payment's key back after a failed submit. */
-export const PAYMENT_KEY_PARAM = "payment_key";
-/** Query parameter that carries the body that key was sent with (JSON). */
-export const PAYMENT_BODY_PARAM = "payment_body";
-
-/**
- * The body an uncertain payment was sent with, read back from the URL or a hidden
- * field. A key is only replayed with the body it was first sent with (FastAPI
- * refuses another body with 409), so the page restores this body and the retry
- * matches it. Anything malformed is dropped.
- */
-export function parseCarriedPayment(value: unknown): PaymentBody | undefined {
-  if (typeof value !== "string" || value.length > 1000) return undefined;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const body = raw as Record<string, unknown>;
-  const method = PAYMENT_METHODS.find((item) => item === body.method);
-  const amount = body.amount_minor;
-  const paidDate = body.paid_date;
-  const reference = body.reference ?? "";
-  if (
-    !method ||
-    typeof amount !== "number" ||
-    !Number.isSafeInteger(amount) ||
-    amount <= 0 ||
-    typeof paidDate !== "string" ||
-    !DATE.test(paidDate) ||
-    typeof reference !== "string" ||
-    reference.length > MAX_REFERENCE
-  ) {
-    return undefined;
-  }
-  return {
-    amount_minor: amount,
-    method,
-    paid_date: paidDate,
-    ...(reference ? { reference } : {}),
-  };
-}
-
 /** A payment idempotency key as the form posts it (a UUID), or undefined. */
 export function parsePaymentKey(value: unknown): string | undefined {
   return typeof value === "string" && UUID.test(value) ? value : undefined;
 }
 
+/** The values a payment form shows, as typed. */
+export interface PaymentValues {
+  amount: string;
+  method: string;
+  paid_date: string;
+  reference: string;
+}
+
 /**
- * The `Idempotency-Key` the payment form renders with: the one a failed or
- * unknown-outcome submit carried back (`?payment_key=`), so the retry replays
- * a payment FastAPI may already have recorded instead of recording it twice;
- * otherwise a fresh one for a new payment. A confirmed success redirects
- * without the parameter, so the next payment always gets a new key.
+ * What the payment form keeps between submits, as action state. A failed or unknown
+ * outcome returns its key and the values it was sent with here, never through a URL:
+ * query strings reach access logs, error reports and browser history.
  */
-export function paymentKeyForView(
-  carried: string | string[] | undefined
-): string {
-  return (
-    parsePaymentKey(Array.isArray(carried) ? carried[0] : carried) ??
-    crypto.randomUUID()
-  );
+export interface PaymentFormState {
+  /** Bumps on every submit, so the form remounts with `values`. */
+  attempt: number;
+  /** One key per payment attempt; a retry sends the same key. */
+  key: string;
+  notice?: NoticeCode;
+  values: PaymentValues;
+}
+
+/** The form before any submit: the outstanding balance, today, a fresh key. */
+export function initialPaymentState(
+  key: string,
+  outstandingMinor: number,
+  today: string
+): PaymentFormState {
+  return {
+    attempt: 0,
+    key,
+    values: {
+      amount: formatMinor(outstandingMinor).replaceAll(",", ""),
+      method: "bank_transfer",
+      paid_date: today,
+      reference: "",
+    },
+  };
 }
 
 export interface CustomerBody {

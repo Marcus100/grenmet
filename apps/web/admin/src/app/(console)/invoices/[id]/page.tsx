@@ -19,11 +19,7 @@ import { getInvoice, listCustomers } from "@/lib/billing-api";
 import {
   isOpenInvoice,
   noticeFor,
-  PAYMENT_BODY_PARAM,
-  PAYMENT_KEY_PARAM,
-  parseCarriedPayment,
   parseId,
-  paymentKeyForView,
   todayInGrenada,
 } from "@/lib/invoice-form";
 import { requireGate } from "@/lib/staff-gate";
@@ -119,8 +115,7 @@ export default async function InvoicePage({
       {isDraft ? <IssuePanel invoice={invoice} /> : null}
       {isOpen ? (
         <PaymentPanel
-          carried={parseCarriedPayment(query[PAYMENT_BODY_PARAM])}
-          idempotencyKey={paymentKeyForView(query[PAYMENT_KEY_PARAM])}
+          idempotencyKey={crypto.randomUUID()}
           invoice={invoice}
           today={todayInGrenada()}
         />

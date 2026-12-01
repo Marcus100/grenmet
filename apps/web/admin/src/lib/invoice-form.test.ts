@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   dollarsToMinor,
   formatMinor,
+  initialPaymentState,
   noticeFor,
   noticeForStatus,
-  parseCarriedPayment,
   parseCustomer,
   parseDraft,
   parseId,
@@ -179,32 +179,18 @@ describe("other forms", () => {
   });
 });
 
-describe("parseCarriedPayment", () => {
-  const body = {
-    amount_minor: 40_000,
-    method: "cheque",
-    paid_date: "2026-10-21",
-    reference: "CHQ-9",
-  };
-
-  it("reads back the body a key was sent with", () => {
-    expect(parseCarriedPayment(JSON.stringify(body))).toEqual(body);
-  });
-
-  it("drops anything that is not a whole payment body", () => {
-    const bad = [
-      undefined,
-      "",
-      "not json",
-      "null",
-      JSON.stringify({ ...body, amount_minor: 0 }),
-      JSON.stringify({ ...body, amount_minor: 1.5 }),
-      JSON.stringify({ ...body, method: "card" }),
-      JSON.stringify({ ...body, paid_date: "21/10/2026" }),
-      JSON.stringify({ ...body, reference: "x".repeat(201) }),
-    ];
-    for (const value of bad) {
-      expect(parseCarriedPayment(value)).toBeUndefined();
-    }
+describe("initialPaymentState", () => {
+  it("starts a payment at the outstanding balance with the given key", () => {
+    const key = "5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001";
+    expect(initialPaymentState(key, 75_000, "2026-11-30")).toEqual({
+      attempt: 0,
+      key,
+      values: {
+        amount: "750.00",
+        method: "bank_transfer",
+        paid_date: "2026-11-30",
+        reference: "",
+      },
+    });
   });
 });

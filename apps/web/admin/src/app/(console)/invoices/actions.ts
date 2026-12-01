@@ -15,10 +15,8 @@ import {
 import {
   type NoticeCode,
   noticeForStatus,
-  PAYMENT_BODY_PARAM,
-  PAYMENT_KEY_PARAM,
-  type PaymentBody,
-  parseCarriedPayment,
+  type PaymentFormState,
+  type PaymentValues,
   parseCustomer,
   parseDraft,
   parseInvoiceId,
@@ -130,20 +128,20 @@ export async function voidAction(formData: FormData): Promise<never> {
   );
 }
 
-export async function recordPaymentAction(formData: FormData): Promise<never> {
+export async function recordPaymentAction(
+  previous: PaymentFormState,
+  formData: FormData
+): Promise<PaymentFormState> {
   const id = target(formData);
   const token = await staffToken(invoicePath(id));
-  // One key per payment attempt. Any outcome other than a confirmed success carries
-  // the key back, with the body it was sent with, so the retry replays it. The key
-  // is read before the body is validated: an invalid retry must not drop a key that
-  // may already have been used (#2207).
+  // One key per payment attempt. A failed or unknown outcome returns the key and the
+  // values it was sent with as action state, so the form shows them again and the
+  // retry sends the same key and body. Nothing about the payment goes into a URL.
   const key = parsePaymentKey(formData.get("idempotency_key"));
   if (!key) redirect(`${invoicePath(id)}?notice=invalid`);
-  const carried = parseCarriedPayment(formData.get("carried_body"));
+  const values = paymentValues(formData);
   const payment = parsePayment(formData);
-  if (!payment.ok) {
-    redirect(`${invoicePath(id)}?notice=invalid${carry(key, carried)}`);
-  }
+  if (!payment.ok) return outcome(previous, key, values, "invalid");
   let notice: NoticeCode = "paid";
   try {
     await recordPayment(token, id, key, payment.value);
@@ -158,15 +156,27 @@ export async function recordPaymentAction(formData: FormData): Promise<never> {
     }
   }
   revalidateInvoice(id);
-  const note = notice === "paid" ? "" : carry(key, payment.value);
-  redirect(`${invoicePath(id)}?notice=${notice}${note}`);
+  if (notice === "paid") redirect(`${invoicePath(id)}?notice=paid`);
+  return outcome(previous, key, values, notice);
 }
 
-/** The payment key, and the body it was sent with, for the next render of the form. */
-function carry(key: string, body: PaymentBody | undefined): string {
-  const params = new URLSearchParams({ [PAYMENT_KEY_PARAM]: key });
-  if (body) params.set(PAYMENT_BODY_PARAM, JSON.stringify(body));
-  return `&${params.toString()}`;
+function paymentValues(formData: FormData): PaymentValues {
+  const field = (name: string) => String(formData.get(name) ?? "");
+  return {
+    amount: field("amount"),
+    method: field("method"),
+    paid_date: field("paid_date"),
+    reference: field("reference"),
+  };
+}
+
+function outcome(
+  previous: PaymentFormState,
+  key: string,
+  values: PaymentValues,
+  notice: NoticeCode
+): PaymentFormState {
+  return { attempt: previous.attempt + 1, key, notice, values };
 }
 
 export async function createCustomerAction(formData: FormData): Promise<never> {
