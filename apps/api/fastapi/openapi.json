@@ -78588,6 +78588,69 @@
         }
       }
     },
+    "/api/v1/monitoring/public/client-errors": {
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Report an error from a phone app",
+        "description": "Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.",
+        "operationId": "monitoringReportClientError",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Report breaks the intake rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Report over 2 KB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports from this address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Monitoringreportclienterror"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/opslog/org/logs": {
       "get": {
         "tags": [
@@ -151729,6 +151792,75 @@
         "title": "BinaryFile",
         "type": "string",
         "format": "binary"
+      },
+      "ClientErrorReport": {
+        "additionalProperties": false,
+        "description": "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future).",
+        "properties": {
+          "app": {
+            "const": "printix",
+            "title": "App",
+            "type": "string"
+          },
+          "area": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]{1,39}$",
+            "title": "Area",
+            "type": "string"
+          },
+          "error_class": {
+            "maxLength": 64,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+            "title": "Error Class",
+            "type": "string"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Digest"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._+-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Release"
+          },
+          "count": {
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app",
+          "area",
+          "error_class",
+          "occurred_at",
+          "count"
+        ],
+        "title": "ClientErrorReport",
+        "type": "object"
       }
     },
     "securitySchemes": {

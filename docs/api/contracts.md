@@ -1338,6 +1338,25 @@ covered by the Better Stack monitor already pointed at this probe, and so the ch
 survives a change to the Sentry plan. The Better Stack worker heartbeat is a different
 thing again: it notices the worker being down, not one job failing.
 
+## Phone app error intake (monitoring, 30 Nov 2026, #1703)
+
+`POST /api/v1/monitoring/public/client-errors` (`monitoringReportClientError`) is the
+public, anonymous, cookie-less intake for errors the phone apps catch (Printix first).
+Body is strict JSON (`extra` refused): `app` (`printix`), `area` (short code), `error_class`
+(class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
+not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
+is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared
+`{error}` or `{detail}` rate-limit body), and a report that passes answers 204. It goes to Sentry with only the tags `app`, `area`, `error_class`,
+`digest` and `release` (ADR-0037), or only logs its arrival when Sentry is not configured.
+Additive: no existing route changes.
+
+Sentry forwarding is capped across all addresses: `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR`
+(default 600) reports an hour, counted in Redis in a fixed hour window. Above the cap a
+report still answers 204 but is not sent, and a dropped count is kept in Redis. Forwarding
+needs Redis: with no `REDIS_URL`, or with Redis not answering in time, reports are not
+forwarded (fail closed), and the API still answers 204. A clock up to five minutes ahead
+of the server is accepted for `occurred_at`.
+
 ## Rewards (Barrels ID)
 
 Stamp cards funded by organisations; non-monetary, non-transferable. Domain
