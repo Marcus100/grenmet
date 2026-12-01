@@ -801,10 +801,11 @@
             "secretRef": "SENTRY_DSN_PRODUCTION"
           },
           "availability": {
-            "status": "configured",
-            "kind": "direct",
-            "monitorId": 5237466,
-            "deliveryEvidence": []
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Covered by the production probe runner; Better Stack monitor removed 1 Dec 2026 (owner decision, free plan)."
           }
         }
       },
@@ -981,10 +982,11 @@
             "secretRef": "SENTRY_DSN_PRODUCTION"
           },
           "availability": {
-            "status": "configured",
-            "kind": "direct",
-            "monitorId": 5237468,
-            "deliveryEvidence": []
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Covered by the production probe runner; Better Stack monitor removed 1 Dec 2026 (owner decision, free plan)."
           }
         }
       },
@@ -1161,9 +1163,9 @@
             "secretRef": "SENTRY_DSN_PRODUCTION"
           },
           "availability": {
-            "status": "unconfigured",
-            "kind": "probe",
-            "monitorId": null,
+            "status": "configured",
+            "kind": "direct",
+            "monitorId": 5326073,
             "deliveryEvidence": []
           }
         }
@@ -1250,9 +1252,9 @@
             "secretRef": "SENTRY_DSN_PRODUCTION"
           },
           "availability": {
-            "status": "unconfigured",
-            "kind": "probe",
-            "monitorId": null,
+            "status": "configured",
+            "kind": "direct",
+            "monitorId": 5326064,
             "deliveryEvidence": []
           }
         }
@@ -1607,9 +1609,9 @@
             "secretRef": "SENTRY_DSN_PRODUCTION"
           },
           "availability": {
-            "status": "unconfigured",
+            "status": "configured",
             "kind": "direct",
-            "monitorId": null,
+            "monitorId": 5326212,
             "deliveryEvidence": []
           }
         }
