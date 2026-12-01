@@ -517,6 +517,12 @@ async def end_reused_session_chain(
     grace = timedelta(seconds=auth_settings.SESSION_REUSE_GRACE_SECONDS)
     if db_session.revoked_at is None or now - db_session.revoked_at < grace:
         return
+    # Lock the user row first, the order rotate_session uses (user, then session row).
+    # Locking the leaf first deadlocks with a rotation, which holds the user row while
+    # it waits for the leaf, and the audit insert below needs the user row (#2193).
+    await session.scalar(
+        select(User.id).where(User.id == db_session.user_id).with_for_update()
+    )
     live = await _lock_live_end(session=session, db_session=db_session)
     if live is None or live.revoked_at is not None:
         # Nothing live to end: release the locks and write nothing.
