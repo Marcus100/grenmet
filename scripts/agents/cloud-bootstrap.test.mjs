@@ -280,8 +280,8 @@ test("a bootstrap over budget is stopped and the session still starts", () => {
 });
 
 // The real bootstrap's store step, run alone in a throwaway checkout.
-function seedFixture() {
-  const dir = mkdtempSync(join(tmpdir(), "cloud-seed-test-"));
+function seedFixture(prefix = "cloud-seed-test-") {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
   const root = join(dir, "repo");
   mkdirSync(join(root, "scripts", "agents"), { recursive: true });
   writeFileSync(
@@ -352,7 +352,8 @@ test("the workspace leaves the store to pnpm's user default", () => {
 });
 
 test("the session environment pins the checkout's own store", () => {
-  const { dir, root } = seedFixture();
+  // A space and a quote in the path: the env line must stay one shell word.
+  const { dir, root } = seedFixture("cloud env 'test' ");
   try {
     const envFile = join(dir, "claude-env");
     const result = spawnSync(
@@ -368,11 +369,13 @@ test("the session environment pins the checkout's own store", () => {
       }
     );
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.ok(
-      readFileSync(envFile, "utf8").includes(
-        `export pnpm_config_store_dir="${root}/.pnpm-store"`
-      )
+    const sourced = spawnSync(
+      "bash",
+      ["-c", 'source "$1" && printf %s "$pnpm_config_store_dir"', "_", envFile],
+      { encoding: "utf8", env: cleanEnv() }
     );
+    assert.equal(sourced.status, 0, sourced.stderr);
+    assert.equal(sourced.stdout, `${root}/.pnpm-store`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

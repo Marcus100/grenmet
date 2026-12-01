@@ -221,7 +221,7 @@ write_env() {
   lines="$(cat <<EOF
 export PATH="$BIN:\$PATH"
 export npm_config_manage_package_manager_versions=false
-export pnpm_config_store_dir="$ROOT/.pnpm-store"
+$(printf 'export pnpm_config_store_dir=%q' "$ROOT/.pnpm-store")
 export POSTGRES_SERVER="\${POSTGRES_SERVER:-localhost}"
 export REDIS_URL="\${REDIS_URL:-redis://localhost:6379/0}"
 export WXPRODUCTS_DATABASE_URL="\${WXPRODUCTS_DATABASE_URL:-postgresql://app:changethis@localhost:5432/app}"
