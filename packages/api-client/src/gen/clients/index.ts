@@ -733,6 +733,7 @@ export { paymentsListDisputes } from "./paymentsListDisputes.js";
 export { paymentsListIntents } from "./paymentsListIntents.js";
 export { paymentsListMerchantAccounts } from "./paymentsListMerchantAccounts.js";
 export { paymentsRecordManualPayment } from "./paymentsRecordManualPayment.js";
+export { paymentsRecordWipayRefund } from "./paymentsRecordWipayRefund.js";
 export { paymentsSaveMerchantAccount } from "./paymentsSaveMerchantAccount.js";
 export { paymentsStartWipayTestCheckout } from "./paymentsStartWipayTestCheckout.js";
 export { printixAddMember } from "./printixAddMember.js";

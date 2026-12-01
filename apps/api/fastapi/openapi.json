@@ -9184,6 +9184,133 @@
         }
       }
     },
+    "/api/v1/payments/org/intents/{intent_id}/wipay-refunds": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Record a WiPay refund made in the WiPay dashboard",
+        "description": "WiPay has no refund API: the business refunds in its WiPay dashboard and this records it. The WiPay reference is the idempotency key, so a repeat of the same refund is answered with the first record. Refused when the total would exceed what was captured (422), when the reference is recorded with another amount, day or payment (409), and for any payment that is not a WiPay payment (409).",
+        "operationId": "paymentsRecordWipayRefund",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Intent Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WiPayRefundRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRefundPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/org/intents/{intent_id}": {
       "get": {
         "tags": [
@@ -97125,6 +97252,18 @@
             "title": "Deposit Intent Id",
             "description": "The payments intent for the deposit, to record a manual payment."
           },
+          "deposit_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Provider",
+            "description": "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when there is one. Staff record a WiPay dashboard refund only for `wipay`."
+          },
           "deposit_captured_minor": {
             "type": "integer",
             "title": "Deposit Captured Minor"
@@ -126453,6 +126592,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "refunded_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refunded On",
+            "description": "The day a refund made in the provider's dashboard was made (WiPay)."
           }
         },
         "type": "object",
@@ -150008,6 +150160,46 @@
         ],
         "title": "WhyStep",
         "description": "One step of the \"5 whys\". ``answer`` may be empty while the investigation\nis a draft; submitting needs every step answered."
+      },
+      "WiPayRefundRecord": {
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Minor",
+            "description": "The amount refunded, in minor units."
+          },
+          "wipay_reference": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Wipay Reference",
+            "description": "The refund's reference in the WiPay dashboard."
+          },
+          "refunded_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Refunded On",
+            "description": "The day the refund was made (Grenada)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount_minor",
+          "wipay_reference",
+          "refunded_on",
+          "reason"
+        ],
+        "title": "WiPayRefundRecord",
+        "description": "A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.\nThe same WiPay reference is the same refund: a repeat is answered with the first."
       },
       "WorkPattern": {
         "type": "string",

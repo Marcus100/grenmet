@@ -26,6 +26,7 @@ import { RecordDeposit } from "@/components/studio/record-deposit";
 import { ReturningClientNoticeFor } from "@/components/studio/returning-client";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK } from "@/components/studio/studio-ui";
+import { WiPayRefundForBooking } from "@/components/studio/wipay-refund";
 import { telHref } from "@/lib/phone";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -188,6 +189,13 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
           timezone={zone}
         />
       ) : null}
+
+      <WiPayRefundForBooking
+        booking={booking}
+        canManage={canManageBookings(org.value.role)}
+        orgSlug={orgSlug}
+        timezone={zone}
+      />
 
       {canManageBookings(org.value.role) && toBusiness > 0 ? (
         <DepositReceived

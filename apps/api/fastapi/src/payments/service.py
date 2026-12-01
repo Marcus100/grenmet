@@ -278,6 +278,7 @@ def _refund_public(refund: Refund) -> schemas.PaymentRefundPublic:
         reason=refund.reason,
         status=transitions.stored_state(RefundStatus, refund.status),
         created_at=refund.created_at,
+        refunded_on=refund.refunded_on,
     )
 
 
@@ -863,6 +864,102 @@ async def refund_intent(
     await _enqueue_refund_topic(session, intent, refund.id)
     logger.info(
         "payment refunded",
+        extra={"intent_id": str(intent.id), "refund_id": str(refund.id)},
+    )
+    return _refund_public(refund)
+
+
+async def record_wipay_refund(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    intent_id: uuid.UUID,
+    actor: User | None,
+    payload: schemas.WiPayRefundRecord,
+) -> schemas.PaymentRefundPublic:
+    """Record a refund made in the WiPay dashboard (WiPay has no refund API, #1671 item 9).
+
+    The intent is locked first, so the capture and its refunds cannot move under the
+    check, and an advisory lock on the WiPay reference serialises two payments that name
+    the same reference. The reference is the idempotency key: a repeat with the same
+    amount and day returns the refund already recorded; another amount or day, or the
+    reference on another payment, is a conflict. The total refunded can never exceed
+    what was captured (422). Writes the refund row and one refund ledger entry keyed
+    ``wipay-refund:<organisation>:<reference>``; no provider call is made."""
+    intent = await _get_owned(session, organisation_id, intent_id, lock=True)
+    if intent.provider != ProviderKey.WIPAY.value:
+        raise PaymentsConflictError(
+            "Only a WiPay payment has its refund recorded here; other payments are "
+            "refunded through the refund route"
+        )
+    # The reference is unique per business: another business may use the same one.
+    event_id = f"wipay-refund:{organisation_id}:{payload.wipay_reference}"
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(event_id))))
+    if payload.refunded_on > datetime.now(GRENADA).date():
+        raise PaymentsValidationError("The refund date cannot be in the future")
+    prior = await session.scalar(
+        select(LedgerEntry).where(
+            LedgerEntry.provider == ProviderKey.WIPAY.value,
+            LedgerEntry.provider_event_id == event_id,
+        )
+    )
+    if prior is not None:
+        if prior.intent_id != intent.id or prior.refund_id is None:
+            raise PaymentsConflictError(
+                "That WiPay reference is already recorded on another payment"
+            )
+        recorded = await session.get(Refund, prior.refund_id)
+        if (
+            recorded is None
+            or recorded.amount_minor != payload.amount_minor
+            or recorded.refunded_on != payload.refunded_on
+        ):
+            raise PaymentsConflictError(
+                "That WiPay reference is already recorded with another amount or day"
+            )
+        return _refund_public(recorded)
+    captured, refunded = await _totals(session, intent.id)
+    refundable = captured - refunded
+    if captured <= 0 or payload.amount_minor > refundable:
+        raise PaymentsValidationError(
+            f"Only {max(refundable, 0)} minor units can still be refunded on this payment"
+        )
+    refund = Refund(
+        id=uuid.uuid4(),
+        intent_id=intent.id,
+        amount_minor=payload.amount_minor,
+        reason=payload.reason,
+        status=RefundStatus.SUCCEEDED.value,
+        provider_ref=payload.wipay_reference,
+        refunded_on=payload.refunded_on,
+        created_by_user_id=actor.id if actor else None,
+    )
+    session.add(refund)
+    await session.flush()
+    session.add(
+        _entry(
+            intent,
+            kind=LedgerKind.REFUND,
+            amount_minor=-payload.amount_minor,
+            provider=ProviderKey.WIPAY.value,
+            event_id=event_id,
+            actor=actor,
+            refund_id=refund.id,
+            reference=payload.wipay_reference,
+            note=payload.reason,
+        )
+    )
+    await session.flush()
+    await _emit_payment_event(
+        session,
+        intent,
+        "payment.refunded",
+        refund_id=refund.id,
+        refunded_minor=payload.amount_minor,
+    )
+    await _enqueue_refund_topic(session, intent, refund.id)
+    logger.info(
+        "wipay refund recorded",
         extra={"intent_id": str(intent.id), "refund_id": str(refund.id)},
     )
     return _refund_public(refund)

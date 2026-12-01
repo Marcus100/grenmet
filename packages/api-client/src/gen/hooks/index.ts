@@ -3674,6 +3674,11 @@ export {
   usePaymentsRecordManualPayment,
 } from "./usePaymentsRecordManualPayment.js";
 export {
+  paymentsRecordWipayRefundMutationKey,
+  paymentsRecordWipayRefundMutationOptions,
+  usePaymentsRecordWipayRefund,
+} from "./usePaymentsRecordWipayRefund.js";
+export {
   paymentsSaveMerchantAccountMutationKey,
   paymentsSaveMerchantAccountMutationOptions,
   usePaymentsSaveMerchantAccount,
