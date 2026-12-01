@@ -60,6 +60,8 @@ const SEVERITY_RANK = {
   trivial: 1,
 };
 const CODEX_APP = /codex/iu;
+// The Codex GitHub app is not connected yet (#2119); this path stays optional.
+const CODEX_APP_LOGIN = "chatgpt-codex-connector[bot]";
 const AUTHOR_LINE = /^\W*Author:\W*(claude|codex)\b/imu;
 const CODEX_BRANCH = /^codex\//u;
 const HTML_COMMENT = /<!--[\s\S]*?-->/gu;
@@ -477,8 +479,8 @@ function appRecords(data) {
   return data.reviews
     .filter(
       (review) =>
-        isBot(review.user) &&
-        CODEX_APP.test(review.user.login) &&
+        review.user?.type === "Bot" &&
+        review.user.login === CODEX_APP_LOGIN &&
         review.commit_id === data.head
     )
     .sort((a, b) =>
@@ -736,34 +738,39 @@ function coderabbitFindings(data) {
 }
 
 /**
- * Has CodeRabbit finished reviewing the head? "done" | "running" | "failed" |
- * "none", from its check run on the head or a CodeRabbit review of the head.
+ * Has CodeRabbit reviewed the head? { state, title }, state one of:
+ * "done" (its review of the head, or its check finished with success),
+ * "running", "none" (nothing reported yet), "skipped" (its check finished
+ * without a review: paused, cancelled, skipped or neutral) or "failed".
+ * Live data, 1 Dec 2026: after about five reviews CodeRabbit pauses and marks
+ * each new head "skipped / Review paused" until someone asks for a review.
  */
 export function coderabbitState(data) {
+  if (
+    data.reviews.some(
+      (review) =>
+        review.user?.login === CODERABBIT && review.commit_id === data.head
+    )
+  )
+    return { state: "done" };
   const runs = data.checkRuns.filter(
     (run) => run.name === CODERABBIT_CHECK && run.app?.slug === CODERABBIT_APP
   );
-  if (runs.length > 0) {
-    const run = latestRun(runs);
-    if (run.status !== "completed") return "running";
-    return PASSING_CONCLUSIONS.has(run.conclusion) ? "done" : "failed";
-  }
-  return data.reviews.some(
-    (review) =>
-      review.user?.login === CODERABBIT && review.commit_id === data.head
-  )
-    ? "done"
-    : "none";
+  if (runs.length === 0) return { state: "none" };
+  const run = latestRun(runs);
+  const title = run.output?.title ?? run.conclusion ?? "";
+  if (run.status !== "completed") return { state: "running", title };
+  if (run.conclusion === "success") return { state: "done", title };
+  if (run.conclusion === "failure" || run.conclusion === "timed_out")
+    return { state: "failed", title };
+  return { state: "skipped", title };
 }
 
 // 6. CodeRabbit: it reviewed the head, and every Major, Critical or unreadable
 // finding is answered.
-export function checkCodeRabbit(data) {
-  const findings = coderabbitFindings(data);
-  const failures = unparsedBodies(data.reviews).map(
-    (id) =>
-      `unparsed CodeRabbit body (review ${id}): read it and answer each finding`
-  );
+/** Sort findings into blocking failures and INFO lines, with a summary. */
+function sortFindings(findings) {
+  const failures = [];
   const info = [];
   const counts = {};
   for (const { how, level, line } of findings) {
@@ -780,11 +787,24 @@ export function checkCodeRabbit(data) {
     .map(([level, count]) => `${count} ${level}`)
     .join(", ");
   const summary = `${findings.length} findings${counted ? ` (${counted})` : ""}`;
+  return { failures, info, summary };
+}
+
+export function checkCodeRabbit(data) {
+  const sorted = sortFindings(coderabbitFindings(data));
+  const { info, summary } = sorted;
+  const failures = [
+    ...unparsedBodies(data.reviews).map(
+      (id) =>
+        `unparsed CodeRabbit body (review ${id}): read it and answer each finding`
+    ),
+    ...sorted.failures,
+  ];
   const config = data.config?.coderabbit ?? "required";
-  const state = coderabbitState(data);
-  if (state === "failed")
+  const { state, title } = coderabbitState(data);
+  if (config !== "off" && (state === "failed" || state === "skipped"))
     failures.unshift(
-      `the CodeRabbit check on ${short(data.head)} did not succeed`
+      `CodeRabbit did not review ${short(data.head)} (${state}: ${title}); comment "@coderabbitai review" on the PR, wait for it, then run the gate again`
     );
   if (failures.length > 0)
     return result(
@@ -804,7 +824,7 @@ export function checkCodeRabbit(data) {
     return result(
       "coderabbit",
       "WAIT",
-      `CodeRabbit has not finished reviewing ${short(data.head)}; wait, do not fix`,
+      `CodeRabbit has not finished reviewing ${short(data.head)} (${state}); wait, do not fix`,
       info
     );
   return result("coderabbit", "PASS", summary, info);
@@ -983,7 +1003,13 @@ export function parseArgs(argv) {
  * When that cannot be decided the process exits 2, never a silent 0.
  */
 function invokedDirectly() {
-  if (process.argv[1] === undefined) return false;
+  if (process.argv[1] === undefined) {
+    console.error(
+      "review-gate: no script path in argv; cannot tell how it was run"
+    );
+    process.exitCode = 2;
+    return false;
+  }
   try {
     return (
       realpathSync(process.argv[1]) ===

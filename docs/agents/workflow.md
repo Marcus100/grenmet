@@ -158,7 +158,10 @@ pinned to the PR head:
 
 - **CI:** the facts. Required checks, `CI Success` and `Build Web Apps` green.
 - **CodeRabbit:** line-level coverage on every push. It must have reviewed the
-  head (its `CodeRabbit` check run, or its review of that commit), and every
+  head: its review of that commit, or its `CodeRabbit` check finished with
+  success. After about five reviews it pauses and marks new heads "Review
+  paused" (skipped); the gate then fails until someone comments
+  `@coderabbitai review` on the PR and CodeRabbit finishes. Every
   Major or Critical finding, inline or in a review body (outside-diff,
   additional comments, architecture findings), is answered before the merge.
   Minor and Trivial findings are advisory.
@@ -170,7 +173,8 @@ pinned to the PR head:
   at high reasoning effort that reads every changed file in full. Required for
   `risk:high`, with a clean verdict. Every PR body says who wrote it, alone on
   its line: `Author: claude` or `Author: codex` (a `codex/` branch also counts
-  as Codex). A Codex GitHub app review on the head counts when it is APPROVED
+  as Codex). A review on the head by the Codex GitHub app
+  (`chatgpt-codex-connector[bot]`, not connected yet: #2119) counts when it is APPROVED
   or ends with a clean `Verdict:`; one that requests changes always blocks.
 
 A reviewer's claim that something is blocking is verified against the code

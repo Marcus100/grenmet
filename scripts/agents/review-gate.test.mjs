@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBlockedPattern } from "../../.claude/hooks/block-dangerous-git.mjs";
 import {
   answer,
@@ -63,6 +63,8 @@ const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
 const AUTHOR_UNKNOWN = /author family is unknown/u;
 const UNPARSED = /unparsed CodeRabbit body/u;
+const ASK_RABBIT = /@coderabbitai review/u;
+const NO_ARGV = /no script path/u;
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -981,7 +983,7 @@ test("high risk fails without an author family and ignores same-family records",
 
 test("coderabbit waits until CodeRabbit has reviewed the head", () => {
   const none = data({ checkRuns: [] });
-  assert.equal(coderabbitState(none), "none");
+  assert.equal(coderabbitState(none).state, "none");
   assert.equal(checkCodeRabbit(none).status, "WAIT");
   const running = data({
     checkRuns: [{ ...CODERABBIT_RUN, conclusion: null, status: "in_progress" }],
@@ -1115,4 +1117,64 @@ test("a member's GitHub review that requests changes blocks until a later decisi
     ],
   });
   assert.equal(checkFreshReview(approvedLater).status, "PASS");
+});
+
+test("a skipped, neutral or cancelled CodeRabbit check is not a review", () => {
+  for (const [conclusion, title] of [
+    ["skipped", "Review paused"],
+    ["neutral", "Nothing to do"],
+    ["cancelled", "Review cancelled"],
+  ]) {
+    const paused = data({
+      checkRuns: [{ ...CODERABBIT_RUN, conclusion, output: { title } }],
+    });
+    assert.equal(coderabbitState(paused).state, "skipped", conclusion);
+    const outcome = checkCodeRabbit(paused);
+    assert.equal(outcome.status, "FAIL", conclusion);
+    assert.match(outcome.details[0], ASK_RABBIT);
+  }
+  const reviewedAnyway = data({
+    checkRuns: [{ ...CODERABBIT_RUN, conclusion: "skipped" }],
+    reviews: [
+      {
+        body: "",
+        commit_id: HEAD,
+        submitted_at: "2026-11-30T10:00:00Z",
+        user: RABBIT,
+      },
+    ],
+  });
+  assert.equal(checkCodeRabbit(reviewedAnyway).status, "PASS");
+  const pausedButOff = data({
+    checkRuns: [{ ...CODERABBIT_RUN, conclusion: "skipped" }],
+    config: { coderabbit: "off" },
+  });
+  assert.equal(checkCodeRabbit(pausedButOff).status, "SKIP");
+});
+
+test("only the pinned Codex app login counts as a Codex app review", () => {
+  for (const user of [
+    { login: "codex-impostor[bot]", type: "Bot" },
+    { login: "chatgpt-codex-connector[bot]", type: "User" },
+  ]) {
+    const impostor = high({
+      reviews: [{ ...appReview("APPROVED"), user }],
+    });
+    assert.equal(checkHighRisk(impostor).status, "FAIL", user.login);
+  }
+});
+
+test("imported with no script path, the gate prints an error and exits 2", () => {
+  const cli = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `await import(${JSON.stringify(pathToFileURL(GATE).href)});`,
+    ],
+    { encoding: "utf8" }
+  );
+  assert.equal(cli.status, 2);
+  assert.match(cli.stderr, NO_ARGV);
+  assert.equal(cli.stdout, "");
 });
