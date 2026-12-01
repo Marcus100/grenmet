@@ -468,6 +468,30 @@ async def merge_contacts(
     drop = await get_contact(session, organisation_id, drop_id)
     if keep.erased_at is not None or drop.erased_at is not None:
         raise ContactErasedError
+    # One column holds one deleted-account handle, and an erasure request for that
+    # account reaches a contact only through it. A merge that would drop a handle
+    # (two different handles, or a handle beside a live link) is refused rather than
+    # losing it silently (#2092).
+    handles = {
+        value
+        for value in (keep.former_user_id, drop.former_user_id)
+        if value is not None
+    }
+    if len(handles) > 1:
+        raise ContactMergeError(
+            "Both contacts were kept for different deleted accounts, and one contact "
+            "can keep only one of those links. Erase the contact whose details you no "
+            "longer need (erasure removes its link) and keep the other contact as it "
+            "is. Erased contacts cannot be merged, so do not merge afterwards."
+        )
+    if handles and (keep.user_id or drop.user_id) is not None:
+        raise ContactMergeError(
+            "One contact is kept for a deleted account and the other is linked to a "
+            "live account. Keeping both would let that deleted account's erasure reach "
+            "the live account's record. Erase the contact kept for the deleted account "
+            "(erasure removes its link) and keep the other contact as it is. Erased "
+            "contacts cannot be merged, so do not merge afterwards."
+        )
     audit_service.set_actor(session, actor.id)
     await session.execute(
         update(ContactConsent)

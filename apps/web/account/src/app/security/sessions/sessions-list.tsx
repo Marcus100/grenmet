@@ -1,12 +1,10 @@
 "use client";
 import type { SecuritySessionPublic } from "@barrelsgd/api-client";
-import { MonitorIcon, SmartphoneIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { StatusBadge } from "@/components/account-layout";
-import { formatRelative } from "@/lib/profile";
+import { StatusBadge } from "@/components/settings-rows";
+import { formatRelative } from "@/lib/security-format";
 import { describeDevice } from "@/lib/user-agent";
-import { revokeSecuritySession } from "../security/actions";
+import { revokeSecuritySession } from "../actions";
 
 const outlineButton =
   "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted disabled:opacity-50";
@@ -36,6 +34,7 @@ export function SessionsList({
 }) {
   const [sessions, setSessions] = useState(initialSessions);
   const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const now = useMountedNow();
   // This browser first, then most recently used.
   const ordered = [...sessions].sort((a, b) => {
@@ -57,11 +56,13 @@ export function SessionsList({
     }
     setSessions((items) => items.filter((item) => !revoked.includes(item.id)));
     if (revoked.length === ids.length) {
-      toast.success(
-        revoked.length === 1 ? "Device signed out" : "Other devices signed out"
+      setNotice(
+        revoked.length === 1
+          ? "Device signed out."
+          : "Other devices signed out."
       );
     } else {
-      toast.error("Some devices couldn't be signed out. Try again.");
+      setNotice("Some devices couldn't be signed out. Try again.");
     }
   }
 
@@ -92,7 +93,6 @@ export function SessionsList({
       <ul className="divide-border border-border divide-y border-y">
         {ordered.map((session) => {
           const device = describeDevice(session.user_agent);
-          const Icon = device.mobile ? SmartphoneIcon : MonitorIcon;
           const isCurrent = session.id === currentSessionId;
           const lastActive =
             now === null ? null : formatRelative(session.last_used_at, now);
@@ -107,9 +107,6 @@ export function SessionsList({
             .join(" · ");
           return (
             <li className="flex items-center gap-4 py-4" key={session.id}>
-              <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
-                <Icon aria-hidden="true" className="size-5" />
-              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-foreground flex flex-wrap items-center gap-2 text-sm font-medium">
                   {device.label}
@@ -142,6 +139,11 @@ export function SessionsList({
           );
         })}
       </ul>
+      {notice ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {notice}
+        </p>
+      ) : null}
       {sessions.length === 0 ? (
         <p className="text-muted-foreground text-sm">No active sessions.</p>
       ) : null}

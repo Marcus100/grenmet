@@ -8,7 +8,7 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(cu
 
 Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
-4). The Scrum Master opens or updates the staging PR at the Tuesday 09:00 cut,
+4). The Scrum Master opens or updates the staging PR at the weekly release cut,
 or when the owner asks to promote (owner, 29 Nov 2026; `docs/scrum.md`), not
 after each merge into `dev`.
 The owner reviews and merges into `staging`, and agents do not arm auto-merge.

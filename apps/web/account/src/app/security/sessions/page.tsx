@@ -1,26 +1,27 @@
 import type { Metadata } from "next";
-import { AccountLayout, SettingsSection } from "@/components/account-layout";
-import { requireAccount } from "@/lib/account";
-import { signOutEverywhereAction } from "../actions";
-import { loadSecurity } from "../security/actions";
+import { AccountPage } from "@/components/account-page";
+import { SettingsSection } from "@/components/settings-rows";
+import { requireSessionDetails } from "@/lib/session";
+import { loadSecurity } from "../actions";
 import { SessionsList } from "./sessions-list";
 
 export const metadata: Metadata = { title: "Sessions — Barrels" };
 export const dynamic = "force-dynamic";
 
 export default async function SessionsPage() {
-  const account = await requireAccount();
+  const session = await requireSessionDetails("/security/sessions");
   const security = await loadSecurity().catch(() => null);
 
   return (
-    <AccountLayout
-      current="/sessions"
+    <AccountPage
+      current="security"
       description="Devices and apps signed in to your account. Sign out any you don't recognise."
+      securitySection="sessions"
       title="Sessions"
     >
       {security ? (
         <SessionsList
-          currentSessionId={account.session.id}
+          currentSessionId={session.session.id}
           sessions={security.sessions}
         />
       ) : (
@@ -40,7 +41,7 @@ export default async function SessionsPage() {
               need to sign in again here.
             </p>
           </div>
-          <form action={signOutEverywhereAction}>
+          <form action="/auth/logout-all" method="post">
             <button
               className="border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg border px-3 py-1.5 text-sm font-medium transition"
               type="submit"
@@ -50,6 +51,6 @@ export default async function SessionsPage() {
           </form>
         </div>
       </SettingsSection>
-    </AccountLayout>
+    </AccountPage>
   );
 }

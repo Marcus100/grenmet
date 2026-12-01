@@ -6,7 +6,7 @@ describe("AccountNav", () => {
   it("gives each section link a 44 px tap target", () => {
     render(<AccountNav current="profile" />);
 
-    for (const name of ["Profile", "My bookings"]) {
+    for (const name of ["Profile", "My bookings", "Security"]) {
       expect(screen.getByRole("link", { name }).className).toContain(
         "min-h-11"
       );
@@ -14,6 +14,17 @@ describe("AccountNav", () => {
   });
 
   it("marks the current section with aria-current", () => {
+    render(<AccountNav current="security" />);
+    expect(screen.getByRole("link", { name: "Security" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(
+      screen.getByRole("link", { name: "My bookings" })
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks My bookings when it is the current section", () => {
     render(<AccountNav current="bookings" />);
 
     expect(screen.getByRole("link", { name: "My bookings" })).toHaveAttribute(
