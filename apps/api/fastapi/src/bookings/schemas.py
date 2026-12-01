@@ -232,8 +232,12 @@ def link_host_allowed(link: str | None) -> bool:
     ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
     if not link:
         return True
-    if "\\" in link:
-        # Browsers read a backslash as a slash, so the host they reach can differ.
+    if any(
+        character == "\\" or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in link
+    ):
+        # Browsers read a backslash as a slash, and strip or split on control
+        # characters, so the host they reach can differ from the one checked (#2145).
         return False
     return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
 
