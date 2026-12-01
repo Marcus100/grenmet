@@ -211,3 +211,95 @@ async def test_a_confirmed_legacy_row_beside_a_hashed_sibling_is_unsubscribed_wi
     assert row.email_hash is None
     assert row.unsubscribed_at is not None
     assert changed == 1
+
+
+@pytest.mark.asyncio
+async def test_two_legacy_case_variants_in_one_list_do_not_share_a_hash(
+    db_async: AsyncSession,
+) -> None:
+    """Two plaintext legacy rows in one list, differing only in case, both unsubscribed
+    with no hash. The sweep hashes the first; the second must see that hash before it
+    commits (the session has autoflush off), or the unique constraint on
+    ``list_key, email_hash`` rolls back the whole deletion (review of #2237)."""
+    list_key = f"variants-{uuid.uuid4().hex[:8]}"
+    local = f"Case{uuid.uuid4().hex[:8]}"
+    when = utc_now() - timedelta(days=20)
+    first = ListSubscription(
+        list_key=list_key,
+        email=f"{local}@Example.com",
+        email_hash=None,
+        status=SubscriptionStatus.UNSUBSCRIBED.value,
+        requested_at=when,
+        unsubscribed_at=when,
+    )
+    second = ListSubscription(
+        list_key=list_key,
+        email=f"{local.lower()}@EXAMPLE.com",
+        email_hash=None,
+        status=SubscriptionStatus.UNSUBSCRIBED.value,
+        requested_at=when,
+        unsubscribed_at=when,
+    )
+    db_async.add_all([first, second])
+    await db_async.commit()
+    first_id, second_id = first.id, second.id
+
+    changed = await subscription_service.erase_for_deleted_account(
+        db_async, email=f"{local}@example.com"
+    )
+    await db_async.commit()
+
+    rows = (
+        await db_async.scalars(
+            select(ListSubscription).where(
+                ListSubscription.id.in_([first_id, second_id])
+            )
+        )
+    ).all()
+    assert len(rows) == 2
+    assert all(row.email is None for row in rows)
+    assert sorted(row.email_hash is not None for row in rows) == [False, True]
+    assert changed == 2
+
+
+@pytest.mark.asyncio
+async def test_a_pending_row_being_deleted_does_not_take_the_hash(
+    db_async: AsyncSession,
+) -> None:
+    """A hashed pending row is deleted by the same sweep, so it no longer holds the
+    hash. A confirmed legacy row (plaintext, no hash) on the same list and address
+    must keep the consent identifier, not be cleared without one (review of #2237)."""
+    list_key = f"pending-dup-{uuid.uuid4().hex[:8]}"
+    local = f"Pend{uuid.uuid4().hex[:8]}"
+    mixed = f"{local}@Example.com"
+    lower = f"{local.lower()}@example.com"
+    now = utc_now()
+    pending = ListSubscription(
+        list_key=list_key,
+        email=lower,
+        email_hash=hash_email(lower),
+        status=SubscriptionStatus.PENDING.value,
+        requested_at=now - timedelta(days=1),
+    )
+    legacy = ListSubscription(
+        list_key=list_key,
+        email=mixed,
+        email_hash=None,
+        status=SubscriptionStatus.CONFIRMED.value,
+        requested_at=now - timedelta(days=5),
+        confirmed_at=now - timedelta(days=4),
+    )
+    db_async.add_all([pending, legacy])
+    await db_async.commit()
+    legacy_id = legacy.id
+
+    await subscription_service.erase_for_deleted_account(db_async, email=mixed)
+    await db_async.commit()
+
+    row = await db_async.scalar(
+        select(ListSubscription).where(ListSubscription.id == legacy_id)
+    )
+    assert row is not None
+    assert row.status == SubscriptionStatus.UNSUBSCRIBED.value
+    assert row.email is None
+    assert row.email_hash == hash_email(mixed)

@@ -499,11 +499,19 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
     ).all()
     now = utc_now()
     changed = 0
+    # Pending rows go first and are flushed, so the hash checks below only see rows
+    # that survive the sweep (a deleted pending row must not keep a hash, #2237).
     for row in rows:
         if row.status == SubscriptionStatus.PENDING.value:
             await session.delete(row)
             changed += 1
-        elif row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+    await session.flush()
+    # The session has autoflush off: flush after each row, so the next collision check
+    # sees the hash this row just took (two case variants must not share one).
+    for row in rows:
+        if row.status == SubscriptionStatus.PENDING.value:
+            continue
+        if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
             if row.email is not None:
                 if row.email_hash is None:
                     row.email_hash = await _hash_unless_taken(session, row)
@@ -512,4 +520,5 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
         else:
             await _mark_unsubscribed(session, row, now)
             changed += 1
+        await session.flush()
     return changed
