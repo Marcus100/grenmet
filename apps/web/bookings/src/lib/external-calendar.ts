@@ -86,11 +86,13 @@ export const RECURRING_SKIPPED_MESSAGE =
 /**
  * Events in the last read that could not be used (a date that does not exist,
  * or a missing or reversed end), so their times are not blocked. Says what to
- * do: check them in the calendar app, fix the dates, then refresh.
+ * do: check them in the calendar app, fix the dates, then refresh. Someone who
+ * cannot change calendars has no Refresh button, so they are told to ask.
  */
-export function invalidEventsMessage(count: number): string {
-  const fix =
-    "Check those events in your calendar app and fix any missing or wrong dates or end times, then use Refresh now.";
+export function invalidEventsMessage(count: number, canRefresh = true): string {
+  const fix = canRefresh
+    ? "Check those events in your calendar app and fix any missing or wrong dates or end times, then use Refresh now."
+    : "Ask someone who manages this calendar to fix any missing or wrong dates or end times in those events.";
   return count === 1
     ? `1 event in this calendar could not be read, so its time is not blocked. ${fix}`
     : `${count} events in this calendar could not be read, so their times are not blocked. ${fix}`;

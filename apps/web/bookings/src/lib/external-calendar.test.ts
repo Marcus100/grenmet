@@ -28,6 +28,8 @@ const RE_EVENTS_IN_THIS_CALENDAR =
   /^3 events in this calendar could not be read, so their times are not blocked\. Check those events in your calendar app/u;
 const RE_REFRESH_NOW = /use Refresh now\.$/u;
 const RE_INTERNAL_TERMS = /invalid|ICS|API/u;
+const RE_ASK_A_MANAGER = /^3 events .* Ask someone who manages this calendar/u;
+const RE_REFRESH = /Refresh/u;
 
 const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST =
   RE_REMOVE_THE_CURRENT_CALENDAR_FIRST_2;
@@ -241,5 +243,11 @@ describe("invalidEventsMessage", () => {
   it("tells the provider what to do, and names no internal terms", () => {
     expect(invalidEventsMessage(3)).toMatch(RE_REFRESH_NOW);
     expect(invalidEventsMessage(3)).not.toMatch(RE_INTERNAL_TERMS);
+  });
+
+  it("tells someone without a Refresh button to ask, not to refresh", () => {
+    const message = invalidEventsMessage(3, false);
+    expect(message).toMatch(RE_ASK_A_MANAGER);
+    expect(message).not.toMatch(RE_REFRESH);
   });
 });

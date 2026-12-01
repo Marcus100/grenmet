@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const RE_ASK_A_MANAGER = /Ask someone who manages this calendar/u;
+const RE_USE_REFRESH_NOW = /use Refresh now/u;
 const actions = vi.hoisted(() => ({
   connectExternalCalendarAction: vi.fn(),
   refreshExternalCalendarAction: vi.fn(),
@@ -553,8 +555,13 @@ describe("invalid events", () => {
 
 describe("read-only role", () => {
   it("shows the status and last read, with no switch, refresh or remove", () => {
-    section({ editable: false, feed: feed({ recurring_skipped: 2 }) });
+    section({
+      editable: false,
+      feed: feed({ invalid_events: 2, recurring_skipped: 2 }),
+    });
     expect(screen.getByText("Up to date")).toBeInTheDocument();
+    expect(screen.getByText(RE_ASK_A_MANAGER)).toBeInTheDocument();
+    expect(screen.queryByText(RE_USE_REFRESH_NOW)).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Refresh now" })).toBeNull();
     expect(
