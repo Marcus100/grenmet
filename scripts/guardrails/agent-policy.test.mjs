@@ -82,8 +82,9 @@ const RETIRED = [
 ];
 const LANDS_BY_PR = /(?:PR|pull request)s? (?:in)?to `dev`/u;
 const AGENTS_MERGE_WHEN_GREEN = /CI\s+is\s+green[^.]*review/iu;
-// Owner decision, 14 Nov 2026: agents keep landing work on dev and open the
-// dev → staging PR only when the owner asks. The earlier wording gave agents
+// Owner decision, 14 Nov 2026, amended 29 Nov 2026 (docs/scrum.md): agents keep
+// landing work on dev, and the Scrum Master opens the dev → staging PR at the
+// Tuesday 09:00 cut or when the owner asks. The earlier wording gave agents
 // standing authorization to open it after every merge; it must not come back.
 const OWNER_DECIDES_PROMOTION = /when\s+the\s+owner\s+asks/iu;
 const STANDING_AUTHORIZATION = /standing (?:user )?authori[sz]ation/iu;
@@ -229,7 +230,7 @@ test("every full policy file states the complete landing and promotion policy", 
     ],
     [
       OWNER_DECIDES_PROMOTION,
-      "the staging promotion PR is opened only when the owner asks",
+      "the staging promotion PR is opened at the Tuesday cut or when the owner asks",
     ],
     [
       PROMOTES_BY_AUTO_MERGE,
