@@ -18,6 +18,12 @@ import type { BookingPublicService } from "./BookingPublicService.js";
  */
 export type BookingStorefront = {
   /**
+   * @description True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all.
+   * @default false
+   * @type boolean | undefined
+   */
+  waitlist_enabled?: boolean;
+  /**
    * @description False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`.
    * @default true
    * @type boolean | undefined

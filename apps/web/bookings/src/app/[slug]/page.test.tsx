@@ -15,6 +15,9 @@ vi.mock("@/lib/signed-in-visitor", () => ({ loadVisitor: vi.fn(() => null) }));
 vi.mock("@/lib/booking-api", () => ({ getStorefront: vi.fn() }));
 vi.mock("./actions", () => ({
   confirmEmailCode: { bind: vi.fn(() => vi.fn()) },
+  confirmWaitlistCode: { bind: vi.fn(() => vi.fn()) },
+  joinWaitlist: { bind: vi.fn(() => vi.fn()) },
+  requestWaitlistCode: { bind: vi.fn(() => vi.fn()) },
   requestEmailCode: { bind: vi.fn(() => vi.fn()) },
   loadSlots: { bind: vi.fn(() => vi.fn()) },
   submitBooking: { bind: vi.fn(() => vi.fn()) },
