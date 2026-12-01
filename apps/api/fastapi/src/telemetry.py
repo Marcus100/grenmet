@@ -20,8 +20,21 @@ SAFE_TAGS = frozenset({"area", "digest", "org_id", "request_id", "user_id"})
 _OPAQUE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
+# Tags a phone app's error report carries (src/monitoring/service.py). Each has
+# a value rule, so only a code name, a hex digest or a short version gets through.
+CLIENT_ERROR_TAG_RULES = {
+    "app": re.compile(r"[a-z][a-z0-9-]{0,39}"),
+    "error_class": re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}"),
+    "release": re.compile(r"[A-Za-z0-9._+-]{1,32}"),
+}
+
+
 def _tag_allowed(key: str, value: object) -> bool:
-    if key not in SAFE_TAGS or not isinstance(value, str):
+    if not isinstance(value, str):
+        return False
+    if key in CLIENT_ERROR_TAG_RULES:
+        return CLIENT_ERROR_TAG_RULES[key].fullmatch(value) is not None
+    if key not in SAFE_TAGS:
         return False
     return key != "user_id" or _OPAQUE_ID.fullmatch(value) is not None
 

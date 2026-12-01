@@ -1043,6 +1043,27 @@ async def test_a_signed_in_payer_skips_the_proof_only_while_turnstile_answers(
     assert len(await _entries(db_async, studio)) == (1 if expected == 201 else 0)
 
 
+async def test_the_storefront_and_settings_say_whether_the_waitlist_is_on(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The booking page offers the waitlist only while the business has it on, and
+    Settings shows the same switch (#2054). Off by default."""
+    studio = await _studio(db_async, async_client)
+
+    async def flags() -> tuple[bool, bool]:
+        page = await async_client.get(f"{API}/public/{studio.slug}")
+        assert page.status_code == 200, page.text
+        settings = await async_client.get(f"{API}/org/settings", headers=studio.headers)
+        assert settings.status_code == 200, settings.text
+        return page.json()["waitlist_enabled"], settings.json()["waitlist_enabled"]
+
+    assert await flags() == (False, False)
+    await _waitlist_on(async_client, studio, enabled=True)
+    assert await flags() == (True, True)
+    await _waitlist_on(async_client, studio, enabled=False)
+    assert await flags() == (False, False)
+
+
 # --- review follow-ups (#2171): switch-off race, reach, fair order -------------------
 
 

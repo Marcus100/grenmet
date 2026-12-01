@@ -11,6 +11,12 @@ const TZ = "America/Grenada";
 const NETWORK = /We couldn't load times/u;
 const NO_TIMES = /No times are open on these dates/u;
 const LOADING = /Loading times/u;
+// The accessible name holds the visible text ("<day>" and "No times"), so a voice
+// user hears what the sighted user sees (WCAG 2.5.3).
+const ANY_NOTHING_FREE = /Nothing free on/u;
+const noTimesName = (day: string) =>
+  new RegExp(`${formatDay(day)}.*No times`, "u");
+const NOTHING_FREE = /Nothing free on/u;
 
 // Dates are built from the real "today" in the studio's timezone, the same
 // way the picker finds it, so the suite passes on any day it runs.
@@ -306,5 +312,194 @@ describe("SlotPicker", () => {
     expect(load).toHaveBeenLastCalledWith(TODAY);
     // The slot the visitor held is gone after the reload, so the choice clears.
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(null));
+  });
+});
+
+describe("SlotPicker waitlist hook", () => {
+  it("offers the no-times panel for the day the visitor linked when it has no free times", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={IN_THREE}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    expect(
+      await screen.findByText(`Nothing free on ${IN_THREE}`)
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer it for a day that has times", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={TOMORROW}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByText(TIMES.noon);
+    expect(screen.queryByText(NOTHING_FREE)).not.toBeInTheDocument();
+  });
+});
+
+describe("SlotPicker with the waitlist on", () => {
+  it("lists every day of the window; a day with no free time reads No times", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    expect(
+      await screen.findByRole("radio", { name: noTimesName(IN_THREE) })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: formatDay(TOMORROW) })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("radio", { name: noTimesName(TOMORROW) })
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets the visitor choose a day with no times, which opens the join panel", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await user.click(
+      await screen.findByRole("radio", { name: noTimesName(IN_THREE) })
+    );
+    expect(
+      await screen.findByText(`Nothing free on ${IN_THREE}`)
+    ).toBeInTheDocument();
+  });
+
+  it("keeps today's list with the waitlist off: no-times days are not offered", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker load={load} onChange={vi.fn()} timeZone={TZ} value={null} />
+    );
+    await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+    expect(
+      screen.queryByRole("radio", { name: noTimesName(IN_THREE) })
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("SlotPicker: days before today and an empty window", () => {
+  const PAST = addDays(TODAY, -2);
+  const nothingFree = (day: string) =>
+    new RegExp(`Nothing free on ${day}`, "u");
+
+  it("never offers a past day, even when the window starts before today", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={IN_THREE}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByRole("radio", { name: noTimesName(IN_THREE) });
+    await user.click(screen.getByRole("button", { name: "Earlier dates" }));
+    // Today is not in the window before the click, so its chip shows only once
+    // the earlier window has loaded: the negative checks below run on it.
+    await screen.findByRole("radio", { name: noTimesName(TODAY) });
+
+    expect(
+      screen.queryByRole("radio", {
+        name: new RegExp(`${formatDay(PAST)}`, "u"),
+      })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(nothingFree(PAST))).not.toBeInTheDocument();
+  });
+
+  it("stops Earlier dates at today: the window never starts before today", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={IN_THREE}
+        load={load}
+        onChange={vi.fn()}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByRole("radio", { name: noTimesName(IN_THREE) });
+    await user.click(screen.getByRole("button", { name: "Earlier dates" }));
+    await screen.findByRole("radio", { name: noTimesName(TODAY) });
+
+    // Three days back would start before today: the window starts today instead.
+    expect(
+      screen.getByText(
+        `${formatDay(TODAY)} to ${formatDay(addDays(TODAY, 13))}`
+      )
+    ).toBeInTheDocument();
+    expect(load).toHaveBeenLastCalledWith(TODAY);
+  });
+
+  it("does not show the join panel for a remembered day before today", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={PAST}
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+    expect(screen.queryByText(nothingFree(PAST))).not.toBeInTheDocument();
+    expect(screen.queryByText(ANY_NOTHING_FREE)).not.toBeInTheDocument();
+  });
+
+  it("checks the first listed day and shows its join panel when nothing is open", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(list([]));
+    render(
+      <SlotPicker
+        load={load}
+        onChange={vi.fn()}
+        renderNoTimes={(day) => <p>Nothing free on {day}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    const first = await screen.findByRole("radio", {
+      name: noTimesName(TODAY),
+    });
+    expect(first).toBeChecked();
+    expect(await screen.findByText(nothingFree(TODAY))).toBeInTheDocument();
   });
 });
