@@ -195,13 +195,18 @@ agent merge its own rule change).
   the sandbox, so after Codex exits the script redacts every token from it
   out of the saved output. If a token appears in the reply, the script prints
   a warning instead of the review and exits 2; then treat the login as
-  exposed. Use a dedicated low-privilege Codex login for reviews where you
-  can. Network: only the Codex process itself talks to the API. The model's
-  shell commands run in Codex's own read-only sandbox, which has no network:
-  on 1 Dec, inside this sandbox, `codex sandbox -P :read-only` could not
-  resolve DNS (`curl` exit 6), and opening a socket failed with `EPERM`. The
-  same check through a model-run `codex exec` was blocked by the plan's
-  usage limit, so repeat it once usage allows. Without a working `bwrap` the
+  exposed. It also refuses to run when it cannot find a token in the login
+  to redact. Redaction matches exact token strings only: an encoded or split
+  token is not caught. The real mitigation is a dedicated low-privilege Codex
+  login for reviews. A directory kept with `--keep`, including after a
+  fail-closed run, contains the copied login (`codex-home/auth.json`):
+  delete it when you are done. Network: only the Codex process itself talks to the API.
+  The model's shell commands run in Codex's own read-only sandbox, which has
+  no network. This was verified on 1 Dec with `codex sandbox -P :read-only`
+  inside this sandbox: DNS failed (`curl` exit 6) and opening a socket
+  failed with `EPERM`. The model-run check through `codex exec` is still
+  open, because the plan's usage limit blocked it; repeat it when usage
+  allows. Without a working `bwrap` the
   script refuses;
   `--unconfined` overrides that knowingly, and the header then says
   UNCONFINED. The verdict is the exact last non-empty line of Codex's final

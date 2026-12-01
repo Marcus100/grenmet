@@ -517,8 +517,12 @@ export function resolveCodex(env) {
 // A toolchain root is bound into the sandbox, so it must never be /, the home
 // directory or any directory that contains it (and so its dot-directories).
 export function checkToolchainRoot(root, home) {
-  const realHome = home ? realOrSelf(home) : null;
-  if (root === "/" || (realHome && isWithin(root, realHome))) {
+  if (!home) {
+    throw new Error(
+      "HOME is not set, so the sandbox cannot be checked to keep the home directory out; set HOME and rerun"
+    );
+  }
+  if (root === "/" || isWithin(root, realOrSelf(home))) {
     throw new Error(
       `refusing to bind ${root} into the sandbox: it is / or contains the home directory; install codex and node under their own prefix (for example nvm)`
     );
@@ -601,6 +605,11 @@ export function prepareCodexHome(env, outDir) {
   if (!(auth && existsSync(auth))) {
     throw new Error(
       "no Codex login found (auth.json in $CODEX_HOME or ~/.codex); run `codex login` first"
+    );
+  }
+  if (loginSecrets(readFileSync(auth, "utf8")).length === 0) {
+    throw new Error(
+      `the Codex login at ${auth} has no token this script recognises (unreadable or unexpected shape), so its tokens could not be redacted from the output; refusing to run`
     );
   }
   const codexHome = join(outDir, "codex-home");
@@ -888,8 +897,12 @@ function runCodex(ctx, { options, outDir, dir, prompt, codex, system }) {
     );
   }
   if (result.error || result.status !== 0) {
-    const reason = result.error?.message ?? `exit ${result.status}`;
-    const tail = (result.stderr || "").trim().split("\n").slice(-5).join("\n");
+    const reason = sanitizeForTerminal(
+      result.error?.message ?? `exit ${result.status}`
+    );
+    const tail = sanitizeForTerminal(
+      (result.stderr || "").trim().split("\n").slice(-5).join("\n")
+    );
     throw new Error(
       `codex exec failed (${reason}); rerun with --keep for the full output\n${tail}`
     );
@@ -951,6 +964,11 @@ function reviewIn(outDir, options, target, ctx, confinement) {
 
 // Find codex and decide how to confine it, or refuse.
 function confine(options, ctx) {
+  if (!ctx.env.HOME) {
+    throw new Error(
+      "HOME is not set, so the sandbox cannot be checked to keep the home directory out; set HOME and rerun"
+    );
+  }
   const codex = ctx.resolveCodex(ctx.env);
   if (!codex) {
     throw new Error(

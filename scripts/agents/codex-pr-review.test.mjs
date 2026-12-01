@@ -71,6 +71,13 @@ const TOKEN_WARNING =
   /WARNING: the Codex output contained a Codex login token/u;
 const REFUSE_ROOT = /refusing to bind/u;
 const FAKE_TOKEN = "test-codex-login-token-01-not-a-secret";
+const DEFAULT_AUTH = JSON.stringify({
+  auth_mode: "chatgpt",
+  tokens: { access_token: "test-codex-login-token-00-not-a-secret" },
+});
+const NO_TOKEN = /has no token this script recognises/u;
+const NO_HOME = /HOME is not set/u;
+const ESC = String.fromCharCode(0x1b);
 
 const clean = (sha = HEAD_SHA) => `Verdict: no blocking findings (${sha})`;
 const blocking = (sha = HEAD_SHA) => `Verdict: blocking findings (${sha})`;
@@ -505,7 +512,7 @@ function fakeSpawn({
 function harness(
   t,
   spawnOptions = {},
-  { codex = true, login = true, auth = '{"test":"login-01"}\n' } = {}
+  { codex = true, login = true, auth = DEFAULT_AUTH } = {}
 ) {
   const tempRoot = mkdtempSync(join(tmpdir(), "codex-pr-review-test-"));
   t.after(() => rmSync(tempRoot, { force: true, recursive: true }));
@@ -659,7 +666,7 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
     ["auth.json"],
     "a copy of the login only"
   );
-  assert.equal(seen.auth, '{"test":"login-01"}\n');
+  assert.equal(seen.auth, DEFAULT_AUTH);
 
   const call = reviewCall(calls);
   assert.equal(call.command, "bwrap");
@@ -1130,4 +1137,41 @@ test("the merged prompt says the instructions come from the first parent", () =>
     sha: MERGE_SHA,
   });
   assert.ok(prompt.includes("come from its first parent"));
+});
+
+test("a login with no recognisable token fails closed before codex runs", (t) => {
+  for (const auth of ['{"test":"x"}', "not json", "[]"]) {
+    const { calls, deps, err } = harness(t, {}, { auth });
+    assert.equal(run(["7"], deps), EXIT_ERROR, auth);
+    assert.match(err.join("\n"), NO_TOKEN);
+    assert.equal(reviewCall(calls), undefined, "codex never runs");
+  }
+});
+
+test("a failed codex run prints its error without terminal escapes", (t) => {
+  const { deps, err } = harness(t, { codexStatus: 1 });
+  const spawn = deps.spawn;
+  deps.spawn = (command, args, options) => {
+    const result = spawn(command, args, options);
+    return args.includes("exec")
+      ? {
+          ...result,
+          stderr: `${ESC}]0;pwned${String.fromCharCode(0x07)}boom${ESC}[31m red`,
+        }
+      : result;
+  };
+  assert.equal(run(["7"], deps), EXIT_ERROR);
+  const text = err.join("\n");
+  assert.match(text, CODEX_FAILED);
+  assert.ok(text.includes("boom red"));
+  assert.ok(!text.includes(ESC));
+});
+
+test("refuses when HOME is unset", (t) => {
+  const { calls, deps, err } = harness(t);
+  deps.env = { PATH: "/usr/bin" };
+  assert.equal(run(["7"], deps), EXIT_ERROR);
+  assert.match(err.join("\n"), NO_HOME);
+  assert.deepEqual(calls, []);
+  assert.throws(() => checkToolchainRoot("/opt/codex", undefined), NO_HOME);
 });
