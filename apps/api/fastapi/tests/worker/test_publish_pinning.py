@@ -432,3 +432,64 @@ async def test_each_attempt_starts_at_another_hook(
         first_hosts.append(receivers.seen[before][1])
 
     assert first_hosts[0] != first_hosts[1]
+
+
+async def test_a_slow_dns_lookup_counts_against_the_hook_budget(
+    db_async: AsyncSession,
+    receivers: Receivers,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The DNS check runs inside the hook budget, so a slow resolver cannot carry one hook
+    past the batch deadline. The POST is never sent."""
+
+    async def slow_lookup(_host: str) -> list[str]:
+        await asyncio.sleep(1)
+        return [PUBLIC_V4]
+
+    monkeypatch.setattr(publishers, "HOOK_BUDGET_SECONDS", 0.05)
+    monkeypatch.setattr(ssrf, "resolve_host", slow_lookup)
+    await _add_hook(db_async, "dns", "https://dns.example.test/hook")
+
+    with pytest.raises(publishers.PublishError) as raised:
+        await _publish(db_async)
+
+    assert [failure["error"] for failure in raised.value.details["failures"]] == [
+        "TimeoutError"
+    ]
+    assert receivers.seen == []
+
+
+async def test_a_job_is_not_claimed_without_room_for_one_hook(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With less batch time left than one hook needs, the next job stays QUEUED with its
+    attempts unspent, instead of being claimed with an expired deadline."""
+    clock = [0.0]
+    monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
+
+    def delivery_near_the_end(request: httpx.Request) -> httpx.Response:
+        # Leaves 35 s of the 240 s batch: less than one hook (40 s).
+        clock[0] += 205.0
+        return httpx.Response(200)
+
+    receivers.answer = delivery_near_the_end
+    await _add_hook(db_async, "near", "https://near.example.test/hook")
+    first = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        status=CapJobStatus.QUEUED,
+    )
+    second = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        status=CapJobStatus.QUEUED,
+    )
+    db_async.add_all([first, second])
+    await db_async.commit()
+
+    await process_due_jobs(session=db_async, http_client=httpx.AsyncClient(), limit=20)
+
+    await db_async.refresh(second)
+    assert second.status == CapJobStatus.QUEUED
+    assert second.attempts == 0
+    assert len(receivers.seen) == 1

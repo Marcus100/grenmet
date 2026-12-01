@@ -88,8 +88,8 @@ def batch_deadline() -> float:
 
 
 def batch_open(deadline: float) -> bool:
-    """True while a job may still be started before ``deadline``."""
-    return _clock() < deadline
+    """True while there is time for at least one more hook before ``deadline``."""
+    return deadline - _clock() >= HOOK_BUDGET_SECONDS
 
 
 def _interleave_families(addresses: list[str]) -> list[str]:
@@ -151,6 +151,37 @@ async def _save_progress(
     await session.commit()
 
 
+async def _deliver_to_hook(
+    *, url: str, secret_ref: str | None, body: bytes
+) -> httpx.Response | str:
+    """The receiver's response, or the failure record for a hook refused before any POST.
+
+    The DNS check and the POST both run inside the caller's hook budget.
+    """
+    try:
+        # Rows written before the save-time guard are checked here, and the POST goes
+        # only to addresses that passed this check.
+        _parts, addresses = await check_url(url)
+    except UnsafeTargetError as exc:
+        logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+        return "unsafe webhook target"
+    headers = {"Content-Type": "application/json"}
+    if secret_ref:
+        try:
+            key = webhook_secrets.read_signing_secret(secret_ref)
+        except secret_box.SecretBoxError:
+            # Never send unsigned when a secret was set: skip this receiver.
+            return "signing secret unreadable"
+        headers["X-Cap-Signature"] = sign_body(key, body)
+    # One connection pool per hook. Hooks whose hostnames share an address would
+    # otherwise share a pooled TLS connection, and with it the first hook's SNI
+    # (#2207). The pool is closed when this hook's POST is done.
+    async with webhook_client_factory() as client:
+        return await _post_to_a_reachable_address(
+            client, url=url, addresses=addresses, body=body, headers=headers
+        )
+
+
 async def publish_webhooks(
     *,
     session: AsyncSession,
@@ -164,8 +195,9 @@ async def publish_webhooks(
     hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
     Each hook's delivery is saved as it finishes. A hook starts only when it can finish
     before ``deadline`` (the batch's, by default this job's own budget); the rest are
-    left for the retry. Each hook's POST is also cut off after ``HOOK_BUDGET_SECONDS``.
-    Failure records hold only the error class or the HTTP status, never the URL.
+    left for the retry. Each hook (its DNS check and its POST) is cut off after
+    ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
+    status, never the URL.
     """
     del http_client  # dispatch passes it to every publisher; this one pins its own
     if deadline is None:
@@ -197,55 +229,26 @@ async def publish_webhooks(
         if hook_id in already_delivered:
             continue
         if _clock() + HOOK_BUDGET_SECONDS > deadline:
-            # Not enough time left to finish another hook inside the worker's job
-            # timeout: stop, and let the retry deliver to the rest.
+            # Not enough time left to finish another hook inside the batch: stop, and
+            # let the retry deliver to the rest.
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
             break
         try:
-            # Rows written before the save-time guard are checked here, and the
-            # POST goes only to addresses that passed this check.
-            _parts, addresses = await check_url(url)
-        except UnsafeTargetError as exc:
-            logger.info("CAP webhook skipped", extra={"reason": str(exc)})
-            failures.append({"webhook_id": hook_id, "error": "unsafe webhook target"})
+            async with asyncio.timeout(HOOK_BUDGET_SECONDS):
+                sent = await _deliver_to_hook(url=url, secret_ref=secret_ref, body=body)
+        except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
+            failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
             continue
-        headers = {"Content-Type": "application/json"}
-        if secret_ref:
-            try:
-                key = webhook_secrets.read_signing_secret(secret_ref)
-            except secret_box.SecretBoxError:
-                # Never send unsigned when a secret was set: skip this receiver.
-                failures.append(
-                    {
-                        "webhook_id": hook_id,
-                        "error": "signing secret unreadable",
-                    }
-                )
-                continue
-            headers["X-Cap-Signature"] = sign_body(key, body)
-        # One connection pool per hook. Hooks whose hostnames share an address would
-        # otherwise share a pooled TLS connection, and with it the first hook's SNI
-        # (#2207). The pool is closed when this hook's POST is done.
-        async with webhook_client_factory() as client:
-            try:
-                async with asyncio.timeout(HOOK_BUDGET_SECONDS):
-                    response = await _post_to_a_reachable_address(
-                        client,
-                        url=url,
-                        addresses=addresses,
-                        body=body,
-                        headers=headers,
-                    )
-            except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
-                failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
-                continue
-        if response.is_success:
+        if isinstance(sent, str):
+            failures.append({"webhook_id": hook_id, "error": sent})
+            continue
+        if sent.is_success:
             delivered.append(hook_id)
         else:
             error = (
                 "redirect not followed"
-                if response.is_redirect
-                else f"HTTP {response.status_code}"
+                if sent.is_redirect
+                else f"HTTP {sent.status_code}"
             )
             failures.append({"webhook_id": hook_id, "error": error})
         await _save_progress(session, job, delivered)
