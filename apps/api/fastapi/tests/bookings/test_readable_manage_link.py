@@ -10,6 +10,7 @@ import hashlib
 import re
 import secrets
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -27,6 +28,7 @@ from tests.bookings.test_manage_links import (
 from tests.bookings.test_public_bookings import (
     API,
     MANAGE,
+    Studio,
     _book,
     _booked,
     _booking_for,
@@ -291,6 +293,94 @@ async def test_a_reference_two_businesses_share_opens_each_own_booking(
         opened = await _open(async_client, token)
         assert opened.status_code == 200, opened.text
         assert opened.json()["id"] == receipt["booking"]["id"]
+
+
+async def _fifty_businesses_one_reference(
+    db: AsyncSession, client: httpx.AsyncClient
+) -> tuple[str, list[Studio], list[dict[str, Any]]]:
+    """Fifty businesses, each with one booking, all under the first one's reference
+    (#2218). Returns the shared reference, the businesses and the receipts."""
+    first_studio, first, _ = await _booked(db, client)
+    shared = first["booking"]["reference"]
+    studios, receipts = [first_studio], [first]
+    for _ in range(49):
+        studio, receipt, _ = await _booked(db, client)
+        await db.execute(
+            update(Booking)
+            .where(Booking.id == uuid.UUID(receipt["booking"]["id"]))
+            .values(reference=shared)
+        )
+        studios.append(studio)
+        receipts.append(receipt)
+    await db.commit()
+    return shared, studios, receipts
+
+
+async def test_a_scoped_link_checks_only_its_own_business(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fifty businesses share one reference. The business named in the request is
+    the only candidate: the lookup compares once per check, and a link never opens
+    another business's booking. Without a business every candidate is checked."""
+    shared, studios, receipts = await _fifty_businesses_one_reference(
+        db_async, async_client
+    )
+    target, target_studio = receipts[-1], studios[-1]
+    token = f"{shared}-{_split(target['manage_token'], target['booking']['reference'])}"
+    checks: list[str] = []
+    real_secret, real_tag = manage_secret.matches, manage_link.readable_matches
+
+    def count_secret(stored_hash: str | None, secret: str) -> bool:
+        checks.append("secret")
+        return real_secret(stored_hash, secret)
+
+    def count_tag(tag: str, **kwargs: Any) -> bool:
+        checks.append("tag")
+        return real_tag(tag, **kwargs)
+
+    monkeypatch.setattr(manage_secret, "matches", count_secret)
+    monkeypatch.setattr(manage_link, "readable_matches", count_tag)
+
+    scoped = await async_client.get(
+        f"{API}/public/bookings/{token}", params={"business": target_studio.slug}
+    )
+    assert scoped.status_code == 200, scoped.text
+    assert scoped.json()["id"] == target["booking"]["id"]
+    assert checks == ["secret", "tag"]  # one candidate, each check once
+
+    checks.clear()
+    unscoped = await async_client.get(f"{API}/public/bookings/{token}")
+    assert unscoped.status_code == 200, unscoped.text  # old links keep working
+    assert len(checks) == 2 * len(studios)  # no business: every candidate
+
+    checks.clear()
+    elsewhere = await async_client.get(
+        f"{API}/public/bookings/{token}", params={"business": studios[0].slug}
+    )
+    assert elsewhere.status_code == 404
+    assert elsewhere.json() == (await _open(async_client, "a" * 43)).json()
+    # The first business keeps the shared reference on its own booking: that one
+    # booking is the only candidate, checked once, and it does not match the link.
+    assert checks == ["secret", "tag"]
+
+
+async def test_a_scoped_cancel_cannot_reach_another_business(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    shared, studios, receipts = await _fifty_businesses_one_reference(
+        db_async, async_client
+    )
+    target = receipts[0]
+    token = f"{shared}-{_split(target['manage_token'], target['booking']['reference'])}"
+    refused = await async_client.post(
+        f"{API}/public/bookings/{token}/cancel",
+        params={"business": studios[-1].slug},
+    )
+    assert refused.status_code == 404
+    still = await _open(async_client, target["manage_token"])
+    assert still.json()["status"] == "confirmed"
 
 
 # --- older links -----------------------------------------------------------------------
