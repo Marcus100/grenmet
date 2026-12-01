@@ -143,12 +143,24 @@ function dispatchPageshow(persisted: boolean) {
 describe("PaymentForm restore and focus", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("resets to a new key when the page is restored from the back/forward cache", async () => {
-    const fresh = vi
-      .spyOn(crypto, "randomUUID")
-      .mockReturnValue(
-        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
-      );
+  it("keeps the key on a restore while an unknown outcome is pending", async () => {
+    action.recordPaymentAction.mockResolvedValueOnce({
+      attempt: 1,
+      key: FIRST_KEY,
+      notice: "unknown",
+      values: VALUES,
+    });
+    const { container } = renderForm(FIRST_KEY);
+    submit(container);
+    await screen.findByText(RE_2);
+
+    dispatchPageshow(true);
+
+    expect(keyInput(container).value).toBe(FIRST_KEY);
+    expect(screen.getByRole("alert").textContent).toMatch(RE_2);
+  });
+
+  it("keeps the key on a restore after a failed submit", async () => {
     action.recordPaymentAction.mockResolvedValueOnce({
       attempt: 1,
       key: FIRST_KEY,
@@ -159,13 +171,32 @@ describe("PaymentForm restore and focus", () => {
     submit(container);
     await screen.findByText(RE_1);
 
-    dispatchPageshow(false);
+    dispatchPageshow(true);
+
     expect(keyInput(container).value).toBe(FIRST_KEY);
+  });
+
+  it("resets to a new key on a restore with no outcome pending, without moving focus", async () => {
+    const fresh = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValue(
+        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
+      );
+    const { container } = renderForm(FIRST_KEY);
 
     dispatchPageshow(true);
+
     await waitFor(() => expect(keyInput(container).value).toBe(SECOND_KEY));
-    expect(screen.getByRole("alert").textContent).toBe("");
+    expect(document.activeElement).not.toBe(container.querySelector("select"));
     fresh.mockRestore();
+  });
+
+  it("keeps the key when the page is shown without being restored", () => {
+    const { container } = renderForm(FIRST_KEY);
+
+    dispatchPageshow(false);
+
+    expect(keyInput(container).value).toBe(FIRST_KEY);
   });
 
   it("moves focus to the first field after starting a new payment", async () => {

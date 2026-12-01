@@ -13,6 +13,7 @@ import {
   voidInvoice,
 } from "@/lib/billing-api";
 import {
+  isUncertainStatus,
   type NoticeCode,
   noticeForStatus,
   type PaymentFormState,
@@ -146,7 +147,7 @@ export async function recordPaymentAction(
   try {
     await recordPayment(token, id, key, payment.value);
   } catch (error) {
-    if (isAuthApiError(error) && error.status < 500) {
+    if (isAuthApiError(error) && !isUncertainStatus(error.status)) {
       notice = failureNotice(error);
     } else {
       // No answer, a timeout, or a server error (502, 503, 504 from a proxy or a

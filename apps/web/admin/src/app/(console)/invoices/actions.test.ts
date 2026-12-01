@@ -154,6 +154,17 @@ describe("recordPaymentAction", () => {
     expect(next.key).toBe(KEY);
   });
 
+  it("treats throttling and timeouts as unknown too: a proxy may answer after a commit", async () => {
+    for (const status of [408, 425, 429]) {
+      api.recordPayment.mockRejectedValueOnce(
+        new AuthApiError(status, "later")
+      );
+      const next = await send(START, GOOD);
+      expect(next.notice).toBe("unknown");
+      expect(next.key).toBe(KEY);
+    }
+  });
+
   it("treats a 4xx refusal as nothing recorded and keeps the key", async () => {
     api.recordPayment.mockRejectedValueOnce(new AuthApiError(422, "bad body"));
     const next = await send(START, GOOD);

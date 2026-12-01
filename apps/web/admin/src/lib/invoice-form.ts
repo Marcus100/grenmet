@@ -187,6 +187,14 @@ export function parsePaymentKey(value: unknown): string | undefined {
   return typeof value === "string" && UUID.test(value) ? value : undefined;
 }
 
+/**
+ * A refusal whose answer may come from a proxy after the origin committed the payment
+ * (408, 425, 429, and any 5xx): the payment may be recorded, so the outcome is unknown.
+ */
+export function isUncertainStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 /** The values a payment form shows, as typed. */
 export interface PaymentValues {
   amount: string;

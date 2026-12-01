@@ -41,24 +41,16 @@ export function PaymentForm({
     id: 0,
     key: idempotencyKey,
   });
+  // `focus` is false when the reset is not a user's "Start a new payment" (a restore).
   const startNew = useCallback(
-    () =>
+    (focus: boolean) =>
       setSession((current) => ({
-        focus: true,
+        focus,
         id: current.id + 1,
         key: crypto.randomUUID(),
       })),
     []
   );
-  // A page restored from the back/forward cache keeps the state of the view it was
-  // saved from, which can hold a key already used for a recorded payment. Reset it.
-  useEffect(() => {
-    function restored(event: PageTransitionEvent) {
-      if (event.persisted) startNew();
-    }
-    window.addEventListener("pageshow", restored);
-    return () => window.removeEventListener("pageshow", restored);
-  }, [startNew]);
   return (
     <PaymentSession
       currency={currency}
@@ -86,7 +78,7 @@ function PaymentSession({
   focusFirst: boolean;
   initialKey: string;
   invoiceId: string;
-  onStartNew: () => void;
+  onStartNew: (focus: boolean) => void;
   outstandingMinor: number;
   today: string;
 }) {
@@ -97,16 +89,29 @@ function PaymentSession({
   const alertRef = useRef<HTMLParagraphElement>(null);
   const methodRef = useRef<HTMLSelectElement>(null);
   const notice = noticeFor(state.notice);
+  const outcomePending = Boolean(state.notice) && state.notice !== "paid";
+
+  // Focus the outcome after each submit so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (state.attempt > 0) alertRef.current?.focus();
+  }, [state.attempt]);
 
   // After "Start a new payment" the focus moves to the first field.
   useEffect(() => {
     if (focusFirst) methodRef.current?.focus();
   }, [focusFirst]);
 
-  // Focus the outcome after each submit so a screen reader and keyboard users land on it.
+  // A page restored from the back/forward cache keeps the view it was saved from, which
+  // can hold a key already used. Reset it, but only when no outcome is pending: after an
+  // unknown or failed submit the key must stay, or a committed payment is recorded twice.
+  // A restore never moves focus.
   useEffect(() => {
-    if (state.attempt > 0) alertRef.current?.focus();
-  }, [state.attempt]);
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted && !outcomePending) onStartNew(false);
+    }
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [outcomePending, onStartNew]);
 
   return (
     <div className="grid max-w-md gap-3">
@@ -163,7 +168,11 @@ function PaymentSession({
             Record payment
           </button>
           {notice ? (
-            <button className={BUTTON} onClick={onStartNew} type="button">
+            <button
+              className={BUTTON}
+              onClick={() => onStartNew(true)}
+              type="button"
+            >
               Start a new payment
             </button>
           ) : null}
