@@ -233,6 +233,12 @@ jobs:
           PAYMENTS_STRIPE_WEBHOOK_SECRET: ${{ secrets.PAYMENTS_STRIPE_WEBHOOK_SECRET }}
           PAYMENTS_STRIPE_SUCCESS_URL: ${{ vars.PAYMENTS_STRIPE_SUCCESS_URL }}
           PAYMENTS_STRIPE_CANCEL_URL: ${{ vars.PAYMENTS_STRIPE_CANCEL_URL }}
+          # WiPay (#1671): plain settings, so variables. The per-business WiPay keys are stored
+          # encrypted in the database, not here. Unset takes the app default (render-env.py).
+          PAYMENTS_WIPAY_FEE_STRUCTURE: ${{ vars.PAYMENTS_WIPAY_FEE_STRUCTURE }}
+          PAYMENTS_WIPAY_METHOD: ${{ vars.PAYMENTS_WIPAY_METHOD }}
+          PAYMENTS_WIPAY_COUNTRY_CODE: ${{ vars.PAYMENTS_WIPAY_COUNTRY_CODE }}
+          PAYMENTS_WIPAY_ORIGIN: ${{ vars.PAYMENTS_WIPAY_ORIGIN }}
           # Live social posting (Facebook Page and Instagram). Empty until the owner sets
           # them; the worker then keeps dry-running posts. Live posting also needs the
           # social-live-posting feature flag on. See docs/operations/social-live-posting.md.
