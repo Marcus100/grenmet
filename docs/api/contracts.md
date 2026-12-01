@@ -681,8 +681,12 @@ the `BrowserUser` routes) refuse app-scoped sessions, matching the token rule.
 An access token minted from a session carries its id (`sid`) and dies with that
 session: after logout, logout-all, a refresh (which replaces the session), a password
 change or reset, or any other revocation, it gets 401 "Your session has ended. Sign in
-again." on every bearer route, without waiting for `exp`. Tokens from
-`POST /auth/token` carry no `sid` and live until they expire.
+again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
+`POST /auth/token` also creates a `password-grant` session, so its tokens carry a
+`sid` and end with that session too. Every access token carries `typ: "access"`,
+and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
+`typ`, no `sid`) keep working until they expire, at most 60 minutes, while
+`ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered
