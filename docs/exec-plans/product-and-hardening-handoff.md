@@ -1,8 +1,8 @@
 # Product and hardening handoff
 
-**Status:** Working plan  
+**Status:** Superseded by [backlog-queue.md](backlog-queue.md) (1 Dec 2026); kept as the record of the October and November plan  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21 (payments, Babydoll and release rules; reconciled 2026-11-14; the plan itself is from 2026-10-20)
+**Last updated:** 2026-12-01 (status only: superseded; earlier: 2026-11-21, payments, Babydoll and release rules; reconciled 2026-11-14; the plan itself is from 2026-10-20)
 
 > **Reconciled on 14 Nov 2026.** Checked against `origin/dev` and GitHub and
 > marked in place with "(14 Nov 2026)": the owner-decision rows on Babydoll's

@@ -1,6 +1,6 @@
 # Commit
 
-The Barrels Grenada engineering blog at `commit.barrels.gd`: a weekly post on how
+The Barrels Grenada engineering blog at `commit.barrels.gd`: one post per release on how
 the platform was built (release notes ship with every release). See `AGENTS.md` for content and code rules.
 
 ```bash
