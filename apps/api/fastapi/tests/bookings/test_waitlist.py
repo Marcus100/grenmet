@@ -25,7 +25,12 @@ from src.auth.email_verification import EmailNotVerifiedError
 from src.bookings import email_code, outbox_handlers, waitlist, waitlist_hooks
 from src.bookings import service as booking_service
 from src.bookings.manage_link import PURPOSE_MANAGE, PURPOSE_WAITLIST_LEAVE, mint
-from src.bookings.models import Booking, WaitlistEntry, WaitlistStatus
+from src.bookings.models import (
+    Booking,
+    BusinessClosure,
+    WaitlistEntry,
+    WaitlistStatus,
+)
 from src.bookings.schemas import BookingWaitlistWindow
 from src.bookings.waitlist_transitions import WaitlistMoveError, move_entry
 from src.contacts import references as contact_references
@@ -52,7 +57,9 @@ NOTICE = "waitlist-slot:"
 
 
 def _day(offset: int = 0) -> str:
-    return (date.fromisoformat(DAY) + timedelta(days=offset)).isoformat()
+    """The Monday ``offset`` weeks after DAY. The studio works Mondays only, so a join
+    on any other day is refused (#2209)."""
+    return (date.fromisoformat(DAY) + timedelta(days=7 * offset)).isoformat()
 
 
 async def _waitlist_on(
@@ -1139,7 +1146,9 @@ async def test_a_time_off_removal_reaches_a_date_past_the_first_batch(
     await _waitlist_on(async_client, studio)
     today = _today()
     email = _email("far")
-    far_day = (today + timedelta(days=80)).isoformat()
+    # The studio works Mondays only, so the far day is the first Monday after day 80.
+    far = today + timedelta(days=80)
+    far_day = (far + timedelta(days=-far.weekday() % 7)).isoformat()
     joined = await _join(db_async, async_client, studio, email, day=far_day)
     assert joined.status_code == 201, joined.text
     until = local_to_utc(today + timedelta(days=91), time(0), GRENADA)
@@ -1243,3 +1252,158 @@ async def test_an_opening_with_a_far_past_or_future_value_does_not_raise(
     )
     # The range covers the entry's date, so the one entry is told; nothing raises.
     assert await waitlist.notify_opened(db_async, message) == 1
+
+
+# --- #2209: a day with no working hours is refused --------------------------------
+
+
+def _tuesday() -> str:
+    """The studio works Mondays only (``test_public_bookings._studio``)."""
+    return (date.fromisoformat(DAY) + timedelta(days=1)).isoformat()
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_join_on_a_closed_weekday_is_refused(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    closed = _tuesday()
+    sent = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist/email-code",
+        json={
+            "service_id": studio.service_id,
+            "wanted_on": closed,
+            "customer_email": _email("closed-code"),
+        },
+    )
+    assert sent.status_code == 409, sent.text
+    assert sent.json()["code"] == "WAITLIST_DAY_CLOSED"
+    # Refused before the proof is checked, so a join without one gets the same code.
+    joined = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email("closed"), None, closed),
+    )
+    assert joined.status_code == 409, joined.text
+    assert joined.json()["code"] == "WAITLIST_DAY_CLOSED"
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_whole_business_closure_refuses_a_join_on_that_day(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    db_async.add(
+        BusinessClosure(
+            organisation_id=studio.org_id,
+            starts_on=date.fromisoformat(DAY),
+            ends_on=date.fromisoformat(DAY),
+            reason="Public holiday",
+        )
+    )
+    await db_async.commit()
+    joined = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email("closure"), None, DAY),
+    )
+    assert joined.status_code == 409, joined.text
+    assert joined.json()["code"] == "WAITLIST_DAY_CLOSED"
+    assert await _entries(db_async, studio) == []
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_fully_booked_working_day_still_takes_joins(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    # Book the first open slot again and again: a booking's buffer hides its neighbours.
+    while open_slots := await _slots(async_client, studio):
+        made = await _book(async_client, studio, open_slots[0])
+        assert made.status_code == 201, made.text
+    assert await _slots(async_client, studio) == []
+    joined = await _join(db_async, async_client, studio, _email("full"))
+    assert joined.status_code == 201, joined.text
+    assert len(await _entries(db_async, studio)) == 1
+
+
+# --- #2203: notices skip time already past -------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_noon_cancellation_tells_only_the_windows_still_ahead(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A full-day booking cancelled at noon frees 09:00-17:00, but 09:00-12:00 has
+    passed: the morning entry is not told, the afternoon and any-time ones are."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    morning, afternoon, anytime = (
+        _email("am-noon"),
+        _email("pm-noon"),
+        _email("any-noon"),
+    )
+    await _join(db_async, async_client, studio, morning, window="morning")
+    await _join(db_async, async_client, studio, afternoon, window="afternoon")
+    await _join(db_async, async_client, studio, anytime, window="any")
+    day = date.fromisoformat(DAY)
+    await waitlist_hooks.slot_freed(
+        db_async,
+        studio.org_id,
+        provider_id=uuid.UUID(studio.provider_ids[0]),
+        starts_at=local_to_utc(day, time(9, 0), GRENADA),
+        ends_at=local_to_utc(day, time(17, 0), GRENADA),
+        service_id=uuid.UUID(studio.service_id),
+        event_key=f"noon-{uuid.uuid4()}",
+    )
+    await db_async.commit()
+    (message,) = await _pending_openings(db_async)
+    noon = local_to_utc(day, time(12, 0), GRENADA)
+    assert await waitlist.notify_opened(db_async, message, now=noon) == 2
+    assert sorted(_to(row) for row in await _notices(db_async, studio)) == sorted(
+        [afternoon, anytime]
+    )
+
+
+# --- #2203: one lock order for entries ----------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_the_contact_merge_locks_entries_in_join_order(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A merge locks the dropped contact's entries in ``created_at, id`` order, the order
+    a notice run takes them, so the two cannot wait on each other in opposite turns."""
+    from sqlalchemy import event
+    from sqlalchemy.dialects import postgresql
+
+    from src.contacts import references as merge_references
+
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    await _join(db_async, async_client, studio, _email("kept-lock"), _day(0))
+    dropped = _email("dropped-lock")
+    # Joined later for an earlier day: date order and join order disagree.
+    await _join(db_async, async_client, studio, dropped, _day(2))
+    await _join(db_async, async_client, studio, dropped, _day(1))
+    by_day = {e.wanted_on.isoformat(): e for e in await _entries(db_async, studio)}
+    kept_id, dropped_id = by_day[_day(0)].contact_id, by_day[_day(2)].contact_id
+
+    locking: list[str] = []
+
+    def record(state: Any) -> None:
+        sql = str(state.statement.compile(dialect=postgresql.dialect()))
+        if "waitlist_entry" in sql and "FOR UPDATE" in sql:
+            locking.append(sql)
+
+    event.listen(db_async.sync_session, "do_orm_execute", record)
+    try:
+        await merge_references.move_all(db_async, from_id=dropped_id, to_id=kept_id)
+    finally:
+        event.remove(db_async.sync_session, "do_orm_execute", record)
+    assert len(locking) == 1, locking
+    order = locking[0].split("ORDER BY", 1)[1].split("FOR UPDATE", 1)[0]
+    columns = [part.strip().split(".")[-1] for part in order.split(",")]
+    assert columns == ["created_at", "id"]
