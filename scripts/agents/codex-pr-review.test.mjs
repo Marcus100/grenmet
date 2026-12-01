@@ -10,6 +10,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -19,6 +20,7 @@ import {
   buildBwrapArgs,
   buildCodexArgs,
   buildPrompt,
+  checkToolchainRoot,
   DEFAULT_MODEL,
   EXIT_BLOCKING,
   EXIT_CLEAN,
@@ -26,16 +28,22 @@ import {
   EXIT_NO_VERDICT,
   extractVerdict,
   isSafePath,
+  loginSecrets,
   makeRunner,
   minimalEnv,
   parseArgs,
   parseCatFileBatch,
   parseLsTree,
+  redactSecrets,
+  removeOnSignal,
   resolveCodex,
   run,
   sandboxWorks,
+  sanitizeForTerminal,
+  sweepStale,
   systemBindArgs,
   toolchainRoot,
+  trackOutDir,
   UsageError,
   unpackTree,
 } from "./codex-pr-review.mjs";
@@ -59,6 +67,10 @@ const CODEX_FAILED = /codex exec failed/u;
 const DRY_RUN_EFFORT = /model_reasoning_effort=high/u;
 const KEPT = /kept the private temp directory/u;
 const REVIEW_DIR = /^codex-pr-review-/u;
+const TOKEN_WARNING =
+  /WARNING: the Codex output contained a Codex login token/u;
+const REFUSE_ROOT = /refusing to bind/u;
+const FAKE_TOKEN = "test-codex-login-token-01-not-a-secret";
 
 const clean = (sha = HEAD_SHA) => `Verdict: no blocking findings (${sha})`;
 const blocking = (sha = HEAD_SHA) => `Verdict: blocking findings (${sha})`;
@@ -388,7 +400,7 @@ const BLOBS = new Map([
 ]);
 
 function lsTree(ref) {
-  if (ref.startsWith("origin/")) {
+  if (ref.startsWith("origin/") || ref.endsWith("^1")) {
     return `100644 blob ${"2".repeat(40)}      13\tAGENTS.md\0`;
   }
   return [
@@ -490,13 +502,17 @@ function fakeSpawn({
   return { calls, spawn };
 }
 
-function harness(t, spawnOptions = {}, { codex = true, login = true } = {}) {
+function harness(
+  t,
+  spawnOptions = {},
+  { codex = true, login = true, auth = '{"test":"login-01"}\n' } = {}
+) {
   const tempRoot = mkdtempSync(join(tmpdir(), "codex-pr-review-test-"));
   t.after(() => rmSync(tempRoot, { force: true, recursive: true }));
   const home = join(tempRoot, "real-home");
   mkdirSync(join(home, ".codex"), { recursive: true });
   if (login) {
-    writeFileSync(join(home, ".codex", "auth.json"), '{"test":"login-01"}\n');
+    writeFileSync(join(home, ".codex", "auth.json"), auth);
   }
   const { calls, spawn } = fakeSpawn(spawnOptions);
   const out = [];
@@ -709,6 +725,11 @@ test("--merged reviews the merge commit against its first parent", (t) => {
     )
   );
   assert.ok(git.some((a) => a.join(" ") === `ls-tree -r -z -l ${MERGE_SHA}`));
+  assert.ok(
+    git.some((a) => a.join(" ") === `ls-tree -r -z -l ${MERGE_SHA}^1`),
+    "trusted instructions from the merge commit's first parent"
+  );
+  assert.ok(!git.some((a) => a.join(" ") === "ls-tree -r -z -l origin/dev"));
 });
 
 test("CODEX_REVIEW_MODEL and --model reach the codex command and the header", (t) => {
@@ -999,4 +1020,114 @@ test("control: git archive of the PR would hide and rewrite files (why the scrip
     encoding: "utf8",
   }).stdout;
   assert.ok(!names.includes("src/hidden.py"), "export-ignore hid the file");
+});
+
+// ------------------------------------------------------ output hygiene
+
+test("loginSecrets collects token-like strings from auth.json, not timestamps or short values", () => {
+  const secrets = loginSecrets(
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      last_refresh: "2026-11-30T21:00:00.123456Z",
+      OPENAI_API_KEY: null,
+      tokens: {
+        access_token: FAKE_TOKEN,
+        account_id: "test-account-id-0000000001",
+        refresh_token: "test-refresh-token-01-not-a-secret",
+      },
+    })
+  );
+  assert.deepEqual(
+    secrets.sort(),
+    [
+      "test-account-id-0000000001",
+      FAKE_TOKEN,
+      "test-refresh-token-01-not-a-secret",
+    ].sort()
+  );
+  assert.deepEqual(loginSecrets("not json"), []);
+});
+
+test("redactSecrets replaces every occurrence and reports it", () => {
+  const result = redactSecrets(`a ${FAKE_TOKEN} b ${FAKE_TOKEN}`, [FAKE_TOKEN]);
+  assert.equal(result.found, true);
+  assert.ok(!result.text.includes(FAKE_TOKEN));
+  assert.equal(redactSecrets("clean", [FAKE_TOKEN]).found, false);
+});
+
+test("a login token in the reply fails closed: exit 2, a warning, nothing printed, the saved output redacted", (t) => {
+  const { deps, err, out, tempRoot } = harness(
+    t,
+    { verdictLine: `leaked ${FAKE_TOKEN}\n${clean()}` },
+    { auth: JSON.stringify({ tokens: { access_token: FAKE_TOKEN } }) }
+  );
+  assert.equal(run(["7", "--keep"], deps), EXIT_ERROR);
+  assert.match(err.join("\n"), TOKEN_WARNING);
+  assert.ok(!out.join("\n").includes(FAKE_TOKEN));
+  const [kept] = readdirSync(tempRoot).filter((name) => REVIEW_DIR.test(name));
+  const log = readFileSync(join(tempRoot, kept, "codex-output.log"), "utf8");
+  assert.ok(!log.includes(FAKE_TOKEN), "the saved output is redacted");
+  assert.ok(!existsSync(join(tempRoot, kept, "last-message.md")));
+});
+
+test("sanitizeForTerminal strips ANSI and control characters, keeping newlines and tabs", () => {
+  const esc = String.fromCharCode(0x1b);
+  const bel = String.fromCharCode(0x07);
+  const input = `${esc}[31mred${esc}[0m\tok\n${esc}]0;pwned${bel}title\r${String.fromCharCode(0x9b)}x${String.fromCharCode(0)}`;
+  assert.equal(sanitizeForTerminal(input), "red\tok\ntitlex");
+});
+
+test("the printed reply has no terminal escapes", (t) => {
+  const esc = String.fromCharCode(0x1b);
+  const { deps, out } = harness(t, {
+    verdictLine: `${esc}]0;pwned${String.fromCharCode(0x07)}fine\n${clean()}`,
+  });
+  assert.equal(run(["7"], deps), EXIT_CLEAN);
+  assert.ok(!out.join("\n").includes(esc));
+});
+
+test("sweepStale removes review directories older than an hour and nothing else", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "codex-pr-review-test-sweep-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const old = join(root, "codex-pr-review-old");
+  const fresh = join(root, "codex-pr-review-fresh");
+  const other = join(root, "other-old");
+  for (const dir of [old, fresh, other]) {
+    mkdirSync(dir);
+  }
+  const twoHoursAgo = (Date.now() - 2 * 60 * 60 * 1000) / 1000;
+  utimesSync(old, twoHoursAgo, twoHoursAgo);
+  utimesSync(other, twoHoursAgo, twoHoursAgo);
+  assert.deepEqual(sweepStale(root), ["codex-pr-review-old"]);
+  assert.ok(!existsSync(old));
+  assert.ok(existsSync(fresh));
+  assert.ok(existsSync(other));
+});
+
+test("removeOnSignal removes the review directory in use", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-pr-review-test-signal-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  trackOutDir(dir);
+  assert.equal(removeOnSignal("SIGINT"), 130);
+  assert.ok(!existsSync(dir));
+  assert.equal(removeOnSignal("SIGTERM"), 143, "nothing left to remove");
+});
+
+test("checkToolchainRoot refuses /, the home directory and its parents", () => {
+  assert.throws(() => checkToolchainRoot("/", "/home/r"), REFUSE_ROOT);
+  assert.throws(() => checkToolchainRoot("/home/r", "/home/r"), REFUSE_ROOT);
+  assert.throws(() => checkToolchainRoot("/home", "/home/r"), REFUSE_ROOT);
+  checkToolchainRoot("/home/r/.nvm/versions/node/v24.0.0", "/home/r");
+  checkToolchainRoot("/opt/codex", "/home/r");
+});
+
+test("the merged prompt says the instructions come from the first parent", () => {
+  const prompt = buildPrompt({
+    base: "dev",
+    diffFile: "/private/pr.diff",
+    merged: true,
+    pr: 7,
+    sha: MERGE_SHA,
+  });
+  assert.ok(prompt.includes("come from its first parent"));
 });

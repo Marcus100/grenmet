@@ -182,7 +182,8 @@ agent merge its own rule change).
   symlinks or submodules, and no `.gitattributes` processing, so
   `export-ignore` cannot hide a file and `export-subst` cannot rewrite one.
   Every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `.codex/` and
-  `.agents/` comes from the base branch, never from the PR. The diff is
+  `.agents/` comes from the base branch (with `--merged`, the merge commit's
+  first parent), never from the PR. The diff is
   computed between commits: the head against its merge-base, or with
   `--merged`, the merge commit against its first parent. Codex's own
   read-only sandbox still lets it read any host file, so the script runs it
@@ -190,7 +191,18 @@ agent merge its own rule change).
   toolchain, the copy (read-only) and the temp directory, and nothing else of
   the home directory. Its `CODEX_HOME` is a copy of `auth.json` alone and its
   `HOME` an empty directory, and its environment is an allow-list (no `GH_*`,
-  token or key variables). Without a working `bwrap` the script refuses;
+  token or key variables). The copied `auth.json` is still readable inside
+  the sandbox, so after Codex exits the script redacts every token from it
+  out of the saved output. If a token appears in the reply, the script prints
+  a warning instead of the review and exits 2; then treat the login as
+  exposed. Use a dedicated low-privilege Codex login for reviews where you
+  can. Network: only the Codex process itself talks to the API. The model's
+  shell commands run in Codex's own read-only sandbox, which has no network:
+  on 1 Dec, inside this sandbox, `codex sandbox -P :read-only` could not
+  resolve DNS (`curl` exit 6), and opening a socket failed with `EPERM`. The
+  same check through a model-run `codex exec` was blocked by the plan's
+  usage limit, so repeat it once usage allows. Without a working `bwrap` the
+  script refuses;
   `--unconfined` overrides that knowingly, and the header then says
   UNCONFINED. The verdict is the exact last non-empty line of Codex's final
   message, `Verdict: no blocking findings (<sha>)` or
