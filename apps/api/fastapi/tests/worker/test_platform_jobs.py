@@ -1,5 +1,6 @@
 """Outbox and reminder jobs are scheduled; retention purges the new tables."""
 
+import sys
 import uuid
 from datetime import datetime, timedelta
 
@@ -53,6 +54,31 @@ async def test_drain_outbox_job_records_metrics_and_returns_a_count(
     with pytest.raises(RuntimeError):
         await main.drain_outbox({"job_id": "t"})
     assert recorded[-1] == ("drain_outbox", False)
+
+
+async def test_drain_outbox_registers_the_auth_session_chain_handler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fresh worker process runs drain_outbox without startup. The auth handler
+    must come from drain_outbox's own imports, or auth.session_chain_end rows stay
+    pending. The registry is emptied and the module unloaded so only the drain can
+    register it."""
+    from src import operational_metrics
+
+    async def record(*_: object) -> None:
+        return None
+
+    async def drained(_: object) -> int:
+        return 0
+
+    monkeypatch.setattr(outbox, "_HANDLERS", {})
+    monkeypatch.delitem(sys.modules, "src.auth.outbox_handlers", raising=False)
+    monkeypatch.setattr(operational_metrics, "record_job", record)
+    monkeypatch.setattr(outbox, "drain", drained)
+
+    await main.drain_outbox({"job_id": "t"})
+
+    assert "auth.session_chain_end" in outbox.registered_topics()
 
 
 async def test_booking_reminder_job_records_metrics(

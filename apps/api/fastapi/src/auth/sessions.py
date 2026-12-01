@@ -1,10 +1,12 @@
 """Browser sessions and access-token issuing."""
 
+import logging
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import literal, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.apps import (
@@ -95,6 +97,7 @@ async def create_session(
     mfa_source_session: AuthSession | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
+    commit: bool = True,
 ) -> tuple[AuthSession, str]:
     """Create and persist a new opaque session for a user.
 
@@ -105,6 +108,9 @@ async def create_session(
     ``signed_in_at`` is the original sign-in: left out for a new sign-in (now), and
     passed through by ``rotate_session``. An app with a session cap (ADR-0061) gets
     ``min(normal expiry, signed_in_at + cap)``, so a capped session never outlives it.
+
+    ``commit=False`` only flushes, so ``rotate_session`` can link the old row and
+    commit both in one transaction (#2193). The caller then owns the commit.
     """
     if mfa_verified_at is not None or mfa_source_session is not None:
         verified_secret = user.totp_secret
@@ -154,6 +160,9 @@ async def create_session(
         ).model_dump()
     )
     session.add(db_session)
+    if not commit:
+        await session.flush()
+        return db_session, session_secret
     await session.commit()
     await session.refresh(db_session)
     return db_session, session_secret
@@ -173,11 +182,22 @@ async def get_session_by_secret(
 async def get_active_session_by_secret(
     *, session: AsyncSession, session_secret: str
 ) -> AuthSession | None:
-    """Return an active session or None when the secret is invalid, expired, or revoked."""
+    """Return an active session or None when the secret is invalid, expired, or revoked.
+
+    Every lookup of a session secret (cookies, access tokens, app handoff) comes through
+    here, so a rotated secret replayed after the grace window ends its chain first
+    (#2193)."""
     db_session = await get_session_by_secret(
         session=session, session_secret=session_secret
     )
-    if not db_session or not is_session_active(db_session):
+    if not db_session:
+        return None
+    if db_session.revoked_at is not None and db_session.replaced_by_id is not None:
+        await end_reused_session_chain_with_retry(
+            session=session, secret=session_secret, db_session=db_session
+        )
+        return None
+    if not is_session_active(db_session):
         return None
     return db_session
 
@@ -381,14 +401,15 @@ async def rotate_session(
     can be minted from it afterwards.
     """
     await session.refresh(user, with_for_update=True)
-    await session.refresh(db_session)
+    # Lock the old row as well. A concurrent refresh of the same secret waits here,
+    # then sees it revoked and gets the 401, so the chain cannot fork (#2193).
+    await session.refresh(db_session, with_for_update=True)
     if await end_refused_session(session=session, db_session=db_session, user=user):
         raise AppException("Sign in again", 401)
     if not is_session_active(db_session):
         raise AppException("Sign in again", 401)
     original_sign_in = db_session.signed_in_at or db_session.created_at
-    await revoke_session(session=session, db_session=db_session)
-    return await create_session(
+    new_session, new_secret = await create_session(
         session=session,
         user=user,
         client_type=db_session.client_type,
@@ -404,4 +425,199 @@ async def rotate_session(
         and not (
             get_app(db_session.app_name or "").superuser_only and user.is_superuser
         ),
+        commit=False,
     )
+    # Revoke and link the old row in the same commit as its successor, so a replay can
+    # always find the chain's live end (#2193).
+    now = utc_now()
+    db_session.revoked_at = now
+    db_session.replaced_by_id = new_session.id
+    db_session.updated_at = now
+    session.add(db_session)
+    await session.commit()
+    await session.refresh(new_session)
+    return new_session, new_secret
+
+
+REUSE_AUDIT_ACTION = "session_reuse_detected"
+# The chain is walked in pieces of at most this many rows. A longer chain is continued
+# from its deepest row, so no chain length can hide its live end (#2193).
+MAX_SESSION_CHAIN = 10_000
+
+
+async def _deepest_in_chain(
+    *, session: AsyncSession, start_id: uuid.UUID
+) -> AuthSession | None:
+    """The deepest row reached from ``start_id`` (at most MAX_SESSION_CHAIN hops)."""
+    walk = (
+        select(
+            AuthSession.id.label("id"),
+            AuthSession.replaced_by_id.label("next_id"),
+            literal(0).label("depth"),
+        )
+        .where(AuthSession.id == start_id)
+        .cte("session_chain", recursive=True)
+    )
+    step = (
+        select(AuthSession.id, AuthSession.replaced_by_id, walk.c.depth + 1)
+        .join(walk, AuthSession.id == walk.c.next_id)
+        .where(walk.c.depth < MAX_SESSION_CHAIN)
+    )
+    chain = walk.union_all(step)
+    result = await session.execute(
+        select(AuthSession)
+        .join(chain, AuthSession.id == chain.c.id)
+        .order_by(chain.c.depth.desc())
+        .limit(1)
+    )
+    return result.scalars().first()
+
+
+async def _chain_live_end(
+    *, session: AsyncSession, db_session: AuthSession
+) -> AuthSession | None:
+    """The last session of ``db_session``'s rotation chain, read without locks."""
+    seen = {db_session.id}
+    start_id = db_session.id
+    while True:
+        deepest = await _deepest_in_chain(session=session, start_id=start_id)
+        if deepest is None or deepest.replaced_by_id is None or deepest.id in seen:
+            return deepest
+        seen.add(deepest.id)
+        start_id = deepest.id
+
+
+async def _lock_live_end(
+    *, session: AsyncSession, db_session: AuthSession
+) -> AuthSession | None:
+    """Lock the chain's live end, serialised with rotation of that leaf (#2193).
+
+    A rotation of the leaf locks it, then commits its successor. So after this lock
+    the leaf is re-checked: if it was rotated meanwhile, the chain is walked again
+    from the replayed row and the new end is locked, until the locked row has no
+    successor. The locks are released by the caller's commit or rollback."""
+    seen: set[uuid.UUID] = set()
+    while True:
+        end = await _chain_live_end(session=session, db_session=db_session)
+        if end is None:
+            return None
+        locked = await session.scalar(
+            select(AuthSession)
+            .where(AuthSession.id == end.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked is None or locked.replaced_by_id is None or end.id in seen:
+            return locked
+        seen.add(end.id)
+
+
+logger = logging.getLogger(__name__)
+#: deadlock_detected and serialization_failure: safe to run the replay check again.
+RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})
+REPLAY_CHECK_ATTEMPTS = 2
+#: Outbox topic for a replay check that lock conflicts kept from finishing inline.
+REPLAY_CHAIN_END_TOPIC = "auth.session_chain_end"
+
+
+async def finish_reused_session_chain(
+    *, session: AsyncSession, db_session: AuthSession
+) -> None:
+    """Revoke the live end of the chain ``db_session`` started, if still live (#2193).
+
+    No commit: the caller owns the transaction. Idempotent: an ended chain is left alone,
+    and writes no audit row. Lock order is the user row, then the leaf, as in
+    rotate_session. The audit row's actor is the system (no presenter is known: the
+    secret may have been copied), and its subject is the account."""
+    from src.audit import service as audit
+
+    end = await _chain_live_end(session=session, db_session=db_session)
+    if end is None or end.revoked_at is not None:
+        return
+    await session.scalar(
+        select(User.id).where(User.id == db_session.user_id).with_for_update()
+    )
+    live = await _lock_live_end(session=session, db_session=db_session)
+    if live is None or live.revoked_at is not None:
+        return
+    now = utc_now()
+    live.revoked_at = now
+    live.updated_at = now
+    session.add(live)
+    audit.set_actor(session, None)
+    # audit_entry.action is 20 characters, so the event name is the record type (60).
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(db_session.user_id),
+        record_type=REUSE_AUDIT_ACTION,
+        record_id=str(db_session.id),
+        action="detected",
+        changes={
+            "replayed_session_id": (None, str(db_session.id)),
+            "ended_session_id": (None, str(live.id)),
+        },
+    )
+
+
+async def end_reused_session_chain(
+    *, session: AsyncSession, db_session: AuthSession
+) -> None:
+    """Handle a rotated secret that was replayed (#2193).
+
+    Inside ``SESSION_REUSE_GRACE_SECONDS`` of the rotation the replay is a retry, so
+    nothing happens. After it, the chain's live end is ended (see
+    ``finish_reused_session_chain``). The caller still answers 401. A sign-out leaves
+    no successor and never gets here."""
+    now = utc_now()
+    grace = timedelta(seconds=auth_settings.SESSION_REUSE_GRACE_SECONDS)
+    if db_session.revoked_at is None or now - db_session.revoked_at < grace:
+        return
+    await finish_reused_session_chain(session=session, db_session=db_session)
+    await session.commit()
+
+
+async def end_reused_session_chain_with_retry(
+    *, session: AsyncSession, secret: str, db_session: AuthSession
+) -> None:
+    """Run the replay check (#2193), retrying once on a lock conflict.
+
+    A deadlock or serialization failure rolls back and runs again on a fresh read. If
+    the second attempt also conflicts, the check is deferred: an outbox row makes the
+    worker end the chain, so it is never left live. Only the error type is logged.
+    Any other database error propagates."""
+    current = db_session
+    replayed_id = db_session.id
+    for attempt in range(1, REPLAY_CHECK_ATTEMPTS + 1):
+        try:
+            await end_reused_session_chain(session=session, db_session=current)
+            return
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) not in RETRYABLE_SQLSTATES:
+                raise
+            await session.rollback()
+            logger.warning(
+                "Session reuse check hit a lock conflict",
+                extra={"attempt": attempt, "error_type": type(exc.orig).__name__},
+            )
+        if attempt == REPLAY_CHECK_ATTEMPTS:
+            break
+        refreshed = await get_session_by_secret(session=session, session_secret=secret)
+        if refreshed is None:
+            return
+        current = refreshed
+    await _defer_chain_end(session=session, replayed_id=replayed_id)
+
+
+async def _defer_chain_end(*, session: AsyncSession, replayed_id: uuid.UUID) -> None:
+    """Queue the chain end for the worker and commit the queued row alone."""
+    from src import outbox
+
+    await outbox.enqueue(
+        session,
+        topic=REPLAY_CHAIN_END_TOPIC,
+        payload={"replayed_session_id": str(replayed_id)},
+        dedupe_key=str(replayed_id),
+    )
+    await session.commit()
+    logger.warning("Session reuse check deferred to the worker")
