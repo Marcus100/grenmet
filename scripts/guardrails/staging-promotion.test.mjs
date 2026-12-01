@@ -348,8 +348,12 @@ test("the Security review body line counts as a security review", () => {
       high(4, "Security review: no open findings (security-reviewer, 0123456)"),
       high(5, "Needs a Security review: no open findings yet"),
       high(6, `Security review: no open findings (${sha})`),
+      // A partial line: anything after the closing bracket is refused.
+      high(7, `Security review: no open findings (a, ${sha}) pending re-run`),
+      high(8, `Security review: no open findings (a, ${sha}0)`),
+      high(9, `Security review: no open findings (a, b, ${sha})`),
     ]),
-    [3, 4, 5, 6]
+    [3, 4, 5, 6, 7, 8, 9]
   );
 });
 

@@ -454,6 +454,8 @@ test("a dev push never cancels an earlier dev CI run (#1227)", () => {
 
 const BASE_SHA_CHECKOUT =
   /\n {10}ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n/u;
+const EXPECTED_COUNT = /--expected "\$\{CHANGED_FILES:-0\}"/u;
+const RAW_JQ_LINES = /\/files[^\n]*--jq|grep -c/u;
 const PR_HEAD_REFERENCE = /pull_request\.head|head_ref|refs\/pull\//u;
 const TRAILER_STEP =
   /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'dev'\n[\s\S]*?node scripts\/guardrails\/check-commit-trailers\.mjs --base "\$base" --head "\$HEAD_SHA"/u;
@@ -466,7 +468,12 @@ test("the risk label job never checks out or runs pull request code", () => {
   const risk = source.split("\n  risk:\n")[1] ?? "";
   assert.match(risk, BASE_SHA_CHECKOUT);
   assert.ok(risk.includes("persist-credentials: false"));
-  assert.ok(risk.includes("node scripts/guardrails/risk-tier.mjs --files"));
+  // The file list stays JSON until node parses it: raw `--jq` lines would let
+  // a file name with a newline pad the count that guards the 3,000-file cap.
+  assert.ok(risk.includes("gh api --paginate --slurp"));
+  assert.ok(risk.includes("node scripts/guardrails/risk-tier.mjs --pr-files"));
+  assert.match(risk, EXPECTED_COUNT);
+  assert.doesNotMatch(risk, RAW_JQ_LINES);
   assert.doesNotMatch(source, PR_HEAD_REFERENCE);
   assert.equal(source.match(CHECKOUT)?.length, 1);
   for (const label of ["risk:low", "risk:standard", "risk:high"])

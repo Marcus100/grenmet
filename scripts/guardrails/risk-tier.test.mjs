@@ -5,18 +5,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { readFileList, riskTier } from "./risk-tier.mjs";
+import { prFiles, printable, prRiskTier, riskTier } from "./risk-tier.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
-const FILES_USAGE = /--files <path>/u;
+const PR_FILES_USAGE = /--pr-files <json>/u;
+const INCOMPLETE = /only 1 of 3001/u;
 
 const tier = (...files) => riskTier(files).tier;
+// One page of the pulls/{n}/files API, as `gh api --paginate --slurp` wraps it.
+const page = (...names) => names.map((filename) => ({ filename }));
 
-test("docs, skills and tests only are low risk", () => {
+test("docs and tests only are low risk", () => {
   assert.equal(tier("docs/agents/routines.md"), "low");
-  assert.equal(tier(".claude/skills/commit/SKILL.md", "README.md"), "low");
+  assert.equal(tier("README.md", "docs/x.md"), "low");
   assert.equal(tier("apps/api/fastapi/tests/hr/test_leave.py"), "low");
   assert.equal(tier("apps/web/gms/src/lib/cms.test.ts"), "low");
+});
+
+test("skills and commands steer agents, so they are at least standard", () => {
+  assert.equal(tier(".claude/skills/commit/SKILL.md"), "standard");
+  assert.equal(tier(".claude/commands/x.md", "docs/x.md"), "standard");
 });
 
 test("ordinary source changes are standard", () => {
@@ -48,6 +56,30 @@ test("security, data, delivery and dependency surfaces are high", () => {
     assert.equal(tier(file), "high", file);
 });
 
+test("enforcement files and scripts are high, tests among them included", () => {
+  for (const file of [
+    "scripts/ops/promote-staging.mjs",
+    "scripts/ci/closing-issues.mjs",
+    "scripts/ci/closing-issues.test.mjs",
+    "scripts/guardrails/risk-tier.mjs",
+    "scripts/guardrails/risk-tier.test.mjs",
+    "scripts/agents/review-worker.mjs",
+    "scripts/production/render-env.py",
+    "scripts/monitoring/install.sh",
+    "scripts/verification/changed.mjs",
+    ".husky/pre-commit",
+    ".devcontainer/devcontainer.json",
+    ".gitleaks.toml",
+    ".npmrc",
+    ".mcp.json",
+    "skills-lock.json",
+    "CODEOWNERS",
+    "docs/CODEOWNERS",
+  ])
+    assert.equal(tier(file), "high", file);
+  assert.equal(tier("scripts/docs/check-markdown.mjs"), "standard");
+});
+
 test("one high-risk file makes the whole change high and names it", () => {
   const result = riskTier(["docs/x.md", "uv.lock"]);
   assert.equal(result.tier, "high");
@@ -58,46 +90,83 @@ test("an empty change is standard, never low", () => {
   assert.equal(tier(), "standard");
 });
 
-test("a file list drops blank lines and duplicates", () => {
-  assert.deepEqual(readFileList("docs/a.md\n\n  docs/a.md\nuv.lock\n"), [
-    "docs/a.md",
-    "uv.lock",
-  ]);
+test("API pages give every new and old name and the file count", () => {
+  const pages = [
+    page("docs/a.md"),
+    [{ filename: "docs/b.md", previous_filename: ".github/old.yml" }],
+  ];
+  assert.deepEqual(prFiles(pages), {
+    count: 2,
+    names: ["docs/a.md", "docs/b.md", ".github/old.yml"],
+  });
+  // A rename out of a high-risk path stays high.
+  assert.equal(prRiskTier(pages, 2).tier, "high");
+  assert.deepEqual(prFiles(null), { count: 0, names: [] });
 });
 
-test("--files classifies a PR file list without git, as the Labeler runs it", () => {
+test("a list shorter than changed_files is high, whatever it holds", () => {
+  const result = prRiskTier([page("docs/a.md")], 3001);
+  assert.equal(result.tier, "high");
+  assert.match(result.reasons[0], INCOMPLETE);
+  assert.equal(prRiskTier([page("docs/a.md")], 1).tier, "low");
+});
+
+test("a file name with a control character is high and cannot pad the count", () => {
+  // Raw `--jq` output would split this name into two lines, one of them
+  // looking like an extra listed file. The JSON keeps it one entry.
+  const forged = "docs/a.md\nN\tdocs/b.md";
+  assert.equal(prFiles([page(forged)]).count, 1);
+  assert.equal(prRiskTier([page(forged)], 1).tier, "high");
+  assert.equal(prRiskTier([page("docs/tab\there.md")], 1).tier, "high");
+  assert.equal(prRiskTier([page("docs/del\u007f.md")], 1).tier, "high");
+});
+
+test("printed reasons escape control characters so each stays one log line", () => {
+  assert.equal(printable("x: docs/a.md"), "x: docs/a.md");
+  assert.equal(printable("x: a\n::error::b"), '"x: a\\n::error::b"');
+});
+
+test("--pr-files classifies the API JSON without git, as the Labeler runs it", () => {
   const dir = mkdtempSync(join(tmpdir(), "risk-tier-"));
   try {
-    const run = (lines) => {
-      const list = join(dir, "files.txt");
-      writeFileSync(list, lines.join("\n"));
-      const result = spawnSync(process.execPath, [SCRIPT, "--files", list], {
+    const run = (pages, expected) => {
+      const file = join(dir, "files.json");
+      writeFileSync(file, JSON.stringify(pages));
+      const args = [SCRIPT, "--pr-files", file];
+      if (expected !== undefined) args.push("--expected", String(expected));
+      const result = spawnSync(process.execPath, args, {
         cwd: dir,
         encoding: "utf8",
       });
       assert.equal(result.status, 0, result.stderr);
-      return result.stdout.split("\n")[0];
+      return result.stdout.split("\n");
     };
     assert.equal(
-      run(["docs/x.md", "apps/web/gms/src/x.test.ts"]),
+      run([page("docs/x.md", "apps/web/gms/src/x.test.ts")], 2)[0],
       "risk-tier: low"
     );
-    assert.equal(run(["apps/web/gms/src/app/page.tsx"]), "risk-tier: standard");
-    // A rename out of a high-risk path lists the old name too, so it stays high.
     assert.equal(
-      run(["docs/moved.yml", ".github/workflows/ci-web.yml"]),
-      "risk-tier: high"
+      run([page("apps/web/gms/src/app/page.tsx")])[0],
+      "risk-tier: standard"
     );
-    assert.equal(run([]), "risk-tier: standard");
+    assert.equal(run([[]], 0)[0], "risk-tier: standard");
+    const forged = run([page(".github/x\n::error::y")], 1);
+    assert.equal(forged[0], "risk-tier: high");
+    assert.equal(forged.length, 3);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
 });
 
-test("--files without a path is a usage error", () => {
-  const result = spawnSync(process.execPath, [SCRIPT, "--files"], {
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, FILES_USAGE);
+test("--pr-files usage errors exit 2", () => {
+  const run = (...args) =>
+    spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+  for (const args of [
+    ["--pr-files"],
+    ["--pr-files", "x.json", "--expected", "many"],
+  ]) {
+    const result = run(...args);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, PR_FILES_USAGE);
+  }
 });

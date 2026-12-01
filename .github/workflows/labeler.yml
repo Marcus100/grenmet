@@ -62,25 +62,20 @@ jobs:
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
           set -euo pipefail
-          raw="$RUNNER_TEMP/pr-files.tsv"
-          list="$RUNNER_TEMP/pr-files.txt"
-          # N = a changed file, P = its old name: a rename out of a high-risk
-          # path stays high. File names are data; nothing here runs them.
-          gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" \
-            --jq '.[] | ("N\t" + .filename), (if .previous_filename then "P\t" + .previous_filename else empty end)' > "$raw"
-          cut -f2- "$raw" > "$list"
-          listed=$(grep -c '^N' "$raw" || true)
-          report=$(node scripts/guardrails/risk-tier.mjs --files "$list")
+          files="$RUNNER_TEMP/pr-files.json"
+          # Raw JSON pages, parsed in node: file names are data, never shell
+          # lines, so a name with a newline cannot fake an extra file. The
+          # script reads new and old names (a rename out of a high-risk path
+          # stays high), labels any name with a control character high, and
+          # labels a list shorter than changed_files high (the API stops at
+          # 3,000 files).
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" > "$files"
+          report=$(node scripts/guardrails/risk-tier.mjs --pr-files "$files" --expected "${CHANGED_FILES:-0}")
           echo "$report"
           tier=$(printf '%s\n' "$report" | sed -n '1s/^risk-tier: \(low\|standard\|high\)$/\1/p')
           if [ -z "$tier" ]; then
             echo "::error::risk-tier.mjs printed no tier" >&2
             exit 1
-          fi
-          # The files API stops at 3,000 files: an incomplete list is never low.
-          if [ "$listed" -lt "${CHANGED_FILES:-0}" ]; then
-            echo "Only $listed of $CHANGED_FILES files listed; labelling high."
-            tier=high
           fi
           want="risk:$tier"
           current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')
