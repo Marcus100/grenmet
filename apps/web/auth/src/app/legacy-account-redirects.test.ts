@@ -1,9 +1,13 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const base = vi.hoisted(() => ({
+  url: "https://account.barrels.gd" as string | null,
+}));
 
 vi.mock("@/lib/account-links", () => ({
   accountPageUrl: (path: string) =>
-    new URL(path, "https://account.barrels.gd").toString(),
+    base.url === null ? null : new URL(path, base.url).toString(),
 }));
 
 import { GET as passwordGET } from "./password/route";
@@ -11,6 +15,10 @@ import { GET as securityGET } from "./security/route";
 import { GET as sessionsGET } from "./sessions/route";
 
 const request = new NextRequest("https://auth.barrels.gd/password?x=1");
+
+beforeEach(() => {
+  base.url = "https://account.barrels.gd";
+});
 
 // Each old auth path answers 308 Permanent Redirect to exactly one account path.
 describe("legacy account paths on auth", () => {
@@ -33,5 +41,21 @@ describe("legacy account paths on auth", () => {
     expect(response.headers.get("location")).toBe(
       "https://account.barrels.gd/security/password"
     );
+  });
+});
+
+// Without a known account host a 308 would be cached with a wrong target, so
+// the route answers 503 and sends no Location at all.
+describe("when the account host is not configured", () => {
+  it.each([
+    ["/password", passwordGET],
+    ["/security", securityGET],
+    ["/sessions", sessionsGET],
+  ])("%s answers 503 with no redirect and no caching", (_, handler) => {
+    base.url = null;
+    const response = handler(request);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });

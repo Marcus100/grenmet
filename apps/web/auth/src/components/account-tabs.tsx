@@ -1,6 +1,6 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
-import { type AccountPagePath, accountPageUrl } from "@/lib/account-links";
+import { type AccountPagePath, accountPageHref } from "@/lib/account-links";
 
 /**
  * The account tab bar. Password, Security and Sessions moved to the account app
@@ -54,7 +54,7 @@ export function AccountTabs({ current }: { current: AccountTab }) {
           ) : (
             <a
               className={className}
-              href={accountPageUrl(tab.account)}
+              href={accountPageHref(tab.account)}
               key={tab.label}
             >
               {tab.label}

@@ -1,13 +1,7 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { accountPageUrl } from "@/lib/account-links";
+import type { NextRequest, NextResponse } from "next/server";
+import { legacyAccountRedirect } from "@/lib/legacy-account-redirect";
 
-/**
- * Password moved to account.barrels.gd (ADR-0057). A 308 keeps emailed links and
- * bookmarks working. The target is a fixed path from accountPageUrl, never input.
- */
+/** Password moved to account.barrels.gd (ADR-0057). See legacyAccountRedirect. */
 export function GET(request: NextRequest): NextResponse {
-  return NextResponse.redirect(
-    new URL(accountPageUrl("/security/password"), request.url),
-    308
-  );
+  return legacyAccountRedirect("/security/password", request.url);
 }

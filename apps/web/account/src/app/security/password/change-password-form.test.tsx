@@ -39,4 +39,25 @@ describe("ChangePasswordForm", () => {
       })
     ).toHaveAttribute("href", "/signin");
   });
+
+  it("refuses a wrong current password, says so, and does not claim success", async () => {
+    vi.mocked(changeAccountPassword).mockRejectedValue(new Error("wrong"));
+    render(
+      <ChangePasswordForm forgotPasswordHref="https://auth.test/forgot-password" />
+    );
+    fill("Current password", "not-my-password");
+    fill("New password", "new-password-4567");
+    fill("Confirm new password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Password change failed. Check your current password and try again."
+    );
+    expect(
+      screen.queryByRole("link", { name: "Sign in with your new password" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Current password")).toHaveValue(
+      "not-my-password"
+    );
+  });
 });

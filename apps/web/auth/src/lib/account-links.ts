@@ -16,12 +16,18 @@ export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];
 const DEV_ACCOUNT_URL = "http://localhost:3018";
 
 /**
- * Absolute URL of a moved account page. Without ACCOUNT_APP_URL, and outside
- * development, it falls back to auth's own home rather than guessing a host.
+ * Absolute URL of a moved account page, or null when no account host is known.
+ * Production must set ACCOUNT_APP_URL: a redirect built from a guess would be
+ * cached by browsers, so callers answer an error instead of redirecting.
  */
-export function accountPageUrl(path: AccountPagePath): string {
+export function accountPageUrl(path: AccountPagePath): string | null {
   const base =
     env.ACCOUNT_APP_URL ??
     (env.NODE_ENV === "development" ? DEV_ACCOUNT_URL : undefined);
-  return base ? new URL(path, base).toString() : "/";
+  return base ? new URL(path, base).toString() : null;
+}
+
+/** A link to a moved page. Without a known host it points at auth's home, which only links back. */
+export function accountPageHref(path: AccountPagePath): string {
+  return accountPageUrl(path) ?? "/";
 }

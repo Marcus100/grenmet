@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AccountTabs } from "./account-tabs";
 
 vi.mock("@/lib/account-links", () => ({
-  accountPageUrl: (path: string) => `https://account.barrels.gd${path}`,
+  accountPageHref: (path: string) => `https://account.barrels.gd${path}`,
 }));
 
 describe("AccountTabs", () => {

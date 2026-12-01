@@ -4,7 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
-import { accountPageUrl } from "@/lib/account-links";
+import { accountPageHref } from "@/lib/account-links";
 import {
   continuePath,
   type HandoffRequest,
@@ -83,7 +83,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
             Privileged staff tools require an authenticator. Set it up, save
             recovery codes, then sign in again with your code.
           </AuthHeading>
-          <a className="text-sm underline" href={accountPageUrl("/security")}>
+          <a className="text-sm underline" href={accountPageHref("/security")}>
             Open account security
           </a>
         </AuthShell>

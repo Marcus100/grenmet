@@ -9,7 +9,7 @@ const { envValues } = vi.hoisted(() => ({
 
 vi.mock("@/lib/env", () => ({ env: envValues }));
 
-import { accountPageUrl } from "./account-links";
+import { accountPageHref, accountPageUrl } from "./account-links";
 
 beforeEach(() => {
   envValues.ACCOUNT_APP_URL = undefined;
@@ -36,7 +36,15 @@ describe("accountPageUrl", () => {
     expect(accountPageUrl("/security")).toBe("http://localhost:3018/security");
   });
 
-  it("falls back to auth's own home in production when the host is not configured", () => {
-    expect(accountPageUrl("/security/password")).toBe("/");
+  it("returns no URL in production when the host is not configured, so no redirect is guessed", () => {
+    expect(accountPageUrl("/security/password")).toBeNull();
+  });
+
+  it("links to auth's home, not a guessed host, when the host is unknown", () => {
+    expect(accountPageHref("/security")).toBe("/");
+    envValues.ACCOUNT_APP_URL = "https://account.barrels.gd";
+    expect(accountPageHref("/security")).toBe(
+      "https://account.barrels.gd/security"
+    );
   });
 });
