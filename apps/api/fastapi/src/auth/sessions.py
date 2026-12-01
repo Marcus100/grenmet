@@ -1,10 +1,12 @@
 """Browser sessions and access-token issuing."""
 
+import logging
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import literal, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.apps import (
@@ -517,6 +519,11 @@ async def end_reused_session_chain(
     grace = timedelta(seconds=auth_settings.SESSION_REUSE_GRACE_SECONDS)
     if db_session.revoked_at is None or now - db_session.revoked_at < grace:
         return
+    # Cheap, lock-free check first: a chain that already ended (its live end revoked)
+    # needs no lock and no audit row, so repeated replays cost one read (#2193).
+    end = await _chain_live_end(session=session, db_session=db_session)
+    if end is None or end.revoked_at is not None:
+        return
     # Lock the user row first, the order rotate_session uses (user, then session row).
     # Locking the leaf first deadlocks with a rotation, which holds the user row while
     # it waits for the leaf, and the audit insert below needs the user row (#2193).
@@ -546,3 +553,39 @@ async def end_reused_session_chain(
         },
     )
     await session.commit()
+
+
+logger = logging.getLogger(__name__)
+#: deadlock_detected and serialization_failure: safe to run the replay check again.
+RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})
+REPLAY_CHECK_ATTEMPTS = 2
+
+
+async def end_reused_session_chain_with_retry(
+    *, session: AsyncSession, secret: str, db_session: AuthSession
+) -> None:
+    """Run the replay check (#2193), retrying once on a lock conflict.
+
+    A deadlock or serialization failure rolls back. The retry re-reads the replayed row
+    by its secret first. After the last attempt the failure is not retried further:
+    the caller still refuses the replay, and only the error type is logged. Any other
+    database error propagates."""
+    current = db_session
+    for attempt in range(1, REPLAY_CHECK_ATTEMPTS + 1):
+        try:
+            await end_reused_session_chain(session=session, db_session=current)
+            return
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) not in RETRYABLE_SQLSTATES:
+                raise
+            await session.rollback()
+            logger.warning(
+                "Session reuse check hit a lock conflict",
+                extra={"attempt": attempt, "error_type": type(exc.orig).__name__},
+            )
+        if attempt == REPLAY_CHECK_ATTEMPTS:
+            return
+        refreshed = await get_session_by_secret(session=session, session_secret=secret)
+        if refreshed is None:
+            return
+        current = refreshed

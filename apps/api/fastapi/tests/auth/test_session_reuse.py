@@ -19,7 +19,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import apps, service, sessions
+from src.auth import apps, sessions
 from src.auth.config import auth_settings
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
@@ -459,12 +459,16 @@ async def test_a_replay_that_races_a_rotation_of_the_leaf_revokes_the_new_sessio
 # --- Lock order and lock conflicts ------------------------------------------------------
 
 
-async def test_a_replay_queues_behind_a_rotation_that_holds_the_user_row(
+async def test_a_replay_waits_on_the_user_row_while_a_rotation_holds_it(
     db_async, clock
 ):
-    """A rotation holds the user row and waits on the leaf, which another transaction
-    holds. The replay must queue on the user row (the same order rotation uses), not on
-    the leaf: then nothing is in a cycle, and both finish with the new end revoked."""
+    """Regression guard for the lock order, not a deadlock proof.
+
+    A rotation holds the user row and waits on the leaf, which another transaction
+    holds. The replay must queue on the user row, the order rotation uses. The old
+    leaf-first order also queues behind this rotation, so this test alone does not show
+    the cycle is gone. The real-deadlock test below covers the error class, and the
+    leaf-race test covers the outcome. Both finish, with the new end revoked."""
     user = await make_user(db_async)
     old = await start_session(db_async, user)
     old_row = await sessions.get_session_by_secret(session=db_async, session_secret=old)
@@ -519,6 +523,66 @@ async def test_a_replay_queues_behind_a_rotation_that_holds_the_user_row(
         await replayer.close()
 
 
+async def test_a_real_deadlock_is_reported_with_sqlstate_40p01(db_async):
+    """Two transactions take two session rows in opposite order. Postgres aborts one
+    with 40P01, and the error must carry that sqlstate on ``orig``, which the retry
+    relies on (#2193)."""
+    user = await make_user(db_async)
+    first_id = (await stored(db_async, await start_session(db_async, user))).id
+    second_id = (await stored(db_async, await start_session(db_async, user))).id
+
+    a = async_session_factory()
+    b = async_session_factory()
+    try:
+        await a.execute(
+            select(LoginSession.id).where(LoginSession.id == first_id).with_for_update()
+        )
+        await b.execute(
+            select(LoginSession.id)
+            .where(LoginSession.id == second_id)
+            .with_for_update()
+        )
+        b_pid = await b.scalar(select(func.pg_backend_pid()))
+        waiter = asyncio.create_task(
+            a.execute(
+                select(LoginSession.id)
+                .where(LoginSession.id == second_id)
+                .with_for_update()
+            )
+        )
+        await wait_until_blocked_by(db_async, b_pid)
+        cycle = asyncio.create_task(
+            b.execute(
+                select(LoginSession.id)
+                .where(LoginSession.id == first_id)
+                .with_for_update()
+            )
+        )
+        results = await asyncio.wait_for(
+            asyncio.gather(waiter, cycle, return_exceptions=True), timeout=30
+        )
+    finally:
+        await a.close()
+        await b.close()
+
+    errors = [result for result in results if isinstance(result, BaseException)]
+    assert len(errors) == 1, results
+    (victim,) = errors
+    assert isinstance(victim, DBAPIError)
+    assert getattr(victim.orig, "sqlstate", None) == "40P01"
+
+
+# --- Lock conflicts in the replay check ----------------------------------------------
+
+
+class FakeLockConflict(Exception):
+    sqlstate = "40P01"
+
+
+class FakeUniqueViolation(Exception):
+    sqlstate = "23505"
+
+
 async def test_a_lock_conflict_in_the_replay_check_is_retried_and_still_answers_401(
     async_client, db_async, clock, monkeypatch
 ):
@@ -527,23 +591,101 @@ async def test_a_lock_conflict_in_the_replay_check_is_retried_and_still_answers_
     assert (await refresh(async_client, old)).status_code == 200
     advance(clock, seconds=60)
 
-    class DeadlockDetected(Exception):
-        sqlstate = "40P01"
-
-    real = service.end_reused_session_chain
+    real = sessions.end_reused_session_chain
     calls: list[int] = []
 
     async def conflicted_once(*, session, db_session):
         calls.append(1)
         if len(calls) == 1:
-            raise DBAPIError("SELECT 1", {}, DeadlockDetected("deadlock detected"))
+            raise DBAPIError("SELECT 1", {}, FakeLockConflict("deadlock detected"))
         await real(session=session, db_session=db_session)
 
-    monkeypatch.setattr(service, "end_reused_session_chain", conflicted_once)
+    monkeypatch.setattr(sessions, "end_reused_session_chain", conflicted_once)
     replay = await refresh(async_client, old)
 
     assert replay.status_code == 401
     assert len(calls) == 2
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_lock_conflict_on_both_attempts_still_answers_401_without_an_audit_row(
+    async_client, db_async, clock, monkeypatch
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    assert (await refresh(async_client, old)).status_code == 200
+    advance(clock, seconds=60)
+
+    calls: list[int] = []
+
+    async def always_conflicts(*, session, db_session):
+        calls.append(1)
+        raise DBAPIError("SELECT 1", {}, FakeLockConflict("deadlock detected"))
+
+    monkeypatch.setattr(sessions, "end_reused_session_chain", always_conflicts)
+    replay = await refresh(async_client, old)
+
+    assert replay.status_code == 401
+    assert len(calls) == 2
+    assert await reuse_rows(db_async, user.id) == []
+
+
+async def test_a_non_retryable_database_error_propagates(db_async, monkeypatch):
+    user = await make_user(db_async)
+    secret = await start_session(db_async, user)
+    row = await sessions.get_session_by_secret(session=db_async, session_secret=secret)
+    assert row is not None
+    calls: list[int] = []
+
+    async def unique_violation(*, session, db_session):
+        calls.append(1)
+        raise DBAPIError("SELECT 1", {}, FakeUniqueViolation("duplicate key"))
+
+    monkeypatch.setattr(sessions, "end_reused_session_chain", unique_violation)
+    with pytest.raises(DBAPIError):
+        await sessions.end_reused_session_chain_with_retry(
+            session=db_async, secret=secret, db_session=row
+        )
+    assert len(calls) == 1
+
+
+# --- An ended chain costs one read ----------------------------------------------------
+
+
+async def test_a_replay_of_an_ended_chain_takes_no_lock_and_writes_nothing(
+    db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    old_row = await sessions.get_session_by_secret(session=db_async, session_secret=old)
+    assert old_row is not None
+    await sessions.rotate_session(session=db_async, db_session=old_row, user=user)
+    advance(clock, seconds=60)
+
+    first = await sessions.get_session_by_secret(session=db_async, session_secret=old)
+    assert first is not None
+    await sessions.end_reused_session_chain(session=db_async, db_session=first)
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+    # Another transaction holds the user row. A second replay of the ended chain must
+    # not wait for it: no lock is taken, and no row is written.
+    holder = async_session_factory()
+    replayer = async_session_factory()
+    try:
+        await holder.execute(
+            select(User.id).where(User.id == user.id).with_for_update()
+        )
+        again = await sessions.get_session_by_secret(
+            session=replayer, session_secret=old
+        )
+        assert again is not None
+        await asyncio.wait_for(
+            sessions.end_reused_session_chain(session=replayer, db_session=again),
+            timeout=5,
+        )
+    finally:
+        await holder.close()
+        await replayer.close()
     assert len(await reuse_rows(db_async, user.id)) == 1
 
 
