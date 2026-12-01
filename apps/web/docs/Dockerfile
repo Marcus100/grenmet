@@ -93,6 +93,8 @@ RUN addgroup --system --gid 1001 nodejs && \
 
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/out ./apps/web/docs/out
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/scripts/serve-out.mjs ./apps/web/docs/scripts/serve-out.mjs
+# serve-out.mjs imports the Node guard from static-export.mjs (no dependencies).
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/docs/scripts/static-export.mjs ./apps/web/docs/scripts/static-export.mjs
 
 USER nextjs
 EXPOSE 3002

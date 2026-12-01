@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assertNodeRuntime } from "./static-export.mjs";
 
+const LOCAL_IMPORT = /from "\.\/([^"]+)"/gu;
 const REQUIRED_VERSION_MESSAGE = /Requires Node\.js 24\.2/u;
 const FOUND_OLD_VERSION_MESSAGE = /found 20\.19\.0/u;
 const IMPORT_META_MESSAGE = /import\.meta\.main/u;
@@ -44,4 +45,16 @@ test("the build and serve scripts call the Node guard before doing any work", ()
 
 test("the build check fails when a Sentry DSN is set but out/_headers has no report-uri", () => {
   assert.match(read("./verify-static-export.mjs"), DSN_CHECK);
+});
+
+test("the container copies every local file that serve-out.mjs imports", () => {
+  const dockerfile = read("../Dockerfile");
+  const localImports = [...read("./serve-out.mjs").matchAll(LOCAL_IMPORT)];
+  assert.ok(localImports.length > 0);
+  for (const [, name] of localImports) {
+    assert.ok(
+      dockerfile.includes(`apps/web/docs/scripts/${name}`),
+      `Dockerfile runner must COPY scripts/${name}`
+    );
+  }
 });
