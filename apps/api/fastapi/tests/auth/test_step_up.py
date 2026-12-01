@@ -1,0 +1,363 @@
+"""Step-up verification for high-impact admin actions (ADR-0070 section 3).
+
+``POST /auth/sessions/me/step-up`` takes an authenticator code on a ``barrels-admin``
+session that already passed two-step sign-in and stamps ``session.step_up_verified_at``.
+``require_step_up`` (through ``StepUpAdminUser`` and the inline checks) refuses a missing
+or stale stamp with 403 ``code="step_up_required"``. Lockouts use fakeredis, so no Redis
+is needed.
+"""
+
+import uuid
+from datetime import UTC, timedelta
+
+import pyotp
+import pytest
+from cryptography.fernet import Fernet
+from fakeredis import FakeAsyncRedis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from src.auth import service, step_up, totp
+from src.auth.account_security import new_recovery_codes
+from src.auth.config import auth_settings
+from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.models import Session as LoginSession
+from src.auth.models import User
+from src.rate_limit import limiter
+from src.utils.datetime import utc_now
+from tests.factories import make_user
+
+pytestmark = pytest.mark.real_step_up
+
+STEP_UP = "/api/v1/auth/sessions/me/step-up"
+ADMIN_APP = "barrels-admin"
+
+
+@pytest.fixture(autouse=True)
+def setup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(limiter, "enabled", False)
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "disabled")
+    for lock in (login_lockout, factor_lockout):
+        monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
+        monkeypatch.setattr(lock, "_enabled", True)
+
+
+class Admin:
+    def __init__(self, user: User, secret: str, row: LoginSession, token: str) -> None:
+        self.user = user
+        self.secret = secret
+        self.row = row
+        self.headers = {"Authorization": f"Bearer {token}"}
+
+    def code(self) -> str:
+        return pyotp.TOTP(self.secret).now()
+
+
+async def make_admin(
+    db: AsyncSession,
+    *,
+    app_name: str | None = ADMIN_APP,
+    mfa: bool = True,
+    superuser: bool = True,
+    stepped_up: bool = False,
+) -> Admin:
+    user = await make_user(db, superuser=superuser)
+    secret = pyotp.random_base32()
+    user.totp_secret = totp.encrypt_secret(secret)
+    user.totp_enabled = True
+    db.add(user)
+    await db.commit()
+    row, _ = await service.create_session(
+        session=db,
+        user=user,
+        client_type="web",
+        app_name=app_name,
+        mfa_verified_at=utc_now() if mfa else None,
+        step_up_verified_at=utc_now().replace(tzinfo=UTC) if stepped_up else None,
+    )
+    token, _ = service.issue_access_token_for_user(
+        user=user,
+        expires_delta=service.get_session_access_token_expires_delta(),
+        db_session=row,
+    )
+    return Admin(user, secret, row, token)
+
+
+async def stamp(db: AsyncSession, admin: Admin) -> object:
+    await db.refresh(admin.row)
+    return admin.row.step_up_verified_at
+
+
+async def audit_actions(db: AsyncSession, user: User) -> list[str]:
+    rows = await db.scalars(
+        select(AuditEntry.action).where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+        )
+    )
+    return list(rows)
+
+
+# --- the endpoint ----------------------------------------------------------
+
+
+async def test_a_right_code_stamps_the_session_and_is_audited(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    assert await stamp(db_async, admin) is None
+    response = await async_client.post(
+        STEP_UP, json={"code": admin.code()}, headers=admin.headers
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["step_up_verified_at"] and body["expires_at"]
+    assert await stamp(db_async, admin) is not None
+    assert "step_up" in await audit_actions(db_async, admin.user)
+
+
+async def test_a_wrong_code_is_refused_counted_and_audited(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        STEP_UP, json={"code": "000000"}, headers=admin.headers
+    )
+    assert response.status_code == 400
+    assert await stamp(db_async, admin) is None
+    assert "step_up_failed" in await audit_actions(db_async, admin.user)
+    key = factor_lockout._fail_key(str(admin.user.id))
+    assert await factor_lockout._client.get(key) == "1"
+
+
+async def test_a_recovery_code_is_refused_and_not_consumed(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    codes = await new_recovery_codes(
+        db_async, admin.user, "password123", pyotp.TOTP(admin.secret).now()
+    )
+    response = await async_client.post(
+        STEP_UP, json={"code": codes[0]}, headers=admin.headers
+    )
+    # Too long for the field (422), or the right length and not a TOTP code (400).
+    assert response.status_code in (400, 422)
+    await async_client.post(STEP_UP, json={"code": codes[0][:6]}, headers=admin.headers)
+    assert await stamp(db_async, admin) is None
+    await db_async.refresh(admin.user)
+    assert len(admin.user.mfa_recovery_hashes) == len(codes)
+
+
+async def test_a_session_without_two_step_sign_in_is_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, mfa=False)
+    response = await async_client.post(
+        STEP_UP, json={"code": admin.code()}, headers=admin.headers
+    )
+    assert response.status_code == 403
+    assert await stamp(db_async, admin) is None
+
+
+@pytest.mark.parametrize("app_name", [None, "auth", "gaa-admin"])
+async def test_a_non_admin_session_is_refused(
+    async_client, db_async: AsyncSession, app_name: str | None
+) -> None:
+    admin = await make_admin(db_async, app_name=app_name)
+    response = await async_client.post(
+        STEP_UP, json={"code": admin.code()}, headers=admin.headers
+    )
+    assert response.status_code == 403
+    assert await stamp(db_async, admin) is None
+
+
+async def test_the_endpoint_needs_a_sign_in(async_client) -> None:
+    response = await async_client.post(STEP_UP, json={"code": "123456"})
+    assert response.status_code == 401
+
+
+async def test_repeated_wrong_codes_lock_the_account_even_for_the_right_one(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS):
+        response = await async_client.post(
+            STEP_UP, json={"code": "000000"}, headers=admin.headers
+        )
+        assert response.status_code == 400
+    locked = await async_client.post(
+        STEP_UP, json={"code": admin.code()}, headers=admin.headers
+    )
+    assert locked.status_code == 429
+    assert await stamp(db_async, admin) is None
+
+
+async def test_a_right_code_clears_the_failure_count(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    await async_client.post(STEP_UP, json={"code": "000000"}, headers=admin.headers)
+    await async_client.post(STEP_UP, json={"code": admin.code()}, headers=admin.headers)
+    key = factor_lockout._fail_key(str(admin.user.id))
+    assert await factor_lockout._client.get(key) is None
+
+
+# --- the dependency and the window -----------------------------------------
+
+
+async def test_require_step_up_refuses_a_missing_stamp(db_async: AsyncSession) -> None:
+    admin = await make_admin(db_async)
+    with pytest.raises(step_up.StepUpRequiredError) as caught:
+        await step_up.require_step_up(
+            db_async, admin.user, admin.headers["Authorization"][7:]
+        )
+    assert caught.value.status_code == 403
+    assert caught.value.extra == {"code": "step_up_required"}
+
+
+async def test_require_step_up_passes_inside_the_window_and_fails_after(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    token = admin.headers["Authorization"][7:]
+    minutes = auth_settings.AUTH_STEP_UP_MAX_AGE_MINUTES
+    assert minutes == 10
+    await step_up.require_step_up(db_async, admin.user, token)
+
+    now = utc_now()
+    monkeypatch.setattr(
+        step_up, "utc_now", lambda: now + timedelta(minutes=minutes - 1)
+    )
+    await step_up.require_step_up(db_async, admin.user, token)
+
+    monkeypatch.setattr(
+        step_up, "utc_now", lambda: now + timedelta(minutes=minutes + 1)
+    )
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(db_async, admin.user, token)
+
+
+async def test_the_window_follows_the_setting(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    token = admin.headers["Authorization"][7:]
+    monkeypatch.setattr(auth_settings, "AUTH_STEP_UP_MAX_AGE_MINUTES", 1)
+    later = utc_now() + timedelta(minutes=2)
+    monkeypatch.setattr(step_up, "utc_now", lambda: later)
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(db_async, admin.user, token)
+
+
+async def test_a_stepped_up_session_of_another_app_is_not_enough(
+    db_async: AsyncSession,
+) -> None:
+    admin = await make_admin(db_async, app_name="auth", stepped_up=True)
+    with pytest.raises(Exception) as caught:
+        await step_up.require_step_up(
+            db_async, admin.user, admin.headers["Authorization"][7:]
+        )
+    assert getattr(caught.value, "status_code", None) == 403
+
+
+async def test_a_rotated_session_keeps_the_stamp_and_the_window(
+    db_async: AsyncSession,
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    new_row, _ = await service.rotate_session(
+        session=db_async, db_session=admin.row, user=admin.user
+    )
+    await db_async.refresh(admin.row)
+    assert new_row.step_up_verified_at is not None
+    assert new_row.step_up_verified_at == admin.row.step_up_verified_at
+
+
+async def test_a_new_sign_in_starts_without_a_step_up(db_async: AsyncSession) -> None:
+    admin = await make_admin(db_async)
+    row, _ = await service.create_session(
+        session=db_async, user=admin.user, app_name=ADMIN_APP, mfa_verified_at=utc_now()
+    )
+    assert row.step_up_verified_at is None
+
+
+# --- the protected routes --------------------------------------------------
+
+ID = uuid.UUID(int=1)
+ROUTES = [
+    ("POST", "/api/v1/feature-flags/admin", {"key": "x"}),
+    ("PATCH", f"/api/v1/feature-flags/admin/{ID}", {}),
+    ("DELETE", f"/api/v1/feature-flags/admin/{ID}", None),
+    (
+        "POST",
+        "/api/v1/auth/superuser-invitations",
+        {"email": "a@b.co", "reason": "x" * 12},
+    ),
+    ("POST", f"/api/v1/auth/superuser-invitations/{ID}/revoke", None),
+    ("POST", f"/api/v1/organisations/admin/api-keys/{ID}/revoke", None),
+    (
+        "POST",
+        "/api/v1/organisations/admin/sites",
+        {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
+    ),
+    ("PATCH", f"/api/v1/organisations/admin/sites/{ID}", {"turnstile_secret": "s"}),
+    ("POST", "/api/v1/auth/roles", {"name": "r"}),
+    ("PATCH", f"/api/v1/auth/roles/{ID}", {}),
+    ("DELETE", f"/api/v1/auth/roles/{ID}", None),
+    ("PUT", f"/api/v1/hr/setup/roles/{ID}", {"permission_keys": []}),
+    ("POST", "/api/v1/payments/admin/payouts", {}),
+    ("POST", f"/api/v1/payments/admin/connect/accounts/{ID}/platform-fee", {}),
+    ("POST", f"/api/v1/payments/admin/merchant-accounts/{ID}/wipay/live-approval", {}),
+    ("POST", "/api/v1/auth/role-assignments", {}),
+    ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
+    ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+async def test_protected_route_answers_step_up_required(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.request(
+        method, path, json=body, headers=admin.headers
+    )
+    assert response.status_code == 403, response.text
+    assert response.json().get("code") == "step_up_required"
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+async def test_protected_route_gets_past_step_up_once_stepped_up(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    response = await async_client.request(
+        method, path, json=body, headers=admin.headers
+    )
+    assert response.json().get("code") != "step_up_required", response.text
+
+
+async def test_site_update_without_a_secret_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.patch(
+        f"/api/v1/organisations/admin/sites/{ID}",
+        json={"name": "Renamed"},
+        headers=admin.headers,
+    )
+    assert response.json().get("code") != "step_up_required"
+
+
+async def test_role_assignments_from_another_app_are_not_asked(
+    async_client, db_async: AsyncSession
+) -> None:
+    # The GMS portal keeps delegated role assignment (ADR-0070 section 6).
+    admin = await make_admin(db_async, app_name=None)
+    response = await async_client.delete(
+        f"/api/v1/auth/role-assignments/{ID}", headers=admin.headers
+    )
+    assert response.json().get("code") != "step_up_required"

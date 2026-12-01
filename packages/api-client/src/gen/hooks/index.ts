@@ -394,6 +394,11 @@ export {
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
 export {
+  authStepUpSessionMutationKey,
+  authStepUpSessionMutationOptions,
+  useAuthStepUpSession,
+} from "./useAuthStepUpSession.js";
+export {
   authSuperuserInvitationCodeMutationKey,
   authSuperuserInvitationCodeMutationOptions,
   useAuthSuperuserInvitationCode,

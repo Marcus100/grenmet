@@ -192,6 +192,7 @@ xfail_strict = true
 markers = [
     "unit: no database required",
     "integration: requires Postgres",
+    "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
     "fuzz: Schemathesis API fuzzing; skipped by default, CI runs it with -m fuzz",
 ]
 filterwarnings = [

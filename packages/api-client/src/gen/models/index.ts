@@ -934,6 +934,18 @@ export type {
   AuthSendEmailChangeCodeStatus429,
 } from "./AuthSendEmailChangeCode.js";
 export type {
+  AuthStepUpSessionBody,
+  AuthStepUpSessionOptions,
+  AuthStepUpSessionResponse,
+  AuthStepUpSessionResponses,
+  AuthStepUpSessionStatus200,
+  AuthStepUpSessionStatus400,
+  AuthStepUpSessionStatus401,
+  AuthStepUpSessionStatus403,
+  AuthStepUpSessionStatus422,
+  AuthStepUpSessionStatus429,
+} from "./AuthStepUpSession.js";
+export type {
   AuthSuperuserInvitationCodeBody,
   AuthSuperuserInvitationCodeOptions,
   AuthSuperuserInvitationCodeResponse,
@@ -11168,6 +11180,8 @@ export type { StatusReportSubmit } from "./StatusReportSubmit.js";
 export type { StatusStaffingEntry } from "./StatusStaffingEntry.js";
 export type { StatusStaffingPublic } from "./StatusStaffingPublic.js";
 export type { StatutoryTablesPublic } from "./StatutoryTablesPublic.js";
+export type { StepUpPublic } from "./StepUpPublic.js";
+export type { StepUpRequest } from "./StepUpRequest.js";
 export type { StockLevelListPublic } from "./StockLevelListPublic.js";
 export type { StockLevelPublic } from "./StockLevelPublic.js";
 export type { StockMovementCreate } from "./StockMovementCreate.js";

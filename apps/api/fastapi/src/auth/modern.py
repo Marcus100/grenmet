@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter
 from starlette.requests import Request
 
-from src.auth import app_service
+from src.auth import app_service, step_up
 from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import new_recovery_codes, revoke_owned_session
@@ -250,6 +250,7 @@ async def create_superuser_invitation(
     body: SuperuserInvitationCreate,
 ) -> SuperuserInvitationPublic:
     await invitations.require_superuser_session(session, current_user, token=token)
+    await step_up.require_step_up(session, current_user, token)
     invitation = await invitations.create_invitation(
         session,
         inviter=current_user,
@@ -301,6 +302,7 @@ async def revoke_superuser_invitation(
     invitation_id: uuid.UUID,
 ) -> SuperuserInvitationPublic:
     await invitations.require_superuser_session(session, current_user, token=token)
+    await step_up.require_step_up(session, current_user, token)
     row = await invitations.revoke_invitation(
         session, actor=current_user, invitation_id=invitation_id
     )

@@ -278,6 +278,7 @@ async def test_the_owner_approves_live_only_after_a_verified_sandbox_payment(
     assert revoked.json()["live_approved_at"] is None
 
 
+@pytest.mark.real_step_up
 @pytest.mark.usefixtures("wipay_env")
 async def test_a_superuser_without_mfa_cannot_approve_live(
     db_async: AsyncSession,

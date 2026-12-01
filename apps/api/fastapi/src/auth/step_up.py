@@ -1,0 +1,152 @@
+"""Step-up verification for high-impact admin actions (ADR-0070 section 3).
+
+A person on a ``barrels-admin`` session that already passed two-step sign-in re-enters
+a current authenticator code. That stamps ``session.step_up_verified_at``. Routes that
+move money, change roles, write secrets or touch feature flags then call
+``require_step_up``, which refuses a missing or stale stamp with 403 and the stable
+body ``code="step_up_required"`` (the pattern of ``apps.AUTHENTICATOR_REQUIRED_CODE``).
+
+Recovery codes are never accepted here: they are single-use fallbacks for losing the
+authenticator, not proof of holding it now. A wrong code counts on the same per-account
+factor lockout as sign-in (``lockout.factor_lockout``), so the two share one budget.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth import totp
+from src.auth.account_security import record_factor_failure, record_security
+from src.auth.config import auth_settings
+from src.auth.exceptions import AccountLockedError
+from src.auth.lockout import factor_lockout
+from src.auth.models import Session as LoginSession
+from src.auth.models import User
+from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
+from src.auth.superuser_mfa import has_authenticator
+from src.exceptions import AppException, AuthorizationError
+from src.utils.datetime import utc_now
+
+#: Stable ``code`` in the 403 body when a protected action needs a fresh step-up.
+STEP_UP_REQUIRED_CODE = "step_up_required"
+STEP_UP_APP_KEY = "barrels-admin"
+AUDIT_STEP_UP = "step_up"
+AUDIT_STEP_UP_FAILED = "step_up_failed"
+
+
+class StepUpRequiredError(AppException):
+    """403 whose body carries ``code="step_up_required"``; the sentence is for people."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Enter a current authenticator code to continue with this action.", 403
+        )
+        self.extra = {"code": STEP_UP_REQUIRED_CODE}
+
+
+def _aware_utc(value: datetime) -> datetime:
+    """``value`` as UTC. The column is timestamptz, so the stamp is written aware: a
+    naive value would be read in the database session's zone, not UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _now() -> datetime:
+    return _aware_utc(utc_now())
+
+
+def is_fresh(stamp: datetime | None) -> bool:
+    """True when ``stamp`` is set and within ``AUTH_STEP_UP_MAX_AGE_MINUTES``."""
+    if stamp is None:
+        return False
+    age = _now() - _aware_utc(stamp)
+    return (
+        timedelta(0)
+        <= age
+        <= timedelta(minutes=auth_settings.AUTH_STEP_UP_MAX_AGE_MINUTES)
+    )
+
+
+async def _login_session(session: AsyncSession, token: str) -> LoginSession | None:
+    session_id = session_id_from_token(token)
+    if session_id is None:
+        return None
+    return await session.get(LoginSession, session_id)
+
+
+async def current_stamp(session: AsyncSession, token: str) -> datetime:
+    """The stamp ``verify_step_up`` just wrote, for the response body."""
+    session_id = session_id_from_token(token)
+    row = await session.get(LoginSession, session_id) if session_id else None
+    if row is None or row.step_up_verified_at is None:
+        raise StepUpRequiredError()
+    return _aware_utc(row.step_up_verified_at)
+
+
+async def require_step_up(
+    session: AsyncSession,
+    user: User,
+    token: str,
+    app_key: str = STEP_UP_APP_KEY,
+) -> LoginSession:
+    """Refuse unless this ``app_key`` session passed two-step sign-in and stepped up
+    within the window. Returns the session row."""
+    await require_mfa_session(session, user, token=token, app_key=app_key)
+    login_session = await _login_session(session, token)
+    if login_session is None or not is_fresh(login_session.step_up_verified_at):
+        raise StepUpRequiredError()
+    return login_session
+
+
+async def require_step_up_on_console(
+    session: AsyncSession, user: User, token: str
+) -> None:
+    """Step-up only when the call comes from a ``barrels-admin`` session.
+
+    For delegated routes that other apps also call (role assignments: the GMS portal
+    keeps ``user.manage`` self-service, ADR-0070 section 6). Those sessions are not
+    asked, so the portal keeps working; the admin console is."""
+    login_session = await _login_session(session, token)
+    if login_session is not None and login_session.app_name == STEP_UP_APP_KEY:
+        await require_step_up(session, user, token)
+
+
+async def verify_step_up(
+    session: AsyncSession, user: User, token: str, code: str
+) -> None:
+    """Check an authenticator code and stamp the session. Raises on every failure.
+
+    Order: the session must be a two-step ``barrels-admin`` session (403), the account
+    must not be locked (429), then the code is checked. A wrong code counts toward the
+    factor lockout and is audited; a right one clears the count and is audited."""
+    await require_mfa_session(session, user, token=token, app_key=STEP_UP_APP_KEY)
+    login_session = await _login_session(session, token)
+    if login_session is None or not has_authenticator(user):
+        raise AuthorizationError("Sign in again with your authenticator")
+    if await factor_lockout.is_locked(str(user.id)):
+        raise AccountLockedError()
+    if not totp.verify_code(
+        secret=totp.decrypt_secret(user.totp_secret or ""), code=code
+    ):
+        await record_factor_failure(session, user)
+        await record_security(session, user, AUDIT_STEP_UP_FAILED)
+        await session.commit()
+        raise AppException("Invalid or expired authenticator code", 400)
+    await factor_lockout.reset(str(user.id))
+    login_session.step_up_verified_at = _now()
+    session.add(login_session)
+    await record_security(session, user, AUDIT_STEP_UP)
+    await session.commit()
+
+
+__all__ = [
+    "AUDIT_STEP_UP",
+    "AUDIT_STEP_UP_FAILED",
+    "STEP_UP_REQUIRED_CODE",
+    "is_fresh",
+    "require_step_up",
+    "require_step_up_on_console",
+    "StepUpRequiredError",
+    "verify_step_up",
+]

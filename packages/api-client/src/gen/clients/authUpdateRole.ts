@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthUpdateRole.js";
 
 /**
- * @description Update a role's name or description (superuser only).
+ * @description Update a role's name or description (superuser only, with a recent step-up).
  * @summary Update role
  * {@link /api/v1/auth/roles/:role_id}
  */
