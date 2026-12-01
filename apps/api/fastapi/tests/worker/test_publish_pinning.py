@@ -1,0 +1,186 @@
+"""Refs #2207 (CodeRabbit, PR #2111): CAP webhook POSTs and their connections.
+
+Each POST goes to an address the SSRF guard validated, keeping the hook's own hostname
+for ``Host`` and TLS. These tests hold two more rules:
+
+* a pooled connection is never reused across hooks: two hooks whose hostnames resolve
+  to one address would otherwise share a TLS session whose server name is the first
+  hook's;
+* after a connection that could not be made, the next validated address is tried; a
+  failure after the request may have been sent is never repeated.
+
+``httpx.MockTransport`` stands in for the receivers (no real HTTP), and the DNS lookup
+is replaced so the validated addresses are known.
+"""
+
+import dataclasses
+import uuid
+from collections.abc import Callable
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
+from src.webhooks_out import ssrf
+from src.worker import publishers
+
+PUBLIC_V4 = "93.184.216.34"
+PUBLIC_V6 = "2001:4860:4860::8888"
+PRIVATE = "10.0.0.5"
+
+Answer = Callable[[httpx.Request], httpx.Response]
+
+
+@dataclasses.dataclass
+class Receivers:
+    """What the test controls and observes for the publisher's webhook clients."""
+
+    answer: Answer = dataclasses.field(default=lambda _r: httpx.Response(200))
+    #: One list per DNS lookup, in order; the last one repeats.
+    lookups: list[list[str]] = dataclasses.field(default_factory=lambda: [[PUBLIC_V4]])
+    clients: list[httpx.AsyncClient] = dataclasses.field(default_factory=list)
+    #: (host the request reached, Host header) for every POST that was sent.
+    seen: list[tuple[str | None, str | None]] = dataclasses.field(default_factory=list)
+
+
+@pytest.fixture
+def receivers(monkeypatch: pytest.MonkeyPatch) -> Receivers:
+    state = Receivers()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        state.seen.append((request.url.host, request.headers.get("Host")))
+        return state.answer(request)
+
+    def webhook_client() -> httpx.AsyncClient:
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            follow_redirects=False,
+            trust_env=False,
+        )
+        state.clients.append(client)
+        return client
+
+    async def lookup(_host: str) -> list[str]:
+        if len(state.lookups) > 1:
+            return state.lookups.pop(0)
+        return state.lookups[0]
+
+    monkeypatch.setattr(publishers, "webhook_client_factory", webhook_client)
+    monkeypatch.setattr(ssrf, "resolve_host", lookup)
+    return state
+
+
+async def _add_hook(session: AsyncSession, name: str, url: str) -> CapWebhook:
+    hook = CapWebhook(
+        name=name,
+        url=url,
+        status=CapIntegrationStatus.ACTIVE,
+        event_types=["alert.published"],
+    )
+    session.add(hook)
+    await session.commit()
+    await session.refresh(hook)
+    return hook
+
+
+async def _publish(session: AsyncSession) -> dict[str, object]:
+    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    async with httpx.AsyncClient() as unused:
+        return await publishers.publish_webhooks(
+            session=session, job=job, http_client=unused
+        )
+
+
+async def test_each_hook_gets_its_own_connection_pool(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    # Two hostnames on one address: a shared pool would reuse the first hook's TLS
+    # session (and its SNI) for the second hook's POST.
+    await _add_hook(db_async, "first", "https://first.example.test/hook")
+    await _add_hook(db_async, "second", "https://second.example.test/hook")
+
+    result = await _publish(db_async)
+
+    assert result["count"] == 2
+    assert receivers.seen == [
+        (PUBLIC_V4, "first.example.test"),
+        (PUBLIC_V4, "second.example.test"),
+    ]
+    assert len(receivers.clients) == 2
+
+
+async def test_a_connection_failure_moves_to_the_next_validated_address(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4]]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host == PUBLIC_V6:
+            raise httpx.ConnectError("unreachable", request=request)
+        return httpx.Response(200)
+
+    receivers.answer = answer
+    await _add_hook(db_async, "dual", "https://dual.example.test/hook")
+
+    result = await _publish(db_async)
+
+    assert result["count"] == 1
+    assert receivers.seen == [
+        (PUBLIC_V6, "dual.example.test"),
+        (PUBLIC_V4, "dual.example.test"),
+    ]
+
+
+async def test_every_validated_address_unreachable_fails_the_hook(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4]]
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("unreachable", request=request)
+
+    receivers.answer = refuse
+    await _add_hook(db_async, "down", "https://down.example.test/hook")
+
+    with pytest.raises(publishers.PublishError) as raised:
+        await _publish(db_async)
+
+    failures = raised.value.details["failures"]
+    assert [failure["error"] for failure in failures] == ["ConnectError"]
+    assert receivers.seen == [
+        (PUBLIC_V6, "down.example.test"),
+        (PUBLIC_V4, "down.example.test"),
+    ]
+
+
+async def test_a_failure_after_the_request_may_have_been_sent_is_not_repeated(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    # A read timeout means the receiver may already have the alert: no second POST to
+    # another address, which would deliver it twice.
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4]]
+
+    def time_out(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("no answer", request=request)
+
+    receivers.answer = time_out
+    await _add_hook(db_async, "slow", "https://slow.example.test/hook")
+
+    with pytest.raises(publishers.PublishError):
+        await _publish(db_async)
+
+    assert receivers.seen == [(PUBLIC_V6, "slow.example.test")]
+
+
+async def test_a_later_lookup_to_a_private_address_is_never_used(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    # DNS rebinding: the guard approves the first answer; a later one is private. The
+    # POST goes only to the address the guard approved.
+    receivers.lookups = [[PUBLIC_V4], [PRIVATE]]
+    await _add_hook(db_async, "rebind", "https://rebind.example.test/hook")
+
+    await _publish(db_async)
+
+    assert receivers.seen == [(PUBLIC_V4, "rebind.example.test")]

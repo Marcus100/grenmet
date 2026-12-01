@@ -71,6 +71,32 @@ def _new_webhook_client() -> httpx.AsyncClient:
 webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client
 
 
+async def _post_to_a_reachable_address(
+    client: httpx.AsyncClient,
+    *,
+    url: str,
+    addresses: list[str],
+    body: bytes,
+    headers: dict[str, str],
+) -> httpx.Response:
+    """POST to the first validated address that accepts the connection.
+
+    Only a connection that could not be made moves on to the next address: the request
+    was not sent then. Any other failure ends the attempt, because the receiver may
+    already have the alert and a second POST would deliver it twice (#2207).
+    """
+    failure: httpx.TransportError | None = None
+    for address in addresses:
+        try:
+            return await pinned_post.post_pinned(
+                client, url=url, address=address, body=body, headers=headers
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            failure = exc
+    assert failure is not None  # check_url only returns non-empty lists
+    raise failure
+
+
 async def publish_webhooks(
     *,
     session: AsyncSession,
@@ -97,39 +123,42 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    async with webhook_client_factory() as client:
-        for hook in hooks:
-            if str(hook.id) in already_delivered:
-                continue
+    for hook in hooks:
+        if str(hook.id) in already_delivered:
+            continue
+        try:
+            # Rows written before the save-time guard are checked here, and the
+            # POST goes only to addresses that passed this check.
+            _parts, addresses = await check_url(hook.url)
+        except UnsafeTargetError as exc:
+            logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+            failures.append(
+                {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
+            )
+            continue
+        headers = {"Content-Type": "application/json"}
+        if hook.secret_ref:
             try:
-                # Rows written before the save-time guard are checked here, and the
-                # POST goes to the address that passed this check.
-                _parts, addresses = await check_url(hook.url)
-            except UnsafeTargetError as exc:
-                logger.info("CAP webhook skipped", extra={"reason": str(exc)})
+                key = webhook_secrets.read_signing_secret(hook.secret_ref)
+            except secret_box.SecretBoxError:
+                # Never send unsigned when a secret was set: skip this receiver.
                 failures.append(
-                    {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
+                    {
+                        "webhook_id": str(hook.id),
+                        "error": "signing secret unreadable",
+                    }
                 )
                 continue
-            headers = {"Content-Type": "application/json"}
-            if hook.secret_ref:
-                try:
-                    key = webhook_secrets.read_signing_secret(hook.secret_ref)
-                except secret_box.SecretBoxError:
-                    # Never send unsigned when a secret was set: skip this receiver.
-                    failures.append(
-                        {
-                            "webhook_id": str(hook.id),
-                            "error": "signing secret unreadable",
-                        }
-                    )
-                    continue
-                headers["X-Cap-Signature"] = sign_body(key, body)
+            headers["X-Cap-Signature"] = sign_body(key, body)
+        # One connection pool per hook. Hooks whose hostnames share an address would
+        # otherwise share a pooled TLS connection, and with it the first hook's SNI
+        # (#2207). The pool is closed when this hook's POST is done.
+        async with webhook_client_factory() as client:
             try:
-                response = await pinned_post.post_pinned(
+                response = await _post_to_a_reachable_address(
                     client,
                     url=hook.url,
-                    address=addresses[0],
+                    addresses=addresses,
                     body=body,
                     headers=headers,
                 )
@@ -138,15 +167,15 @@ async def publish_webhooks(
                     {"webhook_id": str(hook.id), "error": type(exc).__name__}
                 )
                 continue
-            if response.is_success:
-                delivered.append(str(hook.id))
-            else:
-                error = (
-                    "redirect not followed"
-                    if response.is_redirect
-                    else f"HTTP {response.status_code}"
-                )
-                failures.append({"webhook_id": str(hook.id), "error": error})
+        if response.is_success:
+            delivered.append(str(hook.id))
+        else:
+            error = (
+                "redirect not followed"
+                if response.is_redirect
+                else f"HTTP {response.status_code}"
+            )
+            failures.append({"webhook_id": str(hook.id), "error": error})
 
     if failures:
         raise PublishError({"delivered": delivered, "failures": failures})
