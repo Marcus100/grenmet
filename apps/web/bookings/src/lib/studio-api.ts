@@ -110,7 +110,9 @@ import {
   type MerchantAccountPublic,
   type MerchantAccountUpsert,
   type PaymentCheckoutPublic,
+  type PaymentRefundPublic,
   paymentsListMerchantAccounts,
+  paymentsRecordWipayRefund,
   paymentsSaveMerchantAccount,
   paymentsStartWipayTestCheckout,
   ResponseError,
@@ -611,6 +613,35 @@ export function markDepositReceived(
       method: input.method,
       ...(input.reference ? { reference: input.reference } : {}),
       ...(input.receivedAt ? { received_at: input.receivedAt } : {}),
+    },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Records a refund the business made in its WiPay dashboard (WiPay has no refund API).
+ * The API keys it on the WiPay reference, so a repeat is the same refund.
+ */
+export function recordWipayRefund(
+  accessToken: string,
+  organisationId: string,
+  intentId: string,
+  input: {
+    amountMinor: number;
+    reason: string;
+    refundedOn: string;
+    wipayReference: string;
+  }
+): Promise<PaymentRefundPublic> {
+  return paymentsRecordWipayRefund({
+    client: studioClient(accessToken, organisationId),
+    path: { intent_id: intentId },
+    body: {
+      amount_minor: input.amountMinor,
+      reason: input.reason,
+      refunded_on: input.refundedOn,
+      wipay_reference: input.wipayReference,
     },
   })
     .unwrap()

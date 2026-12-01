@@ -20,8 +20,10 @@ vi.mock("@/lib/studio-api", () => ({
   getBusinessTimezone: vi.fn(),
   markCompleted: vi.fn(),
   markDepositReceived: vi.fn(),
+  getBooking: vi.fn(),
   markNoShow: vi.fn(),
   recordManualDeposit: vi.fn(),
+  recordWipayRefund: vi.fn(),
   rescheduleBooking: vi.fn(),
   undoDepositReceived: vi.fn(),
 }));
@@ -32,11 +34,13 @@ import {
   confirmBooking,
   declineBooking,
   findOrganisation,
+  getBooking,
   getBusinessTimezone,
   markCompleted,
   markDepositReceived,
   markNoShow,
   recordManualDeposit,
+  recordWipayRefund,
   rescheduleBooking,
   undoDepositReceived,
 } from "@/lib/studio-api";
@@ -48,6 +52,7 @@ import {
   markDepositReceivedAction,
   noShowBookingAction,
   recordDepositAction,
+  recordWipayRefundAction,
   rescheduleBookingAction,
   undoDepositReceivedAction,
 } from "./actions";
@@ -802,5 +807,74 @@ describe("deposit paid to the business, marked received (#1869)", () => {
       message:
         "This deposit is not marked received, so there is nothing to undo.",
     });
+  });
+});
+
+describe("record a WiPay refund action", () => {
+  const INTENT = "44444444-4444-4444-8444-444444444444";
+  const record = (values: Record<string, string> = {}) =>
+    recordWipayRefundAction(
+      SLUG,
+      BOOKING_ID,
+      INTENT,
+      IDLE,
+      form({
+        amount: "53.50",
+        wipayReference: "WP-1",
+        refundedOn: "2027-01-05",
+        reason: "Customer cancelled",
+        ...values,
+      })
+    );
+
+  beforeEach(() => {
+    org("admin");
+    vi.mocked(getBooking).mockResolvedValue(OK);
+  });
+
+  it("turns dollars and cents into minor units and records the refund", async () => {
+    vi.mocked(recordWipayRefund).mockResolvedValue({} as never);
+    expect(await record()).toEqual({
+      status: "success",
+      message: "WiPay refund recorded.",
+    });
+    expect(recordWipayRefund).toHaveBeenCalledWith("tok", ORG_ID, INTENT, {
+      amountMinor: 5350,
+      wipayReference: "WP-1",
+      refundedOn: "2027-01-05",
+      reason: "Customer cancelled",
+    });
+  });
+
+  it("reads whole dollars as cents and a single decimal as tenths", async () => {
+    vi.mocked(recordWipayRefund).mockResolvedValue({} as never);
+    await record({ amount: "53" });
+    await record({ amount: "53.5" });
+    expect(
+      vi.mocked(recordWipayRefund).mock.calls.map((call) => call[3].amountMinor)
+    ).toEqual([5300, 5350]);
+  });
+
+  it("refuses an amount that is not dollars and cents, or is zero, before any call", async () => {
+    for (const amount of ["fifty", "0.00", "-5", "1.234"]) {
+      const result = await record({ amount });
+      expect(result).toMatchObject({ status: "error", kind: "invalid" });
+    }
+    expect(recordWipayRefund).not.toHaveBeenCalled();
+  });
+
+  it("refuses a WiPay reference with spaces before any call", async () => {
+    const result = await record({ wipayReference: "WP 1" });
+    expect(result).toMatchObject({ status: "error", kind: "invalid" });
+    expect(recordWipayRefund).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's refusal and does not report the refund as saved", async () => {
+    vi.mocked(recordWipayRefund).mockRejectedValue(
+      apiError(409, { detail: "That WiPay reference is already recorded." })
+    );
+    const result = await record();
+    expect(result.status).toBe("error");
+    expect(result).not.toMatchObject({ status: "success" });
   });
 });
