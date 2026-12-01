@@ -42,6 +42,7 @@
       "SIGNAL_SSO_CLIENT_SECRET",
       "TRANSPORT_DB_PASSWORD",
       "TRUSTED_WEB_SECRET",
+      "TURNSTILE_SECRET_KEY",
       "USERNAME",
       "WEATHER_SSO_CLIENT_SECRET",
       "WORKER_HEARTBEAT_URL",
@@ -53,10 +54,12 @@
       "CORE_POSTGRES_IMAGE",
       "CORE_PRIVATE_IP",
       "CORE_REDIS_IMAGE",
+      "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
       "PULL_PARALLEL",
       "ROLLING_DEPLOY",
       "ROLLOUT_PARALLEL",
-      "TELEMETRY_ENABLED"
+      "TELEMETRY_ENABLED",
+      "TURNSTILE_ENABLED"
     ]
   },
   "only": {
@@ -109,6 +112,7 @@
       },
       "variables": {
         "BOOTSTRAP_CMS": "CMS bootstrap switch on staging only (issue #1146).",
+        "MONITORING_DEPLOY_ENABLED": "Probe install switch (docs/env.md, docs/operations/launch-monitoring-inputs.md); deploy.yml runs scripts/monitoring/install.sh only when it is 'true', off when absent. Production set it on 30 Nov 2026; move to shared once staging sets it too.",
         "CORE_PGDATA_VOLUME": "PostgreSQL 18 data volume (docs/operations/postgres-18-upgrade.md): set on each environment at its upgrade, absent before. Move to shared once both run 18.",
         "BOOKINGS_SELF_SIGNUP_ENABLED": "Bookings business self sign-up switch (ADR-0066, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "NEWSLETTER_DIGEST_ENABLED": "Daily climate newsletter switch (ADR-0052, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
@@ -132,6 +136,7 @@
       "variables": {
         "CORE_PGDATA_VOLUME": "PostgreSQL 18 data volume (docs/operations/postgres-18-upgrade.md): set on each environment at its upgrade, absent before. Move to shared once both run 18.",
         "BOOKINGS_SELF_SIGNUP_ENABLED": "Bookings business self sign-up switch (ADR-0066, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
+        "MONITORING_DEPLOY_ENABLED": "Probe install switch (docs/env.md, docs/operations/launch-monitoring-inputs.md); deploy.yml runs scripts/monitoring/install.sh only when it is 'true', off when absent. Production set it on 30 Nov 2026; move to shared once staging sets it too.",
         "NEWSLETTER_DIGEST_ENABLED": "Daily climate newsletter switch (ADR-0052, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
         "SENTRY_CRONS_ENABLED": "Optional worker Sentry Cron check-ins (issue #1144); off when absent. Move to shared once both environments set it.",
