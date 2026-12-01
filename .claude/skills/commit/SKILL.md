@@ -61,13 +61,14 @@ Claude Code fills these in; in Codex, run the commands.
       on its own line: `**Fresh-context review**`, `Reviewer: code-reviewer`,
       `Head: <full head sha>`, the findings, then `Verdict: no blocking
       findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
-      finding, including every CodeRabbit Major or Critical, as
-      `CodeRabbit <comment id>: Fixed in <sha>`,
+      finding, including every CodeRabbit Major or Critical, as lines in a
+      PR comment: `CodeRabbit <comment id>: Fixed in <sha>`,
       `CodeRabbit <comment id>: Not applicable: <reason>` or
-      `CodeRabbit <comment id>: Won't fix: <reason>` lines in a PR comment. A `risk:high` PR also needs a clean
-      `security-reviewer` pass, named in the PR body, and a cross-family review
-      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review,
-      post the block from `pnpm agents:handoff` as a PR comment the same way.
+      `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
+      needs a clean `security-reviewer` pass, named in the PR body, and a
+      cross-family review (`docs/agents/workflow.md` → Cross-family review for
+      risk:high). For a cross-tool review, post the block from
+      `pnpm agents:handoff` as a PR comment the same way.
    4. Both owner-merge groups stop after CI and review. The hook refuses an
       agent merge of an enforcement file outright; for an agent-rules file it
       only checks for review lines you write yourself, so owner-merge there is
@@ -86,9 +87,12 @@ Claude Code fills these in; in Codex, run the commands.
       `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
       label, the review records, that every CodeRabbit Major or Critical is
       answered, and the commit trailers, all for the current head
-      (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer each
-      FAIL and run it again (a WAIT line: CI is running; wait, do not fix). Exit 3: owner-merge, stop as in step 4. Only on
-      exit 0, merge it yourself, alone in its command:
+      (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
+      each FAIL and run it again; a WAIT line means CI or CodeRabbit is still
+      running, so wait, do not fix. When it asks for `@coderabbitai review`,
+      post that comment and wait about a minute. Exit 3: owner-merge, stop as
+      in step 4. Exit 2: bad arguments. Only on exit 0, merge it yourself,
+      alone in its command:
       `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could

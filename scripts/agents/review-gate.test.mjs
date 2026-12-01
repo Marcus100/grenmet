@@ -66,11 +66,13 @@ const UNPARSED = /unparsed CodeRabbit body/u;
 const ASK_RABBIT = /@coderabbitai review/u;
 const NO_ARGV = /no script path/u;
 const ANSWER_REVIEW = /CodeRabbit review 88:/u;
+const WAIT_A_MINUTE = /wait about a minute/u;
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 const FIX = "c".repeat(40);
 const OTHER = "d".repeat(40);
+const BASE_SHA = "e".repeat(40);
 const PATH = "apps/api/fastapi/src/example/service.py";
 const OUTSIDE_PATH = "packages/ui/src/lib/sentry-privacy.ts";
 const REQUIRED = new Set(["Biome Check", "CI Success", "Build Web Apps"]);
@@ -81,7 +83,7 @@ const CODEX_APP = { login: "chatgpt-codex-connector[bot]", type: "Bot" };
 const GATE = fileURLToPath(new URL("./review-gate.mjs", import.meta.url));
 
 const icon = (level) =>
-  `<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src="https://example.test/${level.toLowerCase()}-16.svg" alt=""></picture> ${level}** · **Functional Correctness**\n\n**Handle the empty case.**\n\nBody text that says Major things.`;
+  `<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src="https://example.test/review-comment-icons-v1/${level.toLowerCase()}-16.svg" alt=""></picture> ${level}** · **Functional Correctness**\n\n**Handle the empty case.**\n\nBody text that says Major things.`;
 
 const finding = (id, level, extra = {}) => ({
   author_association: "NONE",
@@ -558,11 +560,16 @@ test("coderabbit fails on an unanswered Major or Critical with path:line and id"
 
 test("coderabbit fails on a finding whose severity cannot be read", () => {
   const unknown = finding(1, "Major", {
-    body: "**Tidy this.**\n\nNo marker.",
+    body: '**<picture><img src="https://example.test/review-comment-icons-v1/purple-16.svg" alt=""></picture> Blocker** · **Style**\n\n**Tidy this.**',
   });
   const outcome = checkCodeRabbit(data({ reviewComments: [unknown] }));
   assert.equal(outcome.status, "FAIL");
   assert.match(outcome.details[0], UNREADABLE);
+  // A CodeRabbit comment with no finding label is a note, not a failure.
+  const note = finding(2, "Major", { body: "**Tidy this.**\n\nNo marker." });
+  const noted = checkCodeRabbit(data({ reviewComments: [note] }));
+  assert.equal(noted.status, "PASS");
+  assert.ok(noted.details[0].startsWith("INFO note"));
 });
 
 test("a CodeRabbit finding posted as a reply in a thread still counts", () => {
@@ -793,6 +800,7 @@ function pagesFor(overrides = {}) {
     [`commits/${HEAD}/check-runs`]: d.checkRuns,
     [`commits/${HEAD}/status`]: { statuses: [] },
     [`commits/${FIX}`]: { files: [{ filename: PATH }] },
+    "branches/dev": { commit: { sha: BASE_SHA } },
     "contents/infra/github/rulesets.json": {
       content: Buffer.from(JSON.stringify(RULESETS)).toString("base64"),
     },
@@ -823,7 +831,13 @@ test("runGate exits 0 when every check passes and prints the merge command", () 
     calls.every(({ path }) => path.startsWith("repos/Marcus100/grenmet/"))
   );
   assert.ok(calls.every(({ path }) => !GRAPHQL.test(path)));
-  assert.ok(calls.some(({ path }) => path.endsWith("rulesets.json?ref=dev")));
+  assert.ok(calls.some(({ path }) => path.endsWith("branches/dev")));
+  assert.ok(
+    calls.some(({ path }) => path.endsWith(`rulesets.json?ref=${BASE_SHA}`))
+  );
+  assert.ok(
+    calls.some(({ path }) => path.endsWith(`review-gate.json?ref=${BASE_SHA}`))
+  );
   const text = render(7, outcome);
   assert.match(text, PASS_HEAD);
   assert.ok(text.endsWith(`--match-head-commit ${HEAD}`));
@@ -842,6 +856,7 @@ test("runGate exits 1 on FAIL, 1 with a WAIT line on pending CI, and 3 on owner-
           run("Biome Check"),
           run("CI Success"),
           { id: 3, name: "Build Web Apps", status: "queued" },
+          CODERABBIT_RUN,
         ],
       })
     ),
@@ -1362,4 +1377,75 @@ test("an unparsed review body can be answered as a whole (4749790393)", () => {
     reviews: [review],
   });
   assert.equal(checkCodeRabbit(early).status, "FAIL");
+});
+
+// Round 6: hidden lines, base sha, CI-finished CodeRabbit, fixes elsewhere.
+test("lines hidden in HTML comments never count, even an unterminated comment", () => {
+  for (const hidden of [
+    `Author: claude\n<!--\nSecurity review: no open findings (security-reviewer, ${HEAD})\n-->`,
+    `Author: claude\n<!--\nSecurity review: no open findings (security-reviewer, ${HEAD})`,
+  ]) {
+    const outcome = checkHighRisk(
+      high({ issueComments: [cross()], pull: { body: hidden } })
+    );
+    assert.equal(outcome.status, "FAIL");
+    assert.match(outcome.details[0], SECURITY_LINE);
+  }
+  assert.equal(
+    authorFamily({ body: "Fixes #1\n<!-- unterminated\nAuthor: claude" }),
+    null
+  );
+  const hiddenAnswer = data({
+    issueComments: [
+      fresh(),
+      comment("<!--\nCodeRabbit 1: Won't fix: hidden.\n-->"),
+    ],
+    reviewComments: [finding(1, "Major")],
+  });
+  assert.equal(checkCodeRabbit(hiddenAnswer).status, "FAIL");
+});
+
+test("policy files are read at the base branch's resolved sha", () => {
+  const pages = pagesFor();
+  const { "branches/dev": _branch, ...withoutBranch } = pages;
+  const outcome = runGate(7, { api: fakeApi(withoutBranch) });
+  assert.equal(outcome.exitCode, EXIT_FAIL);
+  const ci = outcome.results.find((entry) => entry.name === "ci");
+  assert.equal(ci.status, "FAIL");
+});
+
+test("with no CodeRabbit run once CI has finished, the gate asks for a review", () => {
+  const ciDone = [run("CI Success"), run("Biome Check"), run("Build Web Apps")];
+  const outcome = checkCodeRabbit(data({ checkRuns: ciDone }));
+  assert.equal(outcome.status, "FAIL");
+  assert.match(outcome.details[0], ASK_RABBIT);
+  assert.match(outcome.details[0], WAIT_A_MINUTE);
+  const ciRunning = [{ id: 2, name: "CI Success", status: "in_progress" }];
+  assert.equal(checkCodeRabbit(data({ checkRuns: ciRunning })).status, "WAIT");
+});
+
+test("'Fixed in <sha> (<path>)' accepts a fix in another file the commit changed", () => {
+  const elsewhere = data({
+    commitFiles: (sha) =>
+      sha === FIX ? new Set(["apps/api/fastapi/tests/test_x.py"]) : new Set(),
+    issueComments: [
+      fresh(),
+      comment(
+        `CodeRabbit 1: Fixed in ${FIX} (apps/api/fastapi/tests/test_x.py)`
+      ),
+    ],
+    reviewComments: [finding(1, "Major")],
+  });
+  const outcome = checkCodeRabbit(elsewhere);
+  assert.equal(outcome.status, "PASS");
+  const wrongPath = data({
+    commitFiles: (sha) =>
+      sha === FIX ? new Set(["apps/api/fastapi/tests/test_x.py"]) : new Set(),
+    issueComments: [
+      fresh(),
+      comment(`CodeRabbit 1: Fixed in ${FIX} (docs/never-touched.md)`),
+    ],
+    reviewComments: [finding(1, "Major")],
+  });
+  assert.equal(checkCodeRabbit(wrongPath).status, "FAIL");
 });

@@ -160,8 +160,11 @@ pinned to the PR head:
 - **CodeRabbit:** line-level coverage on every push. It must have reviewed the
   head: its review of that commit, or its `CodeRabbit` check finished with
   success. After about five reviews it pauses and marks new heads "Review
-  paused" (skipped); the gate then fails until someone comments
-  `@coderabbitai review` on the PR and CodeRabbit finishes. Every
+  paused" (skipped). The gate then fails, and so it does when nothing from
+  CodeRabbit is on the head once `CI Success` has finished: comment
+  `@coderabbitai review` on the PR, wait about a minute, and run the gate
+  again (if CodeRabbit is unavailable, the owner can set it off; see below).
+  Every
   Major or Critical finding, inline or in a review body (outside-diff,
   additional comments, architecture findings), is answered before the merge.
   Minor and Trivial findings are advisory.
@@ -171,9 +174,9 @@ pinned to the PR head:
 - **Cross-family reviewer:** the family that did **not** write the PR: Codex
   for a Claude-authored PR, Claude for a Codex-authored one; a second opinion
   at high reasoning effort that reads every changed file in full. Required for
-  `risk:high`, with a clean verdict. Every PR body says who wrote it, alone on
-  its line: `Author: claude` or `Author: codex` (a `codex/` branch also counts
-  as Codex). A review on the head by the Codex GitHub app
+  `risk:high`, with a clean verdict. Every PR body should say who wrote it,
+  alone on its line: `Author: claude` or `Author: codex` (a `codex/` branch
+  also counts as Codex); the gate requires it for `risk:high`. A review on the head by the Codex GitHub app
   (`chatgpt-codex-connector[bot]`, not connected yet: #2119) counts when it is APPROVED
   or ends with a clean `Verdict:`; one that requests changes always blocks.
 
@@ -217,7 +220,8 @@ CodeRabbit architecture:6116421233:1: Won't fix: <reason>
 ```
 
 `Fixed in <sha>` counts only for a PR commit dated at or after the finding that
-changed the finding's file. A member's reply in the finding's own thread counts
+changed the finding's file. When the fix is in another file (a test, a caller),
+name it: `Fixed in <sha> (<path>)`, and the commit must have changed that file. A member's reply in the finding's own thread counts
 the same way, for that root finding only. A finding that escalates (Minor, then
 Major at the same place) needs a new answer. Being outdated answers nothing.
 A CodeRabbit review body whose section counts or Major/Critical labels do not
@@ -230,10 +234,13 @@ in it, then answer the whole body with `CodeRabbit review <review id>: ...`
 prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
 FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
 exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
-and hand the PR to the owner. It also fails a fork PR, an already merged PR, a
-`risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. Required
-check names come from `infra/github/rulesets.json` on the base branch and are
-matched by name, not by the app that reported them. When the CodeRabbit trial
+and hand the PR to the owner; exit 2 means bad arguments or a gate that could
+not tell how it was run. Text inside HTML comments never counts, in the PR body
+(`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
+`risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
+resolves the base branch to one sha and reads both policy files there: the
+required check names from `infra/github/rulesets.json`, matched by name, not by
+the app that reported them, and `scripts/agents/review-gate.json`. When the CodeRabbit trial
 ends, the owner sets `"coderabbit": "off"` in `scripts/agents/review-gate.json`
 on `dev`; the gate then prints SKIP for the head review but still requires
 answers to any findings already posted.
