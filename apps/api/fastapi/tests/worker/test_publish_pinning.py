@@ -95,8 +95,11 @@ async def _publish(session: AsyncSession) -> dict[str, object]:
 async def test_each_hook_gets_its_own_connection_pool(
     db_async: AsyncSession, receivers: Receivers
 ) -> None:
-    # Two hostnames on one address: a shared pool would reuse the first hook's TLS
-    # session (and its SNI) for the second hook's POST.
+    """Two hostnames on one address: a shared pool would reuse the first hook's TLS
+    session (and its SNI) for the second hook's POST.
+
+    MockTransport checks only that each hook gets its own client. It does not exercise
+    real TLS connection pooling, which is what the per-hook client prevents."""
     await _add_hook(db_async, "first", "https://first.example.test/hook")
     await _add_hook(db_async, "second", "https://second.example.test/hook")
 
@@ -184,3 +187,65 @@ async def test_a_later_lookup_to_a_private_address_is_never_used(
     await _publish(db_async)
 
     assert receivers.seen == [(PUBLIC_V4, "rebind.example.test")]
+
+
+async def test_a_connect_timeout_moves_to_the_next_address(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4]]
+
+    def time_out_connecting(request: httpx.Request) -> httpx.Response:
+        if request.url.host == PUBLIC_V6:
+            raise httpx.ConnectTimeout("no connection", request=request)
+        return httpx.Response(200)
+
+    receivers.answer = time_out_connecting
+    await _add_hook(db_async, "timing", "https://timing.example.test/hook")
+
+    result = await _publish(db_async)
+
+    assert result["count"] == 1
+    assert receivers.seen == [
+        (PUBLIC_V6, "timing.example.test"),
+        (PUBLIC_V4, "timing.example.test"),
+    ]
+
+
+async def test_a_success_stops_the_address_list(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4, "2606:4700:4700::1111"]]
+
+    def refuse_first(request: httpx.Request) -> httpx.Response:
+        if request.url.host == PUBLIC_V6:
+            raise httpx.ConnectError("unreachable", request=request)
+        return httpx.Response(200)
+
+    receivers.answer = refuse_first
+    await _add_hook(db_async, "midlist", "https://midlist.example.test/hook")
+
+    await _publish(db_async)
+
+    assert receivers.seen == [
+        (PUBLIC_V6, "midlist.example.test"),
+        (PUBLIC_V4, "midlist.example.test"),
+    ]
+
+
+async def test_the_address_attempts_stop_after_three(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    fourth = "2001:4860:4860::8844"
+    receivers.lookups = [[PUBLIC_V6, PUBLIC_V4, "2606:4700:4700::1111", fourth]]
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("unreachable", request=request)
+
+    receivers.answer = refuse
+    await _add_hook(db_async, "many", "https://many.example.test/hook")
+
+    with pytest.raises(publishers.PublishError):
+        await _publish(db_async)
+
+    assert len(receivers.seen) == publishers.MAX_CONNECT_ATTEMPTS == 3
+    assert all(host != fourth for host, _ in receivers.seen)

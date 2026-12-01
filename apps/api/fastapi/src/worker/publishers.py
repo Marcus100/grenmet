@@ -71,6 +71,12 @@ def _new_webhook_client() -> httpx.AsyncClient:
 webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client
 
 
+#: How many validated addresses one POST tries before its hook fails. Each attempt may
+#: wait the full request timeout, and deliveries run one after another in the job, so
+#: the cap bounds how long one hook can hold up the others.
+MAX_CONNECT_ATTEMPTS = 3
+
+
 async def _post_to_a_reachable_address(
     client: httpx.AsyncClient,
     *,
@@ -81,19 +87,23 @@ async def _post_to_a_reachable_address(
 ) -> httpx.Response:
     """POST to the first validated address that accepts the connection.
 
-    Only a connection that could not be made moves on to the next address: the request
-    was not sent then. Any other failure ends the attempt, because the receiver may
-    already have the alert and a second POST would deliver it twice (#2207).
+    Only a connection that could not be made (refused, unreachable, or timed out while
+    connecting) moves on to the next address: the request was not sent then. Any other
+    failure ends the attempt, because the receiver may already have the alert and a
+    second POST would deliver it twice (#2207). At most ``MAX_CONNECT_ATTEMPTS``
+    addresses are tried.
     """
     failure: httpx.TransportError | None = None
-    for address in addresses:
+    for address in addresses[:MAX_CONNECT_ATTEMPTS]:
         try:
             return await pinned_post.post_pinned(
                 client, url=url, address=address, body=body, headers=headers
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             failure = exc
-    assert failure is not None  # check_url only returns non-empty lists
+    if failure is None:
+        # check_url never returns an empty list; refuse rather than send unpinned.
+        raise UnsafeTargetError("The host has no validated address")
     raise failure
 
 
