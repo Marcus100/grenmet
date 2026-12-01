@@ -1200,8 +1200,9 @@ export function getCustomerNoteHistory(
 }
 
 // --- waitlist for a fully booked day (#2054, gap 8) ---------------------------
-// The list is one service on one local day. The on/off switch is read from the
-// same list (`enabled`): the booking settings read does not carry it.
+// The list is one service on one local day. Its `enabled` is the same switch the
+// settings read carries (`BookingSettings.waitlist_enabled`); the Studio page
+// reads it from here because it shows the list anyway.
 
 export interface WaitlistPage {
   enabled: boolean;

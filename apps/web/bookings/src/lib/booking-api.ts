@@ -201,7 +201,6 @@ export async function confirmEmailCode(
     .catch(redactRequest);
 }
 
-/** The customer's booking; null for an unknown, expired or cleared token. */
 /** Asks for the emailed code that proves an address before a waitlist join. */
 export async function requestWaitlistCode(
   slug: string,
@@ -246,6 +245,7 @@ export async function joinWaitlist(
     .catch(redactRequest);
 }
 
+/** The customer's booking; null for an unknown, expired or cleared token. */
 export async function getBooking(
   token: string
 ): Promise<BookingPublicDetail | null> {

@@ -52,21 +52,6 @@ interface SlotPickerProps {
   value: string | null;
 }
 
-/**
- * The day to offer the waitlist for: the chosen day when it has no free time,
- * or the window's first day when nothing at all is open in it. Null otherwise.
- */
-function dayWithoutTimes(
-  chosen: string | null,
-  openDays: string[],
-  windowStart: string | null
-): string | null {
-  if (chosen) {
-    return openDays.includes(chosen) ? null : chosen;
-  }
-  return openDays.length === 0 ? windowStart : null;
-}
-
 const NETWORK_MESSAGE =
   "We couldn't load times. Check your connection and try again.";
 
@@ -159,29 +144,55 @@ export function SlotPicker({
       ? groupByDay(loaded.list.slots, loaded.list.timezone)
       : [];
   const windowStart = request?.start ?? null;
-  // The days to list: the open ones, or with the waitlist on, all 14 of the window.
-  const chipDays: { day: string; noTimes: boolean }[] =
+  const windowEnd = windowStart ? addDays(windowStart, WINDOW_DAYS - 1) : null;
+  // A day the picker may offer: from today on, inside the 14-day window. Earlier
+  // dates (the window can start before today) and remembered past days are not.
+  const offerable = (candidate: string): boolean =>
+    today !== null &&
+    windowStart !== null &&
+    windowEnd !== null &&
+    candidate >= today &&
+    candidate >= windowStart &&
+    candidate <= windowEnd;
+  // The days to list: the open ones, or with the waitlist on, every offerable day.
+  const listedDays =
     showFullDays && windowStart && loaded.state === "ready"
       ? Array.from({ length: WINDOW_DAYS }, (_, i) =>
           addDays(windowStart, i)
-        ).map((listed) => ({
-          day: listed,
-          noTimes: !openDays.some((entry) => entry.day === listed),
-        }))
-      : openDays.map((entry) => ({ day: entry.day, noTimes: false }));
-  const firstWithSlots = openDays[0]?.day ?? null;
-  const activeDay =
-    day && chipDays.some((entry) => entry.day === day) ? day : firstWithSlots;
-  const times = openDays.find((entry) => entry.day === activeDay)?.slots ?? [];
-  // The day the visitor chose has no free time (or nothing is open at all).
-  const emptyDay =
-    loaded.state === "ready" && renderNoTimes
-      ? dayWithoutTimes(
-          day,
-          openDays.map((entry) => entry.day),
-          windowStart
-        )
+        ).filter(offerable)
       : null;
+  const chipDays: { day: string; noTimes: boolean }[] = listedDays
+    ? listedDays.map((listed) => ({
+        day: listed,
+        noTimes: !openDays.some((entry) => entry.day === listed),
+      }))
+    : openDays.map((entry) => ({ day: entry.day, noTimes: false }));
+  const firstWithSlots = openDays[0]?.day ?? null;
+  const firstListed = chipDays[0]?.day ?? null;
+  // The checked chip: the chosen day when listed, else the first day with times,
+  // else (waitlist on, nothing open) the first listed day.
+  const activeDay =
+    day && chipDays.some((entry) => entry.day === day)
+      ? day
+      : (firstWithSlots ?? (showFullDays ? firstListed : null));
+  const times = openDays.find((entry) => entry.day === activeDay)?.slots ?? [];
+  // The no-times panel: the chosen day when it is offerable and has no time; with
+  // nothing open at all, the first listed day, which is the checked chip.
+  const noTimesDay = (() => {
+    if (!renderNoTimes || loaded.state !== "ready") {
+      return null;
+    }
+    let candidate: string | null = null;
+    if (day && offerable(day)) {
+      candidate = day;
+    } else if (openDays.length === 0) {
+      candidate = firstListed;
+    }
+    if (!candidate || openDays.some((entry) => entry.day === candidate)) {
+      return null;
+    }
+    return candidate;
+  })();
 
   // A chosen time that left the window (or was just taken) is cleared.
   useEffect(() => {
@@ -321,7 +332,7 @@ export function SlotPicker({
         </>
       )}
 
-      {emptyDay && renderNoTimes ? renderNoTimes(emptyDay) : null}
+      {noTimesDay && renderNoTimes ? renderNoTimes(noTimesDay) : null}
     </div>
   );
 }
