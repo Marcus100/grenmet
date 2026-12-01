@@ -293,7 +293,7 @@ the API image and the local source mount contain the same migration assets.
 | `BILLING_STRIPE_WEBHOOK_SECRET` | Stripe endpoint signing secret; locally use the `whsec_...` value printed by `stripe listen` |
 | `BILLING_STRIPE_PRICE_ID` | Recurring Stripe Price used by subscription Checkout Sessions |
 | `BILLING_STRIPE_PRICES` | JSON object of app subscription prices (ADR-0065): `{"bookings-monthly:XCD": "price_..."}`. A plan with no entry answers 503 at checkout. Test-mode price ids only until the owner approves live mode |
-| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done. Deployed: set the production GitHub environment **variable** of the same name; `deploy.yml` and `docker-compose.deploy.yml` pass it to the `api` service only (unset is `false`). `render-env.py` accepts only `true` or `false`, refuses `true` on staging or without an `sk_live_` key, and refuses a production `BILLING_STRIPE_SECRET_KEY` while the switch is not `true` |
+| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done. Deployed: set the production GitHub environment **variable** of the same name; `deploy.yml` and `docker-compose.deploy.yml` pass it to the `api` service only (unset is `false`). `render-env.py` accepts only `true` or `false`, refuses `true` on staging or without an `sk_live_` key. A production live key with the switch `false` deploys with a warning ("live key present but live switch off"): billing refuses the key and checkout answers 503. To roll back, set the variable to `false` **and redeploy**; changing the variable alone never changes the running API |
 | `BILLING_CHECKOUT_SUCCESS_URL` | Stripe-hosted Checkout success redirect; may contain the literal `{CHECKOUT_SESSION_ID}` placeholder |
 | `BILLING_CHECKOUT_CANCEL_URL` | Stripe-hosted Checkout cancellation redirect |
 | `BILLING_INVOICE_LEGAL_ENTITY_NAME` | **Provisional.** Name printed on invoices and snapshotted onto each invoice when it is issued (default `Barrels Grenada`) |
@@ -846,8 +846,9 @@ credentials into staging.
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
   the fallback `BILLING_CHECKOUT_SUCCESS_URL` / `_CANCEL_URL` are optional; set
-  URLs must be HTTPS. In production the key must be `sk_live_` and the
-  variable `BILLING_STRIPE_LIVE_ENABLED` must be `true` with it.
+  URLs must be HTTPS. In production the key must be `sk_live_`; set the variable
+  `BILLING_STRIPE_LIVE_ENABLED` to `true` to take payments. With it `false` the
+  deploy warns and billing refuses the key (the rollback state).
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - Single sign-on (ADR-0017): `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`,
   `BARRELS_ADMIN_SSO_CLIENT_SECRET` (required); `EVENTS_SSO_CLIENT_SECRET`,
