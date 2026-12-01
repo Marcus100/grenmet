@@ -14,6 +14,9 @@ class MonitoringConfig(BaseSettings):
     # Bearer secret for the uptime probe route (Better Stack sends it as a header).
     # Unset, or shorter than 32 characters, the route answers 404 as if absent.
     PROBE_TOKEN: SecretStr | None = None
+    # Phone-app error reports forwarded to Sentry per hour, across all addresses
+    # (src/monitoring/forward_budget.py). Above it, reports are counted and kept back.
+    CLIENT_ERROR_FORWARD_PER_HOUR: int = 600
 
     def probe_secret(self) -> str | None:
         if self.PROBE_TOKEN is None:

@@ -21,6 +21,7 @@ Traveler, mostly for GAA and later for other companies.
   - `report-error.ts`: a `pwa:error` window event with the area and the
     error's class name only. Apps re-export it from their own
     `src/lib/report-error.ts`.
+  - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
   - `install-hint.tsx`: Chrome's Install button, or the steps on iPhone and
     other browsers; nothing once installed.
