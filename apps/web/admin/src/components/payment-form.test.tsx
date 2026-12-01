@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentForm } from "@/components/payment-form";
+import type { PaymentFormState } from "@/lib/invoice-form";
 
 const RE_1 = /Nothing was changed/u;
 const RE_2 = /Check the payments list on this invoice/u;
@@ -158,6 +159,35 @@ describe("PaymentForm restore and focus", () => {
 
     expect(keyInput(container).value).toBe(FIRST_KEY);
     expect(screen.getByRole("alert").textContent).toMatch(RE_2);
+  });
+
+  it("keeps the key on a restore while a submit is in flight", async () => {
+    let finish: (state: PaymentFormState) => void = () => undefined;
+    action.recordPaymentAction.mockReturnValueOnce(
+      new Promise<PaymentFormState>((resolve) => {
+        finish = resolve;
+      })
+    );
+    const { container } = renderForm(FIRST_KEY);
+    submit(container);
+    await waitFor(() =>
+      expect(
+        container.querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.disabled
+      ).toBe(true)
+    );
+
+    dispatchPageshow(true);
+    expect(keyInput(container).value).toBe(FIRST_KEY);
+
+    // Settle the submit so no transition is left pending for the next test.
+    finish({ attempt: 1, key: FIRST_KEY, values: VALUES });
+    await waitFor(() =>
+      expect(
+        container.querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.disabled
+      ).toBe(false)
+    );
   });
 
   it("keeps the key on a restore after a failed submit", async () => {

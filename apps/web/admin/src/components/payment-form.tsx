@@ -89,7 +89,9 @@ function PaymentSession({
   const alertRef = useRef<HTMLParagraphElement>(null);
   const methodRef = useRef<HTMLSelectElement>(null);
   const notice = noticeFor(state.notice);
-  const outcomePending = Boolean(state.notice) && state.notice !== "paid";
+  // A submit in flight counts too: a restore then must not reset the key it is using.
+  const outcomePending =
+    pending || (Boolean(state.notice) && state.notice !== "paid");
 
   // Focus the outcome after each submit so keyboard and screen-reader users land on it.
   useEffect(() => {
