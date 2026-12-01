@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderTemplate } from "./render";
 
+const MSO_PADDING = /mso-padding-alt:\s*12px 24px/u;
 const INVITATION_EXPIRY = /expires in (<!-- -->)?24(<!-- -->)? hours/u;
 const RESET_EXPIRY = /expires in (<!-- -->)?48(<!-- -->)? hours/u;
 const WELCOME_BUTTON = /href="https:\/\/auth\.example\.test"/u;
@@ -428,6 +429,11 @@ describe("letter template", () => {
     unsubscribeUrl: "https://auth.example.test/unsubscribe?token=t",
     preferencesUrl: "https://auth.example.test/preferences?token=t",
   };
+
+  it("gives Outlook the button padding on the cell", async () => {
+    const { html } = await renderTemplate("letter", letter);
+    expect(html).toMatch(MSO_PADDING);
+  });
 
   it("renders the greeting, the paragraphs, the emphasis and the sign-off", async () => {
     const { html, subject } = await renderTemplate("letter", letter);

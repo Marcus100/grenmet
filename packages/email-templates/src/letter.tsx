@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { type CSSProperties, Fragment } from "react";
 import { Body, Head, Html, Img, Link, Preview } from "react-email";
 import {
   bgcolorAttribute,
@@ -135,6 +135,11 @@ export function checkLetterProps(props: Record<string, unknown>): void {
   }
 }
 
+/** Outlook-only cell padding (`mso-padding-alt`); other clients ignore it. */
+const OUTLOOK_BUTTON_PADDING = {
+  msoPaddingAlt: "12px 24px",
+} as CSSProperties;
+
 function Button({ action }: { action: CardAction }) {
   const href = safeUrl(action.url);
   if (!href) {
@@ -155,6 +160,9 @@ function Button({ action }: { action: CardAction }) {
             style={{
               backgroundColor: BUTTON,
               borderRadius: 8,
+              // Outlook Classic ignores padding on links; it reads this on the
+              // cell instead, so the button keeps its 44 px height there.
+              ...OUTLOOK_BUTTON_PADDING,
             }}
           >
             <Link
