@@ -175,13 +175,20 @@ agent merge its own rule change).
   node scripts/agents/codex-pr-review.mjs <num> --merged   # a merged PR's merge commit
   ```
 
-  It refuses to run without the `codex` CLI, reviews the exact head (or, with
-  `--merged`, the merge commit against its first parent) in a detached worktree
-  under `~/worktrees/grenmet/codex-review`, never the main checkout, and runs
-  `codex exec` read-only with stdin closed and a prompt that treats the diff
-  and files as untrusted data. It keeps the diff and full output in a private
-  temp directory, prints the final message and the last `Verdict:` line (exit
-  0 clean, 1 blocking, 3 no verdict), and posts nothing to GitHub.
+  It refuses to run without the `codex` CLI. The PR is untrusted code, so it
+  is never checked out (a checkout would run hooks the PR adds under
+  `.husky/_`): its files are unpacked with `git archive` into a private temp
+  directory with no `.git`, every `AGENTS.md`, `AGENTS.override.md` and
+  `.codex/` in that copy is replaced by the base branch's, and every symlink is
+  deleted. The diff is computed between commits: the head against its
+  merge-base, or with `--merged`, the merge commit against its first parent.
+  `codex exec` runs read-only with stdin closed, a minimal environment (no
+  `GH_*`, token or key variables) and a prompt that treats the diff and files
+  as untrusted data. The script prints the final message and the last
+  `Verdict:` line, which must name the reviewed sha (exit 0 clean, 1
+  blocking, 3 no valid verdict), deletes the temp directory unless `--keep` is
+  given, and posts nothing to GitHub. **Exit 0 is advisory evidence for the
+  author, not a merge gate**: the merge rules above still decide.
   **Model and effort.** Codex reviews use `gpt-6-sol` at high reasoning
   effort (owner, 1 Dec 2026; `gpt-6-astra` hit the plan's usage limit): the
   script defaults to it with `model_reasoning_effort=high`, takes `--model` or
