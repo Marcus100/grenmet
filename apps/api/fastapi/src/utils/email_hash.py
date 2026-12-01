@@ -74,6 +74,15 @@ def normalise_email_variant(email: str) -> str:
     return f"{local}@{domain}"
 
 
+def hash_account_id(account_id: object, *, pepper: str | None = None) -> str:
+    """Keyed hash of an account id, kept on an erased contact to recognise the
+    account's orders after its email changes (#2235). Same key and HMAC-SHA256 as
+    ``hash_email``, over a prefixed input so the two spaces cannot collide. Keyed, so
+    a copy of the database alone cannot be matched to accounts or reversed."""
+    key = get_pepper(pepper).encode()
+    return hmac.new(key, f"account:{account_id}".encode(), hashlib.sha256).hexdigest()
+
+
 def hash_email_variant(email: str, *, pepper: str | None = None) -> str:
     """``hash_email`` over the variant form: same key, same scheme, coarser input."""
     return hash_email(normalise_email_variant(email), pepper=pepper)
