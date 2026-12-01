@@ -122,9 +122,14 @@ function PaymentSession({
         <input name="idempotency_key" type="hidden" value={state.key} />
         <label className="grid gap-1 text-sm">
           Method
+          {/* Keyed on the attempt: React resets the form after the action, and an
+              uncontrolled select would fall back to its first default, so a
+              corrected retry could send the wrong method. A fresh select per
+              attempt starts from the method that was sent. */}
           <select
             className={FIELD}
             defaultValue={state.values.method}
+            key={`method-${state.attempt}`}
             name="method"
             ref={methodRef}
           >

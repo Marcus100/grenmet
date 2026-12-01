@@ -57,6 +57,35 @@ function submit(container: HTMLElement) {
 describe("PaymentForm", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("keeps the chosen method after a failed submit, so the retry sends it", async () => {
+    action.recordPaymentAction.mockResolvedValue({
+      attempt: 1,
+      key: FIRST_KEY,
+      notice: "failed",
+      values: { ...VALUES, method: "cash" },
+    });
+    const { container } = renderForm(FIRST_KEY);
+    const select = container.querySelector<HTMLSelectElement>(
+      "select[name=method]"
+    );
+    if (!select) throw new Error("no method select");
+    fireEvent.change(select, { target: { value: "cash" } });
+
+    submit(container);
+    await screen.findByText(RE_1);
+    const after = container.querySelector<HTMLSelectElement>(
+      "select[name=method]"
+    );
+    expect(after?.value).toBe("cash");
+    submit(container);
+
+    await waitFor(() =>
+      expect(action.recordPaymentAction).toHaveBeenCalledTimes(2)
+    );
+    const [, retryData] = action.recordPaymentAction.mock.calls[1] ?? [];
+    expect((retryData as FormData).get("method")).toBe("cash");
+  });
+
   it("sends the same key again after a failed submit", async () => {
     action.recordPaymentAction.mockResolvedValue({
       attempt: 1,
