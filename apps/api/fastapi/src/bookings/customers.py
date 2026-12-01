@@ -270,6 +270,10 @@ async def set_notes(
         raise BookingConflictError(
             "This customer's details were erased, so no notes can be kept about them."
         )
+    # The customer was read before the lock: a save that committed while this one
+    # waited changed the text. Re-read it, or a clear compares against the stale value
+    # and leaves the text that was just saved (#2236).
+    await session.refresh(customer)
     if staff_notes == customer.staff_notes:
         # A re-save of the same text (a double click) adds no version.
         return await _notes(session, customer)

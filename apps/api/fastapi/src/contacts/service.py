@@ -461,6 +461,19 @@ async def merge_contacts(
         raise ContactMergeError("A contact cannot be merged into itself")
     keep = await get_contact(session, organisation_id, keep_id)
     drop = await get_contact(session, organisation_id, drop_id)
+    # Lock both contacts in id order before any customer row is touched. A notes save
+    # and an erase take the contact first, so a merge that took customers first could
+    # deadlock with them (#2236). populate_existing re-reads both, so the erased check
+    # sees what an erase committed while this merge waited.
+    (
+        await session.scalars(
+            select(Contact)
+            .where(Contact.id.in_([keep.id, drop.id]))
+            .order_by(Contact.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).all()
     if keep.erased_at is not None or drop.erased_at is not None:
         raise ContactErasedError
     audit_service.set_actor(session, actor.id)
