@@ -24,6 +24,7 @@ import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 import {
   loadClosures,
+  loadExternalCalendars,
   loadGallery,
   loadOffersByProvider,
   loadSettings,
@@ -104,9 +105,10 @@ export default async function SettingsPage({
   const editable = canManageBookings(org.role);
   const zone = data.profile?.timezone ?? DEFAULT_TIMEZONE;
   const currency = data.profile?.currency ?? "XCD";
-  const [timeOff, offers] = await Promise.all([
+  const [timeOff, offers, calendars] = await Promise.all([
     loadTimeOffByProvider(session, org.id, data.providers, here),
     loadOffersByProvider(session, org.id, data.providers, here),
+    loadExternalCalendars(session, org.id, here),
   ]);
   const closures = await loadClosures(session, org.id, here, todayIn(zone));
   const gallery = await loadGallery(session, org.id, here);
@@ -164,12 +166,14 @@ export default async function SettingsPage({
           services={data.services}
         />
         <PeopleSection
+          calendars={calendars}
           currency={currency}
           editable={editable}
           offers={offers}
           orgSlug={orgSlug}
           providers={data.providers}
           services={data.services}
+          zone={zone}
         />
         <PaymentsSection
           cardPaymentsAvailable={data.card_payments_available ?? false}

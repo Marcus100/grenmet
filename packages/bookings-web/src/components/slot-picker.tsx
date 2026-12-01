@@ -42,8 +42,9 @@ interface SlotPickerProps {
   renderNoTimes?: (day: string) => ReactNode;
   /**
    * Offers every day of the window, not only those with a free time: a day with
-   * none reads "Full" and can be chosen (the waitlist's join form then shows).
-   * Off: only days with free times are listed, as before.
+   * none reads "No times" and can be chosen (the waitlist's join form then shows).
+   * The storefront cannot tell a closed day from a fully booked one, so the wording
+   * stays neutral. Off: only days with free times are listed, as before.
    */
   showFullDays?: boolean;
   /** The studio's IANA timezone, for the "today" that starts the window. */
@@ -159,15 +160,15 @@ export function SlotPicker({
       : [];
   const windowStart = request?.start ?? null;
   // The days to list: the open ones, or with the waitlist on, all 14 of the window.
-  const chipDays: { day: string; full: boolean }[] =
+  const chipDays: { day: string; noTimes: boolean }[] =
     showFullDays && windowStart && loaded.state === "ready"
       ? Array.from({ length: WINDOW_DAYS }, (_, i) =>
           addDays(windowStart, i)
         ).map((listed) => ({
           day: listed,
-          full: !openDays.some((entry) => entry.day === listed),
+          noTimes: !openDays.some((entry) => entry.day === listed),
         }))
-      : openDays.map((entry) => ({ day: entry.day, full: false }));
+      : openDays.map((entry) => ({ day: entry.day, noTimes: false }));
   const firstWithSlots = openDays[0]?.day ?? null;
   const activeDay =
     day && chipDays.some((entry) => entry.day === day) ? day : firstWithSlots;
@@ -274,11 +275,6 @@ export function SlotPicker({
             {chipDays.map((entry) => (
               <label className="chip" key={entry.day}>
                 <input
-                  aria-label={
-                    entry.full
-                      ? `${formatDay(entry.day, true)}: full, join the waitlist`
-                      : undefined
-                  }
                   checked={entry.day === activeDay}
                   name={`${id}-day`}
                   onChange={() => {
@@ -290,7 +286,13 @@ export function SlotPicker({
                   value={entry.day}
                 />
                 <span>{formatDay(entry.day)}</span>
-                {entry.full ? <span className="muted"> Full</span> : null}
+                {entry.noTimes ? (
+                  // One text node: the accessible name is the visible text
+                  // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
+                  <span className="muted">
+                    {" No times, join the waitlist"}
+                  </span>
+                ) : null}
               </label>
             ))}
           </fieldset>

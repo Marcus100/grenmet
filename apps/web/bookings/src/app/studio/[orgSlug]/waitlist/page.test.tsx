@@ -42,6 +42,7 @@ const SERVICE_ID = "44444444-4444-4444-8444-444444444444";
 const TWO_NOTICES = /2 notices queued/u;
 const OWNER_NOTE = /Ask an owner or admin to remove someone/u;
 const ANY_REMOVE = /Remove/u;
+const CAPPED = /Only the first 10,000 people/u;
 const DAY = "2027-01-05";
 const params = Promise.resolve({ orgSlug: "sea-salt" });
 const noQuery = Promise.resolve({});
@@ -173,5 +174,16 @@ describe("Studio waitlist page", () => {
 
     expect(screen.getByText("No services yet")).toBeInTheDocument();
     expect(listWaitlist).not.toHaveBeenCalled();
+  });
+  it("says the list is capped, with the cap's own number", async () => {
+    givenRole("owner");
+    givenList(true, [entry()]);
+    vi.mocked(listWaitlist).mockResolvedValue({
+      enabled: true,
+      entries: [entry()],
+      truncated: true,
+    });
+    await renderPage();
+    expect(screen.getByText(CAPPED)).toBeInTheDocument();
   });
 });

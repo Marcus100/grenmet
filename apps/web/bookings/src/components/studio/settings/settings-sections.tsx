@@ -10,6 +10,7 @@ import type {
   BookingProviderPublic,
   BookingProviderSettings,
   BookingServicePublic,
+  ExternalCalendarFeedPublic,
 } from "@barrelsgd/api-client";
 import {
   formatDuration,
@@ -35,6 +36,7 @@ import {
   type ClosedDaysProps,
 } from "@/components/studio/settings/closed-days";
 import { ContactForm } from "@/components/studio/settings/contact-form";
+import { ExternalCalendarSection } from "@/components/studio/settings/external-calendar-section";
 import { GallerySection } from "@/components/studio/settings/gallery-section";
 import { HoursForm } from "@/components/studio/settings/hours-form";
 import { PaymentsPanel } from "@/components/studio/settings/payments-panel";
@@ -328,13 +330,17 @@ export function ServicesSection({
 }
 
 export function PeopleSection({
+  calendars,
   currency,
   editable,
   offers,
   orgSlug,
   providers,
   services,
+  zone,
 }: {
+  /** The organisation's external calendars; null when they could not be read. */
+  calendars: ExternalCalendarFeedPublic[] | null;
   currency: string;
   editable: boolean;
   /** Each provider's own prices and lengths; null when they could not be read. */
@@ -342,6 +348,7 @@ export function PeopleSection({
   orgSlug: string;
   providers: BookingProviderSettings[];
   services: BookingServicePublic[];
+  zone: string;
 }) {
   return (
     <Section
@@ -363,12 +370,18 @@ export function PeopleSection({
           {providers.map((item) => (
             <li className="border-border rounded-lg border p-3" key={item.id}>
               <ProviderCard
+                calendar={
+                  calendars?.find((feed) => feed.provider_id === item.id) ??
+                  null
+                }
+                calendarUnavailable={calendars === null}
                 currency={currency}
                 editable={editable}
                 offers={offers.get(item.id) ?? null}
                 orgSlug={orgSlug}
                 provider={item}
                 services={services}
+                zone={zone}
               />
             </li>
           ))}
@@ -789,19 +802,25 @@ function ContactSummary({ profile }: { profile: BookingProfilePublic }) {
 }
 
 function ProviderCard({
+  calendar,
+  calendarUnavailable,
   currency,
   editable,
   offers,
   orgSlug,
   provider,
   services,
+  zone,
 }: {
+  calendar: ExternalCalendarFeedPublic | null;
+  calendarUnavailable: boolean;
   currency: string;
   editable: boolean;
   offers: BookingProviderOffer[] | null;
   orgSlug: string;
   provider: BookingProviderSettings;
   services: BookingServicePublic[];
+  zone: string;
 }) {
   const offered = services.filter((item) =>
     provider.service_ids.includes(item.id)
@@ -837,6 +856,16 @@ function ProviderCard({
             orgSlug={orgSlug}
             providerId={provider.id}
             rows={rows}
+          />
+        </div>
+        <div className="mt-4">
+          <ExternalCalendarSection
+            editable={editable}
+            feed={calendar}
+            orgSlug={orgSlug}
+            providerId={provider.id}
+            unavailable={calendarUnavailable}
+            zone={zone}
           />
         </div>
       </div>

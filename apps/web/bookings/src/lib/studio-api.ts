@@ -41,6 +41,7 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
+  type BookingsCreateExternalCalendarBody,
   type BookingWaitlistEntry,
   type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
@@ -55,6 +56,7 @@ import {
   bookingsCreateCalendarFeed,
   bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateExternalCalendar,
   bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
@@ -62,6 +64,7 @@ import {
   bookingsDeclineStudioBooking,
   bookingsDeleteClosure,
   bookingsDeleteException,
+  bookingsDeleteExternalCalendar,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
   bookingsGetCustomerNoteHistory,
@@ -73,6 +76,7 @@ import {
   bookingsListClosures,
   bookingsListCustomers,
   bookingsListExceptions,
+  bookingsListExternalCalendars,
   bookingsListGallery,
   bookingsListMyOrganisations,
   bookingsListProviderOffers,
@@ -82,6 +86,7 @@ import {
   bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
+  bookingsRefreshExternalCalendar,
   bookingsRemoveGalleryPhoto,
   bookingsRemoveWaitlistEntry,
   bookingsReorderGallery,
@@ -93,10 +98,13 @@ import {
   bookingsSetProviderOffer,
   bookingsSetWaitlistSettings,
   bookingsUndoDepositReceived,
+  bookingsUpdateExternalCalendar,
   bookingsUpdateProvider,
   bookingsUpdateService,
   bookingsUpsertProfile,
   createClient,
+  type ExternalCalendarFeedPublic,
+  type ExternalCalendarFeedUpdate,
   type ManualMethod,
   type MerchantAccountListPublic,
   type MerchantAccountPublic,
@@ -115,6 +123,7 @@ import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
 import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
+import { WAITLIST_MAX_PAGES, WAITLIST_PAGE_SIZE } from "./waitlist-paging";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
@@ -731,6 +740,82 @@ export function rotateCalendarFeed(
     .catch(redactRequest);
 }
 
+/**
+ * The organisation's external calendar feeds (#1977), one per provider at most.
+ * Members can read them; the address comes back masked to its host.
+ */
+export function listExternalCalendars(
+  accessToken: string,
+  organisationId: string
+): Promise<ExternalCalendarFeedPublic[]> {
+  return bookingsListExternalCalendars({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Connects a provider's ICS calendar. The URL is a secret: it travels only in
+ * this request body and is never echoed back (the response masks it).
+ */
+export function createExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  body: BookingsCreateExternalCalendarBody
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsCreateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Turns a feed on or off (its last busy time keeps blocking while it is stale). */
+export function updateExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string,
+  body: ExternalCalendarFeedUpdate
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsUpdateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+export function deleteExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<void> {
+  return bookingsDeleteExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Reads the calendar now. 409 when it was read in the last minute. */
+export function refreshExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsRefreshExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 /** Step 1 of a logo upload: a presigned PUT for a `booking-logo` of this business. */
 export function createLogoUpload(
   accessToken: string,
@@ -1117,11 +1202,6 @@ export function getCustomerNoteHistory(
 // --- waitlist for a fully booked day (#2054, gap 8) ---------------------------
 // The list is one service on one local day. The on/off switch is read from the
 // same list (`enabled`): the booking settings read does not carry it.
-
-/** The API's largest page for the waitlist list (its limit is 500). */
-export const WAITLIST_PAGE_SIZE = 500;
-/** A safety cap: 10,000 entries for one service on one day, then `truncated`. */
-const WAITLIST_MAX_PAGES = 20;
 
 export interface WaitlistPage {
   enabled: boolean;

@@ -1,5 +1,6 @@
 import type { BookingWaitlistEntry } from "@barrelsgd/api-client";
 import { CARD } from "@/components/studio/studio-ui";
+import { WAITLIST_MAX_ENTRIES } from "@/lib/waitlist-paging";
 import { EntryRow } from "./entry-row";
 
 /**
@@ -57,7 +58,8 @@ export function EntriesSection({
       ) : null}
       {truncated ? (
         <p className="text-muted-foreground text-sm" role="status">
-          Only the first 10,000 people for this day are shown.
+          Only the first {WAITLIST_MAX_ENTRIES.toLocaleString("en-GB")} people
+          for this day are shown.
         </p>
       ) : null}
       {entries.length > 0 ? (

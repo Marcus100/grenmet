@@ -9,6 +9,9 @@ const production = process.env.E2E_WEB_SERVER === "start";
 
 export default defineConfig({
   testDir: "./e2e",
+  // The journeys book the same seeded service's first open time, so one worker
+  // runs them in turn: two at once would race for that slot and see a 409.
+  workers: 1,
   // The first request to a cold Next dev server compiles the page.
   timeout: 120_000,
   expect: { timeout: 15_000 },

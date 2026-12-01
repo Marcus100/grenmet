@@ -17,7 +17,6 @@ from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
 from src.payments.config import host_is_listed, payments_settings
 from src.payments.schemas import ManualPaymentCreate
-from src.utils.reserved_names import is_reserved
 from src.utils.timezones import is_valid_timezone
 
 from . import contact
@@ -283,9 +282,10 @@ class BookingProfileUpdate(BaseModel):
 
     public_slug: Slug = Field(
         description=(
-            "Address under the bookings host. Must not be a platform reserved "
-            "name such as studio, signin, auth or api (docs/ports.md); a "
-            "reserved name is refused with 422."
+            "Address under the bookings host. A new or changed address must not "
+            "be a platform reserved name such as studio, signin, auth or api "
+            "(docs/ports.md); a reserved name is refused with 422. The address "
+            "the profile already has is kept even if it was reserved later."
         )
     )
     display_name: Name
@@ -607,15 +607,6 @@ class BookingProfileUpdate(BaseModel):
     @classmethod
     def _email(cls, value: object) -> str | None:
         return contact.normalise_email(value)
-
-    @field_validator("public_slug")
-    @classmethod
-    def _not_reserved(cls, value: str) -> str:
-        # Platform reserved names (ADR-0043) cover the web app's top-level routes
-        # (studio, signin, auth, api) and the /bookings/public path word.
-        if is_reserved(value) or value in LISTING_PATH_WORDS:
-            raise ValueError("That booking address is reserved")
-        return value
 
     @field_validator("timezone")
     @classmethod
@@ -2422,7 +2413,8 @@ class BookingWaitlistJoin(BaseModel):
             "Proof from `waitlist/email-code/confirm`, after the code was emailed by "
             "`waitlist/email-code`. Bound to this email, service and date; single "
             "use. A signed-in account that already vouches for `customer_email` needs "
-            "none."
+            "none, but only while Cloudflare Turnstile is reachable; otherwise the "
+            "proof is always needed."
         ),
     )
     turnstile_token: str | None = Field(default=None, max_length=2048)
@@ -2511,6 +2503,9 @@ class ExternalCalendarFeedPublic(BaseModel):
     )
     recurring_skipped: int = Field(
         description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+    )
+    invalid_events: int = Field(
+        description="Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
     )
     stale: bool = Field(
         description=(

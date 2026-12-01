@@ -27,7 +27,7 @@ export const bookingWaitlistJoinSchema = z
       .union([z.string().max(1024), z.null()])
       .optional()
       .describe(
-        "Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none."
+        "Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none, but only while Cloudflare Turnstile is reachable; otherwise the proof is always needed."
       ),
     turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
     website: z.union([z.string().max(200), z.null()]).optional(),

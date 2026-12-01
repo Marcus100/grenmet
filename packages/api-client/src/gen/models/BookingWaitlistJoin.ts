@@ -48,7 +48,7 @@ export type BookingWaitlistJoin = {
   customer_email: string;
   customer_phone?: string | null;
   /**
-   * @description Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none.
+   * @description Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none, but only while Cloudflare Turnstile is reachable; otherwise the proof is always needed.
    */
   email_proof?: string | null;
   turnstile_token?: string | null;

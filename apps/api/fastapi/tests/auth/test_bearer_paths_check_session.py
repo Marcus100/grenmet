@@ -116,3 +116,34 @@ def test_exemptions_still_exist() -> None:
         f"{module} {name}" for module, name in EXEMPT if (module, name) not in present
     )
     assert not stale, f"Remove stale exemptions: {stale}"
+
+
+#: The one function in ``src`` allowed to call ``create_access_token`` (#2184). It
+#: requires a persisted session and always sets ``sid``, so a token minted through it
+#: can be revoked. A direct call elsewhere mints a token no sign-out can end.
+MINTER = ("auth/sessions.py", "issue_access_token_for_user")
+
+
+def test_access_tokens_are_minted_only_with_a_session() -> None:
+    callers = sorted(
+        f"{module}:{function.lineno} {function.name}"
+        for module, function in _functions()
+        if "create_access_token" in _calls(function)
+        and (module, function.name) != MINTER
+    )
+    assert not callers, (
+        "Mint access tokens with sessions.issue_access_token_for_user (it sets "
+        "sid from a persisted session), not create_access_token:\n" + "\n".join(callers)
+    )
+
+
+def test_the_minter_requires_a_session() -> None:
+    present = {(module, function.name): function for module, function in _functions()}
+    minter = present.get(MINTER)
+    assert minter is not None, f"{MINTER} moved; update MINTER"
+    args = {arg.arg: arg for arg in minter.args.kwonlyargs}
+    defaults = dict(zip(minter.args.kwonlyargs, minter.args.kw_defaults, strict=True))
+    session_arg = args.get("db_session")
+    assert session_arg is not None and defaults[session_arg] is None, (
+        "issue_access_token_for_user must take a required db_session"
+    )

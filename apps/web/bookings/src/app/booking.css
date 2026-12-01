@@ -657,9 +657,10 @@
   display: grid;
   gap: 2px;
 }
+/* Ink, not muted: muted is 4.28:1 on the confirmation's secondary surface (AA needs 4.5:1). */
 .summary dt {
   font-size: 0.8125rem;
-  color: var(--muted-foreground);
+  color: var(--foreground);
 }
 .summary dd {
   margin: 0;
@@ -767,6 +768,13 @@ fieldset.notice {
   }
   .book-form[data-steps="on"] .book-pane[data-active="false"] {
     display: none;
+  }
+  /* A step slides in 24 px from the side. Clipped here, that slide cannot
+     push the page sideways (it is counted as scrollable width while it runs). */
+  .book-form[data-steps="on"] {
+    overflow-x: clip;
+    /* Room for the 2 px heading focus ring at the edges. */
+    overflow-clip-margin: 4px;
   }
   .book-form[data-steps="on"] .book-phone-only {
     display: grid;

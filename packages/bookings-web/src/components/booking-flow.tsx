@@ -1796,7 +1796,8 @@ function BookingFlowBody({
             />
 
             {/* Honeypot: people never see or fill it; a bot that does is dropped. */}
-            <div aria-hidden="true" className="hp">
+            {/* inert: no pointer, keyboard or assistive-tech access at all. */}
+            <div aria-hidden="true" className="hp" data-honeypot="" inert>
               <label>
                 Leave this field empty
                 <input

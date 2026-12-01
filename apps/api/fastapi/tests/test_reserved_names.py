@@ -10,6 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import seed as bookings_seed
+from src.bookings import service as bookings_service
+from src.bookings.exceptions import BookingValidationError
 from src.bookings.models import BookingProfile
 from src.bookings.schemas import BookingProfileUpdate
 from src.organisations import service as organisation_service
@@ -122,11 +124,57 @@ async def test_seeds_only_hold_reserved_names_that_the_platform_owns(
 # --- validation ------------------------------------------------------------------
 
 
-def test_booking_public_slug_refuses_reserved_names() -> None:
-    BookingProfileUpdate(public_slug="harbour-salon", display_name="Harbour Salon")
-    for slug in ("studio", "signin", "auth", "api", "bookings", "admin"):
-        with pytest.raises(ValidationError):
-            BookingProfileUpdate(public_slug=slug, display_name="X")
+@pytest.mark.parametrize(
+    "slug", ["studio", "signin", "auth", "api", "bookings", "admin", "businesses"]
+)
+async def test_booking_public_slug_refuses_reserved_names(
+    db_async: AsyncSession, slug: str
+) -> None:
+    org = await organisation_service.create_organisation(db_async, name="Harbour Salon")
+    with pytest.raises(BookingValidationError, match="reserved"):
+        await bookings_service.upsert_profile(
+            db_async,
+            organisation_id=org.id,
+            payload=BookingProfileUpdate(public_slug=slug, display_name="X"),
+        )
+
+
+async def test_booking_profile_keeps_an_address_reserved_after_it_was_taken(
+    db_async: AsyncSession,
+) -> None:
+    """A business whose address became reserved later (janitor, 30 Nov 2026) can
+    still save its other settings; only a change to a reserved name is refused."""
+    org = await organisation_service.create_organisation(db_async, name="Mop Co")
+    profile = await bookings_service.upsert_profile(
+        db_async,
+        organisation_id=org.id,
+        payload=BookingProfileUpdate(public_slug="mop-co", display_name="Mop Co"),
+    )
+    # Stored before the name was reserved: written directly, as old data would be.
+    profile.public_slug = "janitor"
+    await db_async.commit()
+    assert is_reserved("janitor")
+
+    kept = await bookings_service.upsert_profile(
+        db_async,
+        organisation_id=org.id,
+        payload=BookingProfileUpdate(public_slug="janitor", display_name="Mop Co Ltd"),
+    )
+    assert (kept.public_slug, kept.display_name) == ("janitor", "Mop Co Ltd")
+
+    with pytest.raises(BookingValidationError, match="reserved"):
+        await bookings_service.upsert_profile(
+            db_async,
+            organisation_id=org.id,
+            payload=BookingProfileUpdate(public_slug="studio", display_name="Mop Co"),
+        )
+
+    moved = await bookings_service.upsert_profile(
+        db_async,
+        organisation_id=org.id,
+        payload=BookingProfileUpdate(public_slug="mop-co", display_name="Mop Co"),
+    )
+    assert moved.public_slug == "mop-co"
 
 
 def test_organisation_create_slug_refuses_reserved_names() -> None:

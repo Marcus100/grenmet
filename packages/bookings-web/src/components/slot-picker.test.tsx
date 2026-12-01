@@ -346,10 +346,12 @@ describe("SlotPicker waitlist hook", () => {
 });
 
 describe("SlotPicker with the waitlist on", () => {
-  const fullLabel = (day: string) =>
-    `${formatDay(day, true)}: full, join the waitlist`;
+  // The accessible name holds the visible text ("<day>" and "No times"), so a
+  // voice user hears what the sighted user sees (WCAG 2.5.3).
+  const noTimesName = (day: string) =>
+    new RegExp(`${formatDay(day)}.*No times`, "u");
 
-  it("lists every day of the window, a day with no free time reads as full", async () => {
+  it("lists every day of the window; a day with no free time reads No times", async () => {
     const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
     render(
       <SlotPicker
@@ -362,17 +364,17 @@ describe("SlotPicker with the waitlist on", () => {
       />
     );
     expect(
-      await screen.findByRole("radio", { name: fullLabel(IN_THREE) })
+      await screen.findByRole("radio", { name: noTimesName(IN_THREE) })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("radio", { name: formatDay(TOMORROW) })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("radio", { name: fullLabel(TOMORROW) })
+      screen.queryByRole("radio", { name: noTimesName(TOMORROW) })
     ).not.toBeInTheDocument();
   });
 
-  it("lets the visitor choose a full day, which opens the no-times panel", async () => {
+  it("lets the visitor choose a day with no times, which opens the join panel", async () => {
     const user = userEvent.setup();
     const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
     render(
@@ -386,21 +388,21 @@ describe("SlotPicker with the waitlist on", () => {
       />
     );
     await user.click(
-      await screen.findByRole("radio", { name: fullLabel(IN_THREE) })
+      await screen.findByRole("radio", { name: noTimesName(IN_THREE) })
     );
     expect(
       await screen.findByText(`Nothing free on ${IN_THREE}`)
     ).toBeInTheDocument();
   });
 
-  it("keeps today's list with the waitlist off: full days are not offered", async () => {
+  it("keeps today's list with the waitlist off: no-times days are not offered", async () => {
     const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
     render(
       <SlotPicker load={load} onChange={vi.fn()} timeZone={TZ} value={null} />
     );
     await screen.findByRole("radio", { name: formatDay(TOMORROW) });
     expect(
-      screen.queryByRole("radio", { name: fullLabel(IN_THREE) })
+      screen.queryByRole("radio", { name: noTimesName(IN_THREE) })
     ).not.toBeInTheDocument();
   });
 });
