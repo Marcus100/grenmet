@@ -258,22 +258,22 @@ from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
 (`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
 
-**Apply:** after checking the Better Stack plan, set `"limitsVerified": true`,
-then dispatch **Monitoring provider configuration** from a production release tag
-with `environment=production`, `operation=preview`; review the planned `POST`s,
-then rerun with `operation=apply`. Record each returned ID in `betterstack.json`
-(adopting it, like staging) and the catalogue `availability.monitorId`, then
-unpause in Better Stack and set `"paused": false` in the file.
+**Adding a monitor (nothing is waiting to be created; done 1 Dec 2026):** all
+ten free-plan slots are in use, and paused monitors count too. First free a
+slot by deleting a monitor in Better Stack and removing it from
+`betterstack.json` (the plan refuses a create that would exceed the limit).
+Then declare the new monitor without an ID and with `"paused": true`, dispatch
+**Monitoring provider configuration** from a production release tag with
+`environment=production`, `operation=preview`, review the planned paused
+`POST`, and rerun with `operation=apply`. Record the returned ID in
+`betterstack.json` and the catalogue `availability.monitorId`, then unpause in
+Better Stack and set `"paused": false` in the file.
 
-**Swap (owner decision, 21 Nov 2026):** the free plan stays; GMS docs, Signal
-and Elections give their slots to CMS, Events and Bookings, which are
-server-hosted and transactional. Paused monitors still count against the plan,
-so first delete the three old monitors in Better Stack (IDs 5237467 GMS docs,
-5237469 Signal, 5237470 Elections; the plan refuses the creates until they are
-gone), then run the preview and apply above and adopt the new IDs. Bookings was
-adopted as the storefront monitor 5279837 (created in Better Stack, 22 Nov 2026),
-and CMS (5326064) and Events (5326073) were created and unpaused by 1 Dec 2026.
-The three retired sites are covered by the probe runner only.
+**Swap (owner decision, 21 Nov 2026; done 1 Dec 2026):** GMS docs, Signal and
+Elections (IDs 5237467, 5237469, 5237470) were deleted in Better Stack and gave
+their slots to Bookings (storefront monitor 5279837, 22 Nov 2026), CMS (5326064)
+and Events (5326073), which are created, adopted and running. The three retired
+sites are covered by the probe runner only.
 
 **1 Dec 2026 (owner decision):** the GMS dashboard (5237466) and MBIA (5237468)
 monitors were removed to make room for Account health (5326212) and Data
