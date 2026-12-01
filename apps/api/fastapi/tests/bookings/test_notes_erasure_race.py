@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import customers
+from src.bookings.exceptions import BookingConflictError, BookingNotFoundError
 from src.bookings.models import Customer, CustomerNoteVersion
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
@@ -219,3 +220,130 @@ async def test_a_clear_after_a_save_that_committed_while_it_waited_clears_it(
         customer = await check.get(Customer, customer_id)
         assert customer is not None
         assert customer.staff_notes is None
+
+
+@pytest.mark.asyncio
+async def test_a_save_after_a_merge_moved_its_customer_refuses_the_erased_contact(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The save read the customer on contact D. Before it takes D's lock, a merge moves
+    the customer onto contact K (D is deleted) and K is erased. The save must re-read
+    the customer, lock K, and refuse: no notes may be written onto an erased contact
+    (#2236)."""
+    studio = await _studio(db_async, async_client)
+    customer_id = uuid.UUID(await _customer(async_client, studio))
+    drop_contact = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == customer_id)
+    )
+    keep = await contacts_service.upsert_contact(
+        db_async,
+        studio.org_id,
+        email=f"keep-{uuid.uuid4().hex[:8]}@example.com",
+        source="bookings",
+    )
+    actor = await make_user(db_async)
+    await db_async.commit()
+    keep_id = keep.id
+    assert drop_contact is not None
+    raced = False
+
+    async def merge_then_erase_the_kept_contact() -> None:
+        async with async_session_factory() as other:
+            await contacts_service.merge_contacts(
+                other, actor, keep_id, drop_contact, organisation_id=studio.org_id
+            )
+            await other.commit()
+        async with async_session_factory() as other:
+            row = await other.get(Contact, keep_id)
+            assert row is not None
+            await contacts_service.erase_contact(other, row)
+            await other.commit()
+
+    real_scalar = db_async.scalar
+
+    async def scalar_then_race(statement: Any, *args: Any, **kwargs: Any) -> Any:
+        # The save has read the customer and holds no lock yet.
+        nonlocal raced
+        result = await real_scalar(statement, *args, **kwargs)
+        if not raced and "staff_notes" in str(statement):
+            raced = True
+            await merge_then_erase_the_kept_contact()
+        return result
+
+    monkeypatch.setattr(db_async, "scalar", scalar_then_race)
+    try:
+        with pytest.raises(BookingConflictError):
+            await customers.set_notes(
+                db_async, studio.org_id, customer_id, "Latex", actor_id=actor.id
+            )
+    finally:
+        monkeypatch.undo()
+    await db_async.rollback()
+
+    assert raced
+    async with async_session_factory() as check:
+        customer = await check.get(Customer, customer_id)
+        assert customer is not None
+        assert customer.contact_id == keep_id
+        assert customer.staff_notes is None
+
+
+@pytest.mark.asyncio
+async def test_a_save_on_a_customer_a_merge_folded_away_is_not_found(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both contacts have a customer, so the merge folds the dropped customer into the
+    kept one and deletes it. A save that read the dropped customer must say not found,
+    not write notes to a row that no longer exists (#2236)."""
+    studio = await _studio(db_async, async_client)
+    dropped = uuid.UUID(await _customer(async_client, studio))
+    kept = uuid.UUID(
+        await _customer(
+            async_client,
+            studio,
+            slot=1,
+            customer_email=f"kept-{uuid.uuid4().hex[:8]}@example.com",
+        )
+    )
+    actor = await make_user(db_async)
+    await db_async.commit()
+    drop_contact = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == dropped)
+    )
+    keep_contact = await db_async.scalar(
+        select(Customer.contact_id).where(Customer.id == kept)
+    )
+    assert drop_contact is not None and keep_contact is not None
+    raced = False
+
+    async def merge_the_two_contacts() -> None:
+        async with async_session_factory() as other:
+            await contacts_service.merge_contacts(
+                other, actor, keep_contact, drop_contact, organisation_id=studio.org_id
+            )
+            await other.commit()
+
+    real_scalar = db_async.scalar
+
+    async def scalar_then_race(statement: Any, *args: Any, **kwargs: Any) -> Any:
+        nonlocal raced
+        result = await real_scalar(statement, *args, **kwargs)
+        if not raced and "staff_notes" in str(statement):
+            raced = True
+            await merge_the_two_contacts()
+        return result
+
+    monkeypatch.setattr(db_async, "scalar", scalar_then_race)
+    try:
+        with pytest.raises(BookingNotFoundError):
+            await customers.set_notes(
+                db_async, studio.org_id, dropped, "Latex", actor_id=actor.id
+            )
+    finally:
+        monkeypatch.undo()
+    await db_async.rollback()
+    assert raced
