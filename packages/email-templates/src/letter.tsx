@@ -73,6 +73,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * the caller. Content is not judged here: React escapes it and the link rule
  * drops unsafe links.
  */
+/** Paragraphs with a stable key each: the text, numbered when it repeats. */
+function numberedParagraphs(
+  paragraphs: readonly string[]
+): { id: string; text: string }[] {
+  const seen = new Map<string, number>();
+  return paragraphs.map((text) => {
+    const count = (seen.get(text) ?? 0) + 1;
+    seen.set(text, count);
+    return { id: `${count}:${text}`, text };
+  });
+}
+
 export function checkLetterProps(props: Record<string, unknown>): void {
   if (typeof props.subject !== "string" || props.subject === "") {
     throw new Error("letter subject must be non-empty text");
@@ -293,10 +305,9 @@ export function LetterEmail(props: LetterEmailProps) {
                         <p
                           style={bodyText}
                         >{`Hi ${props.recipientFirstName},`}</p>
-                        {paragraphs.map((paragraph, index) => (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs are a fixed list in one render; the index is the identity, and text can repeat
-                          <p key={index} style={bodyText}>
-                            {paragraph}
+                        {numberedParagraphs(paragraphs).map(({ id, text }) => (
+                          <p key={id} style={bodyText}>
+                            {text}
                           </p>
                         ))}
                         {props.emphasis ? (
