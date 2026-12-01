@@ -6,9 +6,11 @@
 import type {
   BookingExceptionPublic,
   BookingProfilePublic,
+  BookingProviderOffer,
   BookingProviderPublic,
   BookingProviderSettings,
   BookingServicePublic,
+  ExternalCalendarFeedPublic,
 } from "@barrelsgd/api-client";
 import {
   formatDuration,
@@ -25,6 +27,7 @@ import {
   EmptyTitle,
 } from "@barrelsgd/ui/components/ui/empty";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AddOnsForm } from "@/components/studio/settings/add-ons-form";
 import { BookingPolicyForm } from "@/components/studio/settings/booking-policy-form";
 import { BookingRequestsForm } from "@/components/studio/settings/booking-requests-form";
@@ -33,18 +36,23 @@ import {
   type ClosedDaysProps,
 } from "@/components/studio/settings/closed-days";
 import { ContactForm } from "@/components/studio/settings/contact-form";
+import { ExternalCalendarSection } from "@/components/studio/settings/external-calendar-section";
 import { GallerySection } from "@/components/studio/settings/gallery-section";
 import { HoursForm } from "@/components/studio/settings/hours-form";
 import { PaymentsPanel } from "@/components/studio/settings/payments-panel";
 import { ProfileForm } from "@/components/studio/settings/profile-form";
 import { ProviderForm } from "@/components/studio/settings/provider-form";
+import { ProviderOffers } from "@/components/studio/settings/provider-offers";
+import { ReminderForm } from "@/components/studio/settings/reminder-form";
 import { ServiceForm } from "@/components/studio/settings/service-form";
 import { NobodyDoesNotice } from "@/components/studio/settings/settings-ui";
 import { TimeOffSection } from "@/components/studio/settings/time-off";
+import { WaitlistForm } from "@/components/studio/settings/waitlist-form";
 import { businessTypeLabel } from "@/lib/business-types";
 import type { ExampleService } from "@/lib/deposit-rule";
 import type { GalleryPhotoView } from "@/lib/gallery-photo";
 import { lateFeeSentence } from "@/lib/late-fee";
+import { offerRows } from "@/lib/provider-offers";
 import { hhmm, periodsByDay, WEEKDAYS } from "@/lib/settings-view";
 import { servicesNobodyDoes } from "@/lib/setup-checklist";
 import {
@@ -60,6 +68,7 @@ export const SETTINGS_SECTIONS = [
   { id: "services", label: "Services" },
   { id: "people", label: "People" },
   { id: "payments", label: "Payments" },
+  { id: "waitlist", label: "Waitlist" },
   { id: "contact", label: "Contact" },
   { id: "calendar", label: "Calendar" },
 ] as const;
@@ -321,15 +330,25 @@ export function ServicesSection({
 }
 
 export function PeopleSection({
+  calendars,
+  currency,
   editable,
+  offers,
   orgSlug,
   providers,
   services,
+  zone,
 }: {
+  /** The organisation's external calendars; null when they could not be read. */
+  calendars: ExternalCalendarFeedPublic[] | null;
+  currency: string;
   editable: boolean;
+  /** Each provider's own prices and lengths; null when they could not be read. */
+  offers: Map<string, BookingProviderOffer[] | null>;
   orgSlug: string;
   providers: BookingProviderSettings[];
   services: BookingServicePublic[];
+  zone: string;
 }) {
   return (
     <Section
@@ -351,10 +370,18 @@ export function PeopleSection({
           {providers.map((item) => (
             <li className="border-border rounded-lg border p-3" key={item.id}>
               <ProviderCard
+                calendar={
+                  calendars?.find((feed) => feed.provider_id === item.id) ??
+                  null
+                }
+                calendarUnavailable={calendars === null}
+                currency={currency}
                 editable={editable}
+                offers={offers.get(item.id) ?? null}
                 orgSlug={orgSlug}
                 provider={item}
                 services={services}
+                zone={zone}
               />
             </li>
           ))}
@@ -516,6 +543,7 @@ export function PaymentsSection({
   orgSlug,
   profile,
   services = [],
+  wipay,
 }: {
   cardPaymentsAvailable: boolean;
   currency: string;
@@ -524,8 +552,10 @@ export function PaymentsSection({
   example: ExampleService | null;
   orgSlug: string;
   profile: BookingProfilePublic | null;
-  /** The business's services; a live one with its own deposit shapes the policy suggestion. */
+  /** The services; a live one with its own deposit shapes the policy suggestion. */
   services?: PolicyService[];
+  /** The WiPay account card (server-loaded; the page passes it in). */
+  wipay?: ReactNode;
 }) {
   return (
     <Section
@@ -564,9 +594,41 @@ export function PaymentsSection({
       {profile !== null && editable ? (
         <BookingRequestsForm orgSlug={orgSlug} profile={profile} />
       ) : null}
+      {profile !== null && editable ? (
+        <ReminderForm orgSlug={orgSlug} profile={profile} />
+      ) : null}
       {profile !== null && !editable ? (
         <PaymentsSummary currency={currency} profile={profile} />
       ) : null}
+      {wipay ?? null}
+    </Section>
+  );
+}
+
+/** The waitlist switch (#2054), read from the settings flag. */
+export function WaitlistSection({
+  editable,
+  enabled,
+  orgSlug,
+}: {
+  editable: boolean;
+  enabled: boolean;
+  orgSlug: string;
+}) {
+  return (
+    <Section
+      description="Off by default. Customers can join a waitlist for a fully booked day only while it is on."
+      id="waitlist"
+      title="Waitlist"
+    >
+      {editable ? (
+        <WaitlistForm enabled={enabled} orgSlug={orgSlug} />
+      ) : (
+        <p>
+          The waitlist is {enabled ? "on" : "off"}. Ask an owner or admin to
+          change it.
+        </p>
+      )}
     </Section>
   );
 }
@@ -740,19 +802,31 @@ function ContactSummary({ profile }: { profile: BookingProfilePublic }) {
 }
 
 function ProviderCard({
+  calendar,
+  calendarUnavailable,
+  currency,
   editable,
+  offers,
   orgSlug,
   provider,
   services,
+  zone,
 }: {
+  calendar: ExternalCalendarFeedPublic | null;
+  calendarUnavailable: boolean;
+  currency: string;
   editable: boolean;
+  offers: BookingProviderOffer[] | null;
   orgSlug: string;
   provider: BookingProviderSettings;
   services: BookingServicePublic[];
+  zone: string;
 }) {
   const offered = services.filter((item) =>
     provider.service_ids.includes(item.id)
   );
+  const rows =
+    offers === null ? null : offerRows(provider.service_ids, services, offers);
   return (
     <details>
       <summary className={SUMMARY}>
@@ -775,6 +849,25 @@ function ProviderCard({
               "No services chosen yet."}
           </p>
         )}
+        <div className="mt-4">
+          <ProviderOffers
+            currency={currency}
+            editable={editable}
+            orgSlug={orgSlug}
+            providerId={provider.id}
+            rows={rows}
+          />
+        </div>
+        <div className="mt-4">
+          <ExternalCalendarSection
+            editable={editable}
+            feed={calendar}
+            orgSlug={orgSlug}
+            providerId={provider.id}
+            unavailable={calendarUnavailable}
+            zone={zone}
+          />
+        </div>
       </div>
     </details>
   );

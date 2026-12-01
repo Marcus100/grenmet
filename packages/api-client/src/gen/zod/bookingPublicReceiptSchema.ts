@@ -13,7 +13,9 @@ export const bookingPublicReceiptSchema = z
     ),
     manage_token: z
       .string()
-      .describe("Secret for the manage, cancel, reschedule and ICS endpoints."),
+      .describe(
+        "Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing."
+      ),
     manage_url: z
       .union([z.string(), z.null()])
       .describe("The business's own manage page, when it configured one."),

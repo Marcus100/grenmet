@@ -4,9 +4,20 @@
  */
 
 import * as z from "zod";
+import { bookingSlotOfferSchema } from "./bookingSlotOfferSchema.js";
 
 export const bookingSlotSchema = z.object({
   starts_at: z.iso.datetime(),
-  ends_at: z.iso.datetime(),
+  ends_at: z.iso
+    .datetime()
+    .describe(
+      "The earliest end among `offers` (each provider's own end is in `offers`)."
+    ),
   provider_ids: z.array(z.uuid()),
+  offers: z
+    .array(bookingSlotOfferSchema)
+    .optional()
+    .describe(
+      "The providers who can take this slot, each with their own price."
+    ),
 });

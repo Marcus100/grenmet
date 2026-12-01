@@ -21,6 +21,7 @@ Traveler, mostly for GAA and later for other companies.
   - `report-error.ts`: a `pwa:error` window event with the area and the
     error's class name only. Apps re-export it from their own
     `src/lib/report-error.ts`.
+  - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
   - `install-hint.tsx`: Chrome's Install button, or the steps on iPhone and
     other browsers; nothing once installed.
@@ -72,3 +73,6 @@ and the root `AGENTS.md` map (name only: that file is at the Codex byte
 budget, and it makes the pull request owner-merged). Pick a port from the 3060–3089 client range in
 `docs/ports.md`; a Reserved row on that port is taken over. Then run
 `pnpm install` and `pnpm dev:pwa:<name>`.
+Before a PWA goes live on a `*.barrels.gd` host (Pages included), add the
+host and its staging host to the Cloudflare "Unbuilt and unknown hosts"
+redirect allowlist, or it redirects to the homepage (`docs/deployment.md`).

@@ -38,7 +38,7 @@ from tests.payments.wipay_support import (
 org_secret_keys = wipay_support.org_secret_keys
 wipay_env = wipay_support.wipay_env
 
-LINK = "https://pay.example.test/deposit/salon"
+LINK = "https://paypal.me/salon"
 PAYMENTS = "/api/v1/payments"
 
 
@@ -138,6 +138,28 @@ async def test_a_disabled_wipay_falls_back_to_the_payment_link(
     assert receipt["checkout_url"] == LINK
 
 
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_non_xcd_profile_never_routes_to_wipay(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    # #2124 item 7: WiPay settles in XCD only; a EUR deposit falls through to the link.
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=LINK)
+    await _enable_wipay(async_client, studio)
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == studio.org_id)
+    )
+    assert profile is not None
+    assert await deposit_payments.deposit_route(db_async, profile) is (
+        deposit_payments.BookingDepositRoute.WIPAY
+    )
+    profile.currency = "EUR"
+    await db_async.commit()
+    assert await deposit_payments.deposit_route(db_async, profile) is (
+        deposit_payments.BookingDepositRoute.PAYMENT_LINK
+    )
+
+
 # --- the payment link ---------------------------------------------------------------------
 
 
@@ -201,13 +223,13 @@ async def test_the_payment_link_survives_a_profile_save_that_leaves_it_out(
 @pytest.mark.parametrize(
     "link",
     [
-        "http://pay.example.test/deposit",  # not https
+        "http://paypal.me/salon",  # not https
         "javascript:alert(1)",
-        "ftp://pay.example.test/deposit",
-        "https://user:secret@pay.example.test/deposit",  # credentials in the link
+        "ftp://paypal.me/salon",
+        "https://user:secret@paypal.me/salon",  # credentials in the link
         "https:///deposit",  # no host
-        "https://pay.example.test/deposit now",  # whitespace
-        "https://pay.example.test/" + "a" * 2000,  # too long
+        "https://paypal.me/salon now",  # whitespace
+        "https://paypal.me/" + "a" * 2000,  # too long
     ],
 )
 def test_an_unsafe_payment_link_is_refused(link: str) -> None:
@@ -224,8 +246,8 @@ def test_an_unsafe_payment_link_is_refused(link: str) -> None:
     [
         (LINK, LINK),
         (
-            "https://pay.example.test/deposit?ref=salon",
-            "https://pay.example.test/deposit?ref=salon",
+            "https://paypal.me/salon?ref=salon",
+            "https://paypal.me/salon?ref=salon",
         ),
         ("  " + LINK + "  ", LINK),
         ("", None),
@@ -488,7 +510,47 @@ async def test_the_refund_refused_email_is_queued_once_per_deposit(
         )
     )
     assert len(queued) == 1
-    assert queued[0].dedupe_key == f"booking-refund-refused:{booking_id}:{intent.id}"
+    assert queued[0].dedupe_key == (
+        f"booking-refund-refused:{booking_id}:paid-after-cancel:{intent.id}"
+    )
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_each_refused_refund_event_is_keyed_by_its_event(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    """#1671 item 5: the key is built from the booking, the event and the deposit, never
+    a random value, so a retry of one event queues nothing new while a different refused
+    refund for the same booking still reaches the studio."""
+    from src.bookings import public
+    from src.bookings.models import Booking
+    from src.outbox import Outbox
+
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=None)
+    await _enable_wipay(async_client, studio)
+    receipt = await _book_deposit(async_client, studio, db=db_async)
+    booking_id = receipt["booking"]["id"]
+    booking = await db_async.get(Booking, uuid.UUID(booking_id))
+    assert booking is not None
+    for event in ("cancelled", "cancelled", "paid-after-cancel"):
+        managed = await public.load_by_id(db_async, booking.id, studio.org_id)
+        await public.refund_refused_notice(db_async, managed, event)
+        await db_async.commit()
+    keys = sorted(
+        await db_async.scalars(
+            select(Outbox.dedupe_key).where(
+                Outbox.organisation_id == studio.org_id,
+                Outbox.dedupe_key.like("booking-refund-refused:%"),
+            )
+        )
+    )
+    intent = await _intent(db_async, booking_id)
+    assert intent is not None
+    assert keys == [
+        f"booking-refund-refused:{booking_id}:cancelled:{intent.id}",
+        f"booking-refund-refused:{booking_id}:paid-after-cancel:{intent.id}",
+    ]
 
 
 # --- the business-wide deposit rule and the payment route (21 Nov 2026) -----------------
@@ -582,4 +644,39 @@ async def test_a_wipay_hold_without_a_snapshot_is_capped_at_120_minutes(
             organisation_id=studio.org_id,
         )
         == 1
+    )
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_booking_in_another_currency_never_routes_to_wipay_after_a_profile_change(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    # #2124 review: the rail follows the booking's own currency. The profile moves to
+    # XCD after a EUR booking was made; the booking must still not use WiPay.
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=LINK)
+    await _enable_wipay(async_client, studio)
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == studio.org_id)
+    )
+    assert profile is not None
+    profile.currency = "EUR"
+    await db_async.commit()
+    receipt = await _book_deposit(async_client, studio, db=db_async)
+    booking_currency = receipt["booking"]["currency"]
+    assert booking_currency == "EUR"
+
+    profile.currency = "XCD"
+    await db_async.commit()
+    route = await deposit_payments.deposit_route(
+        db_async, profile, currency=booking_currency
+    )
+    assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK
+    assert not await deposit_payments.online_checkout(
+        db_async, profile, currency=booking_currency
+    )
+    # The same profile, a booking in XCD, does route to WiPay.
+    assert (
+        await deposit_payments.deposit_route(db_async, profile, currency="XCD")
+        is deposit_payments.BookingDepositRoute.WIPAY
     )

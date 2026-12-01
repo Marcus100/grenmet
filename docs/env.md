@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-30
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -293,7 +293,7 @@ the API image and the local source mount contain the same migration assets.
 | `BILLING_STRIPE_WEBHOOK_SECRET` | Stripe endpoint signing secret; locally use the `whsec_...` value printed by `stripe listen` |
 | `BILLING_STRIPE_PRICE_ID` | Recurring Stripe Price used by subscription Checkout Sessions |
 | `BILLING_STRIPE_PRICES` | JSON object of app subscription prices (ADR-0065): `{"bookings-monthly:XCD": "price_..."}`. A plan with no entry answers 503 at checkout. Test-mode price ids only until the owner approves live mode |
-| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done |
+| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done. Deployed: set the production GitHub environment **variable** of the same name; `deploy.yml` and `docker-compose.deploy.yml` pass it to the `api` service only (unset is `false`). `render-env.py` accepts only `true` or `false`, refuses `true` on staging or without an `sk_live_` key. A production live key with the switch `false` deploys with a warning ("live key present but live switch off"): billing refuses the key and checkout answers 503. To roll back, set the variable to `false` **and redeploy**; changing the variable alone never changes the running API |
 | `BILLING_CHECKOUT_SUCCESS_URL` | Stripe-hosted Checkout success redirect; may contain the literal `{CHECKOUT_SESSION_ID}` placeholder |
 | `BILLING_CHECKOUT_CANCEL_URL` | Stripe-hosted Checkout cancellation redirect |
 | `BILLING_INVOICE_LEGAL_ENTITY_NAME` | **Provisional.** Name printed on invoices and snapshotted onto each invoice when it is issued (default `Barrels Grenada`) |
@@ -846,7 +846,9 @@ credentials into staging.
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
   the fallback `BILLING_CHECKOUT_SUCCESS_URL` / `_CANCEL_URL` are optional; set
-  URLs must be HTTPS.
+  URLs must be HTTPS. In production the key must be `sk_live_`; set the variable
+  `BILLING_STRIPE_LIVE_ENABLED` to `true` to take payments. With it `false` the
+  deploy warns and billing refuses the key (the rollback state).
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - Single sign-on (ADR-0017): `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`,
   `BARRELS_ADMIN_SSO_CLIENT_SECRET` (required); `EVENTS_SSO_CLIENT_SECRET`,
@@ -1085,11 +1087,12 @@ The payments core (`src/payments`, ADR-0027) is built. Its Stripe adapter runs i
 | `PAYMENTS_REFUND_RECONCILE_WINDOW_DAYS`, `PAYMENTS_REFUND_RECONCILE_BATCH` | The daily refund reconciliation job checks captured provider payments created in the last this-many days (default 180), at most this many per run (default 200). |
 | `PAYMENTS_REFUND_RECONCILE_BUDGET_SECONDS`, `PAYMENTS_REFUND_RECONCILE_PAGE_MARGIN_SECONDS` | The run stops cleanly after this long (default 240, under the worker's 300-second job limit); a payment's listing stops paging once less than the margin (default 20) of the budget is left. |
 | `PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the Stripe Connect webhook endpoint (`POST /api/v1/payments/public/webhooks/stripe-connect`, events from connected accounts). Separate from `PAYMENTS_STRIPE_WEBHOOK_SECRET`; 503 when unset. Test mode only (`whsec_`). |
-| `PAYMENTS_WIPAY_RESPONSE_URL` | HTTPS address WiPay sends the customer back to: `https://<api host>/api/v1/payments/public/returns/wipay`. Unset: WiPay checkouts answer 503. |
+| `PAYMENTS_WIPAY_RESPONSE_URL` | HTTPS address WiPay sends the customer back to: `https://<api host>/api/v1/payments/public/returns/wipay`. Unset: WiPay checkouts answer 503 and the rail is not ready. Any other scheme or a host-less value stops the app at start. Go-live (#2124): a payment made under an older merchant configuration (the environment or a credential changed since) answers 409 and is never checked with the new secrets; reconcile it by hand. |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE` | Who pays WiPay's fee: `merchant_absorb` (default), `customer_pay` or `split`. |
 | `PAYMENTS_WIPAY_METHOD` | WiPay checkout page: `credit_card_co` (default, full page) or `3co_simple`. |
 | `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | WiPay platform country (`GD`) and the `origin` label sent (`BarrelsBookings`). |
 | `PAYMENTS_GRENADA_PLATFORM_FEE_ENABLED` | Barrels' platform fee on Grenada payments. Must stay `false` (default): the app refuses to start when it is true, until the legal reading of the Payment System and Services Act 2025 is done. |
+| `PAYMENTS_PAYMENT_LINK_HOSTS` | Comma-separated hosts a business's own deposit payment link may use (#1671): each host exactly, or any subdomain of it. Default `wipayfinancial.com,paypal.com,paypal.me,buy.stripe.com,square.link,checkout.square.site`. A bare hostname only (no scheme or path); the app refuses to start otherwise. A new or changed link on any other host is refused with 422. A stored link that is no longer listed keeps working for customers and is flagged in Studio (`payment_link_host_allowed`). |
 | `PAYMENTS_CONNECT_RETURN_URL` | HTTPS page a business returns to after Stripe onboarding, and where Stripe sends it when a link has expired. Onboarding answers 503 until it is set. |
 | `PAYMENTS_CONNECT_PLATFORM_FEE_CAP_BPS` | The most Barrels may take on a New Zealand business's card payments, in basis points (default `0`: no fee can be set until the owner sets a cap). |
 | `PAYMENTS_CONNECT_REFUND_APPLICATION_FEE` | Whether a refund on a connected charge also refunds Barrels' platform fee (default `false`: the fee is kept). |
@@ -1206,6 +1209,7 @@ when the value is empty.
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |
 | `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` | secrets | API |
 | `BILLING_STRIPE_PRICES`, `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API |
+| `BILLING_STRIPE_LIVE_ENABLED` | variable (`true`/`false`, empty is `false`; production only) | API only |
 | `META_PAGE_ID`, `META_INSTAGRAM_ACCOUNT_ID` | variables | worker only |
 | `META_PAGE_ACCESS_TOKEN` | secret | worker only |
 | `SOCIAL_LINK_HOSTS`, `SOCIAL_IMAGE_HOSTS` | variables | API only |

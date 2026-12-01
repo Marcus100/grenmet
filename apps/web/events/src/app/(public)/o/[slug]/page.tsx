@@ -1,6 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { OrganiserLinkList } from "@/components/community/organiser-link-list";
 import { PersonAvatar } from "@/components/community/person-avatar";
 import { ToggleButton } from "@/components/community/toggle-button";
 import { EventCard } from "@/components/discovery/event-card";
@@ -58,6 +59,7 @@ export default async function OrganiserPage({ params }: { params: Params }) {
             {organiser.followerCount.toLocaleString("en-US")} followers ·{" "}
             {upcoming.length} upcoming
           </p>
+          <OrganiserLinkList className="pt-2" links={organiser.links} />
         </div>
         <ToggleButton
           action={setFollowing.bind(null, organiser.slug)}

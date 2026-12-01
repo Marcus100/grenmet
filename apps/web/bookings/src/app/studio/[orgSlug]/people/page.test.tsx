@@ -8,8 +8,10 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(() => Promise.resolve(session)),
 }));
 vi.mock("@/lib/studio-api", () => ({
+  listExternalCalendars: vi.fn(),
   findOrganisation: vi.fn(),
   getSettings: vi.fn(),
+  listProviderOffers: vi.fn(),
 }));
 vi.mock("../settings/actions", () => ({
   saveProviderAction: vi.fn(),
@@ -23,7 +25,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { findOrganisation, getSettings } from "@/lib/studio-api";
+import {
+  findOrganisation,
+  getSettings,
+  listProviderOffers,
+} from "@/lib/studio-api";
 import PeoplePage from "./page";
 
 const params = Promise.resolve({ orgSlug: "sea-salt" });
@@ -63,6 +69,7 @@ describe("/studio/[orgSlug]/people", () => {
   it("lists the people with a form to add one, for an owner", async () => {
     role("owner");
     vi.mocked(getSettings).mockResolvedValue(SETTINGS);
+    vi.mocked(listProviderOffers).mockResolvedValue([]);
     render(await PeoplePage({ params }));
     expect(
       screen.getByRole("heading", { level: 1, name: "People" })

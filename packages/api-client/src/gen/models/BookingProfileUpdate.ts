@@ -7,6 +7,7 @@ import type { BookingBusinessType } from "./BookingBusinessType.js";
 import type { BookingDepositCollection } from "./BookingDepositCollection.js";
 import type { BookingDepositMode } from "./BookingDepositMode.js";
 import type { BookingPaymentMode } from "./BookingPaymentMode.js";
+import type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./BookingProfilePublicPropertiesReminderLeadHoursEnum.js";
 
 /**
  * @description Create or replace the organisation's booking profile.
@@ -14,7 +15,7 @@ import type { BookingPaymentMode } from "./BookingPaymentMode.js";
  */
 export type BookingProfileUpdate = {
   /**
-   * @description Address under the bookings host. Must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422.
+   * @description Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later.
    * @pattern ^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$
    * @type string
    */
@@ -87,6 +88,12 @@ export type BookingProfileUpdate = {
    * @type integer | undefined
    */
   max_open_per_customer?: number;
+  /**
+   * @description Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.
+   * @default 24
+   * @type number | undefined
+   */
+  reminder_lead_hours?: BookingProfilePublicPropertiesReminderLeadHoursEnum;
   notify_email?: string | null;
   manage_url_template?: string | null;
   /**

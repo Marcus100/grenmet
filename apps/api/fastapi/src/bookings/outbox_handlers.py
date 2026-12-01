@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 
-from . import deposit_payments, deposits
+from . import deposit_payments, deposits, waitlist, waitlist_hooks
 from .models import Booking
 
 logger = logging.getLogger(__name__)
@@ -75,3 +75,10 @@ async def deposit_refund(session: AsyncSession, message: outbox.OutboxMessage) -
         # ``outbox.MAX_ATTEMPTS``). Each run reconciles with the provider's refunds
         # before sending, so a retry cannot pay twice.
         raise DeferredRefundFailed(str(booking.id))
+
+
+@outbox.handler(waitlist_hooks.SLOT_OPENED_TOPIC)
+async def slot_opened(session: AsyncSession, message: outbox.OutboxMessage) -> None:
+    """A slot freed up: mail the first matching waitlist entries (#2054). Runs in the
+    worker, never in the request that freed the time."""
+    await waitlist.notify_opened(session, message)

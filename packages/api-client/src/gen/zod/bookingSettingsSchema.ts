@@ -13,6 +13,13 @@ export const bookingSettingsSchema = z
     profile: z
       .union([bookingProfilePublicSchema, z.null()])
       .describe("Null until the business creates its booking profile."),
+    waitlist_enabled: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`)."
+      ),
     services: z.array(bookingServicePublicSchema),
     providers: z.array(bookingProviderSettingsSchema),
     deposits_available: z

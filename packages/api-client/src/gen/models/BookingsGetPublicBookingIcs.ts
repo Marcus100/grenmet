@@ -8,7 +8,7 @@ import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type BookingsGetPublicBookingIcsPath = {
   /**
-   * @description The manage token returned when the booking was made, or a signed manage link from a booking email.
+   * @description The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.
    * @minLength 16
    * @maxLength 100
    * @type string

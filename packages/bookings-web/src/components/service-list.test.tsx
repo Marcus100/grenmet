@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ServiceList } from "./service-list";
 
 const RX_1 = /Soft set\./u;
+const FROM_PREFIX = /^From /u;
 const RX_2 = /No deposit for this service/u;
 const RX_3 = /EC\$20/u;
 const RX_4 = /business/iu;
@@ -105,6 +106,28 @@ describe("service details on selection", () => {
     ]);
     list(storefront, LASHES);
     expect(screen.getAllByText("From EC$70")).toHaveLength(2);
+  });
+
+  it("says From on the length when the providers take different times", () => {
+    const storefront = shop([
+      service({
+        id: LASHES,
+        name: "Classic lashes",
+        duration_min: 60,
+        duration_varies: true,
+      }),
+    ]);
+    list(storefront, LASHES);
+    expect(screen.getAllByText("From 1 hr").length).toBeGreaterThan(0);
+    const panel = document.querySelector<HTMLElement>(".service-details");
+    expect(panel).toHaveTextContent("From 1 hr");
+  });
+
+  it("shows no From on the length when every provider takes the same time", () => {
+    const storefront = shop([service({ id: LASHES, name: "Classic lashes" })]);
+    list(storefront, LASHES);
+    expect(screen.queryByText(FROM_PREFIX)).toBeNull();
+    expect(screen.getAllByText("1 hr").length).toBeGreaterThan(0);
   });
 
   it("still shows duration, price and the payment line with no description", () => {

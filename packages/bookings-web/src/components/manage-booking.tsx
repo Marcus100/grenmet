@@ -296,6 +296,12 @@ export function ManageBooking({
           <dt>With</dt>
           <dd>{booking.provider_name}</dd>
         </div>
+        {booking.reference ? (
+          <div>
+            <dt>Reference</dt>
+            <dd>{booking.reference}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Name</dt>
           <dd>{booking.customer_name}</dd>

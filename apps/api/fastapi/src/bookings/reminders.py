@@ -1,12 +1,15 @@
-"""24-hour booking reminders (hourly job ``enqueue_booking_reminders``).
+"""Booking reminders (hourly job ``enqueue_booking_reminders``).
 
 Confirmed bookings, and bookings still waiting for the business to confirm
-(``pending``), that start within the next 24 hours get one reminder email on
-the platform outbox. A pending booking's reminder says the business has not
+(``pending``), that start within the business's reminder lead time
+(``BookingProfile.reminder_lead_hours``: 2, 12, 24 or 48 hours, default 24) get
+one reminder email on the platform outbox. A pending booking's reminder says the business has not
 confirmed it yet. The outbox's unique ``(topic, dedupe_key)`` with
 ``booking-reminder:<booking id>`` makes the job safe to repeat: each booking is
 queued once however often it runs, so a booking that was reminded as pending and
-is confirmed later is not reminded a second time. The reminder carries a signed
+is confirmed later is not reminded a second time, and a business that changes its
+lead time does not remind a booking again. Already queued bookings are left out in
+SQL, so each run only loads bookings still due. The reminder carries a signed
 manage link (``manage_link``, minted now) and, for a guest, the account invitation.
 
 The same job queues reminders to book again (``enqueue_due_rebook_reminders``):
@@ -40,7 +43,10 @@ from .models import (
     Service,
 )
 
-REMINDER_WINDOW = timedelta(hours=24)
+#: The longest lead time a business can choose (``schemas.ReminderLeadHours``). It
+#: bounds the scan on ``starts_at``; each business's own lead time narrows it.
+MAX_REMINDER_WINDOW = timedelta(hours=48)
+REMINDER_DEDUPE_PREFIX = "booking-reminder:"
 REMINDED_STATUSES = (BookingStatus.CONFIRMED.value, BookingStatus.PENDING.value)
 #: A visit that went ahead: completed, or confirmed and never marked otherwise
 #: (many businesses never mark bookings completed). Cancelled, declined and
@@ -72,11 +78,20 @@ async def enqueue_due_reminders(
     now: datetime | None = None,
     organisation_id: str | None = None,
 ) -> int:
-    """Queue reminders for bookings starting within 24 hours. The caller commits.
+    """Queue reminders for bookings starting within their business's lead time
+    (``reminder_lead_hours``). The caller commits.
 
     Returns how many reminders were newly queued. ``organisation_id`` limits the run
     to one organisation (tests, backfills)."""
     moment = now or utc_now()
+    lead = func.make_interval(0, 0, 0, 0, BookingProfile.reminder_lead_hours)
+    # Already queued (once per booking, whatever the lead time was then): left out
+    # in SQL, so a lead-time change never reminds a booking twice and sent
+    # reminders are not loaded again every hour.
+    queued_before = exists().where(
+        Outbox.topic == outbox_handlers.EMAIL_SEND,
+        Outbox.dedupe_key == literal(REMINDER_DEDUPE_PREFIX) + cast(Booking.id, String),
+    )
     query = (
         select(Booking, BookingProfile, Service, Provider, Customer, Contact)
         .join(BookingProfile, BookingProfile.organisation_id == Booking.organisation_id)
@@ -87,8 +102,10 @@ async def enqueue_due_reminders(
         .where(
             Booking.status.in_(REMINDED_STATUSES),
             Booking.starts_at > moment,
-            Booking.starts_at <= moment + REMINDER_WINDOW,
+            Booking.starts_at <= moment + MAX_REMINDER_WINDOW,
+            Booking.starts_at - lead <= moment,
             Contact.email.is_not(None),
+            ~queued_before,
         )
         .order_by(Booking.starts_at)
     )
@@ -126,7 +143,7 @@ async def enqueue_due_reminders(
             template=layout.CARD_TEMPLATE,
             props=layout.to_props(message),
             transactional=True,
-            dedupe_key=f"booking-reminder:{booking.id}",
+            dedupe_key=f"{REMINDER_DEDUPE_PREFIX}{booking.id}",
             organisation_id=booking.organisation_id,
             from_name=sender.from_name,
             reply_to=sender.reply_to,

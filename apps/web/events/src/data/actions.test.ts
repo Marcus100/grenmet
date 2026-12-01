@@ -8,6 +8,7 @@ const cancelRsvp = vi.fn();
 const createUpload = vi.fn();
 const completeUpload = vi.fn();
 const setLogo = vi.fn();
+const updateProfile = vi.fn();
 const claim = vi.fn();
 const resubmit = vi.fn();
 const getManaged = vi.fn();
@@ -39,6 +40,7 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   eventsGetManagedOrganiser: (...args: unknown[]) => getManaged(...args),
   eventsClaimTickets: (...args: unknown[]) => claim(...args),
   eventsSetOrganiserLogo: (...args: unknown[]) => setLogo(...args),
+  eventsUpdateOrganiserProfile: (...args: unknown[]) => updateProfile(...args),
   storageCompleteUpload: (...args: unknown[]) => completeUpload(...args),
   storageCreateUpload: (...args: unknown[]) => createUpload(...args),
 }));
@@ -48,6 +50,7 @@ const {
   finishUpload,
   resubmitOrganiser,
   saveOrganiserLogo,
+  saveOrganiserProfile,
   setGoing,
   startUpload,
 } = await import("./actions");
@@ -126,6 +129,7 @@ describe("image uploads", () => {
       createUpload,
       completeUpload,
       setLogo,
+      chosen,
     ]) {
       mock.mockReset();
     }
@@ -210,16 +214,32 @@ describe("image uploads", () => {
     );
   });
 
-  it("attaches or clears the organiser logo", async () => {
+  it("attaches or clears the organiser logo of the rendered organiser", async () => {
+    chosen.mockResolvedValue("fete-crew");
     setLogo.mockResolvedValue({});
-    expect((await saveOrganiserLogo("file-1")).ok).toBe(true);
+    expect((await saveOrganiserLogo("fete-crew", "file-1")).ok).toBe(true);
     expect(setLogo).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { file_id: "file-1" } })
+      expect.objectContaining({
+        query: { organiser: "fete-crew" },
+        body: { file_id: "file-1" },
+      })
     );
-    await saveOrganiserLogo(null);
+    chosen.mockResolvedValue(undefined);
+    await saveOrganiserLogo("fete-crew", null);
     expect(setLogo).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { file_id: null } })
+      expect.objectContaining({
+        query: { organiser: "fete-crew" },
+        body: { file_id: null },
+      })
     );
+  });
+
+  it("refuses the logo, sending nothing, when another organiser was picked since render", async () => {
+    chosen.mockResolvedValue("harbour-nights");
+    const result = await saveOrganiserLogo("fete-crew", "file-1");
+    expect(result.ok).toBe(false);
+    expect(result.ok ? null : result.error).toContain("nothing was saved");
+    expect(setLogo).not.toHaveBeenCalled();
   });
 });
 
@@ -413,5 +433,57 @@ describe("resubmitOrganiser", () => {
       expect.any(ResponseError),
       "events-organiser"
     );
+  });
+});
+
+describe("saveOrganiserProfile", () => {
+  const profile = {
+    name: "Fete Crew",
+    bio: "",
+    website_url: "https://crew.gd",
+    public_email: "",
+    public_phone: "",
+    whatsapp: "",
+    instagram: "crew.gd",
+    facebook: "",
+    tiktok: "",
+  };
+
+  beforeEach(() => {
+    for (const mock of [getSession, reportError, updateProfile, chosen]) {
+      mock.mockReset();
+    }
+    getSession.mockResolvedValue({ accessToken: "tok" });
+    updateProfile.mockResolvedValue({});
+  });
+
+  it("saves to the organiser the form was rendered for", async () => {
+    chosen.mockResolvedValue("fete-crew");
+    expect((await saveOrganiserProfile("fete-crew", profile)).ok).toBe(true);
+    expect(updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client: "test-client",
+        query: { organiser: "fete-crew" },
+        body: profile,
+      })
+    );
+  });
+
+  it("names the rendered organiser when no organiser was picked", async () => {
+    chosen.mockResolvedValue(undefined);
+    expect((await saveOrganiserProfile("fete-crew", profile)).ok).toBe(true);
+    expect(updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { organiser: "fete-crew" } })
+    );
+  });
+
+  it("refuses, sending nothing, when another organiser was picked since render", async () => {
+    // Settings opened for fete-crew; the member then switched to harbour-nights in
+    // another tab, which rewrote the shared organiser cookie.
+    chosen.mockResolvedValue("harbour-nights");
+    const result = await saveOrganiserProfile("fete-crew", profile);
+    expect(result.ok).toBe(false);
+    expect(result.ok ? null : result.error).toContain("nothing was saved");
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,7 @@
+import { startAppSignIn } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
 
 const PUBLIC_PATHS = [
@@ -22,6 +24,15 @@ function isPublicPath(pathname: string): boolean {
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Signed-out visitors: go straight to auth in one hop. This is what
+  // /auth/start does, minus a redirect. A failed hand-off (sign_in=expired)
+  // still lands on the sign-in page so the message can show.
+  if (
+    pathname === "/signin" &&
+    request.nextUrl.searchParams.get("sign_in") !== "expired"
+  ) {
+    return startAppSignIn(getAuthConfig(), request);
+  }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
     return NextResponse.next();
   }

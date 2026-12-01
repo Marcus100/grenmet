@@ -236,10 +236,10 @@ async def test_each_organisation_lists_only_its_own_accounts(
 async def test_the_owner_approves_live_only_after_a_verified_sandbox_payment(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, admin, headers = await _org_with_wipay(db_async, async_client)
-    superuser = await make_user(db_async, superuser=True)
-    superuser_headers = headers_for(superuser, None)
+    _, superuser_headers = await mfa_admin()
 
     too_early = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
@@ -279,6 +279,24 @@ async def test_the_owner_approves_live_only_after_a_verified_sandbox_payment(
 
 
 @pytest.mark.usefixtures("wipay_env")
+async def test_a_superuser_without_mfa_cannot_approve_live(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    # #2124 follow-up (b): the live switch needs an MFA-verified superuser session.
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
+    superuser = await make_user(db_async, superuser=True)
+    refused = await async_client.post(
+        f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
+        headers=headers_for(superuser, None),
+        json={"approved": True},
+    )
+    assert refused.status_code == 403
+    assert "superuser_mfa_required" in refused.json()["detail"]
+    assert (await _row(db_async, org.id)).live_approved_at is None
+
+
+@pytest.mark.usefixtures("wipay_env")
 async def test_only_the_owner_can_approve_live(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
@@ -296,6 +314,7 @@ async def test_only_the_owner_can_approve_live(
 async def test_the_live_switch_needs_the_payments_live_approve_permission(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, admin, headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
@@ -319,13 +338,22 @@ async def test_the_live_switch_needs_the_payments_live_approve_permission(
     )
     assert refused.status_code == 403
 
-    # Granted through a role: that user can switch live on.
+    # Granted through a role: still refused. Live approval is the owner's (superuser)
+    # act, so the permission key alone does not open it (#2124, ADR-0027).
     approver = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "payments.live.approve")
     await assign_role(db_async, user=approver, role=role)
-    approved = await async_client.post(
+    held = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
         headers=headers_for(approver),
+        json={"approved": True},
+    )
+    assert held.status_code == 403
+    # The owner (a superuser) switches live on.
+    _, owner_headers = await mfa_admin()
+    approved = await async_client.post(
+        f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
+        headers=owner_headers,
         json={"approved": True},
     )
     assert approved.status_code == 200, approved.text
@@ -392,12 +420,12 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
     calls = {"count": 0}
 
     async def first_look_misses(
-        session: AsyncSession, organisation_id: str
+        session: AsyncSession, organisation_id: str, *, for_update: bool = False
     ) -> MerchantAccount | None:
         calls["count"] += 1
         if calls["count"] == 1:
             return None  # another request has just inserted the row
-        return await real_row(session, organisation_id)
+        return await real_row(session, organisation_id, for_update=for_update)
 
     monkeypatch.setattr(merchant_accounts, "_row", first_look_misses)
     response = await async_client.put(
@@ -419,6 +447,7 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
 async def test_live_approval_needs_a_stored_webhook_secret(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     """Without the webhook secret a live payment could never be credited (the webhook
     answers 503), so the owner cannot switch live on for such an account."""
@@ -428,11 +457,11 @@ async def test_live_approval_needs_a_stored_webhook_secret(
     row = await _row(db_async, org.id)
     row.sandbox_verified_at = row.updated_at
     await db_async.flush()
-    superuser = await make_user(db_async, superuser=True)
+    _, superuser_headers = await mfa_admin()
 
     refused = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
-        headers=headers_for(superuser, None),
+        headers=superuser_headers,
         json={"approved": True},
     )
     assert refused.status_code == 409

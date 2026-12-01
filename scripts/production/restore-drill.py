@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Timed restore drill (ADR-0021): rebuild every core database from the latest
-off-host backup in a throwaway PostgreSQL container and check it matches the code.
+"""Timed restore drill (ADR-0021): rebuild every core database from an off-host
+backup in a throwaway PostgreSQL container and check it matches the code.
+
+``--pick newest`` (the default) restores the latest backup and requires it to be
+fresh and at the code's migration heads. ``--pick oldest`` restores the oldest
+complete backup set still kept, so the retention window is proven restorable; it
+skips incomplete sets and accepts an older migration revision (issue #1416).
 
 Reads backups only. It never connects to a live database, keeps the restored data
 in a tmpfs-backed container, prints table names and row counts but never row
@@ -35,6 +40,12 @@ DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
 # to production/YYYY/MM/DD/<database>_<YYYYMMDD_HHMMSS>.dump and no marker file.
 DAILY_DUMP = re.compile(r"(.+)_(\d{8}_\d{6})\.dump")
+DAILY_DAY = re.compile(r"\d{4}/\d{2}/\d{2}")
+YEAR_FOLDER = re.compile(r"production/\d{4}/")
+# backup-core.py writes <environment>/core/<batch>/<database>.dump, then
+# <batch>/success.json only after every upload is verified.
+CORE_BATCH = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}")
+PICKS = ("newest", "oldest")
 # Optional API check (--api-check, ADR-0021 step 4).
 DEFAULT_API_TIMEOUT = 300
 API_PORT = 8000
@@ -109,18 +120,29 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS):
-    """Validate the latest-success marker and return [(database, object key)]."""
+def completed_at(marker):
     completed = datetime.datetime.fromisoformat(marker["completed_at"])
     if completed.tzinfo is None:
         raise ValueError("Backup timestamp must include a timezone")
-    age = now - completed
+    return completed
+
+
+def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS):
+    """Validate the latest-success marker and return [(database, object key)]."""
+    age = now - completed_at(marker)
     if (
         marker.get("environment") != environment
         or age.total_seconds() < 0
         or age > datetime.timedelta(hours=max_age_hours)
     ):
         raise ValueError(f"Backup is invalid or older than {max_age_hours} hours")
+    return manifest_entries(marker, environment)
+
+
+def manifest_entries(marker, environment):
+    """[(database, object key)] from a completion marker, refusing unsafe ones."""
+    if marker.get("environment") != environment:
+        raise ValueError("Backup manifest is for another environment")
     entries = marker.get("databases") or []
     names = [item["database"] for item in entries]
     if not names or len(set(names)) != len(names):
@@ -137,6 +159,21 @@ def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS)
     return result
 
 
+def parse_daily_key(key):
+    """(database, taken) for a scheduled backup dump key, or None for anything else."""
+    parts = key.split("/")
+    match = DAILY_DUMP.fullmatch(parts[-1])
+    if parts[0] != "production" or len(parts) != 5 or not match:
+        return None
+    name, stamp = match.groups()
+    if not DB_NAME.fullmatch(name) or ".." in parts:
+        return None
+    taken = datetime.datetime.strptime(stamp, "%Y%m%d_%H%M%S").replace(
+        tzinfo=datetime.UTC
+    )
+    return name, taken
+
+
 def discover_daily(
     keys, now, required=DAILY_REQUIRED, max_age_hours=DEFAULT_MAX_AGE_HOURS
 ):
@@ -147,16 +184,10 @@ def discover_daily(
     """
     newest = {}
     for key in keys:
-        parts = key.split("/")
-        match = DAILY_DUMP.fullmatch(parts[-1])
-        if parts[0] != "production" or len(parts) != 5 or not match:
+        parsed = parse_daily_key(key)
+        if parsed is None:
             continue
-        name, stamp = match.groups()
-        if not DB_NAME.fullmatch(name) or ".." in parts:
-            continue
-        taken = datetime.datetime.strptime(stamp, "%Y%m%d_%H%M%S").replace(
-            tzinfo=datetime.UTC
-        )
+        name, taken = parsed
         if name not in newest or taken > newest[name][0]:
             newest[name] = (taken, key)
     missing = [name for name in required if name not in newest]
@@ -171,6 +202,81 @@ def discover_daily(
     return [(name, newest[name][1]) for name in sorted(newest)]
 
 
+def discover_daily_oldest(keys, required=DAILY_REQUIRED):
+    """The oldest complete set among the scheduled backup's kept dumps.
+
+    A set is one day folder (production/YYYY/MM/DD/, one scheduled run a day). It is
+    complete when it holds a dump of every required database; earlier incomplete days
+    are skipped and counted. Within the day the earliest dump of each database is
+    taken, and equal timestamps fall back to the key, so the choice is repeatable.
+    Returns (taken, [(database, key)], skipped), where taken is the set's earliest dump.
+    """
+    days = {}
+    for key in keys:
+        parsed = parse_daily_key(key)
+        day = "/".join(key.split("/")[1:4])
+        if parsed is None or not DAILY_DAY.fullmatch(day):
+            continue
+        name, taken = parsed
+        days.setdefault(day, {}).setdefault(name, []).append((taken, key))
+    skipped = 0
+    for day in sorted(days):
+        dumps = days[day]
+        if any(name not in dumps for name in required):
+            skipped += 1
+            continue
+        chosen = {name: min(found) for name, found in dumps.items()}
+        taken = min(item[0] for item in chosen.values())
+        return taken, [(name, chosen[name][1]) for name in sorted(chosen)], skipped
+    raise ValueError(
+        f"No complete backup set found ({skipped} incomplete day(s) skipped)"
+    )
+
+
+def select_core_oldest(keys, environment, load):
+    """The oldest complete backup-core.py set under <environment>/core/.
+
+    ``keys`` lists that prefix and ``load(key)`` returns a parsed success.json. A batch
+    with no success.json (an interrupted run), with databases absent before
+    provisioning, or whose listed dumps are no longer all kept is skipped and counted.
+    A marker naming another environment, an unsafe key or a key outside its own batch
+    raises: that is tampering or a bug, not an incomplete set. Batch names start with
+    their UTC time, so sorting them is chronological; equal times sort by the suffix.
+    Returns (taken, [(database, key)], skipped).
+    """
+    prefix = f"{environment}/core/"
+    present = set(keys)
+    batches, markers = set(), set()
+    for key in present:
+        if not key.startswith(prefix):
+            continue
+        parts = key[len(prefix) :].split("/")
+        if len(parts) != 2 or not CORE_BATCH.fullmatch(parts[0]):
+            continue
+        batches.add(parts[0])
+        if parts[1] == "success.json":
+            markers.add(parts[0])
+    skipped = 0
+    for batch in sorted(batches):
+        if batch not in markers:
+            skipped += 1
+            continue
+        marker = load(f"{prefix}{batch}/success.json")
+        entries = manifest_entries(marker, environment)
+        if any(not key.startswith(f"{prefix}{batch}/") for _, key in entries):
+            raise ValueError("Backup manifest points outside its own batch")
+        if marker.get("absent_before_provisioning") or any(
+            key not in present for _, key in entries
+        ):
+            skipped += 1
+            continue
+        return completed_at(marker), entries, skipped
+    raise ValueError(
+        f"No complete backup set found for {environment} "
+        f"({skipped} incomplete set(s) skipped)"
+    )
+
+
 def version_table_of(tables):
     """The single Alembic version table among a database's tables, or None."""
     found = sorted(t for t in tables if VERSION_TABLE.fullmatch(t))
@@ -179,11 +285,22 @@ def version_table_of(tables):
     return found[0] if found else None
 
 
-def check_database(name, version_table, revision, counts, heads, floors, non_alembic):
+def check_database(
+    name,
+    version_table,
+    revision,
+    counts,
+    heads,
+    floors,
+    non_alembic,
+    require_head=True,
+):
     """Return the problems with one restored database (empty list means it passed).
 
     ``counts`` maps each user table to its row count; ``version_table`` and
     ``revision`` are the database's Alembic version table and current revision.
+    With ``require_head`` off (the oldest kept copy, taken under an earlier release)
+    the revision only has to be recorded, not equal to the code head.
     """
     problems = []
     if not counts:
@@ -193,6 +310,9 @@ def check_database(name, version_table, revision, counts, heads, floors, non_ale
             problems.append(f"{name}: no Alembic version table")
     elif version_table not in heads:
         problems.append(f"{name}: no code head recorded for {version_table}")
+    elif not require_head:
+        if not revision:
+            problems.append(f"{name}: {version_table} records no revision")
     elif revision != heads[version_table]:
         problems.append(
             f"{name}: migration drift, backup is at {revision} but the code head is "
@@ -208,17 +328,38 @@ def check_database(name, version_table, revision, counts, heads, floors, non_ale
     return problems
 
 
+def describe_backup(backup):
+    """One summary line for the backup set that was restored."""
+    if backup.get("pick") != "oldest":
+        return "- Backup picked: newest"
+    if not backup.get("taken_at"):
+        return "- Backup picked: oldest complete set (none found)"
+    return (
+        f"- Backup picked: oldest complete set, taken {backup['taken_at']} "
+        f"({backup['age_days']} days old; {backup['skipped_incomplete']} "
+        "incomplete set(s) skipped); migration revisions may be older than the code head"
+    )
+
+
 def render_summary(
-    environment, results, timings, max_seconds, problems, api_checks=None
+    environment,
+    results,
+    timings,
+    max_seconds,
+    problems,
+    api_checks=None,
+    backup=None,
 ):
     """``api_checks`` is None when --api-check was off, else a list of
-    ``{"name", "status": "pass"|"fail"|"skipped", "detail"}`` (paths and codes only)."""
+    ``{"name", "status": "pass"|"fail"|"skipped", "detail"}`` (paths and codes only).
+    ``backup`` describes the set that was picked (see ``describe_backup``)."""
     total = sum(timings.values())
     verdict = "PASSED" if not problems and total <= max_seconds else "FAILED"
     lines = [
         f"## Restore drill: {verdict}",
         "",
         f"- Environment: {environment}",
+        *([describe_backup(backup)] if backup else []),
         f"- Total time: {total:.0f}s of {max_seconds}s allowed",
         (
             "- Not yet verified: starting the API against the restored databases "
@@ -325,6 +466,77 @@ class Source:
                 text=True,
             ).stdout
             keys += json.loads(listing or "null") or []
+        return keys
+
+    def list_keys(self, prefix):
+        """Every object key under ``prefix`` (the CLI follows every page)."""
+        if self.source_dir:
+            folder = self.source_dir / prefix
+            if not folder.is_dir():
+                return []
+            return sorted(
+                f"{prefix}{p.relative_to(folder).as_posix()}"
+                for p in folder.rglob("*")
+                if p.is_file()
+            )
+        listing = run(
+            [
+                "aws",
+                "s3api",
+                "list-objects-v2",
+                "--bucket",
+                os.environ["DO_SPACES_BUCKET"],
+                "--prefix",
+                prefix,
+                "--query",
+                "Contents[].Key",
+                "--output",
+                "json",
+                "--endpoint-url",
+                os.environ["DO_SPACES_ENDPOINT"],
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout
+        return json.loads(listing or "null") or []
+
+    def list_folders(self, prefix):
+        """The immediate sub-folders of ``prefix``, each ending in a slash."""
+        if self.source_dir:
+            folder = self.source_dir / prefix
+            if not folder.is_dir():
+                return []
+            return sorted(f"{prefix}{p.name}/" for p in folder.iterdir() if p.is_dir())
+        listing = run(
+            [
+                "aws",
+                "s3api",
+                "list-objects-v2",
+                "--bucket",
+                os.environ["DO_SPACES_BUCKET"],
+                "--prefix",
+                prefix,
+                "--delimiter",
+                "/",
+                "--query",
+                "CommonPrefixes[].Prefix",
+                "--output",
+                "json",
+                "--endpoint-url",
+                os.environ["DO_SPACES_ENDPOINT"],
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout
+        return json.loads(listing or "null") or []
+
+    def list_all_daily(self):
+        """Every kept scheduled dump key: production/YYYY/... only, never other
+        production/ prefixes such as core/ or objects/."""
+        keys = []
+        for folder in self.list_folders("production/"):
+            if YEAR_FOLDER.fullmatch(folder):
+                keys += self.list_keys(folder)
         return keys
 
     def fetch(self, key, destination):
@@ -824,28 +1036,49 @@ def drill(args):
     )
     api_checks = None
     timings, results, problems = {}, {}, []
+    backup = {"pick": args.pick}
+    required = tuple(item for item in args.required.split(",") if item)
     try:
         started = time.monotonic()
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
+        oldest = None
         if source.exists(marker_key):
-            marker_path = work / "latest-success.json"
-            source.fetch(marker_key, marker_path)
-            entries = read_manifest(
-                json.loads(marker_path.read_text()),
-                environment,
-                now,
-                args.max_age_hours,
-            )
+            if args.pick == "oldest":
+
+                def load(key):
+                    path = work / "marker.json"
+                    source.fetch(key, path)
+                    return json.loads(path.read_text())
+
+                oldest = select_core_oldest(
+                    source.list_keys(f"{environment}/core/"), environment, load
+                )
+            else:
+                marker_path = work / "latest-success.json"
+                source.fetch(marker_key, marker_path)
+                entries = read_manifest(
+                    json.loads(marker_path.read_text()),
+                    environment,
+                    now,
+                    args.max_age_hours,
+                )
         elif environment == "production":
-            entries = discover_daily(
-                source.list_daily(now),
-                now,
-                tuple(item for item in args.required.split(",") if item),
-                args.max_age_hours,
-            )
+            if args.pick == "oldest":
+                oldest = discover_daily_oldest(source.list_all_daily(), required)
+            else:
+                entries = discover_daily(
+                    source.list_daily(now), now, required, args.max_age_hours
+                )
         else:
             raise ValueError(f"No backup marker found for {environment}")
+        if oldest:
+            taken, entries, skipped = oldest
+            backup |= {
+                "taken_at": taken.isoformat(),
+                "age_days": max(0, (now - taken).days),
+                "skipped_incomplete": skipped,
+            }
         dumps = {}
         for name, key in entries:
             dumps[name] = work / f"{name}.dump"
@@ -872,7 +1105,14 @@ def drill(args):
                 "counts": counts,
             }
             problems += check_database(
-                name, version_table, revision, counts, heads, floors, non_alembic
+                name,
+                version_table,
+                revision,
+                counts,
+                heads,
+                floors,
+                non_alembic,
+                require_head=args.pick == "newest",
             )
         timings["verify"] = time.monotonic() - started
 
@@ -907,7 +1147,7 @@ def drill(args):
             api.remove_network()
         shutil.rmtree(work, ignore_errors=True)
     summary, passed = render_summary(
-        environment, results, timings, args.max_seconds, problems, api_checks
+        environment, results, timings, args.max_seconds, problems, api_checks, backup
     )
     print(summary)
     target = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -915,7 +1155,12 @@ def drill(args):
         with open(target, "a") as output:
             output.write(summary)
     if args.result_file:
-        report = {"passed": passed, "timings": timings, "databases": results}
+        report = {
+            "passed": passed,
+            "backup": backup,
+            "timings": timings,
+            "databases": results,
+        }
         if api_checks is not None:
             report["api_checks"] = api_checks
         Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
@@ -925,6 +1170,13 @@ def drill(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("environment", choices=["staging", "production"])
+    parser.add_argument(
+        "--pick",
+        choices=PICKS,
+        default="newest",
+        help="newest: the latest backup, fresh and at the code heads (default); "
+        "oldest: the oldest complete set still kept",
+    )
     parser.add_argument(
         "--heads", required=True, help="JSON map of version table to code head"
     )
@@ -962,6 +1214,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.api_check and not args.api_image:
         parser.error("--api-check requires --api-image")
+    if args.api_check and args.pick == "oldest":
+        # The release's API needs its own schema; an old copy is behind it.
+        parser.error("--api-check needs --pick newest")
     return drill(args)
 
 

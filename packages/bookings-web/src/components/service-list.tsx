@@ -7,7 +7,7 @@ import type {
 import { useId, useState } from "react";
 import { businessDepositLabel, businessDepositOf } from "../lib/booking-extras";
 import {
-  formatDuration,
+  formatDurationFrom,
   formatMoney,
   formatPrice,
 } from "../lib/booking-format";
@@ -99,7 +99,9 @@ function ServiceOption({
               </span>
             ) : null}
           </span>
-          <span className="muted">{formatDuration(item.duration_min)}</span>
+          <span className="muted">
+            {formatDurationFrom(item.duration_min, item.duration_varies)}
+          </span>
           {toBusiness > 0 && (
             <span className="muted">
               {businessDepositLabel(toBusiness, currency)}

@@ -116,11 +116,11 @@ export default async function TidesPage() {
         </p>
         {result.status === "ok" ? (
           <p className="text-gm-text-secondary text-body-sm leading-body-sm mb-4">
-            <span className="font-semibold">Source:</span>{" "}
-            {result.tides.source_label ?? "Prickly Bay tide table"}
+            <span className="font-semibold">Heights:</span> measured from mean
+            lower low water (MLLW), a provisional datum.
             {" · "}
-            <span className="font-semibold">Status:</span> Provisional, not yet
-            quality checked · Times in Grenada time (UTC−04:00)
+            <span className="font-semibold">Times:</span> Grenada time
+            (UTC−04:00)
           </p>
         ) : null}
         <TideTables days={days} result={result} />

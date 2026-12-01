@@ -115,7 +115,8 @@ describe("ShareAlertButton", () => {
     });
     expect((field as HTMLInputElement).value).toBe(CANONICAL);
     expect((field as HTMLInputElement).readOnly).toBe(true);
-    expect(document.activeElement).toBe(field);
+    // Focus moves in an effect after the field renders; wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
   it("stays quiet when the reader cancels the share sheet", async () => {

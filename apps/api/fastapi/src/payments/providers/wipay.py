@@ -43,6 +43,7 @@ from ..connect.models import ConnectedAccount
 from ..exceptions import (
     InvalidCallbackError,
     ManualRefundRequiredError,
+    MerchantConfigChangedError,
     ProviderRequestError,
     ProviderUnavailableError,
 )
@@ -154,7 +155,8 @@ def verify_webhook_signature(
     """Raise ``InvalidCallbackError`` unless the signature and timestamp are valid."""
     signature = _header(headers, SIGNATURE_HEADER)
     stamp = _header(headers, TIMESTAMP_HEADER)
-    if not signature or not stamp or not stamp.isdigit():
+    # ASCII only: str.isdigit() accepts superscripts that int() then rejects (#2124).
+    if not signature or not stamp or not (stamp.isascii() and stamp.isdigit()):
         raise InvalidCallbackError()
     scheme, _, received = signature.partition("=")
     if scheme != "sha256" or len(received) != 64:
@@ -238,6 +240,15 @@ def webhook_event(
     name = envelope.get("event")
 
     if name == "payment.success":
+        # #2124 item 4: a signed success with no hash is not credited on the HMAC alone:
+        # the docs read so far do not say the hash may be absent. A 503 makes WiPay
+        # retry; the owner confirms WiPay's behaviour before live (ADR-0027).
+        if not data.get("hash"):
+            logger.error(
+                "WiPay success webhook without a hash; refused so WiPay retries",
+                extra={"intent_id": str(intent.id)},
+            )
+            raise ProviderUnavailableError("WiPay success webhook has no hash yet")
         try:
             _refuse_unless_ours(
                 intent,
@@ -313,9 +324,13 @@ class WiPayProvider:
         account_number: str,
         api_key: str,
         webhook_secret: str | None,
+        config_version: int,
         config: PaymentsConfig | None = None,
     ) -> None:
         self.environment = environment
+        #: The merchant account's ``config_version`` this checkout is made under; the
+        #: intent records it so later callbacks are checked against the same settings.
+        self.config_version = config_version
         self._config = config or payments_settings
         self._credentials = Credentials(account_number, api_key, webhook_secret)
 
@@ -474,8 +489,11 @@ async def _has_connected_account(session: AsyncSession, organisation_id: str) ->
 async def is_ready(session: AsyncSession, organisation_id: str) -> bool:
     """Can this business take WiPay payments now? Enabled, and live only when the owner
     has approved it and the webhook secret is stored: without it a live customer's
-    payment could never be credited. A sandbox account needs no stored secret here."""
+    payment could never be credited. A sandbox account needs no stored secret here.
+    Checkout also needs the return address (#2124), so without it nothing is ready."""
     if await _has_connected_account(session, organisation_id):
+        return False
+    if not payments_settings.WIPAY_RESPONSE_URL:
         return False
     account = await _merchant(session, organisation_id)
     if account is None or not account.enabled:
@@ -525,7 +543,22 @@ async def load_provider(
         account_number=creds.account_number,
         api_key=creds.api_key,
         webhook_secret=creds.webhook_secret,
+        config_version=account.config_version,
     )
+
+
+def _refuse_other_configuration(intent: Intent, account: MerchantAccount) -> None:
+    """Refuse a callback or return for a payment made under other settings (#2124).
+
+    The intent names the configuration version it was created under. A change of
+    environment or credentials bumps the account's version, so the old secrets are not
+    used for the old payment (we no longer hold them). Refused, logged, not credited."""
+    if intent.merchant_config_version != account.config_version:
+        logger.error(
+            "WiPay payment made under other settings; not verified with the current ones",
+            extra={"intent_id": str(intent.id)},
+        )
+        raise MerchantConfigChangedError()
 
 
 async def _intent_for_order(session: AsyncSession, order_id: object) -> Intent | None:
@@ -570,6 +603,7 @@ async def verify_webhook(
     account = await _merchant(session, intent.organisation_id)
     if account is None:
         raise ProviderUnavailableError("WiPay is not set up for this business")
+    _refuse_other_configuration(intent, account)
     creds = _credentials(account)
     if not creds.webhook_secret:
         logger.error(
@@ -595,6 +629,7 @@ async def event_from_return(
     account = await _merchant(session, intent.organisation_id)
     if account is None:
         raise ProviderUnavailableError("WiPay is not set up for this business")
+    _refuse_other_configuration(intent, account)
     return return_event(intent, params, api_key=_credentials(account).api_key)
 
 
@@ -606,13 +641,26 @@ async def note_capture(session: AsyncSession, intent: Intent) -> None:
         or intent.provider_environment != MerchantEnvironment.SANDBOX.value
     ):
         return
-    account = await _merchant(session, intent.organisation_id)
+    # Locked like the other writers of the account row (#2124): a concurrent save must
+    # not interleave with the proof write. Imported here: merchant_accounts imports this
+    # package's service, which imports this module.
+    from ..merchant_accounts import _row
+
+    account = await _row(session, intent.organisation_id, for_update=True)
     # Only the sandbox account's own payments count as the test: a payment taken in the
     # sandbox while the account is now live proves nothing about the live account.
-    if (
-        account is not None
-        and account.environment == MerchantEnvironment.SANDBOX.value
-        and account.sandbox_verified_at is None
-    ):
-        account.sandbox_verified_at = utc_now()
-        await session.flush()
+    # And only the configuration the payment was made under: a save committed after the
+    # return's check (before this lock) changed the credentials, so the proof stands for
+    # nothing (#2124 review).
+    if account is None or account.environment != MerchantEnvironment.SANDBOX.value:
+        return
+    if account.sandbox_verified_at is not None:
+        return
+    if intent.merchant_config_version != account.config_version:
+        logger.info(
+            "sandbox payment made under other settings; no proof recorded",
+            extra={"intent_id": str(intent.id)},
+        )
+        return
+    account.sandbox_verified_at = utc_now()
+    await session.flush()

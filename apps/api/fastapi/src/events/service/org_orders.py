@@ -10,7 +10,7 @@ transaction. The caller commits.
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -27,6 +27,7 @@ from src.utils.datetime import utc_now
 
 from .. import (
     activity,
+    buyer_contacts,
     order_fulfilment,
     order_payments,
     order_refunds,
@@ -127,9 +128,13 @@ def _row(
     ticket_count: int,
     active_ticket_count: int,
     names: dict[uuid.UUID, str | None],
+    contacts: Mapping[str, buyer_contacts.BuyerContact],
 ) -> dict[str, Any]:
-    name = order.buyer_name
-    if name is None and order.user_id is not None:
+    view = buyer_contacts.buyer_view(order, contacts)
+    name = view.name
+    # An erased contact has no name to fall back to; a live one with no name shows
+    # the account's own name (the contact of an online buyer is created without one).
+    if name is None and not view.erased and order.user_id is not None:
         name = names.get(order.user_id)
     return {
         "id": order.id,
@@ -189,10 +194,12 @@ async def list_orders(
             .offset((page - 1) * size)
         )
     ).all()
-    names = await _buyer_names(db, [row[0] for row in rows])
+    orders = [row[0] for row in rows]
+    names = await _buyer_names(db, orders)
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
     return PaginatedResponse(
         data=[
-            schemas.OrgOrderRow(**_row(order, int(n), int(valid), names))
+            schemas.OrgOrderRow(**_row(order, int(n), int(valid), names, contacts))
             for order, n, valid in rows
         ],
         count=int(count or 0),
@@ -227,11 +234,16 @@ async def _detail(
         )
     ).all()
     names = await _buyer_names(db, [order])
-    email = (
-        await db.scalar(select(User.email).where(User.id == order.user_id))
-        if order.user_id is not None and show_email
-        else None
-    )
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, [order])
+    view = buyer_contacts.buyer_view(order, contacts)
+    if view.linked:
+        email = view.email if show_email else None
+    else:
+        email = (
+            await db.scalar(select(User.email).where(User.id == order.user_id))
+            if order.user_id is not None and show_email
+            else None
+        )
     intent = (
         await order_payments.intent_for(
             db, organisation_id=organisation_id, order_id=order.id
@@ -261,10 +273,12 @@ async def _detail(
                 if ticket.status == TicketStatus.VALID.value
             ),
             names,
+            contacts,
         ),
         listing_title=listing.title,
         buyer_email=email,
-        buyer_phone=order.buyer_phone,
+        # The phone goes to the same roles as the email (`show_email`).
+        buyer_phone=view.phone if show_email else None,
         payment_expires_at=order.payment_expires_at,
         cancellation_fee_kept_minor=order.cancellation_fee_kept_minor,
         items=[
@@ -321,6 +335,18 @@ async def get_order(
     return await _detail(db, organisation_id, order, listing, show_email)
 
 
+def _attendee_name(
+    order: Order,
+    display_name: str | None,
+    contacts: Mapping[str, buyer_contacts.BuyerContact],
+) -> str | None:
+    """The holder shown for a ticket: the order's buyer, else the account name."""
+    view = buyer_contacts.buyer_view(order, contacts)
+    if view.name is None and not view.erased:
+        return display_name
+    return view.name
+
+
 async def list_attendees(
     db: AsyncSession,
     organisation_id: str,
@@ -343,8 +369,8 @@ async def list_attendees(
             select(
                 Ticket,
                 TicketTier.name,
-                Order.channel,
-                func.coalesce(Order.buyer_name, MemberProfile.display_name),
+                Order,
+                MemberProfile.display_name,
                 Admission.admitted_at,
             )
             .join(TicketTier, TicketTier.id == Ticket.tier_id)
@@ -357,6 +383,9 @@ async def list_attendees(
             .offset((page - 1) * size)
         )
     ).all()
+    contacts = await buyer_contacts.load_buyer_contacts(
+        db, organisation_id, [row[2] for row in rows]
+    )
     return PaginatedResponse(
         data=[
             schemas.OrgAttendee(
@@ -366,11 +395,11 @@ async def list_attendees(
                 status=ticket.status,
                 tier_id=ticket.tier_id,
                 tier_name=tier,
-                holder_name=holder,
-                channel=channel,
+                holder_name=_attendee_name(order, display_name, contacts),
+                channel=order.channel,
                 admitted_at=admitted,
             )
-            for ticket, tier, channel, holder, admitted in rows
+            for ticket, tier, order, display_name, admitted in rows
         ],
         count=int(count or 0),
         page=page,

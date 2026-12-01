@@ -11,7 +11,7 @@ import type {
 } from "../models/EventsGetOrganiser.js";
 
 /**
- * @description Public organiser profile with follower count.
+ * @description Public organiser profile with follower count and public links.
  * @summary Get an organiser
  * {@link /api/v1/events/organisers/:slug}
  */

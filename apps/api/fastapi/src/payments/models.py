@@ -109,6 +109,10 @@ class Intent(Base):
     #: The environment an online rail took the payment in (``sandbox`` or ``live``);
     #: NULL for rails with none. Set when the intent is created.
     provider_environment: Mapped[str | None] = mapped_column(String(10))
+    #: The merchant account's ``config_version`` when the intent was created (WiPay).
+    #: A callback or return is verified only while the account still has this version
+    #: (NULL, for an intent from before the pin, never verifies). #2124.
+    merchant_config_version: Mapped[int | None] = mapped_column()
     #: SHA-256 hex of the normalised payer email, never the address itself.
     customer_email_hash: Mapped[str | None] = mapped_column(String(64))
     #: Free-form labels from the consumer. Must not hold personal data.
@@ -210,6 +214,12 @@ class MerchantAccount(Base):
     enabled: Mapped[bool] = mapped_column(default=False)
     #: ``fernet:v1:`` blob of the account number, API key and webhook secret.
     credentials_encrypted: Mapped[str] = mapped_column(sa.Text)
+    #: Bumped by every change of environment or credentials. Each intent records the
+    #: version it was created under, so an old payment is never checked against a new
+    #: configuration (#2124).
+    config_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    #: Set by a verified sandbox payment. Bound to the credentials, not the environment:
+    #: a credential change clears it, switching environment does not.
     sandbox_verified_at: Mapped[datetime | None] = mapped_column(default=None)
     live_approved_at: Mapped[datetime | None] = mapped_column(default=None)
     live_approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(

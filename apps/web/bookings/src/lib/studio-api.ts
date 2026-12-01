@@ -10,6 +10,7 @@ import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
   type BookingAgenda,
+  type BookingAgendaItem,
   type BookingCalendarFeedLink,
   type BookingCalendarFeedStatus,
   type BookingClosureCreate,
@@ -26,6 +27,8 @@ import {
   type BookingProfilePublic,
   type BookingProfileUpdate,
   type BookingProviderCreate,
+  type BookingProviderOffer,
+  type BookingProviderOfferUpdate,
   type BookingProviderPublic,
   type BookingProviderUpdate,
   type BookingServiceCreate,
@@ -38,17 +41,22 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
+  type BookingsCreateExternalCalendarBody,
+  type BookingWaitlistEntry,
+  type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
+  bookingsClearProviderOffer,
   bookingsCompleteStudioBooking,
   bookingsConfirmStudioBooking,
   bookingsCreateCalendarFeed,
   bookingsCreateClosure,
   bookingsCreateException,
+  bookingsCreateExternalCalendar,
   bookingsCreateMyOrganisation,
   bookingsCreateProvider,
   bookingsCreateService,
@@ -56,6 +64,7 @@ import {
   bookingsDeclineStudioBooking,
   bookingsDeleteClosure,
   bookingsDeleteException,
+  bookingsDeleteExternalCalendar,
   bookingsGetAgenda,
   bookingsGetCalendarFeedStatus,
   bookingsGetCustomerNoteHistory,
@@ -67,25 +76,43 @@ import {
   bookingsListClosures,
   bookingsListCustomers,
   bookingsListExceptions,
+  bookingsListExternalCalendars,
   bookingsListGallery,
   bookingsListMyOrganisations,
+  bookingsListProviderOffers,
   bookingsListProviders,
   bookingsListServices,
+  bookingsListWaitlist,
   bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
+  bookingsRefreshExternalCalendar,
   bookingsRemoveGalleryPhoto,
+  bookingsRemoveWaitlistEntry,
   bookingsReorderGallery,
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
   bookingsRotateCalendarFeed,
+  bookingsSearchStudioBookings,
   bookingsSetCustomerNotes,
+  bookingsSetProviderOffer,
+  bookingsSetWaitlistSettings,
   bookingsUndoDepositReceived,
+  bookingsUpdateExternalCalendar,
   bookingsUpdateProvider,
   bookingsUpdateService,
   bookingsUpsertProfile,
   createClient,
+  type ExternalCalendarFeedPublic,
+  type ExternalCalendarFeedUpdate,
   type ManualMethod,
+  type MerchantAccountListPublic,
+  type MerchantAccountPublic,
+  type MerchantAccountUpsert,
+  type PaymentCheckoutPublic,
+  paymentsListMerchantAccounts,
+  paymentsSaveMerchantAccount,
+  paymentsStartWipayTestCheckout,
   ResponseError,
   type StoredFile,
   storageCompleteUpload,
@@ -95,7 +122,8 @@ import {
 import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
-import { DEFAULT_TIMEZONE } from "@/lib/studio-view";
+import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
+import { WAITLIST_MAX_PAGES, WAITLIST_PAGE_SIZE } from "./waitlist-paging";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
@@ -238,6 +266,41 @@ export function getAgenda(
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/** The booking whose short reference is `reference` (case and spaces ignored), as a list of at most one. */
+export function searchBookingsByReference(
+  accessToken: string,
+  organisationId: string,
+  reference: string
+): Promise<BookingAgendaItem[]> {
+  return bookingsSearchStudioBookings({
+    client: studioClient(accessToken, organisationId),
+    query: { reference },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The booking a Studio address names (#1952): its id (older addresses) or its
+ * short reference, found with the reference search inside this business only.
+ * Null when nothing matches; the caller has checked the address's shape.
+ */
+export async function getBookingByAddress(
+  accessToken: string,
+  organisationId: string,
+  address: string
+): Promise<BookingStudioDetail | null> {
+  if (isUuid(address)) {
+    return await getBooking(accessToken, organisationId, address);
+  }
+  const [match] = await searchBookingsByReference(
+    accessToken,
+    organisationId,
+    address
+  );
+  return match ? await getBooking(accessToken, organisationId, match.id) : null;
 }
 
 /** Customers shown on one page of the studio's list. */
@@ -596,6 +659,51 @@ export function saveProfile(
     .catch(redactRequest);
 }
 
+/**
+ * The business's payment accounts (WiPay). Owners and admins only: the API
+ * answers a member with 403. Secrets are never in the answer.
+ */
+export function listMerchantAccounts(
+  accessToken: string,
+  organisationId: string
+): Promise<MerchantAccountListPublic> {
+  return paymentsListMerchantAccounts({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Saves the WiPay account. A secret left out keeps the stored one; the answer
+ * carries only the public flags.
+ */
+export function saveWipayAccount(
+  accessToken: string,
+  organisationId: string,
+  body: MerchantAccountUpsert
+): Promise<MerchantAccountPublic> {
+  return paymentsSaveMerchantAccount({
+    client: studioClient(accessToken, organisationId),
+    path: { provider: "wipay" },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Starts the sandbox test checkout (1.00 XCD, no booking). Returns WiPay's page. */
+export function startWipayTestCheckout(
+  accessToken: string,
+  organisationId: string
+): Promise<PaymentCheckoutPublic> {
+  return paymentsStartWipayTestCheckout({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 /** Whether the business has a calendar feed (owners and admins only; no address). */
 export function getCalendarFeedStatus(
   accessToken: string,
@@ -627,6 +735,82 @@ export function rotateCalendarFeed(
 ): Promise<BookingCalendarFeedLink> {
   return bookingsRotateCalendarFeed({
     client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The organisation's external calendar feeds (#1977), one per provider at most.
+ * Members can read them; the address comes back masked to its host.
+ */
+export function listExternalCalendars(
+  accessToken: string,
+  organisationId: string
+): Promise<ExternalCalendarFeedPublic[]> {
+  return bookingsListExternalCalendars({
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Connects a provider's ICS calendar. The URL is a secret: it travels only in
+ * this request body and is never echoed back (the response masks it).
+ */
+export function createExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  body: BookingsCreateExternalCalendarBody
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsCreateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Turns a feed on or off (its last busy time keeps blocking while it is stale). */
+export function updateExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string,
+  body: ExternalCalendarFeedUpdate
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsUpdateExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+export function deleteExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<void> {
+  return bookingsDeleteExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Reads the calendar now. 409 when it was read in the last minute. */
+export function refreshExternalCalendar(
+  accessToken: string,
+  organisationId: string,
+  feedId: string
+): Promise<ExternalCalendarFeedPublic> {
+  return bookingsRefreshExternalCalendar({
+    client: studioClient(accessToken, organisationId),
+    path: { feed_id: feedId },
   })
     .unwrap()
     .catch(redactRequest);
@@ -802,6 +986,53 @@ export function updateProvider(
     .catch(redactRequest);
 }
 
+/** A provider's own prices and lengths: only the services they override. */
+export function listProviderOffers(
+  accessToken: string,
+  organisationId: string,
+  providerId: string
+): Promise<BookingProviderOffer[]> {
+  return bookingsListProviderOffers({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Sets a provider's own price and/or length for a service; a null field means the service's own. */
+export function setProviderOffer(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  serviceId: string,
+  body: BookingProviderOfferUpdate
+): Promise<BookingProviderOffer> {
+  return bookingsSetProviderOffer({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId, service_id: serviceId },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Clears a provider's own price and length for a service. */
+export function clearProviderOffer(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  serviceId: string
+): Promise<void> {
+  return bookingsClearProviderOffer({
+    client: studioClient(accessToken, organisationId),
+    path: { provider_id: providerId, service_id: serviceId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
 /** Replaces a provider's whole week; no periods on a day is a day off. */
 export function replaceHours(
   accessToken: string,
@@ -963,6 +1194,79 @@ export function getCustomerNoteHistory(
   return bookingsGetCustomerNoteHistory({
     client: studioClient(accessToken, organisationId),
     path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+// --- waitlist for a fully booked day (#2054, gap 8) ---------------------------
+// The list is one service on one local day. Its `enabled` is the same switch the
+// settings read carries (`BookingSettings.waitlist_enabled`); the Studio page
+// reads it from here because it shows the list anyway.
+
+export interface WaitlistPage {
+  enabled: boolean;
+  entries: BookingWaitlistEntry[];
+  /** True when the cap was reached before the last page: more rows exist. */
+  truncated: boolean;
+}
+
+/**
+ * Every entry for one service on one day, open and closed, in join order. The
+ * API has no status filter, so the pages are read in turn until one is short.
+ */
+export async function listWaitlist(
+  accessToken: string,
+  organisationId: string,
+  query: { serviceId: string; wantedOn: string }
+): Promise<WaitlistPage> {
+  const entries: BookingWaitlistEntry[] = [];
+  let enabled = false;
+  for (let page = 0; page < WAITLIST_MAX_PAGES; page += 1) {
+    const list = await bookingsListWaitlist({
+      client: studioClient(accessToken, organisationId),
+      query: {
+        limit: WAITLIST_PAGE_SIZE,
+        offset: page * WAITLIST_PAGE_SIZE,
+        service_id: query.serviceId,
+        wanted_on: query.wantedOn,
+      },
+    })
+      .unwrap()
+      .catch(redactRequest);
+    enabled = list.enabled;
+    entries.push(...list.entries);
+    if (list.entries.length < WAITLIST_PAGE_SIZE) {
+      return { enabled, entries, truncated: false };
+    }
+  }
+  return { enabled, entries, truncated: true };
+}
+
+/** Staff take one entry off the waitlist (its status becomes `removed`). */
+export function removeWaitlistEntry(
+  accessToken: string,
+  organisationId: string,
+  entryId: string
+): Promise<void> {
+  return bookingsRemoveWaitlistEntry({
+    client: studioClient(accessToken, organisationId),
+    path: { entry_id: entryId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Switches the business's waitlist on or off (off by default). */
+export function setWaitlistEnabled(
+  accessToken: string,
+  organisationId: string,
+  enabled: boolean
+): Promise<BookingWaitlistSettings> {
+  return bookingsSetWaitlistSettings({
+    body: { enabled },
+    client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);

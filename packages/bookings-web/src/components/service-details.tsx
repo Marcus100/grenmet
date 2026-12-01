@@ -8,7 +8,7 @@ import { useState } from "react";
 import { addOnsFor } from "../lib/add-ons";
 import { businessDepositOf, newClientsNote } from "../lib/booking-extras";
 import {
-  formatDuration,
+  formatDurationFrom,
   formatMoney,
   formatPrice,
 } from "../lib/booking-format";
@@ -111,7 +111,12 @@ export function ServiceDetails({
         <dl className="service-facts">
           <div>
             <dt>Duration</dt>
-            <dd>{formatDuration(service.duration_min)}</dd>
+            <dd>
+              {formatDurationFrom(
+                service.duration_min,
+                service.duration_varies
+              )}
+            </dd>
           </div>
           <div>
             <dt>Price</dt>

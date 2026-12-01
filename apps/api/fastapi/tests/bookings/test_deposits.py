@@ -38,7 +38,7 @@ from tests.payments import conftest as payments_conftest
 import_module("src.bookings.outbox_handlers")  # registers bookings.deposit_paid
 stripe_env = payments_conftest.stripe_env
 DEPOSIT = 5000
-DEPOSIT_LINK = "https://pay.example.test/deposit/salon"
+DEPOSIT_LINK = "https://paypal.me/salon"
 PAYMENTS = "/api/v1/payments"
 
 

@@ -20,6 +20,13 @@ export type ManagedOrganiser = {
   organisation_id?: string | null;
   logo_file_id?: string | null;
   brand_color?: string | null;
+  website_url?: string | null;
+  public_email?: string | null;
+  public_phone?: string | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  tiktok?: string | null;
   follower_count: number;
   viewer_following?: boolean | null;
   organisers: OrganiserOption[];

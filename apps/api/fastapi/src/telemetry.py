@@ -5,6 +5,7 @@ import logging
 import os
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from sentry_sdk.integrations.logging import LoggingIntegration
 
@@ -19,8 +20,21 @@ SAFE_TAGS = frozenset({"area", "digest", "org_id", "request_id", "user_id"})
 _OPAQUE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
+# Tags a phone app's error report carries (src/monitoring/service.py). Each has
+# a value rule, so only a code name, a hex digest or a short version gets through.
+CLIENT_ERROR_TAG_RULES = {
+    "app": re.compile(r"[a-z][a-z0-9-]{0,39}"),
+    "error_class": re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}"),
+    "release": re.compile(r"[A-Za-z0-9._+-]{1,32}"),
+}
+
+
 def _tag_allowed(key: str, value: object) -> bool:
-    if key not in SAFE_TAGS or not isinstance(value, str):
+    if not isinstance(value, str):
+        return False
+    if key in CLIENT_ERROR_TAG_RULES:
+        return CLIENT_ERROR_TAG_RULES[key].fullmatch(value) is not None
+    if key not in SAFE_TAGS:
         return False
     return key != "user_id" or _OPAQUE_ID.fullmatch(value) is not None
 
@@ -232,6 +246,54 @@ def _logs_enabled() -> bool:
     }
 
 
+def _origin(url: str) -> str:
+    """The scheme and host of a URL: no userinfo, path, query or fragment."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "<url>"
+    if not parts.scheme or not parts.netloc:
+        return "<url>"
+    return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}"
+
+
+#: The only HTTP breadcrumb fields that may leave the process. The SDK also records
+#: ``http.query`` and ``http.fragment``, which can carry a secret token.
+_HTTP_CRUMB_KEYS = frozenset({"method", "status_code", "reason"})
+
+
+def scrub_sentry_breadcrumb(
+    crumb: dict[str, Any], _hint: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Keep an HTTP breadcrumb's method, status and host only, never its path or query.
+
+    The HTTP client integrations record the full URL plus ``http.query`` and
+    ``http.fragment``; a path, query or fragment can carry a secret token (#1977).
+    Any breadcrumb that looks like an HTTP one is reduced to the whitelist, and any
+    URL in its message is reduced to scheme and host. Never raises: a breadcrumb
+    that cannot be scrubbed is dropped (returns None).
+    """
+    try:
+        data = crumb.get("data")
+        if isinstance(data, dict) and (
+            "url" in data or any(str(key).startswith("http.") for key in data)
+        ):
+            kept: dict[str, Any] = {
+                key: value for key, value in data.items() if key in _HTTP_CRUMB_KEYS
+            }
+            if isinstance(data.get("url"), str):
+                kept["url"] = _origin(data["url"])
+            crumb["data"] = kept
+        message = crumb.get("message")
+        if isinstance(message, str):
+            crumb["message"] = _URL_TEXT.sub(
+                lambda match: _origin(match.group(0)), message
+            )
+        return crumb
+    except Exception:
+        return None
+
+
 def sentry_options() -> dict[str, Any]:
     return {
         "send_default_pii": False,
@@ -240,6 +302,7 @@ def sentry_options() -> dict[str, Any]:
         "traces_sample_rate": 0.0,
         "before_send": scrub_sentry_event,
         "before_send_transaction": lambda _event, _hint: None,
+        "before_breadcrumb": scrub_sentry_breadcrumb,
         "release": os.environ.get("SENTRY_RELEASE"),
         "enable_logs": _logs_enabled(),
         "before_send_log": scrub_sentry_log,

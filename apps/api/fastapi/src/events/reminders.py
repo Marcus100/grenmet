@@ -103,7 +103,11 @@ async def enqueue_due_reminders(
                 venue=listing.venue,
                 tickets_url=tickets_url,
                 brand=emails.brand(
-                    organiser.name, organiser.brand_color, organiser.logo_file_id
+                    organiser.name,
+                    organiser.brand_color,
+                    organiser.logo_file_id,
+                    email=organiser.public_email,
+                    phone=organiser.public_phone,
                 ),
             )
             if await enqueue_email(

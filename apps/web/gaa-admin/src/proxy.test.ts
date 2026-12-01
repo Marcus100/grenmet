@@ -6,7 +6,16 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://trusted-api:8000",
   getAuthApiPrefix: () => "/api/v1",
   getSessionCookieName: () => "test-session",
+  getAuthConfig: () => ({
+    appName: "gaa-admin",
+    authApiBaseUrl: "http://trusted-api:8000",
+    authApiPrefix: "/api/v1",
+    authAppUrl: "https://auth.test",
+    sessionCookieName: "test-session",
+  }),
 }));
+// startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
+vi.mock("server-only", () => ({}));
 
 const cutover = vi.hoisted(() => ({
   deskUrl: undefined as string | undefined,
@@ -27,6 +36,8 @@ function runsProxyOn(pathname: string): boolean {
     new RegExp(`^${pattern}$`, "u").test(pathname)
   );
 }
+
+const STATE_SHAPE = /^[A-Za-z0-9_-]+$/u;
 
 describe("proxy matcher", () => {
   it("guards the wxwatch pages", () => {
@@ -168,4 +179,35 @@ it("keeps legacy CAP routing when cutover is off", () => {
   expect(proxy(adminRequest(path)).headers.get("location")).toBe(
     "https://admin.test/signin?returnTo=%2Fcap%2Fadmin%2Fnew"
   );
+});
+
+it("sends signed-out /signin visitors to auth in one hop, keeping the return path and state cookie", () => {
+  const response = proxy(
+    new NextRequest("https://admin.test/signin?returnTo=%2Fcap%2Fprofiles")
+  );
+  expect(response.status).toBe(307);
+  const location = new URL(response.headers.get("location") ?? "");
+  expect(location.origin).toBe("https://auth.test");
+  expect(location.pathname).toBe("/continue");
+  expect(location.searchParams.get("app")).toBe("gaa-admin");
+  expect(location.searchParams.get("state")).toMatch(STATE_SHAPE);
+  const cookie = response.headers.get("set-cookie") ?? "";
+  expect(cookie).toContain("test-session_sso=");
+  // The cookie value is the encoded return path, serialised once more.
+  expect(cookie).toContain(
+    encodeURIComponent(encodeURIComponent("/cap/profiles"))
+  );
+  expect(cookie).toContain("Path=/auth");
+});
+
+it("serves the expired sign-in page instead of starting another sign-in", () => {
+  const response = proxy(
+    new NextRequest("https://admin.test/signin?sign_in=expired&returnTo=%2Fhr")
+  );
+  // NextResponse.next(): no redirect, no state cookie, so the page can render
+  // "Sign-in did not finish" without looping between auth and the callback.
+  expect(response.status).toBe(200);
+  expect(response.headers.get("location")).toBeNull();
+  expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  expect(response.headers.get("set-cookie")).toBeNull();
 });

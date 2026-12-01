@@ -10,8 +10,27 @@ export const bookingPublicServiceSchema = z.object({
   name: z.string(),
   category: z.union([z.string(), z.null()]),
   description: z.union([z.string(), z.null()]),
-  duration_min: z.int(),
-  price_minor: z.int(),
+  duration_min: z
+    .int()
+    .describe("The shortest length, or the only one (see `duration_max_min`)."),
+  duration_max_min: z
+    .union([z.int(), z.null()])
+    .optional()
+    .describe("The longest length when the providers differ, else null."),
+  duration_varies: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'The length differs between providers: show it as "From <length>". `duration_min` is the shortest.'
+    ),
+  price_minor: z
+    .int()
+    .describe("The lowest price across the providers, or the only price."),
+  price_max_minor: z
+    .union([z.int(), z.null()])
+    .optional()
+    .describe("The highest price when the providers differ, else null."),
   price_varies: z
     .boolean()
     .optional()

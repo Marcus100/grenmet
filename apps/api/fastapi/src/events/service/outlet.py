@@ -310,6 +310,8 @@ async def sale_views(
 ) -> list[schemas.OutletSale]:
     if not orders:
         return []
+    organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
+    contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
     rows: list[Any] = list(
         (
             await db.execute(
@@ -374,8 +376,8 @@ async def sale_views(
             currency=_CURRENCY.validate_python(order.currency),
             total_minor=order.total_minor,
             collected_minor=order.collected_minor,
-            buyer_name=order.buyer_name,
-            buyer_phone=order.buyer_phone,
+            buyer_name=buyer_contacts.buyer_view(order, contacts).name,
+            buyer_phone=buyer_contacts.buyer_view(order, contacts).phone,
             sold_by_name=names.get(order.sold_by) if order.sold_by else None,
             till_session_id=order.till_session_id,
             created_at=order.created_at,

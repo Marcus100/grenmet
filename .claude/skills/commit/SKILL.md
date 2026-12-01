@@ -58,7 +58,8 @@ Claude Code fills these in; in Codex, run the commands.
    3. Get the fresh-context review of that head, write it to a file and post it,
       naming the reviewer: `gh pr comment <num> --body-file <file>`. Fix or
       answer each finding. A `risk:high` PR also needs a clean
-      `security-reviewer` pass, named in the PR body. For a cross-tool review,
+      `security-reviewer` pass, named in the PR body, and a cross-family review
+      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review,
       post the block from `pnpm agents:handoff` as a PR comment the same way.
    4. Both owner-merge groups stop after CI and review. The hook refuses an
       agent merge of an enforcement file outright; for an agent-rules file it
@@ -83,8 +84,10 @@ Claude Code fills these in; in Codex, run the commands.
       say "not merged", quote the blocker verbatim, and set the step 7 outcome
       to `blocked` or `manual` with that reason. Never end with an open PR
       nobody was told about. For an agent-rules PR send a separate alert that
-      lists the files changed. Use `PushNotification` when the session has it;
-      otherwise comment on the open issue labelled `factory-landed`.
+      lists the files changed. Use `PushNotification` when the session has it.
+      There is no fallback until the owner creates the `factory-landed` issue
+      (`docs/agents/factory.md` → Follow-ups): without the tool, say in your
+      report that no alert was sent.
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,
@@ -93,9 +96,10 @@ Claude Code fills these in; in Codex, run the commands.
    Full rule: `docs/agents/workflow.md` → Merging into dev.
 
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
-   Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. Open
-   or update the staging PR (following `/release`) only when the owner asks for
-   it; the owner reviews and merges into `staging` (agents do not arm auto-merge).
+   Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
+   staging PR (following `/release`) is opened or updated only by the Scrum Master
+   at the Tuesday 09:00 cut or when the owner asks (`docs/scrum.md`); the owner
+   reviews and merges into `staging` (agents do not arm auto-merge).
    Main merges and production publication or deployment still require separate
    authorization.
 

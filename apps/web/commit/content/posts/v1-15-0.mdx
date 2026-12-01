@@ -1,0 +1,105 @@
+---
+title: A bot check on public forms, short booking references and safer rollbacks
+summary: Version 1.15.0 turns on Cloudflare Turnstile for booking, contact and newsletter forms, gives every booking a short reference, adds private client notes and Book again reminders, and makes production deploys stop on a stale backup or an image older than its databases.
+date: 2026-11-30
+release: 1.15.0
+---
+
+Version 1.15.0 carries the work merged after v1.14.0. It spans Bookings,
+weather alerts, privacy and the deploy itself.
+
+### A bot check on public forms
+
+Booking requests, contact forms and newsletter sign-ups now ask Cloudflare
+Turnstile to check that a person is sending them. Most visitors never see a
+puzzle. A form without a valid check is refused, which stops automated spam
+before it reaches a business or an inbox. The barrels.gd contact form shows the
+check too.
+
+If it ever blocks real customers, one setting and a redeploy switch it off
+for every site that follows the global setting, with no new code. A site set
+to always check keeps checking with its own key until that site's setting is
+changed too.
+
+### Bookings
+
+- **Short booking references:** every new booking gets a short reference from
+  its business, such as `SAL-1001`, that staff and clients can read out. Each
+  business has a prefix and a counter, and a booking takes the next number in
+  the same transaction that saves it, so references are unique per business.
+  Staff can find a booking by its reference in Studio. A reference is a label
+  for looking a booking up, never a key to it: manage links are unchanged.
+- **Private client notes** for staff, with the full history of every change.
+- **Book again reminders** that clients choose when they book and can stop at
+  any time.
+- **Block a time** straight from the Studio agenda.
+- **WiPay deposits, in test mode only:** a business can connect WiPay and take a
+  test deposit. Live WiPay payments stay off until Barrels approves each
+  business. A business with a deposit but no online way to pay now has the
+  deposit paid in the salon, instead of waiting for staff to record it.
+- **Studio fixes:** a page error on the booking detail is gone, removing a
+  photo, logo or cover explains what happens, and emailed codes are capped per
+  address across businesses.
+
+The Babydoll Beauty Bar portfolio page now shows twelve photos from the studio
+in place of its "Photo coming soon" tiles.
+
+### Events
+
+- **Online buyers are contacts:** online ticket buyers become the business's
+  contacts, so a request to erase them now reaches them too.
+- **Queued refunds:** a queued refund can no longer have its amount changed.
+
+### Weather and CAP alerts
+
+- **Alert areas:** forecasters can edit and delete predefined alert areas.
+- **Sharing:** public alert pages have share buttons.
+- **Partner webhooks:** staff can create and update, from the CAP desk, the
+  webhooks that send alerts to partners. Their signing secrets are now
+  encrypted in the database.
+- **Tropical systems:** editing one needs its own permission, and its change
+  history can only be added to.
+
+### Privacy and accounts
+
+- **Account deletion** keeps an anonymous handle, and the account holder can
+  choose to erase their business contacts too.
+- **The mail log** is kept for 90 days. Deleting an account ends its lists and
+  invitations.
+- **Removed booking photos** stop being served at once.
+- **Sentry:** the scrubbing of personal data from performance data now provably
+  runs in every web app.
+
+### Reliability and safety
+
+- **Backup check enforced:** a production deploy now stops if the newest backup
+  is too old or cannot be read.
+- **Safer rollbacks:** the API refuses to start an image that is older than any
+  of its databases, with a clear message, instead of failing halfway through.
+- **Postgres and workers:** Postgres is protected from the out-of-memory killer,
+  and workers finish their jobs before shutting down.
+- **Email sends** are bounded, retried safely, sent only after the data is
+  saved, and drained on shutdown.
+- **Payments:** refunds and invoice payments cannot be applied twice, and the
+  Stripe Connect onboarding routes are rate limited.
+
+### Commerce, first slice
+
+The groundwork for Shop Keeper and Salesbus: a product catalogue with a price
+history that can only be added to, behind owner and admin permissions. There
+are no screens yet.
+
+### For AI search
+
+Every public site publishes an `llms.txt`, and the Bookings sitemap lists
+businesses.
+
+### Upgrades
+
+FastAPI 0.165, Python patch and minor updates, and npm minor and patch updates.
+
+### A rollback note
+
+Do not roll back past v1.15.0 without a plan. About ten minutes after the new
+worker starts, it re-encrypts the CAP webhook secrets. An older image would sign
+deliveries with the encrypted value, so partners would reject them.

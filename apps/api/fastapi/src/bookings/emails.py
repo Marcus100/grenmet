@@ -8,7 +8,7 @@ nothing here knows a site's address. No ticket codes or QR tokens appear here; t
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -44,7 +44,8 @@ class BookingEmail:
     account_invite_url: str | None = None
     #: Service length in minutes (the calendar end and "duration" in the When row).
     duration_min: int | None = None
-    #: Short booking reference (the first eight characters of the booking id).
+    #: Short booking reference, such as BBB-1001. Older bookings without one show
+    #: the first eight characters of the booking id.
     reference: str | None = None
     #: Changes inside this many hours of the start are arranged with the business.
     cancel_cutoff_hours: int | None = None
@@ -675,4 +676,40 @@ def studio_notice(mail: BookingEmail, *, event: str) -> layout.EmailCard:
     )
     return layout.with_subject(
         f"Booking {event}: {mail.customer_name} ({mail.service_name})", card
+    )
+
+
+def waitlist_slot_opened(
+    *,
+    business: str,
+    service_name: str,
+    day: date,
+    window_text: str,
+    book_url: str,
+    leave_url: str,
+) -> layout.EmailCard:
+    """A time opened on a day the customer asked to be told about (#2054). Nothing
+    is held: the link opens the business's booking page, and the first to book
+    gets the time. Every mail carries the leave link."""
+    when = f"{day:%A} {day.day} {day:%B}"
+    return layout.with_subject(
+        f"A time opened for {service_name} at {business}",
+        layout.EmailCard(
+            eyebrow=business,
+            chip=layout.Chip("Time opened"),
+            title=f"A time opened for {service_name}",
+            paragraphs=(
+                f"A time opened on {when}, {window_text}, for {service_name} with "
+                f"{business}.",
+                "Times are not held for anyone: the first person to book gets it.",
+            ),
+            rows=(),
+            primary=layout.Action("See open times", book_url),
+            quiet="No longer interested?",
+            quiet_link=layout.Action("Leave the waitlist", leave_url),
+            footer=(
+                f"You are getting this email because you asked to be told when a time "
+                f"opened with {business}. We send it at most three times for each request."
+            ),
+        ),
     )

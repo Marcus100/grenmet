@@ -1,7 +1,7 @@
 """Manage links in every customer mail, minted on demand (see ``manage_link``).
 
 The confirmed, reminder, customer and staff reschedule, and deposit-paid mails
-carry a signed link. The cancellation mail carries none. The legacy random token
+carry a later link (readable, ``test_readable_later_links.py``, or signed). The cancellation mail carries none. The legacy random token
 keeps working, and the signed link opens the booking only while it is valid.
 """
 
@@ -75,7 +75,9 @@ async def test_the_confirmed_mail_carries_a_link_that_opens_the_booking(
     token = _manage_token(
         await _mail_html(db_async, studio.org_id, f"booking-confirmed:{booking_id}")
     )
-    assert manage_link.is_signed(token)
+    # A booking with a readable address gets the readable later link (#1952).
+    assert not manage_link.is_signed(token)
+    assert token.startswith(receipt["booking"]["reference"] + "-")
     assert token != receipt["manage_token"]
     opened = await _open(async_client, token)
     assert opened.status_code == 200

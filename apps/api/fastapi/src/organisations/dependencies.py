@@ -23,7 +23,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, Header, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials
@@ -35,12 +34,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth import privileged_mfa
 from src.auth.app_dependencies import unauthorized, user_for_app
-from src.auth.config import auth_settings
 from src.auth.eligibility import is_eligible_for_app
 from src.auth.models import User
 from src.auth.permissions import EVENTS_OPS_KEYS
 from src.auth.policy import has_role_permission
-from src.auth.utils import ALGORITHM
+from src.auth.utils import decode_access_token
 from src.dependencies import (
     AccountUser,
     SessionDep,
@@ -122,13 +120,7 @@ async def resolve_org_context(
 def decode_bearer(credentials: HTTPAuthorizationCredentials) -> TokenPayload:
     """Validate a bearer JWT and return its payload with a UUID ``sub`` (401 else)."""
     try:
-        payload = TokenPayload(
-            **jwt.decode(
-                credentials.credentials,
-                auth_settings.SECRET_KEY,
-                algorithms=[ALGORITHM],
-            )
-        )
+        payload = TokenPayload(**decode_access_token(credentials.credentials))
         uuid.UUID(payload.sub or "")
     except InvalidTokenError, ValidationError, ValueError:
         raise unauthorized() from None

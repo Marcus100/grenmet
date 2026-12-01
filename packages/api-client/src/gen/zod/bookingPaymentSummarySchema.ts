@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 import { bookingPaymentStatusSchema } from "./bookingPaymentStatusSchema.js";
 
 export const bookingPaymentSummarySchema = z
@@ -12,6 +13,9 @@ export const bookingPaymentSummarySchema = z
       "`due`: the slot is held until the payment arrives. `paid`: received (`refunded_minor` may show a partial refund). `refunded`: handed back in full. `unpaid`: the booking closed without a payment."
     ),
     amount_minor: z.int().describe("What was due at booking."),
+    payment_kind: bookingPaymentKindSchema.describe(
+      '`deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say "Pay your deposit" or "Pay now" by it.'
+    ),
     paid_minor: z.int(),
     refunded_minor: z.int(),
     balance_at_salon_minor: z

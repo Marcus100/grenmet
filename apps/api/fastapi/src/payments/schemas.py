@@ -317,6 +317,14 @@ class MerchantAccountUpsert(BaseModel):
         description="The signing secret WiPay shows once for the webhook endpoint.",
     )
 
+    @field_validator("account_number", "api_key", "webhook_secret", mode="before")
+    @classmethod
+    def _blank_keeps_stored(cls, value: object) -> object:
+        # A blank field keeps the stored value, as an omitted one does.
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
 
 class MerchantAccountPublic(BaseModel):
     provider: ProviderKey

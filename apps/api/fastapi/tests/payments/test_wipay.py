@@ -4,11 +4,15 @@ Pure cases need no database. The flow cases run the real routes against the test
 database with WiPay's hosted checkout stubbed over httpx.MockTransport.
 """
 
+import subprocess
+import sys
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -76,6 +80,7 @@ def _provider(
         account_number=WIPAY_ACCOUNT_NUMBER,
         api_key=WIPAY_API_KEY,
         webhook_secret=WIPAY_WEBHOOK_SECRET,
+        config_version=1,
         config=config or PaymentsConfig(WIPAY_RESPONSE_URL=WIPAY_RESPONSE_URL),
     )
 
@@ -279,7 +284,10 @@ def test_a_verified_success_webhook_credits_our_amount_under_the_transaction_key
     assert event.amount_minor == 5000
 
 
-def test_a_success_webhook_without_a_verifiable_hash_is_not_credited() -> None:
+def test_a_success_webhook_without_a_hash_is_refused_so_wipay_retries() -> None:
+    # Decision (#2124 item 4): the docs read so far do not say the hash may be absent
+    # from a webhook, so it is not credited on the HMAC alone. A 503 makes WiPay retry
+    # and keeps the payment open; the owner confirms WiPay's behaviour before live.
     intent = _intent()
     envelope = payment_webhook(
         "payment.success",
@@ -288,10 +296,8 @@ def test_a_success_webhook_without_a_verifiable_hash_is_not_credited() -> None:
         amount_minor=5000,
         with_hash=False,
     )
-    assert (
-        wipay.webhook_event(intent, envelope, api_key=WIPAY_API_KEY).kind
-        is EventKind.IGNORED
-    )
+    with pytest.raises(ProviderUnavailableError):
+        wipay.webhook_event(intent, envelope, api_key=WIPAY_API_KEY)
 
 
 def test_a_success_webhook_with_a_forged_hash_is_not_credited() -> None:
@@ -807,3 +813,60 @@ def test_the_wipay_test_source_has_a_builder_and_no_fallback_is_needed() -> None
         return_urls.resolve(deposit_payments.TEST_SOURCE_TYPE, None, PaymentsConfig())
         is None
     )
+
+
+def test_the_test_checkout_builder_is_registered_once_the_app_is_built() -> None:
+    """Importing the app alone registers the return address for the sandbox test checkout
+    (the bookings domain registers it through the app's routers). Checked in a fresh
+    interpreter that imports only ``src.main``, so no earlier test's import can stand in
+    for it (#1671, round 3). The source type is defined once, in payments."""
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys\n"
+            "import src.main\n"
+            "from src.payments import return_urls\n"
+            "from src.payments.merchant_accounts import TEST_SOURCE_TYPE\n"
+            "assert 'src.bookings.deposit_payments' in sys.modules\n"
+            "assert TEST_SOURCE_TYPE in return_urls._builders, sorted(return_urls._builders)\n"
+            "deposit = sys.modules['src.bookings.deposit_payments']\n"
+            "assert deposit.TEST_SOURCE_TYPE is TEST_SOURCE_TYPE\n",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_superscript_digit_timestamp_is_refused_not_a_500() -> None:
+    # "²".isdigit() is true but int("²") raises ValueError (#2124 item 5).
+    body, headers = signed_webhook({"id": "e1"}, timestamp=int(NOW))
+    headers["X-WiPay-Webhook-Timestamp"] = "²"
+    with pytest.raises(InvalidCallbackError):
+        wipay.verify_webhook_signature(
+            headers, body, WIPAY_WEBHOOK_SECRET, tolerance_seconds=300, now=NOW
+        )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.example.test/api/v1/payments/public/returns/wipay",
+        "ftp://api.example.test/return",
+        "https:///no-host",
+        "api.example.test/return",
+    ],
+)
+def test_the_return_address_must_be_an_https_url(url: str) -> None:
+    # #2124 item 6: a plain-http or host-less return address is refused at startup.
+    with pytest.raises(ValidationError):
+        PaymentsConfig(WIPAY_RESPONSE_URL=url)
+
+
+def test_an_https_return_address_is_accepted() -> None:
+    config = PaymentsConfig(WIPAY_RESPONSE_URL=WIPAY_RESPONSE_URL)
+    assert config.WIPAY_RESPONSE_URL == WIPAY_RESPONSE_URL

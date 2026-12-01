@@ -5,8 +5,12 @@ import { PeopleSection } from "@/components/studio/settings/settings-sections";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, SECONDARY_ACTION } from "@/components/studio/studio-ui";
 import { requireSession } from "@/lib/session";
-import { loadSettings } from "@/lib/settings-load";
-import { canManageBookings } from "@/lib/studio-view";
+import {
+  loadExternalCalendars,
+  loadOffersByProvider,
+  loadSettings,
+} from "@/lib/settings-load";
+import { canManageBookings, DEFAULT_TIMEZONE } from "@/lib/studio-view";
 
 export const metadata: Metadata = {
   title: "People",
@@ -33,6 +37,12 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
     );
   }
   const { org, data } = loaded;
+  const currency = data.profile?.currency ?? "XCD";
+  const [offers, calendars] = await Promise.all([
+    loadOffersByProvider(session, org.id, data.providers, here),
+    loadExternalCalendars(session, org.id, here),
+  ]);
+  const zone = data.profile?.timezone ?? DEFAULT_TIMEZONE;
 
   return (
     <div className="space-y-6">
@@ -49,10 +59,14 @@ export default async function PeoplePage({ params }: PeoplePageProps) {
       />
       <div className={CARD}>
         <PeopleSection
+          calendars={calendars}
+          currency={currency}
           editable={canManageBookings(org.role)}
+          offers={offers}
           orgSlug={orgSlug}
           providers={data.providers}
           services={data.services}
+          zone={zone}
         />
       </div>
     </div>

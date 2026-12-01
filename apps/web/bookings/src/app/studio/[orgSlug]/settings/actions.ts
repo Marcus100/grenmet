@@ -45,6 +45,13 @@ import {
   type GalleryPhotoView,
 } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
+import { KEPT_BY_API_UNLESS_NAMED } from "@/lib/profile-kept-fields";
+import {
+  type OfferFieldErrors,
+  type OfferState,
+  offerInput,
+} from "@/lib/provider-offers";
+import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
 import { getSession } from "@/lib/session";
@@ -52,6 +59,7 @@ import { parseHours, parseMoney } from "@/lib/settings-view";
 import type { ActionState, ProfileState } from "@/lib/studio-action-state";
 import {
   addGalleryPhoto,
+  clearProviderOffer,
   completeLogoUpload,
   createCalendarFeed,
   createClosure,
@@ -72,6 +80,7 @@ import {
   replaceHours,
   rotateCalendarFeed,
   saveProfile,
+  setProviderOffer,
   updateProvider,
   updateService,
 } from "@/lib/studio-api";
@@ -316,7 +325,8 @@ type ProfileSection =
   | "deposit"
   | "policy"
   | "addons"
-  | "requests";
+  | "requests"
+  | "reminders";
 
 function profileSection(formData: FormData): ProfileSection {
   const value = field(formData, "section");
@@ -325,7 +335,8 @@ function profileSection(formData: FormData): ProfileSection {
     value === "deposit" ||
     value === "policy" ||
     value === "addons" ||
-    value === "requests"
+    value === "requests" ||
+    value === "reminders"
     ? value
     : "profile";
 }
@@ -357,6 +368,22 @@ function storedFields(current: BookingProfilePublic): BookingProfileUpdate {
 }
 
 /**
+ * The stored fields the API would reset if a write left them out, and nothing
+ * else: the body of a section that owns only fields the API keeps. The
+ * payment, contact and other kept settings are not in it, so a concurrent
+ * change to them survives this section's save.
+ */
+function requiredStoredFields(
+  current: BookingProfilePublic
+): BookingProfileUpdate {
+  const body: Record<string, unknown> = { ...storedFields(current) };
+  for (const key of KEPT_BY_API_UNLESS_NAMED) {
+    delete body[key];
+  }
+  return body as BookingProfileUpdate;
+}
+
+/**
  * The values a section keeps when it does not own them: the stored profile, or
  * for a business with no profile yet, blank contacts and the deposit default.
  */
@@ -383,6 +410,7 @@ const SECTION_SAVED: Record<ProfileSection, string> = {
   policy: "Booking policy saved.",
   addons: "Add-ons setting saved.",
   requests: "Booking request settings saved.",
+  reminders: "Reminder setting saved.",
 };
 
 /**
@@ -416,6 +444,9 @@ export async function saveProfileAction(
   }
   if (section === "requests") {
     return saveRequestsSection(orgSlug, auth, formData);
+  }
+  if (section === "reminders") {
+    return saveRemindersSection(orgSlug, auth, formData);
   }
   if (section === "contact") {
     return saveContactSection(orgSlug, auth, formData);
@@ -697,6 +728,38 @@ async function saveRequestsSection(
     return failed(orgSlug, error);
   }
   return saved(orgSlug, SECTION_SAVED.requests);
+}
+
+/**
+ * When the customer's reminder email goes out: 2, 12, 24 or 48 hours before
+ * the appointment. The API takes only those; this checks first. The body
+ * names only `reminder_lead_hours` and the fields the API would otherwise
+ * reset, so it never writes back a stored payment or contact setting.
+ */
+async function saveRemindersSection(
+  orgSlug: string,
+  auth: Granted,
+  formData: FormData
+): Promise<ProfileState> {
+  const lead = checkReminderLead(field(formData, "reminderLeadHours"));
+  if (!lead.ok) {
+    return invalid(lead.message);
+  }
+  try {
+    const current = await currentProfile(auth);
+    if (!current) {
+      return invalid(
+        "Save the business profile first, then choose when reminders go out."
+      );
+    }
+    await saveProfile(auth.accessToken, auth.organisationId, {
+      ...requiredStoredFields(current),
+      reminder_lead_hours: lead.value,
+    });
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return saved(orgSlug, SECTION_SAVED.reminders);
 }
 
 /**
@@ -1624,4 +1687,123 @@ export async function rotateCalendarFeedAction(
   } catch (error) {
     return failed(orgSlug, error);
   }
+}
+
+// --- a provider's own price and length (Settings > People, #2054) ----------------------------
+// Owners and admins set a stylist's own price and/or length for a service they offer. A blank
+// field is the service's own value; both blank clears the override. The API checks the
+// provider and service belong to the organisation and refuses anything else (404).
+
+/** A refused offer save: the message, and the fields the rules named. */
+function offerRefusal(
+  message: string,
+  nextStep: string,
+  fields?: OfferFieldErrors
+): OfferState {
+  return {
+    status: "error",
+    kind: "invalid",
+    message,
+    nextStep,
+    ...(fields ? { fields } : {}),
+  };
+}
+
+/** A saved or cleared offer: the People page shows the new values too. */
+function offerSaved(orgSlug: string, message: string): OfferState {
+  revalidatePath(`/studio/${orgSlug}/settings`);
+  revalidatePath(`/studio/${orgSlug}/people`);
+  return { status: "success", message };
+}
+
+/**
+ * Sets this provider's price and/or length for one service. A blank price or
+ * length uses the service's own value; both blank is the same as clearing.
+ */
+export async function saveProviderOfferAction(
+  orgSlug: string,
+  providerId: string,
+  serviceId: string,
+  _previous: OfferState,
+  formData: FormData
+): Promise<OfferState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  if (!(isUuid(providerId) && isUuid(serviceId))) {
+    return offerRefusal(
+      "That service is no longer offered by this person.",
+      "Reload the settings and try again."
+    );
+  }
+  const input = offerInput(field(formData, "price"), field(formData, "length"));
+  if (!input.ok) {
+    return offerRefusal(
+      input.message,
+      "Fix the highlighted fields.",
+      input.fields
+    );
+  }
+  try {
+    if (input.priceMinor === null && input.durationMin === null) {
+      await clearProviderOffer(
+        auth.accessToken,
+        auth.organisationId,
+        providerId,
+        serviceId
+      );
+      return offerSaved(
+        orgSlug,
+        "Cleared. The service's own price and length apply again."
+      );
+    }
+    await setProviderOffer(
+      auth.accessToken,
+      auth.organisationId,
+      providerId,
+      serviceId,
+      { price_minor: input.priceMinor, duration_min: input.durationMin }
+    );
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return offerSaved(
+    orgSlug,
+    "Saved. Bookings made from now on use this price and length."
+  );
+}
+
+/** Clears this provider's own price and length for one service. */
+export async function clearProviderOfferAction(
+  orgSlug: string,
+  providerId: string,
+  serviceId: string,
+  _previous: OfferState,
+  _formData: FormData
+): Promise<OfferState> {
+  const auth = await authorise(orgSlug);
+  if (!auth.ok) {
+    return auth.state;
+  }
+  if (!(isUuid(providerId) && isUuid(serviceId))) {
+    return offerRefusal(
+      "That service is no longer offered by this person.",
+      "Reload the settings and try again."
+    );
+  }
+  try {
+    await clearProviderOffer(
+      auth.accessToken,
+      auth.organisationId,
+      providerId,
+      serviceId
+    );
+  } catch (error) {
+    return failed(orgSlug, error);
+  }
+  return offerSaved(
+    orgSlug,
+    "Cleared. The service's own price and length apply again."
+  );
 }

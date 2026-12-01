@@ -67,11 +67,13 @@ from src.openapi_responses import (
 from src.rate_limit import limiter, request_ip
 from src.utils.datetime import utc_now
 
-from ..utils import create_access_token
-
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["login"])
+
+
+#: ``auth.session.client_type`` of the session behind a ``POST /auth/token`` token.
+PASSWORD_GRANT_CLIENT_TYPE = "password-grant"
 
 
 def _request_metadata(request: Request) -> tuple[str | None, str | None]:
@@ -156,7 +158,6 @@ async def login_access_token(
     Accounts with 2FA enabled must use /auth/sessions (which carries the TOTP code);
     this legacy OAuth2 endpoint rejects them rather than bypassing 2FA.
     """
-    _ = request
     if await login_lockout.is_locked(form_data.username):
         raise AccountLockedError()
     user = await service.authenticate(
@@ -176,10 +177,25 @@ async def login_access_token(
             400,
         )
     await login_lockout.reset(form_data.username)
+    # Tie the token to a persisted session (#2184): logout-all, a password change
+    # and session revocation end it like every other access token. The session's
+    # secret is never returned, so it cannot be refreshed; it lives as long as the
+    # token and shows in the account's session list, where it can be revoked.
     access_token_expires = service.get_legacy_access_token_expires_delta()
-    return Token(
-        access_token=create_access_token(user.id, expires_delta=access_token_expires)
+    user_agent, ip_address = _request_metadata(request)
+    db_session, _secret = await service.create_session(
+        session=session,
+        user=user,
+        client_type=PASSWORD_GRANT_CLIENT_TYPE,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        expires_delta=access_token_expires,
+        enforce_approval=False,
     )
+    access_token, _expires_at = service.issue_access_token_for_user(
+        user=user, expires_delta=access_token_expires, db_session=db_session
+    )
+    return Token(access_token=access_token)
 
 
 @router.post(
