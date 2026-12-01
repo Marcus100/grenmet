@@ -619,6 +619,7 @@ services:
       SIGNAL_APP_URL: https://signal.${BASE_DOMAIN}
       MBIA_APP_URL: https://mbia.${BASE_DOMAIN}
       EVENTS_APP_URL: https://events.${BASE_DOMAIN}
+      ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
       AUTH_API_V1_STR: /api/v1
       # Sign-in returns only to exact origins (ADR-0043 decision 5); a leading-dot
       # entry such as ".${BASE_DOMAIN}" is ignored. The *_APP_URL values above are

@@ -118,8 +118,22 @@ export function digestOf(reference, docker) {
   return DIGEST.test(digest) ? digest : null;
 }
 
-/** Adds tags to an existing digest, then checks they resolve to it. */
-export function retag(repo, digest, tags, docker) {
+/** How often a just-written tag is read back before the promotion gives up. */
+export const RETAG_READS = 6;
+
+/**
+ * Adds tags to an existing digest, then checks they resolve to it. The registry
+ * can briefly answer "not found" for a tag it has just written (v1.16.0
+ * production, 1 Dec 2026), so a tag that resolves to nothing is read again
+ * after a pause. A tag that resolves to another digest fails at once.
+ */
+export function retag(
+  repo,
+  digest,
+  tags,
+  docker,
+  pause = () => execFileSync("sleep", ["5"])
+) {
   docker([
     "buildx",
     "imagetools",
@@ -128,7 +142,12 @@ export function retag(repo, digest, tags, docker) {
     `${repo}@${digest}`,
   ]);
   for (const tag of tags) {
-    const actual = digestOf(`${repo}:${tag}`, docker);
+    let actual = digestOf(`${repo}:${tag}`, docker);
+    for (let read = 1; actual === null && read < RETAG_READS; read += 1) {
+      console.log(`${repo}:${tag} not readable yet; reading again.`);
+      pause();
+      actual = digestOf(`${repo}:${tag}`, docker);
+    }
     if (actual !== digest)
       throw new Error(
         `${repo}:${tag} resolves to ${actual ?? "nothing"}, expected ${digest}`

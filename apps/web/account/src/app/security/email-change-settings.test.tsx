@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { changeEmailAction, sendEmailChangeCodeAction } from "@/app/actions";
+import { changeEmailAction, sendEmailChangeCodeAction } from "./actions";
 import { EmailChangeSettings } from "./email-change-settings";
 
-vi.mock("@/app/actions", () => ({
+vi.mock("./actions", () => ({
   changeEmailAction: vi.fn(),
   sendEmailChangeCodeAction: vi.fn(),
 }));
