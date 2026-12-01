@@ -1313,6 +1313,73 @@ async def test_a_whole_business_closure_refuses_a_join_on_that_day(
     assert await _entries(db_async, studio) == []
 
 
+async def _extra_hours(
+    client: httpx.AsyncClient, studio: Studio, day: date, start: int, end: int
+) -> None:
+    """Extra hours on one local day, through the provider exceptions route."""
+    created = await client.post(
+        f"{API}/org/providers/{studio.provider_ids[0]}/exceptions",
+        headers=studio.headers,
+        json={
+            "kind": "extra_hours",
+            "starts_at": local_to_utc(day, time(start, 0), GRENADA).isoformat() + "Z",
+            "ends_at": local_to_utc(day, time(end, 0), GRENADA).isoformat() + "Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_an_extra_hours_day_with_no_weekly_hours_takes_joins(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The studio works Mondays, but adds hours for one Sunday: that Sunday shows
+    slots, so a join for it is accepted (#2262 review)."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    sunday = date.fromisoformat(DAY) + timedelta(days=6)
+    await _extra_hours(async_client, studio, sunday, 9, 12)
+    shown = await async_client.get(
+        f"{API}/public/{studio.slug}/availability",
+        params={
+            "service_id": studio.service_id,
+            "first_day": sunday.isoformat(),
+            "last_day": sunday.isoformat(),
+        },
+    )
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["slots"], shown.text
+    joined = await _join(
+        db_async, async_client, studio, _email("sunday"), sunday.isoformat()
+    )
+    assert joined.status_code == 201, joined.text
+
+
+@pytest.mark.usefixtures("code_store")
+async def test_a_closure_on_an_extra_hours_day_still_refuses_the_join(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    sunday = date.fromisoformat(DAY) + timedelta(days=6)
+    await _extra_hours(async_client, studio, sunday, 9, 12)
+    db_async.add(
+        BusinessClosure(
+            organisation_id=studio.org_id,
+            starts_on=sunday,
+            ends_on=sunday,
+            reason="Closed for a funeral",
+        )
+    )
+    await db_async.commit()
+    joined = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, _email("closed-extra"), None, sunday.isoformat()),
+    )
+    assert joined.status_code == 409, joined.text
+    assert joined.json()["code"] == "WAITLIST_DAY_CLOSED"
+
+
 @pytest.mark.usefixtures("code_store")
 async def test_a_fully_booked_working_day_still_takes_joins(
     db_async: AsyncSession, async_client: httpx.AsyncClient

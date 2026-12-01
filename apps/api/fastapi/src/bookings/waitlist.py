@@ -51,6 +51,8 @@ from .exceptions import (
 )
 from .models import (
     WAITLIST_CLOSED,
+    AvailabilityException,
+    BookingExceptionKind,
     BookingProfile,
     BusinessClosure,
     Provider,
@@ -171,7 +173,10 @@ async def _require_working_day(
 ) -> None:
     """Refuse a day with no working hours for the service (or a whole-business closure).
     No time can open on such a day, so an entry there would never be told anything
-    (#2209). A fully booked working day is still accepted."""
+    (#2209). Working hours are the weekly plan plus ``extra_hours`` exceptions that
+    overlap the local day, as availability counts them; a closure still wins, because
+    availability subtracts closures after adding extra hours. A fully booked working
+    day is still accepted."""
     closed = await session.scalar(
         select(BusinessClosure.id)
         .where(
@@ -193,9 +198,31 @@ async def _require_working_day(
         )
         .limit(1)
     )
+    tz = zone(profile.timezone)
+    day_start = local_to_utc(wanted_on, time(0), tz)
+    day_end = local_to_utc(wanted_on + timedelta(days=1), time(0), tz)
+    extra = (
+        select(AvailabilityException.id)
+        .join(Provider, Provider.id == AvailabilityException.provider_id)
+        .join(ProviderService, ProviderService.provider_id == Provider.id)
+        .where(
+            Provider.organisation_id == profile.organisation_id,
+            Provider.active.is_(True),
+            ProviderService.service_id == svc.id,
+            AvailabilityException.kind == BookingExceptionKind.EXTRA_HOURS.value,
+            AvailabilityException.starts_at < day_end,
+            AvailabilityException.ends_at > day_start,
+        )
+        .limit(1)
+    )
     if provider_id is not None:
         hours = hours.where(Provider.id == provider_id)
-    if closed is not None or await session.scalar(hours) is None:
+        extra = extra.where(Provider.id == provider_id)
+    has_hours = (
+        await session.scalar(hours) is not None
+        or await session.scalar(extra) is not None
+    )
+    if closed is not None or not has_hours:
         raise _refuse(
             "WAITLIST_DAY_CLOSED",
             "The business has no working hours on this day, so no time can open.",
