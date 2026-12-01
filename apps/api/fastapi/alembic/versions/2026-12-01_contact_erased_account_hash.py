@@ -11,7 +11,7 @@ No backfill: the account id of a contact erased before this revision is already 
 The downgrade drops the column only.
 
 Revision ID: contacterasedaccount20261201
-Revises: bookingexternalinvalid20261201
+Revises: authsessionreuse20261130
 """
 
 import sqlalchemy as sa
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "contacterasedaccount20261201"
-down_revision = "bookingexternalinvalid20261201"
+down_revision = "authsessionreuse20261130"
 branch_labels = None
 depends_on = None
 
