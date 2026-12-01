@@ -252,7 +252,7 @@ function FeedDetails({
       ) : null}
       {feed.invalid_events > 0 ? (
         <p className="text-sm" role="status">
-          {invalidEventsMessage(feed.invalid_events)}
+          {invalidEventsMessage(feed.invalid_events, editable)}
         </p>
       ) : null}
 
