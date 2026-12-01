@@ -59,7 +59,7 @@ async def test_an_erase_racing_a_notes_save_keeps_the_person_without_notes(
                 arrived.set()
                 await real_refresh(instance, *args, **kwargs)
 
-            other.refresh = refresh_then_signal  # type: ignore[method-assign]
+            monkeypatch.setattr(other, "refresh", refresh_then_signal)
             await contacts_service.erase_contact(other, row)
             await other.commit()
 
@@ -159,7 +159,7 @@ async def test_a_merge_racing_a_notes_save_does_not_deadlock(
                     arrived.set()
                 return await real_scalars(statement, *args, **kwargs)
 
-            other.scalars = scalars_then_signal  # type: ignore[method-assign]
+            monkeypatch.setattr(other, "scalars", scalars_then_signal)
             await contacts_service.merge_contacts(
                 other,
                 actor,
