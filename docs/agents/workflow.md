@@ -134,7 +134,8 @@ Every PR, in this order:
    a PR comment that names the reviewer. A `risk:high` PR also has a clean
    `security-reviewer` pass, named in the PR body, and a cross-family review
    with no blocking finding (below).
-3. Merge, pinned to the reviewed head:
+3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
+   and continue only on exit 0. Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -148,6 +149,35 @@ Every PR, in this order:
    routine PRs went green within minutes on 27 November and sat open and
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
+
+### Review layers
+
+Each layer checks something the others miss, and every result lives on GitHub,
+pinned to the PR head:
+
+- **CI:** the facts. Required checks, `CI Success` and `Build Web Apps` green.
+- **CodeRabbit:** line-level coverage on every push. Every Major or Critical
+  inline finding is answered before the merge, as a reply in its own thread
+  (`gh api repos/Marcus100/grenmet/pulls/<num>/comments/<id>/replies -F body=@<file>`):
+  `Fixed in <sha>` (a commit on the PR), or `Not applicable: <reason>` or
+  `Won't fix: <reason>`. A finding that is outdated and whose file changed later
+  also counts. Minor and Trivial findings are advisory.
+- **Claude `code-reviewer`:** intent, scope and tests; a fresh-context review
+  posted as a PR comment naming the reviewer and the full head sha.
+- **Claude `security-reviewer`:** abuse; required for `risk:high`, as the
+  `Security review:` body line for the head.
+- **Codex:** a cross-family second opinion at high reasoning effort that reads
+  every changed file in full; required for `risk:high`, as a
+  `Cross-family review: Codex` comment naming the head.
+
+A reviewer's claim that something is blocking is verified against the code
+before acting on it. Before any merge, run
+`node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate <num>`)
+and merge only on exit 0, with the command it prints. Exit 1 lists each FAIL;
+exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
+and hand the PR to the owner. The gate reads GitHub over REST only and changes
+nothing; it also checks the `risk:*` label against `risk-tier.mjs` and refuses
+`Co-Authored-By` trailers.
 
 ### Cross-family review for risk:high
 

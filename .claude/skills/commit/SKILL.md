@@ -75,8 +75,13 @@ Claude Code fills these in; in Codex, run the commands.
       `Security review: no open findings (<reviewer>, <sha>)`. A new push means
       a new review and a new line. Then stop and leave the merge to the owner,
       who is the second reviewer (`docs/agents/workflow.md` → Merging into dev).
-   5. Otherwise, once CI is green on the head and the review has no open
-      blocking finding, merge it yourself, alone in its command:
+   5. Otherwise run the merge gate, alone in its command:
+      `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
+      label, the review comments, that every CodeRabbit Major or Critical is
+      answered in its thread, and the commit trailers, all for the current head
+      (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer each
+      FAIL and run it again. Exit 3: owner-merge, stop as in step 4. Only on
+      exit 0, merge it yourself, alone in its command:
       `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could
