@@ -127,20 +127,26 @@ gh api repos/Marcus100/grenmet/environments/production-monitoring/deployment-bra
 
 ### Step 2: create the read-only database role (once per droplet)
 
-The eRegister and WIS2 send checks read four columns of one table, through
-`docker exec` into the database container, as a role that has no password. With
-no password it cannot sign in over the network; it is reachable only from the
-droplet itself. The collector still wraps its query in `BEGIN READ ONLY` with a 3
-second timeout.
+The eRegister and WIS2 send checks read four columns of one table,
+`public.eregister_send`, through `docker exec` into the database container, as a
+role that has no password. With no password it cannot sign in over the network;
+it is reachable only from the droplet itself. The collector still wraps its
+query in `BEGIN READ ONLY` with a 3 second timeout.
 
-- [ ] On each droplet, open `psql` as the database superuser in the eRegister
-  database. The database is `eregister_staging` on staging and `eregister` on
-  production (`EREGISTER_DB_NAME` in `infra/docker/<environment>.env`).
+`eregister_send` is created by the main API migrations, so it lives in the
+**app database**, not the separate eRegister database. The app database is
+`app_staging` on staging and `app_prod` on production (`POSTGRES_DB` in
+`infra/docker/<environment>.env`). The eRegister database needs no grant.
+
+- [ ] On each droplet, open `psql` as the database superuser in the app
+  database. If the role already exists from an earlier version of this step
+  (roles are shared by the whole database server), skip `CREATE ROLE` and the
+  two `ALTER ROLE` lines and run only the grants.
 
 ```bash
-# staging droplet (production: project grenmet, database eregister)
+# staging droplet (production: project grenmet, database app_prod)
 db=$(docker ps -q --filter label=com.docker.compose.project=grenmet-staging --filter label=com.docker.compose.service=db)
-docker exec -it "$db" psql -U "<superuser name from runtime/.env.local>" -d eregister_staging
+docker exec -it "$db" psql -U "<superuser name from runtime/.env.local>" -d app_staging
 ```
 
 ```sql
@@ -148,36 +154,44 @@ CREATE ROLE grenmet_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOINHERIT CONNECTION LIMIT 2;
 ALTER ROLE grenmet_monitor SET default_transaction_read_only = on;
 ALTER ROLE grenmet_monitor SET statement_timeout = '5s';
-GRANT CONNECT ON DATABASE eregister_staging TO grenmet_monitor; -- production: eregister
+-- Run in the app database (app_staging; production: app_prod).
 GRANT USAGE ON SCHEMA public TO grenmet_monitor;
 GRANT SELECT (status, target, next_retry_at, created_at)
   ON public.eregister_send TO grenmet_monitor;
 ```
 
-- [ ] Confirm it can count but cannot read other columns or write:
+  `CONNECT` on the app database comes from PostgreSQL's default grant to
+  `PUBLIC`, so there is no `GRANT CONNECT` line.
+
+- [ ] Confirm it can count the sends:
 
 ```bash
-docker exec -i "$db" psql -U grenmet_monitor -d eregister_staging -c "SELECT COUNT(*) FROM public.eregister_send"      # a number
-docker exec -i "$db" psql -U grenmet_monitor -d eregister_staging -c "SELECT last_error FROM public.eregister_send LIMIT 1"  # permission denied
+docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) FROM public.eregister_send"  # a number
 ```
 
-- [ ] Confirm two negative checks. Another database's tables are denied (the
-  main application database is `app_staging` on staging and `app_prod` on
-  production):
+- [ ] Confirm three negative checks. Another table in the app database is
+  denied:
 
 ```bash
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) FROM public.alembic_version"  # permission denied
+```
+
+  A column other than the four is denied:
+
+```bash
+docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT last_error FROM public.eregister_send LIMIT 1"  # permission denied
 ```
 
   And a network (non-socket) login fails. This connects to the container's own
   network address, not the local socket, without a password:
 
 ```bash
-docker exec -i "$db" sh -c 'psql -w -h "$(hostname -i | cut -d" " -f1)" -U grenmet_monitor -d eregister_staging -c "SELECT 1"'
+docker exec -i "$db" sh -c 'psql -w -h "$(hostname -i | cut -d" " -f1)" -U grenmet_monitor -d app_staging -c "SELECT 1"'
 # fe_sendauth: no password supplied (or password authentication failed)
 ```
 
-  If either command succeeds instead, stop and tell engineering before going on.
+  If any of these commands succeeds instead, stop and tell engineering before
+  going on.
 
 To use a different role name, set `MONITORING_DB_ROLE` (step 5).
 
@@ -299,7 +313,8 @@ for n in 644 645 646 647 648; do gh issue view "$n" --json number,state --jq '"\
 ### #645 eregister-sends
 
 The issue covers two sources, `eregister-sends` (email) and `wis2-sends`, both
-read from the `eregister_send` table.
+read from the `eregister_send` table in the app database (`POSTGRES_DB`:
+`app_staging` or `app_prod`), not the eRegister database.
 
 | Field | Detail |
 | --- | --- |
