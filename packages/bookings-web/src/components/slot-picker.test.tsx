@@ -428,6 +428,9 @@ describe("SlotPicker: days before today and an empty window", () => {
     );
     await screen.findByRole("radio", { name: noTimesName(IN_THREE) });
     await user.click(screen.getByRole("button", { name: "Earlier dates" }));
+    // Today is not in the window before the click, so its chip shows only once
+    // the earlier window has loaded: the negative checks below run on it.
+    await screen.findByRole("radio", { name: noTimesName(TODAY) });
 
     expect(
       screen.queryByRole("radio", {
@@ -435,6 +438,32 @@ describe("SlotPicker: days before today and an empty window", () => {
       })
     ).not.toBeInTheDocument();
     expect(screen.queryByText(nothingFree(PAST))).not.toBeInTheDocument();
+  });
+
+  it("stops Earlier dates at today: the window never starts before today", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<Load>().mockResolvedValue(list([{ starts_at: NOON }]));
+    render(
+      <SlotPicker
+        initialDay={IN_THREE}
+        load={load}
+        onChange={vi.fn()}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+      />
+    );
+    await screen.findByRole("radio", { name: noTimesName(IN_THREE) });
+    await user.click(screen.getByRole("button", { name: "Earlier dates" }));
+    await screen.findByRole("radio", { name: noTimesName(TODAY) });
+
+    // Three days back would start before today: the window starts today instead.
+    expect(
+      screen.getByText(
+        `${formatDay(TODAY)} to ${formatDay(addDays(TODAY, 13))}`
+      )
+    ).toBeInTheDocument();
+    expect(load).toHaveBeenLastCalledWith(TODAY);
   });
 
   it("does not show the join panel for a remembered day before today", async () => {

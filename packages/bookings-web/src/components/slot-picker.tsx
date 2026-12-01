@@ -37,7 +37,9 @@ interface SlotPickerProps {
   reloadKey?: number;
   /**
    * Shown in place of the times when the chosen day (or the window, when no day
-   * is chosen) has no free time: the waitlist's join form.
+   * is chosen) has no free time: the waitlist's join form. Meant to pair with
+   * `showFullDays`: without it only days with times are listed, so a day with no
+   * times is reached only through a link.
    */
   renderNoTimes?: (day: string) => ReactNode;
   /**
@@ -209,10 +211,13 @@ export function SlotPicker({
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
     if (windowStart) {
+      // Earlier dates stop at today: a window never starts before it.
+      const moved = addDays(windowStart, by * WINDOW_DAYS);
+      const start = today && moved < today ? today : moved;
       setDay(null);
       onDayChangeRef.current?.(null);
       onChange(null);
-      setRequest({ start: addDays(windowStart, by * WINDOW_DAYS) });
+      setRequest({ start });
     }
   };
   const rangeLabel = windowStart
