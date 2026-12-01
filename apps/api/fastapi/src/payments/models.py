@@ -170,6 +170,12 @@ class Refund(Base):
         ForeignKey("payments.intent.id"), index=True
     )
     amount_minor: Mapped[int]
+    #: True when the request that made this refund omitted the amount (it meant the
+    #: whole refundable balance at that moment). A replay under the same key then keeps
+    #: this amount instead of recomputing the balance (#2207).
+    requested_full_balance: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     reason: Mapped[str] = mapped_column(sa.Text)
     status: Mapped[str] = mapped_column(String(10), default=RefundStatus.PENDING.value)
     provider_ref: Mapped[str | None] = mapped_column(String(200))

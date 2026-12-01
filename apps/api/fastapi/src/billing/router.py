@@ -12,6 +12,7 @@ from .schemas import (
     AppSubscriptionCheckoutCreate,
     AppSubscriptionCheckoutPublic,
     AppSubscriptionListPublic,
+    BillingPortalSessionPublic,
     CheckoutSessionPublic,
     WebhookReceivedPublic,
 )
@@ -126,6 +127,48 @@ async def create_app_subscription_checkout(
     )
     await session.commit()
     return result
+
+
+@router.post(
+    "/org/portal-session",
+    response_model=BillingPortalSessionPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Open the Stripe Customer Portal",
+    description=(
+        "Create a Stripe Customer Portal session for the organisation's own Stripe "
+        "customer, so its admin or owner can cancel the plan, update the card and see "
+        "invoices. Returns the Stripe URL; Stripe returns the customer to the "
+        "organisation's studio plan page. Cancelling stops at the end of the paid "
+        "period. 409 when the organisation has no billing account yet; 503 when the "
+        "portal is not set up in Stripe or live mode refuses the key. Organisation "
+        "admins and owners only, signed in with an account or the bookings studio "
+        "session."
+    ),
+    operation_id="billingCreateOrgPortalSession",
+    tags=["billing"],
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        **CONFLICT,
+        502: {"description": "Stripe request failed"},
+        503: {
+            "description": (
+                "Billing is not configured, the Customer Portal is not set up in "
+                "Stripe, or the Stripe key does not match the billing mode"
+            )
+        },
+    },
+)
+async def create_org_portal_session(
+    *, session: SessionDep, org: BillingOrgAdmin, gateway: StripeGatewayDep
+) -> Any:
+    url = await app_subscriptions.create_billing_portal_session(
+        session,
+        gateway=gateway,
+        organisation_id=org.organisation_id,
+        organisation_slug=org.organisation.slug,
+    )
+    return BillingPortalSessionPublic(url=url)
 
 
 @router.post(

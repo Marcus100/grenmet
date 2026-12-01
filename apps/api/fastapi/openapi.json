@@ -2943,6 +2943,109 @@
         }
       }
     },
+    "/api/v1/billing/org/portal-session": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "summary": "Open the Stripe Customer Portal",
+        "description": "Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 503 when the portal is not set up in Stripe or live mode refuses the key. Organisation admins and owners only, signed in with an account or the bookings studio session.",
+        "operationId": "billingCreateOrgPortalSession",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPortalSessionPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Stripe request failed"
+          },
+          "503": {
+            "description": "Billing is not configured, the Customer Portal is not set up in Stripe, or the Stripe key does not match the billing mode"
+          }
+        }
+      }
+    },
     "/api/v1/billing/customers": {
       "get": {
         "tags": [
@@ -91215,6 +91318,20 @@
         ],
         "title": "BaseUnit",
         "description": "The unit a product is counted in. Quantities arrive with the stock slice."
+      },
+      "BillingPortalSessionPublic": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "BillingPortalSessionPublic",
+        "description": "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
       },
       "Body_authLoginAccessToken": {
         "properties": {

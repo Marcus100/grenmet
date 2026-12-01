@@ -13,11 +13,16 @@ import {
   billingFailureNeedsReport,
   PLAN_ADMIN_REQUIRED,
 } from "@/lib/billing-errors";
-import { BOOKINGS_PLAN_KEY, isStripeCheckoutUrl } from "@/lib/billing-plan";
+import {
+  BOOKINGS_PLAN_KEY,
+  isBillingPortalUrl,
+  isStripeCheckoutUrl,
+} from "@/lib/billing-plan";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import type { ActionState } from "@/lib/studio-action-state";
 import {
+  createBillingPortalSession,
   findOrganisation,
   startAppSubscriptionCheckout,
 } from "@/lib/studio-api";
@@ -86,5 +91,68 @@ export async function startSubscriptionAction(
   // Outside the try: redirect() throws to Next to perform the navigation. The URL
   // was just checked to be Stripe's checkout over HTTPS, so the cast only tells the
   // typed-routes check that an external address is intended here.
+  redirect(url as Route);
+}
+
+// Opens the Stripe Customer Portal (cancel, card, invoices) for this organisation's
+// own customer. The API builds the URL and re-checks the role; the browser is sent
+// only to billing.stripe.com over HTTPS, checked here before the redirect.
+export async function openBillingPortalAction(
+  _previous: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const orgSlug = String(formData.get("orgSlug") ?? "");
+  const returnTo = `/studio/${orgSlug}/plan`;
+  if (!SLUG.test(orgSlug)) {
+    return fail({
+      kind: "not_found",
+      message: "We could not find that business.",
+      nextStep: "Go back to your businesses and choose again.",
+    });
+  }
+  const session = await getSession();
+  if (!session) {
+    redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+  }
+
+  let url: string;
+  try {
+    const org = await findOrganisation(session.accessToken, orgSlug);
+    if (!org) {
+      return fail({
+        kind: "not_found",
+        message: "We could not find that business.",
+        nextStep: "Go back to your businesses and choose again.",
+      });
+    }
+    if (!canManageBookings(org.role)) {
+      return fail(PLAN_ADMIN_REQUIRED);
+    }
+    const portal = await createBillingPortalSession(
+      session.accessToken,
+      org.id
+    );
+    url = portal.url;
+  } catch (error) {
+    const failure = billingFailure(error);
+    if (billingFailureNeedsReport(error)) {
+      reportError(error, "studio");
+    }
+    return fail(failure);
+  }
+
+  if (!isBillingPortalUrl(url)) {
+    reportError(
+      new Error("Billing portal URL is not a Stripe billing page"),
+      "studio"
+    );
+    return fail({
+      kind: "unavailable",
+      message: "Billing did not return the billing page.",
+      nextStep: "Try again in a moment. If it keeps happening, tell Barrels.",
+    });
+  }
+  // Outside the try: redirect() throws to Next to perform the navigation. The URL
+  // was just checked to be Stripe's billing page over HTTPS.
   redirect(url as Route);
 }

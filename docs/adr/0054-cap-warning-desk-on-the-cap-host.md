@@ -69,6 +69,9 @@ Option 2, run in parallel with GAA Admin's desk until GMS signs off:
 - The public host now carries staff traffic: a cache rule mistake could store a
   staff page. Headers say `no-store`, an e2e smoke checks them, and the
   acceptance script checks them on staging.
-- Cutover (redirect `gms.../cap` to the desk) and retiring GAA Admin's CAP
-  screens are later, separate decisions. Admin screens (settings, areas, feeds,
-  profiles, import, audit) still need porting first.
+- Cutover and retirement are separate steps. The desk now has every GAA Admin
+  CAP screen (settings, areas, feeds, profiles, import, audit, integrations), plus
+  escalations, matrix and statistics, so no porting is left. The cutover is the
+  `CAP_DESK_CUTOVER` switch on GAA Admin (307 redirects from `/cap/*` to the desk;
+  see docs/deployment.md, "CAP desk cutover"). Removing GAA Admin's CAP pages waits
+  until the cutover has run in production (issue #1656, #1721 item 2).

@@ -89,6 +89,7 @@ describe("invoice panels", () => {
   it("offers only manual payment methods, prefilled with the balance", () => {
     const { container } = render(
       <PaymentPanel
+        formKey="first"
         idempotencyKey="5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001"
         invoice={invoice}
         today="2026-10-21"
