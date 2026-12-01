@@ -1,7 +1,15 @@
 import type { ExternalCalendarFeedPublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const RE_ASK_A_MANAGER = /Ask someone who manages this calendar/u;
+const RE_USE_REFRESH_NOW = /use Refresh now/u;
 const actions = vi.hoisted(() => ({
   connectExternalCalendarAction: vi.fn(),
   refreshExternalCalendarAction: vi.fn(),
@@ -40,10 +48,12 @@ const RE_YOU_CAN_REFRESH_IT_AGAIN =
   /You can refresh it again in about a minute/u;
 const RE_CALENDAR_CONNECTED_ITS_BUSY_TIMES_2 =
   /Calendar connected\. Its busy times/u;
-const RE_EVENTS_IN_THE_LAST_READ =
-  /2 events in the last read could not be used/u;
-const RE_COULD_NOT_BE_USED_AND = /could not be used and was skipped/u;
-const RE_EVENTS_IN_THE_LAST_READ_4 = /events in the last read/u;
+const RE_COULD_NOT_BE_READ = /could not be read/u;
+const RE_THREE_EVENTS_NOT_READ =
+  /^3 events in this calendar could not be read/u;
+const RE_ONE_EVENT_NOT_READ = /^1 event in this calendar could not be read/u;
+const RE_CHECK_THOSE_EVENTS = /Check those events in your calendar app/u;
+const RE_REFRESH_NOW_ONCE = /Refresh now/u;
 
 const RE_CALENDAR_LINKS_START_WITH_HTTPS_3 = RE_CALENDAR_LINKS_START_WITH_HTTPS;
 const RE_CALENDAR_LINKS_START_WITH_HTTPS_4 =
@@ -317,6 +327,40 @@ describe("owner controls", () => {
   });
 });
 
+describe("closing the confirm step during a removal", () => {
+  it("cannot close while the removal runs, so a late refusal stays visible", async () => {
+    let refuse: (value: unknown) => void = () => undefined;
+    actions.removeExternalCalendarAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = resolve;
+        })
+    );
+    section({ feed: feed() });
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+
+    const keep = screen.getByRole("button", { name: "Keep it" });
+    await waitFor(() => expect(keep).toBeDisabled());
+    fireEvent.click(keep);
+    expect(screen.getByText("Remove this calendar?")).toBeInTheDocument();
+
+    act(() => {
+      refuse({
+        status: "error",
+        kind: "forbidden",
+        message: "You need admin access to change calendars.",
+        nextStep:
+          "Ask the business owner to make you an admin, then try again.",
+      });
+    });
+    expect(
+      await screen.findByText("You need admin access to change calendars.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeEnabled();
+  });
+});
+
 describe("results survive the card changing", () => {
   it("shows a refused remove inside the confirm step", async () => {
     actions.removeExternalCalendarAction.mockImplementation(async () => ({
@@ -328,9 +372,14 @@ describe("results survive the card changing", () => {
     section({ feed: feed() });
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
-    expect(
-      await screen.findByText("You need admin access to change calendars.")
-    ).toBeInTheDocument();
+    const refusal = await screen.findByText(
+      "You need admin access to change calendars."
+    );
+    // Inside the confirm panel, not below it, and announced as an alert.
+    const panel = screen.getByText("Remove this calendar?").parentElement;
+    expect(panel).not.toBeNull();
+    expect(panel?.contains(refusal)).toBe(true);
+    expect(refusal.closest("[role='alert']")).not.toBeNull();
   });
 
   it("shows a successful connect, which the card replaces on revalidation", async () => {
@@ -447,6 +496,22 @@ describe("the action that ran last is the one shown", () => {
 });
 
 describe("one switch change at a time", () => {
+  it("accepts the next switch change once the first has finished", async () => {
+    actions.setExternalCalendarEnabledAction.mockImplementation(async () => ({
+      status: "idle",
+    }));
+    section({ feed: feed({ enabled: true }) });
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(1)
+    );
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(2)
+    );
+  });
+
   it("sends a single change when the switch is clicked twice before it finishes", async () => {
     actions.setExternalCalendarEnabledAction.mockImplementation(
       () => new Promise(() => undefined)
@@ -469,20 +534,34 @@ describe("one switch change at a time", () => {
 });
 
 describe("invalid events", () => {
-  it("says how many events were skipped when there are some", () => {
-    const { unmount } = section({ feed: feed({ invalid_events: 2 }) });
-    expect(screen.getByText(RE_EVENTS_IN_THE_LAST_READ)).toBeInTheDocument();
-    unmount();
+  it("shows no message when every event could be read", () => {
     section({ feed: feed({ invalid_events: 0 }) });
-    expect(screen.queryByText(RE_COULD_NOT_BE_USED_AND)).toBeNull();
-    expect(screen.queryByText(RE_EVENTS_IN_THE_LAST_READ_4)).toBeNull();
+    expect(screen.queryByText(RE_COULD_NOT_BE_READ)).toBeNull();
+  });
+
+  it("says how many events could not be read and what to do, on the calendar card", () => {
+    section({ feed: feed({ invalid_events: 3 }) });
+    const message = screen.getByText(RE_THREE_EVENTS_NOT_READ);
+    expect(message).toHaveAttribute("role", "status");
+    expect(message).toHaveTextContent(RE_CHECK_THOSE_EVENTS);
+    expect(message).toHaveTextContent(RE_REFRESH_NOW_ONCE);
+  });
+
+  it("uses the singular for one event", () => {
+    section({ feed: feed({ invalid_events: 1 }) });
+    expect(screen.getByText(RE_ONE_EVENT_NOT_READ)).toBeInTheDocument();
   });
 });
 
 describe("read-only role", () => {
   it("shows the status and last read, with no switch, refresh or remove", () => {
-    section({ editable: false, feed: feed({ recurring_skipped: 2 }) });
+    section({
+      editable: false,
+      feed: feed({ invalid_events: 2, recurring_skipped: 2 }),
+    });
     expect(screen.getByText("Up to date")).toBeInTheDocument();
+    expect(screen.getByText(RE_ASK_A_MANAGER)).toBeInTheDocument();
+    expect(screen.queryByText(RE_USE_REFRESH_NOW)).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Refresh now" })).toBeNull();
     expect(

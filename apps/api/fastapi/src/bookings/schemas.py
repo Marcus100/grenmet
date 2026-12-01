@@ -1623,6 +1623,14 @@ class BookingGalleryImage(BaseModel):
 class BookingStorefront(BaseModel):
     """What a client site needs to render its booking page."""
 
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "True while the business takes waitlist requests for a fully booked day "
+            "(#2054). Offer 'join the waitlist' on an empty day only then; while false "
+            "the page offers no waitlist at all."
+        ),
+    )
     accepting_bookings: bool = Field(
         default=True,
         description=(
@@ -2207,6 +2215,13 @@ class BookingSettings(BaseModel):
 
     profile: BookingProfilePublic | None = Field(
         description="Null until the business creates its booking profile."
+    )
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "The waitlist switch for a fully booked day (off by default; set with "
+            "`PUT /bookings/org/waitlist/settings`)."
+        ),
     )
     services: list[BookingServicePublic]
     providers: list[BookingProviderSettings]

@@ -3,8 +3,17 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
+
+from pydantic import ConfigDict, Field
 
 from src.models import BaseModel, UtcDateTime
+
+# Codes only. The phone apps send no message, stack, URL, scanned value or user.
+CLIENT_ERROR_AREA = r"^[a-z][a-z0-9-]{1,39}$"
+CLIENT_ERROR_CLASS = r"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+CLIENT_ERROR_DIGEST = r"^[0-9a-f]{8,64}$"
+CLIENT_ERROR_RELEASE = r"^[A-Za-z0-9._+-]{1,32}$"
 
 
 class FeedStatus(str, Enum):
@@ -75,3 +84,21 @@ class ProbeReport(BaseModel):
     healthy: bool
     checked_at: UtcDateTime
     failing_checks: list[str]
+
+
+class ClientErrorReport(BaseModel):
+    """One error a phone app caught, sent once per coalesced group (ADR-0037).
+
+    Unknown fields are refused. ``occurred_at`` is checked against the clock in
+    the service (within the last 24 hours, not in the future).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    app: Literal["printix"]
+    area: str = Field(pattern=CLIENT_ERROR_AREA, max_length=40)
+    error_class: str = Field(pattern=CLIENT_ERROR_CLASS, max_length=64)
+    digest: str | None = Field(default=None, pattern=CLIENT_ERROR_DIGEST)
+    occurred_at: UtcDateTime
+    release: str | None = Field(default=None, pattern=CLIENT_ERROR_RELEASE)
+    count: int = Field(ge=1, le=50)
