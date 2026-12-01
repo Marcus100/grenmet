@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { riskTier } from "./risk-tier.mjs";
+import { fileURLToPath } from "node:url";
+import { readFileList, riskTier } from "./risk-tier.mjs";
+
+const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
+const FILES_USAGE = /--files <path>/u;
 
 const tier = (...files) => riskTier(files).tier;
 
@@ -48,4 +56,48 @@ test("one high-risk file makes the whole change high and names it", () => {
 
 test("an empty change is standard, never low", () => {
   assert.equal(tier(), "standard");
+});
+
+test("a file list drops blank lines and duplicates", () => {
+  assert.deepEqual(readFileList("docs/a.md\n\n  docs/a.md\nuv.lock\n"), [
+    "docs/a.md",
+    "uv.lock",
+  ]);
+});
+
+test("--files classifies a PR file list without git, as the Labeler runs it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-"));
+  try {
+    const run = (lines) => {
+      const list = join(dir, "files.txt");
+      writeFileSync(list, lines.join("\n"));
+      const result = spawnSync(process.execPath, [SCRIPT, "--files", list], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.split("\n")[0];
+    };
+    assert.equal(
+      run(["docs/x.md", "apps/web/gms/src/x.test.ts"]),
+      "risk-tier: low"
+    );
+    assert.equal(run(["apps/web/gms/src/app/page.tsx"]), "risk-tier: standard");
+    // A rename out of a high-risk path lists the old name too, so it stays high.
+    assert.equal(
+      run(["docs/moved.yml", ".github/workflows/ci-web.yml"]),
+      "risk-tier: high"
+    );
+    assert.equal(run([]), "risk-tier: standard");
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("--files without a path is a usage error", () => {
+  const result = spawnSync(process.execPath, [SCRIPT, "--files"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, FILES_USAGE);
 });

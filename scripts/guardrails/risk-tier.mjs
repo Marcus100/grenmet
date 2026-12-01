@@ -2,8 +2,12 @@
 // Classifies a change as low, standard or high risk from its paths, so
 // unattended agent PRs can be routed: high always needs a human reviewer.
 // Usage: node scripts/guardrails/risk-tier.mjs --staged | --base <ref> [--head <ref>]
+//        | --files <path>
+// --files reads one path per line (the Labeler workflow passes the PR's file
+// list from the REST API, so it never checks out or runs the PR's code).
 
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Security, data, delivery and dependency surfaces. Order is irrelevant.
@@ -53,14 +57,24 @@ export function riskTier(files) {
   return { reasons: [], tier: "standard" };
 }
 
+export function readFileList(text) {
+  return [...new Set(text.split("\n").map((line) => line.trim()))].filter(
+    Boolean
+  );
+}
+
 function changedFiles(args) {
+  if (args[0] === "--files") {
+    if (!args[1]) throw new Error("Usage: risk-tier.mjs --files <path>");
+    return readFileList(readFileSync(args[1], "utf8"));
+  }
   const range =
     args[0] === "--staged"
       ? ["--cached"]
       : [args[1], args[3] ?? "HEAD"].filter(Boolean);
   if (args[0] !== "--staged" && args[0] !== "--base")
     throw new Error(
-      "Usage: risk-tier.mjs --staged | --base <ref> [--head <ref>]"
+      "Usage: risk-tier.mjs --staged | --base <ref> [--head <ref>] | --files <path>"
     );
   const result = spawnSync(
     "git",
