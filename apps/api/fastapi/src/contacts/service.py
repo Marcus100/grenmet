@@ -579,10 +579,12 @@ async def erase_contact(
     # Keep only a keyed hash of the linked account (#2235): the orders still point at
     # the account, and the hash finds them after the account changes its email. The raw
     # id is cleared with the link.
+    # A re-erasure with no current link keeps the hash it already has: a revived contact
+    # keeps its hash (only erased contacts are matched), so the erased account stays
+    # hidden. A new link replaces it, the most recent account (see docs/security.md).
     linked_account = contact.user_id or contact.former_user_id
-    contact.erased_account_hash = (
-        hash_account_id(linked_account) if linked_account is not None else None
-    )
+    if linked_account is not None:
+        contact.erased_account_hash = hash_account_id(linked_account)
     contact.user_id = None
     contact.former_user_id = None
     contact.erased_at = utc_now()

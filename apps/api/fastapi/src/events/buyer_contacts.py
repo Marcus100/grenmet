@@ -25,7 +25,17 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sqlalchemy import ARRAY, ColumnElement, String, any_, func, literal, or_, select
+from sqlalchemy import (
+    ARRAY,
+    ColumnElement,
+    String,
+    Uuid,
+    any_,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -126,8 +136,14 @@ async def erased_accounts(
     ids = {user_id for user_id in user_ids if user_id is not None}
     if not ids or organisation_id is None:
         return set()
+    # One array parameter per query, never one per id: asyncpg refuses a statement
+    # with more than 32,767 parameters, and a manifest can list that many buyers.
     accounts = (
-        await db.execute(select(User.id, User.email).where(User.id.in_(ids)))
+        await db.execute(
+            select(User.id, User.email).where(
+                User.id == any_(literal(sorted(ids, key=str), ARRAY(Uuid())))
+            )
+        )
     ).all()
     by_email_hash = {hash_email(email): user_id for user_id, email in accounts if email}
     by_account_hash = {hash_account_id(user_id): user_id for user_id in ids}
@@ -137,8 +153,10 @@ async def erased_accounts(
                 Contact.organisation_id == organisation_id,
                 Contact.erased_at.is_not(None),
                 or_(
-                    Contact.email_hash.in_(list(by_email_hash)),
-                    Contact.erased_account_hash.in_(list(by_account_hash)),
+                    Contact.email_hash
+                    == any_(literal(sorted(by_email_hash), ARRAY(String(64)))),
+                    Contact.erased_account_hash
+                    == any_(literal(sorted(by_account_hash), ARRAY(String(64)))),
                 ),
             )
         )

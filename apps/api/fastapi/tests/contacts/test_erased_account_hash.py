@@ -47,3 +47,46 @@ async def test_erasing_a_linked_contact_stores_only_the_keyed_account_hash(
     assert row.user_id is None
     assert row.erased_account_hash == hash_account_id(buyer.id)
     assert str(buyer.id) not in (row.erased_account_hash or "")
+
+
+def test_the_audit_trail_never_records_the_account_hash() -> None:
+    """The hash is the one identifier that links an erased contact to an account, so
+    the change history must never copy it (same rule as ``user_id``, #2235)."""
+    from src.audit import registry
+    from src.contacts import audit as contact_audit
+
+    contact_audit.register()
+    tracked = registry.tracked(Contact)
+    assert tracked is not None
+    assert "erased_account_hash" in tracked.exclude
+    assert "user_id" in tracked.exclude
+
+
+@pytest.mark.asyncio
+async def test_re_erasing_a_revived_contact_keeps_the_account_hash(
+    db_async: AsyncSession,
+) -> None:
+    """A revived contact is live, and only erased contacts hide anything, so the hash
+    may stay. Re-erasing it with no current account link must keep the hash, or the
+    erased account's orders show again (#2235)."""
+    org = (await make_org(db_async, f"Revive {uuid.uuid4().hex[:6]}")).id
+    buyer = await make_user(db_async)
+    contact = await contacts_service.upsert_contact(
+        db_async, org, email=buyer.email, source="bookings"
+    )
+    contact.user_id = buyer.id
+    await db_async.commit()
+    await contacts_service.erase_contact(db_async, contact)
+    await db_async.commit()
+    assert contact.erased_account_hash == hash_account_id(buyer.id)
+
+    revived = await contacts_service.upsert_contact(
+        db_async, org, email=buyer.email, source="bookings"
+    )
+    await db_async.commit()
+    assert revived.id == contact.id
+    assert revived.erased_at is None
+
+    await contacts_service.erase_contact(db_async, revived)
+    await db_async.commit()
+    assert revived.erased_account_hash == hash_account_id(buyer.id)
