@@ -8,6 +8,8 @@ import { test } from "node:test";
 import { assertNodeRuntime } from "./static-export.mjs";
 
 const LOCAL_IMPORT = /from "\.\/([^"]+)"/gu;
+const SENTRY_DELETE_MAPS = /deleteSourcemapsAfterUpload: true/u;
+const MAP_FILE_CHECK = /endsWith\("\.map"\)/u;
 const REQUIRED_VERSION_MESSAGE = /Requires Node\.js 24\.2/u;
 const FOUND_OLD_VERSION_MESSAGE = /found 20\.19\.0/u;
 const IMPORT_META_MESSAGE = /import\.meta\.main/u;
@@ -45,6 +47,16 @@ test("the build and serve scripts call the Node guard before doing any work", ()
 
 test("the build check fails when a Sentry DSN is set but out/_headers has no report-uri", () => {
   assert.match(read("./verify-static-export.mjs"), DSN_CHECK);
+});
+
+test("source maps are deleted after the Sentry upload and the build fails if any ships", () => {
+  assert.match(read("../next.config.ts"), SENTRY_DELETE_MAPS);
+  assert.match(read("./verify-static-export.mjs"), MAP_FILE_CHECK);
+});
+
+test("npm start serves the static export, not next start", () => {
+  const scripts = JSON.parse(read("../package.json")).scripts;
+  assert.equal(scripts.start, "node scripts/serve-out.mjs");
 });
 
 test("the container copies every local file that serve-out.mjs imports", () => {

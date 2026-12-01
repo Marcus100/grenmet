@@ -63,6 +63,13 @@ if (existsSync(out) && statSync(out).isDirectory()) {
   ) {
     problems.push("out/api may only hold the static health document");
   }
+  // Source maps must not be published on Pages (next.config sets Sentry to delete them).
+  const sourceMaps = walk(out).filter((file) => file.endsWith(".map"));
+  if (sourceMaps.length > 0) {
+    problems.push(
+      `${sourceMaps.length} source map(s) in out/ would be published (first: ${path.relative(out, sourceMaps[0])})`
+    );
+  }
   const headersPath = path.join(out, "_headers");
   const headers = existsSync(headersPath)
     ? readFileSync(headersPath, "utf8")

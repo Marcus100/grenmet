@@ -31,6 +31,9 @@ export default withContentCollections(nextConfig).then((config) =>
       ? process.env.SENTRY_PROJECT.split(",")
       : undefined,
     release: { name: process.env.NEXT_PUBLIC_RELEASE },
+    // Source maps must not ship publicly on Pages: delete the ones the SDK
+    // generated after upload (scripts/verify-static-export.mjs fails on any .map).
+    sourcemaps: { deleteSourcemapsAfterUpload: true },
     silent: false,
     widenClientFileUpload: true,
     webpack: {
