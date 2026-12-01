@@ -9,6 +9,7 @@ import "server-only";
 import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
+  type BillingPortalSessionPublic,
   type BookingAgenda,
   type BookingAgendaItem,
   type BookingCalendarFeedLink,
@@ -47,6 +48,7 @@ import {
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
+  billingCreateOrgPortalSession,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
@@ -233,6 +235,21 @@ export function startAppSubscriptionCheckout(
 ): Promise<AppSubscriptionCheckoutPublic> {
   return billingCreateAppSubscriptionCheckout({
     body: { plan_key: planKey, currency: "XCD" },
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The Stripe Customer Portal session for this organisation's own customer (cancel,
+ * card, invoices). The caller redirects after checking the host; this never follows it.
+ */
+export function createBillingPortalSession(
+  accessToken: string,
+  organisationId: string
+): Promise<BillingPortalSessionPublic> {
+  return billingCreateOrgPortalSession({
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
