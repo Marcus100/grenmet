@@ -1441,8 +1441,10 @@ async def test_a_noon_cancellation_tells_only_the_windows_still_ahead(
 async def test_the_contact_merge_locks_entries_in_join_order(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    """A merge locks the dropped contact's entries in ``created_at, id`` order, the order
-    a notice run takes them, so the two cannot wait on each other in opposite turns."""
+    """A merge locks the dropped contact's entries in the order a notice run takes them:
+    day, then service, then ``created_at, id``. A notice locks one day at a time (earliest
+    first) and each day's services in id order, so the two cannot wait on each other in
+    opposite turns."""
     from sqlalchemy import event
     from sqlalchemy.dialects import postgresql
 
@@ -1473,4 +1475,4 @@ async def test_the_contact_merge_locks_entries_in_join_order(
     assert len(locking) == 1, locking
     order = locking[0].split("ORDER BY", 1)[1].split("FOR UPDATE", 1)[0]
     columns = [part.strip().split(".")[-1] for part in order.split(",")]
-    assert columns == ["created_at", "id"]
+    assert columns == ["wanted_on", "service_id", "created_at", "id"]
