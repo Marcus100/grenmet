@@ -121,12 +121,12 @@ async def dispatch_job(
             "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
         )
     except Exception as exc:  # noqa: BLE001 - never let one job kill the batch
+        # What the run saved before it failed (the hooks it delivered) is kept too.
+        in_run = job.result
         _set_status(job, CapJobStatus.FAILED)
         job.result = {"error": str(exc), "error_class": type(exc).__name__}
         # Keep who already received it so the retry does not send to them again.
-        delivered = sorted(
-            _prior_delivered(previous_result) | _prior_delivered(job.result)
-        )
+        delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
         if delivered:
             job.result = {**job.result, "delivered": delivered}
         job.next_retry_at = utc_now() + timedelta(

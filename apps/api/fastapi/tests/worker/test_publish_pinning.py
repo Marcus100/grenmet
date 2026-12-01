@@ -13,6 +13,7 @@ for ``Host`` and TLS. These tests hold two more rules:
 is replaced so the validated addresses are known.
 """
 
+import asyncio
 import dataclasses
 import uuid
 from collections.abc import Callable
@@ -22,6 +23,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
+from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
 from src.worker import publishers
 
@@ -249,3 +251,101 @@ async def test_the_address_attempts_stop_after_three(
 
     assert len(receivers.seen) == publishers.MAX_CONNECT_ATTEMPTS == 3
     assert all(host != fourth for host, _ in receivers.seen)
+
+
+async def test_a_cancelled_job_keeps_the_hooks_it_delivered(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    """The worker cancels a job at its timeout. The hook delivered before the cancel is
+    saved as it finished, so the retry does not POST to it again (#2207)."""
+    await _add_hook(db_async, "first", "https://first.example.test/hook")
+    await _add_hook(db_async, "second", "https://second.example.test/hook")
+    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    db_async.add(job)
+    await db_async.commit()
+    await db_async.refresh(job)
+
+    def cancel_on_the_second_post(request: httpx.Request) -> httpx.Response:
+        # The handler records the request before it answers: the second POST is 2.
+        if len(receivers.seen) == 2:
+            raise asyncio.CancelledError
+        return httpx.Response(200)
+
+    receivers.answer = cancel_on_the_second_post
+    with pytest.raises(asyncio.CancelledError):
+        await publishers.publish_webhooks(
+            session=db_async, job=job, http_client=httpx.AsyncClient()
+        )
+    await db_async.refresh(job)
+    assert isinstance(job.result, dict)
+    delivered_before_cancel = job.result["delivered"]
+    assert len(delivered_before_cancel) == 1
+
+    # The retry, after the cancel: only the hook that was not delivered is POSTed.
+    receivers.answer = lambda _request: httpx.Response(200)
+    posts_before_retry = len(receivers.seen)
+    result = await publishers.publish_webhooks(
+        session=db_async, job=job, http_client=httpx.AsyncClient()
+    )
+
+    retried = receivers.seen[posts_before_retry:]
+    assert len(retried) == 1
+    assert result["count"] == 2
+    assert set(result["delivered"]) >= set(delivered_before_cancel)
+
+
+async def test_the_job_budget_stops_new_hooks(
+    db_async: AsyncSession,
+    receivers: Receivers,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hook starts only if it fits in the job budget; the rest wait for the retry."""
+    clock = [0.0]
+
+    def fake_clock() -> float:
+        return clock[0]
+
+    def slow_post(request: httpx.Request) -> httpx.Response:
+        clock[0] += 20.0  # each delivery takes 20 seconds of the job's time
+        return httpx.Response(200)
+
+    monkeypatch.setattr(publishers, "_clock", fake_clock)
+    # One hook fits (0 + 40 <= 50); the next does not (20 + 40 > 50).
+    monkeypatch.setattr(publishers, "JOB_BUDGET_SECONDS", 50.0)
+    receivers.answer = slow_post
+    for name in ("one", "two", "three"):
+        await _add_hook(db_async, name, f"https://{name}.example.test/hook")
+
+    with pytest.raises(publishers.PublishError) as raised:
+        await _publish(db_async)
+
+    assert len(receivers.seen) == 1
+    failures = raised.value.details["failures"]
+    assert [failure["error"] for failure in failures] == ["time budget reached"]
+    assert len(raised.value.details["delivered"]) == 1
+
+
+async def test_the_first_attempts_mix_ipv6_and_ipv4(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    """Three IPv6 addresses ahead of one IPv4 address: the attempts alternate families,
+    so an unreachable IPv6 family cannot use up every attempt."""
+    receivers.lookups = [
+        ["2001:4860:4860::1", "2001:4860:4860::2", "2001:4860:4860::3", PUBLIC_V4]
+    ]
+
+    def refuse_ipv6(request: httpx.Request) -> httpx.Response:
+        if ":" in (request.url.host or ""):
+            raise httpx.ConnectError("unreachable", request=request)
+        return httpx.Response(200)
+
+    receivers.answer = refuse_ipv6
+    await _add_hook(db_async, "mixed", "https://mixed.example.test/hook")
+
+    result = await _publish(db_async)
+
+    assert result["count"] == 1
+    assert receivers.seen == [
+        ("2001:4860:4860::1", "mixed.example.test"),
+        (PUBLIC_V4, "mixed.example.test"),
+    ]

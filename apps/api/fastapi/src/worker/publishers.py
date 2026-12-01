@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from collections.abc import Callable
+from itertools import zip_longest
 from typing import Any
 
 import httpx
@@ -71,10 +73,30 @@ def _new_webhook_client() -> httpx.AsyncClient:
 webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client
 
 
+#: The worker kills a job after 300 s. A job starts a hook only if that hook can finish
+#: inside this budget; the rest wait for the retry (their delivery is saved as it goes).
+JOB_BUDGET_SECONDS = 240.0
+#: The monotonic clock the job budget is measured on. Tests replace it.
+_clock: Callable[[], float] = time.monotonic
+
+
+def _interleave_families(addresses: list[str]) -> list[str]:
+    """IPv6 and IPv4 addresses alternate, starting with the family of the first one, so
+    the first attempts are not all one family (an unreachable family would then block
+    every attempt)."""
+    v6 = [address for address in addresses if ":" in address]
+    v4 = [address for address in addresses if ":" not in address]
+    first_is_v6 = bool(addresses) and ":" in addresses[0]
+    pairs = zip_longest(v6, v4) if first_is_v6 else zip_longest(v4, v6)
+    return [address for pair in pairs for address in pair if address is not None]
+
+
 #: How many validated addresses one POST tries before its hook fails. Each attempt may
 #: wait the full request timeout, and deliveries run one after another in the job, so
 #: the cap bounds how long one hook can hold up the others.
 MAX_CONNECT_ATTEMPTS = 3
+#: The most one hook can take: every connect attempt times out, then one more request.
+HOOK_BUDGET_SECONDS = (MAX_CONNECT_ATTEMPTS + 1) * pinned_post.TIMEOUT_SECONDS
 
 
 async def _post_to_a_reachable_address(
@@ -94,7 +116,7 @@ async def _post_to_a_reachable_address(
     addresses are tried.
     """
     failure: httpx.TransportError | None = None
-    for address in addresses[:MAX_CONNECT_ATTEMPTS]:
+    for address in _interleave_families(addresses)[:MAX_CONNECT_ATTEMPTS]:
         try:
             return await pinned_post.post_pinned(
                 client, url=url, address=address, body=body, headers=headers
@@ -107,6 +129,16 @@ async def _post_to_a_reachable_address(
     raise failure
 
 
+async def _save_progress(
+    session: AsyncSession, job: CapJobEvent, delivered: list[str]
+) -> None:
+    """Commit the hooks delivered so far. A job cancelled or timed out before it ends
+    keeps them, so its retry does not POST to those hooks again (#2207)."""
+    job.result = {"delivered": list(delivered)}
+    session.add(job)
+    await session.commit()
+
+
 async def publish_webhooks(
     *,
     session: AsyncSession,
@@ -115,15 +147,20 @@ async def publish_webhooks(
 ) -> dict[str, Any]:
     """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set).
 
-    Each POST goes to the address the SSRF guard validated just before it, with the
+    Each POST goes to an address the SSRF guard validated just before it, with the
     hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
+    Each hook's delivery is saved as it finishes. The job starts a hook only when that
+    hook fits in ``JOB_BUDGET_SECONDS``; the rest are left for the retry.
     Failure records hold only the error class or the HTTP status, never the URL.
     """
     del http_client  # dispatch passes it to every publisher; this one pins its own
     result = await session.execute(
         select(CapWebhook).where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
     )
-    hooks = list(result.scalars().all())
+    # Plain values: the loop commits, and nothing below reads the ORM rows again.
+    hooks = [
+        (str(hook.id), hook.url, hook.secret_ref) for hook in result.scalars().all()
+    ]
     body = json.dumps(job.payload, default=str).encode()
 
     # Idempotent retries: a hook delivered on an earlier attempt (recorded in
@@ -133,28 +170,32 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    for hook in hooks:
-        if str(hook.id) in already_delivered:
+    started = _clock()
+    for hook_id, url, secret_ref in hooks:
+        if hook_id in already_delivered:
             continue
+        if _clock() - started + HOOK_BUDGET_SECONDS > JOB_BUDGET_SECONDS:
+            # Not enough time left to finish another hook inside the worker's job
+            # timeout: stop, and let the retry deliver to the rest.
+            failures.append({"webhook_id": hook_id, "error": "time budget reached"})
+            break
         try:
             # Rows written before the save-time guard are checked here, and the
             # POST goes only to addresses that passed this check.
-            _parts, addresses = await check_url(hook.url)
+            _parts, addresses = await check_url(url)
         except UnsafeTargetError as exc:
             logger.info("CAP webhook skipped", extra={"reason": str(exc)})
-            failures.append(
-                {"webhook_id": str(hook.id), "error": "unsafe webhook target"}
-            )
+            failures.append({"webhook_id": hook_id, "error": "unsafe webhook target"})
             continue
         headers = {"Content-Type": "application/json"}
-        if hook.secret_ref:
+        if secret_ref:
             try:
-                key = webhook_secrets.read_signing_secret(hook.secret_ref)
+                key = webhook_secrets.read_signing_secret(secret_ref)
             except secret_box.SecretBoxError:
                 # Never send unsigned when a secret was set: skip this receiver.
                 failures.append(
                     {
-                        "webhook_id": str(hook.id),
+                        "webhook_id": hook_id,
                         "error": "signing secret unreadable",
                     }
                 )
@@ -167,25 +208,24 @@ async def publish_webhooks(
             try:
                 response = await _post_to_a_reachable_address(
                     client,
-                    url=hook.url,
+                    url=url,
                     addresses=addresses,
                     body=body,
                     headers=headers,
                 )
             except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
-                failures.append(
-                    {"webhook_id": str(hook.id), "error": type(exc).__name__}
-                )
+                failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
                 continue
         if response.is_success:
-            delivered.append(str(hook.id))
+            delivered.append(hook_id)
         else:
             error = (
                 "redirect not followed"
                 if response.is_redirect
                 else f"HTTP {response.status_code}"
             )
-            failures.append({"webhook_id": str(hook.id), "error": error})
+            failures.append({"webhook_id": hook_id, "error": error})
+        await _save_progress(session, job, delivered)
 
     if failures:
         raise PublishError({"delivered": delivered, "failures": failures})
