@@ -98,7 +98,7 @@ Claude Code fills these in; in Codex, run the commands.
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
    staging PR (following `/release`) is opened or updated only by the Scrum Master
-   at the Tuesday 09:00 cut or when the owner asks (`docs/scrum.md`); the owner
+   at the weekly release cut or when the owner asks (`docs/scrum.md`); the owner
    reviews and merges into `staging` (agents do not arm auto-merge).
    Main merges and production publication or deployment still require separate
    authorization.

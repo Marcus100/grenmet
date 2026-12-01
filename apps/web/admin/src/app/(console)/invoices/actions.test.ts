@@ -1,5 +1,6 @@
 import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PaymentFormState } from "@/lib/invoice-form";
 
 const api = vi.hoisted(() => ({
   createCustomer: vi.fn(),
@@ -35,10 +36,13 @@ const {
   saveDraftAction,
   voidAction,
 } = await import("./actions");
-const { paymentKeyForView } = await import("@/lib/invoice-form");
 
 const INVOICE_ID = "0b6f9c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
 const KEY = "5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001";
+const FIRST_P = "9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d";
+const SECOND_P = "1f2e3d4c-5b6a-4987-8a7b-6c5d4e3f2a1b";
+/** Anything about a payment that must never reach a redirect URL. */
+const LEAKED = /TT-1|1250|12\.50|payment_body|payment_key|reference|amount/u;
 const GOOD = {
   invoice_id: INVOICE_ID,
   method: "bank_transfer",
@@ -66,71 +70,150 @@ async function redirected(run: Promise<unknown>): Promise<string> {
   throw new Error("expected a redirect");
 }
 
-/** Submits the form; returns the key the API got and the redirect target. */
-async function submit(
-  values: Record<string, string>
-): Promise<{ key: string; url: URL }> {
-  const target = await redirected(recordPaymentAction(form(values)));
-  const call = api.recordPayment.mock.calls.at(-1);
-  expect(call?.slice(0, 2)).toEqual(["tok", INVOICE_ID]);
-  return { key: String(call?.[2]), url: new URL(target, "https://admin.test") };
-}
-
 describe("recordPaymentAction", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sends the form's key and drops it after a confirmed success", async () => {
+  const START: PaymentFormState = {
+    attempt: 0,
+    key: KEY,
+    values: {
+      amount: "",
+      method: "bank_transfer",
+      paid_date: "",
+      reference: "",
+    },
+  };
+  const SENT = {
+    amount: "12.50",
+    method: "bank_transfer",
+    paid_date: "2026-10-21",
+    reference: "TT-1",
+  };
+
+  /** Submits the form to the action; returns the state it hands back. */
+  function send(
+    previous: PaymentFormState,
+    values: Record<string, string>
+  ): Promise<PaymentFormState> {
+    return recordPaymentAction(previous, form(values));
+  }
+
+  it("sends the form's key and redirects after a confirmed success", async () => {
     api.recordPayment.mockResolvedValue({});
-    const { key, url } = await submit(GOOD);
+    const target = await redirected(recordPaymentAction(START, form(GOOD)));
     expect(api.recordPayment).toHaveBeenCalledWith("tok", INVOICE_ID, KEY, {
       amount_minor: 1250,
       method: "bank_transfer",
       paid_date: "2026-10-21",
       reference: "TT-1",
     });
-    expect(key).toBe(KEY);
+    const url = new URL(target, "https://admin.test");
     expect(url.searchParams.get("notice")).toBe("paid");
     expect(url.searchParams.has("payment_key")).toBe(false);
   });
 
-  it("reuses the key when the outcome of a submit is unknown", async () => {
+  it("keeps the key and the values after an unknown outcome, without a redirect", async () => {
     // The connection drops after FastAPI may have recorded the payment.
     api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
-    const lost = await submit(GOOD);
-    expect(lost.url.searchParams.get("notice")).toBe("failed");
+    const next = await send(START, GOOD);
+    expect(next.notice).toBe("unknown");
+    expect(next.key).toBe(KEY);
+    expect(next.values).toEqual(SENT);
     expect(report.reportError).toHaveBeenCalledOnce();
-    // The page re-renders the form with the carried key, so the retry replays.
-    const rendered = paymentKeyForView(
-      lost.url.searchParams.get("payment_key") ?? undefined
-    );
-    expect(rendered).toBe(KEY);
-    api.recordPayment.mockResolvedValue({});
-    const retried = await submit({ ...GOOD, idempotency_key: rendered });
-    expect(retried.key).toBe(lost.key);
   });
 
-  it("reuses the key after a refused submit", async () => {
+  it("retries with the same key and the same body", async () => {
+    api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const lost = await send(START, GOOD);
+    api.recordPayment.mockResolvedValue({});
+    await redirected(recordPaymentAction(lost, form(GOOD)));
+    expect(api.recordPayment).toHaveBeenLastCalledWith("tok", INVOICE_ID, KEY, {
+      amount_minor: 1250,
+      method: "bank_transfer",
+      paid_date: "2026-10-21",
+      reference: "TT-1",
+    });
+  });
+
+  it("keeps the key and the values through an invalid retry", async () => {
+    api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const lost = await send(START, { ...GOOD, amount: "400.00" });
+    vi.clearAllMocks();
+    const invalid = await send(lost, { ...GOOD, amount: "not money" });
+    expect(invalid.notice).toBe("invalid");
+    expect(invalid.key).toBe(KEY);
+    expect(invalid.values.amount).toBe("not money");
+    expect(api.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("treats a server error as unknown: FastAPI may have recorded it", async () => {
+    // A 503 from a proxy or a crash after commit: the key is kept and the notice says to check., async () => {
     api.recordPayment.mockRejectedValueOnce(new AuthApiError(503, "down"));
-    const { url } = await submit(GOOD);
-    expect(url.searchParams.get("notice")).toBe("failed");
-    expect(url.searchParams.get("payment_key")).toBe(KEY);
+    const next = await send(START, GOOD);
+    expect(next.notice).toBe("unknown");
+    expect(next.key).toBe(KEY);
   });
 
-  it("gives the next payment after a success a new key", async () => {
+  it("treats throttling and timeouts as unknown too: a proxy may answer after a commit", async () => {
+    for (const status of [408, 425, 429]) {
+      api.recordPayment.mockRejectedValueOnce(
+        new AuthApiError(status, "later")
+      );
+      const next = await send(START, GOOD);
+      expect(next.notice).toBe("unknown");
+      expect(next.key).toBe(KEY);
+    }
+  });
+
+  it("treats a 4xx refusal as nothing recorded and keeps the key", async () => {
+    api.recordPayment.mockRejectedValueOnce(new AuthApiError(422, "bad body"));
+    const next = await send(START, GOOD);
+    expect(next.notice).toBe("invalid");
+    expect(next.key).toBe(KEY);
+  });
+
+  it("gives each confirmed success a new p, never the payment's own key", async () => {
     api.recordPayment.mockResolvedValue({});
-    const first = await submit(GOOD);
-    const rendered = paymentKeyForView(
-      first.url.searchParams.get("payment_key") ?? undefined
+    const spy = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce(
+        FIRST_P as `${string}-${string}-${string}-${string}-${string}`
+      )
+      .mockReturnValueOnce(
+        SECOND_P as `${string}-${string}-${string}-${string}-${string}`
+      );
+    const one = new URL(
+      await redirected(recordPaymentAction(START, form(GOOD))),
+      "https://admin.test"
     );
-    expect(rendered).not.toBe(KEY);
-    const second = await submit({ ...GOOD, idempotency_key: rendered });
-    expect(second.key).not.toBe(first.key);
+    const two = new URL(
+      await redirected(recordPaymentAction(START, form(GOOD))),
+      "https://admin.test"
+    );
+    spy.mockRestore();
+    expect(one.searchParams.get("p")).toBe(FIRST_P);
+    expect(two.searchParams.get("p")).toBe(SECOND_P);
+    expect(one.searchParams.get("p")).not.toBe(KEY);
+  });
+
+  it("puts no payment detail in any redirect URL", async () => {
+    api.recordPayment.mockResolvedValue({});
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(
+      FIRST_P as `${string}-${string}-${string}-${string}-${string}`
+    );
+    const paid = await redirected(recordPaymentAction(START, form(GOOD)));
+    const badKey = await redirected(
+      recordPaymentAction(START, form({ ...GOOD, idempotency_key: "" }))
+    );
+    for (const target of [paid, badKey]) {
+      expect(target).not.toMatch(LEAKED);
+    }
   });
 
   it("refuses a payment without a valid key", async () => {
     for (const idempotency_key of ["", "not-a-uuid"]) {
       const url = await redirected(
-        recordPaymentAction(form({ ...GOOD, idempotency_key }))
+        recordPaymentAction(START, form({ ...GOOD, idempotency_key }))
       );
       expect(url).toContain("notice=invalid");
     }

@@ -3,6 +3,7 @@ import { render, toPlainText } from "react-email";
 import { CapAlertEmail, type CapAlertEmailProps } from "./cap-alert";
 import { CardEmail } from "./card";
 import { cardProps } from "./card-props";
+import { checkLetterProps, LetterEmail, type LetterEmailProps } from "./letter";
 import { NewsletterEmail, type NewsletterEmailProps } from "./newsletter";
 import { NotificationEmail, type NotificationEmailProps } from "./notification";
 import {
@@ -26,6 +27,7 @@ import { WelcomeEmail, type WelcomeEmailProps } from "./welcome";
 export type TemplateName =
   | "card"
   | "cap-alert"
+  | "letter"
   | "newsletter"
   | "notification"
   | "organisation-invitation"
@@ -74,6 +76,11 @@ function build(template: TemplateName, props: Record<string, unknown>): Built {
         element: CapAlertEmail(p),
         subject: `${p.label}: ${p.headline}`,
       };
+    }
+    case "letter": {
+      checkLetterProps(props);
+      const p = props as unknown as LetterEmailProps;
+      return { element: LetterEmail(p), subject: p.subject };
     }
     case "newsletter": {
       const p = props as unknown as NewsletterEmailProps;

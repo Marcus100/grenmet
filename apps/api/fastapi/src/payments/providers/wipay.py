@@ -408,7 +408,13 @@ class WiPayProvider:
         raise InvalidCallbackError()
 
     async def refund(
-        self, _intent: Intent, _amount_minor: int, _refund_id: uuid.UUID, /
+        self,
+        _intent: Intent,
+        _amount_minor: int,
+        _refund_id: uuid.UUID,
+        /,
+        *,
+        requested_full_balance: bool = False,
     ) -> RefundResult:
         raise ManualRefundRequiredError()
 

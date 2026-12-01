@@ -2,7 +2,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 
 interface AccountNavProps {
-  current: "profile" | "bookings";
+  current: "profile" | "bookings" | "security";
 }
 
 const NAV_LINK =
@@ -28,6 +28,13 @@ export function AccountNav({ current }: AccountNavProps) {
         href="/bookings"
       >
         My bookings
+      </Link>
+      <Link
+        aria-current={current === "security" ? "page" : undefined}
+        className={cn(NAV_LINK, current === "security" && "underline")}
+        href="/security"
+      >
+        Security
       </Link>
     </nav>
   );

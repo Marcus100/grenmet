@@ -114,6 +114,10 @@ class PaymentRefundPublic(BaseModel):
     reason: str
     status: RefundStatus
     created_at: UtcDateTime
+    refunded_on: date | None = Field(
+        default=None,
+        description="The day a refund made in the provider's dashboard was made (WiPay).",
+    )
 
 
 class PaymentIntentDetailPublic(BaseModel):
@@ -133,6 +137,24 @@ class PaymentRefundCreate(BaseModel):
     amount_minor: Amount | None = Field(
         default=None, description="Defaults to everything still refundable."
     )
+    reason: Reason
+
+
+#: A WiPay reference: the dashboard's refund reference, letters, digits, dots, hyphens.
+WiPayReference = Annotated[
+    str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
+]
+
+
+class WiPayRefundRecord(BaseModel):
+    """A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.
+    The same WiPay reference is the same refund: a repeat is answered with the first."""
+
+    amount_minor: Amount = Field(description="The amount refunded, in minor units.")
+    wipay_reference: WiPayReference = Field(
+        description="The refund's reference in the WiPay dashboard."
+    )
+    refunded_on: date = Field(description="The day the refund was made (Grenada).")
     reason: Reason
 
 

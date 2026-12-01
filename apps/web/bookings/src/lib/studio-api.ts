@@ -9,6 +9,7 @@ import "server-only";
 import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
+  type BillingPortalSessionPublic,
   type BookingAgenda,
   type BookingAgendaItem,
   type BookingCalendarFeedLink,
@@ -47,6 +48,7 @@ import {
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
+  billingCreateOrgPortalSession,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
@@ -110,7 +112,9 @@ import {
   type MerchantAccountPublic,
   type MerchantAccountUpsert,
   type PaymentCheckoutPublic,
+  type PaymentRefundPublic,
   paymentsListMerchantAccounts,
+  paymentsRecordWipayRefund,
   paymentsSaveMerchantAccount,
   paymentsStartWipayTestCheckout,
   ResponseError,
@@ -233,6 +237,21 @@ export function startAppSubscriptionCheckout(
 ): Promise<AppSubscriptionCheckoutPublic> {
   return billingCreateAppSubscriptionCheckout({
     body: { plan_key: planKey, currency: "XCD" },
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The Stripe Customer Portal session for this organisation's own customer (cancel,
+ * card, invoices). The caller redirects after checking the host; this never follows it.
+ */
+export function createBillingPortalSession(
+  accessToken: string,
+  organisationId: string
+): Promise<BillingPortalSessionPublic> {
+  return billingCreateOrgPortalSession({
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
@@ -611,6 +630,35 @@ export function markDepositReceived(
       method: input.method,
       ...(input.reference ? { reference: input.reference } : {}),
       ...(input.receivedAt ? { received_at: input.receivedAt } : {}),
+    },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Records a refund the business made in its WiPay dashboard (WiPay has no refund API).
+ * The API keys it on the WiPay reference, so a repeat is the same refund.
+ */
+export function recordWipayRefund(
+  accessToken: string,
+  organisationId: string,
+  intentId: string,
+  input: {
+    amountMinor: number;
+    reason: string;
+    refundedOn: string;
+    wipayReference: string;
+  }
+): Promise<PaymentRefundPublic> {
+  return paymentsRecordWipayRefund({
+    client: studioClient(accessToken, organisationId),
+    path: { intent_id: intentId },
+    body: {
+      amount_minor: input.amountMinor,
+      reason: input.reason,
+      refunded_on: input.refundedOn,
+      wipay_reference: input.wipayReference,
     },
   })
     .unwrap()

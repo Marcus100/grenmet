@@ -1107,6 +1107,20 @@ export type {
   BillingCreateInvoiceStatus422,
 } from "./BillingCreateInvoice.js";
 export type {
+  BillingCreateOrgPortalSessionHeaders,
+  BillingCreateOrgPortalSessionOptions,
+  BillingCreateOrgPortalSessionResponse,
+  BillingCreateOrgPortalSessionResponses,
+  BillingCreateOrgPortalSessionStatus201,
+  BillingCreateOrgPortalSessionStatus401,
+  BillingCreateOrgPortalSessionStatus403,
+  BillingCreateOrgPortalSessionStatus404,
+  BillingCreateOrgPortalSessionStatus409,
+  BillingCreateOrgPortalSessionStatus422,
+  BillingCreateOrgPortalSessionStatus502,
+  BillingCreateOrgPortalSessionStatus503,
+} from "./BillingCreateOrgPortalSession.js";
+export type {
   BillingCreateSubscriptionCheckoutOptions,
   BillingCreateSubscriptionCheckoutResponse,
   BillingCreateSubscriptionCheckoutResponses,
@@ -1215,6 +1229,7 @@ export type {
   BillingListInvoicesStatus403,
   BillingListInvoicesStatus422,
 } from "./BillingListInvoices.js";
+export type { BillingPortalSessionPublic } from "./BillingPortalSessionPublic.js";
 export type {
   BillingRecordPaymentBody,
   BillingRecordPaymentHeaders,
@@ -9638,6 +9653,21 @@ export type {
   PaymentsRecordManualPaymentStatus422,
 } from "./PaymentsRecordManualPayment.js";
 export type {
+  PaymentsRecordWipayRefundBody,
+  PaymentsRecordWipayRefundHeaders,
+  PaymentsRecordWipayRefundOptions,
+  PaymentsRecordWipayRefundPath,
+  PaymentsRecordWipayRefundResponse,
+  PaymentsRecordWipayRefundResponses,
+  PaymentsRecordWipayRefundStatus201,
+  PaymentsRecordWipayRefundStatus400,
+  PaymentsRecordWipayRefundStatus401,
+  PaymentsRecordWipayRefundStatus403,
+  PaymentsRecordWipayRefundStatus404,
+  PaymentsRecordWipayRefundStatus409,
+  PaymentsRecordWipayRefundStatus422,
+} from "./PaymentsRecordWipayRefund.js";
+export type {
   PaymentsSaveMerchantAccountBody,
   PaymentsSaveMerchantAccountHeaders,
   PaymentsSaveMerchantAccountOptions,
@@ -12076,6 +12106,7 @@ export type {
 } from "./WebhooksOutUpdateEndpoint.js";
 export type { WebhookTestResult } from "./WebhookTestResult.js";
 export type { WhyStep } from "./WhyStep.js";
+export type { WiPayRefundRecord } from "./WiPayRefundRecord.js";
 export type { WorkerType } from "./WorkerType.js";
 export { workerType } from "./WorkerType.js";
 export type { WorkflowAction } from "./WorkflowAction.js";
