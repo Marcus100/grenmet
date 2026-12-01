@@ -19,12 +19,13 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import apps, sessions
+from src.auth import apps, outbox_handlers, sessions
 from src.auth.config import auth_settings
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.database import async_session_factory
+from src.outbox import Outbox, OutboxMessage
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -183,6 +184,7 @@ async def test_the_audit_row_names_users_and_sessions_and_nothing_personal(
 
     (row,) = await reuse_rows(db_async, user.id)
     assert row.entity_id == str(user.id)
+    assert row.actor_user_id is None, "the actor is the system, not the account"
     dumped = repr(row.changes)
     assert "test-agent" not in dumped
     assert "127.0.0.1" not in dumped
@@ -608,12 +610,14 @@ async def test_a_lock_conflict_in_the_replay_check_is_retried_and_still_answers_
     assert len(await reuse_rows(db_async, user.id)) == 1
 
 
-async def test_a_lock_conflict_on_both_attempts_still_answers_401_without_an_audit_row(
+async def test_a_lock_conflict_on_both_attempts_is_deferred_to_the_worker(
     async_client, db_async, clock, monkeypatch
 ):
     user = await make_user(db_async)
     old = await start_session(db_async, user)
-    assert (await refresh(async_client, old)).status_code == 200
+    rotated = await refresh(async_client, old)
+    assert rotated.status_code == 200, rotated.text
+    successor = rotated.json()["session_token"]
     advance(clock, seconds=60)
 
     calls: list[int] = []
@@ -625,9 +629,71 @@ async def test_a_lock_conflict_on_both_attempts_still_answers_401_without_an_aud
     monkeypatch.setattr(sessions, "end_reused_session_chain", always_conflicts)
     replay = await refresh(async_client, old)
 
+    # The answer is still 401, the successor is not ended inline, and no audit row yet.
     assert replay.status_code == 401
     assert len(calls) == 2
+    assert (await stored(db_async, successor)).revoked_at is None
     assert await reuse_rows(db_async, user.id) == []
+    queued = (
+        (
+            await db_async.execute(
+                select(Outbox).where(Outbox.topic == sessions.REPLAY_CHAIN_END_TOPIC)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(queued) == 1
+
+    # The worker's handler ends the chain, and writes the audit row once.
+    (row,) = queued
+    message = OutboxMessage(
+        id=row.id,
+        organisation_id=None,
+        topic=row.topic,
+        payload=row.payload,
+        dedupe_key=row.dedupe_key,
+        attempts=0,
+    )
+    await outbox_handlers.end_session_chain(db_async, message)
+    await db_async.commit()
+
+    assert (await stored(db_async, successor)).revoked_at is not None
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_replay_on_the_access_token_route_ends_the_chain_after_grace(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    successor = (await refresh(async_client, old)).json()["session_token"]
+    advance(clock, seconds=60)
+
+    replay = await async_client.post(ACCESS, json={"session_token": old})
+
+    assert replay.status_code == 401
+    assert (await stored(db_async, successor)).revoked_at is not None
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_replay_on_the_session_lookup_used_by_cookies_ends_the_chain(
+    async_client, db_async, clock
+):
+    """Cookie sessions (browser.get_cookie_user) and app handoff resolve secrets with
+    get_active_session_by_secret, the same lookup as the access-token route."""
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    successor = (await refresh(async_client, old)).json()["session_token"]
+    advance(clock, seconds=60)
+
+    found = await sessions.get_active_session_by_secret(
+        session=db_async, session_secret=old
+    )
+
+    assert found is None
+    assert (await stored(db_async, successor)).revoked_at is not None
+    assert len(await reuse_rows(db_async, user.id)) == 1
 
 
 async def test_a_non_retryable_database_error_propagates(db_async, monkeypatch):

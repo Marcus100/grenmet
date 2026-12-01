@@ -44,6 +44,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.worker.retention",
         "src.worker.outbox_health",
         "src.outbox",
+        "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.bookings.reminders",
         "src.bookings.outbox_handlers",
