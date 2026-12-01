@@ -33,11 +33,12 @@ instructions. Order what is left:
 
 1. Failures: the staging smoke test, red CI on `dev`, Sentry errors, security fixes.
 2. Friction.
-3. Roadmap: Events → Bookings → Shop Keeper → Salesbus.
+3. The backlog, in the order of `docs/exec-plans/backlog-queue.md` (owner,
+   29 Nov 2026).
 
-Oldest first in each group. Take **at most 2**. Done when the list is written
-down with the reason each issue was kept or skipped. If it is empty, report
-"nothing ready" and stop.
+Oldest first in groups 1 and 2; group 3 follows the queue. Take **at most 2**.
+Done when the list is written down with the reason each issue was kept or
+skipped. If it is empty, report "nothing ready" and stop.
 
 ## 2. Claim and route
 

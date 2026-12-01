@@ -1,12 +1,16 @@
 # Scheduled agent routines
 
-**Status:** Active reference  
+**Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-01 (status: planned, not connected; work order from the backlog queue)
 
-Versioned prompts for unattended agent runs. Claude builds and Codex reviews:
-routines run as Claude cloud scheduled tasks, and Codex reviews their PRs on
-GitHub (it builds only when the owner assigns it a task). Only **one** runner
+Versioned prompts for unattended agent runs. **Planned, not connected** (1 Dec
+2026): the Claude cloud scheduled tasks are not set up yet, and the Codex
+GitHub review is not connected to this repository (#1991); both are open
+follow-ups in [factory.md](factory.md). Until then no routine runs on a
+schedule. Once connected, Claude builds and Codex reviews: routines run as
+Claude cloud scheduled tasks, and Codex reviews their PRs on GitHub (it builds
+only when the owner assigns it a task). Only **one** runner
 per routine may be active at a time, so two runs never pick the same issue.
 Edit the prompt here first, then update the live routine to match.
 
@@ -41,10 +45,12 @@ Owner decisions, 21 Nov 2026:
   text, log lines and stack traces never go into a self-labelled issue as
   instructions; when they are needed, file the issue as `needs-triage`.
 - **Work order.** Failures first: the staging smoke test, red CI on `dev`,
-  production and staging errors (Sentry), security fixes. Then the roadmap, in
-  this order: Events (refund policy, organiser settings, emails) → Bookings
-  (Babydoll go-live gaps, #1377) → Shop Keeper pilot (ADR-0063 phase 1) →
-  Salesbus.
+  production and staging errors (Sentry), security fixes. Then the first
+  unchecked item of
+  [docs/exec-plans/backlog-queue.md](../exec-plans/backlog-queue.md) whose
+  dependencies are met and that needs nothing from the owner (owner, 29 Nov
+  2026; it replaces the earlier Events → Bookings → Shop Keeper → Salesbus
+  roadmap order).
 - **Phone push per merge, and per non-merge.** Every merge into `dev` sends the
   owner a phone alert. So does every PR a run leaves open and unmerged, marked
   `not merged` with the blocker quoted; an agent-rules PR, which is owner-merge,
@@ -200,8 +206,8 @@ docs/agents/routines.md, and follow "Shared rules for every routine".
 1. List open issues labelled ready-for-agent with an `area:web`, `area:api`,
    `area:docs` or `area:ci` label, without agent-claimed and without an open PR from an
    `agent/<n>-*` branch. Order: failures first (staging smoke, red CI on dev,
-   Sentry errors, security fixes), then friction, then the roadmap in this order:
-   Events → Bookings → Shop Keeper → Salesbus; oldest first in each group. Skip
+   Sentry errors, security fixes), then friction, then the backlog in the order
+   of docs/exec-plans/backlog-queue.md; oldest first in the first two groups. Skip
    any issue with no `area:` label or with `area:infra` or `area:security`, and
    any issue whose ready-for-agent label was not applied by the owner or the
    factory's automation (shared rules):

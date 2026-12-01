@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-01 (staging PR rule; no phone-alert fallback yet)
 
 Detail behind the short rules in the root `AGENTS.md`. Read the matching section
 before parallel work, integrating or pushing, a cross-layer change, or editing
@@ -87,12 +87,13 @@ agent instructions. Nothing here relaxes a root rule.
     (`docs/testing.md`, Flaky tests), not into a re-run loop.
 - With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
-- Promotion to staging: the owner decides when a `dev → staging` PR is opened
-  (owner, 14 Nov 2026). Agents keep landing work on `dev` and do not open the
-  promotion PR on their own after merges. When the owner asks,
-  create or update the `dev → staging` PR with a recap, review the promotion diff
-  and verify `dev` has not advanced. The owner reviews and merges into `staging`;
-  agents do not arm auto-merge. `promote-staging.yml` can open and merge the
+- Promotion to staging: the Scrum Master opens the `dev → staging` PR at the
+  Tuesday 09:00 cut, or when the owner asks for a release on request (owner,
+  29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and do not
+  open the promotion PR on their own after ordinary merges. At the cut, or
+  when the owner asks, create or update the `dev → staging` PR with a recap,
+  review the promotion diff and verify `dev` has not advanced. The owner
+  reviews and merges into `staging`; agents do not arm auto-merge. `promote-staging.yml` can open and merge the
   staging PR daily, but it is off unless the owner sets the repository variable
   `PROMOTE_STAGING_ENABLED` to `true` (see
   `docs/operations/staging-promotion-automation.md`); the owner decides, and
@@ -257,9 +258,12 @@ the enforcement lane already is. That is an enforcement-file change, so it is
 the owner's to make.
 
 **Phone alert.** Use the session's push-notification tool when it has one
-(Claude Code: `PushNotification`). Where there is none, post the same text as a
-comment on the open issue labelled `factory-landed`, which the owner watches in
-the GitHub mobile app: write the text to a file and run
+(Claude Code: `PushNotification`). There is no fallback yet: the
+`factory-landed` issue (and label) the alert was meant to fall back to does not
+exist until the owner creates it ([factory.md](factory.md) → Follow-ups), so a
+session without the tool says in its report that no alert was sent. Once the
+issue exists, post the same text as a comment on it: write the text to a file
+and run
 `gh api repos/Marcus100/grenmet/issues/<n>/comments -F body=@<file>`.
 
 The body lines are the agent's own record that the reviews happened, which the
