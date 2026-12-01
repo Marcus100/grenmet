@@ -20,7 +20,7 @@ The downgrade drops the index, the constraint and the column. Replay detection t
 reverts to the plain 401 and nothing else changes.
 
 Revision ID: authsessionreuse20261130
-Revises: bookingexternalinvalid20261201
+Revises: paymentsrefundfull20261201
 """
 
 import sqlalchemy as sa
@@ -28,7 +28,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "authsessionreuse20261130"
-down_revision = "bookingexternalinvalid20261201"
+down_revision = "paymentsrefundfull20261201"
 branch_labels = None
 depends_on = None
 

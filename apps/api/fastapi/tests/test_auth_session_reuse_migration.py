@@ -27,7 +27,7 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "authsessionreuse20261130"
-PARENT = "bookingexternalinvalid20261201"
+PARENT = "paymentsrefundfull20261201"
 COLUMN = "replaced_by_id"
 CONSTRAINT = "session_replaced_by_id_fkey"
 INDEX = "session_replaced_by_id_idx"
