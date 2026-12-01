@@ -256,11 +256,13 @@ docker compose version  # Docker Compose v2.x
 
 ### 2.4 Create a dedicated runner user
 
-Using a dedicated `github` user (rather than root) limits what the runner can access:
+Using a dedicated `github-runner` user (rather than root) limits what the runner
+can access. It is not in the `sudo` group (production confirmed 1 Dec 2026:
+`sudo -l -U github-runner` says it may not run sudo):
 
 ```bash
-adduser github
-usermod -aG docker github
+adduser github-runner
+usermod -aG docker github-runner
 ```
 
 ### 2.5 Open firewall ports
@@ -284,10 +286,10 @@ to Cloudflare.
 On GitHub, go to **Settings → Actions → Runners → New self-hosted runner**.
 Select **Linux / x64**. GitHub will show you the exact download URL and token for your repo.
 
-Switch to the `github` user and follow the on-screen commands:
+Switch to the `github-runner` user and follow the on-screen commands:
 
 ```bash
-sudo su - github
+sudo su - github-runner
 
 mkdir actions-runner && cd actions-runner
 
@@ -307,9 +309,9 @@ Install as a system service so it restarts on reboot:
 ```bash
 exit   # back to root
 
-cd /home/github/actions-runner
+cd /home/github-runner/actions-runner
 
-./svc.sh install github   # run as the 'github' user
+./svc.sh install github-runner   # run as the 'github-runner' user
 ./svc.sh start
 ./svc.sh status           # should show: active (running)
 ```
@@ -472,7 +474,7 @@ clean before you set it for `production`.
 
 ```bash
 # On the server, with sudo:
-cd /home/github/actions-runner
+cd /home/github-runner/actions-runner
 ./svc.sh status
 ./svc.sh start
 ```
