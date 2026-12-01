@@ -1,4 +1,5 @@
 import logging
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
@@ -28,6 +29,27 @@ logger = logging.getLogger(__name__)
 #: On (BILLING_STRIPE_LIVE_ENABLED, ADR-0065 "Going live"): only LIVE keys may.
 TEST_KEY_PREFIX = "sk_test_"
 LIVE_KEY_PREFIX = "sk_live_"
+
+
+#: Marker on the one Customer Portal configuration this code owns (see
+#: ``src/billing/AGENTS.md``). Bump the version to roll out a changed configuration.
+PORTAL_CONFIG_MARKER = {"barrels_portal": "v1"}
+
+#: Cancel always takes effect at the end of the paid period, with no proration or
+#: refund (owner policy, 1 Dec 2026). Update and history match the Studio copy.
+PORTAL_CONFIG_FEATURES: dict[str, Any] = {
+    "subscription_cancel": {
+        "enabled": True,
+        "mode": "at_period_end",
+        "proration_behavior": "none",
+    },
+    "payment_method_update": {"enabled": True},
+    "invoice_history": {"enabled": True},
+}
+
+#: Configuration id per Stripe mode ("test" or "live"), found or created once.
+_portal_config_ids: dict[str, str] = {}
+_portal_config_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -232,8 +254,13 @@ class StripeSdkGateway:
                 "billing-portal",
                 errors=(stripe.APIConnectionError, stripe.APIError),
             ):
+                configuration_id = self._portal_configuration_id(client, secret_key)
                 session = client.v1.billing_portal.sessions.create(
-                    {"customer": customer_id, "return_url": return_url}
+                    {
+                        "configuration": configuration_id,
+                        "customer": customer_id,
+                        "return_url": return_url,
+                    }
                 )
         except stripe.InvalidRequestError as exc:
             if "default configuration" in str(exc).lower():
@@ -245,6 +272,37 @@ class StripeSdkGateway:
         if not session.url:
             raise BillingProviderError("Stripe did not return a billing portal URL")
         return str(session.url)
+
+    def _portal_configuration_id(self, client: Any, secret_key: str) -> str:
+        """The pinned portal configuration: found by its metadata marker, created once
+        when missing, and cached per Stripe mode for the life of the process."""
+        mode = "live" if secret_key.startswith(LIVE_KEY_PREFIX) else "test"
+        with _portal_config_lock:
+            cached = _portal_config_ids.get(mode)
+            if cached:
+                return cached
+            configurations = client.v1.billing_portal.configurations
+            found = [
+                c
+                for c in configurations.list(
+                    {"active": True, "limit": 100}
+                ).auto_paging_iter()
+                if (c.metadata or {}).get("barrels_portal")
+                == PORTAL_CONFIG_MARKER["barrels_portal"]
+            ]
+            if found:
+                # Oldest wins, so two racing processes converge on one configuration.
+                config_id = str(min(found, key=lambda c: c.created).id)
+            else:
+                created = configurations.create(
+                    {
+                        "features": PORTAL_CONFIG_FEATURES,
+                        "metadata": PORTAL_CONFIG_MARKER,
+                    }
+                )
+                config_id = str(created.id)
+            _portal_config_ids[mode] = config_id
+            return config_id
 
     def _stripe_key(self) -> str:
         return _require_stripe_key(
