@@ -146,11 +146,12 @@ export async function recordPaymentAction(
   try {
     await recordPayment(token, id, key, payment.value);
   } catch (error) {
-    if (isAuthApiError(error)) {
+    if (isAuthApiError(error) && error.status < 500) {
       notice = failureNotice(error);
     } else {
-      // No answer at all (a timeout or a dropped connection): the payment may
-      // have been recorded, so keep the key.
+      // No answer, a timeout, or a server error (502, 503, 504 from a proxy or a
+      // crash after commit): FastAPI may have recorded the payment, so the notice
+      // says to check the payments list and the key is kept.
       reportError(error, "admin-invoices");
       notice = "unknown";
     }

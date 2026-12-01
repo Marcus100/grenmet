@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { recordPaymentAction } from "@/app/(console)/invoices/actions";
 import {
   initialPaymentState,
@@ -30,19 +36,37 @@ export function PaymentForm({
   outstandingMinor: number;
   today: string;
 }) {
-  const [session, setSession] = useState({ id: 0, key: idempotencyKey });
+  const [session, setSession] = useState({
+    focus: false,
+    id: 0,
+    key: idempotencyKey,
+  });
+  const startNew = useCallback(
+    () =>
+      setSession((current) => ({
+        focus: true,
+        id: current.id + 1,
+        key: crypto.randomUUID(),
+      })),
+    []
+  );
+  // A page restored from the back/forward cache keeps the state of the view it was
+  // saved from, which can hold a key already used for a recorded payment. Reset it.
+  useEffect(() => {
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) startNew();
+    }
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [startNew]);
   return (
     <PaymentSession
       currency={currency}
+      focusFirst={session.focus}
       initialKey={session.key}
       invoiceId={invoiceId}
       key={session.id}
-      onStartNew={() =>
-        setSession((current) => ({
-          id: current.id + 1,
-          key: crypto.randomUUID(),
-        }))
-      }
+      onStartNew={startNew}
       outstandingMinor={outstandingMinor}
       today={today}
     />
@@ -51,6 +75,7 @@ export function PaymentForm({
 
 function PaymentSession({
   currency,
+  focusFirst,
   initialKey,
   invoiceId,
   onStartNew,
@@ -58,6 +83,7 @@ function PaymentSession({
   today,
 }: {
   currency: string;
+  focusFirst: boolean;
   initialKey: string;
   invoiceId: string;
   onStartNew: () => void;
@@ -69,7 +95,13 @@ function PaymentSession({
     initialPaymentState(initialKey, outstandingMinor, today)
   );
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const methodRef = useRef<HTMLSelectElement>(null);
   const notice = noticeFor(state.notice);
+
+  // After "Start a new payment" the focus moves to the first field.
+  useEffect(() => {
+    if (focusFirst) methodRef.current?.focus();
+  }, [focusFirst]);
 
   // Focus the outcome after each submit so a screen reader and keyboard users land on it.
   useEffect(() => {
@@ -87,6 +119,7 @@ function PaymentSession({
             className={FIELD}
             defaultValue={state.values.method}
             name="method"
+            ref={methodRef}
           >
             <option value="bank_transfer">Bank transfer</option>
             <option value="cash">Cash</option>

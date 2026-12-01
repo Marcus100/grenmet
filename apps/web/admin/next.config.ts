@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { noStoreHeaderRules } from "./src/lib/no-store-headers";
 
 const nextConfig: NextConfig = {
   // Link hrefs are checked against the app's routes at build time.
@@ -21,9 +22,10 @@ const nextConfig: NextConfig = {
       environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+    return Promise.resolve([
+      ...(headers.length > 0 ? [{ source: "/:path*", headers }] : []),
+      ...noStoreHeaderRules(),
+    ]);
   },
 };
 

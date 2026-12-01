@@ -146,10 +146,18 @@ describe("recordPaymentAction", () => {
     expect(api.recordPayment).not.toHaveBeenCalled();
   });
 
-  it("keeps the key after a refused submit, without a redirect", async () => {
+  it("treats a server error as unknown: FastAPI may have recorded it", async () => {
+    // A 503 from a proxy or a crash after commit: the key is kept and the notice says to check., async () => {
     api.recordPayment.mockRejectedValueOnce(new AuthApiError(503, "down"));
     const next = await send(START, GOOD);
-    expect(next.notice).toBe("failed");
+    expect(next.notice).toBe("unknown");
+    expect(next.key).toBe(KEY);
+  });
+
+  it("treats a 4xx refusal as nothing recorded and keeps the key", async () => {
+    api.recordPayment.mockRejectedValueOnce(new AuthApiError(422, "bad body"));
+    const next = await send(START, GOOD);
+    expect(next.notice).toBe("invalid");
     expect(next.key).toBe(KEY);
   });
 

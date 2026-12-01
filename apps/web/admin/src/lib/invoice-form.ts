@@ -201,7 +201,7 @@ export interface PaymentValues {
  * query strings reach access logs, error reports and browser history.
  */
 export interface PaymentFormState {
-  /** Bumps on every submit, so the form remounts with `values`. */
+  /** Bumps on every outcome, so the form's focus effect runs once per outcome. */
   attempt: number;
   /** One key per payment attempt; a retry sends the same key. */
   key: string;

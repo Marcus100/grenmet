@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentForm } from "@/components/payment-form";
 
@@ -123,5 +129,62 @@ describe("PaymentForm", () => {
     const [, data] = action.recordPaymentAction.mock.calls[1] ?? [];
     expect((data as FormData).get("idempotency_key")).toBe(SECOND_KEY);
     fresh.mockRestore();
+  });
+});
+
+function dispatchPageshow(persisted: boolean) {
+  const event = new Event("pageshow");
+  Object.defineProperty(event, "persisted", { value: persisted });
+  act(() => {
+    window.dispatchEvent(event);
+  });
+}
+
+describe("PaymentForm restore and focus", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("resets to a new key when the page is restored from the back/forward cache", async () => {
+    const fresh = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValue(
+        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
+      );
+    action.recordPaymentAction.mockResolvedValueOnce({
+      attempt: 1,
+      key: FIRST_KEY,
+      notice: "failed",
+      values: VALUES,
+    });
+    const { container } = renderForm(FIRST_KEY);
+    submit(container);
+    await screen.findByText(RE_1);
+
+    dispatchPageshow(false);
+    expect(keyInput(container).value).toBe(FIRST_KEY);
+
+    dispatchPageshow(true);
+    await waitFor(() => expect(keyInput(container).value).toBe(SECOND_KEY));
+    expect(screen.getByRole("alert").textContent).toBe("");
+    fresh.mockRestore();
+  });
+
+  it("moves focus to the first field after starting a new payment", async () => {
+    action.recordPaymentAction.mockResolvedValueOnce({
+      attempt: 1,
+      key: FIRST_KEY,
+      notice: "conflict",
+      values: VALUES,
+    });
+    const { container } = renderForm(FIRST_KEY);
+    submit(container);
+    await screen.findByText(RE_4);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start a new payment" })
+    );
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector("select"))
+    );
   });
 });
