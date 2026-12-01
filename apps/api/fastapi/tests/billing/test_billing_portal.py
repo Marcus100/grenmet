@@ -22,6 +22,7 @@ from src.billing.exceptions import (
     BillingPortalNotConfiguredError,
     BillingProviderError,
 )
+from src.billing import gateway as gateway_module
 from src.billing.gateway import StripeSdkGateway
 from src.billing.models import Customer
 from src.bookings.config import bookings_settings
@@ -245,45 +246,136 @@ async def test_no_studio_address_is_a_503_and_no_portal_is_made(
 # --- The Stripe adapter (the real gateway, Stripe client replaced) ----------------
 
 
+@pytest.fixture(autouse=True)
+def _reset_portal_config_cache() -> None:
+    gateway_module._portal_config_ids.clear()
+
+
 def _portal_client(
-    monkeypatch: pytest.MonkeyPatch, *, error: Exception | None = None
-) -> list[dict[str, Any]]:
-    calls: list[dict[str, Any]] = []
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    error: Exception | None = None,
+    existing: list[SimpleNamespace] | None = None,
+    config_error: Exception | None = None,
+) -> SimpleNamespace:
+    """A fake Stripe client. ``calls`` are session requests, ``created`` the
+    configurations created, ``lists`` the number of list calls."""
+    state = SimpleNamespace(calls=[], created=[], lists=0)
 
     class Sessions:
         def create(
             self, params: dict[str, Any], options: dict[str, Any] | None = None
         ) -> SimpleNamespace:
-            calls.append(params)
+            state.calls.append(params)
             if error is not None:
                 raise error
             return SimpleNamespace(url=PORTAL_URL)
 
+    class Configurations:
+        def list(self, _params: dict[str, Any]) -> SimpleNamespace:
+            state.lists += 1
+            if config_error is not None:
+                raise config_error
+            return SimpleNamespace(auto_paging_iter=lambda: iter(existing or []))
+
+        def create(self, params: dict[str, Any]) -> SimpleNamespace:
+            state.created.append(params)
+            return SimpleNamespace(id="bpc_new")
+
     def client(*_args: object, **_kwargs: object) -> SimpleNamespace:
         return SimpleNamespace(
-            v1=SimpleNamespace(billing_portal=SimpleNamespace(sessions=Sessions()))
+            v1=SimpleNamespace(
+                billing_portal=SimpleNamespace(
+                    sessions=Sessions(), configurations=Configurations()
+                )
+            )
         )
 
     monkeypatch.setattr(stripe, "StripeClient", client)
-    return calls
+    return state
 
 
-def test_adapter_sends_only_the_customer_and_return_url(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls = _portal_client(monkeypatch)
-    gateway = StripeSdkGateway(
-        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
-    )
+def _gateway() -> StripeSdkGateway:
+    return StripeSdkGateway(BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY))
 
-    url = gateway.create_billing_portal_session(
+
+def _open_portal(gateway: StripeSdkGateway) -> str:
+    return gateway.create_billing_portal_session(
         customer_id="cus_x", return_url=f"{BOOKINGS_BASE}/studio/a/plan"
     )
 
-    assert url == PORTAL_URL
-    assert calls == [
-        {"customer": "cus_x", "return_url": f"{BOOKINGS_BASE}/studio/a/plan"}
+
+def test_adapter_sends_the_pinned_configuration_with_the_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(monkeypatch)
+
+    assert _open_portal(_gateway()) == PORTAL_URL
+    assert state.calls == [
+        {
+            "configuration": "bpc_new",
+            "customer": "cus_x",
+            "return_url": f"{BOOKINGS_BASE}/studio/a/plan",
+        }
     ]
+
+
+def test_configuration_cancels_at_period_end_without_proration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(monkeypatch)
+
+    _open_portal(_gateway())
+
+    (params,) = state.created
+    assert params["features"]["subscription_cancel"] == {
+        "enabled": True,
+        "mode": "at_period_end",
+        "proration_behavior": "none",
+    }
+    assert params["features"]["payment_method_update"] == {"enabled": True}
+    assert params["features"]["invoice_history"] == {"enabled": True}
+    assert params["metadata"] == {"barrels_portal": "v1"}
+
+
+def test_configuration_is_created_once_and_reused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(monkeypatch)
+    gateway = _gateway()
+
+    _open_portal(gateway)
+    _open_portal(StripeSdkGateway(gateway._config))
+
+    assert len(state.created) == 1
+    assert state.lists == 1
+    assert [c["configuration"] for c in state.calls] == ["bpc_new", "bpc_new"]
+
+
+def test_an_existing_marked_configuration_is_found_not_created(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    existing = [
+        SimpleNamespace(id="bpc_other", metadata={}, created=1),
+        SimpleNamespace(id="bpc_newer", metadata={"barrels_portal": "v1"}, created=9),
+        SimpleNamespace(id="bpc_marked", metadata={"barrels_portal": "v1"}, created=5),
+    ]
+    state = _portal_client(monkeypatch, existing=existing)
+
+    _open_portal(_gateway())
+
+    assert state.created == []
+    assert state.calls[0]["configuration"] == "bpc_marked"
+
+
+def test_a_configuration_lookup_error_is_a_502(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _portal_client(monkeypatch, config_error=stripe.APIConnectionError("down"))
+
+    with pytest.raises(BillingProviderError) as caught:
+        _open_portal(_gateway())
+    assert caught.value.status_code == 502
 
 
 def test_adapter_refuses_a_live_key_before_any_request(
