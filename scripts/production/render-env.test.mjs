@@ -967,18 +967,39 @@ test("production refuses the live switch on without a live key", () => {
   }
 });
 
-test("production refuses a live key while the live switch is off", () => {
-  for (const value of [undefined, "", "false"]) {
-    const { result } = renderFor("production", {
+test("production with a live key and the switch off renders off and warns (rollback)", () => {
+  for (const value of [undefined, "", "false", "FALSE"]) {
+    const { result, output } = renderFor("production", {
       ...BILLING_SECRETS("sk_live_DO-NOT-ECHO"),
       BILLING_STRIPE_LIVE_ENABLED: value,
     });
-    assert.notEqual(result.status, 0, String(value));
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "BILLING_STRIPE_LIVE_ENABLED"),
+      'BILLING_STRIPE_LIVE_ENABLED="false"',
+      String(value)
+    );
     assert.ok(
-      result.stderr.includes("BILLING_STRIPE_LIVE_ENABLED is not true"),
+      result.stderr.includes(
+        "live key present but live switch off: billing will refuse the key; checkout answers 503"
+      ),
       result.stderr
     );
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});
+
+test("production without a live key or with the switch on does not warn", () => {
+  for (const change of [
+    {},
+    {
+      ...BILLING_SECRETS("sk_live_fixture"),
+      BILLING_STRIPE_LIVE_ENABLED: "true",
+    },
+  ]) {
+    const { result } = renderFor("production", change);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr.includes("live switch off"), false);
   }
 });
 
