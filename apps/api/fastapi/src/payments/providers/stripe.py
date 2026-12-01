@@ -160,6 +160,7 @@ def _refund_object(item: object) -> ProviderRefund | None:
         amount_minor=amount,
         status=status,
         refund_id=_intent_uuid(metadata.get("refund_id")),
+        requested_full_balance=metadata.get("requested_full_balance") == "true",
     )
 
 
@@ -451,7 +452,12 @@ class StripeProvider:
         return normalise_event(event)
 
     async def refund(
-        self, intent: Intent, amount_minor: int, refund_id: uuid.UUID
+        self,
+        intent: Intent,
+        amount_minor: int,
+        refund_id: uuid.UUID,
+        *,
+        requested_full_balance: bool = False,
     ) -> RefundResult:
         if not intent.provider_payment_ref:
             raise ProviderRequestError("The payment has not been captured")
@@ -460,6 +466,9 @@ class StripeProvider:
             "amount": str(amount_minor),
             "metadata[refund_id]": str(refund_id),
             "metadata[intent_id]": str(intent.id),
+            "metadata[requested_full_balance]": (
+                "true" if requested_full_balance else "false"
+            ),
         }
         if intent.connected_account_id:
             # The refund belongs to the business's account; the platform fee is
