@@ -784,19 +784,10 @@ async def refund_intent(
         # refund row is written.
         raise ManualRefundRequiredError()
     if refund_id is not None:
-        # What this request asks for, measured as it was before any row under this
-        # id existed: the amount, or with none the whole refundable balance.
-        pre_captured, pre_refunded = await _totals(session, intent.id)
-        earlier = await session.get(Refund, refund_id)
-        if earlier is None:
+        if await session.get(Refund, refund_id) is None:
             # Our copy is gone (a lost commit, or the key expired at the provider):
             # the provider may still hold this refund, so ask before sending it again.
-            await _adopt_provider_refund(
-                session,
-                intent,
-                refund_id,
-                requested_minor=_requested_minor(payload, pre_captured - pre_refunded),
-            )
+            await _adopt_provider_refund(session, intent, refund_id, payload=payload)
         existing = await session.get(Refund, refund_id)
         if existing is not None:
             if existing.intent_id != intent.id:
@@ -807,15 +798,11 @@ async def refund_intent(
                 raise RefundFailedAtProvider(
                     "That refund failed at the provider; refund again"
                 )
-            # The refund already counts in the totals, so add it back to get the
-            # balance that was refundable when the request was first made.
-            requested = _requested_minor(
-                payload,
-                pre_captured
-                - pre_refunded
-                + (earlier.amount_minor if earlier is not None else 0),
-            )
-            if existing.amount_minor != requested:
+            # The amount is the one resolved when the refund was first requested, never
+            # the balance now (#2207).
+            if not _same_request(
+                payload, existing.amount_minor, existing.requested_full_balance
+            ):
                 raise _key_reused_for_other_amount()
             return _refund_public(existing)
     captured, refunded = await _totals(session, intent.id)
@@ -838,12 +825,18 @@ async def refund_intent(
         amount_minor=amount,
         reason=payload.reason,
         status=RefundStatus.PENDING.value,
+        requested_full_balance=payload.amount_minor is None,
         created_by_user_id=actor.id if actor else None,
     )
     session.add(refund)
     await session.flush()
 
-    result = await provider.refund(intent, amount, refund.id)
+    result = await provider.refund(
+        intent,
+        amount,
+        refund.id,
+        requested_full_balance=refund.requested_full_balance,
+    )
     refund.provider_ref = result.provider_ref
     if result.status == "succeeded":
         transitions.move_refund(refund, RefundStatus.SUCCEEDED)
@@ -875,9 +868,20 @@ async def refund_intent(
     return _refund_public(refund)
 
 
-def _requested_minor(payload: schemas.PaymentRefundCreate, refundable: int) -> int:
-    """The amount a refund request asks for: its own, or the whole refundable balance."""
-    return payload.amount_minor if payload.amount_minor is not None else refundable
+def _same_request(
+    payload: schemas.PaymentRefundCreate,
+    amount_minor: int,
+    requested_full_balance: bool,
+) -> bool:
+    """Whether a request under a key already used for this refund asks for that refund.
+    A refund first requested without an amount (the whole balance then) matches a
+    replay without one, and a replay with that same amount. A refund first requested
+    with an amount matches only that amount, so a replay without one does not match.
+    The amount is the one resolved at the first request, never the balance now (#2207).
+    """
+    if payload.amount_minor is None:
+        return requested_full_balance
+    return payload.amount_minor == amount_minor
 
 
 def _key_reused_for_other_amount() -> PaymentsConflictError:
@@ -892,7 +896,7 @@ async def _adopt_provider_refund(
     intent: Intent,
     refund_id: uuid.UUID,
     *,
-    requested_minor: int,
+    payload: schemas.PaymentRefundCreate,
 ) -> None:
     """Before a refund under ``refund_id`` is sent (again), record the copy the provider
     already holds under that id, so no second refund is made. A copy the provider
@@ -919,7 +923,10 @@ async def _adopt_provider_refund(
         raise ProviderRequestError(
             "The provider's refund list is incomplete; the refund was not sent"
         )
-    if any(refund.amount_minor != requested_minor for refund in ours):
+    if any(
+        not _same_request(payload, refund.amount_minor, refund.requested_full_balance)
+        for refund in ours
+    ):
         # The copy is for another amount than this request: never serve it (#2207).
         raise _key_reused_for_other_amount()
     for refund in ours:
@@ -1358,6 +1365,7 @@ async def _reconcile_listed_refund(
         provider_ref=refund.provider_ref,
         event_id=None,
         status=target,
+        requested_full_balance=refund.requested_full_balance,
     )
     return True
 
@@ -1453,12 +1461,13 @@ async def _record_provider_refund(
     provider_ref: str | None,
     event_id: str | None,
     status: RefundStatus = RefundStatus.SUCCEEDED,
+    requested_full_balance: bool = False,
 ) -> None:
     """Write a refund the provider made (not our call). A pending or succeeded one
     carries its ledger entry and the consumer notifications, as ``refund_intent``
     writes them; a failed one is only recorded. ``event_id`` is the ledger key for a
     total-based record; by default the key is the refund id, as ``refund_intent``
-    uses."""
+    uses. ``requested_full_balance`` is the provider's echo of an omitted amount."""
     refund = Refund(
         id=refund_id,
         intent_id=intent.id,
@@ -1466,6 +1475,7 @@ async def _record_provider_refund(
         reason=_PROVIDER_REFUND_REASON,
         status=status.value,
         provider_ref=provider_ref,
+        requested_full_balance=requested_full_balance,
     )
     session.add(refund)
     await session.flush()

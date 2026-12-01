@@ -19,7 +19,13 @@ from src.organisations.models import PlatformOrganisation
 from src.payments import schemas, service
 from src.payments.exceptions import PaymentsConflictError
 from src.payments.models import Refund
-from tests.payments.conftest import StripeStub, checkout_completed, signed
+from tests.payments.conftest import (
+    StripeStub,
+    checkout_completed,
+    refund_event,
+    refund_object,
+    signed,
+)
 from tests.payments.test_payments import API, _org, _stripe_intent
 
 pytestmark = pytest.mark.asyncio
@@ -162,3 +168,85 @@ async def test_a_retry_with_another_amount_of_a_recorded_refund_is_refused(
     assert len(stripe_env.refund_keys()) == 1
     rows = await _refund_rows(db_async, intent_id)
     assert [row.amount_minor for row in rows] == [2500]
+
+
+async def _fail_refund(
+    client: httpx.AsyncClient, intent_id: str, refund_id: uuid.UUID, provider_ref: str
+) -> None:
+    body, headers = signed(
+        refund_event(
+            f"evt_fail_{refund_id}",
+            "refund.failed",
+            refund_object(
+                provider_ref,
+                2000 if provider_ref == "re_test_1" else 4000,
+                status="failed",
+                refund_id=refund_id,
+                intent_id=uuid.UUID(intent_id),
+            ),
+        )
+    )
+    assert (
+        await client.post(WEBHOOK, content=body, headers=headers)
+    ).status_code == 200
+
+
+async def test_a_replay_that_omits_the_amount_keeps_the_amount_resolved_at_first_request(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    # 5000 captured. B (1000) is pending; A omits the amount and gets the remaining
+    # 4000. B then fails, so the current balance is 1000. A's replay must still get
+    # its own 4000 refund (the amount resolved when A was first asked), not 409.
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    stripe_env.refund_status = "pending"
+    b_id, a_id = uuid.uuid4(), uuid.uuid4()
+
+    await _refund(db_async, org_id, intent_id, b_id, amount=1000)
+    await db_async.commit()
+    first = await _refund(db_async, org_id, intent_id, a_id, amount=None)
+    await db_async.commit()
+    assert first.amount_minor == 4000
+
+    await _fail_refund(async_client, intent_id, b_id, "re_test_1")
+
+    replay = await _refund(db_async, org_id, intent_id, a_id, amount=None)
+    await db_async.commit()
+
+    assert replay.amount_minor == 4000
+    assert stripe_env.refunds_created == 2, "the replay must not send a refund"
+    assert len(stripe_env.refund_keys()) == 2
+
+
+async def test_a_lost_omitted_refund_is_adopted_at_its_first_amount_when_the_balance_moved(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    # Same scenario, but A's commit is lost after Stripe holds its 4000 copy and
+    # Stripe has forgotten the key. The retry must adopt that copy at 4000.
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    stripe_env.refund_status = "pending"
+    b_id, a_id = uuid.uuid4(), uuid.uuid4()
+
+    await _refund(db_async, org_id, intent_id, b_id, amount=1000)
+    await db_async.commit()
+    await _refund(db_async, org_id, intent_id, a_id, amount=None)
+    await db_async.rollback()
+    stripe_env.forget_keys()
+
+    await _fail_refund(async_client, intent_id, b_id, "re_test_1")
+
+    replay = await _refund(db_async, org_id, intent_id, a_id, amount=None)
+    await db_async.commit()
+
+    assert replay.amount_minor == 4000
+    assert stripe_env.refunds_created == 2
+    assert len(stripe_env.refund_keys()) == 2, "no second refund may be sent"
+    rows = {row.id: row.amount_minor for row in await _refund_rows(db_async, intent_id)}
+    assert rows[a_id] == 4000
