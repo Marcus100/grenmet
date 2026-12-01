@@ -46,10 +46,12 @@ const RE_YOU_CAN_REFRESH_IT_AGAIN =
   /You can refresh it again in about a minute/u;
 const RE_CALENDAR_CONNECTED_ITS_BUSY_TIMES_2 =
   /Calendar connected\. Its busy times/u;
-const RE_EVENTS_IN_THE_LAST_READ =
-  /2 events in the last read could not be used/u;
-const RE_COULD_NOT_BE_USED_AND = /could not be used and was skipped/u;
-const RE_EVENTS_IN_THE_LAST_READ_4 = /events in the last read/u;
+const RE_COULD_NOT_BE_READ = /could not be read/u;
+const RE_THREE_EVENTS_NOT_READ =
+  /^3 events in this calendar could not be read/u;
+const RE_ONE_EVENT_NOT_READ = /^1 event in this calendar could not be read/u;
+const RE_CHECK_THOSE_EVENTS = /Check those events in your calendar app/u;
+const RE_REFRESH_NOW_ONCE = /Refresh now/u;
 
 const RE_CALENDAR_LINKS_START_WITH_HTTPS_3 = RE_CALENDAR_LINKS_START_WITH_HTTPS;
 const RE_CALENDAR_LINKS_START_WITH_HTTPS_4 =
@@ -530,13 +532,22 @@ describe("one switch change at a time", () => {
 });
 
 describe("invalid events", () => {
-  it("says how many events were skipped when there are some", () => {
-    const { unmount } = section({ feed: feed({ invalid_events: 2 }) });
-    expect(screen.getByText(RE_EVENTS_IN_THE_LAST_READ)).toBeInTheDocument();
-    unmount();
+  it("shows no message when every event could be read", () => {
     section({ feed: feed({ invalid_events: 0 }) });
-    expect(screen.queryByText(RE_COULD_NOT_BE_USED_AND)).toBeNull();
-    expect(screen.queryByText(RE_EVENTS_IN_THE_LAST_READ_4)).toBeNull();
+    expect(screen.queryByText(RE_COULD_NOT_BE_READ)).toBeNull();
+  });
+
+  it("says how many events could not be read and what to do, on the calendar card", () => {
+    section({ feed: feed({ invalid_events: 3 }) });
+    const message = screen.getByText(RE_THREE_EVENTS_NOT_READ);
+    expect(message).toHaveAttribute("role", "status");
+    expect(message).toHaveTextContent(RE_CHECK_THOSE_EVENTS);
+    expect(message).toHaveTextContent(RE_REFRESH_NOW_ONCE);
+  });
+
+  it("uses the singular for one event", () => {
+    section({ feed: feed({ invalid_events: 1 }) });
+    expect(screen.getByText(RE_ONE_EVENT_NOT_READ)).toBeInTheDocument();
   });
 });
 

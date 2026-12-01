@@ -22,8 +22,12 @@ const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST_2 =
   /Remove the current calendar first/u;
 const RE_TOO_MANY_REQUESTS = /Too many requests/u;
 const RE_SECRET_EXAMPLE = /secret\.example/u;
-const RE_ONE_EVENT_IN_THE_LAST = /One event in the last read/u;
-const RE_EVENTS_IN_THE_LAST_READ = /^3 events in the last read/u;
+const RE_ONE_EVENT_IN_THIS_CALENDAR =
+  /^1 event in this calendar could not be read/u;
+const RE_EVENTS_IN_THIS_CALENDAR =
+  /^3 events in this calendar could not be read, so their times are not blocked\. Check those events in your calendar app/u;
+const RE_REFRESH_NOW = /use Refresh now\.$/u;
+const RE_INTERNAL_TERMS = /invalid|ICS|API/u;
 
 const RE_REMOVE_THE_CURRENT_CALENDAR_FIRST =
   RE_REMOVE_THE_CURRENT_CALENDAR_FIRST_2;
@@ -230,7 +234,12 @@ describe("calendarFailure", () => {
 
 describe("invalidEventsMessage", () => {
   it("says how many events were skipped, in the singular and plural", () => {
-    expect(invalidEventsMessage(1)).toMatch(RE_ONE_EVENT_IN_THE_LAST);
-    expect(invalidEventsMessage(3)).toMatch(RE_EVENTS_IN_THE_LAST_READ);
+    expect(invalidEventsMessage(1)).toMatch(RE_ONE_EVENT_IN_THIS_CALENDAR);
+    expect(invalidEventsMessage(3)).toMatch(RE_EVENTS_IN_THIS_CALENDAR);
+  });
+
+  it("tells the provider what to do, and names no internal terms", () => {
+    expect(invalidEventsMessage(3)).toMatch(RE_REFRESH_NOW);
+    expect(invalidEventsMessage(3)).not.toMatch(RE_INTERNAL_TERMS);
   });
 });
