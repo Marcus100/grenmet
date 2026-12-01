@@ -33,6 +33,7 @@ from src.auth.email_verification import is_email_verified
 from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
+from src.utils.email_hash import hash_email
 
 from .models import Listing, Order, Organiser
 
@@ -107,6 +108,35 @@ async def load_buyer_contacts(
         )
         for row in rows
     }
+
+
+async def erased_accounts(
+    db: AsyncSession, organisation_id: str | None, user_ids: Iterable[uuid.UUID | None]
+) -> set[uuid.UUID]:
+    """The accounts whose email is an erased contact of ``organisation_id`` (#2103).
+
+    An order keeps its account link after its contact is erased, and an order can
+    hold that link with no contact (refused at claim time). An erased contact keeps
+    its email hash as a tombstone, so the account is matched by that hash. Organiser
+    reads use this set to show no account email or name, whatever the order links.
+    """
+    ids = {user_id for user_id in user_ids if user_id is not None}
+    if not ids or organisation_id is None:
+        return set()
+    accounts = (
+        await db.execute(select(User.id, User.email).where(User.id.in_(ids)))
+    ).all()
+    by_hash = {hash_email(email): user_id for user_id, email in accounts if email}
+    if not by_hash:
+        return set()
+    erased = await db.scalars(
+        select(Contact.email_hash).where(
+            Contact.organisation_id == organisation_id,
+            Contact.erased_at.is_not(None),
+            Contact.email_hash.in_(list(by_hash)),
+        )
+    )
+    return {by_hash[value] for value in erased if value in by_hash}
 
 
 def buyer_view(order: Order, contacts: Mapping[str, BuyerContact]) -> BuyerView:

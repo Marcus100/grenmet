@@ -110,9 +110,10 @@ async def _order(
 
 
 async def _buyer_names(
-    db: AsyncSession, orders: list[Order]
+    db: AsyncSession, organisation_id: str, orders: list[Order]
 ) -> dict[uuid.UUID, str | None]:
     user_ids = {order.user_id for order in orders if order.user_id is not None}
+    user_ids -= await buyer_contacts.erased_accounts(db, organisation_id, user_ids)
     if not user_ids:
         return {}
     rows = await db.execute(
@@ -195,7 +196,7 @@ async def list_orders(
         )
     ).all()
     orders = [row[0] for row in rows]
-    names = await _buyer_names(db, orders)
+    names = await _buyer_names(db, organisation_id, orders)
     contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
     return PaginatedResponse(
         data=[
@@ -233,15 +234,18 @@ async def _detail(
             .execution_options(populate_existing=True)
         )
     ).all()
-    names = await _buyer_names(db, [order])
+    names = await _buyer_names(db, organisation_id, [order])
     contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, [order])
     view = buyer_contacts.buyer_view(order, contacts)
     if view.linked:
         email = view.email if show_email else None
     else:
+        erased = await buyer_contacts.erased_accounts(
+            db, organisation_id, [order.user_id]
+        )
         email = (
             await db.scalar(select(User.email).where(User.id == order.user_id))
-            if order.user_id is not None and show_email
+            if order.user_id is not None and show_email and order.user_id not in erased
             else None
         )
     intent = (
@@ -386,6 +390,9 @@ async def list_attendees(
     contacts = await buyer_contacts.load_buyer_contacts(
         db, organisation_id, [row[2] for row in rows]
     )
+    erased = await buyer_contacts.erased_accounts(
+        db, organisation_id, [row[0].user_id for row in rows]
+    )
     return PaginatedResponse(
         data=[
             schemas.OrgAttendee(
@@ -395,7 +402,11 @@ async def list_attendees(
                 status=ticket.status,
                 tier_id=ticket.tier_id,
                 tier_name=tier,
-                holder_name=_attendee_name(order, display_name, contacts),
+                holder_name=_attendee_name(
+                    order,
+                    None if ticket.user_id in erased else display_name,
+                    contacts,
+                ),
                 channel=order.channel,
                 admitted_at=admitted,
             )
