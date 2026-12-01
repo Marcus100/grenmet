@@ -44,7 +44,9 @@ or dispatch it from the Actions tab) and runs the smoke script by hand:
 `node scripts/ops/staging-smoke.mjs`. The promote job also refuses to run from
 any other branch.
 
-If any included `risk:high` PR has no Security review section in its body, the
+If any included `risk:high` PR has no Security review section in its body (a
+`## Security review` heading, or the line
+`Security review: no open findings (<reviewer>, <40-character head sha>)`), the
 PR is created or updated but auto-merge is **not** armed; the body and job
 summary say so and the owner decides. After arming, the script re-checks `dev`;
 if `dev` moved, it refreshes the body and re-checks the CI gate, and if the gate

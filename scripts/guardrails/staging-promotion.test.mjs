@@ -325,6 +325,34 @@ test("CI gate needs the latest run of each workflow to be green", () => {
   assert.equal(REQUIRED.length, 3);
 });
 
+test("the Security review body line counts as a security review", () => {
+  const high = (number, body) => ({
+    number,
+    title: "t",
+    labels: [{ name: "risk:high" }],
+    body,
+  });
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  assert.deepEqual(
+    missingSecurityReview([
+      high(
+        1,
+        `Summary\n\nSecurity review: no open findings (security-reviewer, ${sha})`
+      ),
+      high(
+        2,
+        `security review: no open findings (Claude security-reviewer,${sha})\n`
+      ),
+      // Not a clean pass, a short sha, or only a mention: still missing.
+      high(3, `Security review: blocking findings (security-reviewer, ${sha})`),
+      high(4, "Security review: no open findings (security-reviewer, 0123456)"),
+      high(5, "Needs a Security review: no open findings yet"),
+      high(6, `Security review: no open findings (${sha})`),
+    ]),
+    [3, 4, 5, 6]
+  );
+});
+
 test("a risk:high PR without a Security review section blocks auto-merge", () => {
   const high = (number, body) => ({
     number,

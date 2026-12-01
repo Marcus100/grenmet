@@ -21,7 +21,11 @@ export const REQUIRED_WORKFLOWS = [
 const MERGE_SUBJECT = /^Merge pull request #(\d+) from /u;
 const ALEMBIC_REVISION = /alembic\/versions\/[^/]+\.py$/u;
 const PY_EXTENSION = /\.py$/u;
-const SECURITY_SECTION = /^#{1,6}\s*security review/imu;
+// A "## Security review" heading, or the body line agents write after a clean
+// security-reviewer pass on the head (AGENTS.md, docs/agents/workflow.md):
+// "Security review: no open findings (<reviewer>, <40-hex head sha>)".
+const SECURITY_SECTION =
+  /^#{1,6}\s*security review|^security review:\s*no open findings\s*\([^()\n]+,\s*[0-9a-f]{40}\)/imu;
 
 export function assertStagingOnly(base = BASE, head = HEAD) {
   if (base !== "staging" || head !== "dev") {
