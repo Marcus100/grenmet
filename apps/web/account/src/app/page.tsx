@@ -1,17 +1,25 @@
 import type {
   AccountProfilePublic,
   ProfileImagePublic,
+  UserPublic,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { AccountNav } from "@/components/account-nav";
 import { ProfileChecklist } from "@/components/profile-checklist/profile-checklist";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
+import { SettingsRow, SettingsSection } from "@/components/settings-rows";
+import { StaffAccess } from "@/components/staff-access";
+import { env } from "@/env";
 import { getMyProfile } from "@/lib/account-profile-api";
+import { getMyUser } from "@/lib/account-user-api";
+import { authPageUrl } from "@/lib/auth-links";
+import { formatDate } from "@/lib/format-date";
 import { fullName, PROFILE_PHOTO_ANCHOR } from "@/lib/profile-checklist";
 import { SAVED_NOTICES } from "@/lib/profile-form";
 import { getMyProfilePhoto } from "@/lib/profile-photo-api";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
+import { loadSecurity } from "./security/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,38 +35,107 @@ function savedNotice(saved: string | string[] | undefined): string | null {
   return SAVED_NOTICES[saved] ?? null;
 }
 
+interface HomeReads {
+  emailUnconfirmed: boolean;
+  photo: ProfileImagePublic | null;
+  photoUnavailable: boolean;
+  profile: AccountProfilePublic | null;
+  user: UserPublic | null;
+}
+
 /**
- * The signed-in person's account home: who they are, the "Finish your profile"
- * checklist and the profile photo. The profile and the photo are read here on
- * the server, each on its own: one that cannot be read is reported and does not
- * hide the rest. Only the photo upload and removal are client calls.
+ * Each read stands on its own: one that cannot be read is reported and does not
+ * hide the rest. The address is shown as unconfirmed only when the API says so.
+ */
+async function readHome(accessToken: string): Promise<HomeReads> {
+  const [profileRead, photoRead, userRead, securityRead] =
+    await Promise.allSettled([
+      getMyProfile(accessToken),
+      getMyProfilePhoto(accessToken),
+      getMyUser(accessToken),
+      loadSecurity(),
+    ]);
+
+  if (profileRead.status === "rejected") {
+    reportError(profileRead.reason, "account-profile");
+  }
+  if (photoRead.status === "rejected") {
+    reportError(photoRead.reason, "account-profile-photo");
+  }
+  if (userRead.status === "rejected") {
+    reportError(userRead.reason, "account-user");
+  }
+  if (securityRead.status === "rejected") {
+    reportError(securityRead.reason, "account-notices");
+  }
+
+  return {
+    emailUnconfirmed:
+      securityRead.status === "fulfilled" &&
+      securityRead.value.email_verified === false,
+    photo: photoRead.status === "fulfilled" ? photoRead.value : null,
+    photoUnavailable: photoRead.status === "rejected",
+    profile: profileRead.status === "fulfilled" ? profileRead.value : null,
+    user: userRead.status === "fulfilled" ? userRead.value : null,
+  };
+}
+
+/** Account facts that are not on the checklist: username, member since, and the staff request or note. */
+function AccountDetails({
+  email,
+  user,
+}: {
+  readonly email: string;
+  readonly user: UserPublic;
+}) {
+  // Staff accounts (approved) manage their name in GAA Admin so HR records match.
+  const isStaff = !user.registration_pending;
+  return (
+    <>
+      <SettingsSection title="Details">
+        <SettingsRow description={email} title="Email" />
+        <SettingsRow
+          description={user.username ? `@${user.username}` : "Not set"}
+          title="Username"
+        />
+        <SettingsRow
+          description={formatDate(user.created_at)}
+          title="Member since"
+        />
+      </SettingsSection>
+      {isStaff ? (
+        <p className="text-muted-foreground text-sm">
+          Your name and username are managed in GAA Admin so HR records stay in
+          step.
+          {env.ADMIN_APP_URL ? (
+            <>
+              {" "}
+              <a className="underline" href={env.ADMIN_APP_URL}>
+                Open GAA Admin
+              </a>
+              .
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <StaffAccess requestedAt={user.staff_access_requested_at ?? null} />
+      )}
+    </>
+  );
+}
+
+/**
+ * The signed-in person's account home (ADR-0057): who they are, whether the
+ * email is confirmed, the "Finish your profile" checklist, the profile photo,
+ * the account details and the staff request.
  */
 export default async function AccountHomePage({
   searchParams,
 }: AccountHomePageProps = {}) {
   const session = await requireSession("/");
   const notice = savedNotice((await searchParams)?.saved);
-
-  const [profileRead, photoRead] = await Promise.allSettled([
-    getMyProfile(session.accessToken),
-    getMyProfilePhoto(session.accessToken),
-  ]);
-
-  let profile: AccountProfilePublic | null = null;
-  if (profileRead.status === "fulfilled") {
-    profile = profileRead.value;
-  } else {
-    reportError(profileRead.reason, "account-profile");
-  }
-
-  let photo: ProfileImagePublic | null = null;
-  let photoUnavailable = false;
-  if (photoRead.status === "fulfilled") {
-    photo = photoRead.value;
-  } else {
-    reportError(photoRead.reason, "account-profile-photo");
-    photoUnavailable = true;
-  }
+  const reads = await readHome(session.accessToken);
+  const { profile, photo, photoUnavailable, user } = reads;
 
   // A name the sign-up made up is not shown as the person's name.
   let name = session.name;
@@ -91,6 +168,21 @@ export default async function AccountHomePage({
         <p className="text-sm font-medium" role="status">
           {notice}
         </p>
+      ) : null}
+
+      {reads.emailUnconfirmed ? (
+        <div
+          className="border-border bg-muted text-foreground flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+          role="status"
+        >
+          <span>Confirm your email address to keep your account secure.</span>
+          <a
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 md:min-h-0"
+            href={authPageUrl("/verify-email")}
+          >
+            Send a confirmation link
+          </a>
+        </div>
       ) : null}
 
       {profile ? (
@@ -133,6 +225,8 @@ export default async function AccountHomePage({
           name={name}
         />
       </section>
+
+      {user ? <AccountDetails email={session.email} user={user} /> : null}
     </main>
   );
 }

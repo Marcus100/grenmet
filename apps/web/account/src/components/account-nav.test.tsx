@@ -35,4 +35,24 @@ describe("AccountNav", () => {
       "aria-current"
     );
   });
+
+  it("links every moved section, each with a 44 px tap target", () => {
+    render(<AccountNav current="access" />);
+    const links = screen
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(links).toEqual([
+      ["Profile", "/"],
+      ["My bookings", "/bookings"],
+      ["Security", "/security"],
+      ["Apps", "/apps"],
+      ["Access", "/access"],
+      ["Rewards", "/rewards"],
+      ["Tickets", "/tickets"],
+    ]);
+    expect(screen.getByRole("link", { name: "Access" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+  });
 });

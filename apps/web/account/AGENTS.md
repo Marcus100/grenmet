@@ -1,9 +1,10 @@
 # account (`@barrelsgd/web-account`) — agent context
 
 Port **3018**. A person's Barrels account at `account.barrels.gd` (ADR-0057): the
-profile (name, email, profile photo), security (two-step sign-in, recovery
-codes, sign-in methods, email, password) and sessions. Organisations and apps
-move here in later PRs. Sign-in stays on `auth.barrels.gd`
+profile (name, email, profile photo, account details, staff request), security
+(two-step sign-in, recovery codes, sign-in methods, email, password), sessions,
+my apps, my access (roles and permissions), rewards, and tickets. My
+organisations and the organisation rewards admin move here in a later slice. Sign-in stays on `auth.barrels.gd`
 (`apps/web/auth`): this app never shows a password or code form.
 
 ## Auth pattern
@@ -57,6 +58,11 @@ src/app/
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
   security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
+  apps/page.tsx                ← my apps: join or leave an app (`apps/actions.ts`, `lib/account-apps.ts`); the API's session is this app's cookie
+  access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
+  rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
+  tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
+  staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -107,9 +113,9 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- My organisations, my apps and the organisation rewards admin (ADR-0057 step
-  3), then tickets and rewards (step 4). Security, password and sessions are
-  built (#2272) and `auth` redirects its old paths to them.
+- My organisations and the organisation rewards admin (ADR-0057 step 3).
+  Security, password, sessions, apps, access, rewards and tickets are built
+  (#2272) and `auth` redirects its old paths to them.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
@@ -152,3 +158,22 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - The shared components (`settings-rows.tsx`, `password-field.tsx`,
   `code-field.tsx`, `form-styles.ts`) are copies from `auth`; a copy is the
   pattern here until a shared UI package takes them.
+
+## Moved from auth (#2272, ADR-0057 slice 2)
+
+- Apps, access, rewards and tickets moved with the same behaviour and API calls.
+  Each `auth` path answers 308 to the account path (`apps/web/auth/src/app/<path>/route.ts`).
+- The signed-in home at `auth` `/` is now this app's `/`: the profile, the
+  "Confirm your email" line (`/verify-email` on auth, through `authPageUrl`), the
+  account details (username, member since), and the staff request. The name
+  prompt that `auth` showed after sign-in was dropped: the "Your name" row of the
+  checklist does the same job.
+- Pages read the session with `requireSession(returnTo)` (`src/lib/session.ts`)
+  and call the API with the session's own token. Server actions use
+  `getSession()`; an expired session (401) goes to `/signin?sign_in=expired`.
+- Apps: a person can leave any app shown here, including this one. Leaving
+  `account` ends this app's own session. The API decides this; check before
+  adding a "leave" control to the account app itself.
+- Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
+  (`Object.hasOwn` lookup, never a plain object key).
+
