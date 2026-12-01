@@ -432,6 +432,21 @@ def render(config, environment, notices=None):
         if any(values.get(key) for key in keys) and not all(values.get(key) for key in keys):
             raise ValueError("Incomplete integration configuration: " + ", ".join(keys))
     stripe_key = values.get("BILLING_STRIPE_SECRET_KEY", "")
+    # Live money switch (ADR-0065 "Going live"). The API reads it as a bool, so
+    # true/false in any case is accepted here and written in lowercase.
+    live_switch = environment.get("BILLING_STRIPE_LIVE_ENABLED", "").lower() or "false"
+    if live_switch not in {"true", "false"}:
+        raise ValueError("BILLING_STRIPE_LIVE_ENABLED must be true or false")
+    if live_switch == "true" and deployment_environment != "production":
+        raise ValueError("BILLING_STRIPE_LIVE_ENABLED must be false outside production")
+    if live_switch == "true" and not stripe_key.startswith("sk_live_"):
+        raise ValueError("BILLING_STRIPE_LIVE_ENABLED is true, so BILLING_STRIPE_SECRET_KEY must be a live key (sk_live_)")
+    if deployment_environment == "production" and stripe_key and live_switch != "true":
+        raise ValueError(
+            "BILLING_STRIPE_SECRET_KEY is set in production but BILLING_STRIPE_LIVE_ENABLED is not true;"
+            " the API would refuse the key (503). Set the variable to true, or remove the billing secrets"
+        )
+    values["BILLING_STRIPE_LIVE_ENABLED"] = live_switch
     if stripe_key:
         prefix = "sk_test_" if deployment_environment == "staging" else "sk_live_"
         if not stripe_key.startswith(prefix):

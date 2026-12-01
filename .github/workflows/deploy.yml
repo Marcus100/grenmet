@@ -190,6 +190,9 @@ jobs:
           BILLING_STRIPE_WEBHOOK_SECRET: ${{ secrets.BILLING_STRIPE_WEBHOOK_SECRET }}
           BILLING_STRIPE_PRICE_ID: ${{ secrets.BILLING_STRIPE_PRICE_ID || vars.BILLING_STRIPE_PRICE_ID }}
           BILLING_STRIPE_PRICES: ${{ secrets.BILLING_STRIPE_PRICES || vars.BILLING_STRIPE_PRICES }}
+          # Live money switch for app subscriptions (ADR-0065 "Going live"). Unset is off;
+          # render-env.py refuses true outside production or without an sk_live_ key.
+          BILLING_STRIPE_LIVE_ENABLED: ${{ vars.BILLING_STRIPE_LIVE_ENABLED || 'false' }}
           BILLING_CHECKOUT_SUCCESS_URL: ${{ secrets.BILLING_CHECKOUT_SUCCESS_URL || vars.BILLING_CHECKOUT_SUCCESS_URL }}
           BILLING_CHECKOUT_CANCEL_URL: ${{ secrets.BILLING_CHECKOUT_CANCEL_URL || vars.BILLING_CHECKOUT_CANCEL_URL }}
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
