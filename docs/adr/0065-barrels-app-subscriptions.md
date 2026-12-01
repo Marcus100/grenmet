@@ -196,3 +196,9 @@ Owner steps, in order:
    redeploy**: changing the variable alone never changes the running API. After the
    redeploy, live keys are refused and live events return 503 (Stripe retries them);
    the deploy log warns that a live key is present with the switch off.
+   While the switch is off, existing live subscriptions keep renewing at Stripe, but
+   their live-mode webhooks are refused with 503 and Stripe retries them for about
+   three days. After switching back on, replay the failed deliveries from the Stripe
+   dashboard (Webhooks, then the destination, then its failed events) so renewals,
+   payment failures and cancellations are recorded. If the switch stayed off longer
+   than Stripe's retry window, reconcile each subscription by hand against Stripe.
