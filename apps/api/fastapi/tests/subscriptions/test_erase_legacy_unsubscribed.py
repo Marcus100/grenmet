@@ -161,3 +161,53 @@ async def test_a_legacy_row_beside_a_normalised_sibling_clears_plaintext_without
     )
     assert list(leftover) == []
     assert changed == 2
+
+
+@pytest.mark.asyncio
+async def test_a_confirmed_legacy_row_beside_a_hashed_sibling_is_unsubscribed_without_a_hash(
+    db_async: AsyncSession,
+) -> None:
+    """A confirmed legacy row (plaintext, no hash) goes through the unsubscribe step.
+    A sibling in the same list already holds the hash, so the step must not write it
+    again (unique on ``list_key, email_hash``, #2237). The row is unsubscribed, keeps
+    no hash and no plaintext, and the deletion succeeds."""
+    list_key = f"confirmed-dup-{uuid.uuid4().hex[:8]}"
+    local = f"Person{uuid.uuid4().hex[:8]}"
+    mixed = f"{local}@Example.com"
+    lower = f"{local.lower()}@example.com"
+    now = utc_now()
+    legacy = ListSubscription(
+        list_key=list_key,
+        email=mixed,
+        email_hash=None,
+        status=SubscriptionStatus.CONFIRMED.value,
+        requested_at=now - timedelta(days=5),
+        confirmed_at=now - timedelta(days=4),
+    )
+    sibling = ListSubscription(
+        list_key=list_key,
+        email=None,
+        email_hash=hash_email(lower),
+        status=SubscriptionStatus.UNSUBSCRIBED.value,
+        requested_at=now - timedelta(days=9),
+        confirmed_at=now - timedelta(days=8),
+        unsubscribed_at=now - timedelta(days=7),
+    )
+    db_async.add_all([legacy, sibling])
+    await db_async.commit()
+    legacy_id = legacy.id
+
+    changed = await subscription_service.erase_for_deleted_account(
+        db_async, email=mixed
+    )
+    await db_async.commit()
+
+    row = await db_async.scalar(
+        select(ListSubscription).where(ListSubscription.id == legacy_id)
+    )
+    assert row is not None
+    assert row.status == SubscriptionStatus.UNSUBSCRIBED.value
+    assert row.email is None
+    assert row.email_hash is None
+    assert row.unsubscribed_at is not None
+    assert changed == 1

@@ -290,10 +290,13 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
     return await _status_url(session, row.list_key, "confirmed")
 
 
-def _mark_unsubscribed(row: ListSubscription, now: datetime) -> None:
-    """Unsubscribe a row and drop its plaintext address, keeping only the hash."""
+async def _mark_unsubscribed(
+    session: AsyncSession, row: ListSubscription, now: datetime
+) -> None:
+    """Unsubscribe a row and drop its plaintext address, keeping only the hash. A
+    legacy row whose hash a sibling in the same list already holds keeps no hash (#2237)."""
     if row.email_hash is None and row.email is not None:
-        row.email_hash = hash_email(row.email)
+        row.email_hash = await _hash_unless_taken(session, row)
     transitions.move_subscription(row, "unsubscribe")
     row.unsubscribed_at = now
     row.updated_at = now
@@ -347,7 +350,7 @@ async def unsubscribe(*, session: AsyncSession, token: str) -> str | None:
     if row is None:
         return None
     if row.status != SubscriptionStatus.UNSUBSCRIBED.value:
-        _mark_unsubscribed(row, utc_now())
+        await _mark_unsubscribed(session, row, utc_now())
         await session.commit()
     return await _list_name(session, row.list_key)
 
@@ -429,7 +432,7 @@ async def unsubscribe_one_list(
         session, email_hash=email_hash, email=email, confirmed_only=True
     ):
         if row.list_key == list_key:
-            _mark_unsubscribed(row, now)
+            await _mark_unsubscribed(session, row, now)
     await session.commit()
     return await _preference_lists(session, email_hash=email_hash, email=email)
 
@@ -507,6 +510,6 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                 row.email = None
                 changed += 1
         else:
-            _mark_unsubscribed(row, now)
+            await _mark_unsubscribed(session, row, now)
             changed += 1
     return changed
