@@ -413,10 +413,16 @@ function appRecords(data) {
     .map((review) => ({
       reviewer: review.user.login,
       url: review.html_url,
-      verdict:
-        review.state === "APPROVED" ? "approved" : lastVerdict(review.body),
+      verdict: appVerdict(review),
     }))
     .slice(-1);
+}
+
+/** A requested change always blocks, whatever the review body says. */
+function appVerdict(review) {
+  if (review.state === "CHANGES_REQUESTED") return "changes requested";
+  if (review.state === "APPROVED") return "approved";
+  return lastVerdict(review.body);
 }
 
 // 5. risk:high: Security line in the body and a clean cross-family review.

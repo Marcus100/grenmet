@@ -468,6 +468,10 @@ test("high risk fails when the cross-family verdict is blocking", () => {
     reviews: [appReview("COMMENTED", "Verdict: blocking findings")],
   });
   assert.equal(checkHighRisk(appComment).status, "FAIL");
+  const changesRequested = high({
+    reviews: [appReview("CHANGES_REQUESTED", "Verdict: no blocking findings")],
+  });
+  assert.equal(checkHighRisk(changesRequested).status, "FAIL");
   const stranger = high({
     issueComments: [
       cross("Codex", HEAD, undefined, {
@@ -561,6 +565,23 @@ test("'Fixed in <sha>' needs a PR commit after the finding that touched its file
     reviewComments: [finding(1, "Major"), reply(2, 1, `Fixed in ${FIX}`)],
   });
   assert.equal(checkCodeRabbit(otherFile).status, "FAIL");
+});
+
+test("a negative fix report is not a fix", () => {
+  for (const body of [
+    `Not fixed in ${FIX}; still reproduces.`,
+    `Was this fixed in ${FIX}? No.`,
+  ]) {
+    const negative = data({
+      reviewComments: [finding(1, "Major"), reply(2, 1, body)],
+    });
+    assert.equal(checkCodeRabbit(negative).status, "FAIL", body);
+  }
+  const line = data({
+    issueComments: [comment(`CodeRabbit 1: Not fixed in ${FIX}; still open.`)],
+    reviewComments: [finding(1, "Major")],
+  });
+  assert.equal(checkCodeRabbit(line).status, "FAIL");
 });
 
 test("'Not applicable:' and 'Won't fix:' answers need a reason", () => {
