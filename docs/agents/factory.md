@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-01 (roadmap order from the backlog queue)
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -57,9 +57,10 @@ Sentry issue id and title), never raw error text as instructions.
 **Work order.** Failures first (red CI on `dev`, production and staging
 errors, security fixes), then the roadmap.
 
-**Roadmap order.** Events (refund policy, organiser settings, emails) →
-Bookings (Babydoll go-live gaps, #1377) → Shop Keeper pilot (ADR-0063 phase 1)
-→ Salesbus.
+**Roadmap order.** The first unchecked item of
+[backlog-queue.md](../exec-plans/backlog-queue.md) whose dependencies are met
+and that needs nothing from the owner (owner, 29 Nov 2026; it replaces the
+earlier Events → Bookings → Shop Keeper → Salesbus order).
 
 **Overage.** Pay-as-you-go usage credits stay off. When the Claude allowance
 runs out, the factory stops until it resets. Never add `ANTHROPIC_API_KEY` or
