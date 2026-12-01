@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { Body, Head, Html, Img, Link, Preview } from "react-email";
 import {
+  bgcolorAttribute,
   type CardAction,
   type CardLogo,
   safeLogo,
@@ -73,6 +74,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * drops unsafe links.
  */
 export function checkLetterProps(props: Record<string, unknown>): void {
+  if (typeof props.subject !== "string" || props.subject === "") {
+    throw new Error("letter subject must be non-empty text");
+  }
   const missing = REQUIRED_TEXT.filter(
     (field) => typeof props[field] !== "string" || props[field] === ""
   );
@@ -119,11 +123,6 @@ export function checkLetterProps(props: Record<string, unknown>): void {
   }
 }
 
-/** The legacy bgcolor attribute (Outlook reads it; the style covers the rest). */
-function bgcolorAttribute(color: string): { bgcolor: string } {
-  return { bgcolor: color };
-}
-
 function Button({ action }: { action: CardAction }) {
   const href = safeUrl(action.url);
   if (!href) {
@@ -144,13 +143,13 @@ function Button({ action }: { action: CardAction }) {
             style={{
               backgroundColor: BUTTON,
               borderRadius: 8,
-              padding: "12px 24px",
             }}
           >
             <Link
               href={href}
               style={{
                 display: "block",
+                padding: "12px 24px",
                 fontFamily: FONT,
                 fontSize: 16,
                 lineHeight: "20px",
@@ -169,12 +168,18 @@ function Button({ action }: { action: CardAction }) {
   );
 }
 
-export function LetterEmail(props: LetterEmailProps) {
-  const paragraphs = props.paragraphs;
-  const primary = props.primary ?? null;
-  const logo = safeLogo(props.logo);
-  const unsubscribeHref = safeUrl(props.unsubscribeUrl);
-  const preferencesHref = safeUrl(props.preferencesUrl);
+/** Below the card: company, postal address, and the links that are given and safe. */
+function FooterRow({
+  companyName,
+  postalAddress,
+  unsubscribeHref,
+  preferencesHref,
+}: {
+  companyName: string;
+  postalAddress: string;
+  unsubscribeHref: string | null;
+  preferencesHref: string | null;
+}) {
   const footerLinks: { label: string; href: string }[] = [];
   if (unsubscribeHref) {
     footerLinks.push({ label: "Unsubscribe", href: unsubscribeHref });
@@ -182,6 +187,40 @@ export function LetterEmail(props: LetterEmailProps) {
   if (preferencesHref) {
     footerLinks.push({ label: "Manage preferences", href: preferencesHref });
   }
+  return (
+    <tr>
+      <td style={{ padding: "20px 8px 0", fontFamily: FONT }}>
+        <p style={footerText}>
+          <strong style={{ color: INK }}>{companyName}</strong>
+          <br />
+          {postalAddress}
+        </p>
+        {footerLinks.length > 0 ? (
+          <p style={footerText}>
+            {footerLinks.map((item, index) => (
+              <Fragment key={item.label}>
+                {index > 0 ? " | " : null}
+                <Link
+                  href={item.href}
+                  style={{ color: FOOTER, textDecoration: "underline" }}
+                >
+                  {item.label}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+export function LetterEmail(props: LetterEmailProps) {
+  const paragraphs = props.paragraphs;
+  const primary = props.primary ?? null;
+  const logo = safeLogo(props.logo);
+  const unsubscribeHref = safeUrl(props.unsubscribeUrl);
+  const preferencesHref = safeUrl(props.preferencesUrl);
 
   return (
     <Html dir="ltr" lang="en">
@@ -254,8 +293,9 @@ export function LetterEmail(props: LetterEmailProps) {
                         <p
                           style={bodyText}
                         >{`Hi ${props.recipientFirstName},`}</p>
-                        {paragraphs.map((paragraph) => (
-                          <p key={paragraph} style={bodyText}>
+                        {paragraphs.map((paragraph, index) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs are a fixed list in one render; the index is the identity, and text can repeat
+                          <p key={index} style={bodyText}>
                             {paragraph}
                           </p>
                         ))}
@@ -277,36 +317,12 @@ export function LetterEmail(props: LetterEmailProps) {
                         </p>
                       </td>
                     </tr>
-                    {/* Below the card: company, postal address, footer links. */}
-                    <tr>
-                      <td style={{ padding: "20px 8px 0", fontFamily: FONT }}>
-                        <p style={footerText}>
-                          <strong style={{ color: INK }}>
-                            {props.companyName}
-                          </strong>
-                          <br />
-                          {props.postalAddress}
-                        </p>
-                        {footerLinks.length > 0 ? (
-                          <p style={footerText}>
-                            {footerLinks.map((item, index) => (
-                              <Fragment key={item.label}>
-                                {index > 0 ? " | " : null}
-                                <Link
-                                  href={item.href}
-                                  style={{
-                                    color: FOOTER,
-                                    textDecoration: "underline",
-                                  }}
-                                >
-                                  {item.label}
-                                </Link>
-                              </Fragment>
-                            ))}
-                          </p>
-                        ) : null}
-                      </td>
-                    </tr>
+                    <FooterRow
+                      companyName={props.companyName}
+                      postalAddress={props.postalAddress}
+                      preferencesHref={preferencesHref}
+                      unsubscribeHref={unsubscribeHref}
+                    />
                   </tbody>
                 </table>
               </td>

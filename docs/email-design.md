@@ -99,6 +99,28 @@ Closing the gap means moving each of the five to a Python card builder (then
 `render_fallback` covers it), not restyling the Jinja files. When you change the
 wording or facts of one of these emails, change its Jinja file too.
 
+## Letter (issue #2269)
+
+The `letter` template (`packages/email-templates/src/letter.tsx`) is a short personal
+note from one named Barrels person to one recipient. Use it for mail that Barrels itself
+sends (for example a welcome from a staff member). Use the card for anything that carries
+facts or a code, and for mail sent on behalf of a business ("<Business> via Barrels"),
+which keeps the business brand.
+
+Parts, top to bottom:
+
+1. Logo on a muted frame (https only). With no logo, the company name is shown as text.
+2. One white card with a 1 px border: "Hi <first name>,", two or three short paragraphs,
+   an optional bold emphasis sentence that carries the ask, one primary button, then
+   "Best," and the sender's first name.
+3. Below the card: the company name, the postal address, and "Unsubscribe | Manage
+   preferences" when those links are given and safe.
+
+The button is a table cell with `bgcolor` (Outlook) and a link inside it that carries the
+padding, so the whole area is clickable. Text is escaped, the plain-text part comes from
+the same HTML, and a link that is not absolute http(s) is dropped. The letter has no
+Jinja fallback yet.
+
 ## Adding a card
 
 - Add the content in Python (a builder returns an `EmailCard`); add no markup.

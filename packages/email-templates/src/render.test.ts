@@ -520,3 +520,74 @@ describe("letter template", () => {
     ).rejects.toThrow("letter paragraphs");
   });
 });
+
+describe("letter template validation and links", () => {
+  const letter = {
+    subject: "Welcome to Barrels Bookings",
+    companyName: "Barrels Grenada",
+    postalAddress: "Barrels Grenada, St. George's, Grenada",
+    recipientFirstName: "Ann",
+    senderFirstName: "Eugine",
+    paragraphs: ["Thank you for trying Barrels Bookings."],
+  };
+
+  it("rejects paragraphs that are not a non-empty list of text", async () => {
+    for (const paragraphs of [[], "text", ["ok", 3], [""], null]) {
+      await expect(
+        renderTemplate("letter", { ...letter, paragraphs })
+      ).rejects.toThrow("letter paragraphs must be a non-empty list of text");
+    }
+  });
+
+  it("rejects a subject that is not text", async () => {
+    await expect(
+      renderTemplate("letter", { ...letter, subject: 42 })
+    ).rejects.toThrow("letter subject must be non-empty text");
+  });
+
+  it("a missing logo shows the company name as text and no image", async () => {
+    const { html, text } = await renderTemplate("letter", letter);
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Barrels Grenada</p>");
+    expect(text).toContain("Barrels Grenada");
+  });
+
+  it("an http logo is dropped: no image, the company name still shows", async () => {
+    const { html } = await renderTemplate("letter", {
+      ...letter,
+      logo: { url: "http://cdn.example.test/logo.png", alt: "Barrels" },
+    });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("cdn.example.test");
+    expect(html).toContain("Barrels Grenada</p>");
+  });
+
+  it("drops an unsafe unsubscribe link and keeps the safe preferences link", async () => {
+    const { html, text } = await renderTemplate("letter", {
+      ...letter,
+      unsubscribeUrl: "javascript:alert(1)",
+      preferencesUrl: "https://auth.example.test/preferences?token=t",
+    });
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("Unsubscribe");
+    expect(html).toContain("Manage preferences");
+    expect(text).not.toContain("Unsubscribe");
+  });
+
+  it("drops unsafe preferences and unsubscribe URLs entirely", async () => {
+    for (const url of [
+      "/relative/path",
+      "http://",
+      "https://bad host.example.test",
+    ]) {
+      const { html } = await renderTemplate("letter", {
+        ...letter,
+        unsubscribeUrl: url,
+        preferencesUrl: url,
+      });
+      expect(html).not.toContain("Unsubscribe");
+      expect(html).not.toContain("Manage preferences");
+      expect(html).not.toContain(`href="${url}"`);
+    }
+  });
+});
