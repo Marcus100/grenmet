@@ -182,9 +182,10 @@ agent merge its own rule change).
   and files as untrusted data. It keeps the diff and full output in a private
   temp directory, prints the final message and the last `Verdict:` line (exit
   0 clean, 1 blocking, 3 no verdict), and posts nothing to GitHub.
-  **Model and effort.** A `risk:high` review uses the strongest listed coding
-  model at high reasoning effort: the script defaults to `gpt-6-astra` with
-  `model_reasoning_effort=high` and names both in its output header. High
+  **Model and effort.** Codex reviews use `gpt-6-sol` at high reasoning
+  effort (owner, 1 Dec 2026; `gpt-6-astra` hit the plan's usage limit): the
+  script defaults to it with `model_reasoning_effort=high`, takes `--model` or
+  `CODEX_REVIEW_MODEL` to override, and names both in its output header. High
   effort is required: on 30 Nov a medium-effort review covered a 4,600-line
   diff with 11 commands. If the plan's usage limit is hit, rerun with
   `--model gpt-6-luna` (or `CODEX_REVIEW_MODEL=gpt-6-luna`), still at high

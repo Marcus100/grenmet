@@ -16,7 +16,7 @@
 //   --merged checks out the merge commit and diffs it against its first parent.
 // - Runs `codex exec -m <model> --sandbox read-only -c model_reasoning_effort=high`
 //   with stdin closed (without it codex waits for input and exits with no
-//   review). The model defaults to gpt-6-astra; --model or CODEX_REVIEW_MODEL
+//   review). The model defaults to gpt-6-sol; --model or CODEX_REVIEW_MODEL
 //   overrides it, and the output header names the model and effort.
 // - Keeps the diff and the full output in a private (0700) temp directory,
 //   never in the repository, and prints only the final message and the verdict.
@@ -52,10 +52,11 @@ export const EXIT_ERROR = 2;
 export const EXIT_NO_VERDICT = 3;
 export const VERDICT_CLEAN = "no blocking findings";
 export const VERDICT_BLOCKING = "blocking findings";
-// The plan's complex-coding model; the config default (gpt-6-luna) is meant
-// for easier tasks. Override with --model or CODEX_REVIEW_MODEL, e.g. fall back
-// to gpt-6-luna when the plan's usage limit is hit (and say so in the comment).
-export const DEFAULT_MODEL = "gpt-6-astra";
+// Owner decision, 1 Dec 2026: Codex reviews use gpt-6-sol at high effort
+// (gpt-6-astra hit the plan's usage limit). Override with --model or
+// CODEX_REVIEW_MODEL, e.g. fall back to gpt-6-luna when the usage limit is hit
+// (and say so in the review comment).
+export const DEFAULT_MODEL = "gpt-6-sol";
 export const REASONING_EFFORT = "high";
 const MODEL_NAME = /^[\w.:-]+$/u;
 

@@ -93,8 +93,8 @@ test("parseArgs rejects bad input", () => {
 });
 
 test("the model defaults to the complex-coding model, then the env, then --model", () => {
-  assert.equal(DEFAULT_MODEL, "gpt-6-astra");
-  assert.equal(parseArgs(["7"], { env: {}, home: HOME }).model, "gpt-6-astra");
+  assert.equal(DEFAULT_MODEL, "gpt-6-sol");
+  assert.equal(parseArgs(["7"], { env: {}, home: HOME }).model, "gpt-6-sol");
   assert.equal(
     parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "gpt-6-luna" }, home: HOME })
       .model,
@@ -102,7 +102,7 @@ test("the model defaults to the complex-coding model, then the env, then --model
   );
   assert.equal(
     parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "  " }, home: HOME }).model,
-    "gpt-6-astra",
+    "gpt-6-sol",
     "a blank env value keeps the default"
   );
   assert.equal(
@@ -197,14 +197,14 @@ test("extractVerdict reports an unrecognised verdict and a missing one", () => {
 test("the codex command names the model, is read-only, high effort and scoped to the worktree", () => {
   const args = buildCodexArgs({
     lastMessageFile: "/private/last.md",
-    model: "gpt-6-astra",
+    model: "gpt-6-sol",
     prompt: "PROMPT",
     worktree: "/wt",
   });
   assert.deepEqual(args, [
     "exec",
     "-m",
-    "gpt-6-astra",
+    "gpt-6-sol",
     "--sandbox",
     "read-only",
     "-c",
@@ -422,11 +422,11 @@ test("reviews the PR head: diff against the merge-base, private output, no posti
   );
   assert.ok(existsSync(join(outDir, "codex-output.log")));
 
-  assert.equal(exec.args[exec.args.indexOf("-m") + 1], "gpt-6-astra");
+  assert.equal(exec.args[exec.args.indexOf("-m") + 1], "gpt-6-sol");
   assert.equal(out.at(-1), "Verdict: no blocking findings");
   assert.equal(
     out[0],
-    `Codex review of #7 at ${HEAD_SHA}: model gpt-6-astra, reasoning effort high`
+    `Codex review of #7 at ${HEAD_SHA}: model gpt-6-sol, reasoning effort high`
   );
   assert.ok(out[2].startsWith("Findings"));
   assert.ok(
@@ -459,9 +459,9 @@ test("CODEX_REVIEW_MODEL and --model reach the codex command and the header", (t
 
   calls.length = 0;
   out.length = 0;
-  assert.equal(run(["7", "--model", "gpt-6-astra"], deps), EXIT_CLEAN);
+  assert.equal(run(["7", "--model", "gpt-6-sol"], deps), EXIT_CLEAN);
   exec = calls.find((c) => c.command === "codex" && c.args[0] === "exec");
-  assert.equal(exec.args[exec.args.indexOf("-m") + 1], "gpt-6-astra");
+  assert.equal(exec.args[exec.args.indexOf("-m") + 1], "gpt-6-sol");
 });
 
 test("a reply without a verdict line exits 3", (t) => {
