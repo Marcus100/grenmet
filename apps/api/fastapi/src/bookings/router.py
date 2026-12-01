@@ -2432,7 +2432,8 @@ def _waitlist_receipt(entry: Any) -> BookingWaitlistReceipt:
         "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address "
         "can be proved before joining. `required: false` only for a signed-in account "
         "that already vouches for the address. The answer does not depend on whether "
-        "the address is a customer. Turnstile is always required. Unknown, disabled "
+        "the address is a customer. Turnstile is always required. A day with no working "
+        "hours for the service answers 409 `WAITLIST_DAY_CLOSED`. Unknown, disabled "
         "and unentitled pages answer 404."
     ),
     operation_id="bookingsRequestWaitlistCode",
@@ -2525,7 +2526,9 @@ async def confirm_waitlist_code(
         "account that vouches for the email). Joining again for the same service and "
         "date returns the entry already held. A business with the waitlist off, or a "
         "customer with three active entries, answers 409 with a `code` "
-        "(`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt "
+        "(`WAITLIST_CLOSED`, `WAITLIST_FULL`); so does a day with no working hours for "
+        "the service (or a whole-business closure), `WAITLIST_DAY_CLOSED`. Turnstile is "
+        "always required. The receipt "
         "is the same whether or not the address is a customer."
     ),
     operation_id="bookingsJoinWaitlist",
