@@ -445,3 +445,20 @@ async def test_a_body_streamed_without_content_length_is_still_capped(
 
     assert response.status_code == 413
     assert sentry == []
+
+
+@pytest.mark.asyncio
+async def test_a_single_oversized_chunk_is_refused_before_it_is_buffered(
+    async_client: httpx.AsyncClient, sentry: _Captured
+) -> None:
+    async def one_big_chunk() -> AsyncIterator[bytes]:
+        yield b'{"app":"printix","pad":"' + b"x" * (64 * 1024) + b'"}'
+
+    response = await async_client.post(
+        ENDPOINT,
+        content=one_big_chunk(),
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert sentry == []

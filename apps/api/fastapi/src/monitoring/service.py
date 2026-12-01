@@ -319,9 +319,10 @@ async def read_client_error_body(request: Request) -> bytes:
         raise ClientErrorTooLargeError()
     body = bytearray()
     async for chunk in request.stream():
-        body.extend(chunk)
-        if len(body) > CLIENT_ERROR_MAX_BYTES:
+        # Refuse before copying: a large chunk must never be appended to the buffer.
+        if len(body) + len(chunk) > CLIENT_ERROR_MAX_BYTES:
             raise ClientErrorTooLargeError()
+        body.extend(chunk)
     return bytes(body)
 
 
