@@ -7,6 +7,8 @@ import {
   parseDigests,
   plan,
   promote,
+  RETAG_READS,
+  retag,
 } from "./promote-images.mjs";
 import { requiredChecks, sourceCommit } from "./promotion-checks.mjs";
 import { webImages } from "./release-scope.mjs";
@@ -35,6 +37,7 @@ const UNREADABLE_LABELS = /Cannot read the image labels/u;
 const DEV_MISSING = /Dev images missing for tree/u;
 const NOT_VERIFIED = /Staging has not deployed and accepted tree/u;
 const RETAG_MISMATCH = /resolves to sha256:9+, expected/u;
+const RETAG_NOTHING = /resolves to nothing, expected/u;
 
 function fakeGit({
   trees = {},
@@ -540,4 +543,50 @@ test("the running-build check matches both push runs and runs dispatched for the
   assert.ok(seen[0].includes("headSha,status,displayTitle"));
   assert.ok(seen[0].includes(`.headSha == "${DEV}"`));
   assert.ok(seen[0].includes(`.displayTitle | contains("${DEV}")`));
+});
+
+/** A registry stub whose read of the new tag fails the first `misses` times. */
+function laggingRegistry(target, misses) {
+  let reads = 0;
+  const calls = [];
+  const docker = (args) => {
+    calls.push(args.join(" "));
+    if (args[2] === "create") return "";
+    reads += 1;
+    if (reads <= misses) throw new Error("not found");
+    return target;
+  };
+  return { docker, calls, reads: () => reads };
+}
+
+test("a tag the registry cannot read yet is read again until it resolves", () => {
+  const target = digest(7);
+  const registry = laggingRegistry(target, 2);
+  let pauses = 0;
+  retag("ghcr.io/o/r", target, ["production-sha-x"], registry.docker, () => {
+    pauses += 1;
+  });
+  assert.equal(registry.reads(), 3);
+  assert.equal(pauses, 2);
+});
+
+test("a tag that never becomes readable still fails, after the last read", () => {
+  const target = digest(7);
+  const registry = laggingRegistry(target, RETAG_READS);
+  let pauses = 0;
+  assert.throws(
+    () =>
+      retag(
+        "ghcr.io/o/r",
+        target,
+        ["production-sha-x"],
+        registry.docker,
+        () => {
+          pauses += 1;
+        }
+      ),
+    RETAG_NOTHING
+  );
+  assert.equal(registry.reads(), RETAG_READS);
+  assert.equal(pauses, RETAG_READS - 1);
 });
