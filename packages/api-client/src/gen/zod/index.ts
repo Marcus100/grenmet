@@ -9695,6 +9695,22 @@ export {
   paymentsRecordManualPaymentStatus422Schema,
 } from "./paymentsRecordManualPaymentSchema.js";
 export {
+  paymentsRecordWipayRefundBodySchema,
+  paymentsRecordWipayRefundErrorSchema,
+  paymentsRecordWipayRefundHeadersSchema,
+  paymentsRecordWipayRefundHeaderXBarrelsOrganisationSchema,
+  paymentsRecordWipayRefundPathIntentIdSchema,
+  paymentsRecordWipayRefundPathSchema,
+  paymentsRecordWipayRefundResponseSchema,
+  paymentsRecordWipayRefundStatus201Schema,
+  paymentsRecordWipayRefundStatus400Schema,
+  paymentsRecordWipayRefundStatus401Schema,
+  paymentsRecordWipayRefundStatus403Schema,
+  paymentsRecordWipayRefundStatus404Schema,
+  paymentsRecordWipayRefundStatus409Schema,
+  paymentsRecordWipayRefundStatus422Schema,
+} from "./paymentsRecordWipayRefundSchema.js";
+export {
   paymentsSaveMerchantAccountBodySchema,
   paymentsSaveMerchantAccountErrorSchema,
   paymentsSaveMerchantAccountHeadersSchema,
@@ -12095,6 +12111,7 @@ export {
 } from "./webhooksOutUpdateEndpointSchema.js";
 export { webhookTestResultSchema } from "./webhookTestResultSchema.js";
 export { whyStepSchema } from "./whyStepSchema.js";
+export { wiPayRefundRecordSchema } from "./wiPayRefundRecordSchema.js";
 export { workerTypeSchema } from "./workerTypeSchema.js";
 export { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./workflowActionSchema.js";

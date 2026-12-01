@@ -7,7 +7,7 @@ correction is a new entry. Balances are SUMs in SQL, never stored.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -173,6 +173,9 @@ class Refund(Base):
     reason: Mapped[str] = mapped_column(sa.Text)
     status: Mapped[str] = mapped_column(String(10), default=RefundStatus.PENDING.value)
     provider_ref: Mapped[str | None] = mapped_column(String(200))
+    #: The day a refund made in a provider's dashboard was made (WiPay, #1671 item 9).
+    #: NULL for refunds the core made itself, which carry their own timestamps.
+    refunded_on: Mapped[date | None] = mapped_column(sa.Date)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="SET NULL")
     )

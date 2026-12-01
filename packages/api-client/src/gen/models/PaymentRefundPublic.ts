@@ -27,4 +27,8 @@ export type PaymentRefundPublic = {
    * @type string
    */
   created_at: string;
+  /**
+   * @description The day a refund made in the provider's dashboard was made (WiPay).
+   */
+  refunded_on?: string | null;
 };

@@ -9638,6 +9638,21 @@ export type {
   PaymentsRecordManualPaymentStatus422,
 } from "./PaymentsRecordManualPayment.js";
 export type {
+  PaymentsRecordWipayRefundBody,
+  PaymentsRecordWipayRefundHeaders,
+  PaymentsRecordWipayRefundOptions,
+  PaymentsRecordWipayRefundPath,
+  PaymentsRecordWipayRefundResponse,
+  PaymentsRecordWipayRefundResponses,
+  PaymentsRecordWipayRefundStatus201,
+  PaymentsRecordWipayRefundStatus400,
+  PaymentsRecordWipayRefundStatus401,
+  PaymentsRecordWipayRefundStatus403,
+  PaymentsRecordWipayRefundStatus404,
+  PaymentsRecordWipayRefundStatus409,
+  PaymentsRecordWipayRefundStatus422,
+} from "./PaymentsRecordWipayRefund.js";
+export type {
   PaymentsSaveMerchantAccountBody,
   PaymentsSaveMerchantAccountHeaders,
   PaymentsSaveMerchantAccountOptions,
@@ -12076,6 +12091,7 @@ export type {
 } from "./WebhooksOutUpdateEndpoint.js";
 export type { WebhookTestResult } from "./WebhookTestResult.js";
 export type { WhyStep } from "./WhyStep.js";
+export type { WiPayRefundRecord } from "./WiPayRefundRecord.js";
 export type { WorkerType } from "./WorkerType.js";
 export { workerType } from "./WorkerType.js";
 export type { WorkflowAction } from "./WorkflowAction.js";

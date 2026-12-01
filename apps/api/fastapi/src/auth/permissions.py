@@ -214,6 +214,13 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "API key: change Barrels Payments data",
         binding="organisation",
     ),
+    # A refund made in WiPay's dashboard, recorded against the WiPay payment (WiPay has
+    # no refund API; #1671 item 9). Owners and admins hold it through the role rule.
+    PermissionDef(
+        "payments.refund",
+        "Record a refund made in the WiPay dashboard against a WiPay payment",
+        binding="organisation",
+    ),
     # Stripe Connect (ADR-0027, New Zealand, test mode): the business's own card
     # setup and its disputes. Owners and admins hold it through entitlement.
     PermissionDef(
