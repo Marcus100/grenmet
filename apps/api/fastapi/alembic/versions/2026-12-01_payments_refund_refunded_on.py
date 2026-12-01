@@ -11,7 +11,7 @@ are the record of money handed back by hand and must be kept or reconciled first
 refusal is raised before any DDL runs, so nothing changes.
 
 Revision ID: paymentsrefundon20261201
-Revises: bookingexternalinvalid20261201
+Revises: contacterasedaccount20261201
 """
 
 import sqlalchemy as sa
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "paymentsrefundon20261201"
-down_revision = "bookingexternalinvalid20261201"
+down_revision = "contacterasedaccount20261201"
 branch_labels = None
 depends_on = None
 

@@ -44,6 +44,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.worker.retention",
         "src.worker.outbox_health",
         "src.outbox",
+        "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.bookings.reminders",
         "src.bookings.outbox_handlers",
@@ -198,6 +199,7 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
     # events.order_paid, events.order_refunded, social.post.<platform>), and
     # each domain manifest's worker modules (webhook.deliver; ADR-0031).
     for module in (
+        "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.bookings.outbox_handlers",
         "src.events.outbox",

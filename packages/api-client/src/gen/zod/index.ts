@@ -1060,6 +1060,20 @@ export {
   billingCreateInvoiceStatus422Schema,
 } from "./billingCreateInvoiceSchema.js";
 export {
+  billingCreateOrgPortalSessionErrorSchema,
+  billingCreateOrgPortalSessionHeadersSchema,
+  billingCreateOrgPortalSessionHeaderXBarrelsOrganisationSchema,
+  billingCreateOrgPortalSessionResponseSchema,
+  billingCreateOrgPortalSessionStatus201Schema,
+  billingCreateOrgPortalSessionStatus401Schema,
+  billingCreateOrgPortalSessionStatus403Schema,
+  billingCreateOrgPortalSessionStatus404Schema,
+  billingCreateOrgPortalSessionStatus409Schema,
+  billingCreateOrgPortalSessionStatus422Schema,
+  billingCreateOrgPortalSessionStatus502Schema,
+  billingCreateOrgPortalSessionStatus503Schema,
+} from "./billingCreateOrgPortalSessionSchema.js";
+export {
   billingCreateSubscriptionCheckoutErrorSchema,
   billingCreateSubscriptionCheckoutResponseSchema,
   billingCreateSubscriptionCheckoutStatus201Schema,
@@ -1175,6 +1189,7 @@ export {
   billingListInvoicesStatus403Schema,
   billingListInvoicesStatus422Schema,
 } from "./billingListInvoicesSchema.js";
+export { billingPortalSessionPublicSchema } from "./billingPortalSessionPublicSchema.js";
 export {
   billingRecordPaymentBodySchema,
   billingRecordPaymentErrorSchema,

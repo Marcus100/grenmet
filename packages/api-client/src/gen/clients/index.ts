@@ -91,6 +91,7 @@ export { authUpdateUserMe } from "./authUpdateUserMe.js";
 export { billingCreateAppSubscriptionCheckout } from "./billingCreateAppSubscriptionCheckout.js";
 export { billingCreateCustomer } from "./billingCreateCustomer.js";
 export { billingCreateInvoice } from "./billingCreateInvoice.js";
+export { billingCreateOrgPortalSession } from "./billingCreateOrgPortalSession.js";
 export { billingCreateSubscriptionCheckout } from "./billingCreateSubscriptionCheckout.js";
 export { billingDeleteInvoice } from "./billingDeleteInvoice.js";
 export { billingDownloadInvoicePdf } from "./billingDownloadInvoicePdf.js";

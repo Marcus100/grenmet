@@ -14,6 +14,7 @@ vi.mock("@/lib/studio-api", () => ({
   startAppSubscriptionCheckout: vi.fn(),
 }));
 vi.mock("./actions", () => ({
+  openBillingPortalAction: vi.fn(),
   startSubscriptionAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -35,12 +36,15 @@ const NO_ACCESS = /Only the business owner or an admin can manage the plan/u;
 const SUPPORT_LINK = "Email support@barrels.gd";
 const USD_NOTE = /about USD 11\.11 a month, for reference/u;
 const FREE_TRIAL_2099 = /Your free trial ends on 23 December 2099/u;
-const ACTIVE_UNTIL = /Active until 23 December 2026/u;
+const ENDS_ON = /Ends on 23 December 2026/u;
+const CANCEL_TERMS =
+  "Cancelling stops the plan at the end of the paid period. There is no refund for the current month.";
 const CONFIRMS_PAYMENT = /once Stripe confirms the payment/u;
 const NOTHING_CHARGED = /Nothing was charged/u;
 const SOON_TITLE = "Paid plans open soon";
 const START = { name: "Start subscription" };
 const CONTINUE = { name: "Continue checkout" };
+const MANAGE = { name: "Manage billing" };
 
 function row(
   overrides: Partial<AppSubscriptionPublic> = {}
@@ -172,28 +176,31 @@ describe("/studio/[orgSlug]/plan", () => {
     expect(screen.getByText("Free trial")).toBeInTheDocument();
     expect(screen.getByText(FREE_TRIAL_2099)).toBeInTheDocument();
     expect(screen.queryByText(SOON_TITLE)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", MANAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
   });
 
-  it("shows an active plan with its renewal day and no button", async () => {
+  it("shows an active plan with its renewal day and Manage billing", async () => {
     vi.mocked(listAppSubscriptions).mockResolvedValue(listing([row()]));
     await renderPage();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Renews on 23 December 2026.")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", MANAGE)).toBeInTheDocument();
+    expect(screen.getByText(CANCEL_TERMS)).toBeInTheDocument();
     expect(screen.queryByText(SOON_TITLE)).not.toBeInTheDocument();
   });
 
-  it("shows an ending plan with the day it stops", async () => {
+  it("shows an ending plan with Ends on the day it stops, and Manage billing to reverse it", async () => {
     vi.mocked(listAppSubscriptions).mockResolvedValue(
       listing([row({ cancel_at_period_end: true })])
     );
     await renderPage();
     expect(screen.getByText("Ending")).toBeInTheDocument();
-    expect(screen.getByText(ACTIVE_UNTIL)).toBeInTheDocument();
+    expect(screen.getByText(ENDS_ON)).toBeInTheDocument();
+    expect(screen.getByRole("button", MANAGE)).toBeInTheDocument();
   });
 
-  it("shows payment overdue for past_due, with no button", async () => {
+  it("shows payment overdue for past_due, with Manage billing to fix the card", async () => {
     vi.mocked(listAppSubscriptions).mockResolvedValue(
       listing([row({ status: "past_due" })])
     );
@@ -203,7 +210,37 @@ describe("/studio/[orgSlug]/plan", () => {
       "href",
       "mailto:support@barrels.gd"
     );
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", MANAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
+  });
+
+  it("offers no Manage billing once the plan is cancelled", async () => {
+    vi.mocked(listAppSubscriptions).mockResolvedValue(
+      listing([row({ status: "canceled" })])
+    );
+    await renderPage();
+    expect(screen.queryByRole("button", MANAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(CANCEL_TERMS)).not.toBeInTheDocument();
+  });
+
+  it("offers no Manage billing while checkout is still open", async () => {
+    vi.mocked(listAppSubscriptions).mockResolvedValue(
+      listing([row({ status: "incomplete" })])
+    );
+    await renderPage();
+    expect(screen.queryByRole("button", MANAGE)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", CONTINUE)).toBeInTheDocument();
+  });
+
+  it("offers no Manage billing with no subscription", async () => {
+    await renderPage();
+    expect(screen.queryByRole("button", MANAGE)).not.toBeInTheDocument();
+  });
+
+  it("offers no Manage billing when the status read fails", async () => {
+    vi.mocked(listAppSubscriptions).mockRejectedValue(apiError(500));
+    await renderPage();
+    expect(screen.queryByRole("button", MANAGE)).not.toBeInTheDocument();
   });
 
   it("shows unpaid with no button", async () => {
