@@ -10,14 +10,16 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
-from src.events.models import Order
-from tests.events.support import SessionFactory
+from src.events.models import MemberProfile, Order, Ticket
+from src.events.tickets import qr_token
+from tests.events.support import BASE, SessionFactory, client_with_real_roles, profiles
 from tests.events.test_buyer_contacts import _order as outlet_order
-from tests.events.test_buyer_read_switch import _desk
+from tests.events.test_buyer_read_switch import _desk, _desk_sale
 from tests.events.test_online_buyer_contacts import (
     _contact_of,
     _free,
@@ -27,6 +29,7 @@ from tests.events.test_online_buyer_contacts import (
 from tests.events.test_org_orders import ORG, _h
 from tests.events.test_paid_orders import _order as claim
 from tests.events.test_paid_orders import _shop
+from tests.organisations.support import headers_for
 
 
 async def _claimed_then_erased(
@@ -106,3 +109,67 @@ async def test_an_unlinked_order_of_an_erased_buyer_shows_no_account_email(
 
     assert detail.json()["buyer_email"] is None
     assert buyer.email not in detail.text + listed.text
+
+
+@pytest.mark.asyncio
+async def test_an_unlinked_order_of_an_erased_buyer_shows_no_identity_at_the_door(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """The ticket and order link the account, but the order holds no contact, and the
+    account's email is an erased contact of the organisation (#2207). The door
+    (manifest and admission) and the attendee list show no holder name and no email."""
+    staff, event, org_id, order_id, _ = await _desk_sale(events_db, db_async)
+    buyer = await make_verified_user(db_async)
+    # A name apart from the door staff's, so the assertion below sees only the buyer.
+    buyer.first_name, buyer.last_name = "Erased", "Buyer"
+    await profiles(events_db, buyer)
+    listing = event["listing"]
+    async with events_db() as events:
+        profile = await events.scalar(
+            select(MemberProfile).where(MemberProfile.user_id == buyer.id)
+        )
+        assert profile is not None and profile.display_name
+        name = profile.display_name
+        ticket = await events.scalar(
+            select(Ticket).where(Ticket.order_id == uuid.UUID(order_id))
+        )
+        order = await events.get(Order, uuid.UUID(order_id))
+        assert ticket is not None and order is not None
+        code = qr_token(ticket.code)
+        ticket.user_id = buyer.id
+        # An account-linked order is an online one (a check forbids it on the outlet).
+        order.channel = "online"
+        order.payment_method = "none"
+        order.collected_minor = 0
+        order.user_id = buyer.id
+        order.contact_id = None
+        order.buyer_name = None
+        order.buyer_phone = None
+        await events.commit()
+
+    erased = await contacts_service.upsert_contact(
+        db_async, org_id, email=buyer.email, source="bookings"
+    )
+    await db_async.commit()
+    await contacts_service.erase_contact(db_async, erased)
+    await db_async.commit()
+
+    async with client_with_real_roles(staff) as client:
+        manifest = await client.get(f"{BASE}/manage/{listing}/manifest")
+        assert manifest.status_code == 200, manifest.text
+        admitted = await client.post(
+            f"{BASE}/manage/{listing}/admissions", json={"code": code}
+        )
+        assert admitted.status_code == 200, admitted.text
+    async with await _desk() as desk:
+        attendees = await desk.get(
+            f"{ORG}/events/{listing}/attendees", headers=headers_for(staff, org_id)
+        )
+        assert attendees.status_code == 200, attendees.text
+
+    assert {row["holder_name"] for row in manifest.json()["rows"]} == {None}
+    assert admitted.json()["holder_name"] is None
+    assert {row["holder_name"] for row in attendees.json()["data"]} == {None}
+    shown = manifest.text + admitted.text + attendees.text
+    assert buyer.email not in shown
+    assert name not in shown
