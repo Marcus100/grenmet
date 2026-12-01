@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from scripts import import_tide_table
+from src.config import settings
 
 HEADER = (
     "date_ast,event_number,event_type,time_ast,time_utc,"
@@ -98,6 +99,39 @@ def test_import_refuses_a_file_with_a_gap_before_connecting(
     assert "gap:" in captured.out
     assert "missing AST date: 2027-01-03" in captured.out
     assert "import refused" in captured.err
+
+
+def test_production_on_the_compose_host_db_stops_without_confirm_host(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """#2210: the production database is reached as host ``db``, which used to count
+    as local. The run must print its target, then stop before any write."""
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "POSTGRES_SERVER", "db")
+    monkeypatch.setattr(settings, "POSTGRES_DB", "app_prod")
+
+    async def must_not_write(*_args: object) -> int:
+        raise AssertionError("the import must not write without --confirm-host")
+
+    monkeypatch.setattr(import_tide_table, "_run", must_not_write)
+    csv_path = _write(tmp_path / "pric.csv", _two_days())
+    code = import_tide_table.main(
+        [
+            str(csv_path),
+            "--source-version",
+            "v1.5",
+            "--expect-from",
+            "2027-01-01",
+            "--expect-to",
+            "2027-01-02",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "target database: app_prod on db" in captured.out
+    assert "--confirm-host db" in captured.err
 
 
 @pytest.mark.usefixtures("no_database")
