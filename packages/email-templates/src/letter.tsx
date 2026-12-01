@@ -67,12 +67,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Validates the untyped JSON props FastAPI (or a preview) sends for `letter`.
- * Throws on the first problem; the render route turns that into an error for
- * the caller. Content is not judged here: React escapes it and the link rule
- * drops unsafe links.
- */
 /** Paragraphs with a stable key each: the text, numbered when it repeats. */
 function numberedParagraphs(
   paragraphs: readonly string[]
@@ -85,6 +79,12 @@ function numberedParagraphs(
   });
 }
 
+/**
+ * Validates the untyped JSON props FastAPI (or a preview) sends for `letter`.
+ * Throws on the first problem; the render route turns that into an error for
+ * the caller. Content is not judged here: React escapes it and the link rule
+ * drops unsafe links.
+ */
 export function checkLetterProps(props: Record<string, unknown>): void {
   if (typeof props.subject !== "string" || props.subject === "") {
     throw new Error("letter subject must be non-empty text");
