@@ -11,6 +11,7 @@ NOT_CONFIGURED_CHANNELS).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -80,6 +81,17 @@ JOB_BUDGET_SECONDS = 240.0
 _clock: Callable[[], float] = time.monotonic
 
 
+def batch_deadline() -> float:
+    """When a batch that starts now must stop starting work. The worker cancels the whole
+    batch at its job timeout, so a POST that is still running then would be cut short."""
+    return _clock() + JOB_BUDGET_SECONDS
+
+
+def batch_open(deadline: float) -> bool:
+    """True while a job may still be started before ``deadline``."""
+    return _clock() < deadline
+
+
 def _interleave_families(addresses: list[str]) -> list[str]:
     """IPv6 and IPv4 addresses alternate, starting with the family of the first one, so
     the first attempts are not all one family (an unreachable family would then block
@@ -144,23 +156,34 @@ async def publish_webhooks(
     session: AsyncSession,
     job: CapJobEvent,
     http_client: httpx.AsyncClient,
+    deadline: float | None = None,
 ) -> dict[str, Any]:
     """Deliver the job payload to every ACTIVE CAP webhook (HMAC-signed when a secret is set).
 
     Each POST goes to an address the SSRF guard validated just before it, with the
     hostname kept for ``Host`` and TLS. The shared ``http_client`` is not used here.
-    Each hook's delivery is saved as it finishes. The job starts a hook only when that
-    hook fits in ``JOB_BUDGET_SECONDS``; the rest are left for the retry.
+    Each hook's delivery is saved as it finishes. A hook starts only when it can finish
+    before ``deadline`` (the batch's, by default this job's own budget); the rest are
+    left for the retry. Each hook's POST is also cut off after ``HOOK_BUDGET_SECONDS``.
     Failure records hold only the error class or the HTTP status, never the URL.
     """
     del http_client  # dispatch passes it to every publisher; this one pins its own
+    if deadline is None:
+        deadline = batch_deadline()
     result = await session.execute(
-        select(CapWebhook).where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
+        select(CapWebhook)
+        .where(CapWebhook.status == CapIntegrationStatus.ACTIVE)
+        .order_by(CapWebhook.id)
     )
     # Plain values: the loop commits, and nothing below reads the ORM rows again.
     hooks = [
         (str(hook.id), hook.url, hook.secret_ref) for hook in result.scalars().all()
     ]
+    if hooks:
+        # Each attempt starts at a different hook, so a hook that always times out
+        # cannot keep the hooks after it from ever being reached.
+        start = (job.attempts or 0) % len(hooks)
+        hooks = hooks[start:] + hooks[:start]
     body = json.dumps(job.payload, default=str).encode()
 
     # Idempotent retries: a hook delivered on an earlier attempt (recorded in
@@ -170,11 +193,10 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    started = _clock()
     for hook_id, url, secret_ref in hooks:
         if hook_id in already_delivered:
             continue
-        if _clock() - started + HOOK_BUDGET_SECONDS > JOB_BUDGET_SECONDS:
+        if _clock() + HOOK_BUDGET_SECONDS > deadline:
             # Not enough time left to finish another hook inside the worker's job
             # timeout: stop, and let the retry deliver to the rest.
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
@@ -206,13 +228,14 @@ async def publish_webhooks(
         # (#2207). The pool is closed when this hook's POST is done.
         async with webhook_client_factory() as client:
             try:
-                response = await _post_to_a_reachable_address(
-                    client,
-                    url=url,
-                    addresses=addresses,
-                    body=body,
-                    headers=headers,
-                )
+                async with asyncio.timeout(HOOK_BUDGET_SECONDS):
+                    response = await _post_to_a_reachable_address(
+                        client,
+                        url=url,
+                        addresses=addresses,
+                        body=body,
+                        headers=headers,
+                    )
             except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
                 failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
                 continue

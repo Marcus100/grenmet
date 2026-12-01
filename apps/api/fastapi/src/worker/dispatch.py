@@ -80,7 +80,11 @@ KIND_HANDLERS: dict[str, Handler] = {
 
 
 async def dispatch_job(
-    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+    *,
+    session: AsyncSession,
+    job: CapJobEvent,
+    http_client: httpx.AsyncClient,
+    deadline: float | None = None,
 ) -> CapJobEvent:
     """Run a single job's handler and persist its outcome (status/attempts/result)."""
     # Commit RUNNING before anything is sent, so another worker tick no longer
@@ -104,7 +108,13 @@ async def dispatch_job(
         ):
             result = {"skipped": True, "reason": "CAP message is not Public Actual"}
         else:
-            result = await handler(session=session, job=job, http_client=http_client)
+            # Only webhooks deliver hook by hook and need the batch's deadline.
+            extra = (
+                {"deadline": deadline} if handler is publishers.publish_webhooks else {}
+            )
+            result = await handler(
+                session=session, job=job, http_client=http_client, **extra
+            )
         _set_status(
             job,
             CapJobStatus.SKIPPED if result.get("skipped") else CapJobStatus.SUCCEEDED,
@@ -121,7 +131,10 @@ async def dispatch_job(
             "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
         )
     except Exception as exc:  # noqa: BLE001 - never let one job kill the batch
-        # What the run saved before it failed (the hooks it delivered) is kept too.
+        # A failed statement leaves the transaction unusable: roll back, then reload the
+        # job as committed (including the hooks the run saved before it failed).
+        await session.rollback()
+        await session.refresh(job)
         in_run = job.result
         _set_status(job, CapJobStatus.FAILED)
         job.result = {"error": str(exc), "error_class": type(exc).__name__}
@@ -241,10 +254,13 @@ async def process_due_jobs(
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient()
     handled = 0
+    # The worker cancels the whole batch at its job timeout: stop starting jobs early
+    # enough that the last one can finish.
+    deadline = publishers.batch_deadline()
     try:
         await retire_unconfigured_channel_jobs(session=session)
         await fail_abandoned_jobs(session=session, max_attempts=max_attempts)
-        while handled < limit:
+        while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
                 .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
@@ -256,7 +272,9 @@ async def process_due_jobs(
             job = result.scalars().first()
             if job is None:
                 break
-            await dispatch_job(session=session, job=job, http_client=client)
+            await dispatch_job(
+                session=session, job=job, http_client=client, deadline=deadline
+            )
             handled += 1
         if handled:
             logger.info("Processed CAP jobs", extra={"count": handled})

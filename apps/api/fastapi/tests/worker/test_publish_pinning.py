@@ -22,10 +22,10 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
-from src.utils.datetime import utc_now
+from src.cap.models import CapIntegrationStatus, CapJobEvent, CapJobStatus, CapWebhook
 from src.webhooks_out import ssrf
 from src.worker import publishers
+from src.worker.dispatch import process_due_jobs
 
 PUBLIC_V4 = "93.184.216.34"
 PUBLIC_V6 = "2001:4860:4860::8888"
@@ -108,10 +108,13 @@ async def test_each_hook_gets_its_own_connection_pool(
     result = await _publish(db_async)
 
     assert result["count"] == 2
-    assert receivers.seen == [
-        (PUBLIC_V4, "first.example.test"),
-        (PUBLIC_V4, "second.example.test"),
-    ]
+    # Hooks are taken in id order, which is not creation order: compare as a set.
+    assert sorted(receivers.seen) == sorted(
+        [
+            (PUBLIC_V4, "first.example.test"),
+            (PUBLIC_V4, "second.example.test"),
+        ]
+    )
     assert len(receivers.clients) == 2
 
 
@@ -349,3 +352,83 @@ async def test_the_first_attempts_mix_ipv6_and_ipv4(
         ("2001:4860:4860::1", "mixed.example.test"),
         (PUBLIC_V4, "mixed.example.test"),
     ]
+
+
+async def test_the_batch_stops_starting_jobs_near_its_deadline(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The worker cancels the whole batch at its job timeout. A job that is not started
+    before the batch's deadline stays queued for the next run, not cut off mid-POST."""
+    clock = [0.0]
+    monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
+
+    def slow_post(request: httpx.Request) -> httpx.Response:
+        clock[0] += 250.0  # the first delivery runs past the 240 s batch budget
+        return httpx.Response(200)
+
+    receivers.answer = slow_post
+    await _add_hook(db_async, "batch", "https://batch.example.test/hook")
+    first = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        status=CapJobStatus.QUEUED,
+    )
+    second = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        status=CapJobStatus.QUEUED,
+    )
+    db_async.add_all([first, second])
+    await db_async.commit()
+
+    await process_due_jobs(session=db_async, http_client=httpx.AsyncClient(), limit=20)
+
+    await db_async.refresh(second)
+    assert len(receivers.seen) == 1
+    assert second.status == CapJobStatus.QUEUED
+
+
+async def test_a_hook_that_runs_past_its_budget_is_a_failure(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A receiver that trickles its answer is cut off at the hook budget and recorded."""
+    await _add_hook(db_async, "slow", "https://slow.example.test/hook")
+
+    async def trickle(*_args: object, **_kwargs: object) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(200)
+
+    monkeypatch.setattr(publishers, "HOOK_BUDGET_SECONDS", 0.05)
+    monkeypatch.setattr(publishers, "_post_to_a_reachable_address", trickle)
+
+    with pytest.raises(publishers.PublishError) as raised:
+        await _publish(db_async)
+
+    assert [failure["error"] for failure in raised.value.details["failures"]] == [
+        "TimeoutError"
+    ]
+
+
+async def test_each_attempt_starts_at_another_hook(
+    db_async: AsyncSession, receivers: Receivers
+) -> None:
+    """Two hooks: the first attempt starts at one, the next attempt at the other."""
+    await _add_hook(db_async, "one", "https://one.example.test/hook")
+    await _add_hook(db_async, "two", "https://two.example.test/hook")
+
+    first_hosts: list[str | None] = []
+    for attempts in (0, 1):
+        job = CapJobEvent(
+            kind="publish.webhooks",
+            payload={"alert_id": str(uuid.uuid4())},
+            attempts=attempts,
+        )
+        db_async.add(job)
+        await db_async.commit()
+        before = len(receivers.seen)
+        await publishers.publish_webhooks(
+            session=db_async, job=job, http_client=httpx.AsyncClient()
+        )
+        first_hosts.append(receivers.seen[before][1])
+
+    assert first_hosts[0] != first_hosts[1]
