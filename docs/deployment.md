@@ -575,6 +575,10 @@ portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
 switch is on. With it on, those pages answer HTTP 307 to the desk, and the
 portal's CAP links go straight to the desk.
 
+The deploy workflow passes the variable only once #2279 (owner-merge: `deploy.yml` and
+`render-env.py`) is merged; until then setting it has no effect, so set it after
+that lands.
+
 The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
 **Settings → Environments → \<environment\> → Environment variables**, not as a
 secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
