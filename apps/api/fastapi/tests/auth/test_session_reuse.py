@@ -20,9 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.auth import apps, sessions
 from src.auth.config import auth_settings
-from src.auth.models import Role, UserRoleLink
+from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.database import async_session_factory
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -191,6 +192,11 @@ async def test_the_audit_row_names_users_and_sessions_and_nothing_personal(
 async def test_two_concurrent_refreshes_of_one_secret_make_one_successor(
     async_client, db_async
 ):
+    """End to end: two refreshes race and one successor results.
+
+    Note: rotate_session takes the user row lock first, so this passes even without
+    the old-row lock. The lock itself is isolated by
+    test_rotation_waits_for_the_old_session_row_lock below."""
     user = await make_user(db_async)
     old = await start_session(db_async, user)
 
@@ -266,6 +272,153 @@ async def test_an_app_capped_session_replayed_after_grace_ends_its_successor(
     assert replay.status_code == 401
     assert (await stored(db_async, successor_secret)).revoked_at is not None
     assert await reuse_rows(db_async, user.id)
+
+
+# --- Audit only when a live session is ended ------------------------------------------
+
+
+async def test_a_second_replay_writes_no_second_audit_row(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    assert (await refresh(async_client, old)).status_code == 200
+    advance(clock, seconds=60)
+    assert (await refresh(async_client, old)).status_code == 401
+    advance(clock, seconds=60)
+    assert (await refresh(async_client, old)).status_code == 401
+
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_replay_after_the_successor_was_signed_out_writes_nothing(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    successor = (await refresh(async_client, old)).json()["session_token"]
+    logged_out = await async_client.post(LOGOUT, json={"session_token": successor})
+    assert logged_out.status_code == 200
+
+    advance(clock, seconds=60)
+    replay = await refresh(async_client, old)
+
+    assert replay.status_code == 401
+    # The same answer as a plain revoked secret: nothing was live to end.
+    plain = await refresh(async_client, successor)
+    assert replay.json() == plain.json()
+    assert await reuse_rows(db_async, user.id) == []
+
+
+# --- The old-row lock, isolated -------------------------------------------------------
+
+
+async def test_rotation_waits_for_the_old_session_row_lock(db_async):
+    """Only the old session row is held here; the user row is free, so the wait can
+    only come from rotate_session's own FOR UPDATE on the old row (#2193)."""
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    old_id = (await stored(db_async, old)).id
+
+    holder = async_session_factory()
+    rotator = async_session_factory()
+    try:
+        await holder.execute(
+            select(LoginSession.id).where(LoginSession.id == old_id).with_for_update()
+        )
+        current = await sessions.get_session_by_secret(
+            session=rotator, session_secret=old
+        )
+        assert current is not None
+        rotator_user = await rotator.get(User, user.id)
+        assert rotator_user is not None
+        task = asyncio.create_task(
+            sessions.rotate_session(
+                session=rotator, db_session=current, user=rotator_user
+            )
+        )
+        await asyncio.sleep(0.5)
+        assert not task.done(), "rotation must wait for the old row lock"
+
+        await holder.rollback()
+        new_session, _ = await asyncio.wait_for(task, timeout=10)
+        assert new_session.id != old_id
+        assert (await stored(db_async, old)).replaced_by_id == new_session.id
+    finally:
+        await holder.close()
+        await rotator.close()
+
+
+# --- Live end: long chains and races with rotation -----------------------------------
+
+
+async def test_a_chain_longer_than_the_walk_limit_still_ends_its_live_end(
+    async_client, db_async, clock, monkeypatch
+):
+    monkeypatch.setattr(sessions, "MAX_SESSION_CHAIN", 2)
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    secret = old
+    for _ in range(5):
+        rotated = await refresh(async_client, secret)
+        assert rotated.status_code == 200, rotated.text
+        secret = rotated.json()["session_token"]
+
+    advance(clock, seconds=60)
+    replay = await refresh(async_client, old)
+
+    assert replay.status_code == 401
+    assert (await stored(db_async, secret)).revoked_at is not None
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_replay_that_races_a_rotation_of_the_leaf_revokes_the_new_session(
+    db_async, clock
+):
+    """Holder rotates the leaf while the replay waits on its lock. The replay must
+    re-check after the lock, follow to the new session and revoke that one."""
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    old_row = await sessions.get_session_by_secret(session=db_async, session_secret=old)
+    assert old_row is not None
+    _, leaf_secret = await sessions.rotate_session(
+        session=db_async, db_session=old_row, user=user
+    )
+    leaf_id = (await stored(db_async, leaf_secret)).id
+    advance(clock, seconds=60)
+
+    holder = async_session_factory()
+    replayer = async_session_factory()
+    try:
+        await holder.execute(
+            select(LoginSession.id).where(LoginSession.id == leaf_id).with_for_update()
+        )
+        replay_row = await sessions.get_session_by_secret(
+            session=replayer, session_secret=old
+        )
+        assert replay_row is not None
+        task = asyncio.create_task(
+            sessions.end_reused_session_chain(session=replayer, db_session=replay_row)
+        )
+        await asyncio.sleep(0.5)
+        assert not task.done(), "the replay must wait for the leaf lock"
+
+        holder_user = await holder.get(User, user.id)
+        assert holder_user is not None
+        leaf = await holder.get(LoginSession, leaf_id)
+        assert leaf is not None
+        _, new_secret = await sessions.rotate_session(
+            session=holder, db_session=leaf, user=holder_user
+        )
+
+        await asyncio.wait_for(task, timeout=10)
+
+        assert (await stored(db_async, new_secret)).revoked_at is not None
+        assert (await stored(db_async, leaf_secret)).revoked_at is not None
+        assert len(await reuse_rows(db_async, user.id)) == 1
+    finally:
+        await holder.close()
+        await replayer.close()
 
 
 @pytest.fixture

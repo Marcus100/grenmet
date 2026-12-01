@@ -427,23 +427,22 @@ async def rotate_session(
 
 
 REUSE_AUDIT_ACTION = "session_reuse_detected"
-# A chain longer than this is walked only this far; the replay then ends the last
-# session reached. Sessions rotate on each refresh, so this bounds the query, not the
-# normal life of a session.
+# The chain is walked in pieces of at most this many rows. A longer chain is continued
+# from its deepest row, so no chain length can hide its live end (#2193).
 MAX_SESSION_CHAIN = 10_000
 
 
-async def _chain_live_end(
-    *, session: AsyncSession, db_session: AuthSession
+async def _deepest_in_chain(
+    *, session: AsyncSession, start_id: uuid.UUID
 ) -> AuthSession | None:
-    """The newest session in ``db_session``'s rotation chain, in one recursive query."""
+    """The deepest row reached from ``start_id`` (at most MAX_SESSION_CHAIN hops)."""
     walk = (
         select(
             AuthSession.id.label("id"),
             AuthSession.replaced_by_id.label("next_id"),
             literal(0).label("depth"),
         )
-        .where(AuthSession.id == db_session.id)
+        .where(AuthSession.id == start_id)
         .cte("session_chain", recursive=True)
     )
     step = (
@@ -455,11 +454,49 @@ async def _chain_live_end(
     result = await session.execute(
         select(AuthSession)
         .join(chain, AuthSession.id == chain.c.id)
-        .where(chain.c.next_id.is_(None))
         .order_by(chain.c.depth.desc())
         .limit(1)
     )
     return result.scalars().first()
+
+
+async def _chain_live_end(
+    *, session: AsyncSession, db_session: AuthSession
+) -> AuthSession | None:
+    """The last session of ``db_session``'s rotation chain, read without locks."""
+    seen = {db_session.id}
+    start_id = db_session.id
+    while True:
+        deepest = await _deepest_in_chain(session=session, start_id=start_id)
+        if deepest is None or deepest.replaced_by_id is None or deepest.id in seen:
+            return deepest
+        seen.add(deepest.id)
+        start_id = deepest.id
+
+
+async def _lock_live_end(
+    *, session: AsyncSession, db_session: AuthSession
+) -> AuthSession | None:
+    """Lock the chain's live end, serialised with rotation of that leaf (#2193).
+
+    A rotation of the leaf locks it, then commits its successor. So after this lock
+    the leaf is re-checked: if it was rotated meanwhile, the chain is walked again
+    from the replayed row and the new end is locked, until the locked row has no
+    successor. The locks are released by the caller's commit or rollback."""
+    seen: set[uuid.UUID] = set()
+    while True:
+        end = await _chain_live_end(session=session, db_session=db_session)
+        if end is None:
+            return None
+        locked = await session.scalar(
+            select(AuthSession)
+            .where(AuthSession.id == end.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked is None or locked.replaced_by_id is None or end.id in seen:
+            return locked
+        seen.add(end.id)
 
 
 async def end_reused_session_chain(
@@ -468,10 +505,11 @@ async def end_reused_session_chain(
     """Handle a rotated secret that was replayed (#2193).
 
     Inside ``SESSION_REUSE_GRACE_SECONDS`` of the rotation the replay is a retry, so
-    nothing happens. After it, the secret was copied: the chain's live end is revoked
-    and one ``session_reuse_detected`` audit row names the user and the sessions, with
-    no address or user agent (ADR-0037). The caller still answers 401. Only a session
-    that rotation revoked (``replaced_by_id`` set) reaches here; a sign-out has none.
+    nothing happens. After it, the secret was copied: the chain's live end is locked
+    and, if still live, revoked, and one ``session_reuse_detected`` audit row names
+    the user and the sessions, with no address or user agent (ADR-0037). No live
+    session means no row, so repeated replays cannot fill the audit table. The caller
+    still answers 401. A sign-out leaves no successor and never gets here.
     """
     from src.audit import service as audit
 
@@ -479,11 +517,14 @@ async def end_reused_session_chain(
     grace = timedelta(seconds=auth_settings.SESSION_REUSE_GRACE_SECONDS)
     if db_session.revoked_at is None or now - db_session.revoked_at < grace:
         return
-    live = await _chain_live_end(session=session, db_session=db_session)
-    if live is not None and live.revoked_at is None:
-        live.revoked_at = now
-        live.updated_at = now
-        session.add(live)
+    live = await _lock_live_end(session=session, db_session=db_session)
+    if live is None or live.revoked_at is not None:
+        # Nothing live to end: release the locks and write nothing.
+        await session.commit()
+        return
+    live.revoked_at = now
+    live.updated_at = now
+    session.add(live)
     audit.set_actor(session, db_session.user_id)
     # audit_entry.action is 20 characters, so the event name is the record type (60).
     await audit.record_change(
@@ -495,7 +536,7 @@ async def end_reused_session_chain(
         action="detected",
         changes={
             "replayed_session_id": (None, str(db_session.id)),
-            "ended_session_id": (None, str(live.id) if live else None),
+            "ended_session_id": (None, str(live.id)),
         },
     )
     await session.commit()
