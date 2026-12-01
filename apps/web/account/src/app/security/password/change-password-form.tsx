@@ -2,7 +2,6 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   errorBoxClass,
   primaryButtonClass,
@@ -11,9 +10,13 @@ import {
 import { PasswordField } from "@/components/password-field";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
-import { changeAccountPassword } from "../security/actions";
+import { changeAccountPassword } from "../actions";
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({
+  forgotPasswordHref,
+}: {
+  readonly forgotPasswordHref: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [changed, setChanged] = useState(false);
@@ -31,7 +34,7 @@ export function ChangePasswordForm() {
             You've been signed out everywhere, including here.
           </p>
         </div>
-        <Link className={cn(primaryButtonClass, "block")} href="/">
+        <Link className={cn(primaryButtonClass, "block")} href="/signin">
           Sign in with your new password
         </Link>
       </div>
@@ -57,9 +60,8 @@ export function ChangePasswordForm() {
             next
           );
           setChanged(true);
-          toast.success("Password changed");
         } catch (error) {
-          reportError(error, "auth-password");
+          reportError(error, "account-security-password");
           setError(
             "Password change failed. Check your current password and try again."
           );
@@ -78,12 +80,12 @@ export function ChangePasswordForm() {
         id="current_password"
         label="Current password"
         labelAside={
-          <Link
+          <a
             className={`${textLinkClass} text-body-sm`}
-            href="/forgot-password"
+            href={forgotPasswordHref}
           >
             Forgot it?
-          </Link>
+          </a>
         }
         name="current_password"
       />
