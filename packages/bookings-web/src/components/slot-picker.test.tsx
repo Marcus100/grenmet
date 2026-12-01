@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Outcome } from "../lib/booking-errors";
 import { addDays, formatDay, localDay } from "../lib/booking-format";
 import type { SlotList } from "../lib/booking-types";
@@ -501,5 +501,100 @@ describe("SlotPicker: days before today and an empty window", () => {
     });
     expect(first).toBeChecked();
     expect(await screen.findByText(nothingFree(TODAY))).toBeInTheDocument();
+  });
+});
+
+describe("SlotPicker across the business's midnight", () => {
+  // 23:58 on 9 March 2027 in Grenada (UTC-4 all year).
+  const BEFORE_MIDNIGHT = new Date("2027-03-10T03:58:00Z");
+  const AFTER_MIDNIGHT = new Date("2027-03-10T04:01:00Z");
+  const OLD_DAY = "2027-03-09";
+  const NEW_DAY = "2027-03-10";
+  const nothingFreeOn = (day: string) => `Nothing free on ${day}`;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function renderAtMidnight(props: Partial<ComponentProps<typeof SlotPicker>>) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(BEFORE_MIDNIGHT);
+    const load = vi.fn<Load>().mockResolvedValue(list([]));
+    const onChange = vi.fn();
+    const onDayChange = vi.fn();
+    render(
+      <SlotPicker
+        load={load}
+        onChange={onChange}
+        onDayChange={onDayChange}
+        renderNoTimes={(day) => <p>{nothingFreeOn(day)}</p>}
+        showFullDays
+        timeZone={TZ}
+        value={null}
+        {...props}
+      />
+    );
+    return { load, onChange, onDayChange };
+  }
+
+  it("moves today on at midnight while the page stays open: the past day is no longer offered", async () => {
+    const { load } = renderAtMidnight({});
+    expect(await screen.findByText(nothingFreeOn(OLD_DAY))).toBeInTheDocument();
+    expect(load).toHaveBeenLastCalledWith(OLD_DAY);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    });
+
+    expect(await screen.findByText(nothingFreeOn(NEW_DAY))).toBeInTheDocument();
+    expect(load).toHaveBeenLastCalledWith(NEW_DAY);
+    expect(
+      screen.queryByRole("radio", { name: noTimesName(OLD_DAY) })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(nothingFreeOn(OLD_DAY))).not.toBeInTheDocument();
+  });
+
+  it("clears a chosen day that midnight has put in the past", async () => {
+    // The visitor's link remembered today's day.
+    const { onChange, onDayChange } = renderAtMidnight({ initialDay: OLD_DAY });
+    expect(await screen.findByText(nothingFreeOn(OLD_DAY))).toBeInTheDocument();
+    expect(onDayChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    });
+
+    expect(onDayChange).toHaveBeenLastCalledWith(null);
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(await screen.findByText(nothingFreeOn(NEW_DAY))).toBeInTheDocument();
+  });
+
+  it("checks the day again when the tab comes back into view", async () => {
+    const { load } = renderAtMidnight({});
+    expect(await screen.findByText(nothingFreeOn(OLD_DAY))).toBeInTheDocument();
+
+    // A background tab's timers can be held back: coming back checks at once.
+    vi.setSystemTime(AFTER_MIDNIGHT);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(await screen.findByText(nothingFreeOn(NEW_DAY))).toBeInTheDocument();
+    expect(load).toHaveBeenLastCalledWith(NEW_DAY);
+  });
+
+  it("keeps a later window and the visitor's later day as they are", async () => {
+    const later = "2027-03-20";
+    const { load, onDayChange } = renderAtMidnight({ initialDay: later });
+    expect(await screen.findByText(nothingFreeOn(later))).toBeInTheDocument();
+    const calls = load.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    });
+
+    expect(load).toHaveBeenCalledTimes(calls);
+    expect(onDayChange).not.toHaveBeenCalled();
+    expect(screen.getByText(nothingFreeOn(later))).toBeInTheDocument();
   });
 });

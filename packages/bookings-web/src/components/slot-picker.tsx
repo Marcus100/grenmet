@@ -56,6 +56,8 @@ interface SlotPickerProps {
 
 const NETWORK_MESSAGE =
   "We couldn't load times. Check your connection and try again.";
+/** How often an open page checks whether the business's day has turned over. */
+const ROLLOVER_CHECK_MS = 60_000;
 
 /** Day then time picker over the availability endpoint, 14 days at a time. */
 export function SlotPicker({
@@ -77,6 +79,9 @@ export function SlotPicker({
   const [request, setRequest] = useState<{ start: string } | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [day, setDay] = useState<string | null>(initialDay);
+  const dayRef = useRef(day);
+  dayRef.current = day;
+  const todayRef = useRef<string | null>(null);
   const onDayChangeRef = useRef(onDayChange);
   onDayChangeRef.current = onDayChange;
   const initialDayRef = useRef(initialDay);
@@ -96,12 +101,45 @@ export function SlotPicker({
   useEffect(() => {
     const now = localDay(new Date(), timeZone);
     const remembered = initialDayRef.current;
+    todayRef.current = now;
     setToday(now);
     // A remembered day that is still ahead starts the first window, so its
     // times are in it; otherwise the window starts today.
     setRequest({
       start: remembered && remembered > now ? remembered : now,
     });
+  }, [timeZone]);
+
+  // The business's day turns over while the page stays open (#2250): "today"
+  // moves on, a window that now starts in the past moves to today (and
+  // reloads), and a chosen day now in the past is cleared, with its time. A
+  // later window and a later chosen day stay as they are. Background tabs hold
+  // timers back, so coming back into view checks at once too.
+  useEffect(() => {
+    const check = () => {
+      const previous = todayRef.current;
+      const now = localDay(new Date(), timeZone);
+      if (previous === null || now === previous) {
+        return;
+      }
+      todayRef.current = now;
+      setToday(now);
+      setRequest((current) =>
+        current && current.start < now ? { start: now } : current
+      );
+      const chosen = dayRef.current;
+      if (chosen && chosen < now) {
+        setDay(null);
+        onDayChangeRef.current?.(null);
+        onChangeRef.current(null);
+      }
+    };
+    const timer = setInterval(check, ROLLOVER_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [timeZone]);
 
   // The parent bumps reloadKey after a slot was taken: refetch this window.
