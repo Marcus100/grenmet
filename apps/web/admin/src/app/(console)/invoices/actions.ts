@@ -152,11 +152,15 @@ export async function recordPaymentAction(
       // No answer at all (a timeout or a dropped connection): the payment may
       // have been recorded, so keep the key.
       reportError(error, "admin-invoices");
-      notice = "failed";
+      notice = "unknown";
     }
   }
   revalidateInvoice(id);
-  if (notice === "paid") redirect(`${invoicePath(id)}?notice=paid`);
+  // A new `p` remounts the form on the next page, so the next payment starts with a
+  // new key and empty state (never the key of the payment just recorded).
+  if (notice === "paid") {
+    redirect(`${invoicePath(id)}?notice=paid&p=${crypto.randomUUID()}`);
+  }
   return outcome(previous, key, values, notice);
 }
 

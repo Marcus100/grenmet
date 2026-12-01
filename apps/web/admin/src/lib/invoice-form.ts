@@ -271,7 +271,11 @@ export const NOTICES = {
   },
   conflict: {
     tone: "problem",
-    text: "That conflicts with the invoice's current state or an existing record.",
+    text: "That conflicts with the invoice's current state or an existing record. If the payment details changed, start a new payment.",
+  },
+  unknown: {
+    tone: "problem",
+    text: "No answer came back, so the payment may or may not have been recorded. Check the payments list on this invoice before you retry. Retrying with the same details is safe.",
   },
   overpaid: {
     tone: "problem",

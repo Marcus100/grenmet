@@ -13,6 +13,9 @@ import {
   parseVoidReason,
 } from "@/lib/invoice-form";
 
+const RE_1 = /start a new payment/u;
+const RE_2 = /payments list/u;
+
 const CUSTOMER = "0b7d6c0e-4a52-4f57-8a63-9d2e6c1f7a10";
 
 function form(values: Record<string, string>): FormData {
@@ -192,5 +195,15 @@ describe("initialPaymentState", () => {
         reference: "",
       },
     });
+  });
+});
+
+describe("payment outcome notices", () => {
+  it("says a changed payment needs a new one on a conflict", () => {
+    expect(noticeFor("conflict")?.text).toMatch(RE_1);
+  });
+
+  it("points an unknown outcome at the payments list", () => {
+    expect(noticeFor("unknown")?.text).toMatch(RE_2);
   });
 });

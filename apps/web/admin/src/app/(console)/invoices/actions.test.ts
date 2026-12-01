@@ -39,6 +39,8 @@ const {
 
 const INVOICE_ID = "0b6f9c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
 const KEY = "5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001";
+const FIRST_P = "9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d";
+const SECOND_P = "1f2e3d4c-5b6a-4987-8a7b-6c5d4e3f2a1b";
 /** Anything about a payment that must never reach a redirect URL. */
 const LEAKED = /TT-1|1250|12\.50|payment_body|payment_key|reference|amount/u;
 const GOOD = {
@@ -114,7 +116,7 @@ describe("recordPaymentAction", () => {
     // The connection drops after FastAPI may have recorded the payment.
     api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
     const next = await send(START, GOOD);
-    expect(next.notice).toBe("failed");
+    expect(next.notice).toBe("unknown");
     expect(next.key).toBe(KEY);
     expect(next.values).toEqual(SENT);
     expect(report.reportError).toHaveBeenCalledOnce();
@@ -151,8 +153,35 @@ describe("recordPaymentAction", () => {
     expect(next.key).toBe(KEY);
   });
 
+  it("gives each confirmed success a new p, never the payment's own key", async () => {
+    api.recordPayment.mockResolvedValue({});
+    const spy = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce(
+        FIRST_P as `${string}-${string}-${string}-${string}-${string}`
+      )
+      .mockReturnValueOnce(
+        SECOND_P as `${string}-${string}-${string}-${string}-${string}`
+      );
+    const one = new URL(
+      await redirected(recordPaymentAction(START, form(GOOD))),
+      "https://admin.test"
+    );
+    const two = new URL(
+      await redirected(recordPaymentAction(START, form(GOOD))),
+      "https://admin.test"
+    );
+    spy.mockRestore();
+    expect(one.searchParams.get("p")).toBe(FIRST_P);
+    expect(two.searchParams.get("p")).toBe(SECOND_P);
+    expect(one.searchParams.get("p")).not.toBe(KEY);
+  });
+
   it("puts no payment detail in any redirect URL", async () => {
     api.recordPayment.mockResolvedValue({});
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(
+      FIRST_P as `${string}-${string}-${string}-${string}-${string}`
+    );
     const paid = await redirected(recordPaymentAction(START, form(GOOD)));
     const badKey = await redirected(
       recordPaymentAction(START, form({ ...GOOD, idempotency_key: "" }))

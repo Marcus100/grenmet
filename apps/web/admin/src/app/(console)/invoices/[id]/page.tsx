@@ -20,6 +20,7 @@ import {
   isOpenInvoice,
   noticeFor,
   parseId,
+  parsePaymentKey,
   todayInGrenada,
 } from "@/lib/invoice-form";
 import { requireGate } from "@/lib/staff-gate";
@@ -115,6 +116,7 @@ export default async function InvoicePage({
       {isDraft ? <IssuePanel invoice={invoice} /> : null}
       {isOpen ? (
         <PaymentPanel
+          formKey={parsePaymentKey(query.p) ?? "first"}
           idempotencyKey={crypto.randomUUID()}
           invoice={invoice}
           today={todayInGrenada()}

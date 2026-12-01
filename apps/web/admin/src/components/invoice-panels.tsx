@@ -167,11 +167,14 @@ export function IssuePanel({ invoice }: { invoice: InvoiceDetailPublic }) {
 }
 
 export function PaymentPanel({
+  formKey,
   idempotencyKey,
   invoice,
   today,
 }: {
-  /** A fresh key for a new payment; the form keeps it across failed submits. */
+  /** Remounts the form (and its key) after a confirmed success; from the `p` query. */
+  formKey: string;
+  /** A fresh key for a new payment. */
   idempotencyKey: string;
   invoice: InvoiceDetailPublic;
   today: string;
@@ -181,12 +184,14 @@ export function PaymentPanel({
       <h2 className="text-lg font-semibold">Record a payment</h2>
       <p className="text-muted-foreground text-sm">
         Manual payments only: bank transfer, cash or cheque. A payment above the
-        outstanding balance is refused.
+        outstanding balance is refused. Payments already recorded are listed
+        above.
       </p>
       <PaymentForm
         currency={invoice.currency}
         idempotencyKey={idempotencyKey}
         invoiceId={invoice.id}
+        key={formKey}
         outstandingMinor={invoice.outstanding_minor}
         today={today}
       />
