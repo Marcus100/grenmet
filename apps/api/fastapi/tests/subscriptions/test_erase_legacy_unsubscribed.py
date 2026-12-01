@@ -96,3 +96,68 @@ async def test_a_clean_unsubscribed_row_is_not_touched(
     assert row.unsubscribed_at == unsubscribed_at
     assert row.updated_at == before_updated
     assert changed == 0
+
+
+@pytest.mark.asyncio
+async def test_a_legacy_row_beside_a_normalised_sibling_clears_plaintext_without_a_hash(
+    db_async: AsyncSession,
+) -> None:
+    """A normalised sibling in the same list already holds the hash (unique on
+    ``list_key, email_hash``). The legacy row must not take the same hash, or the
+    whole deletion transaction fails. It keeps its dates and loses its plaintext."""
+    list_key = f"dup-news-{uuid.uuid4().hex[:8]}"
+    local = f"Person{uuid.uuid4().hex[:8]}"
+    mixed = f"{local}@Example.com"
+    lower = f"{local.lower()}@example.com"
+    unsubscribed_at = utc_now() - timedelta(days=30)
+    legacy = ListSubscription(
+        list_key=list_key,
+        email=mixed,
+        email_hash=None,
+        status=SubscriptionStatus.UNSUBSCRIBED.value,
+        requested_at=unsubscribed_at - timedelta(days=5),
+        confirmed_at=unsubscribed_at - timedelta(days=4),
+        unsubscribed_at=unsubscribed_at,
+    )
+    sibling = ListSubscription(
+        list_key=list_key,
+        email=lower,
+        email_hash=hash_email(lower),
+        status=SubscriptionStatus.CONFIRMED.value,
+        requested_at=utc_now() - timedelta(days=3),
+        confirmed_at=utc_now() - timedelta(days=2),
+    )
+    db_async.add_all([legacy, sibling])
+    await db_async.commit()
+    legacy_id = legacy.id
+    sibling_id = sibling.id
+
+    changed = await subscription_service.erase_for_deleted_account(
+        db_async, email=mixed
+    )
+    await db_async.commit()
+
+    kept = await db_async.scalar(
+        select(ListSubscription).where(ListSubscription.id == legacy_id)
+    )
+    assert kept is not None
+    assert kept.email is None
+    assert kept.email_hash is None
+    assert kept.status == SubscriptionStatus.UNSUBSCRIBED.value
+    assert kept.unsubscribed_at == unsubscribed_at
+    assert kept.confirmed_at == unsubscribed_at - timedelta(days=4)
+    done = await db_async.scalar(
+        select(ListSubscription).where(ListSubscription.id == sibling_id)
+    )
+    assert done is not None
+    assert done.email is None
+    assert done.email_hash == hash_email(lower)
+    assert done.status == SubscriptionStatus.UNSUBSCRIBED.value
+    leftover = await db_async.scalars(
+        select(ListSubscription.id).where(
+            ListSubscription.list_key == list_key,
+            ListSubscription.email.is_not(None),
+        )
+    )
+    assert list(leftover) == []
+    assert changed == 2
