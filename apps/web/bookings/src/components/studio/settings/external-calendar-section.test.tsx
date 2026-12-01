@@ -1,5 +1,11 @@
 import type { ExternalCalendarFeedPublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -317,6 +323,40 @@ describe("owner controls", () => {
   });
 });
 
+describe("closing the confirm step during a removal", () => {
+  it("cannot close while the removal runs, so a late refusal stays visible", async () => {
+    let refuse: (value: unknown) => void = () => undefined;
+    actions.removeExternalCalendarAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = resolve;
+        })
+    );
+    section({ feed: feed() });
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+
+    const keep = screen.getByRole("button", { name: "Keep it" });
+    await waitFor(() => expect(keep).toBeDisabled());
+    fireEvent.click(keep);
+    expect(screen.getByText("Remove this calendar?")).toBeInTheDocument();
+
+    act(() => {
+      refuse({
+        status: "error",
+        kind: "forbidden",
+        message: "You need admin access to change calendars.",
+        nextStep:
+          "Ask the business owner to make you an admin, then try again.",
+      });
+    });
+    expect(
+      await screen.findByText("You need admin access to change calendars.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeEnabled();
+  });
+});
+
 describe("results survive the card changing", () => {
   it("shows a refused remove inside the confirm step", async () => {
     actions.removeExternalCalendarAction.mockImplementation(async () => ({
@@ -328,9 +368,14 @@ describe("results survive the card changing", () => {
     section({ feed: feed() });
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
-    expect(
-      await screen.findByText("You need admin access to change calendars.")
-    ).toBeInTheDocument();
+    const refusal = await screen.findByText(
+      "You need admin access to change calendars."
+    );
+    // Inside the confirm panel, not below it, and announced as an alert.
+    const panel = screen.getByText("Remove this calendar?").parentElement;
+    expect(panel).not.toBeNull();
+    expect(panel?.contains(refusal)).toBe(true);
+    expect(refusal.closest("[role='alert']")).not.toBeNull();
   });
 
   it("shows a successful connect, which the card replaces on revalidation", async () => {
@@ -447,6 +492,22 @@ describe("the action that ran last is the one shown", () => {
 });
 
 describe("one switch change at a time", () => {
+  it("accepts the next switch change once the first has finished", async () => {
+    actions.setExternalCalendarEnabledAction.mockImplementation(async () => ({
+      status: "idle",
+    }));
+    section({ feed: feed({ enabled: true }) });
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(1)
+    );
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(2)
+    );
+  });
+
   it("sends a single change when the switch is clicked twice before it finishes", async () => {
     actions.setExternalCalendarEnabledAction.mockImplementation(
       () => new Promise(() => undefined)
