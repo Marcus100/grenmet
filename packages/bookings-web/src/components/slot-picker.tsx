@@ -89,6 +89,8 @@ export function SlotPicker({
   loadRef.current = load;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const onBusyRef = useRef(onBusyChange);
@@ -131,6 +133,13 @@ export function SlotPicker({
       if (chosen && chosen < now) {
         setDay(null);
         onDayChangeRef.current?.(null);
+        onChangeRef.current(null);
+        return;
+      }
+      // A time picked under the default day (no day chosen) is checked by
+      // its own start, so it cannot outlive midnight either.
+      const picked = valueRef.current;
+      if (picked && localDay(new Date(picked), timeZone) < now) {
         onChangeRef.current(null);
       }
     };

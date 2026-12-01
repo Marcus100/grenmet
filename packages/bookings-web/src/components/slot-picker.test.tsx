@@ -17,6 +17,7 @@ const ANY_NOTHING_FREE = /Nothing free on/u;
 const noTimesName = (day: string) =>
   new RegExp(`${formatDay(day)}.*No times`, "u");
 const NOTHING_FREE = /Nothing free on/u;
+const ONE_MINUTE_TO_MIDNIGHT = /11:59/u;
 
 // Dates are built from the real "today" in the studio's timezone, the same
 // way the picker finds it, so the suite passes on any day it runs.
@@ -567,6 +568,32 @@ describe("SlotPicker across the business's midnight", () => {
     expect(onDayChange).toHaveBeenLastCalledWith(null);
     expect(onChange).toHaveBeenCalledWith(null);
     expect(await screen.findByText(nothingFreeOn(NEW_DAY))).toBeInTheDocument();
+  });
+
+  it("clears a time picked under the default day even when the reload fails", async () => {
+    // No day was chosen: 23:59 was picked under the first day shown. The
+    // reload after midnight fails, so it cannot clear the time itself.
+    const picked = "2027-03-10T03:59:00Z";
+    const load = vi
+      .fn<Load>()
+      .mockResolvedValueOnce(list([{ starts_at: picked }]))
+      .mockRejectedValue(new Error("offline"));
+    const { onChange, onDayChange } = renderAtMidnight({ load, value: picked });
+    expect(
+      await screen.findByRole("radio", {
+        checked: true,
+        name: ONE_MINUTE_TO_MIDNIGHT,
+      })
+    ).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    });
+
+    expect(await screen.findByText(NETWORK)).toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(onDayChange).not.toHaveBeenCalled();
   });
 
   it("checks the day again when the tab comes back into view", async () => {
