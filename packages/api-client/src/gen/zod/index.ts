@@ -3469,6 +3469,7 @@ export { challengeStatusSchema } from "./challengeStatusSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
+export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
 export { clockPunchesPublicSchema } from "./clockPunchesPublicSchema.js";
@@ -8413,6 +8414,15 @@ export {
   monitoringGetProbeStatus429Schema,
   monitoringGetProbeStatus503Schema,
 } from "./monitoringGetProbeSchema.js";
+export {
+  monitoringReportClientErrorBodySchema,
+  monitoringReportClientErrorErrorSchema,
+  monitoringReportClientErrorResponseSchema,
+  monitoringReportClientErrorStatus204Schema,
+  monitoringReportClientErrorStatus413Schema,
+  monitoringReportClientErrorStatus422Schema,
+  monitoringReportClientErrorStatus429Schema,
+} from "./monitoringReportClientErrorSchema.js";
 export { movementKindSchema } from "./movementKindSchema.js";
 export { myDeductionPublicSchema } from "./myDeductionPublicSchema.js";
 export { myDeductionsPublicSchema } from "./myDeductionsPublicSchema.js";

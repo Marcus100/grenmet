@@ -14,6 +14,7 @@ import {
   ProfileSection,
   ServicesSection,
   SettingsJumpMenu,
+  WaitlistSection,
 } from "@/components/studio/settings/settings-sections";
 import { WipayCard } from "@/components/studio/settings/wipay-card";
 import { StudioAlert } from "@/components/studio/studio-alert";
@@ -192,6 +193,11 @@ export default async function SettingsPage({
               unavailable={wipay.unavailable}
             />
           }
+        />
+        <WaitlistSection
+          editable={editable}
+          enabled={data.waitlist_enabled ?? false}
+          orgSlug={orgSlug}
         />
         <ContactSection
           editable={editable}

@@ -2,7 +2,7 @@ import { ContactStrip } from "@barrelsgd/bookings-web/components/business-contac
 import { PlainText } from "@barrelsgd/bookings-web/components/business-deposit";
 import { PausedNotice } from "@barrelsgd/bookings-web/components/paused-notice";
 import { timeZonePlace } from "@barrelsgd/bookings-web/lib/booking-format";
-import { dayParam, timeParam } from "@barrelsgd/bookings-web/lib/booking-link";
+import { timeParam } from "@barrelsgd/bookings-web/lib/booking-link";
 import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { FunnelEvent } from "@barrelsgd/ui/components/funnel-event";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
@@ -23,12 +23,16 @@ import { signInPath, signUpHref } from "@/lib/sign-in-links";
 import { loadVisitor } from "@/lib/signed-in-visitor";
 import { isBusinessSlug } from "@/lib/slug";
 import { brandStyle, safeCoverUrl, safeLogoUrl } from "@/lib/storefront-brand";
+import { storefrontDayLinks } from "@/lib/storefront-day-link";
 import { storefrontJsonLd } from "@/lib/storefront-jsonld";
 import { businessTransitionStyle } from "@/lib/view-transition";
 import {
   confirmEmailCode,
+  confirmWaitlistCode,
+  joinWaitlist,
   loadSlots,
   requestEmailCode,
+  requestWaitlistCode,
   submitBooking,
 } from "./actions";
 
@@ -96,7 +100,11 @@ export default async function BusinessBookingPage({
   // the flow checks them against the live times and clears any that are gone.
   const query = await searchParams;
   const initialServiceId = serviceIdFromQuery(query.service);
-  const initialDay = dayParam(query.day);
+  // `?service=&date=` is the waitlist's email link; `?day=` is the flow's own.
+  const { initialDay, initialOnTimes } = storefrontDayLinks(
+    query,
+    initialServiceId
+  );
   const initialStartsAt = timeParam(query.time);
   const storefront = await loadStorefront(slug);
   if (!storefront) {
@@ -262,6 +270,7 @@ export default async function BusinessBookingPage({
             }}
             bookAgain={visitor?.bookAgain}
             initialDay={initialDay}
+            initialOnTimes={initialOnTimes}
             initialServiceId={initialServiceId}
             initialStartsAt={initialStartsAt}
             ManageLink={BookingLink}
@@ -271,6 +280,11 @@ export default async function BusinessBookingPage({
             storefront={storefront}
             studioName={storefront.display_name}
             turnstileSiteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            waitlist={{
+              confirmCode: confirmWaitlistCode.bind(null, slug),
+              join: joinWaitlist.bind(null, slug),
+              requestCode: requestWaitlistCode.bind(null, slug),
+            }}
           />
         </section>
       )}

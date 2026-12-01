@@ -3,16 +3,22 @@ import type { BookingInput } from "@barrelsgd/bookings-web/lib/booking-types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   confirmEmailCode as confirmCode,
+  confirmWaitlistCode as confirmWaitlistCodeApi,
   createBooking,
   getAvailability,
+  joinWaitlist as joinWaitlistApi,
   requestEmailCode as requestCode,
+  requestWaitlistCode as requestWaitlistCodeApi,
 } from "@/lib/booking-api";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import {
   confirmEmailCode,
+  confirmWaitlistCode,
+  joinWaitlist,
   loadSlots,
   requestEmailCode,
+  requestWaitlistCode,
   submitBooking,
 } from "./actions";
 
@@ -21,6 +27,9 @@ vi.mock("@/lib/booking-api", () => ({
   createBooking: vi.fn(),
   requestEmailCode: vi.fn(),
   confirmEmailCode: vi.fn(),
+  confirmWaitlistCode: vi.fn(),
+  joinWaitlist: vi.fn(),
+  requestWaitlistCode: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -535,5 +544,148 @@ describe("a paused business", () => {
       ok: false,
       code: "paused",
     });
+  });
+});
+
+describe("waitlist actions", () => {
+  const SERVICE = "5d6c0a52-7c12-4c53-9e0f-9d8f2b2f6c10";
+  const DAY = "2027-01-05";
+
+  beforeEach(() => {
+    vi.mocked(getSession).mockResolvedValue(null);
+  });
+
+  it("requests a code through the client with the service, day and trimmed email", async () => {
+    vi.mocked(requestWaitlistCodeApi).mockResolvedValue({
+      required: true,
+      expires_in_seconds: 900,
+    });
+    const outcome = await requestWaitlistCode(SLUG, {
+      day: DAY,
+      email: "  ada@example.com ",
+      serviceId: SERVICE,
+      turnstileToken: "token-1",
+    });
+    expect(outcome).toEqual({
+      ok: true,
+      data: { required: true, expiresInSeconds: 900 },
+    });
+    expect(requestWaitlistCodeApi).toHaveBeenCalledWith(
+      SLUG,
+      {
+        service_id: SERVICE,
+        wanted_on: DAY,
+        customer_email: "ada@example.com",
+        turnstile_token: "token-1",
+      },
+      undefined
+    );
+  });
+
+  it("refuses a malformed day before any call", async () => {
+    const outcome = await requestWaitlistCode(SLUG, {
+      day: "5 Jan",
+      email: "ada@example.com",
+      serviceId: SERVICE,
+      turnstileToken: "token-1",
+    });
+    expect(outcome).toMatchObject({ ok: false, code: "invalid" });
+    expect(requestWaitlistCodeApi).not.toHaveBeenCalled();
+  });
+
+  it("confirms a code and returns the single-use proof", async () => {
+    vi.mocked(confirmWaitlistCodeApi).mockResolvedValue({
+      proof: "proof-1",
+      expires_in_seconds: 900,
+    });
+    const outcome = await confirmWaitlistCode(SLUG, {
+      code: "123456",
+      day: DAY,
+      email: "ada@example.com",
+      serviceId: SERVICE,
+    });
+    expect(outcome).toEqual({
+      ok: true,
+      data: { proof: "proof-1", expiresInSeconds: 900 },
+    });
+    expect(confirmWaitlistCodeApi).toHaveBeenCalledWith(SLUG, {
+      service_id: SERVICE,
+      wanted_on: DAY,
+      customer_email: "ada@example.com",
+      code: "123456",
+    });
+  });
+
+  it("joins with the window, the chosen person and the proof", async () => {
+    vi.mocked(joinWaitlistApi).mockResolvedValue({
+      id: "7d1c0a52-7c12-4c53-9e0f-9d8f2b2f6c11",
+      service_id: SERVICE,
+      wanted_on: DAY,
+      window: "morning",
+      provider_id: null,
+    });
+    const outcome = await joinWaitlist(SLUG, {
+      customerEmail: "ada@example.com",
+      customerName: " Ada Lovelace ",
+      customerPhone: "",
+      day: DAY,
+      emailProof: "proof-1",
+      providerId: "",
+      serviceId: SERVICE,
+      turnstileToken: "token-1",
+      website: "",
+      window: "morning",
+    });
+    expect(outcome).toEqual({ ok: true, data: { day: DAY } });
+    expect(joinWaitlistApi).toHaveBeenCalledWith(
+      SLUG,
+      expect.objectContaining({
+        service_id: SERVICE,
+        wanted_on: DAY,
+        window: "morning",
+        provider_id: null,
+        customer_name: "Ada Lovelace",
+        customer_email: "ada@example.com",
+        customer_phone: null,
+        email_proof: "proof-1",
+        turnstile_token: "token-1",
+      }),
+      undefined
+    );
+    expect(joinWaitlistApi).toHaveBeenCalledWith(
+      SLUG,
+      expect.not.objectContaining({ website: expect.anything() }),
+      undefined
+    );
+  });
+
+  it("maps WAITLIST_FULL to plain words and keeps other faults out of the result", async () => {
+    vi.mocked(joinWaitlistApi).mockRejectedValue(
+      apiError(409, "WAITLIST_FULL")
+    );
+    const outcome = await joinWaitlist(SLUG, {
+      customerEmail: "ada@example.com",
+      customerName: "Ada",
+      customerPhone: null,
+      day: DAY,
+      emailProof: "proof-1",
+      providerId: null,
+      serviceId: SERVICE,
+      turnstileToken: "token-1",
+      website: "",
+      window: "any",
+    });
+    expect(outcome).toMatchObject({ ok: false, code: "full" });
+  });
+
+  it("does not call the API for an unknown business", async () => {
+    const outcome = await requestWaitlistCode("Not A Slug!", {
+      day: DAY,
+      email: "ada@example.com",
+      serviceId: SERVICE,
+      turnstileToken: "",
+    });
+    expect(outcome).toMatchObject({ ok: false, code: "not_found" });
+    expect(requestWaitlistCodeApi).not.toHaveBeenCalled();
   });
 });
