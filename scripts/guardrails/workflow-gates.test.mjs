@@ -451,3 +451,31 @@ test("a dev push never cancels an earlier dev CI run (#1227)", () => {
     assert.equal(block.includes("refs/heads/dev"), false, name);
   }
 });
+
+const BASE_SHA_CHECKOUT =
+  /\n {10}ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n/u;
+const PR_HEAD_REFERENCE = /pull_request\.head|head_ref|refs\/pull\//u;
+const TRAILER_STEP =
+  /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'dev'\n[\s\S]*?node scripts\/guardrails\/check-commit-trailers\.mjs --base "\$base" --head "\$HEAD_SHA"/u;
+
+test("the risk label job never checks out or runs pull request code", () => {
+  // pull_request_target has a write token: only the base commit's scripts may
+  // run, and the PR's files arrive as names from the REST API.
+  const source = readWorkflow("labeler.yml");
+  assert.ok(source.includes("pull_request_target:"));
+  const risk = source.split("\n  risk:\n")[1] ?? "";
+  assert.match(risk, BASE_SHA_CHECKOUT);
+  assert.ok(risk.includes("persist-credentials: false"));
+  assert.ok(risk.includes("node scripts/guardrails/risk-tier.mjs --files"));
+  assert.doesNotMatch(source, PR_HEAD_REFERENCE);
+  assert.equal(source.match(CHECKOUT)?.length, 1);
+  for (const label of ["risk:low", "risk:standard", "risk:high"])
+    assert.ok(risk.includes(label), label);
+});
+
+test("PRs into dev fail on a co-author trailer in the guardrails job", () => {
+  const guardrails = webSource
+    .split("\n  guardrails:\n")[1]
+    .split("\n  drift:\n")[0];
+  assert.match(guardrails, TRAILER_STEP);
+});
