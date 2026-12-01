@@ -15,6 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
+from sqlalchemy.exc import DBAPIError
 from starlette.requests import Request
 
 from src.auth import apps, modern_service, service
@@ -320,6 +321,39 @@ async def exchange_session_for_access_token(
     )
 
 
+#: deadlock_detected and serialization_failure: safe to run the replay check again.
+_RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})
+
+
+async def _end_reused_chain(
+    *, session: SessionDep, secret: str, db_session: Any
+) -> None:
+    """Run the replay check (#2193), retrying once on a lock conflict.
+
+    A deadlock or serialization failure rolls back and runs again on a fresh read. If it
+    still fails, the replay is refused all the same: the caller answers the usual 401, and
+    the conflict is logged without personal data."""
+    current = db_session
+    for attempt in range(2):
+        try:
+            await service.end_reused_session_chain(session=session, db_session=current)
+            return
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) not in _RETRYABLE_SQLSTATES:
+                raise
+            await session.rollback()
+            logger.warning(
+                "Session reuse check hit a lock conflict",
+                extra={"attempt": attempt + 1, "error_type": type(exc.orig).__name__},
+            )
+            refreshed = await service.get_session_by_secret(
+                session=session, session_secret=secret
+            )
+            if refreshed is None:
+                return
+            current = refreshed
+
+
 @router.post(
     "/sessions/refresh",
     response_model=SessionLoginResponse,
@@ -343,7 +377,9 @@ async def refresh_session(
     if db_session.revoked_at is not None and db_session.replaced_by_id is not None:
         # #2193: a rotated secret replayed after the grace window ends the chain it
         # started. Inside the window it is a retry: the same 401, nothing else.
-        await service.end_reused_session_chain(session=session, db_session=db_session)
+        await _end_reused_chain(
+            session=session, secret=body.session_token, db_session=db_session
+        )
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
         )

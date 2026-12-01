@@ -14,11 +14,12 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import any_, column, func, literal, select, table
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import apps, sessions
+from src.auth import apps, service, sessions
 from src.auth.config import auth_settings
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
@@ -35,6 +36,8 @@ ME = f"{API}/users/me"
 REUSE_AUDIT = "session_reuse_detected"
 CAP_HOURS = 12
 AGENT = {"User-Agent": "session-reuse-test-agent/1.0"}
+# The server's activity view, as far as the lock-wait probe needs it.
+ACTIVITY = table("pg_stat_activity", column("pid"), column("wait_event_type"))
 
 
 @pytest.fixture
@@ -310,6 +313,32 @@ async def test_a_replay_after_the_successor_was_signed_out_writes_nothing(
     assert await reuse_rows(db_async, user.id) == []
 
 
+# --- Deterministic lock waits ----------------------------------------------------------
+
+
+async def wait_until_blocked_by(probe: AsyncSession, blocker_pid: int) -> None:
+    """Return once some backend waits on a lock held by ``blocker_pid``.
+
+    Polls pg_stat_activity; each poll first clears the statistics snapshot, because
+    Postgres caches it for the whole transaction and the probe's transaction stays
+    open. A waiter that has not reached its FOR UPDATE yet is never seen, so a test that
+    releases the holder only after this cannot pass by timing alone (#2193)."""
+    for _ in range(200):
+        await probe.execute(select(func.pg_stat_clear_snapshot()))
+        waiting = await probe.scalar(
+            select(func.count())
+            .select_from(ACTIVITY)
+            .where(
+                ACTIVITY.c.wait_event_type == "Lock",
+                literal(blocker_pid) == any_(func.pg_blocking_pids(ACTIVITY.c.pid)),
+            )
+        )
+        if waiting:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"no backend ever waited on a lock held by {blocker_pid}")
+
+
 # --- The old-row lock, isolated -------------------------------------------------------
 
 
@@ -326,6 +355,7 @@ async def test_rotation_waits_for_the_old_session_row_lock(db_async):
         await holder.execute(
             select(LoginSession.id).where(LoginSession.id == old_id).with_for_update()
         )
+        holder_pid = await holder.scalar(select(func.pg_backend_pid()))
         current = await sessions.get_session_by_secret(
             session=rotator, session_secret=old
         )
@@ -337,7 +367,7 @@ async def test_rotation_waits_for_the_old_session_row_lock(db_async):
                 session=rotator, db_session=current, user=rotator_user
             )
         )
-        await asyncio.sleep(0.5)
+        await wait_until_blocked_by(db_async, holder_pid)
         assert not task.done(), "rotation must wait for the old row lock"
 
         await holder.rollback()
@@ -390,9 +420,14 @@ async def test_a_replay_that_races_a_rotation_of_the_leaf_revokes_the_new_sessio
     holder = async_session_factory()
     replayer = async_session_factory()
     try:
+        # The holder takes the locks in rotation's order: the user row, then the leaf.
+        await holder.execute(
+            select(User.id).where(User.id == user.id).with_for_update()
+        )
         await holder.execute(
             select(LoginSession.id).where(LoginSession.id == leaf_id).with_for_update()
         )
+        holder_pid = await holder.scalar(select(func.pg_backend_pid()))
         replay_row = await sessions.get_session_by_secret(
             session=replayer, session_secret=old
         )
@@ -400,8 +435,8 @@ async def test_a_replay_that_races_a_rotation_of_the_leaf_revokes_the_new_sessio
         task = asyncio.create_task(
             sessions.end_reused_session_chain(session=replayer, db_session=replay_row)
         )
-        await asyncio.sleep(0.5)
-        assert not task.done(), "the replay must wait for the leaf lock"
+        await wait_until_blocked_by(db_async, holder_pid)
+        assert not task.done(), "the replay must wait for the holder"
 
         holder_user = await holder.get(User, user.id)
         assert holder_user is not None
@@ -419,6 +454,97 @@ async def test_a_replay_that_races_a_rotation_of_the_leaf_revokes_the_new_sessio
     finally:
         await holder.close()
         await replayer.close()
+
+
+# --- Lock order and lock conflicts ------------------------------------------------------
+
+
+async def test_a_replay_queues_behind_a_rotation_that_holds_the_user_row(
+    db_async, clock
+):
+    """A rotation holds the user row and waits on the leaf, which another transaction
+    holds. The replay must queue on the user row (the same order rotation uses), not on
+    the leaf: then nothing is in a cycle, and both finish with the new end revoked."""
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    old_row = await sessions.get_session_by_secret(session=db_async, session_secret=old)
+    assert old_row is not None
+    _, leaf_secret = await sessions.rotate_session(
+        session=db_async, db_session=old_row, user=user
+    )
+    leaf_id = (await stored(db_async, leaf_secret)).id
+    advance(clock, seconds=60)
+
+    blocker = async_session_factory()
+    rotator = async_session_factory()
+    replayer = async_session_factory()
+    try:
+        await blocker.execute(
+            select(LoginSession.id).where(LoginSession.id == leaf_id).with_for_update()
+        )
+        blocker_pid = await blocker.scalar(select(func.pg_backend_pid()))
+        rotator_pid = await rotator.scalar(select(func.pg_backend_pid()))
+        rotator_user = await rotator.get(User, user.id)
+        leaf_for_rotation = await sessions.get_session_by_secret(
+            session=rotator, session_secret=leaf_secret
+        )
+        assert rotator_user is not None and leaf_for_rotation is not None
+        rotation = asyncio.create_task(
+            sessions.rotate_session(
+                session=rotator, db_session=leaf_for_rotation, user=rotator_user
+            )
+        )
+        await wait_until_blocked_by(db_async, blocker_pid)
+
+        replay_row = await sessions.get_session_by_secret(
+            session=replayer, session_secret=old
+        )
+        assert replay_row is not None
+        replay = asyncio.create_task(
+            sessions.end_reused_session_chain(session=replayer, db_session=replay_row)
+        )
+        await wait_until_blocked_by(db_async, rotator_pid)
+        assert not replay.done(), "the replay must queue behind the rotation"
+
+        await blocker.rollback()
+        new_session, new_secret = await asyncio.wait_for(rotation, timeout=10)
+        await asyncio.wait_for(replay, timeout=10)
+
+        assert new_session.id != leaf_id
+        assert (await stored(db_async, new_secret)).revoked_at is not None
+        assert len(await reuse_rows(db_async, user.id)) == 1
+    finally:
+        await blocker.close()
+        await rotator.close()
+        await replayer.close()
+
+
+async def test_a_lock_conflict_in_the_replay_check_is_retried_and_still_answers_401(
+    async_client, db_async, clock, monkeypatch
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    assert (await refresh(async_client, old)).status_code == 200
+    advance(clock, seconds=60)
+
+    class DeadlockDetected(Exception):
+        sqlstate = "40P01"
+
+    real = service.end_reused_session_chain
+    calls: list[int] = []
+
+    async def conflicted_once(*, session, db_session):
+        calls.append(1)
+        if len(calls) == 1:
+            raise DBAPIError("SELECT 1", {}, DeadlockDetected("deadlock detected"))
+        await real(session=session, db_session=db_session)
+
+    monkeypatch.setattr(service, "end_reused_session_chain", conflicted_once)
+    replay = await refresh(async_client, old)
+
+    assert replay.status_code == 401
+    assert len(calls) == 2
+    assert len(await reuse_rows(db_async, user.id)) == 1
 
 
 @pytest.fixture
