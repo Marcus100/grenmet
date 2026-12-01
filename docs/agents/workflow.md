@@ -157,18 +157,26 @@ Each layer checks something the others miss, and every result lives on GitHub,
 pinned to the PR head:
 
 - **CI:** the facts. Required checks, `CI Success` and `Build Web Apps` green.
-- **CodeRabbit:** line-level coverage on every push. Every Major or Critical
-  finding, inline or in a review body's outside-diff section, is answered
-  before the merge. Minor and Trivial findings are advisory.
+- **CodeRabbit:** line-level coverage on every push. It must have reviewed the
+  head (its `CodeRabbit` check run, or its review of that commit), and every
+  Major or Critical finding, inline or in a review body (outside-diff,
+  additional comments, architecture findings), is answered before the merge.
+  Minor and Trivial findings are advisory.
 - **Claude `code-reviewer`:** intent, scope and tests.
 - **Claude `security-reviewer`:** abuse; required for `risk:high`, as the
   `Security review:` body line for the head.
-- **Cross-family reviewer:** Codex for a Claude-authored PR, Claude for a
-  Codex-authored one; a second opinion at high reasoning effort that reads every
-  changed file in full. Required for `risk:high`, with a clean verdict.
+- **Cross-family reviewer:** the family that did **not** write the PR: Codex
+  for a Claude-authored PR, Claude for a Codex-authored one; a second opinion
+  at high reasoning effort that reads every changed file in full. Required for
+  `risk:high`, with a clean verdict. Every PR body says who wrote it, alone on
+  its line: `Author: claude` or `Author: codex` (a `codex/` branch also counts
+  as Codex). A Codex GitHub app review on the head counts when it is APPROVED
+  or ends with a clean `Verdict:`; one that requests changes always blocks.
 
 A reviewer's claim that something is blocking is verified against the code
-before acting on it.
+before acting on it. The review records are attestations written from the
+author's own GitHub account (agents share one account), not independent proof:
+the independent signals are CI, CodeRabbit and the owner.
 
 **Review record format.** One PR comment per reviewer, posted by a repository
 member (author association OWNER, MEMBER or COLLABORATOR; anyone else's
@@ -179,37 +187,47 @@ comments are ignored), each line on its own:
 Reviewer: code-reviewer             (a *-reviewer role, codex or claude)
 Head: <full 40-character head sha>
 ...findings...
-Verdict: no blocking findings       (clean: no blocking, no open, clean, approve, pass, LGTM)
+Verdict: no blocking findings
 ```
 
-The gate takes the latest record per reviewer for the head and its last
-`Verdict:` line, so a later record from one reviewer never overrides another's
-blocking verdict. A new push changes the head: post new records.
+A clean verdict is exactly one of no blocking findings, no open findings,
+clean, approve(d), pass or LGTM, optionally followed by `(head <40-hex>)` or
+`(<40-hex>)`; anything added ("no blocking findings, but ...") blocks. The gate
+ignores HTML comments, takes the latest record per reviewer for the head and
+its last `Verdict:` line, so a later record from one reviewer never overrides
+another's blocking verdict. A member's GitHub review that still requests
+changes also blocks. A new push changes the head: post new records.
 
 **Answering CodeRabbit.** The safety hook refuses agent writes to
 `pulls/<num>/comments/<id>/replies`, so agents answer in a PR comment
 (`gh pr comment <num> --body-file <file>`), one line per finding, keyed by the
-inline comment id or, for an outside-diff finding, its `path:lines`:
+inline comment id, a body finding's `path:lines`, or the
+`architecture:<review id>:<n>` key the gate prints:
 
 ```text
 CodeRabbit 4734888930: Fixed in <sha>
 CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
-CodeRabbit 4734888931: Won't fix: <reason>
+CodeRabbit architecture:6116421233:1: Won't fix: <reason>
 ```
 
-`Fixed in <sha>` counts only for a PR commit dated after the finding that
+`Fixed in <sha>` counts only for a PR commit dated at or after the finding that
 changed the finding's file. A member's reply in the finding's own thread counts
-the same way. Being outdated answers nothing.
+the same way. Being outdated answers nothing. A CodeRabbit review body the gate
+cannot parse fails as `unparsed CodeRabbit body`: read it, answer each finding,
+and file the new format as friction.
 
 **The gate.** Before any merge, run `node scripts/agents/review-gate.mjs <num>`
 (`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it
 prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
-FAIL, or WAIT while required checks are still running (wait, do not fix);
+FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
 exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
 and hand the PR to the owner. It also fails a fork PR, an already merged PR, a
 `risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. Required
 check names come from `infra/github/rulesets.json` on the base branch and are
-matched by name, not by the app that reported them.
+matched by name, not by the app that reported them. When the CodeRabbit trial
+ends, the owner sets `"coderabbit": "off"` in `scripts/agents/review-gate.json`
+on `dev`; the gate then prints SKIP for the head review but still requires
+answers to any findings already posted.
 
 ### Cross-family review for risk:high
 

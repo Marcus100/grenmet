@@ -14,7 +14,9 @@ import { fileURLToPath } from "node:url";
 import { findBlockedPattern } from "../../.claude/hooks/block-dangerous-git.mjs";
 import {
   answer,
+  authorFamily,
   bodyFindings,
+  changesRequested,
   checkCi,
   checkCodeRabbit,
   checkCommits,
@@ -25,15 +27,18 @@ import {
   checkRiskTier,
   classifyPath,
   cleanVerdict,
+  coderabbitState,
   EXIT_FAIL,
   EXIT_OWNER_MERGE,
   lastVerdict,
   makeApi,
   parseArgs,
   parseRecord,
+  parseReviewBody,
   render,
   runGate,
   severity,
+  unparsedBodies,
 } from "./review-gate.mjs";
 
 const PENDING = /pending/u;
@@ -56,6 +61,8 @@ const FULL_SHA_HINT = /40-character/u;
 const FORK = /fork PR/u;
 const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
+const AUTHOR_UNKNOWN = /author family is unknown/u;
+const UNPARSED = /unparsed CodeRabbit body/u;
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -147,6 +154,13 @@ const commitEntry = (sha, message, date = "2026-11-30T09:00:00Z") => ({
 });
 
 const REPO_REF = { full_name: "Marcus100/grenmet" };
+const CODERABBIT_RUN = {
+  app: { slug: "coderabbitai" },
+  conclusion: "success",
+  id: 9,
+  name: "CodeRabbit",
+  status: "completed",
+};
 
 function data(overrides = {}) {
   const commits = overrides.commits ?? [
@@ -155,7 +169,12 @@ function data(overrides = {}) {
   ];
   const files = overrides.files ?? [{ filename: PATH }];
   const base = {
-    checkRuns: [run("Biome Check"), run("CI Success"), run("Build Web Apps")],
+    checkRuns: [
+      run("Biome Check"),
+      run("CI Success"),
+      run("Build Web Apps"),
+      CODERABBIT_RUN,
+    ],
     commitFiles: (sha) => (sha === FIX ? new Set([PATH]) : new Set()),
     head: HEAD,
     issueComments: [fresh()],
@@ -342,6 +361,15 @@ test("the last line-anchored Verdict wins; a clean verdict is required", () => {
   ])
     assert.ok(cleanVerdict(verdict), verdict);
   assert.ok(cleanVerdict(`no blocking findings (head ${HEAD})`));
+  assert.ok(cleanVerdict(`clean (${HEAD})`));
+  assert.ok(!cleanVerdict("no blocking findings (see the notes above)"));
+  assert.ok(!cleanVerdict("no blocking findings (head abc1234)"));
+  assert.equal(
+    lastVerdict(
+      "Verdict: blocking findings\n<!--\nVerdict: no blocking findings\n-->"
+    ),
+    "blocking findings"
+  );
   for (const verdict of [
     "blocking findings",
     "one major, being fixed",
@@ -409,7 +437,7 @@ test("one reviewer's later record cannot override another's blocking verdict", (
 });
 
 // 5. risk:high
-const SECURITY_BODY = `Fixes #1\n\nSecurity review: no open findings (security-reviewer, ${HEAD})`;
+const SECURITY_BODY = `Fixes #1\nAuthor: claude\n\nSecurity review: no open findings (security-reviewer, ${HEAD})`;
 const high = (overrides = {}) =>
   data({
     ...overrides,
@@ -438,6 +466,7 @@ test("high risk passes with the security line and a clean cross-family record", 
   );
   const claudeReviewsCodex = high({
     issueComments: [fresh(), cross("code-reviewer")],
+    pull: { body: SECURITY_BODY.replace("Author: claude", "Author: codex") },
   });
   assert.equal(checkHighRisk(claudeReviewsCodex).status, "PASS");
   const app = high({ reviews: [appReview("APPROVED")] });
@@ -915,4 +944,175 @@ test("the CLI run through a symlink prints the report and exits non-zero", () =>
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+});
+
+// Rounds 3 and 4 of review: families, CodeRabbit evidence, body formats.
+test("the author family comes from the PR body or a codex/ branch", () => {
+  assert.equal(authorFamily({ body: "Author: Claude" }), "claude");
+  assert.equal(authorFamily({ body: "**Author:** codex" }), "codex");
+  assert.equal(
+    authorFamily({ body: "Fixes #1", head: { ref: "codex/fix-x" } }),
+    "codex"
+  );
+  assert.equal(
+    authorFamily({ body: "<!-- Author: codex -->", head: { ref: "fix/x" } }),
+    null
+  );
+});
+
+test("high risk fails without an author family and ignores same-family records", () => {
+  const unknown = high({
+    issueComments: [cross()],
+    pull: {
+      body: `Security review: no open findings (security-reviewer, ${HEAD})`,
+    },
+  });
+  const outcome = checkHighRisk(unknown);
+  assert.equal(outcome.status, "FAIL");
+  assert.match(outcome.details.join(" "), AUTHOR_UNKNOWN);
+  const sameFamily = high({ issueComments: [cross("code-reviewer")] });
+  assert.equal(checkHighRisk(sameFamily).status, "FAIL");
+  const codexAuthorCodexReview = high({
+    issueComments: [cross("Codex")],
+    pull: { body: SECURITY_BODY.replace("Author: claude", "Author: codex") },
+  });
+  assert.equal(checkHighRisk(codexAuthorCodexReview).status, "FAIL");
+});
+
+test("coderabbit waits until CodeRabbit has reviewed the head", () => {
+  const none = data({ checkRuns: [] });
+  assert.equal(coderabbitState(none), "none");
+  assert.equal(checkCodeRabbit(none).status, "WAIT");
+  const running = data({
+    checkRuns: [{ ...CODERABBIT_RUN, conclusion: null, status: "in_progress" }],
+  });
+  assert.equal(checkCodeRabbit(running).status, "WAIT");
+  const reviewOnHead = data({
+    checkRuns: [],
+    reviews: [
+      {
+        body: "",
+        commit_id: HEAD,
+        submitted_at: "2026-11-30T10:00:00Z",
+        user: RABBIT,
+      },
+    ],
+  });
+  assert.equal(checkCodeRabbit(reviewOnHead).status, "PASS");
+  const spoofed = data({
+    checkRuns: [{ ...CODERABBIT_RUN, app: { slug: "someone-else" } }],
+  });
+  assert.equal(checkCodeRabbit(spoofed).status, "WAIT");
+  const failed = data({
+    checkRuns: [{ ...CODERABBIT_RUN, conclusion: "failure" }],
+  });
+  assert.equal(checkCodeRabbit(failed).status, "FAIL");
+});
+
+test("CodeRabbit off in the base branch config is an explicit SKIP, findings still count", () => {
+  const off = data({ checkRuns: [], config: { coderabbit: "off" } });
+  assert.equal(checkCodeRabbit(off).status, "SKIP");
+  const offWithMajor = data({
+    checkRuns: [],
+    config: { coderabbit: "off" },
+    reviewComments: [finding(1, "Major")],
+  });
+  assert.equal(checkCodeRabbit(offWithMajor).status, "FAIL");
+});
+
+const ADDITIONAL = `<summary>apps/api/x.py-512-512: 1</summary><blockquote>
+
+\`512-512\`: **<picture><img src="https://example.test/major-16.svg" alt=""></picture> Major** · **Stability**
+
+<picture><img src="https://example.test/warn.svg" alt=""></picture> **Unverified finding**
+
+**Bound the claim lock wait.**`;
+const ARCHITECTURE =
+  "**Architecture findings (2)**\n\n- **Major** \u2014 The worker shares a client.\n- **Minor** \u2014 The parser drops spans.";
+
+test("additional-comment and architecture findings in review bodies are parsed", () => {
+  const parsed = parseReviewBody({
+    body: `${ADDITIONAL}\n\n${ARCHITECTURE}`,
+    id: 77,
+    submitted_at: "2026-11-30T10:00:00Z",
+  });
+  assert.deepEqual(
+    parsed.map((entry) => [entry.key, entry.level, entry.title]),
+    [
+      ["apps/api/x.py:512-512", "major", "Bound the claim lock wait."],
+      ["architecture:77:1", "major", "The worker shares a client."],
+      ["architecture:77:2", "minor", "The parser drops spans."],
+    ]
+  );
+  const reviews = [
+    {
+      body: ARCHITECTURE,
+      id: 77,
+      submitted_at: "2026-11-30T10:00:00Z",
+      user: RABBIT,
+    },
+  ];
+  assert.equal(checkCodeRabbit(data({ reviews })).status, "FAIL");
+  const answered = data({
+    issueComments: [
+      fresh(),
+      comment(
+        "CodeRabbit architecture:77:1: Won't fix: one tenant per worker today."
+      ),
+    ],
+    reviews,
+  });
+  assert.equal(checkCodeRabbit(answered).status, "PASS");
+});
+
+test("a CodeRabbit body with findings the parser cannot read fails", () => {
+  for (const body of [
+    "> **⚠️ Outside diff range comments (1)**\n> something in a new format",
+    'A new layout <img src="https://example.test/critical-16.svg"> Critical thing',
+  ]) {
+    const reviews = [
+      { body, id: 88, submitted_at: "2026-11-30T10:00:00Z", user: RABBIT },
+    ];
+    assert.deepEqual(unparsedBodies(reviews), [88]);
+    const outcome = checkCodeRabbit(data({ reviews }));
+    assert.equal(outcome.status, "FAIL");
+    assert.match(outcome.details[0], UNPARSED);
+  }
+});
+
+test("severity is read from the label line only", () => {
+  assert.equal(
+    severity("**Tidy this.**\n_🟠 Major_ in the second line"),
+    "unknown"
+  );
+});
+
+test("a member's GitHub review that requests changes blocks until a later decision", () => {
+  const review = (state, at) => ({
+    author_association: "MEMBER",
+    body: "",
+    commit_id: OLD,
+    state,
+    submitted_at: at,
+    user: { login: "teammate", type: "User" },
+  });
+  const requested = data({
+    reviews: [review("CHANGES_REQUESTED", "2026-11-30T10:00:00Z")],
+  });
+  assert.deepEqual(changesRequested(requested), ["teammate"]);
+  assert.equal(checkFreshReview(requested).status, "FAIL");
+  const commentedLater = data({
+    reviews: [
+      review("CHANGES_REQUESTED", "2026-11-30T10:00:00Z"),
+      review("COMMENTED", "2026-11-30T11:00:00Z"),
+    ],
+  });
+  assert.equal(checkFreshReview(commentedLater).status, "FAIL");
+  const approvedLater = data({
+    reviews: [
+      review("CHANGES_REQUESTED", "2026-11-30T10:00:00Z"),
+      review("APPROVED", "2026-11-30T11:00:00Z"),
+    ],
+  });
+  assert.equal(checkFreshReview(approvedLater).status, "PASS");
 });

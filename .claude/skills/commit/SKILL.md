@@ -44,7 +44,8 @@ Claude Code fills these in; in Codex, run the commands.
    updating the PR. Unattended scheduled runs (`docs/agents/routines.md`) do the
    same from their `agent/<n>-<slug>` branch. Then, one command per call, with
    long text written to a file first (no heredocs, no long inline `--body`):
-   1. Write the step 7 recap to a file and open the PR into `dev`:
+   1. Write the step 7 recap to a file, with `Author: claude` (or
+      `Author: codex`) alone on a line, and open the PR into `dev`:
       `gh pr create --base dev --title "<title>" --body-file <file>`. Then run
       exactly: `gh pr ready <num>`. A repository or account default can open the
       PR as a draft, and a draft can never be merged; `gh pr create` has no
