@@ -1250,7 +1250,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   manage token is returned once and only its hash is stored. A booking with a reference
   gets the readable `<REFERENCE>-<secret>` (a 22-character secret, hash stored, compared
   in constant time; the reference alone opens nothing; #1952); older tokens and signed
-  links keep working. A booking sent with a
+  links keep working. The manage routes take an optional `business` (the public slug)
+  that limits a readable token to that business's bookings, so the lookup stays within
+  one business (#2218); without it, every business sharing the reference is checked. A booking sent with a
   signed-in account token links the organisation's contact to that account only when
   the account's verified email equals the booking email (case-insensitive); name and
   phone never link, and a contact already linked to any account is not changed
