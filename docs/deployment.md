@@ -568,6 +568,38 @@ See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 Application rollback does not reverse database migrations or restore data.
 Assess migration compatibility before reverting application code.
 
+## CAP desk cutover
+
+The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
+portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
+switch is on. With it on, those pages answer HTTP 307 to the desk, and the
+portal's CAP links go straight to the desk.
+
+The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
+**Settings → Environments → \<environment\> → Environment variables**, not as a
+secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
+a change takes effect on the next deploy of that environment; it is not a live
+toggle.
+
+Turn it on in this order:
+
+1. **Staging.** Set `CAP_DESK_CUTOVER` to `true` on the `staging` environment,
+   then deploy staging. Check that `/cap` on `gms.staging.<domain>` answers 307 to
+   `cap.staging.<domain>/desk`. The staging gate needs its basic-auth credentials,
+   so pass them to `curl -u`. Then check that a staff user reaches the desk board,
+   opens an alert, an area and the settings, and that the sidebar CAP links open
+   the desk with no redirect.
+2. **Production.** After the staging check passes, set `CAP_DESK_CUTOVER` to
+   `true` on the `production` environment and deploy with the release (Part 4).
+   Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
+
+To roll back, set `CAP_DESK_CUTOVER` to `false` (or delete it) on the affected
+environment and deploy that environment again. The portal's own CAP pages return.
+Nothing is lost, because the switch only changes routing.
+
+Removing the portal's CAP pages is a separate follow-up. It waits until the
+cutover has run in production.
+
 ## Manual deploy (fallback — no CI)
 
 Use a checkout of the release being deployed on the target server. Authenticate
