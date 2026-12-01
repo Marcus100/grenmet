@@ -23,6 +23,8 @@ export const env = createEnv({
     EMAIL_RENDER_SECRET: emailRenderSecretSchema,
     // App directory links on the account pages. Unset in production hides the
     // link; development falls back to the local ports in docs/ports.md.
+    // The account app (ADR-0057): old auth account pages redirect here.
+    ACCOUNT_APP_URL: z.string().url().optional(),
     ADMIN_APP_URL: z.string().url().optional(),
     BARRELS_ADMIN_APP_URL: z.string().url().optional(),
     MBIA_APP_URL: z.string().url().optional(),
@@ -56,6 +58,7 @@ export const env = createEnv({
     TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
     AUTH_VISITOR_PROXY_HOPS: process.env.AUTH_VISITOR_PROXY_HOPS,
     EMAIL_RENDER_SECRET: process.env.EMAIL_RENDER_SECRET,
+    ACCOUNT_APP_URL: process.env.ACCOUNT_APP_URL,
     ADMIN_APP_URL: process.env.ADMIN_APP_URL,
     BARRELS_ADMIN_APP_URL: process.env.BARRELS_ADMIN_APP_URL,
     MBIA_APP_URL: process.env.MBIA_APP_URL,
