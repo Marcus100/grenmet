@@ -392,8 +392,10 @@ function RemoveFeed({
         >
           {pending ? "Removing…" : "Remove calendar"}
         </Button>
+        {/* Closing mid-removal would hide a refusal that arrives after it. */}
         <Button
           className={TARGET}
+          disabled={pending}
           onClick={() => setConfirming(false)}
           type="button"
           variant="outline"

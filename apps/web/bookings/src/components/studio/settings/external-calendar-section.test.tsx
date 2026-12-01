@@ -1,5 +1,11 @@
 import type { ExternalCalendarFeedPublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -314,6 +320,40 @@ describe("owner controls", () => {
         expect.anything()
       )
     );
+  });
+});
+
+describe("closing the confirm step during a removal", () => {
+  it("cannot close while the removal runs, so a late refusal stays visible", async () => {
+    let refuse: (value: unknown) => void = () => undefined;
+    actions.removeExternalCalendarAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = resolve;
+        })
+    );
+    section({ feed: feed() });
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
+
+    const keep = screen.getByRole("button", { name: "Keep it" });
+    await waitFor(() => expect(keep).toBeDisabled());
+    fireEvent.click(keep);
+    expect(screen.getByText("Remove this calendar?")).toBeInTheDocument();
+
+    act(() => {
+      refuse({
+        status: "error",
+        kind: "forbidden",
+        message: "You need admin access to change calendars.",
+        nextStep:
+          "Ask the business owner to make you an admin, then try again.",
+      });
+    });
+    expect(
+      await screen.findByText("You need admin access to change calendars.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeEnabled();
   });
 });
 
