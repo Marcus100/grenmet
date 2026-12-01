@@ -16,6 +16,14 @@ agent instructions. Nothing here relaxes a root rule.
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, and web
   type-checks need `pnpm turbo run build --filter=@barrelsgd/api-client`.
+- Every host worktree installs from pnpm's one user store
+  (`~/.local/share/pnpm/store`) and hard-links its
+  own `node_modules` into it, so a new worktree's install adds little disk.
+  Sharing the store is safe; never share one `node_modules` between worktrees.
+  A worktree installed before 1 Dec 2026 still has its own `.pnpm-store`; its
+  next `pnpm install` relinks `node_modules` to the shared store with no
+  prompt, after which the old `.pnpm-store` is unused and the worktree cleanup
+  (`docs/agents/worktree-cleanup.md`) may remove it.
 - A worktree has no gitignored API `.env.local` (only the main checkout does), so API
   tests fail at import with a `Settings` validation error. Prefix API commands with
   `scripts/agents/api-env.sh` (local-development placeholders; values already in
