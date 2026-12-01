@@ -46,7 +46,7 @@ export function authCreateRoleMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Create a role (superuser only, with a recent step-up).
+ * @description Create a role (superuser only; the admin console also needs a recent step-up).
  * @summary Create role
  * {@link /api/v1/auth/roles}
  */

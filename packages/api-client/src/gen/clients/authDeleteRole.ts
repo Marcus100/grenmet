@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthDeleteRole.js";
 
 /**
- * @description Delete a role (superuser only, with a recent step-up). Fails while any user still holds the role.
+ * @description Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.
  * @summary Delete role
  * {@link /api/v1/auth/roles/:role_id}
  */

@@ -16,7 +16,7 @@ from src.dependencies import (
     CurrentUser,
     SessionDep,
     get_current_user_manager,
-    get_step_up_superuser,
+    require_console_step_up,
 )
 from src.exceptions import AppException, NotFoundError
 from src.models import ApiError
@@ -76,11 +76,14 @@ async def read_role(session: SessionDep, role_id: uuid.UUID) -> Any:
 
 @router.post(
     "",
-    dependencies=[Depends(get_step_up_superuser)],
+    dependencies=[
+        Depends(get_current_active_superuser),
+        Depends(require_console_step_up),
+    ],
     response_model=RolePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create role",
-    description="Create a role (superuser only, with a recent step-up).",
+    description="Create a role (superuser only; the admin console also needs a recent step-up).",
     responses={
         **AUTHENTICATED,
         status.HTTP_201_CREATED: {"description": "Role created"},
@@ -92,10 +95,13 @@ async def create_role(*, session: SessionDep, role_in: RoleCreate) -> Any:
 
 @router.patch(
     "/{role_id}",
-    dependencies=[Depends(get_step_up_superuser)],
+    dependencies=[
+        Depends(get_current_active_superuser),
+        Depends(require_console_step_up),
+    ],
     response_model=RolePublic,
     summary="Update role",
-    description="Update a role's name or description (superuser only, with a recent step-up).",
+    description="Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
     responses={
         status.HTTP_200_OK: {"description": "Role updated"},
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
@@ -112,10 +118,13 @@ async def update_role(
 
 @router.delete(
     "/{role_id}",
-    dependencies=[Depends(get_step_up_superuser)],
+    dependencies=[
+        Depends(get_current_active_superuser),
+        Depends(require_console_step_up),
+    ],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete role",
-    description="Delete a role (superuser only, with a recent step-up). Fails while any user still holds the role.",
+    description="Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Role deleted"},
         status.HTTP_400_BAD_REQUEST: {

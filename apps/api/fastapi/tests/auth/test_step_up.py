@@ -7,6 +7,7 @@ or stale stamp with 403 ``code="step_up_required"``. Lockouts use fakeredis, so 
 is needed.
 """
 
+import re
 import uuid
 from datetime import UTC, timedelta
 
@@ -361,3 +362,87 @@ async def test_role_assignments_from_another_app_are_not_asked(
         f"/api/v1/auth/role-assignments/{ID}", headers=admin.headers
     )
     assert response.json().get("code") != "step_up_required"
+
+
+async def test_gms_session_superuser_keeps_role_definition_writes_without_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    # ADR-0070 section 6: the GMS portal /roles page works until the last rollout step.
+    admin = await make_admin(db_async, app_name=None)
+    deleted = await async_client.delete(
+        f"/api/v1/auth/roles/{ID}", headers=admin.headers
+    )
+    assert deleted.status_code == 404
+    created = await async_client.post(
+        "/api/v1/auth/roles",
+        json={"name": f"r-{uuid.uuid4().hex[:8]}"},
+        headers=admin.headers,
+    )
+    assert created.status_code == 201, created.text
+    permissions = await async_client.put(
+        f"/api/v1/hr/setup/roles/{ID}",
+        json={"permission_keys": []},
+        headers=admin.headers,
+    )
+    assert permissions.status_code != 403, permissions.text
+    assert permissions.json().get("code") != "step_up_required"
+
+
+async def test_gms_session_non_superuser_is_still_refused_role_writes(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name=None, superuser=False)
+    response = await async_client.delete(
+        f"/api/v1/auth/roles/{ID}", headers=admin.headers
+    )
+    assert response.status_code == 403
+    assert response.json().get("code") != "step_up_required"
+
+
+def _template(path: str) -> str:
+    return re.sub(r"\{[^}]*\}", "{}", path)
+
+
+def _api_routes(routes: object, prefix: str):
+    """Every APIRoute with its full path, through ``include_router`` wrappers."""
+    for route in routes:  # type: ignore[attr-defined]
+        inner = getattr(route, "original_router", None)
+        if inner is not None:
+            yield from _api_routes(inner.routes, prefix + route.include_context.prefix)
+        elif hasattr(route, "dependant"):
+            yield prefix + route.path, route
+
+
+def _gate_names(dependant: object) -> set[str]:
+    found: set[str] = set()
+    call = getattr(dependant, "call", None)
+    if call is not None:
+        found.add(getattr(call, "__name__", ""))
+    for sub in getattr(dependant, "dependencies", []):
+        found |= _gate_names(sub)
+    return found
+
+
+def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None:
+    """A new route that uses the gate must be added to ROUTES, which the tests above
+    check against the real gate (the conftest fixture otherwise opens it)."""
+    from src.main import app
+
+    gates = {"get_step_up_superuser", "require_console_step_up"}
+    listed = [(m, p) for m, p, _ in ROUTES]
+    gated = {
+        (method, path)
+        for path, route in _api_routes(app.routes, "")
+        if _gate_names(route.dependant) & gates
+        for method in route.methods or ()
+    }
+    assert gated, "no gated routes found"
+    missing = [
+        (method, path)
+        for method, path in sorted(gated)
+        if not any(
+            method == m and re.fullmatch(re.sub(r"\{[^}]*\}", "[^/]+", path), p)
+            for m, p in listed
+        )
+    ]
+    assert missing == []

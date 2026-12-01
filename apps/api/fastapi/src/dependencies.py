@@ -416,12 +416,22 @@ StepUpAdminUser = Annotated[User, Depends(get_step_up_superuser)]
 
 
 async def require_console_step_up(
-    current_user: CurrentUser, session: SessionDep, token: TokenDep
+    request: Request, current_user: CurrentUser, session: SessionDep
 ) -> None:
-    """Route dependency: step-up when the call comes from the admin console only."""
+    """Route dependency: step-up when the call comes from the admin console only.
+
+    Reads the bearer header itself instead of ``TokenDep``: a call with no bearer token
+    cannot come from a console session, and the route's own user dependency has already
+    authenticated it (tests and delegated callers may replace that dependency)."""
     from src.auth import step_up
 
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return
     await step_up.require_step_up_on_console(session, current_user, token)
+
+
+ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
 
 
 async def get_current_mfa_user_manager(
