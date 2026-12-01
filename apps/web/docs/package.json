@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/generate-sections.mjs && next dev --turbopack --port 3002",
     "build": "node scripts/generate-sections.mjs && next build && node scripts/pages-headers.mjs && node scripts/verify-static-export.mjs",
-    "start": "node scripts/serve-out.mjs",
+    "start": "node scripts/serve-out.mjs --port 3002",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",

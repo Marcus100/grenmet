@@ -56,7 +56,7 @@ test("source maps are deleted after the Sentry upload and the build fails if any
 
 test("npm start serves the static export, not next start", () => {
   const scripts = JSON.parse(read("../package.json")).scripts;
-  assert.equal(scripts.start, "node scripts/serve-out.mjs");
+  assert.equal(scripts.start, "node scripts/serve-out.mjs --port 3002");
 });
 
 test("the container copies every local file that serve-out.mjs imports", () => {

@@ -74,11 +74,25 @@ export function headerEntries(text) {
     });
 }
 
+/**
+ * The port to listen on: `--port <n>` (npm start passes it, as the ports check
+ * expects), else `PORT` (the container sets it), else 3002.
+ */
+export function listenPort(argv, env) {
+  const flag = argv.indexOf("--port");
+  const raw = flag >= 0 ? argv[flag + 1] : (env.PORT ?? "3002");
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`Invalid port: ${raw}`);
+  }
+  return port;
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "out");
 
 if (import.meta.main) {
-  const port = Number(process.env.PORT ?? 3002);
+  const port = listenPort(process.argv, process.env);
   const hostname = process.env.HOSTNAME ?? "0.0.0.0";
   const headersText = (() => {
     try {

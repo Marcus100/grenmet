@@ -3,7 +3,33 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { headerEntries, resolveStaticFile } from "./serve-out.mjs";
+import { headerEntries, listenPort, resolveStaticFile } from "./serve-out.mjs";
+
+test("listens on --port, then PORT, then 3002", () => {
+  assert.equal(
+    listenPort(["node", "serve-out.mjs", "--port", "3002"], {}),
+    3002
+  );
+  assert.equal(listenPort(["node", "serve-out.mjs"], { PORT: "8080" }), 8080);
+  assert.equal(listenPort(["node", "serve-out.mjs"], {}), 3002);
+  assert.equal(
+    listenPort(["node", "serve-out.mjs", "--port", "4000"], { PORT: "8080" }),
+    4000
+  );
+});
+
+const INVALID_PORT = /Invalid port/u;
+
+test("refuses a port that is not a number in range", () => {
+  assert.throws(
+    () => listenPort(["node", "x", "--port", "abc"], {}),
+    INVALID_PORT
+  );
+  assert.throws(
+    () => listenPort(["node", "x"], { PORT: "70000" }),
+    INVALID_PORT
+  );
+});
 
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), "docs-out-"));
