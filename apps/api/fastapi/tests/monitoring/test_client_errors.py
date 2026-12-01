@@ -62,7 +62,7 @@ class _FakeScope:
         self.processors.append(processor)
 
 
-class _Captured(list):  # type: ignore[type-arg]
+class _Captured(list[tuple[str, dict[str, str], list[str] | None]]):
     """Each captured message is (text, tags, fingerprint); `events` holds the processed event."""
 
     events: list[dict[str, Any]]
