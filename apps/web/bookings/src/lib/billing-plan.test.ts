@@ -2,10 +2,12 @@ import type { AppSubscriptionPublic } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import {
   bookingsSubscription,
+  canOpenBillingPortal,
   checkoutAction,
   checkoutReturn,
   checkoutReturnCopy,
   formatPlanDay,
+  isBillingPortalUrl,
   isStripeCheckoutUrl,
   planCopy,
   planPriceLabel,
@@ -168,7 +170,41 @@ describe("planCopy", () => {
   it("names the day an ending plan stops", () => {
     expect(
       planCopy({ kind: "ending", endsOn: "2026-12-23T12:00:00Z" }).detail
-    ).toBe("Active until 23 December 2026. It will not renew after that.");
+    ).toBe("Ends on 23 December 2026. It will not renew after that.");
+  });
+});
+
+describe("canOpenBillingPortal", () => {
+  it.each([
+    [{ kind: "trial", endsOn: "2099-01-01T00:00:00Z" }, true],
+    [{ kind: "active", renewsOn: null }, true],
+    [{ kind: "ending", endsOn: "2026-12-23T12:00:00Z" }, true],
+    [{ kind: "past_due" }, true],
+    [{ kind: "cancelled" }, false],
+    [{ kind: "unpaid" }, false],
+    [{ kind: "pending" }, false],
+    [{ kind: "none" }, false],
+  ] as const)("is %j -> %s", (state, expected) => {
+    expect(canOpenBillingPortal(state)).toBe(expected);
+  });
+});
+
+describe("isBillingPortalUrl", () => {
+  it("accepts Stripe's billing page over HTTPS", () => {
+    expect(
+      isBillingPortalUrl("https://billing.stripe.com/p/session/test_abc")
+    ).toBe(true);
+  });
+
+  it.each([
+    "http://billing.stripe.com/p/session/test_abc",
+    "https://checkout.stripe.com/c/pay/cs_test_123",
+    "https://billing.stripe.com.evil.example/p/session/x",
+    "https://evil.example/billing.stripe.com",
+    "javascript:alert(1)",
+    "not a url",
+  ])("refuses %s", (value) => {
+    expect(isBillingPortalUrl(value)).toBe(false);
   });
 });
 

@@ -74,3 +74,6 @@ No audit-log registration for payments tables yet (the ledger itself is the reco
 - **Balances, payouts and reporting:** `balances`, `create_payout`, `list_ledger`, `reconciliation`, `reconciliation_csv`.
 
 Callbacks and reconciliation both call the ledger group, so move the ledger group first.
+
+## Rolling back the WiPay migrations (#1671 item 4)
+`paymentswipay20261121` and `paymentswipaypin20261129` refuse to downgrade, before any DDL, while WiPay payments (`payments.intent.provider = 'wipay'`), WiPay ledger entries, merchant accounts (encrypted credentials) or booking payment links (`bookings.profile.deposit_payment_link`) exist. The refusal names the counts and changes nothing: a rollback keeps recorded work. Reconcile or archive that data first. With none of it, a rollback runs and restores the narrower provider checks. Tests: `tests/payments/test_wipay_migration_rollback.py`.
