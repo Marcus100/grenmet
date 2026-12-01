@@ -19,8 +19,8 @@ const action = vi.hoisted(() => ({ recordPaymentAction: vi.fn() }));
 vi.mock("@/app/(console)/invoices/actions", () => action);
 
 const INVOICE_ID = "0b6f9c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
-const FIRST_KEY = "5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001";
-const SECOND_KEY = "7e2c1a9b-4d3f-4a6e-9b8c-1d2e3f4a5b6c";
+const FIRST_KEY = crypto.randomUUID();
+const SECOND_KEY = crypto.randomUUID();
 const VALUES = {
   amount: "400.00",
   method: "bank_transfer",
@@ -96,11 +96,7 @@ describe("PaymentForm", () => {
   });
 
   it("starts a new payment with a fresh key and no notice", async () => {
-    const fresh = vi
-      .spyOn(crypto, "randomUUID")
-      .mockReturnValue(
-        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
-      );
+    const fresh = vi.spyOn(crypto, "randomUUID").mockReturnValue(SECOND_KEY);
     action.recordPaymentAction
       .mockResolvedValueOnce({
         attempt: 1,
@@ -207,11 +203,7 @@ describe("PaymentForm restore and focus", () => {
   });
 
   it("resets to a new key on a restore with no outcome pending, without moving focus", async () => {
-    const fresh = vi
-      .spyOn(crypto, "randomUUID")
-      .mockReturnValue(
-        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
-      );
+    const fresh = vi.spyOn(crypto, "randomUUID").mockReturnValue(SECOND_KEY);
     const { container } = renderForm(FIRST_KEY);
 
     dispatchPageshow(true);
@@ -254,11 +246,7 @@ describe("PaymentForm while a retry after an unknown outcome is pending", () => 
   beforeEach(() => vi.clearAllMocks());
 
   it("disables Start a new payment so no new key is minted while the retry runs", async () => {
-    const fresh = vi
-      .spyOn(crypto, "randomUUID")
-      .mockReturnValue(
-        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
-      );
+    const fresh = vi.spyOn(crypto, "randomUUID").mockReturnValue(SECOND_KEY);
     let finish: (state: PaymentFormState) => void = () => undefined;
     action.recordPaymentAction
       .mockResolvedValueOnce({
