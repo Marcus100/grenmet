@@ -1,3 +1,4 @@
+import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createCheckIn = vi.hoisted(() => vi.fn());
@@ -61,20 +62,20 @@ describe("checkIn", () => {
     [400, "invalid-code"],
     [503, "unavailable"],
   ])("maps HTTP %i to %s", async (status, notice) => {
-    createCheckIn.mockRejectedValue({ status });
+    createCheckIn.mockRejectedValue(new AuthApiError(status, "x", []));
     expect(await destination()).toBe(`/rewards?notice=${notice}#check-in`);
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it("sends an expired session back to sign in", async () => {
-    createCheckIn.mockRejectedValue({ status: 401 });
+    createCheckIn.mockRejectedValue(new AuthApiError(401, "x", []));
     expect(await destination()).toBe(
       "/signin?sign_in=expired&returnTo=%2Frewards"
     );
   });
 
   it("reports unexpected failures and shows a generic notice", async () => {
-    const error = { status: 500 };
+    const error = new Error("boom");
     createCheckIn.mockRejectedValue(error);
     expect(await destination()).toBe(
       "/rewards?notice=check-in-failed#check-in"

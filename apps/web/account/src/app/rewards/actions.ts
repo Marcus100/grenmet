@@ -1,5 +1,6 @@
 "use server";
 
+import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createCheckIn, startRedemption } from "@/lib/account-rewards";
@@ -26,7 +27,7 @@ export async function redeemCard(formData: FormData): Promise<never> {
     await startRedemption(session.accessToken, programId);
     notice = "redeeming";
   } catch (error) {
-    const status = (error as { status?: unknown } | null)?.status;
+    const status = isAuthApiError(error) ? error.status : undefined;
     if (status === 401) redirect(EXPIRED);
     notice = status === 409 ? "not-ready" : "failed";
     if (notice === "failed") reportError(error, "account-rewards-redeem");
@@ -60,7 +61,7 @@ export async function checkIn(formData: FormData): Promise<never> {
     await createCheckIn(session.accessToken, token);
     notice = "checked-in";
   } catch (error) {
-    const status = (error as { status?: unknown } | null)?.status;
+    const status = isAuthApiError(error) ? error.status : undefined;
     if (status === 401) redirect(EXPIRED);
     if (status === 409) notice = "already-checked-in";
     else if (status === 400 || status === 404 || status === 422)

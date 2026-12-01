@@ -171,9 +171,10 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Pages read the session with `requireSession(returnTo)` (`src/lib/session.ts`)
   and call the API with the session's own token. Server actions use
   `getSession()`; an expired session (401) goes to `/signin?sign_in=expired`.
-- Apps: a person can leave any app shown here, including this one. Leaving
-  `account` ends this app's own session. The API decides this; check before
-  adding a "leave" control to the account app itself.
+- Apps: a person can leave any app shown here except this one. The API refuses
+  `account` (403) and lists it with `can_leave` false, so leaving never ends the
+  session that asks. The account app's own session may list, join and leave the
+  other apps (ADR-0057; `apps/api/fastapi/src/auth/AGENTS.md`).
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 

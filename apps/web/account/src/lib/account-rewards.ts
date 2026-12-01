@@ -11,6 +11,7 @@ import {
   rewardsListMyTickets,
   rewardsRequestRedemption,
 } from "@barrelsgd/api-client";
+import { AuthApiError } from "@barrelsgd/auth";
 import { getAuthConfig } from "./auth-config";
 
 /** Tickets, reward cards and trust badges on the Barrels ID account pages (U1). */
@@ -30,7 +31,24 @@ function bearerClient(accessToken: string) {
     url: request.url.replace(API_PREFIX, config.authApiPrefix),
     signal: AbortSignal.timeout(10_000),
   }));
+  // An HTTP error becomes an AuthApiError, so callers read its status with
+  // isAuthApiError. Anything that is not an HTTP answer is passed on unchanged.
+  client.interceptors.error.use((error) => {
+    if (typeof error.status !== "number") throw error;
+    throw new AuthApiError(error.status, errorDetail(error.data), []);
+  });
   return client;
+}
+
+function errorDetail(data: unknown): string {
+  if (
+    typeof data === "object" &&
+    data !== null &&
+    "detail" in data &&
+    typeof data.detail === "string"
+  )
+    return data.detail;
+  return "The request failed.";
 }
 
 export function listMyTickets(accessToken: string) {

@@ -18,7 +18,7 @@ import { GET as securityGET } from "./security/route";
 import { GET as sessionsGET } from "./sessions/route";
 import { GET as ticketsGET } from "./tickets/route";
 
-const request = new NextRequest("https://auth.barrels.gd/password?x=1");
+const request = new NextRequest("https://auth.barrels.gd/password");
 
 beforeEach(() => {
   base.url = "https://account.barrels.gd";
@@ -40,14 +40,14 @@ describe("legacy account paths on auth", () => {
     expect(response.headers.get("location")).toBe(target);
   });
 
-  it("ignores the query string: the target is fixed", () => {
+  it("carries the query string over and keeps the host and path fixed", () => {
     const response = passwordGET(
       new NextRequest(
-        "https://auth.barrels.gd/password?next=https://evil.example"
+        "https://auth.barrels.gd/password?view=upcoming&next=https://evil.example"
       )
     );
     expect(response.headers.get("location")).toBe(
-      "https://account.barrels.gd/security/password"
+      "https://account.barrels.gd/security/password?view=upcoming&next=https://evil.example"
     );
   });
 });
