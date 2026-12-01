@@ -61,8 +61,9 @@ only reads it.
 
 2. Load into local, then staging, then production. Drop `--dry-run`. The same
    checks run first and a failing file is refused before anything is written. A
-   run outside `ENVIRONMENT=local` (staging, production, whatever the host is
-   called, including `db`) needs `--confirm-host <host>`. Re-running is safe: rows are
+   run that is not `ENVIRONMENT=local` on a local host (staging, production,
+   whatever the host is called, including `db`) needs `--confirm-host <host>`.
+   Re-running is safe: rows are
    keyed by station and UTC time.
 3. Check the join with 2026 on each environment:
    `GET /api/v1/almanac/public/tides?station=pric&from=2026-12-31&to=2027-01-01`
