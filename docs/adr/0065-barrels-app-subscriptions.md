@@ -165,8 +165,9 @@ events tickets, not for Barrels' subscriptions.
 The live switch (`BILLING_STRIPE_LIVE_ENABLED`, default off, `docs/env.md`) is built,
 and the deploy now passes it to the API: `deploy.yml` reads the production GitHub
 environment variable and `docker-compose.deploy.yml` hands it to the `api` container.
-`render-env.py` stops the deploy if the switch and the key disagree: `true` needs an
-`sk_live_` key, a live key needs `true`, and staging refuses `true`.
+`render-env.py` stops the deploy if `true` has no `sk_live_` key, and staging refuses
+`true`. A live key with the switch `false` still deploys, with a warning: that is the
+off state, and the API refuses the key, so checkout answers 503.
 Flipping it does not clear the ADR-0027 live gate: the owner still settles the payout
 route, the charge model, the tax and licence checks, the fee statement and a
 reconciliation before live money moves. With the switch on, only `sk_live_` keys and
@@ -185,11 +186,13 @@ Owner steps, in order:
 3. Set the production secrets: `BILLING_STRIPE_SECRET_KEY` (`sk_live_...`),
    `BILLING_STRIPE_WEBHOOK_SECRET` (the live `whsec_...`) and `BILLING_STRIPE_PRICES`
    (`bookings-monthly:XCD` to the live price id), and set the production variable
-   `BILLING_STRIPE_LIVE_ENABLED=true` at the same time: the deploy refuses a live key
-   with the switch off.
+   `BILLING_STRIPE_LIVE_ENABLED=true` at the same time. With a live key and the switch
+   off, the deploy warns and the API refuses the key.
 4. Check that production has no app subscription rows from test mode. A test customer,
    session or subscription id is not valid in live mode, so such a row must be
    cancelled or removed by the owner before the switch is flipped.
 5. Flip the switch, then watch the first live checkout and the webhook deliveries in
-   Stripe and Sentry. To roll back, set the switch to `false`: live keys are refused
-   again at once and live events return 503 (Stripe retries them).
+   Stripe and Sentry. To roll back, set the production variable to `false` **and
+   redeploy**: changing the variable alone never changes the running API. After the
+   redeploy, live keys are refused and live events return 503 (Stripe retries them);
+   the deploy log warns that a live key is present with the switch off.
