@@ -126,9 +126,13 @@ async def admit_ticket(
     assert tier is not None
     assert order is not None
     organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
+    erased_buyers = await buyer_contacts.erased_accounts(
+        db, organisation_id, [ticket.user_id, order.user_id]
+    )
     view = buyer_contacts.buyer_view(
         order,
         await buyer_contacts.load_buyer_contacts(db, organisation_id, [order]),
+        erased_buyers,
     )
     existing = await db.scalar(
         select(Admission).where(Admission.ticket_id == ticket.id)
@@ -244,7 +248,9 @@ async def manifest(
         db, organisation_id, [row[3] for row in rows]
     )
     erased = await buyer_contacts.erased_accounts(
-        db, organisation_id, [row[0].user_id for row in rows]
+        db,
+        organisation_id,
+        [row[0].user_id for row in rows] + [row[3].user_id for row in rows],
     )
     entries = sorted(
         (
@@ -252,7 +258,10 @@ async def manifest(
                 ticket_id=row[0].id,
                 code=tickets.display_code(row[0].code),
                 holder_name=_holder_name(
-                    row[0], buyer_contacts.buyer_view(row[3], contacts), names, erased
+                    row[0],
+                    buyer_contacts.buyer_view(row[3], contacts, erased),
+                    names,
+                    erased,
                 ),
                 tier_name=row[1],
                 admitted_at=row[2],

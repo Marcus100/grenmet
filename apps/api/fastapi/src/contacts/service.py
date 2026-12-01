@@ -22,7 +22,12 @@ from src.auth.email_verification import is_email_verified
 from src.auth.models import User
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
-from src.utils.email_hash import hash_email, hash_email_variant, normalise_email
+from src.utils.email_hash import (
+    hash_account_id,
+    hash_email,
+    hash_email_variant,
+    normalise_email,
+)
 from src.webhooks_out import service as webhook_service
 
 from . import references
@@ -571,6 +576,13 @@ async def erase_contact(
     contact.email_variant_hash = None
     contact.name = None
     contact.phone = None
+    # Keep only a keyed hash of the linked account (#2235): the orders still point at
+    # the account, and the hash finds them after the account changes its email. The raw
+    # id is cleared with the link.
+    linked_account = contact.user_id or contact.former_user_id
+    contact.erased_account_hash = (
+        hash_account_id(linked_account) if linked_account is not None else None
+    )
     contact.user_id = None
     contact.former_user_id = None
     contact.erased_at = utc_now()

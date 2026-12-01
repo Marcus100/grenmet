@@ -8,11 +8,13 @@ any projection: the order list, the order detail, the attendees and the door.
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
 from src.events.models import MemberProfile, Order, Ticket
@@ -173,3 +175,132 @@ async def test_an_unlinked_order_of_an_erased_buyer_shows_no_identity_at_the_doo
     shown = manifest.text + admitted.text + attendees.text
     assert buyer.email not in shown
     assert name not in shown
+
+
+async def _erased_unlinked_order(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    *,
+    stored_name: str | None = None,
+    stored_phone: str | None = None,
+) -> tuple[Any, str, str, uuid.UUID, Any, str, str]:
+    """An online order that holds the account link but no contact, and an erased
+    contact linked to that account at erasure (as a real claim links it). Returns
+    (staff, listing id, org id, order id, buyer, the buyer's display name, the ticket
+    code for the door)."""
+    staff, event, org_id, order_id, _ = await _desk_sale(events_db, db_async)
+    buyer = await make_verified_user(db_async)
+    buyer.first_name, buyer.last_name = "Erased", "Buyer"
+    await profiles(events_db, buyer)
+    listing = event["listing"]
+    async with events_db() as events:
+        profile = await events.scalar(
+            select(MemberProfile).where(MemberProfile.user_id == buyer.id)
+        )
+        assert profile is not None and profile.display_name
+        name = profile.display_name
+        ticket = await events.scalar(
+            select(Ticket).where(Ticket.order_id == uuid.UUID(order_id))
+        )
+        order = await events.get(Order, uuid.UUID(order_id))
+        assert ticket is not None and order is not None
+        code = ticket.code
+        ticket.user_id = buyer.id
+        order.channel = "online"
+        order.payment_method = "none"
+        order.collected_minor = 0
+        order.user_id = buyer.id
+        order.contact_id = None
+        order.buyer_name = stored_name
+        order.buyer_phone = stored_phone
+        await events.commit()
+    contact = await contacts_service.upsert_contact(
+        db_async, org_id, email=buyer.email, source="bookings"
+    )
+    contact.user_id = buyer.id
+    await db_async.commit()
+    await contacts_service.erase_contact(db_async, contact)
+    await db_async.commit()
+    return staff, listing, org_id, uuid.UUID(order_id), buyer, name, qr_token(code)
+
+
+async def _read_everything(
+    staff: Any, listing: str, org_id: str, order_id: uuid.UUID, code: str
+) -> tuple[str, dict[str, Any]]:
+    """Every organiser read that shows a buyer: detail, list, attendees, door."""
+    headers = headers_for(staff, org_id)
+    async with await _desk() as desk:
+        detail = await desk.get(f"{ORG}/orders/{order_id}", headers=headers)
+        assert detail.status_code == 200, detail.text
+        listed = await desk.get(f"{ORG}/events/{listing}/orders", headers=headers)
+        assert listed.status_code == 200, listed.text
+        attendees = await desk.get(f"{ORG}/events/{listing}/attendees", headers=headers)
+        assert attendees.status_code == 200, attendees.text
+    async with client_with_real_roles(staff) as client:
+        manifest = await client.get(f"{BASE}/manage/{listing}/manifest")
+        assert manifest.status_code == 200, manifest.text
+        admitted = await client.post(
+            f"{BASE}/manage/{listing}/admissions", json={"code": code}
+        )
+        assert admitted.status_code == 200, admitted.text
+    text = detail.text + listed.text + attendees.text + manifest.text + admitted.text
+    rows = {
+        "detail": detail.json(),
+        "listed": next(r for r in listed.json()["data"] if r["id"] == str(order_id)),
+        "attendees": attendees.json()["data"],
+        "manifest": manifest.json()["rows"],
+        "admitted": admitted.json(),
+    }
+    return text, rows
+
+
+@pytest.mark.asyncio
+async def test_an_erased_buyer_who_changes_email_stays_hidden(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """The erased contact matched the account by its email. After the account changes
+    its email, the account link (a keyed hash of the account id) still hides it (#2235)."""
+    staff, listing, org_id, order_id, buyer, name, code = await _erased_unlinked_order(
+        db_async, events_db
+    )
+    old_email = buyer.email
+    new_email = f"changed-{uuid.uuid4().hex[:8]}@example.com"
+    await db_async.execute(
+        update(User).where(User.id == buyer.id).values(email=new_email)
+    )
+    await db_async.commit()
+
+    text, rows = await _read_everything(staff, listing, org_id, order_id, code)
+
+    assert rows["detail"]["buyer_email"] is None
+    assert rows["detail"]["buyer_name"] is None
+    assert rows["listed"]["buyer_name"] is None
+    assert {r["holder_name"] for r in rows["attendees"]} == {None}
+    assert {r["holder_name"] for r in rows["manifest"]} == {None}
+    assert rows["admitted"]["holder_name"] is None
+    for private in (old_email, new_email, name):
+        assert private not in text
+
+
+@pytest.mark.asyncio
+async def test_the_stored_name_and_phone_of_an_unlinked_order_are_hidden(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """An unlinked order keeps its own buyer name and phone. Once its buyer is erased
+    those copies must not show on any organiser read (#2235, non-blocking)."""
+    staff, listing, org_id, order_id, _, name, code = await _erased_unlinked_order(
+        db_async,
+        events_db,
+        stored_name="Stored Ben",
+        stored_phone="473-555-0199",
+    )
+
+    text, rows = await _read_everything(staff, listing, org_id, order_id, code)
+
+    assert rows["detail"]["buyer_name"] is None
+    assert rows["detail"]["buyer_phone"] is None
+    assert rows["listed"]["buyer_name"] is None
+    assert {r["holder_name"] for r in rows["attendees"]} == {None}
+    assert "Stored Ben" not in text
+    assert "473-555-0199" not in text
+    assert name not in text
