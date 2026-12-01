@@ -44,6 +44,7 @@ const PREVIOUS: InviteFormState = {
   message: null,
   notice: null,
   resetKey: 4,
+  stepUp: false,
   values: { email: "", reason: "" },
 };
 

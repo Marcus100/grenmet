@@ -9,6 +9,7 @@ import {
   ReconciliationSection,
 } from "@/components/payments-sections";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import {
   parseLedgerKind,
   parseOrganisationFilter,
@@ -83,6 +84,7 @@ export default async function PaymentsPage({
       >
         <BalancesSection accessToken={gate.accessToken} />
       </Suspense>
+      <StepUpPrompt code={one(params.notice)} />
       <Suspense
         fallback={
           <SectionLoading id="payout-heading" title="Record a payout" />

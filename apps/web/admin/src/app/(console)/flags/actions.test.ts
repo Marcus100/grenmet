@@ -191,3 +191,74 @@ describe("flag actions", () => {
     expect(url).toContain("flag-deleted");
   });
 });
+
+describe("flag actions under step-up (ADR-0070)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns step-up on create and keeps the typed values", async () => {
+    api.createFlag.mockRejectedValue(
+      new AuthApiError(
+        403,
+        "Enter a current authenticator code",
+        [],
+        "step_up_required"
+      )
+    );
+    const state = await saveFlagAction(
+      {},
+      form({ key: "new-checkout", enabled: "on", success_metric: "x" })
+    );
+    expect(state.stepUp).toBe(true);
+    expect(state.values?.key).toBe("new-checkout");
+    expect(api.createFlag).toHaveBeenCalledOnce();
+  });
+
+  it("returns step-up on update, without repeating the save", async () => {
+    api.getFlag.mockResolvedValue({
+      id: "flag-1",
+      key: "new-checkout",
+      enabled: false,
+      exposed: false,
+      audience: {
+        everyone: false,
+        organisation_ids: [],
+        user_ids: [],
+        environments: [],
+      },
+      description: "",
+      success_metric: "",
+      owner: "",
+    });
+    api.updateFlag.mockRejectedValue(
+      new AuthApiError(
+        403,
+        "Enter a current authenticator code",
+        [],
+        "step_up_required"
+      )
+    );
+    const state = await saveFlagAction(
+      {},
+      form({ flag_id: "flag-1", enabled: "on", success_metric: "x" })
+    );
+    expect(state.stepUp).toBe(true);
+    expect(api.updateFlag).toHaveBeenCalledOnce();
+  });
+
+  it("redirects a step-up delete to the step-up notice, not to a failure", async () => {
+    api.deleteFlag.mockRejectedValue(
+      new AuthApiError(
+        403,
+        "Enter a current authenticator code",
+        [],
+        "step_up_required"
+      )
+    );
+    const url = await redirected(deleteFlagAction(form({ flag_id: "flag-1" })));
+    expect(url).toBe("/flags?notice=step-up-required");
+    expect(api.deleteFlag).toHaveBeenCalledOnce();
+    expect(report.reportError).not.toHaveBeenCalled();
+  });
+});
