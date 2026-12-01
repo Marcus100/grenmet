@@ -5,9 +5,14 @@ import { env } from "@/lib/env";
  * paths can be built, so a link or redirect made here is never an open redirect.
  */
 export const ACCOUNT_PAGE_PATHS = [
+  "/",
+  "/access",
+  "/apps",
+  "/rewards",
   "/security",
   "/security/password",
   "/security/sessions",
+  "/tickets",
 ] as const;
 
 export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];

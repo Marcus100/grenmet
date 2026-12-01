@@ -9,7 +9,7 @@ vi.mock("@/lib/account-links", () => ({
 
 describe("AccountTabs", () => {
   it("lists the account tabs in order", () => {
-    render(<AccountTabs current="/" />);
+    render(<AccountTabs current="/organisations" />);
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
       [
         "Profile",
@@ -26,8 +26,8 @@ describe("AccountTabs", () => {
   });
 
   it("marks only the current tab", () => {
-    render(<AccountTabs current="/apps" />);
-    expect(screen.getByRole("link", { name: "Apps" })).toHaveAttribute(
+    render(<AccountTabs current="/organisations" />);
+    expect(screen.getByRole("link", { name: "Organisations" })).toHaveAttribute(
       "aria-current",
       "page"
     );
@@ -36,19 +36,23 @@ describe("AccountTabs", () => {
     );
   });
 
-  it("sends the moved security tabs to the account app", () => {
-    render(<AccountTabs current="/" />);
-    expect(screen.getByRole("link", { name: "Password" })).toHaveAttribute(
-      "href",
-      "https://account.barrels.gd/security/password"
+  it("sends every moved tab to the account app, and keeps Organisations here", () => {
+    render(<AccountTabs current="/organisations" />);
+    const hrefs = Object.fromEntries(
+      screen
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")])
     );
-    expect(screen.getByRole("link", { name: "Security" })).toHaveAttribute(
-      "href",
-      "https://account.barrels.gd/security"
-    );
-    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute(
-      "href",
-      "https://account.barrels.gd/security/sessions"
-    );
+    expect(hrefs).toEqual({
+      Profile: "https://account.barrels.gd/",
+      Password: "https://account.barrels.gd/security/password",
+      Security: "https://account.barrels.gd/security",
+      Sessions: "https://account.barrels.gd/security/sessions",
+      Apps: "https://account.barrels.gd/apps",
+      Organisations: "/organisations",
+      Tickets: "https://account.barrels.gd/tickets",
+      Rewards: "https://account.barrels.gd/rewards",
+      Access: "https://account.barrels.gd/access",
+    });
   });
 });
