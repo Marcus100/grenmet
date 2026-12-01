@@ -199,6 +199,7 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
     # events.order_paid, events.order_refunded, social.post.<platform>), and
     # each domain manifest's worker modules (webhook.deliver; ADR-0031).
     for module in (
+        "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.bookings.outbox_handlers",
         "src.events.outbox",
