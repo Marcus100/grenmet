@@ -22,12 +22,13 @@ const MERGE_SUBJECT = /^Merge pull request #(\d+) from /u;
 const ALEMBIC_REVISION = /alembic\/versions\/[^/]+\.py$/u;
 const PY_EXTENSION = /\.py$/u;
 // A "## Security review" heading, or the body line agents write after a clean
-// security-reviewer pass on the head (AGENTS.md, docs/agents/workflow.md):
+// security-reviewer pass (AGENTS.md, docs/agents/workflow.md):
 // "Security review: no open findings (<reviewer>, <40-hex head sha>)", the
-// whole line. This only reports; the merge hook's REVIEW_LINES check, which
-// matches the sha against the PR head, is the real gate.
-const SECURITY_SECTION =
-  /^#{1,6}\s*security review|^security review:\s*no open findings\s*\([^(),\n]+,\s*[0-9a-f]{40}\)[ \t]*\r?$/imu;
+// whole line, naming the PR's own head; a line for an older head is missing.
+// This only reports; the merge hook's REVIEW_LINES check is the real gate.
+const SECURITY_HEADING = /^#{1,6}\s*security review/imu;
+const SECURITY_LINE =
+  /^security review:\s*no open findings\s*\([^(),\n]+,\s*([0-9a-f]{40})\)[ \t]*\r?$/gimu;
 
 export function assertStagingOnly(base = BASE, head = HEAD) {
   if (base !== "staging" || head !== "dev") {
@@ -104,6 +105,19 @@ export function migrationsFromDiff(nameStatusLines) {
 
 const labelNames = (pr) => (pr.labels ?? []).map((label) => label.name);
 
+/** A Security review heading, or the review line naming this PR's head sha. */
+export function hasSecurityReview(body, headSha) {
+  const text = String(body ?? "");
+  if (SECURITY_HEADING.test(text)) return true;
+  const head = String(headSha ?? "").toLowerCase();
+  return (
+    head.length === 40 &&
+    [...text.matchAll(SECURITY_LINE)].some(
+      (match) => match[1].toLowerCase() === head
+    )
+  );
+}
+
 export function describePull(pr) {
   const labels = labelNames(pr);
   const area = labels.find((name) => name.startsWith("area:")) ?? "other";
@@ -113,7 +127,7 @@ export function describePull(pr) {
     title: pr.title,
     area,
     risk,
-    securitySection: SECURITY_SECTION.test(pr.body ?? ""),
+    securitySection: hasSecurityReview(pr.body, pr.headRefOid),
   };
 }
 
@@ -245,7 +259,13 @@ function plan() {
     lines(git(["log", "--merges", "--format=%s", range]))
   ).map((number) =>
     JSON.parse(
-      gh(["pr", "view", String(number), "--json", "number,title,labels,body"])
+      gh([
+        "pr",
+        "view",
+        String(number),
+        "--json",
+        "number,title,labels,body,headRefOid",
+      ])
     )
   );
   const migrations = migrationsFromDiff(

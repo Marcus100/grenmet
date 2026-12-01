@@ -16,6 +16,19 @@ import { fileURLToPath } from "node:url";
 // docs/agents/workflow.md (Merging into dev).
 const HIGH = [
   [/^apps\/api\/fastapi\/src\/auth\//u, "API auth"],
+  // Money, access and outbound-delivery domains (docs/security.md, the
+  // security-reviewer brief): payments, billing and subscriptions move
+  // money; organisations holds membership, grants and API keys; webhooks
+  // verify signatures; webhooks_out and push send to outside endpoints;
+  // storage handles uploads.
+  [
+    /^apps\/api\/fastapi\/src\/(?:payments|billing|subscriptions|organisations|webhooks|webhooks_out|push|storage)\//u,
+    "money, access or delivery domain",
+  ],
+  [
+    /^apps\/api\/fastapi\/src\/(?:dependencies|turnstile|rate_limit|idempotency)\.py$/u,
+    "API security module",
+  ],
   [/(?:^|\/)permissions\.py$/u, "permission catalogue"],
   [/^apps\/api\/fastapi\/alembic\/versions\//u, "main DB migration"],
   [/^apps\/api\/fastapi\/src\/[^/]+\/migrations\//u, "domain DB migration"],

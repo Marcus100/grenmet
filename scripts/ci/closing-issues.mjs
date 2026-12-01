@@ -62,12 +62,19 @@ export function mergeCandidates(event) {
  * The PRs this push merged into dev, read from the REST API
  * (GET /repos/{repo}/commits/{sha}/pulls). A PR counts only when its merge
  * commit is the pushed commit, so an open PR that merely contains it does not.
+ * A failed lookup is reported through warn and skipped; the others still count.
  */
-export async function mergedPulls(event, api) {
+export async function mergedPulls(event, api, warn = () => undefined) {
   const pulls = [];
   const seen = new Set();
   for (const sha of mergeCandidates(event)) {
-    const listed = await api(`commits/${sha}/pulls?per_page=100`);
+    let listed;
+    try {
+      listed = await api(`commits/${sha}/pulls?per_page=100`);
+    } catch (error) {
+      warn(sha, error);
+      continue;
+    }
     for (const pr of Array.isArray(listed) ? listed : []) {
       if (
         pr?.merge_commit_sha === sha &&
@@ -102,15 +109,13 @@ function restApi(env) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const event = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  let pulls = [];
-  try {
-    pulls = await mergedPulls(event, restApi(process.env));
-  } catch (error) {
-    // Commit messages still close their issues; say why PR bodies did not.
+  // Commit messages and every PR body that was read still close their
+  // issues; say which lookup failed.
+  const pulls = await mergedPulls(event, restApi(process.env), (sha, error) =>
     console.error(
-      `::warning::Could not read merged PR bodies: ${error instanceof Error ? error.message : error}`
-    );
-  }
+      `::warning::Could not read the PR merged as ${sha}: ${error instanceof Error ? error.message : error}`
+    )
+  );
   for (const { issue, pr, sha } of closingIssues(event.commits, pulls)) {
     console.log(pr ? `${issue} ${sha} ${pr}` : `${issue} ${sha}`);
   }

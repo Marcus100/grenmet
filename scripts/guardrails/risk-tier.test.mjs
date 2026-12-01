@@ -80,6 +80,31 @@ test("enforcement files and scripts are high, tests among them included", () => 
   assert.equal(tier("scripts/docs/check-markdown.mjs"), "standard");
 });
 
+test("money, access and delivery domains of the API are high", () => {
+  for (const file of [
+    "apps/api/fastapi/src/auth/sessions.py",
+    "apps/api/fastapi/src/payments/router.py",
+    "apps/api/fastapi/src/payments/providers/stripe.py",
+    "apps/api/fastapi/src/billing/service.py",
+    "apps/api/fastapi/src/subscriptions/service.py",
+    "apps/api/fastapi/src/organisations/api_keys.py",
+    "apps/api/fastapi/src/organisations/permissions.py",
+    "apps/api/fastapi/src/webhooks/router.py",
+    "apps/api/fastapi/src/webhooks_out/delivery.py",
+    "apps/api/fastapi/src/push/service.py",
+    "apps/api/fastapi/src/storage/uploads.py",
+    "apps/api/fastapi/src/dependencies.py",
+    "apps/api/fastapi/src/turnstile.py",
+    "apps/api/fastapi/src/rate_limit.py",
+    "apps/api/fastapi/src/idempotency.py",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Controls: other domains stay standard, and their tests stay low.
+  assert.equal(tier("apps/api/fastapi/src/bookings/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/payments_report.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/tests/payments/test_router.py"), "low");
+});
+
 test("every package.json and pyproject.toml is a dependency change", () => {
   for (const file of [
     "packages/auth/package.json",

@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { commitsWithCoAuthor, parseLog } from "./check-commit-trailers.mjs";
+import {
+  commitsWithCoAuthor,
+  findCoAuthored,
+  parseLog,
+} from "./check-commit-trailers.mjs";
 
 const SCRIPT = fileURLToPath(
   new URL("./check-commit-trailers.mjs", import.meta.url)
@@ -39,14 +43,28 @@ test("clean messages and mid-line mentions pass", () => {
   );
 });
 
-test("git log records parse into sha and full message", () => {
-  const out =
-    "aaa\u001ffix: one\n\nbody\n\u001e\nbbb\u001fmerge: two\n\u001e\n";
+test("git log -z records parse into sha and full message", () => {
+  const out = "aaa\nfix: one\n\nbody\n\u0000bbb\nmerge: two\n\u0000";
   assert.deepEqual(parseLog(out), [
     { message: "fix: one\n\nbody\n", sha: "aaa" },
     { message: "merge: two\n", sha: "bbb" },
   ]);
   assert.deepEqual(parseLog(""), []);
+});
+
+test("old record separators inside a message cannot split off the trailer", () => {
+  // The first version split on \u001e and \u001f, which a message can carry.
+  const message = `fix: x\n\u001e\n${TRAILER}: Bot <bot@example.invalid>\n`;
+  assert.deepEqual(
+    findCoAuthored(`aaa\n${message}\u0000`).map(({ sha }) => sha),
+    ["aaa"]
+  );
+  // A record with no sha line still fails the range.
+  assert.equal(
+    findCoAuthored(`\n${TRAILER}: Bot <bot@example.invalid>`).length,
+    1
+  );
+  assert.deepEqual(findCoAuthored("aaa\nfix: clean\n\u0000"), []);
 });
 
 test("the range check fails only on the commit with the trailer", () => {
@@ -90,6 +108,13 @@ test("the range check fails only on the commit with the trailer", () => {
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, new RegExp(bad.slice(0, 12), "u"));
     assert.doesNotMatch(failed.stderr, new RegExp(clean.slice(0, 12), "u"));
+    // The old separators in a real commit message: still caught.
+    const sneaky = commit(
+      `fix: sneaky\n\n\u001e\n${TRAILER}: Bot <bot@example.invalid>`
+    );
+    const caught = check(clean, sneaky);
+    assert.equal(caught.status, 1, caught.stdout);
+    assert.match(caught.stderr, new RegExp(sneaky.slice(0, 12), "u"));
     assert.equal(check("no-such-ref", bad).status, 2);
   } finally {
     rmSync(dir, { force: true, recursive: true });

@@ -143,3 +143,23 @@ test("merge commits and the head commit are the only API lookups", () => {
   assert.deepEqual(mergeCandidates(event), ["m1", "s3"]);
   assert.deepEqual(mergeCandidates({}), []);
 });
+
+test("one failed PR lookup keeps the others and is reported", async () => {
+  const other = "o".repeat(40);
+  const event = pushOf([
+    { id: other, message: "Merge pull request #6 from x/z" },
+    { id: MERGE, message: "Merge pull request #7 from x/y" },
+  ]);
+  const warned = [];
+  const api = (path) =>
+    path.startsWith(`commits/${other}/`)
+      ? Promise.reject(new Error("HTTP 502"))
+      : Promise.resolve([merged({ body: "Fixes #40" })]);
+  const pulls = await mergedPulls(event, api, (sha, error) =>
+    warned.push([sha, error.message])
+  );
+  assert.deepEqual(pulls, [{ body: "Fixes #40", number: 7, sha: MERGE }]);
+  assert.deepEqual(warned, [[other, "HTTP 502"]]);
+  // The default warn is silent, never a throw.
+  assert.deepEqual(await mergedPulls(event, api), pulls);
+});

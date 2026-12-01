@@ -47,7 +47,7 @@ any other branch.
 If any included `risk:high` PR has no Security review section in its body (a
 `## Security review` heading, or the line
 `Security review: no open findings (<reviewer>, <40-character head sha>)` as a
-whole line), the PR is created or updated but auto-merge is **not** armed; the body and job
+whole line, naming that PR's own head sha), the PR is created or updated but auto-merge is **not** armed; the body and job
 summary say so and the owner decides. This recap only reports what the body
 says; the real gate is the merge hook's `REVIEW_LINES` check
 (`.claude/hooks/block-dangerous-git.mjs`), which also matches the sha against

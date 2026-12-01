@@ -325,14 +325,16 @@ test("CI gate needs the latest run of each workflow to be green", () => {
   assert.equal(REQUIRED.length, 3);
 });
 
-test("the Security review body line counts as a security review", () => {
-  const high = (number, body) => ({
+test("the Security review body line counts only for the PR's own head", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  const other = "fedcba9876543210fedcba9876543210fedcba98";
+  const high = (number, body, headRefOid = sha) => ({
     number,
     title: "t",
     labels: [{ name: "risk:high" }],
     body,
+    headRefOid,
   });
-  const sha = "0123456789abcdef0123456789abcdef01234567";
   assert.deepEqual(
     missingSecurityReview([
       high(
@@ -341,7 +343,7 @@ test("the Security review body line counts as a security review", () => {
       ),
       high(
         2,
-        `security review: no open findings (Claude security-reviewer,${sha})\n`
+        `security review: no open findings (Claude security-reviewer,${sha.toUpperCase()})\n`
       ),
       // Not a clean pass, a short sha, or only a mention: still missing.
       high(3, `Security review: blocking findings (security-reviewer, ${sha})`),
@@ -352,8 +354,16 @@ test("the Security review body line counts as a security review", () => {
       high(7, `Security review: no open findings (a, ${sha}) pending re-run`),
       high(8, `Security review: no open findings (a, ${sha}0)`),
       high(9, `Security review: no open findings (a, b, ${sha})`),
+      // A review of an older head, or a PR whose head is unknown: missing.
+      high(10, `Security review: no open findings (a, ${other})`),
+      high(11, `Security review: no open findings (a, ${sha})`, null),
+      // The right line among stale ones still counts.
+      high(
+        12,
+        `Security review: no open findings (a, ${other})\nSecurity review: no open findings (a, ${sha})`
+      ),
     ]),
-    [3, 4, 5, 6, 7, 8, 9]
+    [3, 4, 5, 6, 7, 8, 9, 10, 11]
   );
 });
 
@@ -554,6 +564,10 @@ test("happy path arms; missing security review never arms", () => {
   let calls = fakeGh();
   withEnv(() => main());
   assert.ok(calls.some((c) => c.includes("--auto")));
+  // Each PR's head sha is fetched, so a review line is matched to it.
+  assert.ok(
+    calls.some((c) => c.startsWith("pr view 5") && c.includes("headRefOid"))
+  );
   calls = fakeGh({ securityMissing: true });
   withEnv(() => main());
   assert.equal(

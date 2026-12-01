@@ -14,52 +14,70 @@ const USAGE =
   "Usage: check-commit-trailers.mjs --base <sha> --head <sha> | --message-file <path>";
 // A trailer line, any case and spacing: "Co-Authored-By: Name <mail>".
 const CO_AUTHOR = /^[ \t]*co-authored-by[ \t]*:/imu;
-const FIELD = "\u001f";
-const RECORD = "\u001e";
-const LEADING_SPACE = /^\s+/u;
+// `git log -z` ends each commit with NUL, which git commit cannot put in a
+// message. A separator a message can contain would let a trailer placed after
+// it parse as a commit of its own and pass.
+const RECORD = "\u0000";
 
 /** Commits ({ sha, message }) whose message has a co-author trailer line. */
 export function commitsWithCoAuthor(commits) {
   return commits.filter(({ message }) => CO_AUTHOR.test(String(message ?? "")));
 }
 
-/** Parses `git log --format=%H%x1f%B%x1e` output. */
+/** Parses `git log -z --format=%H%n%B` output: "<sha>\n<message>" records. */
 export function parseLog(output) {
   return output
     .split(RECORD)
-    .map((record) => record.replace(LEADING_SPACE, ""))
-    .filter(Boolean)
+    .filter((record) => record.trim() !== "")
     .map((record) => {
-      const [sha, ...rest] = record.split(FIELD);
-      return { message: rest.join(FIELD), sha: sha.trim() };
+      const newline = record.indexOf("\n");
+      return newline === -1
+        ? { message: "", sha: record.trim() }
+        : { message: record.slice(newline + 1), sha: record.slice(0, newline) };
     });
 }
 
-function rangeCommits(base, head) {
+/**
+ * Commits in `git log -z --format=%H%n%B` output that carry the trailer.
+ * Belt and braces: a trailer line in the raw output that no parsed commit
+ * carries still fails, reported for the range as a whole.
+ */
+export function findCoAuthored(output) {
+  const bad = commitsWithCoAuthor(parseLog(output));
+  if (bad.length === 0 && CO_AUTHOR.test(output))
+    return [{ message: "(a commit in the range)", sha: "unparsed" }];
+  return bad;
+}
+
+function rangeResult(base, head) {
   const result = spawnSync(
     "git",
-    ["log", "--format=%H%x1f%B%x1e", `${base}..${head}`],
+    ["log", "-z", "--format=%H%n%B", `${base}..${head}`],
     { encoding: "utf8", maxBuffer: 1e8 }
   );
   if (result.status !== 0) throw new Error(result.stderr.trim());
-  return parseLog(result.stdout);
+  return {
+    bad: findCoAuthored(result.stdout),
+    total: parseLog(result.stdout).length,
+  };
 }
 
-function commitsFor(args) {
-  if (args.length === 2 && args[0] === "--message-file" && args[1])
-    return [{ message: readFileSync(args[1], "utf8"), sha: args[1] }];
+function check(args) {
+  if (args.length === 2 && args[0] === "--message-file" && args[1]) {
+    const message = readFileSync(args[1], "utf8");
+    return { bad: commitsWithCoAuthor([{ message, sha: args[1] }]), total: 1 };
+  }
   if (args.length === 4 && args[0] === "--base" && args[2] === "--head")
-    return rangeCommits(args[1], args[3]);
+    return rangeResult(args[1], args[3]);
   throw new Error(USAGE);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const commits = commitsFor(process.argv.slice(2));
-    const bad = commitsWithCoAuthor(commits);
+    const { bad, total } = check(process.argv.slice(2));
     if (bad.length === 0) {
       console.log(
-        `commit trailers: ${commits.length} commit(s), none has a co-author trailer`
+        `commit trailers: ${total} commit(s), none has a co-author trailer`
       );
     } else {
       console.error(
