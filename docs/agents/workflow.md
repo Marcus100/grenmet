@@ -196,7 +196,8 @@ Verdict: no blocking findings
 
 A clean verdict is exactly one of no blocking findings, no open findings,
 clean, approve(d), pass or LGTM, optionally followed by `(head <40-hex>)` or
-`(<40-hex>)`; anything added ("no blocking findings, but ...") blocks. The gate
+`(<40-hex>)` naming the reviewed head; anything added ("no blocking findings,
+but ...") or another head's sha blocks. The gate
 ignores HTML comments, takes the latest record per reviewer for the head and
 its last `Verdict:` line, so a later record from one reviewer never overrides
 another's blocking verdict. A member's GitHub review that still requests
@@ -205,8 +206,9 @@ changes also blocks. A new push changes the head: post new records.
 **Answering CodeRabbit.** The safety hook refuses agent writes to
 `pulls/<num>/comments/<id>/replies`, so agents answer in a PR comment
 (`gh pr comment <num> --body-file <file>`), one line per finding, keyed by the
-inline comment id, a body finding's `path:lines`, or the
-`architecture:<review id>:<n>` key the gate prints:
+inline comment id (also for a finding CodeRabbit posted as a reply in a
+thread), a body finding's `path:lines`, or the `architecture:<review id>:<n>`
+key the gate prints:
 
 ```text
 CodeRabbit 4734888930: Fixed in <sha>
@@ -216,9 +218,12 @@ CodeRabbit architecture:6116421233:1: Won't fix: <reason>
 
 `Fixed in <sha>` counts only for a PR commit dated at or after the finding that
 changed the finding's file. A member's reply in the finding's own thread counts
-the same way. Being outdated answers nothing. A CodeRabbit review body the gate
-cannot parse fails as `unparsed CodeRabbit body`: read it, answer each finding,
-and file the new format as friction.
+the same way, for that root finding only. A finding that escalates (Minor, then
+Major at the same place) needs a new answer. Being outdated answers nothing.
+A CodeRabbit review body whose section counts or Major/Critical labels do not
+match what the gate read fails as `unparsed CodeRabbit body`: read every finding
+in it, then answer the whole body with `CodeRabbit review <review id>: ...`
+(same three answer forms), and file the new format as friction.
 
 **The gate.** Before any merge, run `node scripts/agents/review-gate.mjs <num>`
 (`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it

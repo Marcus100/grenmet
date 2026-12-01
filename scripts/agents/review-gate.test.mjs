@@ -65,6 +65,7 @@ const AUTHOR_UNKNOWN = /author family is unknown/u;
 const UNPARSED = /unparsed CodeRabbit body/u;
 const ASK_RABBIT = /@coderabbitai review/u;
 const NO_ARGV = /no script path/u;
+const ANSWER_REVIEW = /CodeRabbit review 88:/u;
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -362,8 +363,10 @@ test("the last line-anchored Verdict wins; a clean verdict is required", () => {
     "LGTM",
   ])
     assert.ok(cleanVerdict(verdict), verdict);
-  assert.ok(cleanVerdict(`no blocking findings (head ${HEAD})`));
-  assert.ok(cleanVerdict(`clean (${HEAD})`));
+  assert.ok(cleanVerdict(`no blocking findings (head ${HEAD})`, HEAD));
+  assert.ok(cleanVerdict(`clean (${HEAD})`, HEAD));
+  assert.ok(!cleanVerdict(`clean (head ${OLD})`, HEAD));
+  assert.ok(!cleanVerdict(`clean (head ${HEAD})`));
   assert.ok(!cleanVerdict("no blocking findings (see the notes above)"));
   assert.ok(!cleanVerdict("no blocking findings (head abc1234)"));
   assert.equal(
@@ -672,7 +675,7 @@ const OUTSIDE_DIFF = `> **⚠️ Outside diff range comments (1)**
 > <summary><strong><picture><img src="https://example.test/major-16.svg" alt=""></picture> Major</strong> · Narrow the rule lookup. · <code>sentry-privacy.ts:96-105</code></summary><blockquote>
 >
 > \`${OUTSIDE_PATH}:96-105\`
-> **Major** · **Functional Correctness**`;
+> **<picture><img src="https://example.test/major-16.svg" alt=""></picture> Major** · **Functional Correctness**`;
 
 test("Major findings in CodeRabbit review bodies are read and must be answered", () => {
   const reviews = [
@@ -1022,7 +1025,8 @@ test("CodeRabbit off in the base branch config is an explicit SKIP, findings sti
   assert.equal(checkCodeRabbit(offWithMajor).status, "FAIL");
 });
 
-const ADDITIONAL = `<summary>apps/api/x.py-512-512: 1</summary><blockquote>
+const ADDITIONAL = `<summary><picture><img src="https://example.test/message.svg" alt=""></picture> Additional comments: 1</summary><blockquote>
+<summary>apps/api/x.py-512-512: 1</summary><blockquote>
 
 \`512-512\`: **<picture><img src="https://example.test/major-16.svg" alt=""></picture> Major** · **Stability**
 
@@ -1075,7 +1079,10 @@ test("a CodeRabbit body with findings the parser cannot read fails", () => {
     const reviews = [
       { body, id: 88, submitted_at: "2026-11-30T10:00:00Z", user: RABBIT },
     ];
-    assert.deepEqual(unparsedBodies(reviews), [88]);
+    assert.deepEqual(
+      unparsedBodies(reviews).map((entry) => entry.review.id),
+      [88]
+    );
     const outcome = checkCodeRabbit(data({ reviews }));
     assert.equal(outcome.status, "FAIL");
     assert.match(outcome.details[0], UNPARSED);
@@ -1177,4 +1184,182 @@ test("imported with no script path, the gate prints an error and exits 2", () =>
   assert.equal(cli.status, 2);
   assert.match(cli.stderr, NO_ARGV);
   assert.equal(cli.stdout, "");
+});
+
+// Round 5: CodeRabbit's Majors on the round-3 commit.
+test("a verdict that names another head blocks (CodeRabbit 4749790344)", () => {
+  const stale = data({
+    issueComments: [fresh("code-reviewer", HEAD, `clean (head ${OLD})`)],
+  });
+  assert.equal(checkFreshReview(stale).status, "FAIL");
+  const matching = data({
+    issueComments: [fresh("code-reviewer", HEAD, `clean (head ${HEAD})`)],
+  });
+  assert.equal(checkFreshReview(matching).status, "PASS");
+});
+
+test("an unreadable label is caught even when another finding parses (4749790373)", () => {
+  const mixed = {
+    body: `${ARCHITECTURE}\n\nNew layout <img src="https://example.test/critical-16.svg"> Critical`,
+    id: 88,
+    submitted_at: "2026-11-30T10:00:00Z",
+    user: RABBIT,
+  };
+  assert.equal(parseReviewBody(mixed).length, 2);
+  assert.equal(unparsedBodies([mixed]).length, 1);
+  const answeredMajor = data({
+    issueComments: [
+      fresh(),
+      comment(
+        "CodeRabbit architecture:88:1: Won't fix: one tenant per worker."
+      ),
+    ],
+    reviews: [mixed],
+  });
+  assert.equal(checkCodeRabbit(answeredMajor).status, "FAIL");
+});
+
+test("per-file sections are counted, nitpick and additional alike", () => {
+  const body = [
+    '<summary><picture><img src="x.svg" alt=""></picture> Nitpick comments: 2</summary>',
+    "<summary>apps/web/a.ts: 2</summary>",
+    '`1-2`: **<picture><img src="https://example.test/neutral-16.svg" alt=""></picture> Trivial** · **Style**',
+    "",
+    "**Rename it.**",
+    '`9-9`: **<picture><img src="https://example.test/amber-16.svg" alt=""></picture> Minor** · **Style**',
+    "",
+    "**Shorten it.**",
+  ].join("\n");
+  const review = {
+    body,
+    id: 90,
+    submitted_at: "2026-11-30T10:00:00Z",
+    user: RABBIT,
+  };
+  assert.deepEqual(
+    parseReviewBody(review).map((entry) => [entry.key, entry.section]),
+    [
+      ["apps/web/a.ts:1-2", "nitpick comments"],
+      ["apps/web/a.ts:9-9", "nitpick comments"],
+    ]
+  );
+  assert.deepEqual(unparsedBodies([review]), []);
+  const short = {
+    ...review,
+    body: body.replace("Nitpick comments: 2", "Nitpick comments: 3"),
+  };
+  assert.equal(unparsedBodies([short]).length, 1);
+});
+
+test("a finding that escalates needs a new answer (4749790379)", () => {
+  const minor = {
+    body: OUTSIDE_DIFF.replaceAll("Major", "Minor").replaceAll(
+      "major-16",
+      "amber-16"
+    ),
+    id: 54,
+    submitted_at: "2026-11-30T09:00:00Z",
+    user: RABBIT,
+  };
+  const major = {
+    body: OUTSIDE_DIFF,
+    id: 55,
+    submitted_at: "2026-11-30T13:00:00Z",
+    user: RABBIT,
+  };
+  const key = `${OUTSIDE_PATH}:96-105`;
+  const early = comment(`CodeRabbit ${key}: Won't fix: only a naming nit.`, {
+    created_at: "2026-11-30T10:00:00Z",
+  });
+  const escalated = data({
+    issueComments: [fresh(), early],
+    reviews: [minor, major],
+  });
+  assert.equal(checkCodeRabbit(escalated).status, "FAIL");
+  const reanswered = data({
+    issueComments: [
+      fresh(),
+      early,
+      comment(
+        `CodeRabbit ${key}: Not applicable: the lookup is guarded by hasOwn.`,
+        {
+          created_at: "2026-11-30T14:00:00Z",
+        }
+      ),
+    ],
+    reviews: [minor, major],
+  });
+  assert.equal(checkCodeRabbit(reanswered).status, "PASS");
+  const repeat = data({
+    issueComments: [fresh(), early],
+    reviews: [
+      minor,
+      { ...minor, id: 56, submitted_at: "2026-11-30T13:00:00Z" },
+    ],
+  });
+  assert.equal(
+    bodyFindings(repeat.reviews)[0].created_at,
+    "2026-11-30T09:00:00Z"
+  );
+});
+
+test("a root reply does not clear a finding CodeRabbit posted in the thread (4749790386)", () => {
+  const thread = [
+    finding(1, "Minor"),
+    finding(3, "Major", {
+      created_at: "2026-11-30T11:30:00Z",
+      in_reply_to_id: 1,
+    }),
+    reply(4, 1, "Not applicable: both are covered by the guard test.", {
+      created_at: "2026-11-30T12:00:00Z",
+    }),
+  ];
+  assert.equal(
+    checkCodeRabbit(data({ reviewComments: thread })).status,
+    "FAIL"
+  );
+  const named = data({
+    issueComments: [
+      fresh(),
+      comment("CodeRabbit 3: Won't fix: tracked in #12.", {
+        created_at: "2026-11-30T12:30:00Z",
+      }),
+    ],
+    reviewComments: thread,
+  });
+  assert.equal(checkCodeRabbit(named).status, "PASS");
+});
+
+test("an unparsed review body can be answered as a whole (4749790393)", () => {
+  const review = {
+    body: "> **⚠️ Outside diff range comments (1)**\n> something in a new format",
+    id: 88,
+    submitted_at: "2026-11-30T10:00:00Z",
+    user: RABBIT,
+  };
+  const blocked = checkCodeRabbit(data({ reviews: [review] }));
+  assert.equal(blocked.status, "FAIL");
+  assert.match(blocked.details[0], ANSWER_REVIEW);
+  const answered = data({
+    issueComments: [
+      fresh(),
+      comment(
+        "CodeRabbit review 88: Not applicable: read it; its one finding is a Minor typo."
+      ),
+    ],
+    reviews: [review],
+  });
+  assert.equal(checkCodeRabbit(answered).status, "PASS");
+  const early = data({
+    issueComments: [
+      comment(
+        "CodeRabbit review 88: Not applicable: answered before it existed.",
+        {
+          created_at: "2026-11-30T09:00:00Z",
+        }
+      ),
+    ],
+    reviews: [review],
+  });
+  assert.equal(checkCodeRabbit(early).status, "FAIL");
 });

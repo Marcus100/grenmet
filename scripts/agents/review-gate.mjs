@@ -67,11 +67,20 @@ const CODEX_BRANCH = /^codex\//u;
 const HTML_COMMENT = /<!--[\s\S]*?-->/gu;
 const CODERABBIT_CHECK = "CodeRabbit";
 const CODERABBIT_APP = "coderabbitai";
-// A Major or Critical label anywhere in a CodeRabbit review body.
-const BLOCKING_LABEL =
-  /(?:major|critical)-16\.svg|\*\*(?:Major|Critical)\*\*/iu;
-// "Additional comments": <summary>path-512-512: 1</summary> … `512-512`: **<picture>…</picture> Major**
-const ADDITIONAL_FILE = /<summary>([^<\s]+?)-(\d+-\d+): \d+<\/summary>/gu;
+// Major or Critical labels in a CodeRabbit review body, counted against what
+// the parser read: an outside-diff finding shows its icon twice (summary and
+// header), an additional comment once, an architecture finding as bold text.
+const BLOCKING_ICON = /(?:major|critical)-16\.svg/giu;
+const BLOCKING_BOLD = /\*\*(?:Major|Critical)\*\*/gu;
+const OUTSIDE_COUNT = /Outside diff range comments \((\d+)\)/u;
+// Per-file comment sections ("Nitpick comments: 1", "Additional comments: 2").
+const SECTION_COUNT =
+  /<\/picture> ([A-Z][a-z]+(?: [a-z]+)* comments): (\d+)<\/summary>/gu;
+const ARCHITECTURE_COUNT = /Architecture findings \((\d+)\)/u;
+const SHA_IN_VERDICT = /\b([0-9a-f]{40})\b/iu;
+// Per-file comments (nitpick, additional, ...): <summary>path: 2</summary> (older:
+// <summary>path-512-512: 1</summary>), then `512-512`: **<picture>…</picture> Major**
+const ADDITIONAL_FILE = /<summary>([^<\s]+?)(?:-\d+-\d+)?: (\d+)<\/summary>/gu;
 const ADDITIONAL_ITEM =
   /`(\d+(?:-\d+)?)`: \*\*<picture>(?:(?!<\/picture>)[\s\S])*<\/picture> (Critical|Major|Minor|Trivial|Nitpick)\*\*/gu;
 // "Architecture findings": - **Major** — text
@@ -94,7 +103,9 @@ const BODY_FINDING =
 // An answer line in a PR comment, keyed by inline comment id or path:lines:
 //   CodeRabbit 4734888930: Fixed in <sha>
 //   CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
-const ANSWER_LINE = /^\W*CodeRabbit\s+(\d+|\S+:\d+(?:-\d+)?)\W*?:\s*(.+)$/gimu;
+const ANSWER_LINE =
+  /^\W*CodeRabbit\s+(review\s+\d+|\d+|\S+:\d+(?:-\d+)?)\W*?:\s*(.+)$/gimu;
+const SPACES = /\s+/gu;
 const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 
 const isBot = (user) =>
@@ -366,8 +377,13 @@ export function lastVerdict(body) {
   return verdicts.at(-1) ?? null;
 }
 
-export const cleanVerdict = (verdict) =>
-  typeof verdict === "string" && CLEAN_VERDICT.test(verdict);
+/** A clean verdict; one that names a sha must name the reviewed head. */
+export function cleanVerdict(verdict, head) {
+  if (!(typeof verdict === "string" && CLEAN_VERDICT.test(verdict)))
+    return false;
+  const named = SHA_IN_VERDICT.exec(verdict)?.[1]?.toLowerCase();
+  return named === undefined || named === (head ?? "").toLowerCase();
+}
 
 /**
  * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
@@ -418,7 +434,9 @@ function latestPerReviewer(data, kind) {
 
 function judge(name, records, missing) {
   if (records.length === 0) return result(name, "FAIL", missing);
-  const blocking = records.filter((record) => !cleanVerdict(record.verdict));
+  const blocking = records.filter(
+    (record) => !cleanVerdict(record.verdict, record.head)
+  );
   const lines = records.map((record) =>
     `${record.reviewer}: Verdict: ${record.verdict ?? "(none)"} ${record.url ?? ""}`.trim()
   );
@@ -487,6 +505,7 @@ function appRecords(data) {
       String(a.submitted_at).localeCompare(String(b.submitted_at))
     )
     .map((review) => ({
+      head: review.commit_id,
       reviewer: review.user.login,
       url: review.html_url,
       verdict: appVerdict(review),
@@ -589,14 +608,20 @@ export function parseReviewBody(review) {
       title: title.replace(HTML_TAG, ""),
     });
   const files = [...text.matchAll(ADDITIONAL_FILE)];
+  const sections = [...text.matchAll(SECTION_COUNT)];
   files.forEach((file, index) => {
+    const section_ =
+      sections.filter((entry) => entry.index < file.index).at(-1)?.[1] ??
+      "file comments";
     const end = files[index + 1]?.index ?? text.length;
     const section = text.slice(file.index, end);
     for (const item of section.matchAll(ADDITIONAL_ITEM)) {
       const rest = section.slice(item.index + item[0].length);
       found.push({
+        file: file.index,
         key: `${file[1]}:${item[1]}`,
-        kind: "additional",
+        kind: "file",
+        section: section_.toLowerCase(),
         level: item[2],
         path: file[1],
         title: findingTitle(rest),
@@ -621,23 +646,61 @@ export function parseReviewBody(review) {
   }));
 }
 
-/** CodeRabbit review bodies that look like they hold findings the parser missed. */
+/**
+ * Why a CodeRabbit review body may hold findings the parser missed: each
+ * section's own count, and every Major or Critical label, must match what was
+ * read. Empty when the whole body was read.
+ */
+export function bodyMismatches(review) {
+  const text = (review.body ?? "").replace(QUOTE_PREFIX, "");
+  const parsed = parseReviewBody(review);
+  const of = (kind) => parsed.filter((entry) => entry.kind === kind);
+  const blocking = (kind) =>
+    of(kind).filter((entry) => BLOCKING_SEVERITIES.has(entry.level)).length;
+  const problems = [];
+  const expect = (what, listed, read) => {
+    if (listed !== read)
+      problems.push(`${what}: ${listed} listed, ${read} read`);
+  };
+  const sectionTotal = [...text.matchAll(SECTION_COUNT)].reduce(
+    (sum, entry) => sum + Number(entry[2]),
+    0
+  );
+  expect("per-file comments", sectionTotal, of("file").length);
+  for (const [what, pattern, kind] of [
+    ["outside-diff comments", OUTSIDE_COUNT, "outside diff"],
+    ["architecture findings", ARCHITECTURE_COUNT, "architecture"],
+  ]) {
+    const listed = pattern.exec(text)?.[1];
+    if (listed !== undefined) expect(what, Number(listed), of(kind).length);
+    else if (kind === "outside diff" && text.includes("Outside diff range"))
+      expect(what, "some", of(kind).length);
+  }
+  for (const file of text.matchAll(ADDITIONAL_FILE))
+    expect(
+      `comments in ${file[1]}`,
+      Number(file[2]),
+      of("file").filter((entry) => entry.file === file.index).length
+    );
+  expect(
+    "Major/Critical icons",
+    (text.match(BLOCKING_ICON) ?? []).length,
+    2 * blocking("outside diff") + blocking("file")
+  );
+  expect(
+    "Major/Critical bold labels",
+    (text.match(BLOCKING_BOLD) ?? []).length,
+    blocking("architecture")
+  );
+  return problems;
+}
+
+/** CodeRabbit reviews whose body holds findings the parser missed. */
 export function unparsedBodies(reviews) {
   return reviews
     .filter((review) => review.user?.login === CODERABBIT)
-    .filter((review) => {
-      const text = (review.body ?? "").replace(QUOTE_PREFIX, "");
-      const parsed = parseReviewBody(review);
-      const outside = parsed.filter((entry) => entry.kind === "outside diff");
-      const blocking = parsed.filter((entry) =>
-        BLOCKING_SEVERITIES.has(entry.level)
-      );
-      return (
-        (text.includes("Outside diff range") && outside.length === 0) ||
-        (BLOCKING_LABEL.test(text) && blocking.length === 0)
-      );
-    })
-    .map((review) => review.id);
+    .map((review) => ({ problems: bodyMismatches(review), review }))
+    .filter(({ problems }) => problems.length > 0);
 }
 
 /** Findings listed in CodeRabbit review bodies, one per key, oldest first. */
@@ -650,10 +713,10 @@ export function bodyFindings(reviews) {
     );
   for (const finding of ordered.flatMap(parseReviewBody)) {
     const known = findings.get(finding.key);
-    // The same finding repeated: keep its first date and its worst severity.
-    if (!known) findings.set(finding.key, finding);
-    else if (SEVERITY_RANK[finding.level] > SEVERITY_RANK[known.level])
-      known.level = finding.level;
+    // The same finding repeated keeps its first date; one that escalates is a
+    // new finding from the escalation on, so an earlier answer does not count.
+    if (!known || SEVERITY_RANK[finding.level] > SEVERITY_RANK[known.level])
+      findings.set(finding.key, finding);
   }
   return [...findings.values()];
 }
@@ -663,7 +726,7 @@ function answerLines(data) {
   return data.issueComments.filter(trusted).flatMap((comment) =>
     [...(comment.body ?? "").matchAll(ANSWER_LINE)].map((match) => ({
       at: comment.created_at,
-      key: match[1],
+      key: match[1].replace(SPACES, " ").toLowerCase(),
       text: match[2].trim(),
     }))
   );
@@ -689,7 +752,9 @@ function settles(text, finding, data) {
 
 /** How a CodeRabbit finding was answered, or null when it was not. */
 export function answer(finding, data, keys) {
-  const thread = finding.in_reply_to_id ?? finding.id;
+  // Thread replies answer the thread's root finding only; a finding CodeRabbit
+  // posted as a reply needs an answer line that names its own id.
+  const thread = finding.in_reply_to_id ? undefined : finding.id;
   const replies = data.reviewComments
     .filter(
       (reply) =>
@@ -702,7 +767,9 @@ export function answer(finding, data, keys) {
     .map((reply) => reply.body ?? "");
   const lines = answerLines(data)
     .filter(
-      (line) => keys.includes(line.key) && after(line.at, finding.created_at)
+      (line) =>
+        keys.map((key) => key.toLowerCase()).includes(line.key) &&
+        after(line.at, finding.created_at)
     )
     .map((line) => line.text);
   for (const text of [...replies, ...lines]) {
@@ -732,7 +799,7 @@ function coderabbitFindings(data) {
   const outside = bodyFindings(data.reviews).map((finding) => ({
     how: answer(finding, data, [finding.key]),
     level: finding.level,
-    line: `${finding.level} ${finding.key} (review ${finding.review}, ${finding.kind}) ${finding.title}`,
+    line: `${finding.level} ${finding.key} (review ${finding.review}, ${finding.section ?? finding.kind}) ${finding.title}`,
   }));
   return [...inline, ...outside];
 }
@@ -793,13 +860,22 @@ function sortFindings(findings) {
 export function checkCodeRabbit(data) {
   const sorted = sortFindings(coderabbitFindings(data));
   const { info, summary } = sorted;
-  const failures = [
-    ...unparsedBodies(data.reviews).map(
-      (id) =>
-        `unparsed CodeRabbit body (review ${id}): read it and answer each finding`
-    ),
-    ...sorted.failures,
-  ];
+  const failures = [...sorted.failures];
+  for (const { problems, review } of unparsedBodies(data.reviews)) {
+    const how = answer(
+      { created_at: review.submitted_at, path: undefined },
+      data,
+      [`review ${review.id}`]
+    );
+    if (how)
+      info.push(
+        `INFO unparsed CodeRabbit body (review ${review.id}) answered -> ${how}`
+      );
+    else
+      failures.unshift(
+        `unparsed CodeRabbit body (review ${review.id}; ${problems.join("; ")}): read every finding in it, then answer "CodeRabbit review ${review.id}: Fixed in <sha>", "Not applicable: <reason>" or "Won't fix: <reason>"`
+      );
+  }
   const config = data.config?.coderabbit ?? "required";
   const { state, title } = coderabbitState(data);
   if (config !== "off" && (state === "failed" || state === "skipped"))
