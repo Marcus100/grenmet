@@ -37,7 +37,7 @@ const HIGH = [
     "enforcement or delivery script",
   ],
   [
-    /^(?:apps\/[^/]+\/[^/]+\/)?(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
+    /(?:^|\/)(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
     "dependencies",
   ],
   [/^(?:turbo\.json|biome\.jsonc|tsconfig[^/]*\.json)$/u, "repo toolchain"],

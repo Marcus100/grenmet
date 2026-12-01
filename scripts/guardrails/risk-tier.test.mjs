@@ -80,6 +80,20 @@ test("enforcement files and scripts are high, tests among them included", () => 
   assert.equal(tier("scripts/docs/check-markdown.mjs"), "standard");
 });
 
+test("every package.json and pyproject.toml is a dependency change", () => {
+  for (const file of [
+    "packages/auth/package.json",
+    "packages/pwa-kit/package.json",
+    "apps/pwa/printix/package.json",
+    "geonetcast/pyproject.toml",
+    "notebooks/pyproject.toml",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Control: a file that only looks like a manifest stays standard.
+  assert.equal(tier("packages/ui/src/package-json.ts"), "standard");
+  assert.equal(tier("geonetcast/pyproject.toml.example"), "standard");
+});
+
 test("one high-risk file makes the whole change high and names it", () => {
   const result = riskTier(["docs/x.md", "uv.lock"]);
   assert.equal(result.tier, "high");
