@@ -1906,6 +1906,19 @@ ManageToken = Annotated[
     ),
 ]
 
+ManageBusiness = Annotated[
+    str | None,
+    Query(
+        min_length=1,
+        max_length=100,
+        description=(
+            "The business's public slug (the `<slug>` in its manage address). Naming "
+            "it limits a readable `<REFERENCE>-<secret>` to that business's bookings, "
+            "so the lookup stays within one business. Omit it for an older link."
+        ),
+    ),
+]
+
 
 @router.post(
     "/public/{slug}/bookings",
@@ -2106,10 +2119,14 @@ REBOOK_STOP_SCOPE = "bookings-public-rebook-stop"
 )
 @limiter.limit("60/minute", scope=MANAGE_VIEW_SCOPE)
 async def get_public_booking(
-    *, request: Request, session: SessionDep, token: ManageToken
+    *,
+    request: Request,
+    session: SessionDep,
+    token: ManageToken,
+    business: ManageBusiness = None,
 ) -> Any:
     _ = request
-    return await public.get_booking(session, token)
+    return await public.get_booking(session, token, business=business)
 
 
 @router.post(
@@ -2131,10 +2148,14 @@ async def cancel_public_booking(
     session: SessionDep,
     token: ManageToken,
     payload: BookingPublicCancelBody = BookingPublicCancelBody(None),
+    business: ManageBusiness = None,
 ) -> Any:
     _ = request
     result = await public.cancel_booking(
-        session, token, reason=payload.root.reason if payload.root else None
+        session,
+        token,
+        reason=payload.root.reason if payload.root else None,
+        business=business,
     )
     await session.commit()
     return result
@@ -2182,9 +2203,12 @@ async def reschedule_public_booking(
     session: SessionDep,
     token: ManageToken,
     payload: BookingPublicReschedule,
+    business: ManageBusiness = None,
 ) -> Any:
     _ = request
-    result = await public.reschedule_booking(session, token, payload.starts_at)
+    result = await public.reschedule_booking(
+        session, token, payload.starts_at, business=business
+    )
     await session.commit()
     return result
 
@@ -2205,10 +2229,14 @@ async def reschedule_public_booking(
 )
 @limiter.limit("60/minute", scope=MANAGE_ICS_SCOPE)
 async def get_public_booking_ics(
-    *, request: Request, session: SessionDep, token: ManageToken
+    *,
+    request: Request,
+    session: SessionDep,
+    token: ManageToken,
+    business: ManageBusiness = None,
 ) -> Response:
     _ = request
-    text = await public.booking_ics(session, token)
+    text = await public.booking_ics(session, token, business=business)
     return Response(
         content=text,
         media_type="text/calendar; charset=utf-8",
