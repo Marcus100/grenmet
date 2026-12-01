@@ -44,6 +44,19 @@ function fixture() {
   return root;
 }
 
+test("a trailing slash names the same page as the bare path", () => {
+  const root = fixture();
+  assert.equal(
+    resolveStaticFile(root, "/quickstart/"),
+    path.join(root, "quickstart.html")
+  );
+  assert.equal(
+    resolveStaticFile(root, "/appendix/"),
+    path.join(root, "appendix", "index.html")
+  );
+  assert.equal(resolveStaticFile(root, "/"), path.join(root, "index.html"));
+});
+
 test("maps / and /page to the exported HTML files", () => {
   const root = fixture();
   assert.equal(resolveStaticFile(root, "/"), path.join(root, "index.html"));

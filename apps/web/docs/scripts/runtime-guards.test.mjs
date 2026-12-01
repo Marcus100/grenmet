@@ -8,6 +8,54 @@ import { test } from "node:test";
 import { assertNodeRuntime } from "./static-export.mjs";
 
 const LOCAL_IMPORT = /from "\.\/([^"]+)"/gu;
+const ENV_CLIENT_KEY = /^ {4}(NEXT_PUBLIC_[A-Z_]+):/gmu;
+const DOCKER_ARG = /^ARG (NEXT_PUBLIC_[A-Z_]+)=/gmu;
+const WORKFLOW_BUILD_ARG = /^ {12}(NEXT_PUBLIC_[A-Z_]+)=/gmu;
+const DOCKER_BUILD_ARG_FOR_DOCS =
+  /NEXT_PUBLIC_API_URL=\$\{\{ matrix\.image == 'web-docs'/u;
+const DOCKER_TURNSTILE_FOR_DOCS =
+  /NEXT_PUBLIC_TURNSTILE_SITE_KEY=\$\{\{ matrix\.image == 'web-docs' && vars\.NEXT_PUBLIC_TURNSTILE_SITE_KEY/u;
+// Public settings the docs schema reads that CI deliberately does not set: the
+// site has analytics off unless a key is configured.
+const UNSET_IN_CI = new Set([
+  "NEXT_PUBLIC_POSTHOG_KEY",
+  "NEXT_PUBLIC_POSTHOG_HOST",
+]);
+
+test("Turbo caches the static export: out/** is a build output", () => {
+  const build = JSON.parse(read("../turbo.json")).tasks.build;
+  assert.ok(build.outputs.includes("out/**"), "out/** must be a build output");
+  assert.ok(
+    build.env.includes("CF_PAGES_BRANCH"),
+    "the API origin depends on it"
+  );
+});
+
+test("the docs image gets every compiled-in public setting from the workflow", () => {
+  const workflow = read("../../../../.github/workflows/build-web-images.yml");
+  const docsEnv = [...read("../src/lib/env.ts").matchAll(ENV_CLIENT_KEY)].map(
+    ([, key]) => key
+  );
+  const passed = new Set(
+    [...workflow.matchAll(WORKFLOW_BUILD_ARG)].map(([, key]) => key)
+  );
+  const declared = new Set(
+    [...read("../Dockerfile").matchAll(DOCKER_ARG)].map(([, key]) => key)
+  );
+  for (const key of new Set(docsEnv)) {
+    if (UNSET_IN_CI.has(key)) continue;
+    assert.ok(
+      passed.has(key),
+      `build-web-images.yml must pass ${key} as a build arg`
+    );
+    assert.ok(
+      declared.has(key),
+      `apps/web/docs/Dockerfile must declare ARG ${key}`
+    );
+  }
+  assert.match(workflow, DOCKER_BUILD_ARG_FOR_DOCS);
+  assert.match(workflow, DOCKER_TURNSTILE_FOR_DOCS);
+});
 const SENTRY_DELETE_MAPS = /deleteSourcemapsAfterUpload: true/u;
 const MAP_FILE_CHECK = /endsWith\("\.map"\)/u;
 const REQUIRED_VERSION_MESSAGE = /Requires Node\.js 24\.2/u;

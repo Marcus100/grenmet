@@ -3,7 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"]
+      "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "out/**"]
     }
   }
 }

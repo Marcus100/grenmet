@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { submitPageFeedback } from "@/lib/page-feedback";
 
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
+
 const API = "https://api.staging.barrels.gd";
 const input = { pagePath: "/quickstart", helpful: true };
 
@@ -72,12 +75,32 @@ describe("submitPageFeedback", () => {
     });
   });
 
-  it("maps a server error to a generic message", async () => {
+  it("maps a server error to a generic message and reports it with its status", async () => {
     respond(503, { detail: "down" });
     await expect(submitPageFeedback({ apiUrl: API, input })).resolves.toEqual({
       ok: false,
       message: "We could not save your feedback.",
     });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [reported, area] = reportError.mock.calls[0] ?? [];
+    expect(area).toBe("docs-feedback-api");
+    expect(reported).toMatchObject({ status: 503 });
+  });
+
+  it("reports a 502 from the API too", async () => {
+    reportError.mockClear();
+    respond(502, { detail: "bad gateway" });
+    await submitPageFeedback({ apiUrl: API, input });
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report the expected refusals (400 and 429)", async () => {
+    reportError.mockClear();
+    respond(400, { detail: "bad token" });
+    await submitPageFeedback({ apiUrl: API, input });
+    respond(429, { detail: "slow down" });
+    await submitPageFeedback({ apiUrl: API, input });
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("throws network failures so the form can report them", async () => {

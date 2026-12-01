@@ -12,6 +12,7 @@ import { assertNodeRuntime } from "./static-export.mjs";
 assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const LEADING_SLASHES = /^\/+/u;
+const TRAILING_SLASHES = /\/+$/u;
 
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -42,7 +43,11 @@ export function resolveStaticFile(root, urlPath) {
   } catch {
     return null;
   }
-  const relative = decoded.replace(LEADING_SLASHES, "");
+  // `/quickstart/` and `/quickstart` name the same page: drop the trailing slash
+  // before trying `quickstart.html` and `quickstart/index.html`.
+  const relative = decoded
+    .replace(LEADING_SLASHES, "")
+    .replace(TRAILING_SLASHES, "");
   const candidates =
     relative === ""
       ? ["index.html"]
