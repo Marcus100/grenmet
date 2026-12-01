@@ -88,7 +88,7 @@ agent instructions. Nothing here relaxes a root rule.
 - With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
 - Promotion to staging: the Scrum Master opens the `dev → staging` PR at the
-  Tuesday 09:00 cut, or when the owner asks for a release on request (owner,
+  weekly release cut, or when the owner asks for a release on request (owner,
   29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and do not
   open the promotion PR on their own after ordinary merges. At the cut, or
   when the owner asks, create or update the `dev → staging` PR with a recap,
