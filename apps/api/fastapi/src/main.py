@@ -33,6 +33,7 @@ from src.auth.browser import router as browser_auth_router
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.modern import router as modern_auth_router
 from src.auth.onboarding_router import router as onboarding_router
+from src.auth.routers.admin import router as auth_admin_router
 from src.auth.routers.login import router as login_router
 from src.auth.routers.permissions import router as permissions_router
 from src.auth.routers.role_assignments import router as role_assignments_router
@@ -163,6 +164,7 @@ def _operation_domain(route: APIRoute) -> str:
         "roles",
         "permissions",
         "role-assignments",
+        "admin-roles",
         "2fa",
         "browser-auth",
         "modern-auth",
@@ -335,6 +337,10 @@ OPENAPI_TAGS = [
         "description": "Role assignment administration operations.",
     },
     {"name": "roles", "description": "Role administration operations."},
+    {
+        "name": "admin-roles",
+        "description": "Admin console roles, role grants and people (ADR-0070).",
+    },
     {"name": "staff-setup", "description": "Staff setup and configuration operations."},
     {"name": "transport", "description": "Transport timetable operations."},
     {
@@ -579,6 +585,7 @@ _LEGACY_MOUNTS: dict[str, Mount] = {
         _legacy("auth.roles", roles_router),
         _legacy("auth.permissions", permissions_router),
         _legacy("auth.role_assignments", role_assignments_router),
+        _legacy("auth.admin", auth_admin_router),
         _legacy("billing.billing", billing_router),
         _legacy("billing.invoices", billing_invoice_router),
         _legacy("rewards.rewards", rewards_router),
