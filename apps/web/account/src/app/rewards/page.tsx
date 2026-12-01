@@ -62,8 +62,8 @@ interface PageProps {
 export default async function RewardsPage({ searchParams }: PageProps) {
   const session = await requireSession("/rewards");
   const [cards, badges, passport, achievements, streak] = await Promise.all([
-    listMyRewardCards(session.accessToken),
-    listMyBadges(session.accessToken),
+    load("rewards-cards", () => listMyRewardCards(session.accessToken)),
+    load("rewards-badges", () => listMyBadges(session.accessToken)),
     load("rewards-passport", () => getMyPassport(session.accessToken)),
     load("rewards-achievements", () => listMyAchievements(session.accessToken)),
     load("rewards-streak", () => getMyStreak(session.accessToken)),
@@ -91,57 +91,75 @@ export default async function RewardsPage({ searchParams }: PageProps) {
       <PassportSection trails={passport} />
       <AchievementsSection achievements={achievements} />
       <SettingsSection title="Your cards">
-        {cards.length === 0 ? (
+        {cards.ok ? null : (
+          <p className="text-muted-foreground py-5 text-sm" role="alert">
+            Your cards could not be loaded just now. Refresh the page to try
+            again.
+          </p>
+        )}
+        {cards.ok && cards.data.length === 0 ? (
           <p className="text-muted-foreground py-5 text-sm">
             No stamps yet. Cards fill when you are admitted at an event run by a
             business that offers rewards.
           </p>
         ) : null}
-        {cards.map((card) => (
-          <SettingsRow
-            action={
-              card.can_redeem ? (
-                <form action={redeemCard}>
-                  <input
-                    name="program_id"
-                    type="hidden"
-                    value={card.program_id}
-                  />
-                  <button className={BUTTON} type="submit">
-                    Redeem
-                  </button>
-                </form>
-              ) : null
-            }
-            description={`${card.organisation_name} · ${card.balance} of ${card.stamps_required} stamps · ${card.reward_description}`}
-            key={card.program_id}
-            title={card.program_name}
-          >
-            <div className="flex flex-wrap gap-2">
-              {card.pending > 0 ? (
-                <StatusBadge tone="neutral">{card.pending} pending</StatusBadge>
-              ) : null}
-              {card.open_redemption_code ? (
-                <StatusBadge tone="on">
-                  Show staff code {card.open_redemption_code}
-                </StatusBadge>
-              ) : null}
-            </div>
-          </SettingsRow>
-        ))}
+        {cards.ok
+          ? cards.data.map((card) => (
+              <SettingsRow
+                action={
+                  card.can_redeem ? (
+                    <form action={redeemCard}>
+                      <input
+                        name="program_id"
+                        type="hidden"
+                        value={card.program_id}
+                      />
+                      <button className={BUTTON} type="submit">
+                        Redeem
+                      </button>
+                    </form>
+                  ) : null
+                }
+                description={`${card.organisation_name} · ${card.balance} of ${card.stamps_required} stamps · ${card.reward_description}`}
+                key={card.program_id}
+                title={card.program_name}
+              >
+                <div className="flex flex-wrap gap-2">
+                  {card.pending > 0 ? (
+                    <StatusBadge tone="neutral">
+                      {card.pending} pending
+                    </StatusBadge>
+                  ) : null}
+                  {card.open_redemption_code ? (
+                    <StatusBadge tone="on">
+                      Show staff code {card.open_redemption_code}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+              </SettingsRow>
+            ))
+          : null}
       </SettingsSection>
       <SettingsSection title="Trust badges">
-        {badges.map((badge) => (
-          <SettingsRow
-            description={badge.description}
-            key={badge.key}
-            title={badge.label}
-          >
-            <StatusBadge tone={badge.earned ? "on" : "off"}>
-              {badgeStatus(badge)}
-            </StatusBadge>
-          </SettingsRow>
-        ))}
+        {badges.ok ? null : (
+          <p className="text-muted-foreground py-5 text-sm" role="alert">
+            Trust badges could not be loaded just now. Refresh the page to try
+            again.
+          </p>
+        )}
+        {badges.ok
+          ? badges.data.map((badge) => (
+              <SettingsRow
+                description={badge.description}
+                key={badge.key}
+                title={badge.label}
+              >
+                <StatusBadge tone={badge.earned ? "on" : "off"}>
+                  {badgeStatus(badge)}
+                </StatusBadge>
+              </SettingsRow>
+            ))
+          : null}
       </SettingsSection>
     </AccountPage>
   );
