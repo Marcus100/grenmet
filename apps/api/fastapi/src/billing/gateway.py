@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 from .exceptions import (
     BillingLiveModeRefusedError,
     BillingNotConfiguredError,
+    BillingPortalNotConfiguredError,
     BillingProviderError,
     InvalidStripeWebhookError,
 )
@@ -81,6 +82,10 @@ class StripeGateway(Protocol):
     def get_app_subscription_checkout(
         self, *, session_id: str
     ) -> CheckoutSessionState: ...
+
+    def create_billing_portal_session(
+        self, *, customer_id: str, return_url: str
+    ) -> str: ...
 
     def construct_webhook_event(
         self, *, payload: bytes, signature: str
@@ -212,6 +217,34 @@ class StripeSdkGateway:
             status=session.status or "",
             url=session.url if session.status == "open" else None,
         )
+
+    def create_billing_portal_session(
+        self, *, customer_id: str, return_url: str
+    ) -> str:
+        """A Stripe Customer Portal session for one customer, returning to ``return_url``
+        (the studio plan page). The key guard runs first, so a wrong-mode key sends
+        nothing. A portal with no saved configuration is reported as not set up."""
+        secret_key = self._stripe_key()
+        try:
+            client = stripe.StripeClient(secret_key, max_network_retries=2)
+            with provider_health.watch(
+                "stripe",
+                "billing-portal",
+                errors=(stripe.APIConnectionError, stripe.APIError),
+            ):
+                session = client.v1.billing_portal.sessions.create(
+                    {"customer": customer_id, "return_url": return_url}
+                )
+        except stripe.InvalidRequestError as exc:
+            if "default configuration" in str(exc).lower():
+                logger.error("Stripe Customer Portal is not configured")
+                raise BillingPortalNotConfiguredError() from exc
+            raise BillingProviderError("Stripe billing portal request failed") from exc
+        except stripe.StripeError as exc:
+            raise BillingProviderError("Stripe billing portal request failed") from exc
+        if not session.url:
+            raise BillingProviderError("Stripe did not return a billing portal URL")
+        return str(session.url)
 
     def _stripe_key(self) -> str:
         return _require_stripe_key(

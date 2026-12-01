@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/studio-api", () => ({
+  createBillingPortalSession: vi.fn(),
   findOrganisation: vi.fn(),
   startAppSubscriptionCheckout: vi.fn(),
 }));
@@ -17,10 +18,11 @@ vi.mock("@/lib/studio-api", () => ({
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import {
+  createBillingPortalSession,
   findOrganisation,
   startAppSubscriptionCheckout,
 } from "@/lib/studio-api";
-import { startSubscriptionAction } from "./actions";
+import { openBillingPortalAction, startSubscriptionAction } from "./actions";
 
 const SLUG = "sea-salt";
 const IDLE = { status: "idle" } as const;
@@ -161,4 +163,86 @@ describe("startSubscriptionAction", () => {
     );
     await expect(startSubscriptionAction(IDLE, form())).rejects.toThrow("boom");
   });
+});
+
+describe("openBillingPortalAction", () => {
+  const PORTAL = "https://billing.stripe.com/p/session/test_portal_123";
+
+  it("opens the Stripe billing page for the organisation's own customer", async () => {
+    vi.mocked(createBillingPortalSession).mockResolvedValue({ url: PORTAL });
+    await expect(openBillingPortalAction(IDLE, form())).rejects.toThrow(
+      "NEXT_REDIRECT"
+    );
+    expect(createBillingPortalSession).toHaveBeenCalledWith("tok", ORG_ID);
+    expect(redirect).toHaveBeenCalledWith(PORTAL);
+  });
+
+  it("refuses a member before any billing call", async () => {
+    role("member");
+    const result = await openBillingPortalAction(IDLE, form());
+    expect(result).toMatchObject({
+      status: "error",
+      kind: "forbidden",
+      message: "Only the business owner or an admin can manage the plan.",
+    });
+    expect(createBillingPortalSession).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("refuses a slug that is not a business slug, before any call", async () => {
+    const result = await openBillingPortalAction(IDLE, form("../evil"));
+    expect(result).toMatchObject({ status: "error", kind: "not_found" });
+    expect(createBillingPortalSession).not.toHaveBeenCalled();
+  });
+
+  it("sends a signed-out person to sign in, keeping the plan page", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    await expect(openBillingPortalAction(IDLE, form())).rejects.toThrow(
+      "NEXT_REDIRECT"
+    );
+    expect(redirect).toHaveBeenCalledWith(
+      `/signin?${new URLSearchParams({ returnTo: `/studio/${SLUG}/plan` })}`
+    );
+    expect(createBillingPortalSession).not.toHaveBeenCalled();
+  });
+
+  it("shows 'Billing is not switched on yet.' for a 503, and does not report it", async () => {
+    vi.mocked(createBillingPortalSession).mockRejectedValue(apiError(503));
+    const result = await openBillingPortalAction(IDLE, form());
+    expect(result).toMatchObject({
+      status: "error",
+      kind: "unavailable",
+      message: "Billing is not switched on yet.",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a server fault and shows a plain message", async () => {
+    const error = apiError(500);
+    vi.mocked(createBillingPortalSession).mockRejectedValue(error);
+    const result = await openBillingPortalAction(IDLE, form());
+    expect(result).toMatchObject({
+      status: "error",
+      message: "The plan is not available right now.",
+    });
+    expect(reportError).toHaveBeenCalledWith(error, "studio");
+  });
+
+  it.each([
+    "https://evil.example/billing",
+    "https://checkout.stripe.com/c/pay/cs_test_123",
+    "http://billing.stripe.com/p/session/x",
+  ])(
+    "refuses a portal URL %s that is not Stripe's billing page",
+    async (url) => {
+      vi.mocked(createBillingPortalSession).mockResolvedValue({ url });
+      const result = await openBillingPortalAction(IDLE, form());
+      expect(result).toMatchObject({
+        status: "error",
+        message: "Billing did not return the billing page.",
+      });
+      expect(redirect).not.toHaveBeenCalled();
+      expect(reportError).toHaveBeenCalled();
+    }
+  );
 });

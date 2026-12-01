@@ -6,6 +6,7 @@ import {
   BARRELS_SUPPORT_HREF,
 } from "@barrelsgd/ui/lib/support";
 import type { Metadata } from "next";
+import { ManageBillingButton } from "@/components/studio/plan/manage-billing-button";
 import { StartSubscriptionButton } from "@/components/studio/plan/start-subscription-button";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD } from "@/components/studio/studio-ui";
@@ -15,8 +16,10 @@ import {
   PLAN_ADMIN_REQUIRED,
 } from "@/lib/billing-errors";
 import {
+  BILLING_CANCEL_NOTE,
   BOOKINGS_PLAN_KEY,
   bookingsSubscription,
+  canOpenBillingPortal,
   checkoutAction,
   checkoutReturn,
   checkoutReturnCopy,
@@ -175,6 +178,12 @@ export default async function PlanPage({
         )}
         {action ? (
           <StartSubscriptionButton label={action.label} orgSlug={orgSlug} />
+        ) : null}
+        {read.ok && canOpenBillingPortal(state) ? (
+          <div className="space-y-2">
+            <ManageBillingButton orgSlug={orgSlug} />
+            <p className="text-foreground/80 text-sm">{BILLING_CANCEL_NOTE}</p>
+          </div>
         ) : null}
         {comingSoon ? (
           <EmptyState
