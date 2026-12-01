@@ -131,6 +131,7 @@
       },
       "variables": {
         "CORE_PGDATA_VOLUME": "PostgreSQL 18 data volume (docs/operations/postgres-18-upgrade.md): set on each environment at its upgrade, absent before. Move to shared once both run 18.",
+        "BILLING_STRIPE_LIVE_ENABLED": "App subscription live money switch (ADR-0065 Going live, issue #2234); off when absent. Production only: render-env.py refuses true on staging.",
         "BOOKINGS_SELF_SIGNUP_ENABLED": "Bookings business self sign-up switch (ADR-0066, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "NEWSLETTER_DIGEST_ENABLED": "Daily climate newsletter switch (ADR-0052, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",

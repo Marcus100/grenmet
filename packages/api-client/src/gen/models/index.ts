@@ -3457,6 +3457,7 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
+export type { ClientErrorReport } from "./ClientErrorReport.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";
@@ -8394,6 +8395,16 @@ export type {
   MonitoringGetProbeStatus429,
   MonitoringGetProbeStatus503,
 } from "./MonitoringGetProbe.js";
+export type {
+  MonitoringReportClientErrorBody,
+  MonitoringReportClientErrorOptions,
+  MonitoringReportClientErrorResponse,
+  MonitoringReportClientErrorResponses,
+  MonitoringReportClientErrorStatus204,
+  MonitoringReportClientErrorStatus413,
+  MonitoringReportClientErrorStatus422,
+  MonitoringReportClientErrorStatus429,
+} from "./MonitoringReportClientError.js";
 export type { MovementKind } from "./MovementKind.js";
 export { movementKind } from "./MovementKind.js";
 export type { MyDeductionPublic } from "./MyDeductionPublic.js";

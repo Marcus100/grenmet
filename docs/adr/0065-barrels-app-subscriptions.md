@@ -162,7 +162,11 @@ events tickets, not for Barrels' subscriptions.
 
 ## Going live
 
-The live switch (`BILLING_STRIPE_LIVE_ENABLED`, default off, `docs/env.md`) is built.
+The live switch (`BILLING_STRIPE_LIVE_ENABLED`, default off, `docs/env.md`) is built,
+and the deploy now passes it to the API: `deploy.yml` reads the production GitHub
+environment variable and `docker-compose.deploy.yml` hands it to the `api` container.
+`render-env.py` stops the deploy if the switch and the key disagree: `true` needs an
+`sk_live_` key, a live key needs `true`, and staging refuses `true`.
 Flipping it does not clear the ADR-0027 live gate: the owner still settles the payout
 route, the charge model, the tax and licence checks, the fee statement and a
 reconciliation before live money moves. With the switch on, only `sk_live_` keys and
@@ -180,8 +184,9 @@ Owner steps, in order:
    `customer.subscription.deleted`, `invoice.payment_failed`. Keep its signing secret.
 3. Set the production secrets: `BILLING_STRIPE_SECRET_KEY` (`sk_live_...`),
    `BILLING_STRIPE_WEBHOOK_SECRET` (the live `whsec_...`) and `BILLING_STRIPE_PRICES`
-   (`bookings-monthly:XCD` to the live price id). Then set `BILLING_STRIPE_LIVE_ENABLED=true`.
-   The deploy file must pass the switch through (see the PR that added it).
+   (`bookings-monthly:XCD` to the live price id), and set the production variable
+   `BILLING_STRIPE_LIVE_ENABLED=true` at the same time: the deploy refuses a live key
+   with the switch off.
 4. Check that production has no app subscription rows from test mode. A test customer,
    session or subscription id is not valid in live mode, so such a row must be
    cancelled or removed by the owner before the switch is flipped.

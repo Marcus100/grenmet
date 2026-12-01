@@ -181,6 +181,43 @@ describe("choices are remembered in the link", () => {
   });
 });
 
+describe("the waitlist email's date link (#2250)", () => {
+  const WED = "2027-01-06T13:30:00Z";
+
+  it("opens on the linked date, then replaces it with the day the visitor picks", async () => {
+    const user = userEvent.setup();
+    loadSlots.mockResolvedValue({
+      ok: true,
+      data: {
+        timezone: "America/Grenada",
+        slots: [
+          { starts_at: TUE, ends_at: "2027-01-05T14:30:00Z" },
+          { starts_at: WED, ends_at: "2027-01-06T14:30:00Z" },
+        ],
+      },
+    });
+    window.history.replaceState(
+      null,
+      "",
+      `/choices-studio?service=${LASHES}&date=2027-01-05`
+    );
+    // The host gives the email's date as the first day on first open.
+    renderFlow({ initialDay: "2027-01-05", initialServiceId: LASHES });
+    await user.click(screen.getByRole("button", CONTINUE));
+    expect(
+      await screen.findByRole("radio", { name: "Tue 5 Jan" })
+    ).toBeChecked();
+    expect(linked().searchParams.get("day")).toBe("2027-01-05");
+    expect(linked().searchParams.has("date")).toBe(false);
+
+    await user.click(screen.getByRole("radio", { name: "Wed 6 Jan" }));
+
+    // A reload now restores Wednesday: the old date is gone from the link.
+    expect(linked().searchParams.get("day")).toBe("2027-01-06");
+    expect(linked().searchParams.has("date")).toBe(false);
+  });
+});
+
 describe("the recap keeps the time on a phone", () => {
   it("names the time, with a short date, on steps 2 and 3", async () => {
     const user = userEvent.setup();

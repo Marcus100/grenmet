@@ -47,6 +47,7 @@ import { ReminderForm } from "@/components/studio/settings/reminder-form";
 import { ServiceForm } from "@/components/studio/settings/service-form";
 import { NobodyDoesNotice } from "@/components/studio/settings/settings-ui";
 import { TimeOffSection } from "@/components/studio/settings/time-off";
+import { WaitlistForm } from "@/components/studio/settings/waitlist-form";
 import { businessTypeLabel } from "@/lib/business-types";
 import type { ExampleService } from "@/lib/deposit-rule";
 import type { GalleryPhotoView } from "@/lib/gallery-photo";
@@ -67,6 +68,7 @@ export const SETTINGS_SECTIONS = [
   { id: "services", label: "Services" },
   { id: "people", label: "People" },
   { id: "payments", label: "Payments" },
+  { id: "waitlist", label: "Waitlist" },
   { id: "contact", label: "Contact" },
   { id: "calendar", label: "Calendar" },
 ] as const;
@@ -599,6 +601,34 @@ export function PaymentsSection({
         <PaymentsSummary currency={currency} profile={profile} />
       ) : null}
       {wipay ?? null}
+    </Section>
+  );
+}
+
+/** The waitlist switch (#2054), read from the settings flag. */
+export function WaitlistSection({
+  editable,
+  enabled,
+  orgSlug,
+}: {
+  editable: boolean;
+  enabled: boolean;
+  orgSlug: string;
+}) {
+  return (
+    <Section
+      description="Off by default. Customers can join a waitlist for a fully booked day only while it is on."
+      id="waitlist"
+      title="Waitlist"
+    >
+      {editable ? (
+        <WaitlistForm enabled={enabled} orgSlug={orgSlug} />
+      ) : (
+        <p>
+          The waitlist is {enabled ? "on" : "off"}. Ask an owner or admin to
+          change it.
+        </p>
+      )}
     </Section>
   );
 }
