@@ -80,3 +80,30 @@ describe("scrubSentryEvent tags", () => {
     expect(event.tags).toEqual({ area: "offline-sync" });
   });
 });
+
+describe("scrubSentryEvent area and digest of a phone-app report", () => {
+  it("keeps a schema-shaped area and digest on a phone-app report", () => {
+    const event = scrubSentryEvent({
+      tags: { app: "printix", area: "offline-sync", digest: "9f2c4a7b1e0d" },
+    });
+    expect(event.tags).toEqual({
+      app: "printix",
+      area: "offline-sync",
+      digest: "9f2c4a7b1e0d",
+    });
+  });
+
+  it("drops an area or digest that breaks the schema on a phone-app report", () => {
+    const event = scrubSentryEvent({
+      tags: { app: "printix", area: "Scan Value 4711", digest: "NOT-HEX" },
+    });
+    expect(event.tags).toEqual({ app: "printix" });
+  });
+
+  it("keeps a web event's own area and digest values", () => {
+    const event = scrubSentryEvent({
+      tags: { area: "Checkout_Flow", digest: "1234567890" },
+    });
+    expect(event.tags).toEqual({ area: "Checkout_Flow", digest: "1234567890" });
+  });
+});

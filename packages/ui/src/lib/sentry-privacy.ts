@@ -74,6 +74,15 @@ const CLIENT_ERROR_TAG_RULES = new Map<string, RegExp>([
   ["release", /^[A-Za-z0-9._+-]{1,32}$/u],
 ]);
 
+/**
+ * `area` and `digest` of a phone-app report (an event that carries `app`) follow
+ * the API intake's schema. Web events keep their own area and digest values, so
+ * these rules apply only when `app` is present. Mirrors `CLIENT_ERROR_AREA` and
+ * `CLIENT_ERROR_DIGEST` in apps/api/fastapi/src/monitoring/schemas.py.
+ */
+const PHONE_APP_AREA = /^[a-z][a-z0-9-]{1,39}$/u;
+const PHONE_APP_DIGEST = /^[0-9a-f]{8,64}$/u;
+
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
 /** UUID or short token; rejects emails, names and anything with spaces or "@". */
@@ -93,9 +102,16 @@ function keepUserId(user: unknown): { id: string } | undefined {
 
 function keepSafeTags(tags: unknown): Record<string, string> | undefined {
   if (!tags || typeof tags !== "object") return undefined;
+  const entries = Object.entries(tags);
+  const phoneAppReport = entries.some(
+    ([key, value]) => key === "app" && typeof value === "string"
+  );
   const kept = Object.fromEntries(
-    Object.entries(tags).filter(([key, value]) => {
+    entries.filter(([key, value]) => {
       if (typeof value !== "string") return false;
+      if (phoneAppReport && key === "area") return PHONE_APP_AREA.test(value);
+      if (phoneAppReport && key === "digest")
+        return PHONE_APP_DIGEST.test(value);
       const clientRule = CLIENT_ERROR_TAG_RULES.get(key);
       if (clientRule) return clientRule.test(value);
       return SAFE_TAGS.has(key) && (key !== "user_id" || isOpaqueId(value));

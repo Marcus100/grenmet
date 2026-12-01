@@ -7,6 +7,12 @@
  * Repeats of one error are coalesced. A report that cannot be sent (no signal,
  * a server that is not ready) waits in the phone's storage, at most QUEUE_LIMIT
  * reports, and is dropped once it is older than a day.
+ *
+ * A refused or failed send is retried by a timer, after a wait that doubles from
+ * 30 s to 10 min (or follows Retry-After, at least 1 s). Until that wait ends,
+ * only the retry timer sends: a new error or a flush just queues, so a busy or
+ * failing server is not hit every few seconds. A stalled request gives up after
+ * 15 s and counts as a failure.
  */
 import { ERROR_REPORT_EVENT } from "./report-error";
 
@@ -20,6 +26,10 @@ const DEFAULT_FLUSH_DELAY_MS = 5000;
 /** First retry delay after a refused or failed send; doubles each time, up to the cap. */
 const RETRY_BASE_MS = 30_000;
 const RETRY_MAX_MS = 600_000;
+/** The shortest wait after a refusal, whatever Retry-After says (0 included). */
+const RETRY_MIN_MS = 1000;
+/** A request that has not answered by then is abandoned as a failure. */
+const FETCH_TIMEOUT_MS = 15_000;
 const DIGITS = /^\d+$/u;
 
 const AREA_RULE = /^[a-z][a-z0-9-]{1,39}$/u;
@@ -156,6 +166,8 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  // Earliest time a send other than the retry timer may start (after a refusal).
+  let notBefore = 0;
   let sending = false;
   let disposed = false;
 
@@ -188,7 +200,6 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     return Number.isFinite(at) && clock() - at <= MAX_AGE_MS;
   };
 
-  /** Adds to the queue: a matching waiting report takes the count, the rest are bounded. */
   /**
    * Adds to the queue. Waiting rows for the same error take the count up to
    * QUEUE_LIMIT; the remainder becomes a new row, so no occurrence is lost.
@@ -231,20 +242,27 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
       count: report.count,
       ...(report.release ? { release: report.release } : {}),
     };
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      keepalive: true,
-      credentials: "omit",
-    });
-    return {
-      status: response.status,
-      retryAfterMs: retryAfterMilliseconds(
-        response.headers.get("retry-after"),
-        clock()
-      ),
-    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        keepalive: true,
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      return {
+        status: response.status,
+        retryAfterMs: retryAfterMilliseconds(
+          response.headers.get("retry-after"),
+          clock()
+        ),
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   /**
@@ -257,10 +275,14 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     }
     failures += 1;
     const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (failures - 1));
-    const delay = Math.min(RETRY_MAX_MS, retryAfterMs ?? backoff);
+    const delay = Math.min(
+      RETRY_MAX_MS,
+      Math.max(RETRY_MIN_MS, retryAfterMs ?? backoff)
+    );
+    notBefore = clock() + delay;
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
-      void sendQueue();
+      void sendQueue(true);
     }, delay);
   };
 
@@ -282,14 +304,17 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     );
   };
 
-  /** Sends the queue oldest first. Stops at a network failure or a busy server; drops refused reports. */
-  const sendQueue = async (): Promise<void> => {
+  /**
+   * Sends the queue oldest first. Stops at a failure, leaving the rest for the
+   * retry timer; drops refused reports. Only the retry timer (`fromRetry`) may send
+   * before `notBefore`.
+   */
+  const sendQueue = async (fromRetry = false): Promise<void> => {
     if (sending || disposed || navigator.onLine === false) {
       return;
     }
-    if (retryTimer !== undefined) {
-      clearTimeout(retryTimer);
-      retryTimer = undefined;
+    if (!fromRetry && clock() < notBefore) {
+      return;
     }
     sending = true;
     try {
@@ -307,8 +332,13 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
         try {
           outcome = await post({ ...next });
         } catch {
-          // No signal (or the request failed): keep it and retry after a backoff.
-          scheduleRetry(undefined);
+          // No signal, a failed request or a timeout: keep it and retry after a backoff.
+          if (!disposed) {
+            scheduleRetry(undefined);
+          }
+          return;
+        }
+        if (disposed) {
           return;
         }
         if (outcome.status === 429 || outcome.status >= 500) {
@@ -317,6 +347,7 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
           return;
         }
         failures = 0;
+        notBefore = 0;
         dropSubmitted(next.id, submitted);
       }
     } finally {

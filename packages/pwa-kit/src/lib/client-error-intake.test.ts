@@ -276,7 +276,7 @@ describe("installErrorIntake: offline queue", () => {
     expect(queued()).toHaveLength(1);
   });
 
-  it("keeps a report the server could not take yet (503) and drops one it refuses (422)", async () => {
+  it("keeps a report the server could not take yet (503)", async () => {
     vi.stubGlobal(
       "fetch",
       fakeFetch(() => 503)
@@ -285,12 +285,14 @@ describe("installErrorIntake: offline queue", () => {
     reportError(new TypeError("a"), "offline-sync");
     await settle();
     expect(queued()).toHaveLength(1);
+  });
 
-    window.localStorage.clear();
+  it("drops a report the server refuses (422)", async () => {
     vi.stubGlobal(
       "fetch",
       fakeFetch(() => 422)
     );
+    install();
     reportError(new RangeError("b"), "offline-sync");
     await settle();
     expect(queued()).toEqual([]);
@@ -599,5 +601,227 @@ describe("installErrorIntake: memory fallback", () => {
     await settle();
     expect(bodies).toHaveLength(2);
     expect(bodies[1]?.count).toBe(3);
+  });
+});
+
+describe("installErrorIntake: the wait after a refusal", () => {
+  const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
+  const freshRow = (id: string, count = 1) => ({
+    id,
+    app: "printix",
+    area: "offline-sync",
+    error_class: "TypeError",
+    occurred_at: new Date(T0 - 60_000).toISOString(),
+    count,
+  });
+  type Reply = { status: number; retryAfter?: string } | "offline";
+
+  /** Answers each request in turn; the last reply repeats. Records when each arrived. */
+  function serve(...replies: Reply[]) {
+    const calls: number[] = [];
+    let index = 0;
+    const fetchMock = vi.fn(() => {
+      calls.push(Date.now());
+      const reply: Reply = replies[Math.min(index, replies.length - 1)] ?? {
+        status: 204,
+      };
+      index += 1;
+      if (reply === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      const headers = reply.retryAfter
+        ? { "Retry-After": reply.retryAfter }
+        : undefined;
+      return Promise.resolve(
+        new Response(null, { status: reply.status, headers })
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return calls;
+  }
+
+  const installClock = (
+    overrides: Partial<Parameters<typeof installErrorIntake>[0]> = {}
+  ) => install({ now: () => Date.now(), ...overrides });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("honours a Retry-After given as an HTTP date", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve(
+      { status: 429, retryAfter: new Date(T0 + 5000).toUTCString() },
+      { status: 204 }
+    );
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("doubles the wait from 30 s to 60 s and caps it at 10 min", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 503 });
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    const gaps = [30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000];
+    let expected = 1;
+    for (const gap of gaps) {
+      await vi.advanceTimersByTimeAsync(gap - 1);
+      expect(calls).toHaveLength(expected);
+      await vi.advanceTimersByTimeAsync(1);
+      expected += 1;
+      expect(calls).toHaveLength(expected);
+    }
+  });
+
+  it("starts the backoff again after a success", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve(
+      { status: 503 },
+      { status: 503 },
+      { status: 204 },
+      { status: 503 }
+    );
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toHaveLength(3);
+
+    reportError(new TypeError("later"), "offline-sync");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(calls).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toHaveLength(5);
+  });
+
+  it("clears the retry timer on dispose", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 503 });
+
+    const dispose = installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+    dispose();
+    disposers.pop();
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("does not post a new error before the wait ends", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 503, retryAfter: "30" }, { status: 204 });
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    reportError(new TypeError("y"), "offline-sync");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("floors a Retry-After of 0 so the retries do not spin", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 429, retryAfter: "0" }, { status: 204 });
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("schedules no retry for a send that was in flight when disposed", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    let answer: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const dispose = installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    dispose();
+    disposers.pop();
+    answer(new Response(null, { status: 503 }));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("installErrorIntake: a stalled connection", () => {
+  it("gives up after 15 s and retries with the backoff", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.UTC(2026, 11, 1, 12, 0, 0));
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([
+        {
+          id: "stall",
+          app: "printix",
+          area: "offline-sync",
+          error_class: "TypeError",
+          occurred_at: new Date(Date.now() - 60_000).toISOString(),
+          count: 1,
+        },
+      ])
+    );
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        attempts += 1;
+        if (attempts > 1) {
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError"))
+          );
+        });
+      })
+    );
+
+    install({ now: () => Date.now() });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(attempts).toBe(2);
+    expect(queued()).toEqual([]);
+    vi.useRealTimers();
   });
 });
