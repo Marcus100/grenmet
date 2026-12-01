@@ -23,21 +23,30 @@ jobs:
     permissions:
       contents: read
       issues: write
+      # Read the body of the PR each pushed merge commit came from (#2163).
+      pull-requests: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
           sparse-checkout: scripts/ci
+          persist-credentials: false
       - name: Close issues named by closing keywords
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SERVER: ${{ github.server_url }}
         run: |
-          node scripts/ci/closing-issues.mjs "$GITHUB_EVENT_PATH" | while read -r issue sha; do
+          set -o pipefail
+          node scripts/ci/closing-issues.mjs "$GITHUB_EVENT_PATH" | while read -r issue sha pr; do
             state=$(gh issue view "$issue" --json state --jq .state 2>/dev/null || echo MISSING)
             if [ "$state" != "OPEN" ]; then
               echo "#$issue: $state, skipped"
               continue
             fi
-            gh issue close "$issue" --comment "Closed by $SERVER/$GH_REPO/commit/$sha on \`dev\`. It reaches staging and main through the normal promotion flow."
+            if [ -n "$pr" ]; then
+              source="pull request #$pr (merged as $SERVER/$GH_REPO/commit/$sha)"
+            else
+              source="$SERVER/$GH_REPO/commit/$sha"
+            fi
+            gh issue close "$issue" --comment "Closed by $source on \`dev\`. It reaches staging and main through the normal promotion flow."
           done
