@@ -455,8 +455,10 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
 
     A pending row is deleted: it was never confirmed, so there is no consent to
     prove. A confirmed row is unsubscribed the normal way, which drops the plaintext
-    address and keeps only ``email_hash`` as the consent record. Rows already
-    unsubscribed hold no address. Returns the number of rows changed."""
+    address and keeps only ``email_hash`` as the consent record. An unsubscribed row
+    is not unsubscribed again: a legacy one that still holds plaintext is hashed and
+    cleared, and its dates stay as they are (#2093). A row already clean is left
+    alone. Returns the number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -468,15 +470,23 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     # Legacy rows may predate the hash and normalisation.
                     func.lower(func.trim(ListSubscription.email)) == clean,
                 ),
-                ListSubscription.status != SubscriptionStatus.UNSUBSCRIBED.value,
             )
             .with_for_update()
         )
     ).all()
     now = utc_now()
+    changed = 0
     for row in rows:
         if row.status == SubscriptionStatus.PENDING.value:
             await session.delete(row)
+            changed += 1
+        elif row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+            if row.email is not None:
+                if row.email_hash is None:
+                    row.email_hash = hash_email(row.email)
+                row.email = None
+                changed += 1
         else:
             _mark_unsubscribed(row, now)
-    return len(rows)
+            changed += 1
+    return changed
