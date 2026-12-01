@@ -667,6 +667,65 @@ function toMinorUnits(amount: string): number {
 }
 
 /**
+ * The API's refusals for a WiPay refund, in the words staff need. The shared mapper says
+ * "This booking has already changed" for every 409, which is wrong here, so each refusal
+ * is told by the API's detail. Anything else falls back to the shared wording.
+ */
+function wipayRefundFailure(error: unknown): StudioFailure | null {
+  if (!ResponseError.is(error)) {
+    return null;
+  }
+  const detail = detailText(error.data);
+  if (error.status === 409) {
+    if (detail.includes("another amount or day")) {
+      return {
+        kind: "conflict",
+        message:
+          "That WiPay reference is already recorded with another amount or day.",
+        nextStep:
+          "Check the amount and the day in the WiPay dashboard, then record it again or leave it.",
+      };
+    }
+    if (detail.includes("already recorded on another payment")) {
+      return {
+        kind: "conflict",
+        message:
+          "That WiPay reference is already recorded on another payment of this business.",
+        nextStep:
+          "Check the reference in the WiPay dashboard; each refund needs its own reference.",
+      };
+    }
+    if (detail.includes("Only a WiPay payment")) {
+      return {
+        kind: "invalid",
+        message: "Only a WiPay payment has its refund recorded here.",
+        nextStep: "Refund this payment through its own refund route.",
+      };
+    }
+    return null;
+  }
+  if (error.status === 422) {
+    if (detail.includes("cannot be in the future")) {
+      return {
+        kind: "invalid",
+        message: "The day the refund was made cannot be in the future.",
+        nextStep: "Choose the day the refund was actually made.",
+      };
+    }
+    if (detail.includes("can still be refunded")) {
+      return {
+        kind: "invalid",
+        message:
+          "That amount is more than what is left to refund on this payment.",
+        nextStep:
+          "Enter a smaller amount. The Studio shows what is still refundable.",
+      };
+    }
+  }
+  return null;
+}
+
+/**
  * Records a refund the business made in its WiPay dashboard (WiPay has no refund
  * API). The amount is typed in dollars and cents and sent in minor units; the API
  * refuses an amount above what is left of the capture, and a reference that was
@@ -708,7 +767,8 @@ export async function recordWipayRefundAction(
         reason: parsed.data.reason,
       });
       return await getBooking(token, org, id);
-    }
+    },
+    { failure: wipayRefundFailure }
   );
 }
 

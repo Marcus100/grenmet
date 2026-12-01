@@ -869,12 +869,39 @@ describe("record a WiPay refund action", () => {
     expect(recordWipayRefund).not.toHaveBeenCalled();
   });
 
-  it("shows the API's refusal and does not report the refund as saved", async () => {
-    vi.mocked(recordWipayRefund).mockRejectedValue(
-      apiError(409, { detail: "That WiPay reference is already recorded." })
-    );
-    const result = await record();
-    expect(result.status).toBe("error");
-    expect(result).not.toMatchObject({ status: "success" });
-  });
+  it.each([
+    [
+      409,
+      "That WiPay reference is already recorded with another amount or day.",
+      "That WiPay reference is already recorded with another amount or day.",
+    ],
+    [
+      409,
+      "That WiPay reference is already recorded on another payment",
+      "That WiPay reference is already recorded on another payment of this business.",
+    ],
+    [
+      409,
+      "Only a WiPay payment has its refund recorded here; other payments are refunded through the refund route",
+      "Only a WiPay payment has its refund recorded here.",
+    ],
+    [
+      422,
+      "The refund date cannot be in the future",
+      "The day the refund was made cannot be in the future.",
+    ],
+    [
+      422,
+      "Only 500 minor units can still be refunded on this payment",
+      "That amount is more than what is left to refund on this payment.",
+    ],
+  ])(
+    'shows the %i refusal "%s" in its own words, and does not report it as saved',
+    async (status, apiDetail, message) => {
+      vi.mocked(recordWipayRefund).mockRejectedValue(
+        apiError(status, { detail: apiDetail })
+      );
+      expect(await record()).toMatchObject({ status: "error", message });
+    }
+  );
 });

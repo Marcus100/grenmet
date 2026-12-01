@@ -33,6 +33,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Lock the table before counting, so no dated refund can be written between the count
+    # and the drop. A blocked lock fails after 5 s rather than queueing behind traffic.
+    op.execute("SET LOCAL lock_timeout = '5s'")
+    op.execute("LOCK TABLE payments.refund IN ACCESS EXCLUSIVE MODE")
     dated = (
         op.get_bind()
         .execute(

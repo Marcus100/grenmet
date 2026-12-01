@@ -871,14 +871,15 @@ async def record_wipay_refund(
     amount and day returns the refund already recorded; another amount or day, or the
     reference on another payment, is a conflict. The total refunded can never exceed
     what was captured (422). Writes the refund row and one refund ledger entry keyed
-    ``wipay-refund:<reference>``; no provider call is made."""
+    ``wipay-refund:<organisation>:<reference>``; no provider call is made."""
     intent = await _get_owned(session, organisation_id, intent_id, lock=True)
     if intent.provider != ProviderKey.WIPAY.value:
         raise PaymentsConflictError(
             "Only a WiPay payment has its refund recorded here; other payments are "
             "refunded through the refund route"
         )
-    event_id = f"wipay-refund:{payload.wipay_reference}"
+    # The reference is unique per business: another business may use the same one.
+    event_id = f"wipay-refund:{organisation_id}:{payload.wipay_reference}"
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(event_id))))
     if payload.refunded_on > datetime.now(GRENADA).date():
         raise PaymentsValidationError("The refund date cannot be in the future")

@@ -70,11 +70,12 @@ async def _capture(db: AsyncSession, intent_id: str, amount: int) -> None:
 
 
 async def _ledger_rows(db: AsyncSession, reference: str) -> list[LedgerEntry]:
+    """The refund ledger rows recorded under a WiPay reference, for any business."""
     rows = await db.scalars(
         select(LedgerEntry)
         .where(
             LedgerEntry.provider == ProviderKey.WIPAY.value,
-            LedgerEntry.provider_event_id == f"wipay-refund:{reference}",
+            LedgerEntry.provider_event_id.like(f"wipay-refund:%:{reference}"),
         )
         .execution_options(populate_existing=True)
     )
@@ -296,3 +297,24 @@ async def test_a_member_without_the_refund_permission_is_refused(
 
     assert response.status_code == 403
     assert await _ledger_rows(db_async, REFERENCE) == []
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_two_businesses_may_use_the_same_wipay_reference(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    org_a, _admin_a, headers_a = await _org_with_wipay(db_async, async_client)
+    org_b, _admin_b, headers_b = await _org_with_wipay(db_async, async_client)
+    intent_a, _ = await _checkout(db_async, org_a)
+    intent_b, _ = await _checkout(db_async, org_b)
+    await _capture(db_async, intent_a, 5000)
+    await _capture(db_async, intent_b, 5000)
+
+    first = await async_client.post(_path(intent_a), headers=headers_a, json=_body())
+    second = await async_client.post(_path(intent_b), headers=headers_b, json=_body())
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert first.json()["id"] != second.json()["id"]
+    assert len(await _ledger_rows(db_async, REFERENCE)) == 2
