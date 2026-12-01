@@ -55,3 +55,27 @@ Printix is switched on in `src/auth/apps.py` with `max_session_hours=12,
 require_authenticator=True, privileged_members=True` (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the
 defaults.
+
+## Account app tokens (ADR-0057, #2272)
+
+account.barrels.gd calls the API with an access token scoped to the first-party `account`
+app. Own-account routes admit it; every other app's token gets 401.
+
+- `_account_session_user(..., allow_account_app=True)` (app list, join, leave) accepts the
+  auth.barrels.gd account session and the `account` app session only. An inactive person
+  is 401. Handoffs (`/auth/apps/{app}/handoff`) never pass the flag, so no app session can
+  mint access to another app. The account app cannot leave `account` (403), and the app
+  list hides it.
+- `OwnAccountUser` / `RateLimitedOwnAccountUser`: profile and photo routes,
+  `PATCH /auth/users/me` and `POST /auth/users/me/email-change/code`. For full tokens these
+  keep every `CurrentUser` check (active, staff-approved, privileged MFA).
+- `OwnAccountAnyUser` / `RateLimitedOwnAccountAnyUser`: `/auth/users/me` GET, the staff
+  request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,
+  password, two-step setup, activate and disable, and the rewards `/me` routes. For full
+  tokens they match `AccountUser`.
+- Known limit (#2303): an app-scoped session skips `require_privileged_mfa`, so a
+  privileged person without an authenticator can edit profile fields through the account
+  app. Email change stays blocked by `ensure_email_change_allowed`.
+
+Tests: `tests/auth/test_account_app_session.py` refuses a bookings token and admits the
+account token on every route above.
