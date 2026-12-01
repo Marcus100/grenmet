@@ -1205,6 +1205,7 @@ when the value is empty.
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
+| `PAYMENTS_WIPAY_FEE_STRUCTURE`, `PAYMENTS_WIPAY_METHOD`, `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | variables (optional; blank takes the app default, render-env.py checks them) | API only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |

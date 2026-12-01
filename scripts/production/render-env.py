@@ -145,6 +145,32 @@ def origin_secrets(environment, values):
     return [current, previous] if previous else [current]
 
 
+# WiPay (#1671 item 7): plain settings, each with the app's own default (src/payments/config.py).
+# A blank or unset variable takes the default; any other value must be one the app accepts,
+# so a bad variable stops the deploy here, not at the API's start-up. The error names the
+# variable only, never the value. The countries are the platforms the WiPay adapter serves
+# (src/payments/providers/wipay.py).
+WIPAY_SETTINGS = {
+    "PAYMENTS_WIPAY_FEE_STRUCTURE": ("merchant_absorb", {"customer_pay", "merchant_absorb", "split"}),
+    "PAYMENTS_WIPAY_METHOD": ("credit_card_co", {"credit_card_co", "3co_simple"}),
+    "PAYMENTS_WIPAY_COUNTRY_CODE": ("GD", {"BB", "GD", "GY", "JM", "TT"}),
+    "PAYMENTS_WIPAY_ORIGIN": ("BarrelsBookings", re.compile(r"[A-Za-z0-9_-]{1,64}")),
+}
+
+
+def wipay_settings(environment):
+    values = {}
+    for name, (default, allowed) in WIPAY_SETTINGS.items():
+        value = environment.get(name, "") or default
+        if isinstance(allowed, set):
+            if value not in allowed:
+                raise ValueError(f"{name} must be one of: {', '.join(sorted(allowed))}")
+        elif not allowed.fullmatch(value):
+            raise ValueError(f"{name} must be 1 to 64 letters, digits, '-' or '_'")
+        values[name] = value
+    return values
+
+
 def cloudflare_edge(environment, values):
     switch = environment.get("CLOUDFLARE_PROXY_ENABLED", "")
     if switch not in {"", "true", "false"}:
@@ -339,6 +365,7 @@ def render(config, environment, notices=None):
     if self_signup_enabled not in {"", "true", "false"}:
         raise ValueError("BOOKINGS_SELF_SIGNUP_ENABLED must be true or false")
     values["BOOKINGS_SELF_SIGNUP_ENABLED"] = "true" if self_signup_enabled == "true" else "false"
+    values.update(wipay_settings(environment))
     values.update(cloudflare_edge(environment, values))
     values["TELEMETRY_WORKER_HEARTBEAT_URL"] = environment.get("TELEMETRY_WORKER_HEARTBEAT_URL", "")
     heartbeat = values["TELEMETRY_WORKER_HEARTBEAT_URL"]
