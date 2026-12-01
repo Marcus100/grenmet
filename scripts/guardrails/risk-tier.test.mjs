@@ -16,20 +16,34 @@ const tier = (...files) => riskTier(files).tier;
 const page = (...names) => names.map((filename) => ({ filename }));
 
 test("docs and tests only are low risk", () => {
-  assert.equal(tier("docs/agents/routines.md"), "low");
+  assert.equal(tier("docs/operations/release-runbook.md"), "low");
   assert.equal(tier("README.md", "docs/x.md"), "low");
   assert.equal(tier("apps/api/fastapi/tests/hr/test_leave.py"), "low");
   assert.equal(tier("apps/web/gms/src/lib/cms.test.ts"), "low");
 });
 
-test("skills and commands steer agents, so they are at least standard", () => {
-  assert.equal(tier(".claude/skills/commit/SKILL.md"), "standard");
-  assert.equal(tier(".claude/commands/x.md", "docs/x.md"), "standard");
+test("agent-rules files are high (owner-merge with review lines)", () => {
+  for (const file of [
+    "AGENTS.md",
+    "apps/web/gms/AGENTS.md",
+    "apps/api/fastapi/src/wxwatch/AGENTS.md",
+    ".claude/agents/security-reviewer.md",
+    ".claude/skills/commit/SKILL.md",
+    ".claude/commands/x.md",
+    ".agents/skills/x/SKILL.md",
+    ".codex/rules/default.rules",
+    "docs/agents/workflow.md",
+    "scripts/guardrails/skill-lint.test.mjs",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Controls: other docs and a file merely named like the rules stay low.
+  assert.equal(tier("docs/agents-history.md"), "low");
+  assert.equal(tier("docs/web/AGENTS-notes.md"), "low");
 });
 
 test("ordinary source changes are standard", () => {
   assert.equal(tier("apps/web/gms/src/app/page.tsx"), "standard");
-  assert.equal(tier("apps/api/fastapi/src/hr/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/wxwatch/service.py"), "standard");
   assert.equal(tier("docs/x.md", "packages/ui/src/lib/utils.ts"), "standard");
 });
 
@@ -82,6 +96,25 @@ test("enforcement files and scripts are high, tests among them included", () => 
 
 test("money, access and delivery domains of the API are high", () => {
   for (const file of [
+    "apps/api/fastapi/src/bookings/service.py",
+    "apps/api/fastapi/src/commerce/service.py",
+    "apps/api/fastapi/src/rewards/service.py",
+    "apps/api/fastapi/src/contact/router.py",
+    "apps/api/fastapi/src/contacts/service.py",
+    "apps/api/fastapi/src/feedback/router.py",
+    "apps/api/fastapi/src/printix/service.py",
+    "apps/api/fastapi/src/profile_images/router.py",
+    "apps/api/fastapi/src/audit/service.py",
+    "apps/api/fastapi/src/feature_flags/service.py",
+    "apps/api/fastapi/src/hr/service.py",
+    "apps/api/fastapi/src/cases/service.py",
+    "apps/api/fastapi/src/main.py",
+    "apps/api/fastapi/src/config.py",
+    "apps/api/fastapi/src/request_context.py",
+    "apps/api/fastapi/src/exceptions.py",
+    "apps/api/fastapi/src/database.py",
+    "apps/api/fastapi/src/outbox.py",
+    "apps/api/fastapi/src/email.py",
     "apps/api/fastapi/src/auth/sessions.py",
     "apps/api/fastapi/src/payments/router.py",
     "apps/api/fastapi/src/payments/providers/stripe.py",
@@ -100,9 +133,28 @@ test("money, access and delivery domains of the API are high", () => {
   ])
     assert.equal(tier(file), "high", file);
   // Controls: other domains stay standard, and their tests stay low.
-  assert.equal(tier("apps/api/fastapi/src/bookings/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/wxproducts/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/almanac/router.py"), "standard");
   assert.equal(tier("apps/api/fastapi/src/payments_report.py"), "standard");
   assert.equal(tier("apps/api/fastapi/tests/payments/test_router.py"), "low");
+});
+
+test("web request gates are high; ordinary web code stays standard", () => {
+  for (const file of [
+    "apps/web/bookings/src/proxy.ts",
+    "apps/web/gms/src/middleware.ts",
+    "apps/web/account/src/app/auth/callback/route.ts",
+    "apps/web/cap/src/lib/feed-proxy.ts",
+  ])
+    assert.equal(tier(file), "high", file);
+  assert.equal(
+    tier("apps/web/bookings/src/components/booking-form.tsx"),
+    "standard"
+  );
+  assert.equal(tier("apps/web/gms/src/lib/proxy-helpers.ts"), "standard");
+  assert.equal(tier("apps/web/cap/src/lib/feed.ts"), "standard");
+  // API-only domains: a web app folder of the same name is not covered.
+  assert.equal(tier("apps/web/bookings/src/app/page.tsx"), "standard");
 });
 
 test("every package.json and pyproject.toml is a dependency change", () => {

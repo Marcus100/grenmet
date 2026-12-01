@@ -16,18 +16,27 @@ import { fileURLToPath } from "node:url";
 // docs/agents/workflow.md (Merging into dev).
 const HIGH = [
   [/^apps\/api\/fastapi\/src\/auth\//u, "API auth"],
-  // Money, access and outbound-delivery domains (docs/security.md, the
-  // security-reviewer brief): payments, billing and subscriptions move
-  // money; organisations holds membership, grants and API keys; webhooks
-  // verify signatures; webhooks_out and push send to outside endpoints;
-  // storage handles uploads.
+  // API domains that move money, grant access, hold personal data or send
+  // to outside endpoints (docs/security.md, the security-reviewer brief):
+  // payments, billing, subscriptions and commerce move money; organisations
+  // holds membership, grants and API keys; webhooks verify signatures;
+  // webhooks_out and push deliver outside; storage and profile_images take
+  // uploads; the rest hold customer, staff or audit records.
   [
-    /^apps\/api\/fastapi\/src\/(?:payments|billing|subscriptions|organisations|webhooks|webhooks_out|push|storage)\//u,
-    "money, access or delivery domain",
+    /^apps\/api\/fastapi\/src\/(?:payments|billing|subscriptions|commerce|organisations|webhooks|webhooks_out|push|storage|profile_images|bookings|rewards|contact|contacts|feedback|printix|audit|feature_flags|hr|cases)\//u,
+    "money, access, personal-data or delivery domain",
   ],
+  // App-wide API modules: request pipeline, settings, errors, database,
+  // outbox and email, and the security helpers.
   [
-    /^apps\/api\/fastapi\/src\/(?:dependencies|turnstile|rate_limit|idempotency)\.py$/u,
-    "API security module",
+    /^apps\/api\/fastapi\/src\/(?:main|config|request_context|exceptions|database|outbox|email|dependencies|turnstile|rate_limit|idempotency)\.py$/u,
+    "API core or security module",
+  ],
+  // Web request gates: every app's proxy or middleware and auth routes, and
+  // the CAP feed proxy.
+  [
+    /^apps\/web\/[^/]+\/src\/(?:proxy\.ts|middleware\.ts|app\/auth\/)|^apps\/web\/cap\/src\/lib\/feed-proxy\.ts$/u,
+    "web request gate",
   ],
   [/(?:^|\/)permissions\.py$/u, "permission catalogue"],
   [/^apps\/api\/fastapi\/alembic\/versions\//u, "main DB migration"],
@@ -41,6 +50,13 @@ const HIGH = [
     "container build",
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
+  // Agent-rules files are owner-merge with security and Codex review lines
+  // (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
+  // tests are covered by the scripts rule below.
+  [
+    /(?:^|\/)AGENTS\.md$|^\.(?:claude|agents)\/|^docs\/agents\//u,
+    "agent rules",
+  ],
   [
     /^(?:\.husky|\.devcontainer)\/|^(?:\.gitleaks\.toml|\.npmrc|\.mcp\.json|skills-lock\.json)$|(?:^|\/)CODEOWNERS$/u,
     "enforcement file",
@@ -56,8 +72,8 @@ const HIGH = [
   [/^(?:turbo\.json|biome\.jsonc|tsconfig[^/]*\.json)$/u, "repo toolchain"],
 ];
 
-// Changes that cannot alter runtime behaviour on their own. Skills and
-// commands steer agents, so they are standard, not low.
+// Changes that cannot alter runtime behaviour on their own. Agent rules
+// (skills, briefs, docs/agents) are high above, never low.
 const LOW = [
   /\.mdx?$/u,
   /^docs\//u,
@@ -65,7 +81,6 @@ const LOW = [
   /\.(?:test|spec)\.[cm]?[jt]sx?$/u,
   /(?:^|\/)test_[^/]+\.py$/u,
 ];
-const SKILLS = /^\.claude\/(?:skills|commands)\//u;
 
 export function riskTier(files) {
   const reasons = [];
@@ -73,10 +88,7 @@ export function riskTier(files) {
     for (const [pattern, reason] of HIGH)
       if (pattern.test(file)) reasons.push(`${reason}: ${file}`);
   if (reasons.length > 0) return { reasons, tier: "high" };
-  if (
-    files.length > 0 &&
-    files.every((f) => !SKILLS.test(f) && LOW.some((p) => p.test(f)))
-  )
+  if (files.length > 0 && files.every((f) => LOW.some((p) => p.test(f))))
     return { reasons: ["docs and tests only"], tier: "low" };
   return { reasons: [], tier: "standard" };
 }

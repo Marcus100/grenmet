@@ -21,12 +21,12 @@ export const REQUIRED_WORKFLOWS = [
 const MERGE_SUBJECT = /^Merge pull request #(\d+) from /u;
 const ALEMBIC_REVISION = /alembic\/versions\/[^/]+\.py$/u;
 const PY_EXTENSION = /\.py$/u;
-// A "## Security review" heading, or the body line agents write after a clean
-// security-reviewer pass (AGENTS.md, docs/agents/workflow.md):
+// The body line agents write after a clean security-reviewer pass (AGENTS.md,
+// docs/agents/workflow.md):
 // "Security review: no open findings (<reviewer>, <40-hex head sha>)", the
 // whole line, naming the PR's own head; a line for an older head is missing.
-// This only reports; the merge hook's REVIEW_LINES check is the real gate.
-const SECURITY_HEADING = /^#{1,6}\s*security review/imu;
+// A heading with no sha no longer counts. This only reports; the merge
+// hook's REVIEW_LINES check is the real gate.
 const SECURITY_LINE =
   /^security review:\s*no open findings\s*\([^(),\n]+,\s*([0-9a-f]{40})\)[ \t]*\r?$/gimu;
 
@@ -105,10 +105,9 @@ export function migrationsFromDiff(nameStatusLines) {
 
 const labelNames = (pr) => (pr.labels ?? []).map((label) => label.name);
 
-/** A Security review heading, or the review line naming this PR's head sha. */
+/** The Security review line naming this PR's head sha. */
 export function hasSecurityReview(body, headSha) {
   const text = String(body ?? "");
-  if (SECURITY_HEADING.test(text)) return true;
   const head = String(headSha ?? "").toLowerCase();
   return (
     head.length === 40 &&

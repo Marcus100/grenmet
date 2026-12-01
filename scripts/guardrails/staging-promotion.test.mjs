@@ -21,6 +21,8 @@ import {
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
 
+const REVIEWED_SHA = "0123456789abcdef0123456789abcdef01234567";
+const REVIEWED_BODY = `Summary\n\nSecurity review: no open findings (security-reviewer, ${REVIEWED_SHA})`;
 const read = (path) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const promote = read(".github/workflows/promote-staging.yml");
@@ -135,7 +137,8 @@ test("promotion body lists PRs, migrations and risk:high security sections", () 
         number: 1,
         title: "ci: a",
         labels: [{ name: "area:ci" }, { name: "risk:high" }],
-        body: "## Security review\nok",
+        body: REVIEWED_BODY,
+        headRefOid: REVIEWED_SHA,
       },
       { number: 2, title: "feat: b", labels: [{ name: "risk:low" }], body: "" },
       {
@@ -367,20 +370,23 @@ test("the Security review body line counts only for the PR's own head", () => {
   );
 });
 
-test("a risk:high PR without a Security review section blocks auto-merge", () => {
+test("a risk:high PR without a Security review line blocks auto-merge", () => {
   const high = (number, body) => ({
     number,
     title: "t",
     labels: [{ name: "risk:high" }],
     body,
+    headRefOid: REVIEWED_SHA,
   });
   assert.deepEqual(
-    missingSecurityReview([high(1, "## Security review\nok"), high(2, "none")]),
+    missingSecurityReview([high(1, REVIEWED_BODY), high(2, "none")]),
     [2]
   );
+  assert.deepEqual(missingSecurityReview([high(1, REVIEWED_BODY)]), []);
+  // A heading alone names no sha, so it no longer counts.
   assert.deepEqual(
-    missingSecurityReview([high(1, "## Security review\nok")]),
-    []
+    missingSecurityReview([high(3, "## Security review\nok")]),
+    [3]
   );
   const body = buildBody({
     date: "d",
@@ -395,7 +401,7 @@ test("a risk:high PR without a Security review section blocks auto-merge", () =>
     sha: "abcdef0123",
     migrations: [],
     unlistedCommits: 0,
-    pulls: [high(1, "## Security review\nok")],
+    pulls: [high(1, REVIEWED_BODY)],
   });
   assert.equal(clean.includes("was NOT armed"), false);
 });
@@ -520,7 +526,8 @@ function fakeGh({
         number: 5,
         title: "t",
         labels: [{ name: "risk:high" }],
-        body: securityMissing ? "" : "## Security review\nok",
+        body: securityMissing ? "" : REVIEWED_BODY,
+        headRefOid: REVIEWED_SHA,
       });
     }
     if (line.includes("autoMergeRequest"))

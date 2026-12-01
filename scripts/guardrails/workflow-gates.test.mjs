@@ -455,6 +455,10 @@ test("a dev push never cancels an earlier dev CI run (#1227)", () => {
 const BASE_SHA_CHECKOUT =
   /\n {10}ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n/u;
 const EXPECTED_COUNT = /--expected "\$\{CHANGED_FILES:-0\}"/u;
+const CLOSED_PR_TRIGGER =
+  /pull_request:\n {4}types: \[closed\]\n {4}branches: \[dev\]/u;
+// No ${{ }} of the body, no API lookup of the PR, no checkout of its head.
+const BODY_OR_HEAD = /pull_request\.body|\/pulls|pull_request\.head|head_ref/u;
 const RAW_JQ_LINES = /\/files[^\n]*--jq|grep -c/u;
 const PR_HEAD_REFERENCE = /pull_request\.head|head_ref|refs\/pull\//u;
 const TRAILER_STEP =
@@ -485,4 +489,18 @@ test("PRs into dev fail on a co-author trailer in the guardrails job", () => {
     .split("\n  guardrails:\n")[1]
     .split("\n  drift:\n")[0];
   assert.match(guardrails, TRAILER_STEP);
+});
+
+test("issues close from the PR body at merge, never a refetched or interpolated one", () => {
+  const source = readWorkflow("close-issues-on-dev.yml");
+  assert.match(source, CLOSED_PR_TRIGGER);
+  assert.ok(
+    source.includes(
+      "if: github.event_name == 'push' || github.event.pull_request.merged == true"
+    )
+  );
+  assert.ok(source.includes('closing-issues.mjs "$GITHUB_EVENT_PATH"'));
+  assert.doesNotMatch(source, BODY_OR_HEAD);
+  assert.equal(source.includes("pull-requests:"), false);
+  assert.ok(source.includes("persist-credentials: false"));
 });
