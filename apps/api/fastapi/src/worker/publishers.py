@@ -141,12 +141,37 @@ async def _post_to_a_reachable_address(
     raise failure
 
 
+def _prior_next_hook(result: object) -> str | None:
+    """The hook where the previous attempt stopped (its first unattempted hook), from
+    job.result. ``None`` when the previous attempt went through every hook."""
+    if not isinstance(result, dict):
+        return None
+    next_hook = result.get("next_hook")
+    return str(next_hook) if next_hook is not None else None
+
+
+def _start_at(
+    hooks: list[tuple[str, str, str | None]], next_hook: str | None
+) -> list[tuple[str, str, str | None]]:
+    """The hook list, starting at the first hook not before ``next_hook`` (ids compare
+    like their canonical text) and wrapping. A stopped hook that was deleted is skipped
+    to the next one in id order."""
+    if next_hook is None:
+        return hooks
+    start = next((i for i, hook in enumerate(hooks) if hook[0] >= next_hook), 0)
+    return hooks[start:] + hooks[:start]
+
+
 async def _save_progress(
-    session: AsyncSession, job: CapJobEvent, delivered: list[str]
+    session: AsyncSession,
+    job: CapJobEvent,
+    delivered: list[str],
+    next_hook: str | None,
 ) -> None:
-    """Commit the hooks delivered so far. A job cancelled or timed out before it ends
-    keeps them, so its retry does not POST to those hooks again (#2207)."""
-    job.result = {"delivered": list(delivered)}
+    """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
+    or timed out before it ends keeps them, so its retry does not POST to those hooks
+    again, and starts at ``next_hook`` (#2207)."""
+    job.result = {"delivered": list(delivered), "next_hook": next_hook}
     session.add(job)
     await session.commit()
 
@@ -211,11 +236,10 @@ async def publish_webhooks(
     hooks = [
         (str(hook.id), hook.url, hook.secret_ref) for hook in result.scalars().all()
     ]
-    if hooks:
-        # Each attempt starts at a different hook, so a hook that always times out
-        # cannot keep the hooks after it from ever being reached.
-        start = (job.attempts or 0) % len(hooks)
-        hooks = hooks[start:] + hooks[:start]
+    # Each attempt starts where the last one stopped (job.result["next_hook"]), so a
+    # hook that always times out cannot keep the hooks after it from ever being reached:
+    # a retry that used the batch time on slow hooks no longer restarts one position on.
+    hooks = _start_at(hooks, _prior_next_hook(job.result))
     body = json.dumps(job.payload, default=str).encode()
 
     # Idempotent retries: a hook delivered on an earlier attempt (recorded in
@@ -225,36 +249,41 @@ async def publish_webhooks(
 
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
-    for hook_id, url, secret_ref in hooks:
+    stopped_at: str | None = None
+    for index, (hook_id, url, secret_ref) in enumerate(hooks):
         if hook_id in already_delivered:
             continue
         if _clock() + HOOK_BUDGET_SECONDS > deadline:
             # Not enough time left to finish another hook inside the batch: stop, and
-            # let the retry deliver to the rest.
+            # let the retry start at this hook.
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
+            stopped_at = hook_id
             break
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
                 sent = await _deliver_to_hook(url=url, secret_ref=secret_ref, body=body)
         except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
             failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
-            continue
-        if isinstance(sent, str):
-            failures.append({"webhook_id": hook_id, "error": sent})
-            continue
-        if sent.is_success:
-            delivered.append(hook_id)
         else:
-            error = (
-                "redirect not followed"
-                if sent.is_redirect
-                else f"HTTP {sent.status_code}"
-            )
-            failures.append({"webhook_id": hook_id, "error": error})
-        await _save_progress(session, job, delivered)
+            if isinstance(sent, str):
+                failures.append({"webhook_id": hook_id, "error": sent})
+            elif sent.is_success:
+                delivered.append(hook_id)
+            else:
+                error = (
+                    "redirect not followed"
+                    if sent.is_redirect
+                    else f"HTTP {sent.status_code}"
+                )
+                failures.append({"webhook_id": hook_id, "error": error})
+        next_index = index + 1
+        next_hook = hooks[next_index][0] if next_index < len(hooks) else None
+        await _save_progress(session, job, delivered, next_hook)
 
     if failures:
-        raise PublishError({"delivered": delivered, "failures": failures})
+        raise PublishError(
+            {"delivered": delivered, "failures": failures, "next_hook": stopped_at}
+        )
     return {"delivered": delivered, "count": len(delivered)}
 
 

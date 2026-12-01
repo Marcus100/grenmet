@@ -20,12 +20,13 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapJobStatus, CapWebhook
 from src.webhooks_out import ssrf
 from src.worker import publishers
-from src.worker.dispatch import process_due_jobs
+from src.worker.dispatch import dispatch_job, process_due_jobs
 
 PUBLIC_V4 = "93.184.216.34"
 PUBLIC_V6 = "2001:4860:4860::8888"
@@ -268,7 +269,7 @@ async def test_a_cancelled_job_keeps_the_hooks_it_delivered(
     await db_async.commit()
     await db_async.refresh(job)
 
-    def cancel_on_the_second_post(request: httpx.Request) -> httpx.Response:
+    def cancel_on_the_second_post(_request: httpx.Request) -> httpx.Response:
         # The handler records the request before it answers: the second POST is 2.
         if len(receivers.seen) == 2:
             raise asyncio.CancelledError
@@ -308,7 +309,7 @@ async def test_the_job_budget_stops_new_hooks(
     def fake_clock() -> float:
         return clock[0]
 
-    def slow_post(request: httpx.Request) -> httpx.Response:
+    def slow_post(_request: httpx.Request) -> httpx.Response:
         clock[0] += 20.0  # each delivery takes 20 seconds of the job's time
         return httpx.Response(200)
 
@@ -362,7 +363,7 @@ async def test_the_batch_stops_starting_jobs_near_its_deadline(
     clock = [0.0]
     monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
 
-    def slow_post(request: httpx.Request) -> httpx.Response:
+    def slow_post(_request: httpx.Request) -> httpx.Response:
         clock[0] += 250.0  # the first delivery runs past the 240 s batch budget
         return httpx.Response(200)
 
@@ -388,8 +389,9 @@ async def test_the_batch_stops_starting_jobs_near_its_deadline(
     assert second.status == CapJobStatus.QUEUED
 
 
+@pytest.mark.usefixtures("receivers")
 async def test_a_hook_that_runs_past_its_budget_is_a_failure(
-    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A receiver that trickles its answer is cut off at the hook budget and recorded."""
     await _add_hook(db_async, "slow", "https://slow.example.test/hook")
@@ -409,29 +411,51 @@ async def test_a_hook_that_runs_past_its_budget_is_a_failure(
     ]
 
 
-async def test_each_attempt_starts_at_another_hook(
-    db_async: AsyncSession, receivers: Receivers
+async def test_a_retry_starts_where_the_last_attempt_stopped(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two hooks: the first attempt starts at one, the next attempt at the other."""
-    await _add_hook(db_async, "one", "https://one.example.test/hook")
-    await _add_hook(db_async, "two", "https://two.example.test/hook")
+    """The batch runs out of time before the second hook: the attempt saves that hook as
+    its stop point, and the retry POSTs to it first, not to the first hook again."""
+    clock = [0.0]
+    monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
+    # One hook fits in the batch (0 + 40 <= 50); the next does not (20 + 40 > 50).
+    monkeypatch.setattr(publishers, "JOB_BUDGET_SECONDS", 50.0)
 
-    first_hosts: list[str | None] = []
-    for attempts in (0, 1):
-        job = CapJobEvent(
-            kind="publish.webhooks",
-            payload={"alert_id": str(uuid.uuid4())},
-            attempts=attempts,
+    def slow_post(_request: httpx.Request) -> httpx.Response:
+        clock[0] += 20.0
+        return httpx.Response(200)
+
+    receivers.answer = slow_post
+    for name in ("one", "two", "three"):
+        await _add_hook(db_async, name, f"https://{name}.example.test/hook")
+    rows = (
+        await db_async.execute(
+            select(CapWebhook.id, CapWebhook.url).order_by(CapWebhook.id)
         )
-        db_async.add(job)
-        await db_async.commit()
-        before = len(receivers.seen)
+    ).all()
+    host_of = {str(hook_id): httpx.URL(url).host for hook_id, url in rows}
+    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    db_async.add(job)
+    await db_async.commit()
+
+    with pytest.raises(publishers.PublishError) as first:
         await publishers.publish_webhooks(
             session=db_async, job=job, http_client=httpx.AsyncClient()
         )
-        first_hosts.append(receivers.seen[before][1])
+    stopped_at = first.value.details["next_hook"]
+    assert stopped_at == str(rows[1][0])
+    assert first.value.details["delivered"] == [str(rows[0][0])]
+    await db_async.refresh(job)
+    assert job.result["next_hook"] == stopped_at
 
-    assert first_hosts[0] != first_hosts[1]
+    clock[0] = 0.0
+    receivers.seen.clear()
+    with pytest.raises(publishers.PublishError):
+        await publishers.publish_webhooks(
+            session=db_async, job=job, http_client=httpx.AsyncClient()
+        )
+
+    assert receivers.seen[0][1] == host_of[stopped_at]
 
 
 async def test_a_slow_dns_lookup_counts_against_the_hook_budget(
@@ -467,7 +491,7 @@ async def test_a_job_is_not_claimed_without_room_for_one_hook(
     clock = [0.0]
     monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
 
-    def delivery_near_the_end(request: httpx.Request) -> httpx.Response:
+    def delivery_near_the_end(_request: httpx.Request) -> httpx.Response:
         # Leaves 35 s of the 240 s batch: less than one hook (40 s).
         clock[0] += 205.0
         return httpx.Response(200)
@@ -493,3 +517,60 @@ async def test_a_job_is_not_claimed_without_room_for_one_hook(
     assert second.status == CapJobStatus.QUEUED
     assert second.attempts == 0
     assert len(receivers.seen) == 1
+
+
+async def test_retries_reach_a_healthy_hook_after_slow_hooks_use_the_batch(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """11 hooks, the healthy one first in id order, the other ten each using their whole
+    reserved hook budget (40 s on the fake clock). Each attempt reaches only about six
+    hooks, so a retry must start where the last one stopped, not one position further
+    (the original cause of a lost alert, #2207). The job gets five attempts."""
+    clock = [0.0]
+    monkeypatch.setattr(publishers, "_clock", lambda: clock[0])
+    for index in range(11):
+        await _add_hook(
+            db_async, f"hook-{index}", f"https://h{index}.example.test/hook"
+        )
+    ordered = (
+        await db_async.execute(
+            select(CapWebhook.id, CapWebhook.url).order_by(CapWebhook.id)
+        )
+    ).all()
+    healthy_id, healthy_url = str(ordered[0][0]), ordered[0][1]
+
+    def slow_unless_healthy(request: httpx.Request) -> httpx.Response:
+        # The POST goes to the validated IP; the hook's own name is in the Host header.
+        if request.headers.get("Host") == httpx.URL(healthy_url).host:
+            return httpx.Response(200)
+        clock[0] += publishers.HOOK_BUDGET_SECONDS
+        raise httpx.ReadTimeout("no answer", request=request)
+
+    receivers.answer = slow_unless_healthy
+    job = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        status=CapJobStatus.QUEUED,
+    )
+    db_async.add(job)
+    await db_async.commit()
+
+    for _attempt in range(5):
+        clock[0] = 0.0  # each retry runs in a fresh batch
+        job = await dispatch_job(
+            session=db_async,
+            job=job,
+            http_client=httpx.AsyncClient(),
+            deadline=publishers.batch_deadline(),
+        )
+        if job.status == CapJobStatus.SUCCEEDED:
+            break
+        job.next_retry_at = None
+        await db_async.commit()
+
+    # The other ten always fail, so the job uses all five attempts and ends FAILED. The
+    # healthy hook must have been reached on one of them.
+    assert job.attempts == 5
+    assert job.status == CapJobStatus.FAILED
+    assert isinstance(job.result, dict)
+    assert healthy_id in job.result["delivered"]

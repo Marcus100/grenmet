@@ -19,7 +19,7 @@ from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapSta
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 from src.worker import cap_email, cap_push, last_known_good, publishers
-from src.worker.publishers import PublishError, _prior_delivered
+from src.worker.publishers import PublishError, _prior_delivered, _prior_next_hook
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +142,10 @@ async def dispatch_job(
         delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
         if delivered:
             job.result = {**job.result, "delivered": delivered}
+        # Where the run had got to, so the retry does not restart at the first hook.
+        next_hook = _prior_next_hook(in_run)
+        if next_hook is not None:
+            job.result = {**job.result, "next_hook": next_hook}
         job.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(job.attempts)
         )
