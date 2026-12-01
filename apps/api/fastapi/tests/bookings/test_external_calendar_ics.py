@@ -294,6 +294,28 @@ def test_a_utf8_byte_order_mark_before_begin_is_accepted() -> None:
 # --- Structure and dates (#1977 review) -----------------------------------------
 
 
+@pytest.mark.parametrize(
+    "bad_event",
+    [
+        ("DTSTART:20260230T090000", "DTEND:20260230T100000"),
+        ("DTSTART:20261205T130000Z",),
+        ("DTSTART:20261205T170000Z", "DTEND:20261205T160000Z"),
+    ],
+    ids=["impossible-date", "missing-end", "reversed-end"],
+)
+def test_an_unusable_event_is_counted_and_a_valid_one_is_kept(
+    bad_event: tuple[str, ...],
+) -> None:
+    reading = _read(
+        _calendar(
+            _event(*bad_event),
+            _event("DTSTART:20261205T170000Z", "DTEND:20261205T180000Z"),
+        )
+    )
+    assert reading.invalid_events == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+
+
 def test_properties_of_nested_components_do_not_leak_into_the_event() -> None:
     body = _calendar(
         "BEGIN:VEVENT\r\n"

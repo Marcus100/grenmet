@@ -17,14 +17,16 @@ Rules:
 - ``DURATION`` may stand in for ``DTEND``. Its day and week parts are applied to the
   wall clock in the event's zone before conversion, so a day across a daylight-saving
   change is still one day; its time part is exact. With neither, an all-day event is
-  one day and a timed event is zero length (dropped).
+  one day and a timed event has no end, so it is unusable (counted as invalid).
 - ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are not busy.
 - A recurring event (``RRULE``, or ``RDATE`` extra dates) is counted in
   ``recurring_skipped``. Its first
   occurrence (``DTSTART``..``DTEND``) still blocks; its later occurrences are not
   expanded, which Studio reports.
-- An event whose dates cannot be represented is skipped and counted in
-  ``invalid_events``. Busy time is clipped to the requested window.
+- An event the reader cannot use is skipped and counted in ``invalid_events``: dates
+  that cannot be represented (out of range, overflow), impossible dates (``20260230``),
+  a missing end, or an end before the start. Other events still block. Busy time is
+  clipped to the requested window.
 - A calendar that is not closed (missing ``END:VCALENDAR``, an unterminated component,
   or an ``END`` that does not match) is refused, so a truncated body never replaces a
   feed's last known busy time.
@@ -231,10 +233,12 @@ def _finish(
     try:
         span = _span(props, zone)
     except OverflowError, ValueError:
-        # A date outside what Python can represent: skip this event only.
-        counts[1] += 1
-        return
+        # A date outside what Python can represent: treated as unusable below.
+        span = None
     if span is None:
+        # An event the reader cannot use (impossible date, missing or reversed end):
+        # counted, so a bad date never hides a busy time silently (#2202).
+        counts[1] += 1
         return
     start, end = max(span[0], window_start), min(span[1], window_end)
     if end > start:
