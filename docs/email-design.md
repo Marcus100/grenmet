@@ -112,7 +112,9 @@ Parts, top to bottom:
 1. Logo on a muted frame (https only). With no logo, the company name is shown as text.
 2. One white card with a 1 px border: "Hi <first name>,", two or three short paragraphs,
    an optional bold emphasis sentence that carries the ask, one primary button, then
-   "Best," and the sender's first name.
+   "Best," and the sender's first name. The letter's button sizes to its label (at
+   least 44 px tall), not full width: a note from a person reads as a letter, and the
+   owner chose this look on 1 Dec 2026. The full-width rule above applies to the card.
 3. Below the card: the company name, the postal address, and "Unsubscribe | Manage
    preferences" when those links are given and safe.
 
