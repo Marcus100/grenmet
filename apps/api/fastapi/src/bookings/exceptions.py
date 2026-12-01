@@ -68,7 +68,8 @@ class BusinessPausedError(AppException):
 
 class WaitlistRefusedError(BookingConflictError):
     """A waitlist join refused for a reason the customer can act on. ``code`` is
-    stable (``WAITLIST_CLOSED`` or ``WAITLIST_FULL``) so clients can branch on it."""
+    stable (``WAITLIST_CLOSED``, ``WAITLIST_FULL`` or ``WAITLIST_DAY_CLOSED``) so clients
+    can branch on it."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)

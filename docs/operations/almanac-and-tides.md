@@ -40,9 +40,11 @@ owner command and the load steps are in `docs/operations/tides-2027.md`.
 
 3. Run it again without `--dry-run` against the target database. It is safe to
    re-run. The same checks run first and a file that fails them is refused
-   before connecting. It then prints the target host and database. A host that
-   is not local (staging, production) is refused unless you repeat it with
-   `--confirm-host <host>`. A bad row stops the import and names its line;
+   before connecting. It then prints the target host and database. Unless
+   `ENVIRONMENT=local` on a local host, the run is refused until you repeat the host
+   with `--confirm-host <host>` (staging, production, a remote host, and `db` under
+   production all need it).
+   A bad row stops the import and names its line;
    nothing is written when parsing fails.
 4. Check the public route for a date in the new period:
    `GET /api/v1/almanac/public/tides?station=pric&from=...&to=...`. Every response

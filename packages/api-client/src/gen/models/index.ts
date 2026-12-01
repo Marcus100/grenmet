@@ -1420,6 +1420,7 @@ export type {
   BookingsCancelPublicBookingBody,
   BookingsCancelPublicBookingOptions,
   BookingsCancelPublicBookingPath,
+  BookingsCancelPublicBookingQuery,
   BookingsCancelPublicBookingResponse,
   BookingsCancelPublicBookingResponses,
   BookingsCancelPublicBookingStatus200,
@@ -1807,6 +1808,7 @@ export type {
 export type {
   BookingsGetPublicBookingOptions,
   BookingsGetPublicBookingPath,
+  BookingsGetPublicBookingQuery,
   BookingsGetPublicBookingResponse,
   BookingsGetPublicBookingResponses,
   BookingsGetPublicBookingStatus200,
@@ -1816,6 +1818,7 @@ export type {
 export type {
   BookingsGetPublicBookingIcsOptions,
   BookingsGetPublicBookingIcsPath,
+  BookingsGetPublicBookingIcsQuery,
   BookingsGetPublicBookingIcsResponse,
   BookingsGetPublicBookingIcsResponses,
   BookingsGetPublicBookingIcsStatus200,
@@ -2266,6 +2269,7 @@ export type {
   BookingsReschedulePublicBookingBody,
   BookingsReschedulePublicBookingOptions,
   BookingsReschedulePublicBookingPath,
+  BookingsReschedulePublicBookingQuery,
   BookingsReschedulePublicBookingResponse,
   BookingsReschedulePublicBookingResponses,
   BookingsReschedulePublicBookingStatus200,

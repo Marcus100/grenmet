@@ -21,9 +21,11 @@ import type {
 
 export const bookingsGetPublicBookingIcsQueryKey = ({
   path,
+  query,
 }: Omit<BookingsGetPublicBookingIcsOptions, "headers">) =>
   [
     { url: "/api/v1/bookings/public/bookings/:token/ics", params: path },
+    ...(query ? [query] : []),
   ] as const;
 
 type BookingsGetPublicBookingIcsQueryKey = ReturnType<
@@ -31,12 +33,12 @@ type BookingsGetPublicBookingIcsQueryKey = ReturnType<
 >;
 
 export function bookingsGetPublicBookingIcsQueryOptions(
-  { path }: BookingsGetPublicBookingIcsOptions,
+  { path, query }: BookingsGetPublicBookingIcsOptions,
   config: Partial<
     Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
   > = {}
 ) {
-  const queryKey = bookingsGetPublicBookingIcsQueryKey({ path });
+  const queryKey = bookingsGetPublicBookingIcsQueryKey({ path, query });
   return queryOptions<
     BookingsGetPublicBookingIcsStatus200,
     ResponseErrorConfig<
@@ -51,6 +53,7 @@ export function bookingsGetPublicBookingIcsQueryOptions(
       return bookingsGetPublicBookingIcs({
         ...config,
         path,
+        query,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -70,10 +73,14 @@ export function useBookingsGetPublicBookingIcs<
 >(
   {
     path,
+    query,
   }: {
     path:
       | BookingsGetPublicBookingIcsOptions["path"]
       | (() => BookingsGetPublicBookingIcsOptions["path"]);
+    query?:
+      | BookingsGetPublicBookingIcsOptions["query"]
+      | (() => BookingsGetPublicBookingIcsOptions["query"]);
   },
   options: {
     query?: Partial<
@@ -95,7 +102,10 @@ export function useBookingsGetPublicBookingIcs<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const resolvedParams = { path: typeof path === "function" ? path() : path };
+  const resolvedParams = {
+    path: typeof path === "function" ? path() : path,
+    query: typeof query === "function" ? query() : query,
+  };
   const queryKey =
     resolvedOptions?.queryKey ??
     bookingsGetPublicBookingIcsQueryKey(resolvedParams);

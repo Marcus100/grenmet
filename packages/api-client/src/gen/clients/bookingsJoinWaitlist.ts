@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsJoinWaitlist.js";
 
 /**
- * @description Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt is the same whether or not the address is a customer.
+ * @description Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`); so does a day with no working hours for the service (or a whole-business closure), `WAITLIST_DAY_CLOSED`. Turnstile is always required. The receipt is the same whether or not the address is a customer.
  * @summary Join the waitlist for a day
  * {@link /api/v1/bookings/public/:slug/waitlist}
  */
