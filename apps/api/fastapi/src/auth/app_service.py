@@ -1109,6 +1109,9 @@ async def list_account_apps(
     )
     apps: list[AccountAppPublic] = []
     for app in registered_apps():
+        # The account app is the page itself, not one of the apps it lists.
+        if app.key == ACCOUNT_APP_KEY:
+            continue
         joined = await _uses_app(session, user, app)
         apps.append(
             AccountAppPublic(

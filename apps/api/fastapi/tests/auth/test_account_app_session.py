@@ -172,3 +172,128 @@ async def test_other_app_token_is_still_refused_on_the_account_reads(
     headers = await _direct_token(db_async, secret, "bookings")
     for path in (ME, ACCESS, TICKETS):
         assert (await async_client.get(path, headers=headers)).status_code == 401, path
+
+
+PROFILE = "/api/v1/auth/users/me/profile"
+PHOTO = "/api/v1/profile-images/me"
+PASSWORD = "Resident-password-123!"
+SOME_ID = "00000000-0000-4000-8000-000000000001"
+PROGRAM_ID = "00000000-0000-4000-8000-000000000002"
+
+
+@pytest.mark.asyncio
+async def test_account_app_token_changes_its_own_email(async_client, db_async, seeded):
+    _ = seeded
+    secret = await _session(db_async, "account", email="mover@example.com")
+    joined = await async_client.post(
+        f"{BASE}/account/join", json={"session_token": secret}
+    )
+    assert joined.status_code == 200, joined.text
+    headers = await _bearer(async_client, secret)
+    changed = await async_client.patch(
+        ME,
+        headers=headers,
+        json={"email": "moved@example.com", "current_password": PASSWORD},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["email"] == "moved@example.com"
+
+
+@pytest.mark.asyncio
+async def test_bookings_token_cannot_change_an_email(async_client, db_async, seeded):
+    _ = seeded
+    secret = await _session(db_async, "bookings", email="booker2@example.com")
+    headers = await _direct_token(db_async, secret, "bookings")
+    response = await async_client.patch(
+        ME,
+        headers=headers,
+        json={"email": "nope@example.com", "current_password": PASSWORD},
+    )
+    assert response.status_code == 401
+
+
+# Every route the account page calls that now admits the account app's token.
+# A bookings-app token must be refused on each of them, before any body check.
+ACCOUNT_APP_ROUTES = [
+    ("GET", ME, None),
+    ("PATCH", ME, {}),
+    ("POST", "/api/v1/auth/users/me/staff-access-request", None),
+    ("GET", PROFILE, None),
+    ("PATCH", PROFILE, {}),
+    ("GET", PHOTO, None),
+    ("GET", "/api/v1/auth/users/me/security", None),
+    ("PATCH", "/api/v1/auth/users/me/password", {}),
+    ("POST", "/api/v1/auth/users/me/security/recovery-codes", {}),
+    ("DELETE", f"/api/v1/auth/users/me/security/sessions/{SOME_ID}", None),
+    ("POST", "/api/v1/auth/users/me/security/2fa/setup", {}),
+    ("POST", "/api/v1/auth/users/me/security/2fa/activate", {}),
+    ("POST", "/api/v1/auth/users/me/security/2fa/disable", {}),
+    ("POST", "/api/v1/auth/users/me/email-change/code", None),
+    ("GET", ACCESS, None),
+    ("GET", "/api/v1/rewards/me", None),
+    ("GET", "/api/v1/rewards/me/badges", None),
+    ("GET", TICKETS, None),
+    ("GET", "/api/v1/rewards/me/passport", None),
+    ("GET", "/api/v1/rewards/me/achievements", None),
+    ("GET", "/api/v1/rewards/me/streak", None),
+    ("POST", "/api/v1/rewards/me/check-ins", {"token": "x" * 12}),
+    ("POST", "/api/v1/rewards/me/redemptions", {"program_id": PROGRAM_ID}),
+    ("GET", "/api/v1/bookings/me/bookings", None),
+    ("POST", BASE, None),
+    ("POST", f"{BASE}/events/join", None),
+    ("POST", f"{BASE}/events/leave", None),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), ACCOUNT_APP_ROUTES)
+async def test_bookings_session_is_refused_on_every_account_route(
+    async_client, db_async, seeded, method, path, body
+):
+    _ = seeded
+    secret = await _session(db_async, "bookings", email="refused@example.com")
+    headers = await _direct_token(db_async, secret, "bookings")
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    if path == BASE:
+        kwargs["json"] = {"session_token": secret}
+    elif path.startswith(BASE):
+        kwargs.setdefault("json", {"session_token": secret})
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code == 401, (method, path, response.text)
+
+
+@pytest.mark.asyncio
+async def test_account_app_is_not_listed_to_itself(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    # With its single sign-on secret set, the account app is a registered app.
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", "a" * 40)
+    secret = await _session(db_async, "account", email="listed@example.com")
+    listed = await async_client.post(BASE, json={"session_token": secret})
+    assert listed.status_code == 200, listed.text
+    assert "account" not in {app["key"] for app in listed.json()}
+
+
+# The security area's routes (dev #2281 and this PR) admit the account app's
+# own token. Each one must answer, not 401; the body may then be refused on its
+# own checks (a wrong password, a missing code), which is fine.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), ACCOUNT_APP_ROUTES)
+async def test_account_app_token_is_admitted_on_every_account_route(
+    async_client, db_async, seeded, method, path, body
+):
+    _ = seeded
+    secret = await _session(db_async, "account", email="admitted@example.com")
+    joined = await async_client.post(
+        f"{BASE}/account/join", json={"session_token": secret}
+    )
+    assert joined.status_code == 200, joined.text
+    headers = await _bearer(async_client, secret)
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code != 401, (method, path, response.text)

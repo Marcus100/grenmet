@@ -44,7 +44,7 @@ from src.dependencies import (
     CurrentUser,
     OwnAccountAnyUser,
     OwnAccountUser,
-    RateLimitedAccountUser,
+    RateLimitedOwnAccountAnyUser,
     RateLimitedOwnAccountUser,
     SessionDep,
     TokenDep,
@@ -198,7 +198,7 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     },
 )
 async def update_user_me(
-    *, session: SessionDep, user_in: UserUpdateMe, current_user: CurrentUser
+    *, session: SessionDep, user_in: UserUpdateMe, current_user: OwnAccountUser
 ) -> Any:
     return await service.update_user_me(
         session=session, current_user=current_user, user_in=user_in
@@ -289,7 +289,7 @@ async def update_my_profile(
     },
 )
 async def send_email_change_code(
-    *, session: SessionDep, current_user: CurrentUser
+    *, session: SessionDep, current_user: OwnAccountUser
 ) -> Any:
     await email_change.start_code(session=session, user=current_user)
     return Message(message=email_change.CODE_SENT_MESSAGE)
@@ -319,7 +319,7 @@ async def update_password_me(
     request: Request,
     session: SessionDep,
     body: UpdatePassword,
-    current_user: RateLimitedAccountUser,
+    current_user: RateLimitedOwnAccountAnyUser,
 ) -> Any:
     _ = request  # the rate limiter reads it
     await service.update_password(

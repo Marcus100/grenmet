@@ -354,6 +354,17 @@ async def remember_own_account_limit(
 RateLimitedOwnAccountUser = Annotated[User, Depends(remember_own_account_limit)]
 
 
+async def remember_own_account_any_limit(
+    request: Request, current_user: OwnAccountAnyUser
+) -> User:
+    """``OwnAccountAnyUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
 async def get_current_active_superuser(current_user: CurrentUser) -> User:
     """Shared superuser dependency (canonical in src.dependencies)."""
     if not current_user.is_superuser:
