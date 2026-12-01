@@ -770,7 +770,9 @@ async def refund_intent(
     ``refund_id`` lets a caller that retries (an outbox handler) derive the refund's
     id from its own request: a refund with that id on this intent is returned as it
     is, and the provider (Stripe uses ``refund-<id>`` as its idempotency key) never
-    sees a second refund for the same request. When our row for that id is missing
+    sees a second refund for the same request. A copy for another amount than the
+    request asks for (the whole balance when none is given) is refused with 409, never
+    returned (#2207). When our row for that id is missing
     (a lost commit, or the provider's key expired), the provider's refund list is read
     first: a copy it already holds is recorded instead of sent again, a copy it marked
     failed raises ``RefundFailedAtProvider``, and an incomplete list that does not
@@ -782,10 +784,19 @@ async def refund_intent(
         # refund row is written.
         raise ManualRefundRequiredError()
     if refund_id is not None:
-        if await session.get(Refund, refund_id) is None:
+        # What this request asks for, measured as it was before any row under this
+        # id existed: the amount, or with none the whole refundable balance.
+        pre_captured, pre_refunded = await _totals(session, intent.id)
+        earlier = await session.get(Refund, refund_id)
+        if earlier is None:
             # Our copy is gone (a lost commit, or the key expired at the provider):
             # the provider may still hold this refund, so ask before sending it again.
-            await _adopt_provider_refund(session, intent, refund_id)
+            await _adopt_provider_refund(
+                session,
+                intent,
+                refund_id,
+                requested_minor=_requested_minor(payload, pre_captured - pre_refunded),
+            )
         existing = await session.get(Refund, refund_id)
         if existing is not None:
             if existing.intent_id != intent.id:
@@ -796,6 +807,16 @@ async def refund_intent(
                 raise RefundFailedAtProvider(
                     "That refund failed at the provider; refund again"
                 )
+            # The refund already counts in the totals, so add it back to get the
+            # balance that was refundable when the request was first made.
+            requested = _requested_minor(
+                payload,
+                pre_captured
+                - pre_refunded
+                + (earlier.amount_minor if earlier is not None else 0),
+            )
+            if existing.amount_minor != requested:
+                raise _key_reused_for_other_amount()
             return _refund_public(existing)
     captured, refunded = await _totals(session, intent.id)
     if captured <= 0:
@@ -854,8 +875,24 @@ async def refund_intent(
     return _refund_public(refund)
 
 
+def _requested_minor(payload: schemas.PaymentRefundCreate, refundable: int) -> int:
+    """The amount a refund request asks for: its own, or the whole refundable balance."""
+    return payload.amount_minor if payload.amount_minor is not None else refundable
+
+
+def _key_reused_for_other_amount() -> PaymentsConflictError:
+    return PaymentsConflictError(
+        "This Idempotency-Key was used for a refund of another amount; "
+        "refund again with a new key"
+    )
+
+
 async def _adopt_provider_refund(
-    session: AsyncSession, intent: Intent, refund_id: uuid.UUID
+    session: AsyncSession,
+    intent: Intent,
+    refund_id: uuid.UUID,
+    *,
+    requested_minor: int,
 ) -> None:
     """Before a refund under ``refund_id`` is sent (again), record the copy the provider
     already holds under that id, so no second refund is made. A copy the provider
@@ -882,6 +919,9 @@ async def _adopt_provider_refund(
         raise ProviderRequestError(
             "The provider's refund list is incomplete; the refund was not sent"
         )
+    if any(refund.amount_minor != requested_minor for refund in ours):
+        # The copy is for another amount than this request: never serve it (#2207).
+        raise _key_reused_for_other_amount()
     for refund in ours:
         await _reconcile_listed_refund(
             session, intent, refund, provider=intent.provider, event_id=None

@@ -15,7 +15,10 @@ import {
 import {
   type NoticeCode,
   noticeForStatus,
+  PAYMENT_BODY_PARAM,
   PAYMENT_KEY_PARAM,
+  type PaymentBody,
+  parseCarriedPayment,
   parseCustomer,
   parseDraft,
   parseInvoiceId,
@@ -130,13 +133,17 @@ export async function voidAction(formData: FormData): Promise<never> {
 export async function recordPaymentAction(formData: FormData): Promise<never> {
   const id = target(formData);
   const token = await staffToken(invoicePath(id));
-  const payment = parsePayment(formData);
-  if (!payment.ok) redirect(`${invoicePath(id)}?notice=invalid`);
-  // One key per payment attempt. Any failure, including a lost answer for a
-  // payment FastAPI did record, carries the key back so the retry replays it;
-  // only a confirmed success lets the page mint a new key.
+  // One key per payment attempt. Any outcome other than a confirmed success carries
+  // the key back, with the body it was sent with, so the retry replays it. The key
+  // is read before the body is validated: an invalid retry must not drop a key that
+  // may already have been used (#2207).
   const key = parsePaymentKey(formData.get("idempotency_key"));
   if (!key) redirect(`${invoicePath(id)}?notice=invalid`);
+  const carried = parseCarriedPayment(formData.get("carried_body"));
+  const payment = parsePayment(formData);
+  if (!payment.ok) {
+    redirect(`${invoicePath(id)}?notice=invalid${carry(key, carried)}`);
+  }
   let notice: NoticeCode = "paid";
   try {
     await recordPayment(token, id, key, payment.value);
@@ -151,9 +158,15 @@ export async function recordPaymentAction(formData: FormData): Promise<never> {
     }
   }
   revalidateInvoice(id);
-  const carry =
-    notice === "paid" ? "" : `&${PAYMENT_KEY_PARAM}=${encodeURIComponent(key)}`;
-  redirect(`${invoicePath(id)}?notice=${notice}${carry}`);
+  const note = notice === "paid" ? "" : carry(key, payment.value);
+  redirect(`${invoicePath(id)}?notice=${notice}${note}`);
+}
+
+/** The payment key, and the body it was sent with, for the next render of the form. */
+function carry(key: string, body: PaymentBody | undefined): string {
+  const params = new URLSearchParams({ [PAYMENT_KEY_PARAM]: key });
+  if (body) params.set(PAYMENT_BODY_PARAM, JSON.stringify(body));
+  return `&${params.toString()}`;
 }
 
 export async function createCustomerAction(formData: FormData): Promise<never> {

@@ -4,6 +4,7 @@ import {
   formatMinor,
   noticeFor,
   noticeForStatus,
+  parseCarriedPayment,
   parseCustomer,
   parseDraft,
   parseId,
@@ -175,5 +176,35 @@ describe("other forms", () => {
     expect(noticeForStatus(500)).toBe("failed");
     expect(noticeFor("issued")?.tone).toBe("ok");
     expect(noticeFor("<script>")).toBeUndefined();
+  });
+});
+
+describe("parseCarriedPayment", () => {
+  const body = {
+    amount_minor: 40_000,
+    method: "cheque",
+    paid_date: "2026-10-21",
+    reference: "CHQ-9",
+  };
+
+  it("reads back the body a key was sent with", () => {
+    expect(parseCarriedPayment(JSON.stringify(body))).toEqual(body);
+  });
+
+  it("drops anything that is not a whole payment body", () => {
+    const bad = [
+      undefined,
+      "",
+      "not json",
+      "null",
+      JSON.stringify({ ...body, amount_minor: 0 }),
+      JSON.stringify({ ...body, amount_minor: 1.5 }),
+      JSON.stringify({ ...body, method: "card" }),
+      JSON.stringify({ ...body, paid_date: "21/10/2026" }),
+      JSON.stringify({ ...body, reference: "x".repeat(201) }),
+    ];
+    for (const value of bad) {
+      expect(parseCarriedPayment(value)).toBeUndefined();
+    }
   });
 });

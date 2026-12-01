@@ -13,7 +13,7 @@ import {
   recordPaymentAction,
   voidAction,
 } from "@/app/(console)/invoices/actions";
-import { formatMinor } from "@/lib/invoice-form";
+import { formatMinor, type PaymentBody } from "@/lib/invoice-form";
 
 const FIELD = "rounded-md border bg-background px-2.5 py-1.5";
 export const BUTTON = "rounded-md border px-3 py-1.5 text-sm hover:bg-muted";
@@ -167,10 +167,13 @@ export function IssuePanel({ invoice }: { invoice: InvoiceDetailPublic }) {
 }
 
 export function PaymentPanel({
+  carried,
   idempotencyKey,
   invoice,
   today,
 }: {
+  /** The body an uncertain submit was sent with; the form restores it so the retry matches. */
+  carried?: PaymentBody;
   /** From `paymentKeyForView`: kept across failed submits, new after success. */
   idempotencyKey: string;
   invoice: InvoiceDetailPublic;
@@ -186,9 +189,20 @@ export function PaymentPanel({
       <form action={recordPaymentAction} className="grid max-w-md gap-3">
         <HiddenId id={invoice.id} />
         <input name="idempotency_key" type="hidden" value={idempotencyKey} />
+        {carried ? (
+          <input
+            name="carried_body"
+            type="hidden"
+            value={JSON.stringify(carried)}
+          />
+        ) : null}
         <label className="grid gap-1 text-sm">
           Method
-          <select className={FIELD} defaultValue="bank_transfer" name="method">
+          <select
+            className={FIELD}
+            defaultValue={carried?.method ?? "bank_transfer"}
+            name="method"
+          >
             <option value="bank_transfer">Bank transfer</option>
             <option value="cash">Cash</option>
             <option value="cheque">Cheque</option>
@@ -198,10 +212,9 @@ export function PaymentPanel({
           Amount ({invoice.currency})
           <input
             className={FIELD}
-            defaultValue={formatMinor(invoice.outstanding_minor).replaceAll(
-              ",",
-              ""
-            )}
+            defaultValue={formatMinor(
+              carried?.amount_minor ?? invoice.outstanding_minor
+            ).replaceAll(",", "")}
             inputMode="decimal"
             name="amount"
             required
@@ -212,7 +225,7 @@ export function PaymentPanel({
           Date received
           <input
             className={FIELD}
-            defaultValue={today}
+            defaultValue={carried?.paid_date ?? today}
             max={today}
             name="paid_date"
             required
@@ -223,6 +236,7 @@ export function PaymentPanel({
           Reference (optional)
           <input
             className={FIELD}
+            defaultValue={carried?.reference ?? ""}
             maxLength={200}
             name="reference"
             type="text"

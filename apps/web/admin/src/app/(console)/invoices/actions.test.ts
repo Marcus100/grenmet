@@ -127,6 +127,53 @@ describe("recordPaymentAction", () => {
     expect(second.key).not.toBe(first.key);
   });
 
+  it("keeps the key and its body through an invalid retry after an unknown outcome", async () => {
+    // The 40000 payment reached FastAPI, the answer was lost, and the form came back
+    // with the key and the body it was sent with (#2207).
+    api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const partial = { ...GOOD, amount: "400.00" };
+    const lost = await submit(partial);
+    const carried = lost.url.searchParams.get("payment_body");
+    expect(lost.url.searchParams.get("payment_key")).toBe(KEY);
+    expect(JSON.parse(carried ?? "null")).toEqual({
+      amount_minor: 40_000,
+      method: "bank_transfer",
+      paid_date: "2026-10-21",
+      reference: "TT-1",
+    });
+
+    vi.clearAllMocks();
+    const invalid = await redirected(
+      recordPaymentAction(
+        form({
+          ...partial,
+          amount: "not money",
+          carried_body: carried ?? "",
+        })
+      )
+    );
+    const url = new URL(invalid, "https://admin.test");
+    expect(url.searchParams.get("notice")).toBe("invalid");
+    expect(url.searchParams.get("payment_key")).toBe(KEY);
+    expect(url.searchParams.get("payment_body")).toBe(carried);
+    expect(api.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("retries an unknown outcome with the body it was sent with", async () => {
+    api.recordPayment.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const lost = await submit(GOOD);
+    const carried = lost.url.searchParams.get("payment_body") ?? "";
+
+    api.recordPayment.mockResolvedValue({});
+    await submit({ ...GOOD, idempotency_key: KEY, carried_body: carried });
+    expect(api.recordPayment).toHaveBeenCalledWith("tok", INVOICE_ID, KEY, {
+      amount_minor: 1250,
+      method: "bank_transfer",
+      paid_date: "2026-10-21",
+      reference: "TT-1",
+    });
+  });
+
   it("refuses a payment without a valid key", async () => {
     for (const idempotency_key of ["", "not-a-uuid"]) {
       const url = await redirected(

@@ -1,0 +1,164 @@
+"""Refs #2207 (CodeRabbit, PR #2067): a replay of a refund key must bind the amount.
+
+When a refund's commit is lost after Stripe created the refund, the idempotency claim
+is dropped, so a retry with the same key but another amount runs as a new request.
+The refund id comes from the key, so the retry adopts Stripe's copy. That copy must
+match what the retry asks for: a different amount is refused with 409 before anything
+is recorded or sent, never served as if it were the retry's refund.
+"""
+
+import uuid
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.organisations.models import PlatformOrganisation
+from src.payments import schemas, service
+from src.payments.exceptions import PaymentsConflictError
+from src.payments.models import Refund
+from tests.payments.conftest import StripeStub, checkout_completed, signed
+from tests.payments.test_payments import API, _org, _stripe_intent
+
+pytestmark = pytest.mark.asyncio
+
+WEBHOOK = f"{API}/public/webhooks/stripe"
+PAID = 5000
+
+
+async def _paid_card_intent(
+    client: httpx.AsyncClient, org: PlatformOrganisation, admin: User
+) -> str:
+    intent_id = await _stripe_intent(client, org, admin)
+    body, headers = signed(
+        checkout_completed(intent_id, amount=PAID, payment_intent="pi_test_1")
+    )
+    assert (
+        await client.post(WEBHOOK, content=body, headers=headers)
+    ).status_code == 200
+    return intent_id
+
+
+async def _refund_rows(db: AsyncSession, intent_id: str) -> list[Refund]:
+    return list(
+        await db.scalars(
+            select(Refund)
+            .where(Refund.intent_id == uuid.UUID(intent_id))
+            .execution_options(populate_existing=True)
+        )
+    )
+
+
+async def _refund(
+    db: AsyncSession,
+    org_id: str,
+    intent_id: str,
+    refund_id: uuid.UUID,
+    amount: int | None,
+) -> schemas.PaymentRefundPublic:
+    return await service.refund_intent(
+        db,
+        organisation_id=org_id,
+        intent_id=uuid.UUID(intent_id),
+        actor=None,
+        payload=schemas.PaymentRefundCreate(amount_minor=amount, reason="Partial"),
+        refund_id=refund_id,
+    )
+
+
+async def test_a_retry_with_another_amount_after_a_lost_refund_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    refund_id = uuid.uuid4()
+
+    # The 2500 refund reaches Stripe, the commit is lost and Stripe forgets the key.
+    await _refund(db_async, org_id, intent_id, refund_id, amount=2500)
+    await db_async.rollback()
+    stripe_env.forget_keys()
+
+    # The same key with 1000 must not be served the 2500 refund Stripe holds.
+    with pytest.raises(PaymentsConflictError):
+        await _refund(db_async, org_id, intent_id, refund_id, amount=1000)
+    await db_async.rollback()
+
+    assert stripe_env.refunds_created == 1
+    assert len(stripe_env.refund_keys()) == 1, "no second refund may be sent"
+    assert await _refund_rows(db_async, intent_id) == []
+
+
+async def test_a_retry_that_omits_the_amount_is_refused_when_the_copy_differs(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    # The original asked for 2500. A retry with no amount means "the whole balance"
+    # (5000), which is not the copy Stripe holds.
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    refund_id = uuid.uuid4()
+
+    await _refund(db_async, org_id, intent_id, refund_id, amount=2500)
+    await db_async.rollback()
+    stripe_env.forget_keys()
+
+    with pytest.raises(PaymentsConflictError):
+        await _refund(db_async, org_id, intent_id, refund_id, amount=None)
+    await db_async.rollback()
+
+    assert len(stripe_env.refund_keys()) == 1
+    assert await _refund_rows(db_async, intent_id) == []
+
+
+async def test_a_retry_with_the_same_amount_after_a_lost_refund_gets_the_copy(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    refund_id = uuid.uuid4()
+
+    await _refund(db_async, org_id, intent_id, refund_id, amount=2500)
+    await db_async.rollback()
+    stripe_env.forget_keys()
+
+    result = await _refund(db_async, org_id, intent_id, refund_id, amount=2500)
+    await db_async.commit()
+
+    assert result.amount_minor == 2500
+    assert len(stripe_env.refund_keys()) == 1
+    rows = await _refund_rows(db_async, intent_id)
+    assert [row.amount_minor for row in rows] == [2500]
+
+
+async def test_a_retry_with_another_amount_of_a_recorded_refund_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    stripe_env: StripeStub,
+) -> None:
+    # The refund is recorded (its key may have expired): a different amount under the
+    # same id is refused, not answered with the recorded 2500 refund.
+    org, admin = await _org(db_async)
+    org_id = org.id
+    intent_id = await _paid_card_intent(async_client, org, admin)
+    refund_id = uuid.uuid4()
+
+    await _refund(db_async, org_id, intent_id, refund_id, amount=2500)
+    await db_async.commit()
+
+    with pytest.raises(PaymentsConflictError):
+        await _refund(db_async, org_id, intent_id, refund_id, amount=1000)
+    await db_async.rollback()
+
+    assert len(stripe_env.refund_keys()) == 1
+    rows = await _refund_rows(db_async, intent_id)
+    assert [row.amount_minor for row in rows] == [2500]
