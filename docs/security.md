@@ -17,6 +17,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 | CORS | FastAPI only enables CORS when `BACKEND_CORS_ORIGINS` or `FRONTEND_HOST` is configured. Allowed methods and headers are explicit. |
 | Browser session | Web sessions use an opaque token in an `httpOnly`, `SameSite=Lax` cookie. `secure` is enabled when `NODE_ENV=production`. |
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
+| Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
 | Authorization | FastAPI has superuser checks plus role, permission, and scoped role-assignment checks. CAP uses explicit permission keys such as `cap.alert.publish`. |
 | Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. |
 | Webhooks | The Resend webhook verifies Svix signatures when `RESEND_WEBHOOK_SECRET` is set. If unset, it logs a warning and accepts events. |

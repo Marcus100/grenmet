@@ -55,6 +55,8 @@ from src.auth.schemas import (
 from src.auth.sessions import (
     create_session,
     end_refused_session,
+    end_reused_session_chain,
+    end_reused_session_chain_with_retry,
     exchange_session_for_access_token,
     get_active_session_by_secret,
     get_legacy_access_token_expires_delta,
@@ -134,6 +136,8 @@ __all__ = [
     "require_user_management",
     "revoke_session",
     "end_refused_session",
+    "end_reused_session_chain",
+    "end_reused_session_chain_with_retry",
     "revoke_user_sessions",
     "rotate_session",
     "touch_session",

@@ -340,6 +340,15 @@ async def refresh_session(
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
         )
+    if db_session.revoked_at is not None and db_session.replaced_by_id is not None:
+        # #2193: a rotated secret replayed after the grace window ends the chain it
+        # started. Inside the window it is a retry: the same 401, nothing else.
+        await service.end_reused_session_chain_with_retry(
+            session=session, secret=body.session_token, db_session=db_session
+        )
+        raise AuthenticationError(
+            ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
+        )
 
     user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
     # ADR-0061: a session its app now refuses (cap passed, or authenticator gone) is
