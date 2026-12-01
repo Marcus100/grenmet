@@ -46,6 +46,16 @@ class Organiser(EventsModel):
             "brand_color IS NULL OR brand_color ~ '^#[0-9a-f]{6}$'",
             name="brand_color",
         ),
+        CheckConstraint(
+            "website_url IS NULL OR website_url LIKE 'https://%'", name="website_url"
+        ),
+        CheckConstraint(
+            "public_phone IS NULL OR public_phone ~ '^\\+[1-9][0-9]{6,14}$'",
+            name="public_phone",
+        ),
+        CheckConstraint(
+            "whatsapp IS NULL OR whatsapp ~ '^[1-9][0-9]{6,14}$'", name="whatsapp"
+        ),
         {"schema": "events"},
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -59,6 +69,16 @@ class Organiser(EventsModel):
     logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
     #: Accent for the organiser's mail: ``#rrggbb``, lower case, or NULL for navy.
     brand_color: Mapped[str | None] = mapped_column(Text, default=None)
+    # Public contact and social links (#1623), all optional, stored normalised by
+    # ``schemas.OrganiserProfileUpdate``: an https address, an email, E.164, WhatsApp
+    # digits, and handles without "@" (a Facebook numeric id is a handle too).
+    website_url: Mapped[str | None] = mapped_column(Text, default=None)
+    public_email: Mapped[str | None] = mapped_column(Text, default=None)
+    public_phone: Mapped[str | None] = mapped_column(Text, default=None)
+    whatsapp: Mapped[str | None] = mapped_column(Text, default=None)
+    instagram: Mapped[str | None] = mapped_column(Text, default=None)
+    facebook: Mapped[str | None] = mapped_column(Text, default=None)
+    tiktok: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
@@ -450,7 +470,7 @@ class Refund(EventsModel):
 
 
 # Scope (#1986): erasure clears the walk-in copies on cash orders. Online orders
-# hold no buyer copy; they are reached through contact_id (slice 2 links new ones).
+# hold no buyer copy; they are reached through contact_id (claims and the backfill link them).
 async def _erase_walk_in_copies(session: AsyncSession, contact_id: str) -> None:
     """Erasure of a walk-in clears the name and phone kept on its cash orders (#1986)."""
     await session.execute(

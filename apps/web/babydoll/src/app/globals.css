@@ -1423,8 +1423,9 @@ section.block.flush-top {
 }
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px 48px;
+  align-items: start;
   padding-block: 44px 32px;
   font-size: 0.92rem;
 }
@@ -1442,16 +1443,13 @@ section.block.flush-top {
   gap: 4px;
 }
 .footer-links a {
+  white-space: nowrap;
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .footer-links a:hover {
     text-decoration: underline;
   }
-}
-.footer-address {
-  margin-top: 16px;
-  font-size: 0.95rem;
 }
 .legal {
   display: flex;
@@ -1464,12 +1462,18 @@ section.block.flush-top {
   color: var(--ink-soft);
   border-top: 1px solid var(--line);
 }
+/* Phones: each footer link and the credit get their own 44 px row, so the
+   targets no longer share 4 px gaps and nothing overlaps. */
 @media (max-width: 760px) {
-  .footer-grid {
-    grid-template-columns: 1fr 1fr;
+  .footer-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
-  .footer-grid > div:first-child {
-    grid-column: 1 / -1;
+  .legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 

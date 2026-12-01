@@ -15,15 +15,25 @@ import {
   type BookingPublicDetail,
   type BookingPublicReceipt,
   type BookingStorefront,
+  type BookingWaitlistCodeConfirm,
+  type BookingWaitlistCodeRequest,
+  type BookingWaitlistCodeSent,
+  type BookingWaitlistJoin,
+  type BookingWaitlistProof,
+  type BookingWaitlistReceipt,
   bookingsCancelPublicBooking,
   bookingsConfirmEmailCode,
+  bookingsConfirmWaitlistCode,
   bookingsCreatePublicBooking,
   bookingsGetAvailability,
   bookingsGetMyChoices,
   bookingsGetPublicBooking,
   bookingsGetPublicBookingIcs,
   bookingsGetStorefront,
+  bookingsJoinWaitlist,
+  bookingsLeaveWaitlist,
   bookingsRequestEmailCode,
+  bookingsRequestWaitlistCode,
   bookingsReschedulePublicBooking,
   bookingsStopRebookReminder,
   createClient,
@@ -191,6 +201,50 @@ export async function confirmEmailCode(
     .catch(redactRequest);
 }
 
+/** Asks for the emailed code that proves an address before a waitlist join. */
+export async function requestWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeRequest,
+  accessToken?: string
+): Promise<BookingWaitlistCodeSent> {
+  return bookingsRequestWaitlistCode({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Exchanges the waitlist code for a single-use proof. */
+export async function confirmWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeConfirm
+): Promise<BookingWaitlistProof> {
+  return bookingsConfirmWaitlistCode({
+    ...(await options()),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Joins the waitlist for one service on one day. */
+export async function joinWaitlist(
+  slug: string,
+  body: BookingWaitlistJoin,
+  accessToken?: string
+): Promise<BookingWaitlistReceipt> {
+  return bookingsJoinWaitlist({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
 /** The customer's booking; null for an unknown, expired or cleared token. */
 export async function getBooking(
   token: string
@@ -224,6 +278,21 @@ export async function cancelBooking(
 /** Switch off the reminder to book again for the booking's customer (#2075). */
 export async function stopRebookReminder(token: string): Promise<void> {
   await bookingsStopRebookReminder({
+    ...(await options()),
+    path: { token },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Leave the waitlist with the link from a waitlist mail (#2161). The token is
+ * only ever sent to the API; this module never logs it. A failed call (unknown,
+ * expired or tampered link) throws a ResponseError whose request URL still
+ * carries the token, so callers must not hand that error to an error report.
+ */
+export async function leaveWaitlist(token: string): Promise<void> {
+  await bookingsLeaveWaitlist({
     ...(await options()),
     path: { token },
   })

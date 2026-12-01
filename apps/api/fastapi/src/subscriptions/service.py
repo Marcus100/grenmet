@@ -54,7 +54,12 @@ _ALGORITHM = "HS256"
 def _make_token(
     *, subscription_id: uuid.UUID, purpose: str, ttl: timedelta | None
 ) -> str:
-    claims: dict[str, object] = {"sub": str(subscription_id), "purpose": purpose}
+    # ``typ`` keeps these links from ever passing as an access token (#2185).
+    claims: dict[str, object] = {
+        "sub": str(subscription_id),
+        "purpose": purpose,
+        "typ": "subscription",
+    }
     if ttl is not None:
         claims["exp"] = datetime.now(UTC) + ttl
     return jwt.encode(claims, auth_settings.SECRET_KEY, algorithm=_ALGORITHM)

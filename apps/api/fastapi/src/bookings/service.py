@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from src.audit import service as audit_service
 from src.auth.models import User
 from src.contacts.models import Contact
 from src.organisations import service as organisation_service
@@ -28,13 +29,24 @@ from src.organisations.models import (
     PlatformOrganisation,
 )
 from src.pagination import PaginationParams
+from src.payments.config import payments_settings
 from src.storage import uploads
 from src.storage.models import OrgUpload, UploadStatus
 from src.storage.public_url import public_file_url
 from src.utils.datetime import utc_now
+from src.utils.reserved_names import is_reserved
 from src.utils.timezones import local_to_utc, zone
 
-from . import add_ons, availability, deposit_payments, gallery, go_live
+from . import (
+    add_ons,
+    availability,
+    deposit_payments,
+    external_calendar,
+    gallery,
+    go_live,
+    offers,
+    waitlist_hooks,
+)
 from .exceptions import (
     BookingConflictError,
     BookingNotFoundError,
@@ -49,6 +61,7 @@ from .models import (
     BookingBusinessType,
     BookingDepositCollection,
     BookingDepositMode,
+    BookingExceptionKind,
     BookingProfile,
     BookingStatus,
     BusinessClosure,
@@ -59,6 +72,7 @@ from .models import (
     WorkingHours,
 )
 from .schemas import (
+    LISTING_PATH_WORDS,
     BookingClosureCreate,
     BookingExceptionCreate,
     BookingLateFee,
@@ -69,6 +83,7 @@ from .schemas import (
     BookingServiceCreate,
     BookingServiceUpdate,
     BookingWorkingHoursUpdate,
+    link_host_allowed,
 )
 
 MAX_AVAILABILITY_DAYS = 14
@@ -109,6 +124,7 @@ KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
     "deposit_payment_link",
     "pending_expiry_hours",
     "max_open_per_customer",
+    "reminder_lead_hours",
     "deposit_mode",
     "deposit_percent",
     "deposit_fixed_minor",
@@ -132,12 +148,46 @@ KEPT_UNLESS_NAMED = CONTACT_FIELDS | {
 }
 
 
+def _require_payment_link_provider(
+    profile: BookingProfile | None, payload: BookingProfileUpdate
+) -> None:
+    """A new payment link must be on the provider allowlist (#1671 item 1). A PUT that
+    re-sends the link already stored is kept as it is, so a stored link that has since
+    fallen off the list does not block other profile edits; the Studio flag shows it."""
+    link = payload.deposit_payment_link
+    if not link or link == (profile.deposit_payment_link if profile else None):
+        return
+    if link_host_allowed(link):
+        return
+    hosts = ", ".join(payments_settings.payment_link_hosts)
+    raise BookingValidationError(
+        "A payment link must be on an accepted payment provider: "
+        f"{hosts} (or a subdomain of one)"
+    )
+
+
+def _require_unreserved_slug(
+    profile: BookingProfile | None, payload: BookingProfileUpdate
+) -> None:
+    """A new or changed booking address must not be a platform reserved name
+    (ADR-0043: the web app's top-level routes such as studio, signin, auth and api)
+    or the /bookings/public listing path word. A PUT that re-sends the address the
+    business already has is kept, so a name reserved after the business took it
+    does not block its other profile edits."""
+    slug = payload.public_slug
+    if profile is not None and slug == profile.public_slug:
+        return
+    if is_reserved(slug) or slug in LISTING_PATH_WORDS:
+        raise BookingValidationError("That booking address is reserved")
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
     profile = await session.scalar(
         select(BookingProfile).where(BookingProfile.organisation_id == organisation_id)
     )
+    _require_unreserved_slug(profile, payload)
     taken = await session.scalar(
         select(BookingProfile.id).where(
             BookingProfile.public_slug == payload.public_slug,
@@ -158,6 +208,7 @@ async def upsert_profile(
         },
     )
     _require_deposit_rule(profile, values)
+    _require_payment_link_provider(profile, payload)
     was_enabled = profile is not None and profile.enabled
     if "logo_file_id" in values:
         # JSON gives a string; the column takes the UUID the request validated.
@@ -520,14 +571,145 @@ async def _set_provider_services(
         )
         if found != wanted:
             raise BookingNotFoundError("Service")
+    # Only the services that leave are deleted: a service that stays keeps this
+    # provider's own price and length (#2054).
     await session.execute(
-        delete(ProviderService).where(ProviderService.provider_id == provider.id)
+        delete(ProviderService).where(
+            ProviderService.provider_id == provider.id,
+            ProviderService.service_id.not_in(list(wanted)),
+        )
+    )
+    existing = set(
+        await session.scalars(
+            select(ProviderService.service_id).where(
+                ProviderService.provider_id == provider.id
+            )
+        )
     )
     session.add_all(
-        ProviderService(provider_id=provider.id, service_id=sid) for sid in wanted
+        ProviderService(provider_id=provider.id, service_id=sid)
+        for sid in wanted - existing
     )
     await session.flush()
     return sorted(wanted)
+
+
+def offer_out(link: ProviderService, svc: Service) -> dict[str, Any]:
+    """One override with the price and length bookings use (#2054)."""
+    effective = offers.effective_offer(svc, link)
+    return {
+        "provider_id": link.provider_id,
+        "service_id": link.service_id,
+        "price_minor": link.price_minor,
+        "duration_min": link.duration_minutes,
+        "effective_price_minor": effective.price_minor,
+        "effective_duration_min": effective.duration_min,
+    }
+
+
+async def list_offer_views(
+    session: AsyncSession, provider: Provider
+) -> list[dict[str, Any]]:
+    """The provider's own prices and lengths: the links with an override set."""
+    rows = await session.execute(
+        select(ProviderService, Service)
+        .join(Service, Service.id == ProviderService.service_id)
+        .where(
+            ProviderService.provider_id == provider.id,
+            or_(
+                ProviderService.price_minor.is_not(None),
+                ProviderService.duration_minutes.is_not(None),
+            ),
+        )
+        .order_by(Service.sort_order, Service.name)
+    )
+    return [offer_out(link, svc) for link, svc in rows.tuples().all()]
+
+
+async def set_offer(
+    session: AsyncSession,
+    provider: Provider,
+    service_id: uuid.UUID,
+    *,
+    price_minor: int | None,
+    duration_min: int | None,
+    sent_fields: frozenset[str],
+) -> ProviderService:
+    """Set this provider's price and length for a service they offer. A null value
+    means the service's own. Both null clears the offer. Only the fields named in
+    ``sent_fields`` change, so a price-only update keeps the length (#2204).
+    Audited (``offer_set``)."""
+    link = await _offered_link(session, provider, service_id)
+    before = {
+        "price_minor": link.price_minor,
+        "duration_minutes": link.duration_minutes,
+    }
+    if "price_minor" in sent_fields:
+        link.price_minor = price_minor
+    if "duration_min" in sent_fields:
+        link.duration_minutes = duration_min
+    await session.flush()
+    await _audit_offer(session, provider, service_id, before, "offer_set", link)
+    return link
+
+
+async def clear_offer(
+    session: AsyncSession, provider: Provider, service_id: uuid.UUID
+) -> None:
+    """Drop this provider's own price and length for a service (the service's own
+    apply again). The service stays on the provider's list. Audited (``offer_clear``)."""
+    link = await _offered_link(session, provider, service_id)
+    before = {
+        "price_minor": link.price_minor,
+        "duration_minutes": link.duration_minutes,
+    }
+    link.price_minor = None
+    link.duration_minutes = None
+    await session.flush()
+    await _audit_offer(session, provider, service_id, before, "offer_clear", link)
+
+
+async def _offered_link(
+    session: AsyncSession, provider: Provider, service_id: uuid.UUID
+) -> ProviderService:
+    link = await session.scalar(
+        select(ProviderService).where(
+            ProviderService.provider_id == provider.id,
+            ProviderService.service_id == service_id,
+        )
+    )
+    if link is None:
+        raise BookingNotFoundError("Service")
+    return link
+
+
+async def _audit_offer(
+    session: AsyncSession,
+    provider: Provider,
+    service_id: uuid.UUID,
+    before: dict[str, int | None],
+    action: str,
+    link: ProviderService,
+) -> None:
+    after = {
+        "price_minor": link.price_minor,
+        "duration_minutes": link.duration_minutes,
+    }
+    changes = {
+        key: (before[key], after[key]) for key in before if before[key] != after[key]
+    }
+    if not changes:
+        return
+    await audit_service.record_change(
+        session,
+        entity_type="booking_provider",
+        entity_id=str(provider.id),
+        record_type="booking_provider_offer",
+        record_id=f"{provider.id}:{service_id}",
+        action=action,
+        changes=changes,
+        organisation_id=provider.organisation_id,
+    )
 
 
 async def create_provider(
@@ -633,8 +815,21 @@ async def delete_exception(
     )
     if row is None:
         raise BookingNotFoundError("Time off or extra hours")
+    freed = row.kind == BookingExceptionKind.TIME_OFF.value
+    provider_id, starts_at, ends_at = row.provider_id, row.starts_at, row.ends_at
     await session.delete(row)
     await session.flush()
+    if freed:
+        # Time off removed: the provider's services may have a slot now (#2054).
+        await waitlist_hooks.slot_freed(
+            session,
+            organisation_id,
+            provider_id=provider_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            service_id=None,
+            event_key=f"exception:{exception_id}:{uuid.uuid4()}",
+        )
 
 
 # --- business closures (BK-20) ----------------------------------------------------------
@@ -919,8 +1114,15 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
         }
         for p in providers
     ]
-    due = await deposit_payments.due_by_service(session, profile, services)
+    ranges = await offers.offer_ranges(session, [svc.id for svc in services])
+    due = await deposit_payments.due_by_service(
+        session,
+        profile,
+        services,
+        prices={svc_id: rng.price_max_minor for svc_id, rng in ranges.items()},
+    )
     return {
+        "waitlist_enabled": profile.waitlist_enabled,
         "accepting_bookings": not paused,
         "slug": profile.public_slug,
         "display_name": profile.display_name,
@@ -952,16 +1154,46 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
                 **BookingPublicService.model_validate(
                     svc, from_attributes=True
                 ).model_dump(),
+                **_from_to(svc, ranges.get(svc.id)),
                 "due_at_booking_minor": due[svc.id],
                 "pay_after_acceptance": deposit_payments.needs_acceptance(profile, svc),
                 "deposit_to_business_minor": deposit_payments.deposit_to_business(
-                    profile, svc
+                    profile, svc, _highest_price(ranges.get(svc.id), svc)
                 ),
             }
             for svc in services
         ],
         "providers": [p for p in public_providers if p["service_ids"]],
         "add_ons": _public_add_ons(profile, all_services, services),
+    }
+
+
+def _highest_price(rng: offers.OfferRange | None, svc: Service) -> int:
+    """The price a deposit is planned from on the storefront: the highest offer, so
+    the figure shown is never below what the booking will ask (#2054)."""
+    return svc.price_minor if rng is None else rng.price_max_minor
+
+
+def _from_to(
+    svc: Service, rng: offers.OfferRange | None
+) -> dict[str, int | bool | None]:
+    """The storefront's price and length as a from-to range across the providers
+    (#2054). ``price_minor`` and ``duration_min`` are the lowest; the ``_max`` fields
+    are set only when the providers differ. When the prices differ the price is a
+    starting price, so ``price_varies`` is true and every client shows "From"."""
+    if rng is None:
+        return {
+            "price_max_minor": None,
+            "duration_max_min": None,
+            "duration_varies": False,
+        }
+    return {
+        "price_minor": rng.price_min_minor,
+        "price_max_minor": rng.price_max_minor if rng.price_varies else None,
+        "price_varies": svc.price_varies or rng.price_varies,
+        "duration_min": rng.duration_min,
+        "duration_max_min": rng.duration_max_min if rng.duration_varies else None,
+        "duration_varies": rng.duration_varies,
     }
 
 
@@ -1102,16 +1334,28 @@ async def _featured_services(
         .order_by(featured.organisation_id, ranked.c.rank)
     )
     currency = {p.organisation_id: p.currency for p in profiles}
+    featured_services = list(rows.scalars())
+    ranges = await offers.offer_ranges(session, [svc.id for svc in featured_services])
     result: dict[str, list[dict[str, Any]]] = {}
-    for service in rows.scalars():
+    for service in featured_services:
+        rng = ranges.get(service.id)
         result.setdefault(service.organisation_id, []).append(
             {
                 "id": service.id,
                 "name": service.name,
-                "price_minor": service.price_minor,
-                "price_varies": service.price_varies,
+                # The lowest price the business charges for it ("From").
+                "price_minor": service.price_minor
+                if rng is None
+                else rng.price_min_minor,
+                # Providers at different prices: a starting price, shown "From".
+                "price_varies": service.price_varies
+                or (rng is not None and rng.price_varies),
                 "currency": currency[service.organisation_id],
-                "duration_min": service.duration_min,
+                # The shortest length; providers who take longer say "From".
+                "duration_min": service.duration_min
+                if rng is None
+                else rng.duration_min,
+                "duration_varies": rng is not None and rng.duration_varies,
             }
         )
     return result
@@ -1245,12 +1489,13 @@ async def available_slots(
     now: datetime | None = None,
     exclude_booking_id: uuid.UUID | None = None,
     add_on_ids: Sequence[uuid.UUID] = (),
-    extra_minutes: int = 0,
+    length_min: int | None = None,
 ) -> list[availability.Slot]:
     """Open slots. ``exclude_booking_id`` ignores one booking's own blocked range
-    (used when that booking is being rescheduled). The slot length is the main
-    service's plus the chosen ``add_on_ids`` (checked here) plus ``extra_minutes``
-    (a booking's stored add-on lines, used when it is moved)."""
+    (used when that booking is being rescheduled). Each provider's slot length is
+    their own main-service length (``offers.effective_offer``) plus the chosen
+    ``add_on_ids`` (checked here). ``length_min`` replaces that whole length: a
+    booking being moved keeps the length it was booked with."""
     if last_day < first_day:
         raise BookingValidationError("last_day must not be before first_day")
     if (last_day - first_day).days >= MAX_AVAILABILITY_DAYS:
@@ -1263,14 +1508,10 @@ async def available_slots(
     if not service.active or service.is_add_on:
         raise BookingNotFoundError("Service")
     chosen = await resolve_add_ons(session, profile, service, add_on_ids)
-    length_min = (
-        service.duration_min
-        + extra_minutes
-        + sum(add_on_service.duration_min for add_on_service in chosen)
-    )
+    add_on_min = sum(add_on_service.duration_min for add_on_service in chosen)
 
     query = (
-        select(Provider)
+        select(Provider, ProviderService)
         .join(ProviderService, ProviderService.provider_id == Provider.id)
         .where(
             Provider.organisation_id == profile.organisation_id,
@@ -1280,9 +1521,18 @@ async def available_slots(
     )
     if provider_id is not None:
         query = query.where(Provider.id == provider_id)
-    providers = list(await session.scalars(query))
-    if not providers:
+    rows = (await session.execute(query)).tuples().all()
+    if not rows:
         return []
+    providers = [provider for provider, _link in rows]
+    lengths = {
+        provider.id: timedelta(
+            minutes=length_min
+            if length_min is not None
+            else offers.effective_offer(service, link).duration_min + add_on_min
+        )
+        for provider, link in rows
+    }
 
     tz = zone(profile.timezone)
     window_start = local_to_utc(first_day, time(0), tz) - timedelta(days=1)
@@ -1313,6 +1563,17 @@ async def available_slots(
             availability.ScheduleException(
                 change.starts_at, change.ends_at, change.kind
             )
+        )
+    # Busy time imported from an external ICS calendar (#1977) is time off too.
+    # A stale feed keeps its last known busy time: it is never treated as all free.
+    for provider_id, busy_from, busy_until in await external_calendar.busy_exceptions(
+        session,
+        ids,
+        window_start=window_start,
+        window_end=window_end,
+    ):
+        exceptions[provider_id].append(
+            availability.ScheduleException(busy_from, busy_until, "time_off")
         )
     # A business closure (BK-20) is time off for every provider at once.
     closures = await session.scalars(
@@ -1347,7 +1608,7 @@ async def available_slots(
         busy[blocked.provider_id].append((blocked.blocked_from, blocked.blocked_until))
 
     rules = availability.SlotRules(
-        duration=timedelta(minutes=length_min),
+        duration=timedelta(minutes=service.duration_min + add_on_min),
         step=timedelta(minutes=profile.slot_step_min),
         buffer_before=timedelta(minutes=service.buffer_before_min),
         buffer_after=timedelta(minutes=service.buffer_after_min),
@@ -1360,6 +1621,7 @@ async def available_slots(
             periods=periods.get(p.id, []),
             exceptions=exceptions.get(p.id, []),
             busy=busy.get(p.id, []),
+            duration=lengths[p.id],
         )
         for p in providers
     ]

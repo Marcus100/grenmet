@@ -3,8 +3,10 @@
 Additive, with a downgrade:
 
 - ``payments.intent.provider`` and ``payments.ledger_entry.provider`` also allow
-  ``wipay``. The checks are dropped and re-added under the same names (a small table,
-  short lock timeout).
+  ``wipay``. The checks are dropped and re-added under the same names in one
+  transaction: each DROP and ADD takes ACCESS EXCLUSIVE, held until commit, so reads and
+  writes on those two tables wait while it runs (short, because the tables are small;
+  ``lock_timeout`` 5 s makes a blocked run fail rather than queue).
 - ``payments.intent.provider_environment`` (nullable; ``sandbox`` or ``live``).
 - ``payments.merchant_account``: one online-payment account per business and provider,
   with one encrypted credentials blob, the business's enable switch, the sandbox proof
@@ -43,8 +45,10 @@ PROVIDER_CHECKS = (
 
 def _add_provider_check(table: str, name: str, providers: str) -> None:
     """Add the provider check NOT VALID: new rows are checked at once, and the existing
-    rows are checked by ``_validate_provider_checks`` (a lock that lets reads and writes
-    continue). Splitting them keeps the long check out of the transaction."""
+    rows are checked by ``_validate_provider_checks`` later in the same transaction.
+    NOT VALID does not shorten the lock: the DROP and ADD above take ACCESS EXCLUSIVE on
+    each table, held until this transaction commits, so reads and writes wait for it.
+    The lock is short only because the tables are small (``lock_timeout`` above)."""
     op.execute(
         f"ALTER TABLE payments.{table} ADD CONSTRAINT {name} "
         f"CHECK (provider IN ({providers})) NOT VALID"
@@ -52,9 +56,11 @@ def _add_provider_check(table: str, name: str, providers: str) -> None:
 
 
 def _validate_provider_checks() -> None:
-    """Check the existing rows against the wider provider list. VALIDATE CONSTRAINT takes
-    a share-update-exclusive lock: reads and writes continue, so it runs in this same
-    transaction (no autocommit block is needed)."""
+    """Check the existing rows against the wider provider list. VALIDATE CONSTRAINT itself
+    takes only a share-update-exclusive lock, but it runs inside the same transaction as
+    the ACCESS EXCLUSIVE lock taken by the DROP and ADD, so that stronger lock is still
+    held here until commit. It is kept in this transaction on purpose (no autocommit
+    block): a failure rolls back the whole change, the drop included."""
     for table, name in PROVIDER_CHECKS:
         op.execute(f"ALTER TABLE payments.{table} VALIDATE CONSTRAINT {name}")
 

@@ -10,7 +10,7 @@ from src.auth.config import auth_settings
 from src.auth.exceptions import SignInAgainError
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
-from src.auth.utils import ALGORITHM
+from src.auth.utils import decode_access_token
 from src.exceptions import AuthorizationError
 
 # Stable machine-readable suffix of the 403 detail (the detail still starts with
@@ -64,7 +64,7 @@ def session_id_from_token(token: str) -> uuid.UUID | None:
 
     Raises 401 for an invalid token."""
     try:
-        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decode_access_token(token)
     except jwt.InvalidTokenError:
         raise SignInAgainError() from None
     try:

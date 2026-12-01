@@ -11,6 +11,7 @@ for a registered feed that uses it. Redirects are not followed, the timeout is f
 and the body is read with a size cap.
 """
 
+import asyncio
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
@@ -37,11 +38,15 @@ async def fetch_pinned(
     max_bytes: int,
     headers: dict[str, str] | None = None,
     allow_http: bool = False,
+    total_timeout: float | None = None,
 ) -> Fetched:
     """GET ``url`` by connecting to ``address``. Raises ``CapImportError`` on refusal.
 
     ``address`` is the address ``ensure_public_host`` returned. ``None`` (a test
     client with the host check bypassed) connects to the host name itself.
+    ``total_timeout`` (seconds, optional) bounds the whole exchange: httpx's timeout
+    applies per read, so a slow server sending a byte at a time could otherwise hold
+    the request for minutes. Without it nothing changes.
     """
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
@@ -70,14 +75,17 @@ async def fetch_pinned(
     extensions = {"sni_hostname": host} if scheme == "https" else {}
     request_headers = {**(headers or {}), "Host": host_header}
     try:
-        async with client.stream(
-            "GET",
-            request_url,
-            headers=request_headers,
-            timeout=TIMEOUT_SECONDS,
-            follow_redirects=False,
-            extensions=extensions or None,
-        ) as response:
+        async with (
+            asyncio.timeout(total_timeout),
+            client.stream(
+                "GET",
+                request_url,
+                headers=request_headers,
+                timeout=TIMEOUT_SECONDS,
+                follow_redirects=False,
+                extensions=extensions or None,
+            ) as response,
+        ):
             if response.status_code == 304:  # not modified: checked before redirects
                 return Fetched(304, response.headers, b"")
             if response.is_redirect:
@@ -91,5 +99,7 @@ async def fetch_pinned(
                     raise CapImportError(f"import exceeds {max_bytes} byte limit")
                 chunks.append(chunk)
             return Fetched(response.status_code, response.headers, b"".join(chunks))
+    except TimeoutError as exc:
+        raise CapImportError("source did not finish within the deadline") from exc
     except httpx.HTTPError as exc:
         raise CapImportError(f"could not fetch source: {type(exc).__name__}") from exc

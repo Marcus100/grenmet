@@ -305,6 +305,13 @@ async def _organiser_public(
         organisation_id=organiser.organisation_id,
         logo_file_id=organiser.logo_file_id,
         brand_color=organiser.brand_color,
+        website_url=organiser.website_url,
+        public_email=organiser.public_email,
+        public_phone=organiser.public_phone,
+        whatsapp=organiser.whatsapp,
+        instagram=organiser.instagram,
+        facebook=organiser.facebook,
+        tiktok=organiser.tiktok,
         follower_count=int(followers or 0),
         viewer_following=following,
     )

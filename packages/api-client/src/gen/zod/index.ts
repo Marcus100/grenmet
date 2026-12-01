@@ -1259,6 +1259,7 @@ export { bookingDepositCollectionSchema } from "./bookingDepositCollectionSchema
 export { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 export { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
 export { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
+export { bookingDepositRouteSchema } from "./bookingDepositRouteSchema.js";
 export { bookingEmailCodeConfirmSchema } from "./bookingEmailCodeConfirmSchema.js";
 export { bookingEmailCodeRequestSchema } from "./bookingEmailCodeRequestSchema.js";
 export { bookingEmailCodeSentSchema } from "./bookingEmailCodeSentSchema.js";
@@ -1288,9 +1289,12 @@ export { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 export { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
 export { bookingPaymentStatusSchema } from "./bookingPaymentStatusSchema.js";
 export { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
+export { bookingProfilePublicPropertiesReminderLeadHoursEnumSchema } from "./bookingProfilePublicPropertiesReminderLeadHoursEnumSchema.js";
 export { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 export { bookingProfileUpdateSchema } from "./bookingProfileUpdateSchema.js";
 export { bookingProviderCreateSchema } from "./bookingProviderCreateSchema.js";
+export { bookingProviderOfferSchema } from "./bookingProviderOfferSchema.js";
+export { bookingProviderOfferUpdateSchema } from "./bookingProviderOfferUpdateSchema.js";
 export { bookingProviderPublicSchema } from "./bookingProviderPublicSchema.js";
 export { bookingProviderSettingsSchema } from "./bookingProviderSettingsSchema.js";
 export { bookingProviderUpdateSchema } from "./bookingProviderUpdateSchema.js";
@@ -1315,6 +1319,7 @@ export { bookingSetupItemSchema } from "./bookingSetupItemSchema.js";
 export { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 export { bookingSignupCreateSchema } from "./bookingSignupCreateSchema.js";
 export { bookingSignupReceiptSchema } from "./bookingSignupReceiptSchema.js";
+export { bookingSlotOfferSchema } from "./bookingSlotOfferSchema.js";
 export { bookingSlotSchema } from "./bookingSlotSchema.js";
 export { bookingSourceSchema } from "./bookingSourceSchema.js";
 export { bookingStarterTemplateSchema } from "./bookingStarterTemplateSchema.js";
@@ -1382,6 +1387,22 @@ export {
   bookingsCancelStudioBookingStatus422Schema,
 } from "./bookingsCancelStudioBookingSchema.js";
 export {
+  bookingsClearProviderOfferErrorSchema,
+  bookingsClearProviderOfferHeadersSchema,
+  bookingsClearProviderOfferHeaderXBarrelsOrganisationSchema,
+  bookingsClearProviderOfferPathProviderIdSchema,
+  bookingsClearProviderOfferPathSchema,
+  bookingsClearProviderOfferPathServiceIdSchema,
+  bookingsClearProviderOfferResponseSchema,
+  bookingsClearProviderOfferStatus204Schema,
+  bookingsClearProviderOfferStatus400Schema,
+  bookingsClearProviderOfferStatus401Schema,
+  bookingsClearProviderOfferStatus403Schema,
+  bookingsClearProviderOfferStatus404Schema,
+  bookingsClearProviderOfferStatus409Schema,
+  bookingsClearProviderOfferStatus422Schema,
+} from "./bookingsClearProviderOfferSchema.js";
+export {
   bookingsCompleteStudioBookingErrorSchema,
   bookingsCompleteStudioBookingHeadersSchema,
   bookingsCompleteStudioBookingHeaderXBarrelsOrganisationSchema,
@@ -1425,6 +1446,19 @@ export {
   bookingsConfirmStudioBookingStatus422Schema,
 } from "./bookingsConfirmStudioBookingSchema.js";
 export {
+  bookingsConfirmWaitlistCodeBodySchema,
+  bookingsConfirmWaitlistCodeErrorSchema,
+  bookingsConfirmWaitlistCodePathSchema,
+  bookingsConfirmWaitlistCodePathSlugSchema,
+  bookingsConfirmWaitlistCodeResponseSchema,
+  bookingsConfirmWaitlistCodeStatus200Schema,
+  bookingsConfirmWaitlistCodeStatus400Schema,
+  bookingsConfirmWaitlistCodeStatus404Schema,
+  bookingsConfirmWaitlistCodeStatus422Schema,
+  bookingsConfirmWaitlistCodeStatus429Schema,
+  bookingsConfirmWaitlistCodeStatus503Schema,
+} from "./bookingsConfirmWaitlistCodeSchema.js";
+export {
   bookingsCreateCalendarFeedErrorSchema,
   bookingsCreateCalendarFeedHeadersSchema,
   bookingsCreateCalendarFeedHeaderXBarrelsOrganisationSchema,
@@ -1467,6 +1501,20 @@ export {
   bookingsCreateExceptionStatus409Schema,
   bookingsCreateExceptionStatus422Schema,
 } from "./bookingsCreateExceptionSchema.js";
+export {
+  bookingsCreateExternalCalendarBodySchema,
+  bookingsCreateExternalCalendarErrorSchema,
+  bookingsCreateExternalCalendarHeadersSchema,
+  bookingsCreateExternalCalendarHeaderXBarrelsOrganisationSchema,
+  bookingsCreateExternalCalendarResponseSchema,
+  bookingsCreateExternalCalendarStatus201Schema,
+  bookingsCreateExternalCalendarStatus400Schema,
+  bookingsCreateExternalCalendarStatus401Schema,
+  bookingsCreateExternalCalendarStatus403Schema,
+  bookingsCreateExternalCalendarStatus404Schema,
+  bookingsCreateExternalCalendarStatus409Schema,
+  bookingsCreateExternalCalendarStatus422Schema,
+} from "./bookingsCreateExternalCalendarSchema.js";
 export {
   bookingsCreateMyOrganisationBodySchema,
   bookingsCreateMyOrganisationErrorSchema,
@@ -1587,6 +1635,21 @@ export {
   bookingsDeleteExceptionStatus409Schema,
   bookingsDeleteExceptionStatus422Schema,
 } from "./bookingsDeleteExceptionSchema.js";
+export {
+  bookingsDeleteExternalCalendarErrorSchema,
+  bookingsDeleteExternalCalendarHeadersSchema,
+  bookingsDeleteExternalCalendarHeaderXBarrelsOrganisationSchema,
+  bookingsDeleteExternalCalendarPathFeedIdSchema,
+  bookingsDeleteExternalCalendarPathSchema,
+  bookingsDeleteExternalCalendarResponseSchema,
+  bookingsDeleteExternalCalendarStatus204Schema,
+  bookingsDeleteExternalCalendarStatus400Schema,
+  bookingsDeleteExternalCalendarStatus401Schema,
+  bookingsDeleteExternalCalendarStatus403Schema,
+  bookingsDeleteExternalCalendarStatus404Schema,
+  bookingsDeleteExternalCalendarStatus409Schema,
+  bookingsDeleteExternalCalendarStatus422Schema,
+} from "./bookingsDeleteExternalCalendarSchema.js";
 export {
   bookingsGetAgendaErrorSchema,
   bookingsGetAgendaHeadersSchema,
@@ -1798,6 +1861,30 @@ export {
   bookingsGetWorkingHoursStatus422Schema,
 } from "./bookingsGetWorkingHoursSchema.js";
 export {
+  bookingsJoinWaitlistBodySchema,
+  bookingsJoinWaitlistErrorSchema,
+  bookingsJoinWaitlistPathSchema,
+  bookingsJoinWaitlistPathSlugSchema,
+  bookingsJoinWaitlistResponseSchema,
+  bookingsJoinWaitlistStatus201Schema,
+  bookingsJoinWaitlistStatus400Schema,
+  bookingsJoinWaitlistStatus403Schema,
+  bookingsJoinWaitlistStatus404Schema,
+  bookingsJoinWaitlistStatus409Schema,
+  bookingsJoinWaitlistStatus422Schema,
+  bookingsJoinWaitlistStatus429Schema,
+  bookingsJoinWaitlistStatus503Schema,
+} from "./bookingsJoinWaitlistSchema.js";
+export {
+  bookingsLeaveWaitlistErrorSchema,
+  bookingsLeaveWaitlistPathSchema,
+  bookingsLeaveWaitlistPathTokenSchema,
+  bookingsLeaveWaitlistResponseSchema,
+  bookingsLeaveWaitlistStatus204Schema,
+  bookingsLeaveWaitlistStatus404Schema,
+  bookingsLeaveWaitlistStatus422Schema,
+} from "./bookingsLeaveWaitlistSchema.js";
+export {
   bookingsListBusinessTemplatesErrorSchema,
   bookingsListBusinessTemplatesResponseSchema,
   bookingsListBusinessTemplatesStatus200Schema,
@@ -1856,6 +1943,18 @@ export {
   bookingsListExceptionsStatus422Schema,
 } from "./bookingsListExceptionsSchema.js";
 export {
+  bookingsListExternalCalendarsErrorSchema,
+  bookingsListExternalCalendarsHeadersSchema,
+  bookingsListExternalCalendarsHeaderXBarrelsOrganisationSchema,
+  bookingsListExternalCalendarsResponseSchema,
+  bookingsListExternalCalendarsStatus200Schema,
+  bookingsListExternalCalendarsStatus400Schema,
+  bookingsListExternalCalendarsStatus401Schema,
+  bookingsListExternalCalendarsStatus403Schema,
+  bookingsListExternalCalendarsStatus404Schema,
+  bookingsListExternalCalendarsStatus422Schema,
+} from "./bookingsListExternalCalendarsSchema.js";
+export {
   bookingsListGalleryErrorSchema,
   bookingsListGalleryHeadersSchema,
   bookingsListGalleryHeaderXBarrelsOrganisationSchema,
@@ -1901,6 +2000,20 @@ export {
   bookingsListMyOrganisationsStatus403Schema,
   bookingsListMyOrganisationsStatus422Schema,
 } from "./bookingsListMyOrganisationsSchema.js";
+export {
+  bookingsListProviderOffersErrorSchema,
+  bookingsListProviderOffersHeadersSchema,
+  bookingsListProviderOffersHeaderXBarrelsOrganisationSchema,
+  bookingsListProviderOffersPathProviderIdSchema,
+  bookingsListProviderOffersPathSchema,
+  bookingsListProviderOffersResponseSchema,
+  bookingsListProviderOffersStatus200Schema,
+  bookingsListProviderOffersStatus400Schema,
+  bookingsListProviderOffersStatus401Schema,
+  bookingsListProviderOffersStatus403Schema,
+  bookingsListProviderOffersStatus404Schema,
+  bookingsListProviderOffersStatus422Schema,
+} from "./bookingsListProviderOffersSchema.js";
 export {
   bookingsListProvidersErrorSchema,
   bookingsListProvidersHeadersSchema,
@@ -1953,6 +2066,23 @@ export {
   bookingsListStudioBookingsStatus422Schema,
 } from "./bookingsListStudioBookingsSchema.js";
 export {
+  bookingsListWaitlistErrorSchema,
+  bookingsListWaitlistHeadersSchema,
+  bookingsListWaitlistHeaderXBarrelsOrganisationSchema,
+  bookingsListWaitlistQueryLimitSchema,
+  bookingsListWaitlistQueryOffsetSchema,
+  bookingsListWaitlistQuerySchema,
+  bookingsListWaitlistQueryServiceIdSchema,
+  bookingsListWaitlistQueryWantedOnSchema,
+  bookingsListWaitlistResponseSchema,
+  bookingsListWaitlistStatus200Schema,
+  bookingsListWaitlistStatus400Schema,
+  bookingsListWaitlistStatus401Schema,
+  bookingsListWaitlistStatus403Schema,
+  bookingsListWaitlistStatus404Schema,
+  bookingsListWaitlistStatus422Schema,
+} from "./bookingsListWaitlistSchema.js";
+export {
   bookingsMarkDepositReceivedBodySchema,
   bookingsMarkDepositReceivedErrorSchema,
   bookingsMarkDepositReceivedHeadersSchema,
@@ -2001,6 +2131,21 @@ export {
   bookingsRecordManualDepositStatus422Schema,
 } from "./bookingsRecordManualDepositSchema.js";
 export {
+  bookingsRefreshExternalCalendarErrorSchema,
+  bookingsRefreshExternalCalendarHeadersSchema,
+  bookingsRefreshExternalCalendarHeaderXBarrelsOrganisationSchema,
+  bookingsRefreshExternalCalendarPathFeedIdSchema,
+  bookingsRefreshExternalCalendarPathSchema,
+  bookingsRefreshExternalCalendarResponseSchema,
+  bookingsRefreshExternalCalendarStatus200Schema,
+  bookingsRefreshExternalCalendarStatus400Schema,
+  bookingsRefreshExternalCalendarStatus401Schema,
+  bookingsRefreshExternalCalendarStatus403Schema,
+  bookingsRefreshExternalCalendarStatus404Schema,
+  bookingsRefreshExternalCalendarStatus409Schema,
+  bookingsRefreshExternalCalendarStatus422Schema,
+} from "./bookingsRefreshExternalCalendarSchema.js";
+export {
   bookingsRemoveGalleryPhotoErrorSchema,
   bookingsRemoveGalleryPhotoHeadersSchema,
   bookingsRemoveGalleryPhotoHeaderXBarrelsOrganisationSchema,
@@ -2015,6 +2160,21 @@ export {
   bookingsRemoveGalleryPhotoStatus409Schema,
   bookingsRemoveGalleryPhotoStatus422Schema,
 } from "./bookingsRemoveGalleryPhotoSchema.js";
+export {
+  bookingsRemoveWaitlistEntryErrorSchema,
+  bookingsRemoveWaitlistEntryHeadersSchema,
+  bookingsRemoveWaitlistEntryHeaderXBarrelsOrganisationSchema,
+  bookingsRemoveWaitlistEntryPathEntryIdSchema,
+  bookingsRemoveWaitlistEntryPathSchema,
+  bookingsRemoveWaitlistEntryResponseSchema,
+  bookingsRemoveWaitlistEntryStatus204Schema,
+  bookingsRemoveWaitlistEntryStatus400Schema,
+  bookingsRemoveWaitlistEntryStatus401Schema,
+  bookingsRemoveWaitlistEntryStatus403Schema,
+  bookingsRemoveWaitlistEntryStatus404Schema,
+  bookingsRemoveWaitlistEntryStatus409Schema,
+  bookingsRemoveWaitlistEntryStatus422Schema,
+} from "./bookingsRemoveWaitlistEntrySchema.js";
 export {
   bookingsReorderGalleryBodySchema,
   bookingsReorderGalleryErrorSchema,
@@ -2088,6 +2248,20 @@ export {
   bookingsRequestEmailCodeStatus503Schema,
 } from "./bookingsRequestEmailCodeSchema.js";
 export {
+  bookingsRequestWaitlistCodeBodySchema,
+  bookingsRequestWaitlistCodeErrorSchema,
+  bookingsRequestWaitlistCodePathSchema,
+  bookingsRequestWaitlistCodePathSlugSchema,
+  bookingsRequestWaitlistCodeResponseSchema,
+  bookingsRequestWaitlistCodeStatus200Schema,
+  bookingsRequestWaitlistCodeStatus400Schema,
+  bookingsRequestWaitlistCodeStatus404Schema,
+  bookingsRequestWaitlistCodeStatus409Schema,
+  bookingsRequestWaitlistCodeStatus422Schema,
+  bookingsRequestWaitlistCodeStatus429Schema,
+  bookingsRequestWaitlistCodeStatus503Schema,
+} from "./bookingsRequestWaitlistCodeSchema.js";
+export {
   bookingsReschedulePublicBookingBodySchema,
   bookingsReschedulePublicBookingErrorSchema,
   bookingsReschedulePublicBookingPathSchema,
@@ -2159,6 +2333,37 @@ export {
   bookingsSetCustomerNotesStatus429Schema,
 } from "./bookingsSetCustomerNotesSchema.js";
 export {
+  bookingsSetProviderOfferBodySchema,
+  bookingsSetProviderOfferErrorSchema,
+  bookingsSetProviderOfferHeadersSchema,
+  bookingsSetProviderOfferHeaderXBarrelsOrganisationSchema,
+  bookingsSetProviderOfferPathProviderIdSchema,
+  bookingsSetProviderOfferPathSchema,
+  bookingsSetProviderOfferPathServiceIdSchema,
+  bookingsSetProviderOfferResponseSchema,
+  bookingsSetProviderOfferStatus200Schema,
+  bookingsSetProviderOfferStatus400Schema,
+  bookingsSetProviderOfferStatus401Schema,
+  bookingsSetProviderOfferStatus403Schema,
+  bookingsSetProviderOfferStatus404Schema,
+  bookingsSetProviderOfferStatus409Schema,
+  bookingsSetProviderOfferStatus422Schema,
+} from "./bookingsSetProviderOfferSchema.js";
+export {
+  bookingsSetWaitlistSettingsBodySchema,
+  bookingsSetWaitlistSettingsErrorSchema,
+  bookingsSetWaitlistSettingsHeadersSchema,
+  bookingsSetWaitlistSettingsHeaderXBarrelsOrganisationSchema,
+  bookingsSetWaitlistSettingsResponseSchema,
+  bookingsSetWaitlistSettingsStatus200Schema,
+  bookingsSetWaitlistSettingsStatus400Schema,
+  bookingsSetWaitlistSettingsStatus401Schema,
+  bookingsSetWaitlistSettingsStatus403Schema,
+  bookingsSetWaitlistSettingsStatus404Schema,
+  bookingsSetWaitlistSettingsStatus409Schema,
+  bookingsSetWaitlistSettingsStatus422Schema,
+} from "./bookingsSetWaitlistSettingsSchema.js";
+export {
   bookingsStopRebookReminderErrorSchema,
   bookingsStopRebookReminderPathSchema,
   bookingsStopRebookReminderPathTokenSchema,
@@ -2182,6 +2387,22 @@ export {
   bookingsUndoDepositReceivedStatus409Schema,
   bookingsUndoDepositReceivedStatus422Schema,
 } from "./bookingsUndoDepositReceivedSchema.js";
+export {
+  bookingsUpdateExternalCalendarBodySchema,
+  bookingsUpdateExternalCalendarErrorSchema,
+  bookingsUpdateExternalCalendarHeadersSchema,
+  bookingsUpdateExternalCalendarHeaderXBarrelsOrganisationSchema,
+  bookingsUpdateExternalCalendarPathFeedIdSchema,
+  bookingsUpdateExternalCalendarPathSchema,
+  bookingsUpdateExternalCalendarResponseSchema,
+  bookingsUpdateExternalCalendarStatus200Schema,
+  bookingsUpdateExternalCalendarStatus400Schema,
+  bookingsUpdateExternalCalendarStatus401Schema,
+  bookingsUpdateExternalCalendarStatus403Schema,
+  bookingsUpdateExternalCalendarStatus404Schema,
+  bookingsUpdateExternalCalendarStatus409Schema,
+  bookingsUpdateExternalCalendarStatus422Schema,
+} from "./bookingsUpdateExternalCalendarSchema.js";
 export {
   bookingsUpdateProviderBodySchema,
   bookingsUpdateProviderErrorSchema,
@@ -2240,6 +2461,17 @@ export {
   bookingsWithdrawListingStatus409Schema,
   bookingsWithdrawListingStatus422Schema,
 } from "./bookingsWithdrawListingSchema.js";
+export { bookingWaitlistCodeConfirmSchema } from "./bookingWaitlistCodeConfirmSchema.js";
+export { bookingWaitlistCodeRequestSchema } from "./bookingWaitlistCodeRequestSchema.js";
+export { bookingWaitlistCodeSentSchema } from "./bookingWaitlistCodeSentSchema.js";
+export { bookingWaitlistEntrySchema } from "./bookingWaitlistEntrySchema.js";
+export { bookingWaitlistJoinSchema } from "./bookingWaitlistJoinSchema.js";
+export { bookingWaitlistListSchema } from "./bookingWaitlistListSchema.js";
+export { bookingWaitlistProofSchema } from "./bookingWaitlistProofSchema.js";
+export { bookingWaitlistReceiptSchema } from "./bookingWaitlistReceiptSchema.js";
+export { bookingWaitlistSettingsSchema } from "./bookingWaitlistSettingsSchema.js";
+export { bookingWaitlistSettingsUpdateSchema } from "./bookingWaitlistSettingsUpdateSchema.js";
+export { bookingWaitlistWindowSchema } from "./bookingWaitlistWindowSchema.js";
 export { bookingWorkingHoursUpdateSchema } from "./bookingWorkingHoursUpdateSchema.js";
 export { bookingWorkingPeriodInSchema } from "./bookingWorkingPeriodInSchema.js";
 export { bookingWorkingPeriodPublicSchema } from "./bookingWorkingPeriodPublicSchema.js";
@@ -3237,6 +3469,7 @@ export { challengeStatusSchema } from "./challengeStatusSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
+export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
 export { clockPunchesPublicSchema } from "./clockPunchesPublicSchema.js";
@@ -4834,6 +5067,9 @@ export {
   eventsUpdateSuggestionStatus422Schema,
   eventsUpdateSuggestionStatus429Schema,
 } from "./eventsUpdateSuggestionSchema.js";
+export { externalCalendarFeedCreateSchema } from "./externalCalendarFeedCreateSchema.js";
+export { externalCalendarFeedPublicSchema } from "./externalCalendarFeedPublicSchema.js";
+export { externalCalendarFeedUpdateSchema } from "./externalCalendarFeedUpdateSchema.js";
 export { factorCategorySchema } from "./factorCategorySchema.js";
 export {
   featureCreateFlagBodySchema,
@@ -8178,6 +8414,15 @@ export {
   monitoringGetProbeStatus429Schema,
   monitoringGetProbeStatus503Schema,
 } from "./monitoringGetProbeSchema.js";
+export {
+  monitoringReportClientErrorBodySchema,
+  monitoringReportClientErrorErrorSchema,
+  monitoringReportClientErrorResponseSchema,
+  monitoringReportClientErrorStatus204Schema,
+  monitoringReportClientErrorStatus413Schema,
+  monitoringReportClientErrorStatus422Schema,
+  monitoringReportClientErrorStatus429Schema,
+} from "./monitoringReportClientErrorSchema.js";
 export { movementKindSchema } from "./movementKindSchema.js";
 export { myDeductionPublicSchema } from "./myDeductionPublicSchema.js";
 export { myDeductionsPublicSchema } from "./myDeductionsPublicSchema.js";

@@ -47,7 +47,7 @@ import {
 } from "../lib/booking-form";
 import {
   formatDateTime,
-  formatDuration,
+  formatDurationFrom,
   formatPrice,
   localDay,
   rebookInterval,
@@ -67,6 +67,7 @@ import type {
   BookingInput,
 } from "../lib/booking-types";
 import { contactEnding } from "../lib/business-contact";
+import type { WaitlistActions } from "../lib/waitlist";
 import { AddOnStep, BookedAddOns } from "./add-on-step";
 import { BookedExtras } from "./booking-extras";
 import { BookingRules } from "./booking-policy-text";
@@ -87,12 +88,17 @@ import { ServiceList } from "./service-list";
 import { SlotPicker } from "./slot-picker";
 import { Turnstile } from "./turnstile";
 import { useAddOns } from "./use-add-ons";
-import { onPhone, useBookingSteps } from "./use-booking-steps";
+import {
+  type BookingStep,
+  onPhone,
+  useBookingSteps,
+} from "./use-booking-steps";
 import {
   CODE_LENGTH,
   TOKEN_LOADING_MESSAGE,
   useEmailCode,
 } from "./use-email-code";
+import { WaitlistJoin } from "./waitlist-join";
 
 /** What the API said is due for one selection (service plus add-ons). */
 interface Quote {
@@ -180,6 +186,11 @@ export interface BookingFlowProps {
    */
   initialDay?: string;
   /**
+   * Opens on the times step (step 2) for the linked service and day, instead of
+   * the service step. Set by the waitlist email link (`?service=&date=`).
+   */
+  initialOnTimes?: boolean;
+  /**
    * A service to start with (the page's `?service=` link). Ignored unless the
    * business offers it. It is chosen and expanded on step 1; nothing moves on
    * by itself.
@@ -215,6 +226,11 @@ export interface BookingFlowProps {
   ) => void;
   /** Cloudflare Turnstile public key; empty means no widget. */
   turnstileSiteKey: string;
+  /**
+   * The waitlist's calls. Given, a day with no free time offers "Join the
+   * waitlist for this day" in place of the times. Omit it to offer nothing.
+   */
+  waitlist?: WaitlistActions;
 }
 
 const NETWORK_MESSAGE =
@@ -449,7 +465,11 @@ function BookAgain({
             >
               <span className="service-name">{service.name}</span>
               <span className="muted">
-                {formatDuration(service.duration_min)} ·{" "}
+                {formatDurationFrom(
+                  service.duration_min,
+                  service.duration_varies
+                )}{" "}
+                ·{" "}
                 {formatPrice(
                   service.price_minor,
                   storefront.currency,
@@ -807,6 +827,8 @@ function TimeStep({
   startsAt,
   storefront,
   timeNote,
+  turnstileSiteKey,
+  waitlist,
 }: {
   actions: BookingFlowActions;
   addOnIds: readonly string[];
@@ -826,7 +848,10 @@ function TimeStep({
   startsAt: string | null;
   storefront: BookingStorefront;
   timeNote: string | null;
+  turnstileSiteKey: string;
+  waitlist?: WaitlistActions;
 }) {
+  const waitlistOn = Boolean(waitlist && storefront.waitlist_enabled);
   return (
     <fieldset
       aria-describedby={groupErrorId("time", errors)}
@@ -873,6 +898,25 @@ function TimeStep({
           onDayChange={onDayChange}
           onUnavailable={onUnavailable}
           reloadKey={reloadKey}
+          renderNoTimes={
+            waitlist && waitlistOn
+              ? (emptyDay) => (
+                  <WaitlistJoin
+                    actions={waitlist}
+                    day={emptyDay}
+                    key={emptyDay}
+                    providers={storefront.providers}
+                    serviceId={service.id}
+                    services={storefront.services}
+                    timeZone={storefront.timezone}
+                    turnstileSiteKey={turnstileSiteKey}
+                  />
+                )
+              : undefined
+          }
+          // Offered only while the business has the waitlist on (its flag on the
+          // storefront); a switched-off business shows no waitlist at all.
+          showFullDays={waitlistOn}
           timeZone={storefront.timezone}
           value={startsAt}
         />
@@ -1119,11 +1163,21 @@ function RebookCheck({
   );
 }
 
+/** Step 2 (the times) for a waitlist link that names a service and a day; else step 1. */
+function startStep(
+  onTimes: boolean,
+  serviceId: string | null,
+  day: string | null
+): BookingStep {
+  return onTimes && serviceId !== null && day !== null ? 2 : 1;
+}
+
 function BookingFlowBody({
   accountInvite,
   actions,
   bookAgain = [],
   initialDay,
+  initialOnTimes = false,
   initialServiceId,
   initialStartsAt,
   managePath,
@@ -1133,6 +1187,7 @@ function BookingFlowBody({
   storefront,
   track,
   turnstileSiteKey,
+  waitlist,
 }: BookingFlowProps) {
   const [serviceId, setServiceId] = useState<string | null>(() =>
     initialServiceId &&
@@ -1163,8 +1218,9 @@ function BookingFlowBody({
   const steps = useBookingSteps({
     hasService: service !== null,
     hasTime: startsAt !== null,
-    // A linked service is chosen and expanded on step 1; nothing moves on by itself.
-    initialStep: 1,
+    // A linked service is chosen and expanded on step 1; nothing moves on by
+    // itself, except a link that asks for the times of a day (initialOnTimes).
+    initialStep: startStep(initialOnTimes, serviceId, day),
   });
   const { step } = steps;
   const addOns = useAddOns({
@@ -1657,6 +1713,8 @@ function BookingFlowBody({
             startsAt={startsAt}
             storefront={storefront}
             timeNote={addOns.note ?? (timeGone ? TIME_GONE_MESSAGE : null)}
+            turnstileSiteKey={turnstileSiteKey}
+            waitlist={waitlist}
           />
         </StepPane>
 
@@ -1738,7 +1796,8 @@ function BookingFlowBody({
             />
 
             {/* Honeypot: people never see or fill it; a bot that does is dropped. */}
-            <div aria-hidden="true" className="hp">
+            {/* inert: no pointer, keyboard or assistive-tech access at all. */}
+            <div aria-hidden="true" className="hp" data-honeypot="" inert>
               <label>
                 Leave this field empty
                 <input

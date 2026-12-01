@@ -120,6 +120,7 @@ async def _booking(db: AsyncSession, org_id: str, ends_at: datetime) -> Booking:
         status="completed",
         currency="XCD",
         manage_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
+        manage_secret_hash=uuid.uuid4().hex + uuid.uuid4().hex,
     )
     db.add(booking)
     await db.flush()
@@ -193,17 +194,17 @@ async def test_purge_removes_expired_keys_old_outbox_rows_and_old_tokens(
         await db_async.scalars(select(Outbox.id).where(Outbox.organisation_id == org))
     )
     assert rows == {ids["new_done"], ids["old_pending"]}
-    tokens = dict(
-        (
-            await db_async.execute(
-                select(Booking.id, Booking.manage_token_hash).where(
-                    Booking.organisation_id == org
-                )
-            )
-        ).all()
-    )
-    assert tokens[stale_id] is None
-    assert tokens[recent_id] is not None
+    tokens = {
+        row.id: (row.manage_token_hash, row.manage_secret_hash)
+        for row in await db_async.execute(
+            select(
+                Booking.id, Booking.manage_token_hash, Booking.manage_secret_hash
+            ).where(Booking.organisation_id == org)
+        )
+    }
+    # Both hashes go: the readable link stops working with the legacy one.
+    assert tokens[stale_id] == (None, None)
+    assert None not in tokens[recent_id]
 
     again = await retention.purge_expired(session=db_async, now=NOW)
     assert again.idempotency_keys == again.outbox_rows == 0

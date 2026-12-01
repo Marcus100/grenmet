@@ -23,7 +23,6 @@ import uuid
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any, cast
 
-import jwt
 import sentry_sdk
 from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
@@ -43,7 +42,7 @@ from src.auth.constants import (
 )
 from src.auth.models import Role, User
 from src.auth.models import Session as LoginSession
-from src.auth.utils import ALGORITHM
+from src.auth.utils import decode_access_token
 from src.config import Settings, get_settings
 from src.database import async_session_factory
 from src.exceptions import AuthenticationError, AuthorizationError
@@ -81,7 +80,7 @@ def _token_user_id(token: str, *, app: str | None = None) -> uuid.UUID:
 
     ``app`` also admits that one app's session; only ``optional_account`` passes it."""
     try:
-        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decode_access_token(token)
         token_data = TokenPayload(**payload)
     except InvalidTokenError, ValidationError:
         raise _unauthorized(ERROR_INVALID_CREDENTIALS)
@@ -105,7 +104,7 @@ def _token_session_claims(token: str) -> tuple[uuid.UUID | None, str | None]:
     A token that no longer decodes (for example it expired since the first check)
     is refused here rather than let through unchecked."""
     try:
-        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decode_access_token(token)
     except InvalidTokenError:
         raise _unauthorized(ERROR_INVALID_CREDENTIALS) from None
     sid = payload.get("sid")
@@ -144,7 +143,7 @@ async def require_live_token_session(session: AsyncSession, token: str) -> None:
 def _token_app(token: str) -> str | None:
     """The ``app`` claim of a token already validated by ``_token_user_id``."""
     try:
-        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decode_access_token(token)
         return TokenPayload(**payload).app
     except InvalidTokenError, ValidationError:
         return None
@@ -259,7 +258,7 @@ async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User
 def _token_app_claim(token: str) -> str | None:
     """The ``app`` claim, or None; invalid tokens fail in ``_token_user_id``."""
     try:
-        payload = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decode_access_token(token)
         return TokenPayload(**payload).app
     except InvalidTokenError, ValidationError:
         return None

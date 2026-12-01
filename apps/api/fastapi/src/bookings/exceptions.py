@@ -64,3 +64,23 @@ class BusinessPausedError(AppException):
             status.HTTP_409_CONFLICT,
         )
         self.extra["code"] = "BUSINESS_PAUSED"
+
+
+class WaitlistRefusedError(BookingConflictError):
+    """A waitlist join refused for a reason the customer can act on. ``code`` is
+    stable (``WAITLIST_CLOSED`` or ``WAITLIST_FULL``) so clients can branch on it."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.extra["code"] = code
+
+
+class ExternalCalendarLimitError(AppException):
+    """409 when an organisation already has its maximum of external calendars (#1977)."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            f"An organisation can connect at most {limit} external calendars",
+            status.HTTP_409_CONFLICT,
+        )
+        self.extra["code"] = "EXTERNAL_CALENDAR_LIMIT"

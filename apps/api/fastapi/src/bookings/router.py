@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from src import idempotency
+from src.audit import service as audit_service
 from src.auth.email_verification import require_verified_email
 from src.auth.models import User
 from src.auth.policy import require_permission
@@ -51,16 +52,20 @@ from src.turnstile import (
 from src.utils.datetime import utc_now
 
 from . import (
+    availability,
     calendar_feed,
     customers,
     deposit_payments,
+    external_calendar,
     gallery,
     go_live,
     listing_review,
+    offers,
     public,
     service,
     signup,
     studio,
+    waitlist,
 )
 from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
@@ -100,6 +105,8 @@ from .schemas import (
     BookingProfilePublic,
     BookingProfileUpdate,
     BookingProviderCreate,
+    BookingProviderOffer,
+    BookingProviderOfferUpdate,
     BookingProviderPublic,
     BookingProviderUpdate,
     BookingPublicBusinessPage,
@@ -115,6 +122,7 @@ from .schemas import (
     BookingSignupCreate,
     BookingSignupReceipt,
     BookingSlot,
+    BookingSlotOffer,
     BookingStarterTemplate,
     BookingStorefront,
     BookingStudioCancel,
@@ -122,8 +130,21 @@ from .schemas import (
     BookingStudioDecline,
     BookingStudioDetail,
     BookingStudioReschedule,
+    BookingWaitlistCodeConfirm,
+    BookingWaitlistCodeRequest,
+    BookingWaitlistCodeSent,
+    BookingWaitlistEntry,
+    BookingWaitlistJoin,
+    BookingWaitlistList,
+    BookingWaitlistProof,
+    BookingWaitlistReceipt,
+    BookingWaitlistSettings,
+    BookingWaitlistSettingsUpdate,
     BookingWorkingHoursUpdate,
     BookingWorkingPeriodPublic,
+    ExternalCalendarFeedCreate,
+    ExternalCalendarFeedPublic,
+    ExternalCalendarFeedUpdate,
 )
 from .templates import STARTER_TEMPLATES
 
@@ -681,6 +702,91 @@ async def update_provider(
 
 
 @router.get(
+    "/org/providers/{provider_id}/offers",
+    response_model=list[BookingProviderOffer],
+    summary="List a provider's own prices and lengths",
+    description=(
+        "The services this provider charges or takes a different length for. A "
+        "service with no override is not listed: the service's own values apply."
+    ),
+    operation_id="bookingsListProviderOffers",
+    responses=READ_ERRORS,
+)
+async def list_provider_offers(
+    *, session: SessionDep, org: BookingsOrgRead, provider_id: uuid.UUID
+) -> Any:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    return await service.list_offer_views(session, provider)
+
+
+@router.put(
+    "/org/providers/{provider_id}/services/{service_id}/offer",
+    response_model=BookingProviderOffer,
+    summary="Set a provider's own price or length for a service",
+    description=(
+        "Give this provider their own price and/or length for a service they offer "
+        "(a senior and a junior stylist, for example). A null field uses the "
+        "service's own value; both null clears the offer. Bookings made from now on "
+        "use the provider's values; bookings already made keep theirs."
+    ),
+    operation_id="bookingsSetProviderOffer",
+    responses=WRITE_ERRORS,
+)
+async def set_provider_offer(
+    *,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    provider_id: uuid.UUID,
+    service_id: uuid.UUID,
+    payload: BookingProviderOfferUpdate,
+) -> Any:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    audit_service.set_actor(session, org.user.id)
+    link = await service.set_offer(
+        session,
+        provider,
+        service_id,
+        price_minor=payload.price_minor,
+        duration_min=payload.duration_min,
+        sent_fields=frozenset(payload.model_fields_set),
+    )
+    svc = await service.get_service(
+        session, service_id, organisation_id=org.organisation_id
+    )
+    row = service.offer_out(link, svc)
+    await session.commit()
+    return row
+
+
+@router.delete(
+    "/org/providers/{provider_id}/services/{service_id}/offer",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Clear a provider's own price and length for a service",
+    description="The service's own price and length apply to this provider again.",
+    operation_id="bookingsClearProviderOffer",
+    responses=WRITE_ERRORS,
+)
+async def clear_provider_offer(
+    *,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    provider_id: uuid.UUID,
+    service_id: uuid.UUID,
+) -> Response:
+    provider = await service.get_provider(
+        session, provider_id, organisation_id=org.organisation_id
+    )
+    audit_service.set_actor(session, org.user.id)
+    await service.clear_offer(session, provider, service_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
     "/org/providers/{provider_id}/hours",
     response_model=list[BookingWorkingPeriodPublic],
     summary="Get a provider's weekly hours",
@@ -957,6 +1063,136 @@ async def rotate_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) ->
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
     return payload
+
+
+@router.get(
+    "/org/external-calendars",
+    response_model=list[ExternalCalendarFeedPublic],
+    summary="List external calendars",
+    description=(
+        "Each provider's external ICS calendar: when it last read, whether it is stale, "
+        "and how many recurring series it could not expand. The address shows its host only."
+    ),
+    operation_id="bookingsListExternalCalendars",
+    responses=READ_ERRORS,
+)
+async def list_external_calendars(*, session: SessionDep, org: BookingsOrgRead) -> Any:
+    return await external_calendar.list_feeds(session, org.organisation_id)
+
+
+@router.post(
+    "/org/external-calendars",
+    response_model=ExternalCalendarFeedPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add an external calendar",
+    description=(
+        "Connect a provider's ICS calendar from another booking tool. Its busy time blocks "
+        "slots once the worker has read it (within about 15 minutes, or use refresh). "
+        "The address is stored and never shown in full. One calendar per provider: 409 if it exists."
+    ),
+    operation_id="bookingsCreateExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("20/minute")
+async def create_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    payload: ExternalCalendarFeedCreate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    feed = await external_calendar.create_feed(
+        session,
+        organisation_id=org.organisation_id,
+        created_by=org.user.id,
+        provider_id=payload.provider_id,
+        url=payload.url,
+        enabled=payload.enabled,
+        stale_after_minutes=payload.stale_after_minutes,
+    )
+    view = external_calendar.to_view(feed)
+    await session.commit()
+    return view
+
+
+@router.patch(
+    "/org/external-calendars/{feed_id}",
+    response_model=ExternalCalendarFeedPublic,
+    summary="Update an external calendar",
+    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+    operation_id="bookingsUpdateExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("20/minute")
+async def update_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    feed_id: uuid.UUID,
+    payload: ExternalCalendarFeedUpdate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    feed = await external_calendar.update_feed(
+        session,
+        feed_id,
+        organisation_id=org.organisation_id,
+        enabled=payload.enabled,
+        stale_after_minutes=payload.stale_after_minutes,
+    )
+    view = external_calendar.to_view(feed)
+    await session.commit()
+    return view
+
+
+@router.delete(
+    "/org/external-calendars/{feed_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove an external calendar",
+    description="Delete the calendar and the busy time it imported.",
+    operation_id="bookingsDeleteExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+async def delete_external_calendar(
+    *, session: SessionDep, org: BookingsOrgAdmin, feed_id: uuid.UUID
+) -> None:
+    await external_calendar.delete_feed(
+        session, feed_id, organisation_id=org.organisation_id
+    )
+    await session.commit()
+
+
+@router.post(
+    "/org/external-calendars/{feed_id}/refresh",
+    response_model=ExternalCalendarFeedPublic,
+    summary="Refresh an external calendar now",
+    description=(
+        "Read the calendar now instead of waiting for the next 15-minute pass. "
+        "409 if it was read in the last minute."
+    ),
+    operation_id="bookingsRefreshExternalCalendar",
+    responses=WRITE_ERRORS,
+)
+@limiter.limit("10/minute")
+async def refresh_external_calendar(
+    *,
+    request: Request,
+    session: SessionDep,
+    org: BookingsOrgAdmin,
+    feed_id: uuid.UUID,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    # The attempt is claimed and committed before the outbound fetch, so no database
+    # transaction is held during the network call, and a concurrent request gets 409.
+    claim = await external_calendar.claim_refresh(
+        session, feed_id, organisation_id=org.organisation_id
+    )
+    await session.commit()
+    outcome = await external_calendar.read_target(claim.url, claim.zone_name, utc_now())
+    view = await external_calendar.store_refresh(session, claim, outcome)
+    await session.commit()
+    return view
 
 
 @router.get(
@@ -1606,20 +1842,52 @@ async def get_availability(
         service_id=service_id,
         add_on_ids=add_on_ids or [],
     )
+    prices = await offers.provider_offers(session, profile.organisation_id, service_id)
+    response_slots: list[BookingSlot] = []
+    for slot in slots:
+        # Each slot is built from the providers whose offer survived the second
+        # read, so its provider ids and end always agree with its offers. A slot
+        # left with none is not offered.
+        surviving = _surviving_offers(slot, prices)
+        if not surviving:
+            continue
+        response_slots.append(
+            BookingSlot(
+                starts_at=slot.starts_at,
+                ends_at=min(offer.ends_at for offer in surviving),
+                provider_ids=[offer.provider_id for offer in surviving],
+                offers=surviving,
+            )
+        )
     return BookingAvailability(
         timezone=profile.timezone,
         service_id=service_id,
         due_at_booking_minor=priced.due_minor,
         email_code_required=priced.email_code_required,
-        slots=[
-            BookingSlot(
-                starts_at=slot.starts_at,
-                ends_at=slot.ends_at,
-                provider_ids=[uuid.UUID(pid) for pid in slot.provider_ids],
-            )
-            for slot in slots
-        ],
+        slots=response_slots,
     )
+
+
+def _surviving_offers(
+    slot: availability.Slot, prices: dict[uuid.UUID, offers.Offer]
+) -> list[BookingSlotOffer]:
+    """The slot's providers that still have an offer, as response offers."""
+    result: list[BookingSlotOffer] = []
+    for pid, end in slot.provider_ends.items():
+        provider_id = uuid.UUID(pid)
+        offer = prices.get(provider_id)
+        if offer is None:
+            # Deactivated between the two reads: drop this provider only.
+            continue
+        result.append(
+            BookingSlotOffer(
+                provider_id=provider_id,
+                ends_at=end,
+                price_minor=offer.price_minor,
+                duration_min=offer.duration_min,
+            )
+        )
+    return result
 
 
 # --- public bookings (B3) ---------------------------------------------------------------
@@ -1630,8 +1898,10 @@ ManageToken = Annotated[
         min_length=16,
         max_length=100,
         description=(
-            "The manage token returned when the booking was made, or a signed "
-            "manage link from a booking email."
+            "The manage token returned when the booking was made (the readable "
+            "`<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an "
+            "older booking's random token), or a signed manage link from a booking "
+            "email."
         ),
     ),
 ]
@@ -2085,3 +2355,325 @@ async def withdraw_listing(
     )
     await session.commit()
     return review
+
+
+# --- waitlist for a fully booked day (#2054, gap 8) ------------------------------------
+
+#: One-click leave links arrive from mail providers' shared addresses, so the leave
+#: route has its own scope (the token is in the path, so it never keys the limit).
+WAITLIST_LEAVE_SCOPE = "bookings-public-waitlist-leave"
+WaitlistLeaveToken = Annotated[
+    str,
+    Path(
+        min_length=16,
+        max_length=400,
+        description="The leave link from a waitlist mail.",
+    ),
+]
+#: Staff read the waitlist with the agenda permission, change it with the booking
+#: permission, and switch it on or off with the settings permission (permissions.py).
+WaitlistRead = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.agenda.read", session_app="bookings")),
+]
+WaitlistManage = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.bookings.manage", session_app="bookings")),
+]
+WaitlistSettingsManage = Annotated[
+    OrgContext,
+    Depends(require_org_permission("bookings.settings.manage", session_app="bookings")),
+]
+
+
+def _waitlist_receipt(entry: Any) -> BookingWaitlistReceipt:
+    return BookingWaitlistReceipt(
+        id=entry.id,
+        service_id=entry.service_id,
+        wanted_on=entry.wanted_on,
+        window=waitlist.window_of(entry.window_from, entry.window_to),
+        provider_id=entry.provider_id,
+    )
+
+
+@router.post(
+    "/public/{slug}/waitlist/email-code",
+    response_model=BookingWaitlistCodeSent,
+    summary="Email a code before joining the waitlist",
+    description=(
+        "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address "
+        "can be proved before joining. `required: false` only for a signed-in account "
+        "that already vouches for the address. The answer does not depend on whether "
+        "the address is a customer. Turnstile is always required. Unknown, disabled "
+        "and unentitled pages answer 404."
+    ),
+    operation_id="bookingsRequestWaitlistCode",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        **CONFLICT,
+        429: {"model": RateLimitedBody, "description": "Too many codes requested"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("5/minute;20/hour")
+async def request_waitlist_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistCodeRequest,
+) -> Any:
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    outcome = await check_turnstile(
+        request,
+        payload.turnstile_token,
+        await public.booking_turnstile_policy(session, profile),
+    )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    if outcome is TurnstileOutcome.UNREACHABLE:
+        raise VerificationRetryError
+    payer = await optional_account(request, session, app="bookings")
+    ttl = await waitlist.request_code(
+        session,
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        email=str(payload.customer_email),
+        payer=payer,
+    )
+    await session.commit()
+    return BookingWaitlistCodeSent(required=ttl > 0, expires_in_seconds=ttl)
+
+
+@router.post(
+    "/public/{slug}/waitlist/email-code/confirm",
+    response_model=BookingWaitlistProof,
+    summary="Exchange the waitlist code for a proof",
+    description=(
+        "Checks the code from `waitlist/email-code`. A correct code is single use and "
+        "returns a proof to send as `email_proof` when joining, valid 15 minutes. A "
+        "wrong or expired code is 400; five wrong answers lock the email for 15 minutes."
+    ),
+    operation_id="bookingsConfirmWaitlistCode",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        429: {"model": RateLimitedBody, "description": "Too many attempts"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("10/minute")
+async def confirm_waitlist_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistCodeConfirm,
+) -> Any:
+    _ = request
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    proof, ttl = await waitlist.confirm_code(
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        email=str(payload.customer_email),
+        code=payload.code,
+    )
+    return BookingWaitlistProof(proof=proof, expires_in_seconds=ttl)
+
+
+@router.post(
+    "/public/{slug}/waitlist",
+    response_model=BookingWaitlistReceipt,
+    status_code=status.HTTP_201_CREATED,
+    summary="Join the waitlist for a day",
+    description=(
+        "Asks to be told when a time opens for one service on one date, optionally "
+        "one provider and a part of the day. Needs `email_proof` (or a signed-in "
+        "account that vouches for the email). Joining again for the same service and "
+        "date returns the entry already held. A business with the waitlist off, or a "
+        "customer with three active entries, answers 409 with a `code` "
+        "(`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt "
+        "is the same whether or not the address is a customer."
+    ),
+    operation_id="bookingsJoinWaitlist",
+    responses={
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        **CONFLICT,
+        403: {
+            "model": ApiError,
+            "description": "No valid `email_proof` (`email_verification_required`)",
+        },
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+        503: {"description": "Verification is temporarily unavailable"},
+    },
+)
+@limiter.limit("10/minute")
+async def join_public_waitlist(
+    *,
+    request: Request,
+    session: SessionDep,
+    slug: Annotated[str, Path(max_length=60)],
+    payload: BookingWaitlistJoin,
+) -> Any:
+    profile = await service.get_public_profile(session, slug)
+    service.require_taking_bookings(profile)
+    if payload.website:
+        # Honeypot: look successful, store nothing.
+        public.logger.info("Waitlist honeypot tripped; dropped")
+        return BookingWaitlistReceipt(
+            id=uuid.uuid4(),
+            service_id=payload.service_id,
+            wanted_on=payload.wanted_on,
+            window=payload.window,
+            provider_id=payload.provider_id,
+        )
+    outcome = await check_turnstile(
+        request,
+        payload.turnstile_token,
+        await public.booking_turnstile_policy(session, profile),
+    )
+    if outcome is TurnstileOutcome.REJECTED:
+        raise VerificationFailedError
+    # Unreachable Cloudflare is not fatal here: the emailed proof is always required,
+    # and a signed-in payer's own verification does not stand in for it.
+    payer = await optional_account(request, session, app="bookings")
+    joined = await waitlist.join(
+        session,
+        profile,
+        service_id=payload.service_id,
+        wanted_on=payload.wanted_on,
+        window=payload.window,
+        provider_id=payload.provider_id,
+        name=payload.customer_name,
+        email=str(payload.customer_email),
+        phone=payload.customer_phone,
+        email_proof=payload.email_proof,
+        payer=payer,
+        email_only=outcome is TurnstileOutcome.UNREACHABLE,
+    )
+    receipt = _waitlist_receipt(joined.entry)
+    try:
+        await session.commit()
+    except BaseException:
+        # The commit failed, so the join never happened: give the proof back.
+        await joined.proof.release()
+        raise
+    return receipt
+
+
+@router.post(
+    "/public/waitlist/{token}/leave",
+    status_code=204,
+    summary="Leave the waitlist",
+    description=(
+        "Closes the waitlist entry the leave link in a waitlist mail belongs to. The "
+        "link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body "
+        "is accepted. Leaving twice is harmless. Unknown, expired or tampered links "
+        "answer 404."
+    ),
+    operation_id="bookingsLeaveWaitlist",
+    responses={**NOT_FOUND},
+)
+@limiter.limit("60/minute", scope=WAITLIST_LEAVE_SCOPE)
+async def leave_waitlist(
+    *, request: Request, session: SessionDep, token: WaitlistLeaveToken
+) -> None:
+    _ = request
+    await waitlist.leave(session, token)
+    await session.commit()
+
+
+@router.get(
+    "/org/waitlist",
+    response_model=BookingWaitlistList,
+    summary="List the waitlist for a day",
+    description=(
+        "Every waitlist entry for one service and local date, in join order, with its "
+        "status and how many mails it got. `enabled` tells Studio whether the business "
+        "takes waitlist requests."
+    ),
+    operation_id="bookingsListWaitlist",
+    responses={**READ_ERRORS},
+)
+async def list_waitlist(
+    *,
+    session: SessionDep,
+    org: WaitlistRead,
+    service_id: uuid.UUID,
+    wanted_on: date,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> Any:
+    enabled = await service.get_profile(session, org.organisation_id)
+    rows = await waitlist.list_entries(
+        session,
+        org.organisation_id,
+        service_id=service_id,
+        wanted_on=wanted_on,
+        limit=limit,
+        offset=offset,
+    )
+    return BookingWaitlistList(
+        enabled=enabled.waitlist_enabled,
+        entries=[
+            BookingWaitlistEntry(
+                id=entry.id,
+                status=entry.status,
+                customer_name=contact.name,
+                customer_email=contact.email,
+                customer_phone=contact.phone,
+                wanted_on=entry.wanted_on,
+                window=waitlist.window_of(entry.window_from, entry.window_to),
+                provider_id=entry.provider_id,
+                notify_count=entry.notify_count,
+                notified_at=entry.notified_at,
+                created_at=entry.created_at,
+                expires_at=entry.expires_at,
+                closed_at=entry.closed_at,
+            )
+            for entry, contact in rows
+        ],
+    )
+
+
+@router.delete(
+    "/org/waitlist/{entry_id}",
+    status_code=204,
+    summary="Remove a waitlist entry",
+    description="Staff take an entry off the waitlist. Removing a closed entry does nothing.",
+    operation_id="bookingsRemoveWaitlistEntry",
+    responses={**WRITE_ERRORS},
+)
+async def remove_waitlist_entry(
+    *, session: SessionDep, org: WaitlistManage, entry_id: uuid.UUID
+) -> None:
+    await waitlist.remove(session, org.organisation_id, entry_id)
+    await session.commit()
+
+
+@router.put(
+    "/org/waitlist/settings",
+    response_model=BookingWaitlistSettings,
+    summary="Switch the waitlist on or off",
+    description=(
+        "Off by default. Off stops new joins and new mails; entries held stay and "
+        "resume if it is switched on again before their date ends."
+    ),
+    operation_id="bookingsSetWaitlistSettings",
+    responses={**WRITE_ERRORS},
+)
+async def set_waitlist_settings(
+    *,
+    session: SessionDep,
+    org: WaitlistSettingsManage,
+    payload: BookingWaitlistSettingsUpdate,
+) -> Any:
+    enabled = await waitlist.set_enabled(session, org.organisation_id, payload.enabled)
+    await session.commit()
+    return BookingWaitlistSettings(enabled=enabled)

@@ -116,7 +116,7 @@ section decides.
 | Topic | Decision |
 | --- | --- |
 | Acceptance of GMS public pages | Owner approves; GMS informed |
-| Release cadence | Changed since 18 Oct 2026: agents open the `dev` → `staging` PR only when the owner asks, and the owner merges `staging` and `main` (`AGENTS.md`). Automatic staging deploys on a green `dev` are being built; after that the owner's only release action is approving production (21 Nov 2026) |
+| Release cadence | Changed since 18 Oct 2026: agents opened the `dev` → `staging` PR only when the owner asked, and the owner merges `staging` and `main` (`AGENTS.md`). Automatic staging deploys on a green `dev` are being built; after that the owner's only release action is approving production (21 Nov 2026). Changed again 29 Nov 2026: the Scrum Master opens the `dev` → `staging` PR at the Tuesday 09:00 cut, or when the owner asks (`docs/scrum.md`) |
 | Staging breakage | Agent fixes forward on `dev` with tests; read-only checks on VMs only |
 | Order inside GMS | CAP first (weeks 1–2: hub, authoring move, signing seam, channels, Alert Hub paperwork; week 3: drill), pages in parallel weeks 2–4 |
 

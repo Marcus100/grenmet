@@ -13,7 +13,9 @@ const STUDIO_SHELL = /^\/studio\/[^/]+/u;
  */
 export function RootSkipLink() {
   const pathname = usePathname();
-  return STUDIO_SHELL.test(pathname) ? null : <SkipLink />;
+  return STUDIO_SHELL.test(pathname) ? null : (
+    <SkipLink className="focus:min-h-11" />
+  );
 }
 
 /**
@@ -23,5 +25,7 @@ export function RootSkipLink() {
  */
 export function StudioSkipLink() {
   const pathname = usePathname();
-  return STUDIO_SHELL.test(pathname) ? <SkipLink /> : null;
+  return STUDIO_SHELL.test(pathname) ? (
+    <SkipLink className="focus:min-h-11" />
+  ) : null;
 }

@@ -4,13 +4,19 @@ from enum import Enum
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import EmailStr, Field, RootModel, field_validator, model_validator
+from pydantic import (
+    EmailStr,
+    Field,
+    RootModel,
+    field_validator,
+    model_validator,
+)
 
 from src.email_colour import normalise_hex
 from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
+from src.payments.config import host_is_listed, payments_settings
 from src.payments.schemas import ManualPaymentCreate
-from src.utils.reserved_names import is_reserved
 from src.utils.timezones import is_valid_timezone
 
 from . import contact
@@ -221,9 +227,26 @@ class BookingMyBookingList(BaseModel):
 _PAYMENT_LINK_MAX = 2000
 
 
+def link_host_allowed(link: str | None) -> bool:
+    """True when a payment link is blank or on the provider allowlist (#1671 item 1,
+    ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
+    if not link:
+        return True
+    if any(
+        character == "\\" or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in link
+    ):
+        # Browsers read a backslash as a slash, and strip or split on control
+        # characters, so the host they reach can differ from the one checked (#2145).
+        return False
+    return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
+
+
 def normalise_payment_link(value: object) -> str | None:
     """The business's deposit payment link: https only, no spaces, no login in the
-    address, a real host. Blank clears it (21 Nov 2026)."""
+    address, a real host. Blank clears it (21 Nov 2026). The provider allowlist is
+    checked when a link is saved (``service._require_payment_link_provider``), not
+    here: this runs on stored profiles too, and a stored link must still load."""
     if value is None:
         return None
     if not isinstance(value, str):
@@ -254,14 +277,19 @@ def normalise_policy(value: object) -> object:
     return kept.strip() or None
 
 
+#: The reminder lead times a business can choose (#1377); 24 is the default.
+ReminderLeadHours = Literal[2, 12, 24, 48]
+
+
 class BookingProfileUpdate(BaseModel):
     """Create or replace the organisation's booking profile."""
 
     public_slug: Slug = Field(
         description=(
-            "Address under the bookings host. Must not be a platform reserved "
-            "name such as studio, signin, auth or api (docs/ports.md); a "
-            "reserved name is refused with 422."
+            "Address under the bookings host. A new or changed address must not "
+            "be a platform reserved name such as studio, signin, auth or api "
+            "(docs/ports.md); a reserved name is refused with 422. The address "
+            "the profile already has is kept even if it was reserved later."
         )
     )
     display_name: Name
@@ -289,6 +317,15 @@ class BookingProfileUpdate(BaseModel):
             "customer may hold with this business. A public booking beyond it is "
             "refused with 409. Staff entries are not refused. Left out, the stored "
             "value is kept."
+        ),
+    )
+    reminder_lead_hours: ReminderLeadHours = Field(
+        default=24,
+        description=(
+            "Hours before the appointment the customer's reminder email goes out: "
+            "2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings "
+            "are reminded once; a booking already reminded is not reminded again "
+            "when this changes. Left out, the stored value is kept."
         ),
     )
     notify_email: EmailStr | None = None
@@ -575,15 +612,6 @@ class BookingProfileUpdate(BaseModel):
     def _email(cls, value: object) -> str | None:
         return contact.normalise_email(value)
 
-    @field_validator("public_slug")
-    @classmethod
-    def _not_reserved(cls, value: str) -> str:
-        # Platform reserved names (ADR-0043) cover the web app's top-level routes
-        # (studio, signin, auth, api) and the /bookings/public path word.
-        if is_reserved(value) or value in LISTING_PATH_WORDS:
-            raise ValueError("That booking address is reserved")
-        return value
-
     @field_validator("timezone")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
@@ -619,6 +647,22 @@ class BookingProfilePublic(BookingProfileUpdate):
     )
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+    payment_link_host_allowed: bool = Field(
+        default=True,
+        description=(
+            "False when the stored payment link is on no accepted provider (it was saved "
+            "before the allowlist, or the list changed). The link is kept and is still "
+            "offered to customers; the business should replace it. True when there is "
+            "no link or it is on the list."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _flag_payment_link(self) -> Self:
+        # Read from the stored link when the response is built (no input field).
+        self.payment_link_host_allowed = link_host_allowed(self.deposit_payment_link)
+        return self
 
 
 # --- gallery ---------------------------------------------------------------------
@@ -801,6 +845,35 @@ class BookingProviderUpdate(BaseModel):
     service_ids: Annotated[list[uuid.UUID], Field(max_length=200)] | None = None
 
 
+class BookingProviderOfferUpdate(BaseModel):
+    """A provider's own price and length for one service (#2054). A null field uses
+    the service's own value; both null clears the offer."""
+
+    price_minor: Minor | None = Field(
+        default=None,
+        description="This provider's price in minor units, or null for the service's.",
+    )
+    duration_min: Annotated[int, Field(ge=5, le=720)] | None = Field(
+        default=None,
+        description="This provider's length in minutes, or null for the service's.",
+    )
+
+
+class BookingProviderOffer(BaseModel):
+    """An override a provider has set for a service, with the values bookings use."""
+
+    provider_id: uuid.UUID
+    service_id: uuid.UUID
+    price_minor: int | None = Field(
+        description="The override, or null when the service's own price applies."
+    )
+    duration_min: int | None = Field(
+        description="The override, or null when the service's own length applies."
+    )
+    effective_price_minor: int
+    effective_duration_min: int
+
+
 class BookingProviderPublic(BaseModel):
     id: uuid.UUID
     name: str
@@ -935,6 +1008,17 @@ class BookingClosureCreated(BookingClosurePublic):
 
 
 # --- organisation agenda -----------------------------------------------------------
+
+
+class BookingDepositRoute(str, Enum):
+    """Which rail takes a booking's deposit online (``deposit_payments`` module
+    rules): the business's WiPay account, the Stripe test rail, the business's own
+    payment link (staff record the payment), or none (paid at the business)."""
+
+    WIPAY = "wipay"
+    STRIPE_TEST = "stripe_test"
+    PAYMENT_LINK = "payment_link"
+    NONE = "none"
 
 
 class BookingPaymentKind(str, Enum):
@@ -1378,6 +1462,13 @@ class BookingStudioDetail(BaseModel):
             "made: the business has to tell the customer how to pay."
         ),
     )
+    deposit_route: BookingDepositRoute = Field(
+        description=(
+            "How this booking's deposit is taken online right now, for its currency "
+            "and business: `wipay`, `stripe_test`, `payment_link` (the business's own "
+            "link; staff mark the deposit received) or `none`. Read-only."
+        ),
+    )
     deposit_intent_id: uuid.UUID | None = Field(
         description="The payments intent for the deposit, to record a manual payment."
     )
@@ -1395,8 +1486,27 @@ class BookingPublicService(BaseModel):
     name: str
     category: str | None
     description: str | None
-    duration_min: int
-    price_minor: int
+    duration_min: int = Field(
+        description="The shortest length, or the only one (see `duration_max_min`)."
+    )
+    duration_max_min: int | None = Field(
+        default=None,
+        description="The longest length when the providers differ, else null.",
+    )
+    duration_varies: bool = Field(
+        default=False,
+        description=(
+            'The length differs between providers: show it as "From <length>". '
+            "`duration_min` is the shortest."
+        ),
+    )
+    price_minor: int = Field(
+        description="The lowest price across the providers, or the only price."
+    )
+    price_max_minor: int | None = Field(
+        default=None,
+        description="The highest price when the providers differ, else null.",
+    )
     price_varies: bool = Field(
         default=False,
         description=(
@@ -1513,6 +1623,14 @@ class BookingGalleryImage(BaseModel):
 class BookingStorefront(BaseModel):
     """What a client site needs to render its booking page."""
 
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "True while the business takes waitlist requests for a fully booked day "
+            "(#2054). Offer 'join the waitlist' on an empty day only then; while false "
+            "the page offers no waitlist at all."
+        ),
+    )
     accepting_bookings: bool = Field(
         default=True,
         description=(
@@ -1609,7 +1727,13 @@ class BookingFeaturedService(BaseModel):
         ),
     )
     currency: str = Field(description="The business's currency, such as `XCD`.")
-    duration_min: int
+    duration_min: int = Field(
+        description="The shortest length across the providers, or the only one."
+    )
+    duration_varies: bool = Field(
+        default=False,
+        description='The length differs between providers: show it as "From <length>".',
+    )
 
 
 class BookingPublicBusiness(BaseModel):
@@ -1670,10 +1794,36 @@ class BookingPublicBusinessPage(BaseModel):
     )
 
 
+class BookingSlotOffer(BaseModel):
+    """One provider who can take the slot, with their own price and length (#2054)."""
+
+    provider_id: uuid.UUID
+    ends_at: UtcDateTime = Field(
+        description="When this provider's appointment would end (add-ons included)."
+    )
+    price_minor: int = Field(
+        description=(
+            "This provider's price for the main service, in minor units, before any "
+            "add-ons. Add-on prices are added at booking."
+        ),
+    )
+    duration_min: int = Field(
+        description="This provider's length for the main service, before add-ons."
+    )
+
+
 class BookingSlot(BaseModel):
     starts_at: UtcDateTime
-    ends_at: UtcDateTime
+    ends_at: UtcDateTime = Field(
+        description=(
+            "The earliest end among `offers` (each provider's own end is in `offers`)."
+        ),
+    )
     provider_ids: list[uuid.UUID]
+    offers: list[BookingSlotOffer] = Field(
+        default_factory=list,
+        description="The providers who can take this slot, each with their own price.",
+    )
 
 
 class BookingAvailability(BaseModel):
@@ -1839,6 +1989,12 @@ class BookingPaymentSummary(BaseModel):
         )
     )
     amount_minor: int = Field(description="What was due at booking.")
+    payment_kind: BookingPaymentKind = Field(
+        description=(
+            "`deposit` when `amount_minor` is part of the price, `payment` when it is "
+            'the full price. Clients say "Pay your deposit" or "Pay now" by it.'
+        ),
+    )
     paid_minor: int
     refunded_minor: int
     # Clients show balance_at_salon_minor only when status is `paid`.
@@ -2006,7 +2162,12 @@ class BookingPublicReceipt(BaseModel):
 
     booking: BookingPublicDetail
     manage_token: str = Field(
-        description="Secret for the manage, cancel, reschedule and ICS endpoints."
+        description=(
+            "Secret for the manage, cancel, reschedule and ICS endpoints, given "
+            "once. For a booking with a reference it reads `<REFERENCE>-<secret>` "
+            "(such as `BBB-1001-` and 22 characters); the reference alone opens "
+            "nothing."
+        )
     )
     manage_url: str | None = Field(
         description="The business's own manage page, when it configured one."
@@ -2054,6 +2215,13 @@ class BookingSettings(BaseModel):
 
     profile: BookingProfilePublic | None = Field(
         description="Null until the business creates its booking profile."
+    )
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "The waitlist switch for a fully booked day (off by default; set with "
+            "`PUT /bookings/org/waitlist/settings`)."
+        ),
     )
     services: list[BookingServicePublic]
     providers: list[BookingProviderSettings]
@@ -2178,3 +2346,176 @@ class BookingSetupChecklist(BaseModel):
     ready: bool
     #: Online booking is open now (``profile.enabled``).
     live: bool
+
+
+class BookingWaitlistWindow(str, Enum):
+    """The part of the day a waitlist customer will take (local time)."""
+
+    ANY = "any"
+    MORNING = "morning"
+    AFTERNOON = "afternoon"
+    EVENING = "evening"
+
+
+class BookingWaitlistCodeRequest(BaseModel):
+    """Ask for the code that proves the address before joining the waitlist."""
+
+    service_id: uuid.UUID
+    wanted_on: date = Field(description="The local date to wait for.")
+    customer_email: EmailStr = Field(max_length=254)
+    turnstile_token: str | None = Field(default=None, max_length=2048)
+
+
+class BookingWaitlistCodeConfirm(BaseModel):
+    service_id: uuid.UUID
+    wanted_on: date
+    customer_email: EmailStr = Field(max_length=254)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+class BookingWaitlistCodeSent(BaseModel):
+    """The code request's answer. The same shape for every address."""
+
+    required: bool = Field(
+        description=(
+            "False only when the signed-in account already vouches for the email (no "
+            "code is sent); otherwise a code was emailed."
+        )
+    )
+    expires_in_seconds: int = Field(
+        default=0, description="Code lifetime; 0 when `required` is false."
+    )
+
+
+class BookingWaitlistProof(BaseModel):
+    """The exchanged code: the proof to send when joining."""
+
+    proof: str = Field(
+        description="Send as `email_proof` in the join request. Single use."
+    )
+    expires_in_seconds: int = Field(
+        description="How long the proof can be used (15 minutes)."
+    )
+
+
+class BookingWaitlistJoin(BaseModel):
+    """A customer's request to be told when a time opens on one date."""
+
+    service_id: uuid.UUID
+    wanted_on: date = Field(description="The local date to wait for.")
+    window: BookingWaitlistWindow = BookingWaitlistWindow.ANY
+    provider_id: uuid.UUID | None = Field(
+        default=None, description="Omit to be told about any provider."
+    )
+    customer_name: Name
+    customer_email: EmailStr = Field(max_length=254)
+    customer_phone: str | None = Field(default=None, max_length=40)
+    email_proof: str | None = Field(
+        default=None,
+        max_length=1024,
+        description=(
+            "Proof from `waitlist/email-code/confirm`, after the code was emailed by "
+            "`waitlist/email-code`. Bound to this email, service and date; single "
+            "use. A signed-in account that already vouches for `customer_email` needs "
+            "none, but only while Cloudflare Turnstile is reachable; otherwise the "
+            "proof is always needed."
+        ),
+    )
+    turnstile_token: str | None = Field(default=None, max_length=2048)
+    # Honeypot, as on booking. A filled one gets a receipt and nothing is stored.
+    website: str | None = Field(default=None, max_length=200)
+
+
+class BookingWaitlistReceipt(BaseModel):
+    id: uuid.UUID
+    service_id: uuid.UUID
+    wanted_on: date
+    window: BookingWaitlistWindow
+    provider_id: uuid.UUID | None
+
+
+class BookingWaitlistEntry(BaseModel):
+    """One waitlist entry as staff see it (organisation zone)."""
+
+    id: uuid.UUID
+    status: str = Field(description="active, booked, left, removed or expired.")
+    customer_name: str | None
+    customer_email: str | None
+    customer_phone: str | None
+    wanted_on: date
+    window: BookingWaitlistWindow
+    provider_id: uuid.UUID | None
+    notify_count: int = Field(
+        description="Notices queued for this entry: 'a time opened' mails (at most 3)."
+    )
+    notified_at: UtcDateTime | None
+    created_at: UtcDateTime
+    expires_at: UtcDateTime
+    closed_at: UtcDateTime | None
+
+
+class BookingWaitlistList(BaseModel):
+    enabled: bool = Field(description="Whether the business takes waitlist requests.")
+    entries: list[BookingWaitlistEntry]
+
+
+class BookingWaitlistSettings(BaseModel):
+    enabled: bool
+
+
+class BookingWaitlistSettingsUpdate(BaseModel):
+    enabled: bool
+
+
+class ExternalCalendarFeedCreate(BaseModel):
+    """An external ICS calendar for one provider. ``url`` is a secret: it is stored
+    as given and never returned in full."""
+
+    provider_id: uuid.UUID
+    url: Annotated[
+        str,
+        Field(
+            min_length=8,
+            max_length=2048,
+            description="The https address of the provider's calendar (ICS). Treated as a secret.",
+        ),
+    ]
+    enabled: bool = True
+    stale_after_minutes: Annotated[int, Field(ge=15, le=1440)] = 60
+
+
+class ExternalCalendarFeedUpdate(BaseModel):
+    enabled: bool | None = None
+    stale_after_minutes: Annotated[int, Field(ge=15, le=1440)] | None = None
+
+
+class ExternalCalendarFeedPublic(BaseModel):
+    """Studio's view of a feed. The address shows its host only."""
+
+    id: uuid.UUID
+    provider_id: uuid.UUID
+    url_masked: str = Field(
+        description="The https host; the path and query are hidden."
+    )
+    enabled: bool
+    stale_after_minutes: int
+    last_attempt_at: UtcDateTime | None = None
+    last_success_at: UtcDateTime | None = None
+    last_error: str | None = Field(
+        default=None,
+        description="Short code: unsafe_url, fetch_failed or not_calendar. Never remote text.",
+    )
+    recurring_skipped: int = Field(
+        description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+    )
+    invalid_events: int = Field(
+        description="Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
+    )
+    stale: bool = Field(
+        description=(
+            "True when this enabled feed's last successful read is older than its stale "
+            "window, or it has never succeeded. Only enabled feeds can be stale or block "
+            "slots; the last known busy time still blocks slots while stale."
+        )
+    )
+    created_at: UtcDateTime

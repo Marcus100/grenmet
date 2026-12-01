@@ -51,15 +51,21 @@ async def get_contact(
 
 
 async def find_by_email(
-    session: AsyncSession, organisation_id: str, email: str
+    session: AsyncSession, organisation_id: str, email: str, *, lock: bool = False
 ) -> Contact | None:
-    """Exact email-hash lookup within one organisation (erased contacts included)."""
-    found: Contact | None = await session.scalar(
-        select(Contact).where(
-            Contact.organisation_id == organisation_id,
-            Contact.email_hash == hash_email(email),
-        )
+    """Exact email-hash lookup within one organisation (erased contacts included).
+
+    ``lock`` takes the row ``FOR UPDATE`` and re-reads it from the database, so a
+    caller that decides on what it read (the event backfill) holds the contact
+    until its transaction ends; an erase of that contact waits for it.
+    """
+    query = select(Contact).where(
+        Contact.organisation_id == organisation_id,
+        Contact.email_hash == hash_email(email),
     )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    found: Contact | None = await session.scalar(query)
     return found
 
 
@@ -171,15 +177,21 @@ async def upsert_contact(
     phone: str | None = None,
     source: str,
     consents: Mapping[ConsentPurpose, bool] | None = None,
+    revive: bool = True,
 ) -> Contact:
     """Create the contact for ``email`` or update the existing one.
 
     Matches the exact email hash only. Existing name and phone are kept when
     set (a form never overwrites curated details); blanks are filled. An erased
     contact that comes back is revived with only what is supplied now and no
-    consent carried over.
+    consent carried over. ``revive=False`` returns an erased contact untouched
+    instead (no write, no consent), for callers that must not bring a forgotten
+    person back, such as a backfill of old orders.
     """
-    contact = await find_by_email(session, organisation_id, email)
+    # The row is locked and re-read before the erased check and every write below,
+    # so an erase of this contact either waits for this transaction or has already
+    # committed and is seen here. Lock order: account (if any), then contact.
+    contact = await find_by_email(session, organisation_id, email, lock=True)
     if contact is None:
         contact = Contact(
             organisation_id=organisation_id,
@@ -195,11 +207,26 @@ async def upsert_contact(
                 session.add(contact)
                 await session.flush()
         except IntegrityError:
-            # A concurrent request created it first; use theirs.
-            session.expunge(contact)
-            contact = await find_by_email(session, organisation_id, email)
-            if contact is None:
-                raise
+            # A concurrent request created it first; use theirs. The savepoint
+            # rollback has already expunged our pending row, so only drop it if
+            # it is still here (expunging an absent instance raises).
+            if contact in session:
+                session.expunge(contact)
+            # Run the update path on their row: the insert hit the unique key, so the
+            # row is committed and the locked lookup finds it (it fills blanks and
+            # honours an erased row like any other existing contact).
+            return await upsert_contact(
+                session,
+                organisation_id,
+                email=email,
+                name=name,
+                phone=phone,
+                source=source,
+                consents=consents,
+                revive=revive,
+            )
+    elif contact.erased_at is not None and not revive:
+        return contact
     else:
         if contact.erased_at is not None:
             contact.erased_at = None
@@ -267,6 +294,24 @@ def take_name_from_linked_account(
         return False
     contact.name = name
     return True
+
+
+async def lock_account(session: AsyncSession, user_id: uuid.UUID) -> User | None:
+    """Lock the account row and return it as it is now. Lock order is account, then
+    contact: take this before ``upsert_contact`` when the same transaction will call
+    ``link_verified_account`` (``unlink_account`` takes the account first too).
+
+    The row is read again under the lock (``populate_existing``), so a caller that
+    loaded the user earlier gets the current email and verification, not a stale
+    copy. Callers decide on the returned object, never on an earlier one.
+    """
+    account: User | None = await session.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return account
 
 
 async def link_verified_account(

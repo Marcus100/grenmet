@@ -77,7 +77,7 @@ async def confirm_paid(
                 BookingStatus.CANCELLED,
                 note=f"Payment arrived after cancellation; deposit {deposit_payments.REFUND_BY_HAND}",
             )
-            await public.refund_refused_notice(session, managed)
+            await public.refund_refused_notice(session, managed, "paid-after-cancel")
         await session.flush()
         return "refunded"
     if status is BookingStatus.PENDING and booking.pay_after_acceptance:

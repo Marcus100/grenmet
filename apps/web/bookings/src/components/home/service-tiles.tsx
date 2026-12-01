@@ -34,6 +34,7 @@ export function ServiceTiles({
           <span className="text-[15px] leading-tight font-semibold">
             <span className="line-clamp-2">{service.name}</span>
             <span className="text-muted-foreground block text-[13px] font-normal">
+              {service.duration_varies ? "From " : ""}
               {service.duration_min} min
             </span>
           </span>

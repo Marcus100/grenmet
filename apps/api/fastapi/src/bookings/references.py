@@ -23,10 +23,10 @@ so that later edits here never rewrite an old migration's result.
 
 import re
 
-from sqlalchemy import func, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.bookings.models import BookingProfile
+from src.bookings.models import Booking, BookingProfile
 
 FIRST_NUMBER = 1001
 FALLBACK_PREFIX = "BKG"
@@ -48,24 +48,120 @@ def format_reference(prefix: str, number: int) -> str:
     return f"{prefix}-{number}"
 
 
-async def next_reference(session: AsyncSession, profile: BookingProfile) -> str:
-    """Take the next reference for ``profile`` in the caller's transaction.
+async def reserve(
+    session: AsyncSession, profile: BookingProfile, count: int
+) -> tuple[str, int]:
+    """Take ``count`` consecutive numbers in the caller's transaction.
 
-    Runs as an ``UPDATE`` so the row lock and the increment are one step. The
-    prefix is set on the first call only (``COALESCE``)."""
+    Returns the prefix and the first number. One ``UPDATE`` locks the profile row
+    and moves the counter. The prefix is set on the first call only (``COALESCE``).
+    Callers that allocate many numbers should do it as late as they can, because the
+    lock is held until their transaction ends (see ``acuity_import``)."""
     prefix = prefix_for_slug(profile.public_slug)
     row = (
         await session.execute(
             update(BookingProfile)
             .where(BookingProfile.id == profile.id)
             .values(
-                reference_next=BookingProfile.reference_next + 1,
+                reference_next=BookingProfile.reference_next + count,
                 reference_prefix=func.coalesce(BookingProfile.reference_prefix, prefix),
             )
             .returning(BookingProfile.reference_prefix, BookingProfile.reference_next)
         )
     ).one()
-    return format_reference(row.reference_prefix, row.reference_next - 1)
+    return row.reference_prefix, row.reference_next - count
+
+
+async def next_reference(session: AsyncSession, profile: BookingProfile) -> str:
+    """Take the next reference for ``profile`` in the caller's transaction."""
+    prefix, number = await reserve(session, profile, 1)
+    return format_reference(prefix, number)
+
+
+async def reserve_committed(profile: BookingProfile, count: int) -> tuple[str, int]:
+    """Take ``count`` numbers in a short transaction of its own, committed here.
+
+    Used by bulk imports, which must reserve their block before they write any
+    booking: the profile row lock is then held only for this one ``UPDATE``, never
+    while another transaction waits on a booking the import holds. Numbers in the
+    block that go unused stay unused. That leaves gaps, which is fine: references
+    must be unique, not gap-free."""
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        block = await reserve(session, profile, count)
+        await session.commit()
+    return block
+
+
+# Bookings numbered per business in one transaction, and businesses per worker run.
+BACKFILL_BOOKINGS = 500
+BACKFILL_ORGANISATIONS = 10
+
+
+async def backfill_organisation(
+    session: AsyncSession, organisation_id: str, *, limit: int = BACKFILL_BOOKINGS
+) -> int:
+    """Number up to ``limit`` bookings of one business that have no reference.
+
+    Locks the profile row, then those bookings, for the caller's transaction only.
+    Numbers follow creation order from the business's counter. Returns the count."""
+    profile = await session.scalar(
+        select(BookingProfile)
+        .where(BookingProfile.organisation_id == organisation_id)
+        .with_for_update()
+    )
+    if profile is None:
+        return 0
+    bookings = list(
+        await session.scalars(
+            select(Booking)
+            .where(
+                Booking.organisation_id == organisation_id, Booking.reference.is_(None)
+            )
+            .order_by(Booking.created_at, Booking.id)
+            .limit(limit)
+            .with_for_update()
+        )
+    )
+    if not bookings:
+        return 0
+    prefix, first = await reserve(session, profile, len(bookings))
+    for offset, booking in enumerate(bookings):
+        booking.reference = format_reference(prefix, first + offset)
+    await session.flush()
+    return len(bookings)
+
+
+async def backfill_pending(
+    session_factory: async_sessionmaker[AsyncSession],
+    *,
+    organisations: int = BACKFILL_ORGANISATIONS,
+) -> int:
+    """Number the bookings that have no reference, one business per transaction.
+
+    The worker job (``backfill_booking_references``) runs this. Each business commits
+    on its own, so no transaction holds locks across businesses. A run that finds no
+    gaps costs one query. Returns the number of bookings numbered."""
+    async with session_factory() as session:
+        pending = list(
+            await session.scalars(
+                select(Booking.organisation_id)
+                .join(
+                    BookingProfile,
+                    BookingProfile.organisation_id == Booking.organisation_id,
+                )
+                .where(Booking.reference.is_(None))
+                .distinct()
+                .limit(organisations)
+            )
+        )
+    total = 0
+    for organisation_id in pending:
+        async with session_factory() as session:
+            total += await backfill_organisation(session, organisation_id)
+            await session.commit()
+    return total
 
 
 def normalise_query(text: str) -> str:

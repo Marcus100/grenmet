@@ -121,3 +121,37 @@ async def test_token_naming_another_users_session_is_refused(
         other.id, timedelta(minutes=5), session_id=str(session_id)
     )
     assert await _me(async_client, forged) == 401
+
+
+async def _password_grant(client: httpx.AsyncClient, email: str) -> str:
+    response = await client.post(
+        f"{BASE}/token", data={"username": email, "password": PASSWORD}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+@pytest.mark.asyncio
+async def test_password_grant_token_ends_with_sign_out_everywhere(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """#2184: a POST /auth/token token used to carry no sid and outlive this."""
+    user = await _account(db_async)
+    grant = await _password_grant(async_client, user.email)
+    assert await _me(async_client, grant) == 200
+    web = await _sign_in(async_client, user.email)
+    response = await async_client.post(
+        f"{BASE}/sessions/logout-all", json={"session_token": web["session"]}
+    )
+    assert response.status_code == 200
+    assert await _me(async_client, grant) == 401
+
+
+@pytest.mark.asyncio
+async def test_password_grant_token_ends_with_a_password_change(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await _account(db_async)
+    grant = await _password_grant(async_client, user.email)
+    await set_password(session=db_async, user=user, new_password="a-new-password-1")
+    assert await _me(async_client, grant) == 401

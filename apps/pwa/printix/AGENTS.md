@@ -48,7 +48,7 @@ in `public/icons/` are placeholders until Printix supplies artwork.
   every phone app: run the kit's tests as well as this app's.
 - `src/lib/scan-gate.ts`: one ticket in view is submitted once.
 - `src/lib/report-error.ts`: re-exports the kit's reporter (a `pwa:error`
-  window event with the area and error class only).
+  window event with the area and error class only). Errors go to the API intake, not a third-party service (#1703): `src/lib/error-intake.ts`.
 
 ## What the API does not tell the scanner
 

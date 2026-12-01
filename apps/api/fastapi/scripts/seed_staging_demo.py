@@ -80,6 +80,7 @@ ALLOWED_ENVIRONMENT = "staging"
 STUDIO_ID = "demo-glow-studio"
 STUDIO_NAME = "Demo Glow Studio (synthetic)"
 STUDIO_SLUG = "demo-glow-studio"
+DEMO_DEPOSIT_LINK = "https://paypal.me/demo-deposit"
 ORGANISER_SLUG = "demo-island-events"
 PENDING_ORGANISER_SLUG = "demo-pending-promoters"
 EMAIL_DOMAIN = "example.com"
@@ -362,10 +363,15 @@ async def seed_studio(
                 requires_confirmation=True,
                 # Deposits take the manual rail here; a business with no online rail
                 # takes no deposit, so the demo studio names its own payment link.
-                deposit_payment_link="https://pay.example.com/demo-deposit",
+                deposit_payment_link=DEMO_DEPOSIT_LINK,
             ),
         )
         result.add("studio:profile")
+    elif profile.deposit_payment_link is None:
+        # A profile seeded before the link was added: give it the link too, or its
+        # deposits have no online route (#2124 item 12).
+        profile.deposit_payment_link = DEMO_DEPOSIT_LINK
+        result.add("studio:payment-link")
 
     existing = set(
         await session.scalars(

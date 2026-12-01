@@ -21,9 +21,42 @@ describe("publishedPosts", () => {
     expect(result.map((p) => p.slug)).toEqual(["new", "old"]);
   });
 
-  it("orders same-day posts by slug", () => {
+  it("orders same-day posts without a release by slug", () => {
     const result = publishedPosts([post({ slug: "b" }), post({ slug: "a" })]);
     expect(result.map((p) => p.slug)).toEqual(["a", "b"]);
+  });
+
+  it("puts the newer release first on the same day", () => {
+    const result = publishedPosts([
+      post({ slug: "v1-12-0", release: "1.12.0" }),
+      post({ slug: "v1-13-0", release: "1.13.0" }),
+    ]);
+    expect(result.map((p) => p.slug)).toEqual(["v1-13-0", "v1-12-0"]);
+  });
+
+  it("compares release parts as numbers, not text", () => {
+    const result = publishedPosts([
+      post({ slug: "v1-9-0", release: "1.9.0" }),
+      post({ slug: "v1-10-0", release: "1.10.0" }),
+    ]);
+    expect(result.map((p) => p.slug)).toEqual(["v1-10-0", "v1-9-0"]);
+  });
+
+  it("puts same-day posts without a release after release posts", () => {
+    const result = publishedPosts([
+      post({ slug: "a-note" }),
+      post({ slug: "v1-0-0", release: "1.0.0" }),
+    ]);
+    expect(result.map((p) => p.slug)).toEqual(["v1-0-0", "a-note"]);
+  });
+
+  it("still sorts by date before release", () => {
+    const result = publishedPosts([
+      post({ slug: "v1-13-0", release: "1.13.0", date: "2026-11-27" }),
+      post({ slug: "v1-14-0", release: "1.14.0", date: "2026-11-28" }),
+      post({ slug: "note", date: "2026-11-29" }),
+    ]);
+    expect(result.map((p) => p.slug)).toEqual(["note", "v1-14-0", "v1-13-0"]);
   });
 });
 

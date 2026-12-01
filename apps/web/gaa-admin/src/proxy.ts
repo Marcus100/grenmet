@@ -1,8 +1,10 @@
+import { startAppSignIn } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
   getAuthApiBaseUrl,
   getAuthApiPrefix,
+  getAuthConfig,
   getSessionCookieName,
 } from "@/lib/auth-config";
 import { capDeskDestination } from "@/lib/cap-desk-paths";
@@ -52,6 +54,16 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(target);
   }
   const sessionToken = request.cookies.get(getSessionCookieName())?.value;
+
+  // Signed-out visitors: one hop to auth, the same response /auth/start gives.
+  // A failed hand-off (sign_in=expired) stays on the page, which shows "Sign-in
+  // did not finish" instead of redirecting again (that would loop).
+  if (path === "/signin") {
+    if (request.nextUrl.searchParams.get("sign_in") === "expired") {
+      return NextResponse.next();
+    }
+    return startAppSignIn(getAuthConfig(), request);
+  }
 
   if (isPublicPath(path)) {
     return NextResponse.next();

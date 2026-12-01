@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-01 (staging PR rule)
 
 Agents merge PRs into `dev` (owner, 21 Nov 2026), with two exceptions. The
 agent-rules files (skills, role briefs, `docs/agents`, guardrail tests and the
@@ -73,7 +73,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (when the owner asks) → owner merges into staging
+        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (Scrum Master, at the Tuesday cut or when the owner asks) → owner merges into staging
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -177,10 +177,10 @@ unresolved goes to the owner.
    PR that changes an enforcement file. This is the
    factory-flow rule in `AGENTS.md` and [workflow.md](workflow.md). The
    `Protect dev` ruleset requires CI; the worker's review statuses are advisory.
-3. **Promotion.** The owner decides when a `dev → staging` PR is opened (owner,
-   14 Nov 2026). Agents keep landing work on `dev`, and an agent creates or
-   updates the `dev → staging` PR, with a recap of what changed, only when the
-   owner asks. The owner reviews and merges
+3. **Promotion.** The Scrum Master creates or updates the `dev → staging` PR,
+   with a recap of what changed, at the Tuesday 09:00 cut or when the owner asks
+   (owner, 29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and
+   do not open it after ordinary merges. The owner reviews and merges
    into `staging`; agents do not arm auto-merge, and GitHub merges only once the
    staging ruleset's required checks pass. `staging → main`, releases and
    production deploys need the owner's explicit authorization each time. The

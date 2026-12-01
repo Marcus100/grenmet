@@ -216,14 +216,22 @@ async def test_create_confirms_and_never_stores_the_token(
     assert response.status_code == 201, response.text
     receipt = response.json()
     token = receipt["manage_token"]
-    assert len(token) >= 40
+    # The readable form (#1952): the reference, a dash and a 22-character secret.
+    reference = receipt["booking"]["reference"]
+    assert token.startswith(f"{reference}-")
+    assert len(token) == len(reference) + 1 + 22
     assert receipt["manage_url"] == MANAGE.replace("{token}", token)
     assert receipt["booking"]["status"] == "confirmed"
     assert receipt["booking"]["can_cancel"] is True
     assert receipt["booking"]["starts_at"] == starts_at
 
     booking = await _booking_for(db_async, receipt["booking"]["id"])
-    assert booking.manage_token_hash == hashlib.sha256(token.encode()).hexdigest()
+    secret = token.removeprefix(f"{reference}-")
+    assert booking.manage_secret_hash == hashlib.sha256(secret.encode()).hexdigest()
+    # The legacy hash is still stored (the switch retention clears), but for a token
+    # nobody was given: the readable token is not a legacy token.
+    assert booking.manage_token_hash is not None
+    assert booking.manage_token_hash != hashlib.sha256(token.encode()).hexdigest()
     assert booking.blocked_until - booking.ends_at == timedelta(minutes=15)
     assert booking.price_minor == 21000
     # The token appears in no booking-side column or history row.
@@ -238,6 +246,7 @@ async def test_create_confirms_and_never_stores_the_token(
         repr(vars(booking)) + repr(vars(customer)) + repr([vars(e) for e in events])
     )
     assert token not in haystack
+    assert secret not in haystack
     assert customer is not None
     contact = await db_async.get(Contact, customer.contact_id)
     assert contact is not None

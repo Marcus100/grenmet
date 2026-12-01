@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-24
+**Last updated:** 2026-11-29
 
 This guide documents the operational infrastructure implemented in this repo today. For first-time server setup see [deployment.md](deployment.md). For local development failures see [troubleshooting.md](troubleshooting.md).
 
@@ -122,16 +122,22 @@ Implemented backup behavior:
 
 Idea taken from wmo-raf/climweb-backup-sync (archived; its README gives daily database copies for 10 days and weekly media archives). Nothing here copies code.
 
-| Copy | Today (as implemented) | Proposed for WAL-G (not built) | Needs |
-| --- | --- | --- | --- |
-| Daily database dump, production | One per day under `production/YYYY/MM/DD/` on Spaces; the workflow does not delete old dumps, so the bucket's lifecycle rule decides | Keep 10 days | Owner approval; confirm the Spaces lifecycle rule matches |
-| Local dump files, runner | 30 days (`BACKUP_RETENTION_DAYS`) | Same | None |
-| Weekly full base backup (WAL-G) | Not built | Keep 5 weeks | WAL-G work |
-| Continuous write-ahead logs | Not built | Keep from the oldest kept base backup to now | WAL-G work |
-| Restore drill | Monthly; restores every dump into a throwaway container ([restore drill](operations/restore-drill.md)) | Also restore the oldest kept copy, so a short retention is proven to work | WAL-G work |
+Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`, `backup-files.py`, `weather-backup.py`, `monitoring-maintenance.yml`, `restore-drill.yml`). Production and staging differ, so each has its own column.
 
-Acceptance for #1416 is partly met: this table is written. The last row is not built.
-Retention values are a policy choice and stay proposals until the owner confirms them.
+| Copy | Production (as implemented) | Staging (as implemented) | Proposed for WAL-G (not built) |
+| --- | --- | --- | --- |
+| Daily database dump on Spaces (`backup-database.yml`) | One a day at 02:00 UTC under `production/YYYY/MM/DD/`. The workflow never deletes old dumps; the bucket's lifecycle rule decides, and nothing checks that a rule covers this prefix | None: this workflow is production only | Keep 10 days (owner approval; confirm the lifecycle rule) |
+| Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
+| Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
+| Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
+| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects and Sutron with `core.sh backup` (by hand); weather before each weather deploy | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
+| Weekly full base backup (WAL-G) | Not built | Not built | Keep 5 weeks |
+| Continuous write-ahead logs | Not built | Not built | Keep from the oldest kept base backup to now |
+| Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
+| Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
+
+Acceptance for #1416: this table is written for production and staging, and the monthly drill restores the oldest kept copy on the 15th. The WAL-G rows stay proposals.
+Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check, so confirm its lifecycle rule in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.
 

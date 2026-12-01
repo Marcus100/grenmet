@@ -2,21 +2,20 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-01
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
-once CI is green and the review is clean. The owner decides when a
-`dev → staging` PR is opened (owner, 14 Nov 2026): agents keep landing work on
-`dev`, and open or update the promotion PR, with a recap, only when the owner
-asks. The owner merges into `staging` (agents do not arm auto-merge).
-Main merges and production publication or deployment require separate explicit
-authorization (see `AGENTS.md`).
-
-Since 30 November 2026 the owner has asked for a standing weekly train
-(`docs/scrum.md` → Weekly release train): agents open the promotion PR every
-Tuesday 09:00 without a separate request, staging soaks overnight, and the
-owner makes the go or no-go call on Wednesday 08:00.
+once CI is green and the review is clean. The `dev → staging` PR has one rule
+(owner, 29 Nov 2026, replacing the 14 Nov "only when the owner asks" rule): the
+Scrum Master (the coordinating agent session) opens it, with a recap, at the
+Tuesday 09:00 release cut, or when the owner asks for a release on request
+(`docs/scrum.md` → Weekly release train). Agents keep landing work on `dev` and
+do not open the promotion PR after ordinary merges. In the weekly train staging
+soaks overnight and the owner makes the go or no-go call on Wednesday 08:00. The
+owner merges into `staging` (agents do not arm auto-merge). Main merges and
+production publication or deployment require separate explicit authorization
+(see `AGENTS.md`).
 
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening
@@ -139,10 +138,10 @@ skip.
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply when
   the automation is off.
-- The owner decides when a promotion happens (owner, 14 Nov 2026). Agents do
-  not open the promotion PR on their own after merges into `dev`. When the
-  owner asks, create or update the staging promotion PR with a recap. Reuse an
-  open PR.
+- The Scrum Master opens the promotion PR at the Tuesday 09:00 cut, or when
+  the owner asks for a release on request (`docs/scrum.md`), and creates or
+  updates it with a recap. Agents do not open it on their own after ordinary
+  merges into `dev`. Reuse an open PR.
 - Review the entire promotion diff; exclude unrelated or unfinished work.
 - The owner merges the PR into `staging`. Agents do not merge it or arm
   auto-merge (the owner may arm it:
@@ -465,14 +464,17 @@ own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200
 Two limits:
 
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. Before any migration,
-  prestart runs a preflight (`src/utils/rollback_preflight.py`, #2073). If one of
-  those databases is at a revision the older image does not ship, prestart exits
-  before migrating anything and logs one message that names the database and its
-  revision ids. The rollback is refused up front, so nothing is half-migrated, and
-  the recovery is to roll forward or restore from backup (this section). Per-database
-  lineage, which would let such a rollback start, is later work. Check the release's
-  migration list before rolling back.
+  janitorial and transport databases migrate unconditionally. In images that
+  include the preflight (PR #2120, for #2073), prestart runs it before any
+  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  revision the older image does not ship, prestart exits before migrating anything
+  and logs one message that names the database and its revision ids. The rollback
+  is refused up front, so nothing is half-migrated, and the recovery is to roll
+  forward or restore from backup (this section). An image from before #2120 has no
+  preflight: its prestart fails part-way, on an Alembic error for the first
+  database that is ahead, instead of this message; the recovery is the same.
+  Per-database lineage, which would let such a rollback start, is later work.
+  Check the release's migration list before rolling back.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.

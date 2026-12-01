@@ -9484,10 +9484,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
           }
         ],
         "responses": {
@@ -9571,10 +9571,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
           }
         ],
         "requestBody": {
@@ -9691,10 +9691,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
           }
         ],
         "responses": {
@@ -12820,6 +12820,375 @@
         }
       }
     },
+    "/api/v1/bookings/org/providers/{provider_id}/offers": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "List a provider's own prices and lengths",
+        "description": "The services this provider charges or takes a different length for. A service with no override is not listed: the service's own values apply.",
+        "operationId": "bookingsListProviderOffers",
+        "security": [
+          {
+            "OrganisationApiKey": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingProviderOffer"
+                  },
+                  "title": "Response Bookingslistprovideroffers"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer": {
+      "put": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Set a provider's own price or length for a service",
+        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs.",
+        "operationId": "bookingsSetProviderOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingProviderOfferUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingProviderOffer"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Clear a provider's own price and length for a service",
+        "description": "The service's own price and length apply to this provider again.",
+        "operationId": "bookingsClearProviderOffer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/providers/{provider_id}/hours": {
       "get": {
         "tags": [
@@ -14325,6 +14694,577 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookingCalendarFeedLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/external-calendars": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "List external calendars",
+        "description": "Each provider's external ICS calendar: when it last read, whether it is stale, and how many recurring series it could not expand. The address shows its host only.",
+        "operationId": "bookingsListExternalCalendars",
+        "security": [
+          {
+            "OrganisationApiKey": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalCalendarFeedPublic"
+                  },
+                  "title": "Response Bookingslistexternalcalendars"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Add an external calendar",
+        "description": "Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists.",
+        "operationId": "bookingsCreateExternalCalendar",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalCalendarFeedCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalCalendarFeedPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/external-calendars/{feed_id}": {
+      "patch": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Update an external calendar",
+        "description": "Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+        "operationId": "bookingsUpdateExternalCalendar",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feed_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feed Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalCalendarFeedUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalCalendarFeedPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Remove an external calendar",
+        "description": "Delete the calendar and the busy time it imported.",
+        "operationId": "bookingsDeleteExternalCalendar",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feed_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feed Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/external-calendars/{feed_id}/refresh": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Refresh an external calendar now",
+        "description": "Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute.",
+        "operationId": "bookingsRefreshExternalCalendar",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feed_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feed Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalCalendarFeedPublic"
                 }
               }
             }
@@ -17205,10 +18145,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -17262,10 +18202,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "requestBody": {
@@ -17338,10 +18278,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -17388,10 +18328,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "requestBody": {
@@ -17465,10 +18405,10 @@
               "type": "string",
               "minLength": 16,
               "maxLength": 100,
-              "description": "The manage token returned when the booking was made, or a signed manage link from a booking email.",
+              "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.",
               "title": "Token"
             },
-            "description": "The manage token returned when the booking was made, or a signed manage link from a booking email."
+            "description": "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
           }
         ],
         "responses": {
@@ -17913,6 +18853,739 @@
           },
           "403": {
             "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/{slug}/waitlist/email-code": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Email a code before joining the waitlist",
+        "description": "Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address can be proved before joining. `required: false` only for a signed-in account that already vouches for the address. The answer does not depend on whether the address is a customer. Turnstile is always required. Unknown, disabled and unentitled pages answer 404.",
+        "operationId": "bookingsRequestWaitlistCode",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistCodeSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsrequestwaitlistcode"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/{slug}/waitlist/email-code/confirm": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Exchange the waitlist code for a proof",
+        "description": "Checks the code from `waitlist/email-code`. A correct code is single use and returns a proof to send as `email_proof` when joining, valid 15 minutes. A wrong or expired code is 400; five wrong answers lock the email for 15 minutes.",
+        "operationId": "bookingsConfirmWaitlistCode",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistCodeConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistProof"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsconfirmwaitlistcode"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/{slug}/waitlist": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Join the waitlist for a day",
+        "description": "Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`). Turnstile is always required. The receipt is the same whether or not the address is a customer.",
+        "operationId": "bookingsJoinWaitlist",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No valid `email_proof` (`email_verification_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsjoinwaitlist"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/public/waitlist/{token}/leave": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Leave the waitlist",
+        "description": "Closes the waitlist entry the leave link in a waitlist mail belongs to. The link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body is accepted. Leaving twice is harmless. Unknown, expired or tampered links answer 404.",
+        "operationId": "bookingsLeaveWaitlist",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 400,
+              "description": "The leave link from a waitlist mail.",
+              "title": "Token"
+            },
+            "description": "The leave link from a waitlist mail."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "List the waitlist for a day",
+        "description": "Every waitlist entry for one service and local date, in join order, with its status and how many mails it got. `enabled` tells Studio whether the business takes waitlist requests.",
+        "operationId": "bookingsListWaitlist",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "wanted_on",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Wanted On"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist/{entry_id}": {
+      "delete": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Remove a waitlist entry",
+        "description": "Staff take an entry off the waitlist. Removing a closed entry does nothing.",
+        "operationId": "bookingsRemoveWaitlistEntry",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/org/waitlist/settings": {
+      "put": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Switch the waitlist on or off",
+        "description": "Off by default. Off stops new joins and new mails; entries held stay and resume if it is switched on again before their date ends.",
+        "operationId": "bookingsSetWaitlistSettings",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingWaitlistSettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingWaitlistSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
             "content": {
               "application/json": {
                 "schema": {
@@ -60206,7 +61879,7 @@
           "events"
         ],
         "summary": "Get an organiser",
-        "description": "Public organiser profile with follower count.",
+        "description": "Public organiser profile with follower count and public links.",
         "operationId": "eventsGetOrganiser",
         "security": [
           {
@@ -62539,7 +64212,7 @@
           "events"
         ],
         "summary": "Edit my approved organiser's profile",
-        "description": "Owners and admins of an approved organiser change its public name, bio and brand colour (`brand_color`, null clears it). Send only the fields to change; the slug is fixed and the approval stays. Each real change is logged. Pass ?organiser=<slug> when you manage several.",
+        "description": "Owners and admins of an approved organiser change its public name, bio, brand colour and public links (website, email, phone, WhatsApp, Instagram, Facebook, TikTok); null or blank clears a colour or link. Links are validated and stored normalised (https website, E.164 phone, handles). Send only the fields to change; the slug is fixed and the approval stays. Each real change is logged. Pass ?organiser=<slug> when you manage several.",
         "operationId": "eventsUpdateOrganiserProfile",
         "security": [
           {
@@ -76915,6 +78588,69 @@
         }
       }
     },
+    "/api/v1/monitoring/public/client-errors": {
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Report an error from a phone app",
+        "description": "Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.",
+        "operationId": "monitoringReportClientError",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Report breaks the intake rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Report over 2 KB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports from this address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Monitoringreportclienterror"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/opslog/org/logs": {
       "get": {
         "tags": [
@@ -90635,6 +92371,17 @@
         "title": "BookingDepositReceivedMethod",
         "description": "How a deposit paid to the business by hand arrived (staff record it; no money\nmoves through Barrels)."
       },
+      "BookingDepositRoute": {
+        "type": "string",
+        "enum": [
+          "wipay",
+          "stripe_test",
+          "payment_link",
+          "none"
+        ],
+        "title": "BookingDepositRoute",
+        "description": "Which rail takes a booking's deposit online (``deposit_payments`` module\nrules): the business's WiPay account, the Stripe test rail, the business's own\npayment link (staff record the payment), or none (paid at the business)."
+      },
       "BookingEmailCodeConfirm": {
         "properties": {
           "service_id": {
@@ -90892,7 +92639,14 @@
           },
           "duration_min": {
             "type": "integer",
-            "title": "Duration Min"
+            "title": "Duration Min",
+            "description": "The shortest length across the providers, or the only one."
+          },
+          "duration_varies": {
+            "type": "boolean",
+            "title": "Duration Varies",
+            "description": "The length differs between providers: show it as \"From <length>\".",
+            "default": false
           }
         },
         "type": "object",
@@ -91457,6 +93211,10 @@
             "title": "Amount Minor",
             "description": "What was due at booking."
           },
+          "payment_kind": {
+            "$ref": "#/components/schemas/BookingPaymentKind",
+            "description": "`deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say \"Pay your deposit\" or \"Pay now\" by it."
+          },
           "paid_minor": {
             "type": "integer",
             "title": "Paid Minor"
@@ -91491,6 +93249,7 @@
         "required": [
           "status",
           "amount_minor",
+          "payment_kind",
           "paid_minor",
           "refunded_minor",
           "balance_at_salon_minor",
@@ -91505,7 +93264,7 @@
             "type": "string",
             "pattern": "^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$",
             "title": "Public Slug",
-            "description": "Address under the bookings host. Must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422."
+            "description": "Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later."
           },
           "display_name": {
             "type": "string",
@@ -91584,6 +93343,9 @@
             "title": "Max Open Per Customer",
             "description": "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.",
             "default": 3
+          },
+          "reminder_lead_hours": {
+            "$ref": "#/components/schemas/BookingProfilePublicPropertiesReminderLeadHoursEnum"
           },
           "notify_email": {
             "anyOf": [
@@ -91953,6 +93715,12 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "payment_link_host_allowed": {
+            "type": "boolean",
+            "title": "Payment Link Host Allowed",
+            "description": "False when the stored payment link is on no accepted provider (it was saved before the allowlist, or the list changed). The link is kept and is still offered to customers; the business should replace it. True when there is no link or it is on the list.",
+            "default": true
           }
         },
         "type": "object",
@@ -91972,7 +93740,7 @@
             "type": "string",
             "pattern": "^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$",
             "title": "Public Slug",
-            "description": "Address under the bookings host. Must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422."
+            "description": "Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later."
           },
           "display_name": {
             "type": "string",
@@ -92051,6 +93819,9 @@
             "title": "Max Open Per Customer",
             "description": "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.",
             "default": 3
+          },
+          "reminder_lead_hours": {
+            "$ref": "#/components/schemas/BookingProfilePublicPropertiesReminderLeadHoursEnum"
           },
           "notify_email": {
             "anyOf": [
@@ -92445,6 +94216,98 @@
           "name"
         ],
         "title": "BookingProviderCreate"
+      },
+      "BookingProviderOffer": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor",
+            "description": "The override, or null when the service's own price applies."
+          },
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min",
+            "description": "The override, or null when the service's own length applies."
+          },
+          "effective_price_minor": {
+            "type": "integer",
+            "title": "Effective Price Minor"
+          },
+          "effective_duration_min": {
+            "type": "integer",
+            "title": "Effective Duration Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "service_id",
+          "price_minor",
+          "duration_min",
+          "effective_price_minor",
+          "effective_duration_min"
+        ],
+        "title": "BookingProviderOffer",
+        "description": "An override a provider has set for a service, with the values bookings use."
+      },
+      "BookingProviderOfferUpdate": {
+        "properties": {
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor",
+            "description": "This provider's price in minor units, or null for the service's."
+          },
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min",
+            "description": "This provider's length in minutes, or null for the service's."
+          }
+        },
+        "type": "object",
+        "title": "BookingProviderOfferUpdate",
+        "description": "A provider's own price and length for one service (#2054). A null field uses\nthe service's own value; both null clears the offer."
       },
       "BookingProviderPublic": {
         "properties": {
@@ -93301,7 +95164,7 @@
           "manage_token": {
             "type": "string",
             "title": "Manage Token",
-            "description": "Secret for the manage, cancel, reschedule and ICS endpoints."
+            "description": "Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing."
           },
           "manage_url": {
             "anyOf": [
@@ -93393,11 +95256,43 @@
           },
           "duration_min": {
             "type": "integer",
-            "title": "Duration Min"
+            "title": "Duration Min",
+            "description": "The shortest length, or the only one (see `duration_max_min`)."
+          },
+          "duration_max_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Max Min",
+            "description": "The longest length when the providers differ, else null."
+          },
+          "duration_varies": {
+            "type": "boolean",
+            "title": "Duration Varies",
+            "description": "The length differs between providers: show it as \"From <length>\". `duration_min` is the shortest.",
+            "default": false
           },
           "price_minor": {
             "type": "integer",
-            "title": "Price Minor"
+            "title": "Price Minor",
+            "description": "The lowest price across the providers, or the only price."
+          },
+          "price_max_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Max Minor",
+            "description": "The highest price when the providers differ, else null."
           },
           "price_varies": {
             "type": "boolean",
@@ -94056,6 +95951,12 @@
             ],
             "description": "Null until the business creates its booking profile."
           },
+          "waitlist_enabled": {
+            "type": "boolean",
+            "title": "Waitlist Enabled",
+            "description": "The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`).",
+            "default": false
+          },
           "services": {
             "items": {
               "$ref": "#/components/schemas/BookingServicePublic"
@@ -94285,7 +96186,8 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Ends At"
+            "title": "Ends At",
+            "description": "The earliest end among `offers` (each provider's own end is in `offers`)."
           },
           "provider_ids": {
             "items": {
@@ -94294,6 +96196,14 @@
             },
             "type": "array",
             "title": "Provider Ids"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/BookingSlotOffer"
+            },
+            "type": "array",
+            "title": "Offers",
+            "description": "The providers who can take this slot, each with their own price."
           }
         },
         "type": "object",
@@ -94303,6 +96213,40 @@
           "provider_ids"
         ],
         "title": "BookingSlot"
+      },
+      "BookingSlotOffer": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At",
+            "description": "When this provider's appointment would end (add-ons included)."
+          },
+          "price_minor": {
+            "type": "integer",
+            "title": "Price Minor",
+            "description": "This provider's price for the main service, in minor units, before any add-ons. Add-on prices are added at booking."
+          },
+          "duration_min": {
+            "type": "integer",
+            "title": "Duration Min",
+            "description": "This provider's length for the main service, before add-ons."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "ends_at",
+          "price_minor",
+          "duration_min"
+        ],
+        "title": "BookingSlotOffer",
+        "description": "One provider who can take the slot, with their own price and length (#2054)."
       },
       "BookingSource": {
         "type": "string",
@@ -94379,6 +96323,12 @@
       },
       "BookingStorefront": {
         "properties": {
+          "waitlist_enabled": {
+            "type": "boolean",
+            "title": "Waitlist Enabled",
+            "description": "True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all.",
+            "default": false
+          },
           "accepting_bookings": {
             "type": "boolean",
             "title": "Accepting Bookings",
@@ -94961,6 +96911,10 @@
             "description": "True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay.",
             "default": false
           },
+          "deposit_route": {
+            "$ref": "#/components/schemas/BookingDepositRoute",
+            "description": "How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only."
+          },
           "deposit_intent_id": {
             "anyOf": [
               {
@@ -95019,6 +96973,7 @@
           "cancel_reason",
           "cancelled_at",
           "created_at",
+          "deposit_route",
           "deposit_intent_id",
           "deposit_captured_minor",
           "deposit_refunded_minor",
@@ -95107,6 +97062,452 @@
           "starts_at"
         ],
         "title": "BookingStudioReschedule"
+      },
+      "BookingWaitlistCodeConfirm": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_email",
+          "code"
+        ],
+        "title": "BookingWaitlistCodeConfirm"
+      },
+      "BookingWaitlistCodeRequest": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On",
+            "description": "The local date to wait for."
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_email"
+        ],
+        "title": "BookingWaitlistCodeRequest",
+        "description": "Ask for the code that proves the address before joining the waitlist."
+      },
+      "BookingWaitlistCodeSent": {
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "Code lifetime; 0 when `required` is false.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "required"
+        ],
+        "title": "BookingWaitlistCodeSent",
+        "description": "The code request's answer. The same shape for every address."
+      },
+      "BookingWaitlistEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "active, booked, left, removed or expired."
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "customer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Email"
+          },
+          "customer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Phone"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "notify_count": {
+            "type": "integer",
+            "title": "Notify Count",
+            "description": "Notices queued for this entry: 'a time opened' mails (at most 3)."
+          },
+          "notified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notified At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "customer_name",
+          "customer_email",
+          "customer_phone",
+          "wanted_on",
+          "window",
+          "provider_id",
+          "notify_count",
+          "notified_at",
+          "created_at",
+          "expires_at",
+          "closed_at"
+        ],
+        "title": "BookingWaitlistEntry",
+        "description": "One waitlist entry as staff see it (organisation zone)."
+      },
+      "BookingWaitlistJoin": {
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On",
+            "description": "The local date to wait for."
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow",
+            "default": "any"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id",
+            "description": "Omit to be told about any provider."
+          },
+          "customer_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Customer Name"
+          },
+          "customer_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Customer Email"
+          },
+          "customer_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Phone"
+          },
+          "email_proof": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Proof",
+            "description": "Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none, but only while Cloudflare Turnstile is reachable; otherwise the proof is always needed."
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "wanted_on",
+          "customer_name",
+          "customer_email"
+        ],
+        "title": "BookingWaitlistJoin",
+        "description": "A customer's request to be told when a time opens on one date."
+      },
+      "BookingWaitlistList": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether the business takes waitlist requests."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BookingWaitlistEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "entries"
+        ],
+        "title": "BookingWaitlistList"
+      },
+      "BookingWaitlistProof": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "title": "Proof",
+            "description": "Send as `email_proof` in the join request. Single use."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds",
+            "description": "How long the proof can be used (15 minutes)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof",
+          "expires_in_seconds"
+        ],
+        "title": "BookingWaitlistProof",
+        "description": "The exchanged code: the proof to send when joining."
+      },
+      "BookingWaitlistReceipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "wanted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Wanted On"
+          },
+          "window": {
+            "$ref": "#/components/schemas/BookingWaitlistWindow"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "service_id",
+          "wanted_on",
+          "window",
+          "provider_id"
+        ],
+        "title": "BookingWaitlistReceipt"
+      },
+      "BookingWaitlistSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "BookingWaitlistSettings"
+      },
+      "BookingWaitlistSettingsUpdate": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "BookingWaitlistSettingsUpdate"
+      },
+      "BookingWaitlistWindow": {
+        "type": "string",
+        "enum": [
+          "any",
+          "morning",
+          "afternoon",
+          "evening"
+        ],
+        "title": "BookingWaitlistWindow",
+        "description": "The part of the day a waitlist customer will take (local time)."
       },
       "BookingWorkingHoursUpdate": {
         "properties": {
@@ -105744,6 +108145,168 @@
         ],
         "title": "EventCategoryTree"
       },
+      "ExternalCalendarFeedCreate": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Url",
+            "description": "The https address of the provider's calendar (ICS). Treated as a secret."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "stale_after_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 15.0,
+            "title": "Stale After Minutes",
+            "default": 60
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "url"
+        ],
+        "title": "ExternalCalendarFeedCreate",
+        "description": "An external ICS calendar for one provider. ``url`` is a secret: it is stored\nas given and never returned in full."
+      },
+      "ExternalCalendarFeedPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "url_masked": {
+            "type": "string",
+            "title": "Url Masked",
+            "description": "The https host; the path and query are hidden."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "stale_after_minutes": {
+            "type": "integer",
+            "title": "Stale After Minutes"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error",
+            "description": "Short code: unsafe_url, fetch_failed or not_calendar. Never remote text."
+          },
+          "recurring_skipped": {
+            "type": "integer",
+            "title": "Recurring Skipped",
+            "description": "Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+          },
+          "invalid_events": {
+            "type": "integer",
+            "title": "Invalid Events",
+            "description": "Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "True when this enabled feed's last successful read is older than its stale window, or it has never succeeded. Only enabled feeds can be stale or block slots; the last known busy time still blocks slots while stale."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider_id",
+          "url_masked",
+          "enabled",
+          "stale_after_minutes",
+          "recurring_skipped",
+          "invalid_events",
+          "stale",
+          "created_at"
+        ],
+        "title": "ExternalCalendarFeedPublic",
+        "description": "Studio's view of a feed. The address shows its host only."
+      },
+      "ExternalCalendarFeedUpdate": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "stale_after_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 15.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale After Minutes"
+          }
+        },
+        "type": "object",
+        "title": "ExternalCalendarFeedUpdate"
+      },
       "FactorCategory": {
         "type": "string",
         "enum": [
@@ -114301,6 +116864,83 @@
             ],
             "title": "Brand Color"
           },
+          "website_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Url"
+          },
+          "public_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Email"
+          },
+          "public_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Phone"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "instagram": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram"
+          },
+          "facebook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook"
+          },
+          "tiktok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok"
+          },
           "follower_count": {
             "type": "integer",
             "title": "Follower Count"
@@ -119263,12 +121903,104 @@
               }
             ],
             "title": "Brand Color"
+          },
+          "website_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Url",
+            "description": "The organiser's own site; https only."
+          },
+          "public_email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Email",
+            "description": "Public contact email for buyers."
+          },
+          "public_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Phone",
+            "description": "Public contact phone with its country code; stored in E.164."
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp",
+            "description": "WhatsApp number with its country code; stored as digits."
+          },
+          "instagram": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram",
+            "description": "Instagram handle, with or without @, or an https instagram.com profile address; stored as the handle."
+          },
+          "facebook": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook",
+            "description": "Facebook username or an https facebook.com profile address; stored as the username (or the numeric id of a profile.php address)."
+          },
+          "tiktok": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok",
+            "description": "TikTok handle, with or without @, or an https tiktok.com/@ address; stored as the handle."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "OrganiserProfileUpdate",
-        "description": "Partial edit of an approved organiser's public profile: send only what changes.\n\nThe slug is not editable here, so an unknown field (such as ``slug``) is a 422.\nNull is refused for name and bio; leave a field out to keep it. Null or blank\nclears ``brand_color``."
+        "description": "Partial edit of an approved organiser's public profile: send only what changes.\n\nThe slug is not editable here, so an unknown field (such as ``slug``) is a 422.\nNull is refused for name and bio; leave a field out to keep it. Null or blank\nclears ``brand_color`` and each public link. Links are stored normalised (see\n``src.utils.social``), so a changed spelling of the same handle is no change."
       },
       "OrganiserPublic": {
         "properties": {
@@ -119326,6 +122058,83 @@
               }
             ],
             "title": "Brand Color"
+          },
+          "website_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Url"
+          },
+          "public_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Email"
+          },
+          "public_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Phone"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "instagram": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram"
+          },
+          "facebook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook"
+          },
+          "tiktok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok"
           },
           "follower_count": {
             "type": "integer",
@@ -147994,6 +150803,17 @@
           "ERROR"
         ]
       },
+      "BookingProfilePublicPropertiesReminderLeadHoursEnum": {
+        "type": "integer",
+        "enum": [
+          2,
+          12,
+          24,
+          48
+        ],
+        "description": "Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.",
+        "default": 24
+      },
       "BookingSignupCreatePropertiesTemplateAnyOfEnum": {
         "type": "string",
         "enum": [
@@ -148972,6 +151792,75 @@
         "title": "BinaryFile",
         "type": "string",
         "format": "binary"
+      },
+      "ClientErrorReport": {
+        "additionalProperties": false,
+        "description": "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future).",
+        "properties": {
+          "app": {
+            "const": "printix",
+            "title": "App",
+            "type": "string"
+          },
+          "area": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]{1,39}$",
+            "title": "Area",
+            "type": "string"
+          },
+          "error_class": {
+            "maxLength": 64,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+            "title": "Error Class",
+            "type": "string"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Digest"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._+-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Release"
+          },
+          "count": {
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app",
+          "area",
+          "error_class",
+          "occurred_at",
+          "count"
+        ],
+        "title": "ClientErrorReport",
+        "type": "object"
       }
     },
     "securitySchemes": {

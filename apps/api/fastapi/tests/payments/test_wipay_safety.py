@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.organisations.models import PlatformOrganisation
+from src.payments.config import payments_settings
 from src.payments.exceptions import ProviderUnavailableError
-from src.payments.models import LedgerEntry, LedgerKind, MerchantAccount
+from src.payments.models import LedgerEntry, LedgerKind, MerchantAccount, Refund
 from src.payments.providers import wipay
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -121,12 +122,13 @@ async def test_an_org_admin_cannot_create_a_wipay_intent_directly(
 
 
 @pytest.mark.usefixtures("wipay_env")
-async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
+async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_both(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
+    mfa_admin,
 ) -> None:
     org, admin, headers = await _org_with_wipay(db_async, async_client)
-    superuser = await _superuser(db_async)
+    _, superuser = await mfa_admin()
     await _prove_sandbox(db_async, async_client, org)
     approved = await async_client.post(
         f"{ADMIN}/{org.id}/wipay/live-approval",
@@ -135,7 +137,8 @@ async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
     )
     assert approved.status_code == 200, approved.text
 
-    # sandbox -> live: the approval and the proof are cleared.
+    # sandbox -> live: the approval is cleared; the proof is bound to the credentials,
+    # not the environment, so it stands (verify, switch, approve works).
     live = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
@@ -143,9 +146,9 @@ async def test_a_new_environment_or_secret_resets_the_proof_and_the_approval(
     )
     assert live.status_code == 200, live.text
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is None
+    assert row.live_approved_at is None and row.sandbox_verified_at is not None
 
-    # live -> sandbox -> live again needs a new approval: the proof is gone too.
+    # live -> sandbox -> live again needs a new approval.
     back = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
@@ -250,6 +253,19 @@ async def test_outside_production_the_sandbox_is_ready(
 
 
 @pytest.mark.usefixtures("wipay_env")
+async def test_the_sandbox_is_not_ready_without_a_return_address(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #2124 item 8: checkout needs the return address, so Bookings must not pick WiPay.
+    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(payments_settings, "WIPAY_RESPONSE_URL", None)
+    assert not await wipay.is_ready(db_async, org.id)
+
+
+@pytest.mark.usefixtures("wipay_env")
 async def test_in_production_the_test_checkout_proves_the_sandbox(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
@@ -293,6 +309,45 @@ async def test_the_test_checkout_needs_a_sandbox_account(
     assert wipay_env.requests == []
 
 
+# --- a refund on a disabled WiPay account is the manual-refund answer (#2124 item 9) ----
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_wipay_refund_on_a_disabled_account_is_409_and_leaves_no_refund_row(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+) -> None:
+    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    intent_id, _ = await _checkout(db_async, org)
+    row = await _intent_row(db_async, intent_id)
+    await async_client.get(
+        f"{API}/public/returns/wipay",
+        params=return_query(
+            order_id=row.id.hex,
+            transaction_id=row.provider_ref or "",
+            amount_minor=5000,
+        ),
+        follow_redirects=False,
+    )
+    disabled = await async_client.put(
+        f"{API}/org/merchant-accounts/wipay",
+        headers=headers,
+        json={"environment": "sandbox", "enabled": False},
+    )
+    assert disabled.status_code == 200
+    response = await async_client.post(
+        f"{API}/org/intents/{intent_id}/refunds",
+        headers={**headers, "Idempotency-Key": "wipay-disabled-refund-1"},
+        json={"reason": "Booking cancelled"},
+    )
+    assert response.status_code == 409
+    assert "WiPay dashboard" in response.json()["detail"]
+    refunds = await db_async.scalar(
+        select(func.count()).select_from(Refund).where(Refund.intent_id == row.id)
+    )
+    assert refunds == 0
+
+
 # --- a replay returns the original, even after the rail is switched off ----------------
 
 
@@ -318,11 +373,13 @@ async def test_a_replay_after_the_rail_is_disabled_returns_the_original(
         payload=payload,
     )
     await db_async.commit()
-    await async_client.put(
+    disabled = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
         json={"environment": "sandbox", "enabled": False},
     )
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["enabled"] is False
     sent = len(wipay_env.requests)
     again = await payments_service.create_intent(
         db_async,
@@ -412,7 +469,7 @@ async def test_the_platform_ledger_count_ignores_wipay_in_the_reconciliation(
 ) -> None:
     org, admin, headers = await _org_with_wipay(db_async, async_client)
     intent_id = await _prove_sandbox(db_async, async_client, org)
-    total = await db_async.scalar(
+    charges = await db_async.scalar(
         select(func.count())
         .select_from(LedgerEntry)
         .where(
@@ -420,7 +477,21 @@ async def test_the_platform_ledger_count_ignores_wipay_in_the_reconciliation(
             LedgerEntry.kind == LedgerKind.CHARGE.value,
         )
     )
-    assert total == 1  # recorded for the business's own totals, not as platform money
+    assert charges == 1  # recorded for the business's own totals
+    # The reconciliation itself leaves the WiPay charge out of the platform totals.
+    response = await async_client.get(
+        f"{API}/admin/reconciliation",
+        params={
+            "start_date": "2000-01-01",
+            "end_date": "2100-12-31",
+            "organisation_id": org.id,
+        },
+        headers=await _superuser(db_async),
+    )
+    assert response.status_code == 200, response.text
+    rows = response.json()["rows"]
+    assert all(row["charges_minor"] == 0 for row in rows)
+    assert all(row["closing_minor"] == 0 for row in rows)
 
 
 # --- review round 3: the redirect never rolls back a verified capture ------------------
@@ -456,11 +527,13 @@ async def test_the_test_checkout_returns_to_the_studio_settings_page(
 
 
 @pytest.mark.usefixtures("wipay_env")
-async def test_a_failed_redirect_keeps_the_verified_capture(
+async def test_a_verified_return_without_an_address_never_answers_503(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Once the proof or payment is recorded, the customer gets a page, not a 503
+    (#1671 item 6): the capture is committed and the page names no address."""
     from src.payments import return_urls
 
     org, admin, headers = await _org_with_wipay(db_async, async_client)
@@ -476,8 +549,9 @@ async def test_a_failed_redirect_keeps_the_verified_capture(
         ),
         follow_redirects=False,
     )
-    assert response.status_code == 503  # the customer gets an error page...
-    assert await _charges(db_async, intent_id) == 1  # ...but the capture is committed
+    assert response.status_code == 200, response.text
+    assert "payment" in response.text.lower()
+    assert await _charges(db_async, intent_id) == 1  # the capture is committed
     assert (await _intent_row(db_async, intent_id)).status == "succeeded"
     account = await _row(db_async, org.id)
     assert account.sandbox_verified_at is not None

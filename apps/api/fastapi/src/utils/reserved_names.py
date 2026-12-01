@@ -118,6 +118,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "babydoll",
         "commit",
         "gms",
+        "janitor",
         # Reserved sector products (not built)
         "education",
         "automotive",
@@ -160,6 +161,8 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "search",
         "about",
         "reminders",
+        # Bookings waitlist leave page (/waitlist/leave/...), #2161.
+        "waitlist",
     }
 )
 

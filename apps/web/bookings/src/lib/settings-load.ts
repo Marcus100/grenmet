@@ -4,8 +4,10 @@ import type {
   BookingClosurePublic,
   BookingExceptionPublic,
   BookingMyOrganisation,
+  BookingProviderOffer,
   BookingProviderSettings,
   BookingSettings,
+  ExternalCalendarFeedPublic,
 } from "@barrelsgd/api-client";
 import { ResponseError } from "@barrelsgd/api-client";
 import { redirect } from "next/navigation";
@@ -16,7 +18,9 @@ import {
   getSettings,
   listClosures,
   listExceptions,
+  listExternalCalendars,
   listGallery,
+  listProviderOffers,
 } from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
@@ -94,6 +98,49 @@ export async function loadTimeOffByProvider(
 }
 
 /**
+ * Each provider's own prices and lengths, keyed by provider id (#2054). One request
+ * per provider. A failure only blanks that provider's rows, so the rest of the
+ * People section stays editable.
+ */
+export async function loadOffersByProvider(
+  session: StudioSession,
+  organisationId: string,
+  providers: BookingProviderSettings[],
+  returnTo: string
+): Promise<Map<string, BookingProviderOffer[] | null>> {
+  const entries = await Promise.all(
+    providers.map(
+      async (item) =>
+        [
+          item.id,
+          await loadOffers(
+            session.accessToken,
+            organisationId,
+            item.id,
+            returnTo
+          ),
+        ] as const
+    )
+  );
+  return new Map(entries);
+}
+
+/** One provider's overrides, or null when they cannot be read (see readFailed). */
+async function loadOffers(
+  accessToken: string,
+  organisationId: string,
+  providerId: string,
+  returnTo: string
+): Promise<BookingProviderOffer[] | null> {
+  try {
+    return await listProviderOffers(accessToken, organisationId, providerId);
+  } catch (error) {
+    readFailed(error, returnTo);
+    return null;
+  }
+}
+
+/**
  * One provider's time off, or null when it cannot be read. A 401 goes to
  * sign-in. Any other API refusal is the person's problem to retry and is not
  * reported; a server fault or a non-API error is reported, then the section
@@ -113,6 +160,24 @@ async function loadTimeOff(
       providerId,
       startsFrom
     );
+  } catch (error) {
+    readFailed(error, returnTo);
+    return null;
+  }
+}
+
+/**
+ * The organisation's external calendars (#1977), one list for every provider, or
+ * null when they cannot be read. A failure only blanks the calendar rows on
+ * People; the rest of Settings stays usable.
+ */
+export async function loadExternalCalendars(
+  session: StudioSession,
+  organisationId: string,
+  returnTo: string
+): Promise<ExternalCalendarFeedPublic[] | null> {
+  try {
+    return await listExternalCalendars(session.accessToken, organisationId);
   } catch (error) {
     readFailed(error, returnTo);
     return null;

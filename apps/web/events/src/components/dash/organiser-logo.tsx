@@ -12,9 +12,12 @@ import { ImageUpload } from "./image-upload";
 export function OrganiserLogo({
   initialFileId,
   organisationId,
+  organiserSlug,
 }: {
   initialFileId: string | null;
   organisationId: string | null;
+  /** The organiser this card shows; the save is refused if another is chosen since. */
+  organiserSlug: string;
 }) {
   const [fileId, setFileId] = useState(initialFileId);
   const [saved, setSaved] = useState(false);
@@ -22,7 +25,7 @@ export function OrganiserLogo({
 
   const change = async (next: string | null) => {
     setSaved(false);
-    const result = await perform(() => saveOrganiserLogo(next));
+    const result = await perform(() => saveOrganiserLogo(organiserSlug, next));
     if (result.ok) {
       setFileId(next);
       setSaved(true);

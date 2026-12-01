@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { wcagViolations } from "./phone-checks";
 import { chooseService, openCategory } from "./service-choice";
 
 // Automated WCAG 2.1 A/AA scan (axe-core) of the two public booking pages at the
@@ -11,17 +11,8 @@ const SLUG = "babydoll-beauty-bar";
 const BUSINESS = "Babydoll Beauty Bar";
 const CATEGORY = "Brows";
 const SERVICE = "Signature brow sculpt & wax";
-const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 test.use({ viewport: { width: 375, height: 812 } });
-
-async function wcagViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-  return results.violations.map(
-    (violation) =>
-      `${violation.id} (${violation.impact}): ${violation.help}, ${violation.nodes.length} element(s), e.g. ${violation.nodes[0]?.target.join(" ")}`
-  );
-}
 
 test("the storefront has no WCAG 2.1 A/AA violations axe can find at 375 px", async ({
   page,

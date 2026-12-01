@@ -431,7 +431,11 @@ async def test_mail_is_walked_page_by_page_past_addresses_that_match_nothing(
 #: Every table whose rows carry an erase hook. A new hook must add its table here AND
 #: extend ``_holds_copy`` in erasure_backfill.py, or the backfill cannot reach its copies
 #: and its post-batch check passes vacuously.
-EXPECTED_ERASE_HOOK_TABLES = {"bookings.customer", "events.orders"}
+EXPECTED_ERASE_HOOK_TABLES = {
+    "bookings.customer",
+    "bookings.waitlist_entry",
+    "events.orders",
+}
 
 
 def test_every_erase_hook_table_is_known_to_the_backfill() -> None:

@@ -12,8 +12,10 @@ import {
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AgendaBlock } from "@/components/studio/agenda/agenda-block";
 import { BlockTimeButton } from "@/components/studio/agenda/block-time";
+import { ReferenceSearch } from "@/components/studio/agenda/reference-search";
 import {
   DepositBadge,
   ExpiresSoonBadge,
@@ -42,12 +44,15 @@ import {
   getSettings,
   listExceptions,
   listProviders,
+  searchBookingsByReference,
 } from "@/lib/studio-api";
+import type { StudioFailure } from "@/lib/studio-errors";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import { loadBusinessProfile, loadPendingRequests } from "@/lib/studio-pending";
 import {
   type AgendaRange,
   agendaChips,
+  bookingHref,
   canManageBookings,
   DEFAULT_TIMEZONE,
   daysIn,
@@ -57,6 +62,42 @@ import {
   stepDay,
   todayIn,
 } from "@/lib/studio-view";
+
+/** The longest reference the API accepts (the search route's limit). */
+const REFERENCE_MAX = 20;
+
+/**
+ * Opens the booking a typed reference names (the one match), else says no booking
+ * has it. A reference longer than the API takes cannot match, so it is not sent.
+ */
+async function lookupReference(
+  accessToken: string,
+  organisationId: string,
+  base: string,
+  orgSlug: string,
+  reference: string | undefined
+): Promise<
+  { ok: true; missing: string | null } | { ok: false; failure: StudioFailure }
+> {
+  if (!reference) {
+    return { ok: true, missing: null };
+  }
+  if (reference.length > REFERENCE_MAX) {
+    return { ok: true, missing: reference };
+  }
+  const found = await guarded(
+    () => searchBookingsByReference(accessToken, organisationId, reference),
+    base
+  );
+  if (!found.ok) {
+    return found;
+  }
+  const [match] = found.value;
+  if (match) {
+    redirect(bookingHref(orgSlug, match));
+  }
+  return { ok: true, missing: reference };
+}
 
 export const metadata: Metadata = {
   title: "Agenda",
@@ -121,6 +162,18 @@ export default async function AgendaPage({
     return <StudioAlert backHref="/studio" failure={org.failure} />;
   }
   const organisationId = org.value.id;
+
+  // A typed reference opens its booking; a miss is said on the search box.
+  const lookup = await lookupReference(
+    session.accessToken,
+    organisationId,
+    base,
+    orgSlug,
+    first(query.reference)
+  );
+  if (!lookup.ok) {
+    return <StudioAlert backHref="/studio" failure={lookup.failure} />;
+  }
 
   // "Today" is the day on the business's own calendar, so its zone comes first.
   // The same profile read gives the public booking address for the header.
@@ -228,6 +281,8 @@ export default async function AgendaPage({
     <div className="space-y-6">
       {/* New booking lives in the shell's top bar (owners and admins). */}
       <PageHeader title="Agenda" />
+
+      <ReferenceSearch action={base} missing={lookup.missing} />
 
       <NeedsConfirming
         expiryHours={expiryHours}
@@ -664,7 +719,7 @@ function BookingRow({
   return (
     <Link
       className={`${FOCUS} hover:bg-muted active:bg-muted grid min-h-14 gap-2 rounded-2xl p-3 transition-colors duration-[120ms] md:grid-cols-[13rem_1fr_auto] md:items-center`}
-      href={{ pathname: `/studio/${orgSlug}/bookings/${booking.id}` }}
+      href={{ pathname: bookingHref(orgSlug, booking) }}
     >
       <span className="text-foreground font-semibold">
         {formatTime(booking.starts_at, timezone)} to{" "}

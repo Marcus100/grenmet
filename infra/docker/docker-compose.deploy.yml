@@ -183,6 +183,10 @@ services:
       BILLING_STRIPE_WEBHOOK_SECRET: ${BILLING_STRIPE_WEBHOOK_SECRET:-}
       BILLING_STRIPE_PRICE_ID: ${BILLING_STRIPE_PRICE_ID:-}
       BILLING_STRIPE_PRICES: ${BILLING_STRIPE_PRICES:-}
+      # Live money switch (ADR-0065). Defaults to false; the owner sets the GitHub
+      # variable BILLING_STRIPE_LIVE_ENABLED in the production environment, and
+      # render-env.py validates it.
+      BILLING_STRIPE_LIVE_ENABLED: ${BILLING_STRIPE_LIVE_ENABLED:-false}
       BILLING_CHECKOUT_SUCCESS_URL: ${BILLING_CHECKOUT_SUCCESS_URL:-}
       BILLING_CHECKOUT_CANCEL_URL: ${BILLING_CHECKOUT_CANCEL_URL:-}
       RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
@@ -307,7 +311,7 @@ services:
       # Paths that carry a secret token (calendar feeds, booking manage links):
       # the same host, middlewares and service, but no access-log line, so the
       # token never reaches the log (#1787). Its longer rule outranks the main router.
-      - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && (PathPrefix(`/api/v1/bookings/public/calendar/`) || PathPrefix(`/api/v1/bookings/public/bookings/`) || PathPrefix(`/api/v1/bookings/public/rebook-reminders/`))"
+      - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && (PathPrefix(`/api/v1/bookings/public/calendar/`) || PathPrefix(`/api/v1/bookings/public/bookings/`) || PathPrefix(`/api/v1/bookings/public/rebook-reminders/`) || PathPrefix(`/api/v1/bookings/public/waitlist/`))"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.middlewares=edge-api${ROUTER_SUFFIX}"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
@@ -1034,7 +1038,7 @@ services:
       - "traefik.http.routers.web-bookings${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
       # The manage page (/<business>/booking/<token>) carries the booking's secret
       # token: same host and service, no access-log line (#1787).
-      - "traefik.http.routers.web-bookings-secret${ROUTER_SUFFIX}.rule=Host(`bookings.${BASE_DOMAIN}`) && (PathRegexp(`^/[^/]+/booking/`) || PathPrefix(`/reminders/stop/`))"
+      - "traefik.http.routers.web-bookings-secret${ROUTER_SUFFIX}.rule=Host(`bookings.${BASE_DOMAIN}`) && (PathRegexp(`^/[^/]+/booking/`) || PathPrefix(`/reminders/stop/`) || PathPrefix(`/waitlist/leave/`))"
       - "traefik.http.routers.web-bookings-secret${ROUTER_SUFFIX}.entrypoints=websecure"
       - "${STAGING_WEB_MIDDLEWARES:+traefik.http.routers.web-bookings-secret${ROUTER_SUFFIX}.middlewares=}${STAGING_WEB_MIDDLEWARES:-gd.barrels.staging-gate-secret=off}"
       - "traefik.http.routers.web-bookings-secret${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
@@ -1135,7 +1139,7 @@ services:
   # ── Reverse proxy ────────────────────────────────────────────────────────────
   proxy:
     logging: *bounded-logging
-    image: traefik:v3.7@sha256:1336e85aaed293bd63d005086e0dd013b04078b26aaeb1c18b26a2f928af7e65
+    image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     restart: always
     depends_on:
       - traefik-socket-proxy
@@ -1269,8 +1273,9 @@ services:
       #    must also be in PRIVATE_HOSTS (scripts/production/cloudflare_rulesets.py)
       #    and the docs/ports.md domain table, and the origin-header rule must be
       #    re-applied, or the origin gate answers 403. salesbus (a retired label
-      #    until ADR-0063's app) and janitor (not a reserved name yet) are left
-      #    out: scripts/ci/check-ports.mjs refuses to route them.
+      #    until ADR-0063's app) is left out: scripts/ci/check-ports.mjs
+      #    refuses to route it. janitor and hr are not here yet: adding either
+      #    needs PRIVATE_HOSTS first (owner-merge; docs/deployment.md, #1657).
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`) || Host(`status.${BASE_DOMAIN}`)"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.priority=2"

@@ -4,6 +4,7 @@ import {
   buildContentSecurityPolicy,
   type CspApp,
   contentSecurityPolicyHeaders,
+  ENFORCED_APPS,
   sentryReporting,
 } from "./content-security-policy";
 
@@ -399,7 +400,11 @@ describe("Report-Only policies for admin, auth, cap, cms, events, gaa-admin, gms
     }
   );
 
-  it.each(Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[])(
+  it.each(
+    (Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[]).filter(
+      (app) => app !== "admin"
+    )
+  )(
     "%s sends only Report-Only in production and never an enforcing CSP",
     (app) => {
       const headers = contentSecurityPolicyHeaders({
@@ -553,11 +558,197 @@ describe("uploaded images and presigned uploads (#1622)", () => {
     }
   });
 
+  it("adds exactly the API and object-store origins to account img-src (no bare https:)", () => {
+    const img = directivesOf(buildContentSecurityPolicy({ app: "account" }))[
+      "img-src"
+    ];
+    expect(img).toEqual([
+      "'self'",
+      "data:",
+      "blob:",
+      "https://api.barrels.gd",
+      "https://api.staging.barrels.gd",
+      OBJECT_STORE,
+    ]);
+    expect(img).not.toContain("https:");
+  });
+
   it("keeps the object store out of apps that upload nothing", () => {
     for (const app of ["docs", "cms", "gmsdash", "babydoll"] as const) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(policy["connect-src"] ?? []).not.toContain(OBJECT_STORE);
       expect(policy["img-src"] ?? []).not.toContain(OBJECT_STORE);
+    }
+  });
+});
+
+describe("admin enforces its policy", () => {
+  // The enforcing header is the same policy with the reporting directives
+  // removed; the Report-Only header keeps them, so each violation is reported
+  // once and blocked once.
+  const withoutReporting = (policy: string) =>
+    policy
+      .split("; ")
+      .filter((directive) => !directive.startsWith("report-"))
+      .join("; ");
+
+  it("lists admin, and only admin, in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS]).toEqual(["admin"]);
+  });
+
+  it("sends an enforcing CSP and keeps Report-Only with reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
+      "Content-Security-Policy-Report-Only",
+      "Reporting-Endpoints",
+    ]);
+    const [enforcing, reportOnly] = headers;
+    expect(enforcing?.value).toBe(
+      withoutReporting(policyWith(NO_EXTRAS, true))
+    );
+    expect(enforcing?.value).not.toContain("report-");
+    expect(reportOnly?.value).toBe(policyWith(NO_EXTRAS, true));
+    expect(reportOnly?.value).toContain(`report-uri ${REPORT}`);
+  });
+
+  it("enforces the same directives as Report-Only, minus reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    });
+    expect(headers[0]?.value).toBe(withoutReporting(headers[1]?.value ?? ""));
+  });
+
+  it("still sends Sentry's ingest origin in connect-src when enforcing", () => {
+    const enforcing = contentSecurityPolicyHeaders({
+      app: "admin",
+      dsn: DSN,
+      isProduction: true,
+    })[0]?.value;
+    expect(directivesOf(enforcing ?? "")["connect-src"]).toContain(
+      "https://o1.ingest.sentry.io"
+    );
+  });
+
+  it("enforces and keeps Report-Only without a DSN, with no reporting", () => {
+    const headers = contentSecurityPolicyHeaders({
+      app: "admin",
+      isProduction: true,
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
+      "Content-Security-Policy-Report-Only",
+    ]);
+    expect(headers[0]?.value).toBe(
+      buildContentSecurityPolicy({ app: "admin" })
+    );
+  });
+
+  it("does not enforce outside production", () => {
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "admin",
+        dsn: DSN,
+        isProduction: false,
+      })
+    ).toEqual([]);
+  });
+});
+
+describe("the other apps stay Report-Only", () => {
+  const others = CSP_APPS.filter((app) => app !== "admin");
+
+  it.each(others)(
+    "%s never sends an enforcing Content-Security-Policy",
+    (app) => {
+      const keys = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).map((h) => h.key);
+      expect(keys).toContain("Content-Security-Policy-Report-Only");
+      expect(keys).not.toContain("Content-Security-Policy");
+    }
+  );
+});
+
+// Sentry Report-Only violations of 16–30 Nov 2026 (#2163). Each is covered by
+// a source the apps already list, or by a code fix; none is allowed by adding
+// 'unsafe-eval', Gravatar or data: fonts. These tests keep it that way.
+describe("#2163 violations stay fixed without loosening the policy", () => {
+  function everyPolicy(app: CspApp): string[] {
+    return contentSecurityPolicyHeaders({
+      app,
+      dsn: DSN,
+      environment: "production",
+      isProduction: true,
+    })
+      .filter((header) => header.key.startsWith("Content-Security-Policy"))
+      .map((header) => header.value);
+  }
+
+  it.each(CSP_APPS)("%s never allows unsafe-eval in any header", (app) => {
+    for (const policy of everyPolicy(app)) {
+      expect(policy).not.toContain("unsafe-eval");
+      expect(policy).not.toContain("wasm-unsafe-eval");
+    }
+  });
+
+  it.each(CSP_APPS)("%s never lists Gravatar or data: fonts", (app) => {
+    for (const policy of everyPolicy(app)) {
+      expect(policy).not.toContain("gravatar.com");
+      expect(directivesOf(policy)["font-src"]).toEqual(["'self'"]);
+    }
+  });
+
+  it.each(CSP_APPS)(
+    "%s keeps the Cloudflare beacon in script-src and connect-src in every header",
+    (app) => {
+      for (const policy of everyPolicy(app)) {
+        const directives = directivesOf(policy);
+        expect(directives["script-src"]).toContain(
+          "https://static.cloudflareinsights.com"
+        );
+        expect(directives["connect-src"]).toContain(
+          "https://cloudflareinsights.com"
+        );
+      }
+    }
+  );
+
+  it("lets bookings show API and object-store images and upload to the store", () => {
+    const policy = directivesOf(
+      buildContentSecurityPolicy({ app: "bookings" })
+    );
+    expect(policy["img-src"]).toEqual(
+      expect.arrayContaining(["'self'", "https://api.barrels.gd", OBJECT_STORE])
+    );
+    expect(policy["connect-src"]).toEqual(
+      expect.arrayContaining(["'self'", OBJECT_STORE])
+    );
+  });
+
+  it("lets www.google.com receive GA4 hits only in the GA4 apps", () => {
+    const gaApps = ["docs", "signal", "mbia", "elections", "events", "gms"];
+    const googleOrigin = new URL("https://www.google.com").origin;
+    for (const app of CSP_APPS) {
+      const connect = directivesOf(buildContentSecurityPolicy({ app }))[
+        "connect-src"
+      ];
+      // Exact source match, element by element (not a substring test).
+      const allowsGoogle = (connect ?? []).some(
+        (source) => source === googleOrigin
+      );
+      expect(allowsGoogle).toBe(gaApps.includes(app));
     }
   });
 });
