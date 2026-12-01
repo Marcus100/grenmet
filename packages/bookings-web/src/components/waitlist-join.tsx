@@ -4,7 +4,7 @@ import type {
   BookingPublicProvider,
   BookingPublicService,
 } from "@barrelsgd/api-client";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { formatDay, localDay } from "../lib/booking-format";
 import {
   WAITLIST_CONFIRMATION,
@@ -129,6 +129,18 @@ export function WaitlistJoin({
 
   const offered = providers.filter((p) => p.service_ids.includes(serviceId));
 
+  // Set from the press itself, before any re-render: one call at a time.
+  const inFlight = useRef(false);
+  const runOnce = (task: () => Promise<void>) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    void task().finally(() => {
+      inFlight.current = false;
+    });
+  };
+
   const join = async () => {
     const problem = validate(name, email, day);
     if (problem) {
@@ -208,15 +220,17 @@ export function WaitlistJoin({
   // here instead of submitting the booking.
   const advance = () => {
     // Nothing starts while a call is still out: Enter twice is one request.
-    if (joining || code.busy) {
+    // The ref also covers a second press that lands before React has shown the
+    // busy state (#2250).
+    if (inFlight.current || joining || code.busy) {
       return;
     }
     if (code.stepOpen) {
-      void code.verify();
+      runOnce(code.verify);
       return;
     }
     if (code.isVerified) {
-      void join();
+      runOnce(join);
       return;
     }
     const problem = validate(name, email, day);
@@ -224,7 +238,7 @@ export function WaitlistJoin({
       setFormError(problem);
       return;
     }
-    void code.start();
+    runOnce(code.start);
   };
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

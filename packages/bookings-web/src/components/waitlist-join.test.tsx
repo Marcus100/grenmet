@@ -1,5 +1,11 @@
 import type { BookingPublicService } from "@barrelsgd/api-client";
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { addDays, localDay } from "../lib/booking-format";
@@ -218,5 +224,67 @@ describe("WaitlistJoin", () => {
     await user.type(code, "123456{Enter}{Enter}");
 
     expect(actions.confirmCode).toHaveBeenCalledTimes(1);
+  });
+
+  // Two Enter presses can arrive before React shows the busy state (#2250): the
+  // second one must not start a second request either.
+  const pressEnterTwice = (field: HTMLElement) => {
+    act(() => {
+      fireEvent.keyDown(field, { key: "Enter" });
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+  };
+
+  it("asks for one code when Enter is pressed twice before the screen updates", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      requestCode: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+
+    pressEnterTwice(screen.getByLabelText("Email"));
+
+    expect(actions.requestCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks the code once when Enter is pressed twice before the screen updates", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      confirmCode: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    );
+    const code = await screen.findByLabelText("Verification code");
+    await user.type(code, "123456");
+
+    pressEnterTwice(code);
+
+    expect(actions.confirmCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("joins once when Enter is pressed twice before the screen updates", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      join: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    );
+    await user.type(
+      await screen.findByLabelText("Verification code"),
+      "123456"
+    );
+    await user.click(screen.getByRole("button", { name: "Confirm code" }));
+    await screen.findByRole("button", { name: "Join the waitlist" });
+
+    pressEnterTwice(screen.getByLabelText("Your name"));
+
+    expect(actions.join).toHaveBeenCalledTimes(1);
   });
 });
