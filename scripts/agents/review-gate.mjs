@@ -47,8 +47,17 @@ const REVIEWER_LINE = /^\W*Reviewer:\W*([A-Za-z][\w.-]*)/imu;
 const ROLE_NAME = /^(?:[a-z][\w.-]*-reviewer|codex|claude)$/iu;
 const HEAD_LINE = /^\W*Head:\W*([0-9a-f]{40})\b/imu;
 const VERDICT_LINE = /^\W*Verdict:\W*(.*)$/gimu;
+// The whole verdict is clean: an optional trailing "(head <sha>)" is the only
+// addition allowed, so "no blocking findings, but one major remains" blocks.
 const CLEAN_VERDICT =
-  /^(?:no blocking|no open|clean|approved?|pass(?:ed|es)?|lgtm)\b/iu;
+  /^(?:no blocking findings?|no open findings?|clean|approved?|pass(?:ed|es)?|lgtm)\.?(?:\s*\([^()]*\))?\.?$/iu;
+const SEVERITY_RANK = {
+  critical: 4,
+  major: 3,
+  minor: 2,
+  nitpick: 0,
+  trivial: 1,
+};
 const CODEX_APP = /codex/iu;
 const CO_AUTHOR = /^Co-Authored-By:/imu;
 const OWNER_ONLY_MESSAGE = /an enforcement file/u;
@@ -484,7 +493,12 @@ export function bodyFindings(reviews) {
     for (const match of text.matchAll(BODY_FINDING)) {
       const [, level, title, path, lines] = match;
       const key = `${path}:${lines}`;
-      if (!findings.has(key))
+      const known = findings.get(key);
+      if (known) {
+        // The same finding repeated: keep its first date, its worst severity.
+        if (SEVERITY_RANK[level.toLowerCase()] > SEVERITY_RANK[known.level])
+          known.level = level.toLowerCase();
+      } else
         findings.set(key, {
           created_at: review.submitted_at,
           key,

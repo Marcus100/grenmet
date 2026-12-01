@@ -61,8 +61,9 @@ Claude Code fills these in; in Codex, run the commands.
       `Head: <full head sha>`, the findings, then `Verdict: no blocking
       findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
       finding, including every CodeRabbit Major or Critical, as
-      `CodeRabbit <comment id>: Fixed in <sha>` or `Not applicable: <reason>`
-      lines in a PR comment. A `risk:high` PR also needs a clean
+      `CodeRabbit <comment id>: Fixed in <sha>`,
+      `CodeRabbit <comment id>: Not applicable: <reason>` or
+      `CodeRabbit <comment id>: Won't fix: <reason>` lines in a PR comment. A `risk:high` PR also needs a clean
       `security-reviewer` pass, named in the PR body, and a cross-family review
       (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review,
       post the block from `pnpm agents:handoff` as a PR comment the same way.

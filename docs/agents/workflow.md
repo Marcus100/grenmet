@@ -253,7 +253,7 @@ agent merge its own rule change).
   subagent given `.claude/agents/code-reviewer.md` and the diff, with the same
   untrusted-data instruction.
 - Post a PR comment in the record format under [Review layers](#review-layers)
-  (`**Cross-family review: Codex**`, `Reviewer:`, `Head:`, findings, then
+  (`**Cross-family review: <reviewer>**` naming the family that reviewed, `Reviewer:`, `Head:`, findings, then
   `Verdict:`), written by the author agent after reading the output. Never paste the raw output: the repository is public. A new push
   changes the head, so review it again.
 - A session without the other family's tool (cloud sessions and routines have

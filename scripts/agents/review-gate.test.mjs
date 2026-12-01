@@ -341,7 +341,15 @@ test("the last line-anchored Verdict wins; a clean verdict is required", () => {
     "LGTM",
   ])
     assert.ok(cleanVerdict(verdict), verdict);
-  for (const verdict of ["blocking findings", "one major, being fixed", null])
+  assert.ok(cleanVerdict(`no blocking findings (head ${HEAD})`));
+  for (const verdict of [
+    "blocking findings",
+    "one major, being fixed",
+    "no blocking findings, but one major remains",
+    "clean except the migration",
+    "pass with caveats",
+    null,
+  ])
     assert.ok(!cleanVerdict(verdict), String(verdict));
 });
 
@@ -649,6 +657,17 @@ test("Major findings in CodeRabbit review bodies are read and must be answered",
     [[`${OUTSIDE_PATH}:96-105`, "major"]]
   );
   assert.equal(checkCodeRabbit(data({ reviews })).status, "FAIL");
+  const minorFirst = [
+    {
+      body: OUTSIDE_DIFF.replaceAll("Major", "Minor"),
+      id: 54,
+      submitted_at: "2026-11-30T09:00:00Z",
+      user: RABBIT,
+    },
+    ...reviews,
+  ];
+  assert.equal(bodyFindings(minorFirst)[0].level, "major");
+  assert.equal(checkCodeRabbit(data({ reviews: minorFirst })).status, "FAIL");
   const answered = data({
     commitFiles: (sha) => (sha === FIX ? new Set([OUTSIDE_PATH]) : new Set()),
     issueComments: [
