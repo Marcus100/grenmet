@@ -1,7 +1,9 @@
 # Commit
 
-The Barrels Grenada engineering blog at `commit.barrels.gd`: one post per release on how
-the platform was built (release notes ship with every release). See `AGENTS.md` for content and code rules.
+The Barrels Grenada engineering blog at `commit.barrels.gd`: one post per release
+describing what changed, written before the release cut so it reaches `main` with
+the release (release notes ship with every release). See `AGENTS.md` for content
+and code rules.
 
 ```bash
 pnpm dev:web:commit  # http://localhost:3019

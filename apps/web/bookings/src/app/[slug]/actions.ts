@@ -4,6 +4,9 @@ import {
   bookingEmailCodeConfirmSchema,
   bookingEmailCodeRequestSchema,
   bookingPublicCreateSchema,
+  bookingWaitlistCodeConfirmSchema,
+  bookingWaitlistCodeRequestSchema,
+  bookingWaitlistJoinSchema,
 } from "@barrelsgd/api-client";
 import type {
   Failure,
@@ -19,15 +22,29 @@ import type {
   SlotList,
 } from "@barrelsgd/bookings-web/lib/booking-types";
 import {
+  type WaitlistCodeConfirmInput,
+  type WaitlistCodeRequestInput,
+  type WaitlistCodeSent,
+  type WaitlistJoined,
+  type WaitlistJoinInput,
+  type WaitlistOutcome,
+  type WaitlistProof,
+  waitlistFailure,
+} from "@barrelsgd/bookings-web/lib/waitlist";
+import {
   confirmEmailCode as confirmCode,
+  confirmWaitlistCode as confirmWaitlistCodeApi,
   createBooking,
   getAvailability,
+  joinWaitlist as joinWaitlistApi,
   requestEmailCode as requestCode,
+  requestWaitlistCode as requestWaitlistCodeApi,
 } from "@/lib/booking-api";
 import { failureFrom } from "@/lib/booking-errors";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import { isBusinessSlug } from "@/lib/slug";
+import { waitlistFailureFrom } from "@/lib/waitlist-errors";
 
 // Server Actions are the only door from the browser to the API: the API
 // address never leaves the server, and the generated client does the calling.
@@ -281,5 +298,148 @@ export async function confirmEmailCode(
     };
   } catch (error) {
     return failureFrom(error, "email-confirm");
+  }
+}
+
+// The waitlist (#2054, gap 8): the same door, the same checks. The day is the
+// local date the visitor wants (`wanted_on`); the proof is the emailed code's.
+
+const unknownWaitlistBusiness = waitlistFailure("not_found");
+const invalidWaitlist = waitlistFailure("invalid");
+
+export async function requestWaitlistCode(
+  slug: string,
+  input: WaitlistCodeRequestInput
+): Promise<WaitlistOutcome<WaitlistCodeSent>> {
+  if (!isBusinessSlug(slug)) {
+    return unknownWaitlistBusiness;
+  }
+  if (typeof input !== "object" || input === null) {
+    return invalidWaitlist;
+  }
+  const turnstile = trimmed(input.turnstileToken);
+  const body = bookingWaitlistCodeRequestSchema.safeParse({
+    service_id: input.serviceId,
+    wanted_on: input.day,
+    customer_email: trimmed(input.email),
+    ...(turnstile ? { turnstile_token: turnstile } : {}),
+  });
+  if (!body.success) {
+    return invalidWaitlist;
+  }
+  try {
+    const sent = await requestWaitlistCodeApi(
+      slug,
+      {
+        service_id: body.data.service_id,
+        wanted_on: body.data.wanted_on,
+        customer_email: body.data.customer_email,
+        ...(body.data.turnstile_token
+          ? { turnstile_token: body.data.turnstile_token }
+          : {}),
+      },
+      await accessTokenIfSignedIn()
+    );
+    return {
+      ok: true,
+      data: {
+        required: sent.required,
+        expiresInSeconds: sent.expires_in_seconds ?? 0,
+      },
+    };
+  } catch (error) {
+    return waitlistFailureFrom(error, "code-request");
+  }
+}
+
+export async function confirmWaitlistCode(
+  slug: string,
+  input: WaitlistCodeConfirmInput
+): Promise<WaitlistOutcome<WaitlistProof>> {
+  if (!isBusinessSlug(slug)) {
+    return unknownWaitlistBusiness;
+  }
+  if (typeof input !== "object" || input === null) {
+    return invalidWaitlist;
+  }
+  const body = bookingWaitlistCodeConfirmSchema.safeParse({
+    service_id: input.serviceId,
+    wanted_on: input.day,
+    customer_email: trimmed(input.email),
+    code: trimmed(input.code),
+  });
+  if (!body.success) {
+    return invalidWaitlist;
+  }
+  try {
+    const proof = await confirmWaitlistCodeApi(slug, {
+      service_id: body.data.service_id,
+      wanted_on: body.data.wanted_on,
+      customer_email: body.data.customer_email,
+      code: body.data.code,
+    });
+    return {
+      ok: true,
+      data: { proof: proof.proof, expiresInSeconds: proof.expires_in_seconds },
+    };
+  } catch (error) {
+    return waitlistFailureFrom(error, "code-confirm");
+  }
+}
+
+export async function joinWaitlist(
+  slug: string,
+  input: WaitlistJoinInput
+): Promise<WaitlistOutcome<WaitlistJoined>> {
+  if (!isBusinessSlug(slug)) {
+    return unknownWaitlistBusiness;
+  }
+  if (typeof input !== "object" || input === null) {
+    return invalidWaitlist;
+  }
+  const phone = trimmed(input.customerPhone ?? "");
+  const proof = trimmed(input.emailProof ?? "");
+  const turnstile = trimmed(input.turnstileToken);
+  const website = trimmed(input.website);
+  const body = bookingWaitlistJoinSchema.safeParse({
+    service_id: input.serviceId,
+    wanted_on: input.day,
+    window: input.window,
+    provider_id: input.providerId || null,
+    customer_name: trimmed(input.customerName),
+    customer_email: trimmed(input.customerEmail),
+    customer_phone: phone || null,
+    ...(proof ? { email_proof: proof } : {}),
+    ...(turnstile ? { turnstile_token: turnstile } : {}),
+    // The honeypot goes through untouched: a filled one is dropped by the API.
+    ...(website ? { website } : {}),
+  });
+  if (!body.success) {
+    return invalidWaitlist;
+  }
+  try {
+    const receipt = await joinWaitlistApi(
+      slug,
+      {
+        service_id: body.data.service_id,
+        wanted_on: body.data.wanted_on,
+        window: body.data.window,
+        provider_id: body.data.provider_id ?? null,
+        customer_name: body.data.customer_name,
+        customer_email: body.data.customer_email,
+        customer_phone: body.data.customer_phone ?? null,
+        ...(body.data.email_proof
+          ? { email_proof: body.data.email_proof }
+          : {}),
+        ...(body.data.turnstile_token
+          ? { turnstile_token: body.data.turnstile_token }
+          : {}),
+        ...(body.data.website ? { website: body.data.website } : {}),
+      },
+      await accessTokenIfSignedIn()
+    );
+    return { ok: true, data: { day: receipt.wanted_on } };
+  } catch (error) {
+    return waitlistFailureFrom(error, "join");
   }
 }

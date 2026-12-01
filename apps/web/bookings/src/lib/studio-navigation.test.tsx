@@ -24,6 +24,7 @@ describe("studioNavigation", () => {
     expect(urls(OWNER)).toEqual([
       "/studio/sea-salt/agenda",
       "/studio/sea-salt/bookings/new",
+      "/studio/sea-salt/waitlist",
       "/studio/sea-salt/services",
       "/studio/sea-salt/people",
       "/studio/sea-salt/customers",
@@ -37,6 +38,7 @@ describe("studioNavigation", () => {
     const member = { ...OWNER, canManage: false };
     expect(urls(member)).toEqual([
       "/studio/sea-salt/agenda",
+      "/studio/sea-salt/waitlist",
       "/studio/sea-salt/services",
       "/studio/sea-salt/people",
       "/studio/sea-salt/customers",
