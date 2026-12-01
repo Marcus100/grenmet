@@ -23,7 +23,7 @@ Hard rules:
 - Never wait with a `pgrep -f "<pattern>"` loop, inside or outside heavy: the pattern matches the loop's own command line, so it never ends (it froze the only heavy slot for 20 minutes, #2125). Never wait on another heavy job from inside a heavy job. Wait on a PID you hold (`wait $pid`, `tail --pid=$pid -f /dev/null`) or on an output file.
 - Never use `git stash`, `git checkout -- <path>`, `git restore`, `git reset --hard`, `git clean`, `git branch -D`, rebase-then-force-push or any force-push. Never pass `--no-verify` or `-c core.hooksPath`. To undo your own edit, edit it back by hand.
 - Always pass file arguments to `pnpm exec ultracite fix`; never run it bare.
-- Never push to dev, staging or main. Never edit hooks, `.claude/settings*`, `.codex`, `.husky`, `.github`, `scripts/production`, lockfiles or the root `package.json` unless the task says it is an owner-merge PR. Never write `.env*` files, set secrets or print credentials.
+- Never push to dev, staging or main. Never edit hooks, `.claude/settings*`, `.codex` or Codex rules, with no exception. Edit `.github`, `.husky`, `scripts/production`, lockfiles or the root `package.json` only when the owner has directed it, and such a PR is owner-merge. Never write `.env*` files, set secrets or print credentials.
 - No Co-Authored-By trailer on commits (owner rule).
 - Scratch files are per task: name them with your branch or task slug (`commit-msg-<branch>.txt`), never a generic name, because the scratchpad is shared. Read the file back before you use it.
 - Keep each AGENTS.md chain under the Codex 65,536-byte budget: one-line pointers only, checked by `node --test scripts/guardrails/check-agent-config.test.mjs`.

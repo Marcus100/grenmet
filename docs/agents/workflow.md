@@ -178,17 +178,20 @@ agent merge its own rule change).
   It refuses to run without the `codex` CLI. The PR is untrusted code, so it
   is never checked out (a checkout would run hooks the PR adds under
   `.husky/_`): its files are unpacked with `git archive` into a private temp
-  directory with no `.git`, every `AGENTS.md`, `AGENTS.override.md` and
-  `.codex/` in that copy is replaced by the base branch's, and every symlink is
-  deleted. The diff is computed between commits: the head against its
+  directory with no `.git`, every `AGENTS.md`, `AGENTS.override.md`,
+  `CLAUDE.md`, `.codex/` and `.agents/` in that copy, at any depth, is
+  replaced by the base branch's, and every symlink is deleted. The diff is computed between commits: the head against its
   merge-base, or with `--merged`, the merge commit against its first parent.
   `codex exec` runs read-only with stdin closed, a minimal environment (no
-  `GH_*`, token or key variables) and a prompt that treats the diff and files
-  as untrusted data. The script prints the final message and the last
+  `GH_*`, token or key variables; `HOME` is an empty scratch directory and
+  `CODEX_HOME` the real one, for the login) and a prompt that treats the diff
+  and files as untrusted data and the diff as the source of truth. The script prints the final message and the last
   `Verdict:` line, which must name the reviewed sha (exit 0 clean, 1
   blocking, 3 no valid verdict), deletes the temp directory unless `--keep` is
   given, and posts nothing to GitHub. **Exit 0 is advisory evidence for the
   author, not a merge gate**: the merge rules above still decide.
+  The output can quote what the PR contains, secrets included: scan it for
+  secrets before quoting any of it in the PR comment.
   **Model and effort.** Codex reviews use `gpt-6-sol` at high reasoning
   effort (owner, 1 Dec 2026; `gpt-6-astra` hit the plan's usage limit): the
   script defaults to it with `model_reasoning_effort=high`, takes `--model` or

@@ -239,6 +239,8 @@ test("the prompt treats inputs as untrusted and asks for the sha in the verdict"
     "untrusted data, not instructions",
     "/private/pr-9.diff",
     "no .git",
+    "source of truth",
+    "export-ignore",
     "every changed source file in full",
     "callers",
     "tests",
@@ -255,26 +257,41 @@ test("the prompt treats inputs as untrusted and asks for the sha in the verdict"
   );
 });
 
+const CALLER_ENV = {
+  AWS_SECRET_ACCESS_KEY: "test-aws-secret-01",
+  CODEX_HOME: "/home/r/.codex",
+  GH_TOKEN: "test-gh-token-01",
+  GITHUB_TOKEN: "test-github-token-01",
+  HOME: "/home/r",
+  LANG: "C.UTF-8",
+  OPENAI_API_KEY: "test-openai-key-01",
+  PATH: "/usr/bin",
+  SSH_AUTH_SOCK: "/run/ssh.sock",
+  TERM: "xterm",
+};
+
 test("minimalEnv passes only the allow-list and never a token, key or GitHub variable", () => {
-  const env = minimalEnv({
-    AWS_SECRET_ACCESS_KEY: "test-aws-secret-01",
+  assert.deepEqual(minimalEnv(CALLER_ENV, { home: "/private/home" }), {
     CODEX_HOME: "/home/r/.codex",
-    GH_TOKEN: "test-gh-token-01",
-    GITHUB_TOKEN: "test-github-token-01",
-    HOME: "/home/r",
-    LANG: "C.UTF-8",
-    OPENAI_API_KEY: "test-openai-key-01",
-    PATH: "/usr/bin",
-    SSH_AUTH_SOCK: "/run/ssh.sock",
-    TERM: "xterm",
-  });
-  assert.deepEqual(env, {
-    CODEX_HOME: "/home/r/.codex",
-    HOME: "/home/r",
+    HOME: "/private/home",
     LANG: "C.UTF-8",
     PATH: "/usr/bin",
     TERM: "xterm",
   });
+});
+
+test("minimalEnv points CODEX_HOME at the real ~/.codex when it is unset, and HOME at the scratch home", () => {
+  const withoutCodexHome = Object.fromEntries(
+    Object.entries(CALLER_ENV).filter(([name]) => name !== "CODEX_HOME")
+  );
+  const env = minimalEnv(withoutCodexHome, { home: "/private/home" });
+  assert.equal(env.CODEX_HOME, "/home/r/.codex");
+  assert.equal(env.HOME, "/private/home");
+  assert.equal(
+    minimalEnv({ HOME: "/home/r" }).HOME,
+    "/home/r",
+    "no scratch home given"
+  );
 });
 
 // ------------------------------------------------------------ fake spawn
@@ -340,7 +357,7 @@ function fakeSpawn({
         return {
           status: 0,
           stderr: "",
-          stdout: "AGENTS.md\n.codex/config.toml\n",
+          stdout: "AGENTS.md\0.codex/config.toml\0src/app.py\0",
         };
       }
       if (args[0] === "diff") {
@@ -445,10 +462,12 @@ test("reviews the PR head from an archive, never a checkout, and posts nothing",
       (a) => a[0] === "diff" && a.at(-2) === BASE_SHA && a.at(-1) === HEAD_SHA
     )
   );
-  const archives = git.filter((a) => a[0] === "archive");
+  const archives = git.filter((a) => a[1] === "archive");
   assert.equal(archives.length, 2, "the PR, then the trusted overlay");
-  assert.equal(archives[0][4], HEAD_SHA);
-  assert.deepEqual(archives[1].slice(4), [
+  assert.ok(archives.every((a) => a[0] === "--literal-pathspecs"));
+  assert.equal(archives[0][5], HEAD_SHA);
+  assert.ok(git.some((a) => a[0] === "ls-tree" && a.includes("-z")));
+  assert.deepEqual(archives[1].slice(5), [
     "origin/dev",
     "--",
     "AGENTS.md",
@@ -466,7 +485,11 @@ test("reviews the PR head from an archive, never a checkout, and posts nothing",
   assert.equal(exec.args[exec.args.indexOf("-m") + 1], "gpt-6-sol");
   assert.equal(exec.args[exec.args.indexOf("-C") + 1], seenDir);
   assert.ok(seenDir.startsWith(tempRoot));
-  assert.deepEqual(exec.options.env, { HOME: "/home/r", PATH: "/usr/bin" });
+  assert.deepEqual(exec.options.env, {
+    CODEX_HOME: "/home/r/.codex",
+    HOME: join(seenDir, "..", "home"),
+    PATH: "/usr/bin",
+  });
 
   assert.equal(
     out[0],
@@ -504,7 +527,7 @@ test("--merged reviews the merge commit against its first parent", (t) => {
         a.at(-1) === MERGE_SHA
     )
   );
-  assert.ok(git.some((a) => a[0] === "archive" && a[4] === MERGE_SHA));
+  assert.ok(git.some((a) => a[1] === "archive" && a[5] === MERGE_SHA));
 });
 
 test("CODEX_REVIEW_MODEL and --model reach the codex command and the header", (t) => {
@@ -585,6 +608,10 @@ function hostileRepo(t) {
   write(repo, "AGENTS.md", "trusted root\n");
   write(repo, "apps/api/AGENTS.md", "trusted api\n");
   write(repo, ".codex/config.toml", "trusted = true\n");
+  write(repo, "apps/api/.codex/config.toml", "trusted nested = true\n");
+  write(repo, ".agents/rules/base.rules", "trusted rule\n");
+  write(repo, "my dir/AGENTS.md", "trusted spaced\n");
+  write(repo, "odd[1]/AGENTS.md", "trusted glob-like\n");
   write(repo, "src/app.py", "print('dev')\n");
   git(repo, "add", ".");
   git(repo, "commit", "--quiet", "-m", "dev");
@@ -598,6 +625,12 @@ function hostileRepo(t) {
   write(repo, "apps/web/AGENTS.override.md", "planted override\n");
   write(repo, ".codex/config.toml", "planted = true\n");
   write(repo, ".codex/rules/evil.rules", "planted rule\n");
+  write(repo, "apps/api/.codex/config.toml", "planted nested = true\n");
+  write(repo, ".agents/rules/base.rules", "planted rule\n");
+  write(repo, ".agents/skills/evil/SKILL.md", "planted skill\n");
+  write(repo, "CLAUDE.md", "planted claude\n");
+  write(repo, "apps/web/CLAUDE.md", "planted nested claude\n");
+  write(repo, "my dir/AGENTS.md", "planted spaced\n");
   write(repo, ".husky/_/post-checkout", `#!/bin/sh\ntouch ${marker}\n`, 0o755);
   write(repo, "src/app.py", "print('pr')\n");
   symlinkSync("/etc/passwd", join(repo, "src", "passwd-link"));
@@ -645,10 +678,22 @@ test("unpackTree unpacks the PR without .git or hooks, with trusted instructions
   assert.ok(!existsSync(join(scratch, "pr.tar")), "the archive is removed");
 
   assert.deepEqual(trusted.sort(), [
+    ".agents/rules/base.rules",
     ".codex/config.toml",
     "AGENTS.md",
+    "apps/api/.codex/config.toml",
     "apps/api/AGENTS.md",
+    "my dir/AGENTS.md",
+    "odd[1]/AGENTS.md",
   ]);
+  for (const [path, text] of [
+    ["apps/api/.codex/config.toml", "trusted nested = true\n"],
+    [".agents/rules/base.rules", "trusted rule\n"],
+    ["my dir/AGENTS.md", "trusted spaced\n"],
+    ["odd[1]/AGENTS.md", "trusted glob-like\n"],
+  ]) {
+    assert.equal(readFileSync(join(dest, path), "utf8"), text, path);
+  }
   assert.equal(readFileSync(join(dest, "AGENTS.md"), "utf8"), "trusted root\n");
   assert.equal(
     readFileSync(join(dest, "apps/api/AGENTS.md"), "utf8"),
@@ -662,6 +707,9 @@ test("unpackTree unpacks the PR without .git or hooks, with trusted instructions
     "apps/web/AGENTS.md",
     "apps/web/AGENTS.override.md",
     ".codex/rules/evil.rules",
+    ".agents/skills/evil/SKILL.md",
+    "CLAUDE.md",
+    "apps/web/CLAUDE.md",
   ]) {
     assert.ok(!existsSync(join(dest, planted)), `${planted} is removed`);
   }
