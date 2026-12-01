@@ -1,5 +1,4 @@
 "use client";
-import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
 import { useState } from "react";
 
 export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
@@ -22,11 +21,6 @@ export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
           }}
           type="button"
         >
-          {copied ? (
-            <CheckIcon aria-hidden="true" className="size-4" />
-          ) : (
-            <CopyIcon aria-hidden="true" className="size-4" />
-          )}
           {copied ? "Copied" : "Copy"}
         </button>
         <a
@@ -34,7 +28,6 @@ export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
           download="grenmet-recovery-codes.txt"
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
         >
-          <DownloadIcon aria-hidden="true" className="size-4" />
           Download
         </a>
       </div>

@@ -1,8 +1,9 @@
 # account (`@barrelsgd/web-account`) — agent context
 
 Port **3018**. A person's Barrels account at `account.barrels.gd` (ADR-0057): the
-profile (name, email, profile photo) today; security, sessions, organisations
-and apps move here in later PRs. Sign-in stays on `auth.barrels.gd`
+profile (name, email, profile photo), security (two-step sign-in, recovery
+codes, sign-in methods, email, password) and sessions. Organisations and apps
+move here in later PRs. Sign-in stays on `auth.barrels.gd`
 (`apps/web/auth`): this app never shows a password or code form.
 
 ## Auth pattern
@@ -53,6 +54,9 @@ and apps move here in later PRs. Sign-in stays on `auth.barrels.gd`
 src/app/
   page.tsx                     ← profile: name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
+  security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
+  security/password/page.tsx   ← change password (asks for the current one; every session ends)
+  security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -103,8 +107,9 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- Security, sessions, my organisations and my apps pages, with redirects from
-  `auth` (ADR-0057 migration steps 2 and 3).
+- My organisations, my apps and the organisation rewards admin (ADR-0057 step
+  3), then tickets and rewards (step 4). Security, password and sessions are
+  built (#2272) and `auth` redirects its old paths to them.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
@@ -128,3 +133,22 @@ src/app/
 `pnpm --filter @barrelsgd/web-account test` (vitest, jsdom, MSW). The upload
 panel tests assert what is sent (method, URL, Content-Type) rather than re-parsing
 jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
+
+## Security pages (#2272, ADR-0057 step 2)
+
+- Moved from `auth` unchanged in behaviour: the same API calls and checks
+  (`/auth/users/me/security`, two-step set-up and activation, recovery codes,
+  disable, session revoke, password change, email change with proof). The
+  account app's own cookie (`account_session`) is read and cleared; no auth
+  cookie is touched.
+- Every sign-in step (verify email, Google connect) is a link built with
+  `authPageUrl()` (`src/lib/auth-links.ts`), never a relative path, because
+  those pages live on `auth.barrels.gd`. The "Sign in again with your code" step-up
+  starts single sign-on again (`/auth/start?returnTo=/security`).
+- Redirects after a change are fixed paths: a password change or email change
+  clears this app's cookie and sends the person to `/signin` (or
+  `/signin?returnTo=/security`); sign out everywhere ends every app through the
+  auth signed-out page. None of them takes a path from user input.
+- The shared components (`settings-rows.tsx`, `password-field.tsx`,
+  `code-field.tsx`, `form-styles.ts`) are copies from `auth`; a copy is the
+  pattern here until a shared UI package takes them.

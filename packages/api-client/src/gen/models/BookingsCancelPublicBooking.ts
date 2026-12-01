@@ -18,6 +18,13 @@ export type BookingsCancelPublicBookingPath = {
   token: string;
 };
 
+export type BookingsCancelPublicBookingQuery = {
+  /**
+   * @description The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link.
+   */
+  business?: string | null;
+};
+
 /**
  * @description A booking as its customer sees it.
  * @type object
@@ -52,7 +59,7 @@ export type BookingsCancelPublicBookingBody =
 export type BookingsCancelPublicBookingOptions = {
   body?: BookingsCancelPublicBookingBody;
   path: BookingsCancelPublicBookingPath;
-  query?: never;
+  query?: BookingsCancelPublicBookingQuery;
   headers?: never;
 };
 
