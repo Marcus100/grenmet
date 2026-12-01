@@ -26,6 +26,11 @@ export { addressPublicSchema } from "./addressPublicSchema.js";
 export { addressUpdateSchema } from "./addressUpdateSchema.js";
 export { adjustmentCreateSchema } from "./adjustmentCreateSchema.js";
 export { adminActivationSchema } from "./adminActivationSchema.js";
+export { adminPersonOrganisationSchema } from "./adminPersonOrganisationSchema.js";
+export { adminPersonPublicPropertiesStatusEnumSchema } from "./adminPersonPublicPropertiesStatusEnumSchema.js";
+export { adminPersonPublicSchema } from "./adminPersonPublicSchema.js";
+export { adminRoleHolderGrantSchema } from "./adminRoleHolderGrantSchema.js";
+export { adminRolePublicSchema } from "./adminRolePublicSchema.js";
 export { admissionCreateSchema } from "./admissionCreateSchema.js";
 export { admissionPublicSchema } from "./admissionPublicSchema.js";
 export { ageingBucketPublicSchema } from "./ageingBucketPublicSchema.js";
@@ -181,6 +186,93 @@ export {
   authAdminActivateAccountStatus422Schema,
 } from "./authAdminActivateAccountSchema.js";
 export {
+  authAdminCreateRoleBodySchema,
+  authAdminCreateRoleErrorSchema,
+  authAdminCreateRoleResponseSchema,
+  authAdminCreateRoleStatus201Schema,
+  authAdminCreateRoleStatus401Schema,
+  authAdminCreateRoleStatus403Schema,
+  authAdminCreateRoleStatus422Schema,
+} from "./authAdminCreateRoleSchema.js";
+export {
+  authAdminDeleteRoleErrorSchema,
+  authAdminDeleteRolePathRoleIdSchema,
+  authAdminDeleteRolePathSchema,
+  authAdminDeleteRoleResponseSchema,
+  authAdminDeleteRoleStatus204Schema,
+  authAdminDeleteRoleStatus400Schema,
+  authAdminDeleteRoleStatus401Schema,
+  authAdminDeleteRoleStatus403Schema,
+  authAdminDeleteRoleStatus404Schema,
+  authAdminDeleteRoleStatus422Schema,
+} from "./authAdminDeleteRoleSchema.js";
+export {
+  authAdminGrantRoleAssignmentBodySchema,
+  authAdminGrantRoleAssignmentErrorSchema,
+  authAdminGrantRoleAssignmentResponseSchema,
+  authAdminGrantRoleAssignmentStatus201Schema,
+  authAdminGrantRoleAssignmentStatus401Schema,
+  authAdminGrantRoleAssignmentStatus403Schema,
+  authAdminGrantRoleAssignmentStatus422Schema,
+} from "./authAdminGrantRoleAssignmentSchema.js";
+export {
+  authAdminGrantRoleLinkErrorSchema,
+  authAdminGrantRoleLinkPathRoleIdSchema,
+  authAdminGrantRoleLinkPathSchema,
+  authAdminGrantRoleLinkPathUserIdSchema,
+  authAdminGrantRoleLinkResponseSchema,
+  authAdminGrantRoleLinkStatus200Schema,
+  authAdminGrantRoleLinkStatus401Schema,
+  authAdminGrantRoleLinkStatus403Schema,
+  authAdminGrantRoleLinkStatus404Schema,
+  authAdminGrantRoleLinkStatus422Schema,
+} from "./authAdminGrantRoleLinkSchema.js";
+export {
+  authAdminListPeopleErrorSchema,
+  authAdminListPeopleQueryPageSchema,
+  authAdminListPeopleQuerySchema,
+  authAdminListPeopleQuerySearchSchema,
+  authAdminListPeopleQuerySizeSchema,
+  authAdminListPeopleQueryStatusSchema,
+  authAdminListPeopleResponseSchema,
+  authAdminListPeopleStatus200Schema,
+  authAdminListPeopleStatus401Schema,
+  authAdminListPeopleStatus403Schema,
+  authAdminListPeopleStatus422Schema,
+} from "./authAdminListPeopleSchema.js";
+export {
+  authAdminListRoleAssignmentsErrorSchema,
+  authAdminListRoleAssignmentsQuerySchema,
+  authAdminListRoleAssignmentsQueryUserIdSchema,
+  authAdminListRoleAssignmentsResponseSchema,
+  authAdminListRoleAssignmentsStatus200Schema,
+  authAdminListRoleAssignmentsStatus401Schema,
+  authAdminListRoleAssignmentsStatus403Schema,
+  authAdminListRoleAssignmentsStatus422Schema,
+} from "./authAdminListRoleAssignmentsSchema.js";
+export {
+  authAdminListRolesErrorSchema,
+  authAdminListRolesQueryPageSchema,
+  authAdminListRolesQuerySchema,
+  authAdminListRolesQuerySizeSchema,
+  authAdminListRolesResponseSchema,
+  authAdminListRolesStatus200Schema,
+  authAdminListRolesStatus401Schema,
+  authAdminListRolesStatus403Schema,
+  authAdminListRolesStatus422Schema,
+} from "./authAdminListRolesSchema.js";
+export {
+  authAdminReadRoleErrorSchema,
+  authAdminReadRolePathRoleIdSchema,
+  authAdminReadRolePathSchema,
+  authAdminReadRoleResponseSchema,
+  authAdminReadRoleStatus200Schema,
+  authAdminReadRoleStatus401Schema,
+  authAdminReadRoleStatus403Schema,
+  authAdminReadRoleStatus404Schema,
+  authAdminReadRoleStatus422Schema,
+} from "./authAdminReadRoleSchema.js";
+export {
   authAdminResendVerificationBodySchema,
   authAdminResendVerificationErrorSchema,
   authAdminResendVerificationPathSchema,
@@ -192,6 +284,41 @@ export {
   authAdminResendVerificationStatus409Schema,
   authAdminResendVerificationStatus422Schema,
 } from "./authAdminResendVerificationSchema.js";
+export {
+  authAdminRevokeRoleAssignmentErrorSchema,
+  authAdminRevokeRoleAssignmentPathAssignmentIdSchema,
+  authAdminRevokeRoleAssignmentPathSchema,
+  authAdminRevokeRoleAssignmentResponseSchema,
+  authAdminRevokeRoleAssignmentStatus204Schema,
+  authAdminRevokeRoleAssignmentStatus401Schema,
+  authAdminRevokeRoleAssignmentStatus403Schema,
+  authAdminRevokeRoleAssignmentStatus404Schema,
+  authAdminRevokeRoleAssignmentStatus422Schema,
+} from "./authAdminRevokeRoleAssignmentSchema.js";
+export {
+  authAdminRevokeRoleLinkErrorSchema,
+  authAdminRevokeRoleLinkPathRoleIdSchema,
+  authAdminRevokeRoleLinkPathSchema,
+  authAdminRevokeRoleLinkPathUserIdSchema,
+  authAdminRevokeRoleLinkResponseSchema,
+  authAdminRevokeRoleLinkStatus200Schema,
+  authAdminRevokeRoleLinkStatus401Schema,
+  authAdminRevokeRoleLinkStatus403Schema,
+  authAdminRevokeRoleLinkStatus404Schema,
+  authAdminRevokeRoleLinkStatus422Schema,
+} from "./authAdminRevokeRoleLinkSchema.js";
+export {
+  authAdminUpdateRoleBodySchema,
+  authAdminUpdateRoleErrorSchema,
+  authAdminUpdateRolePathRoleIdSchema,
+  authAdminUpdateRolePathSchema,
+  authAdminUpdateRoleResponseSchema,
+  authAdminUpdateRoleStatus200Schema,
+  authAdminUpdateRoleStatus401Schema,
+  authAdminUpdateRoleStatus403Schema,
+  authAdminUpdateRoleStatus404Schema,
+  authAdminUpdateRoleStatus422Schema,
+} from "./authAdminUpdateRoleSchema.js";
 export {
   authAppEmailCodeStartBodySchema,
   authAppEmailCodeStartErrorSchema,
@@ -9417,6 +9544,8 @@ export { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 export { overtimeBandPublicSchema } from "./overtimeBandPublicSchema.js";
 export { pageFeedbackAcceptedSchema } from "./pageFeedbackAcceptedSchema.js";
 export { pageFeedbackCreateSchema } from "./pageFeedbackCreateSchema.js";
+export { paginatedResponseAdminPersonPublicSchema } from "./paginatedResponseAdminPersonPublicSchema.js";
+export { paginatedResponseAdminRolePublicSchema } from "./paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAuditEntryPublicSchema.js";
 export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNotificationPublicSchema.js";
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
