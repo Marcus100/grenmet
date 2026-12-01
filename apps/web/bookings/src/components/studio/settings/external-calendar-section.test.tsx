@@ -328,9 +328,14 @@ describe("results survive the card changing", () => {
     section({ feed: feed() });
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove calendar" }));
-    expect(
-      await screen.findByText("You need admin access to change calendars.")
-    ).toBeInTheDocument();
+    const refusal = await screen.findByText(
+      "You need admin access to change calendars."
+    );
+    // Inside the confirm panel, not below it, and announced as an alert.
+    const panel = screen.getByText("Remove this calendar?").parentElement;
+    expect(panel).not.toBeNull();
+    expect(panel?.contains(refusal)).toBe(true);
+    expect(refusal.closest("[role='alert']")).not.toBeNull();
   });
 
   it("shows a successful connect, which the card replaces on revalidation", async () => {
@@ -447,6 +452,22 @@ describe("the action that ran last is the one shown", () => {
 });
 
 describe("one switch change at a time", () => {
+  it("accepts the next switch change once the first has finished", async () => {
+    actions.setExternalCalendarEnabledAction.mockImplementation(async () => ({
+      status: "idle",
+    }));
+    section({ feed: feed({ enabled: true }) });
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(1)
+    );
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(actions.setExternalCalendarEnabledAction).toHaveBeenCalledTimes(2)
+    );
+  });
+
   it("sends a single change when the switch is clicked twice before it finishes", async () => {
     actions.setExternalCalendarEnabledAction.mockImplementation(
       () => new Promise(() => undefined)

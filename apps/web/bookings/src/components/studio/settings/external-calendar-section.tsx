@@ -22,7 +22,7 @@ import {
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import {
   connectExternalCalendarAction,
   refreshExternalCalendarAction,
@@ -134,6 +134,7 @@ export function ExternalCalendarSection({
           feed={feed}
           orgSlug={orgSlug}
           removeAction={runRemove}
+          removeResult={removed}
           removing={removing}
           zone={zone}
         />
@@ -143,7 +144,9 @@ export function ExternalCalendarSection({
         <ConnectForm action={runConnect} pending={connecting} />
       ) : null}
 
-      {editable ? (
+      {/* A refused remove is shown inside its confirm step (RemoveFeed), so the
+          section shows only what is not already on screen there. */}
+      {editable && (feed === null || lastAction === "connect") ? (
         <SettingsResult pending={connecting || removing} state={result} />
       ) : null}
 
@@ -202,6 +205,7 @@ function FeedDetails({
   feed,
   orgSlug,
   removeAction,
+  removeResult,
   removing,
   zone,
 }: {
@@ -209,6 +213,7 @@ function FeedDetails({
   feed: ExternalCalendarFeedPublic;
   orgSlug: string;
   removeAction: (formData: FormData) => void;
+  removeResult: ExternalCalendarState;
   removing: boolean;
   zone: string;
 }) {
@@ -255,7 +260,11 @@ function FeedDetails({
         <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
           <ToggleFeed feed={feed} orgSlug={orgSlug} />
           <RefreshFeed feedId={feed.id} orgSlug={orgSlug} />
-          <RemoveFeed action={removeAction} pending={removing} />
+          <RemoveFeed
+            action={removeAction}
+            pending={removing}
+            result={removeResult}
+          />
         </div>
       ) : null}
     </div>
@@ -282,22 +291,15 @@ function ToggleFeed({
     EXTERNAL_CALENDAR_IDLE
   );
   const formRef = useRef<HTMLFormElement>(null);
-  // One change at a time: a second switch before the first finishes is ignored,
-  // so the same value is never sent twice.
-  const inFlight = useRef(false);
   const labelId = useId();
 
-  useEffect(() => {
-    if (!pending) {
-      inFlight.current = false;
-    }
-  }, [pending]);
-
+  // One change at a time: a second switch before the first finishes is ignored,
+  // so the same value is never sent twice. The guard is the action's own
+  // `pending` flag, so it cannot stay stuck when a submit never starts.
   function toggle() {
-    if (inFlight.current) {
+    if (pending) {
       return;
     }
-    inFlight.current = true;
     formRef.current?.requestSubmit();
   }
 
@@ -353,9 +355,11 @@ function RefreshFeed({ feedId, orgSlug }: { feedId: string; orgSlug: string }) {
 function RemoveFeed({
   action,
   pending,
+  result,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
+  result: ExternalCalendarState;
 }) {
   const [confirming, setConfirming] = useState(false);
 
@@ -378,6 +382,7 @@ function RemoveFeed({
       <p className="text-muted-foreground text-sm">
         Its busy times stop blocking bookings. You can connect it again later.
       </p>
+      <SettingsResult pending={pending} state={result} />
       <form action={action} className="flex flex-wrap gap-2">
         <Button
           className={TARGET}
