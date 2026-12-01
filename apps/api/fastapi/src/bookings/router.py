@@ -752,6 +752,7 @@ async def set_provider_offer(
         service_id,
         price_minor=payload.price_minor,
         duration_min=payload.duration_min,
+        sent_fields=frozenset(payload.model_fields_set),
     )
     svc = await service.get_service(
         session, service_id, organisation_id=org.organisation_id
