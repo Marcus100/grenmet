@@ -169,9 +169,12 @@ function PaymentSession({
           <button className={BUTTON} disabled={pending} type="submit">
             Record payment
           </button>
+          {/* Disabled while a submit or retry is pending: the old request may still
+              commit under the current key, and a new key must not be minted until then. */}
           {notice ? (
             <button
               className={BUTTON}
+              disabled={pending}
               onClick={() => onStartNew(true)}
               type="button"
             >

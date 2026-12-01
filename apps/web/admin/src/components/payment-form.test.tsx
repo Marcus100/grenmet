@@ -249,3 +249,61 @@ describe("PaymentForm restore and focus", () => {
     );
   });
 });
+
+describe("PaymentForm while a retry after an unknown outcome is pending", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("disables Start a new payment so no new key is minted while the retry runs", async () => {
+    const fresh = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValue(
+        SECOND_KEY as `${string}-${string}-${string}-${string}-${string}`
+      );
+    let finish: (state: PaymentFormState) => void = () => undefined;
+    action.recordPaymentAction
+      .mockResolvedValueOnce({
+        attempt: 1,
+        key: FIRST_KEY,
+        notice: "unknown",
+        values: VALUES,
+      })
+      .mockReturnValueOnce(
+        new Promise<PaymentFormState>((resolve) => {
+          finish = resolve;
+        })
+      );
+    const { container } = renderForm(FIRST_KEY);
+    submit(container);
+    await screen.findByText(RE_2);
+
+    // The retry with the same key is now in flight; the old request may still commit.
+    submit(container);
+    await waitFor(() =>
+      expect(
+        container.querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.disabled
+      ).toBe(true)
+    );
+    const startNew = screen.getByRole("button", {
+      name: "Start a new payment",
+    }) as HTMLButtonElement;
+    expect(startNew.disabled).toBe(true);
+    fireEvent.click(startNew);
+
+    expect(fresh).not.toHaveBeenCalled();
+    expect(keyInput(container).value).toBe(FIRST_KEY);
+
+    // Settle the retry so no transition is left pending.
+    finish({ attempt: 2, key: FIRST_KEY, notice: "unknown", values: VALUES });
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Start a new payment",
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    fresh.mockRestore();
+  });
+});
