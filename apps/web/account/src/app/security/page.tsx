@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountPage } from "@/components/account-page";
 import {
-  AccountLayout,
   SettingsRow,
   SettingsSection,
   StatusBadge,
-} from "@/components/account-layout";
-import { requireAccount } from "@/lib/account";
+} from "@/components/settings-rows";
+import { authPageUrl } from "@/lib/auth-links";
 import { reportError } from "@/lib/report-error";
+import { requireSessionDetails } from "@/lib/session";
 import { loadSecurity } from "./actions";
 import { EmailChangeSettings } from "./email-change-settings";
 import { TwoStepSettings } from "./two-step-settings";
@@ -16,13 +17,11 @@ export const metadata: Metadata = { title: "Security — Barrels" };
 export const dynamic = "force-dynamic";
 
 const outlineLink =
-  "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted";
+  "inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-foreground text-sm transition hover:bg-muted md:min-h-0 md:py-1.5";
 
-function MfaGuidance({
-  security,
-}: {
-  security: Awaited<ReturnType<typeof loadSecurity>>;
-}) {
+type Security = Awaited<ReturnType<typeof loadSecurity>>;
+
+function MfaGuidance({ security }: { readonly security: Security }) {
   return (
     <>
       {security.privileged_mfa_required && (
@@ -38,9 +37,10 @@ function MfaGuidance({
       {security.privileged_mfa_required &&
       security.totp_enabled &&
       !security.current_session_mfa_verified ? (
-        <Link className={outlineLink} href="/?reauth=1">
+        // A sign-in hand-off, not an account page: auth asks for the code again.
+        <a className={outlineLink} href="/auth/start?returnTo=%2Fsecurity">
           Sign in again with your code
-        </Link>
+        </a>
       ) : null}
       {!security.authenticator_storage_ready && (
         <p className="text-destructive text-sm" role="alert">
@@ -53,16 +53,17 @@ function MfaGuidance({
 }
 
 export default async function SecurityPage() {
-  const account = await requireAccount();
+  const session = await requireSessionDetails("/security");
   const security = await loadSecurity().catch((error: unknown) => {
-    reportError(error, "auth/security");
+    reportError(error, "account-security");
     return null;
   });
 
   return (
-    <AccountLayout
-      current="/security"
+    <AccountPage
+      current="security"
       description="Two-step verification and the ways you can sign in."
+      securitySection="security"
       title="Security"
     >
       {security ? (
@@ -82,9 +83,12 @@ export default async function SecurityPage() {
             <SettingsRow
               action={
                 security.email_verified ? null : (
-                  <Link className={outlineLink} href="/verify-email">
+                  <a
+                    className={outlineLink}
+                    href={authPageUrl("/verify-email")}
+                  >
                     Verify
-                  </Link>
+                  </a>
                 )
               }
               description="Sign in with a one-time code sent to this address, or with your password."
@@ -99,13 +103,16 @@ export default async function SecurityPage() {
             <SettingsRow
               action={
                 security.password_changed_at ? (
-                  <Link className={outlineLink} href="/password">
+                  <Link className={outlineLink} href="/security/password">
                     Change
                   </Link>
                 ) : (
-                  <Link className={outlineLink} href="/verify-email">
+                  <a
+                    className={outlineLink}
+                    href={authPageUrl("/verify-email")}
+                  >
                     Add a password
-                  </Link>
+                  </a>
                 )
               }
               description={
@@ -124,13 +131,12 @@ export default async function SecurityPage() {
             <SettingsRow
               action={
                 security.google_configured && !security.google_linked ? (
-                  <Link
+                  <a
                     className={outlineLink}
-                    href="/google/start"
-                    prefetch={false}
+                    href={authPageUrl("/google/start")}
                   >
                     Connect
-                  </Link>
+                  </a>
                 ) : null
               }
               description={
@@ -150,7 +156,7 @@ export default async function SecurityPage() {
 
           <SettingsSection title="Email address">
             <EmailChangeSettings
-              currentEmail={account.user.email}
+              currentEmail={session.user.email}
               hasPassword={security.has_password}
             />
           </SettingsSection>
@@ -160,6 +166,6 @@ export default async function SecurityPage() {
           Security details could not be loaded. Refresh to try again.
         </p>
       )}
-    </AccountLayout>
+    </AccountPage>
   );
 }

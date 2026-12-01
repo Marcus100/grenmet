@@ -3,11 +3,10 @@ import type { SecuritySessionPublic } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { revokeSecuritySession } from "../security/actions";
+import { revokeSecuritySession } from "../actions";
 import { SessionsList } from "./sessions-list";
 
-vi.mock("../security/actions", () => ({ revokeSecuritySession: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("../actions", () => ({ revokeSecuritySession: vi.fn() }));
 
 const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
