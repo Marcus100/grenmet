@@ -483,6 +483,94 @@ Two limits:
 **Web public settings.** A wrong site, API or Sentry value is fixed
 by correcting the GitHub environment variable and redeploying; no rebuild.
 
+### Automatic rollback
+
+When a published release passes container health but fails external acceptance
+(the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
+redeploy the previous release (issue #2338). It is **off** until the owner sets
+the repository variable `AUTO_ROLLBACK_ENABLED` to `true`
+(`gh variable set AUTO_ROLLBACK_ENABLED --body true`). To turn it off, delete the
+variable or set it to anything else; a failed release then waits for a person,
+as before.
+
+How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
+
+1. `deploy.yml` passes the failed `core.sh` phase to the pipeline as its
+   `failed_phase` output. Only `smoke` is rolled back. Any other phase is never
+   rolled back (the rolling start already keeps the old container when a new
+   one never becomes healthy, and an earlier failure leaves the previous
+   release serving), but it is still reported: the job opens or updates the
+   incident issue naming the phase, with "no automatic rollback for this
+   phase", and fails the run. An unknown phase (the deploy failed but reported
+   none) is reported the same way.
+2. The rollback target is the newest published `vX.Y.Z` below the failed tag
+   that production accepted, which means its API image carries the release tag
+   (`publish-tags` sets it only after a successful deploy). Drafts, prereleases
+   and earlier releases that themselves failed in production are passed over;
+   if none was accepted, it stops.
+3. If any Alembic migration **added** between the two tags (the main history
+   and every domain history) has a `CONTRACT = ` marker, it stops: the previous
+   code may not run on the contracted schema ("Database" above). Expand-only
+   migrations are safe to leave in place. A migration file the previous release
+   already shipped was applied while it was live, so a later edit to it does not
+   count. Rename detection is off, so a renamed (and possibly edited) migration
+   counts as added and is checked.
+4. It rolls back at most once per failed release. Before it starts the rollback
+   it writes a marker into the `incident` issue for that release; a re-run that
+   finds the marker stops instead. Only a marker written by the Actions bot
+   counts.
+5. The previous release's own Deploy workflow must have the stale-rollback
+   guard (the `expected_current_sha` input, below); an older release stops. So
+   automatic rollback first works once the release that added the guard is
+   itself the release being rolled back to.
+
+On `rollback` it reads the digests production accepted for the previous release
+from its release image tags (`<image>:vX.Y.Z`; `publish-tags` sets them only
+after a successful production deploy, so they are the digests that release's
+promotion summary lists) and dispatches **Deploy** on the previous tag with
+`image_tag=sha-<commit>` and those digests. Deploy runs from the previous tag, so
+`validate-ref.sh` and that release's own Compose definition apply: it is the
+manual "Rollback by digest" above, done by the pipeline. It cannot call Deploy as
+a reusable workflow from the release run, because that run's commit is the
+failed release and Deploy requires the image commit to match it.
+
+**Stale-rollback guard.** The dispatch also passes `expected_current_sha`, the
+failed release's commit. The rollback run waits for the owner's approval, and
+production may move on meanwhile, for example when someone deploys a fix by
+hand. Before it changes anything (its first phase, `current-release`), `core.sh`
+checks that every running `api` container still runs that commit: its image is
+tagged `production-sha-<commit>`, or its `SENTRY_RELEASE` is the commit. If not,
+it stops with "production is no longer on <commit> (the failed release this
+rollback replaces); this rollback is stale and was not applied" and nothing is
+changed. A manual Deploy leaves the input empty and skips the check.
+
+What a person still does:
+
+- **Approve the rollback deploy.** The `production` environment's required
+  reviewer applies to the rollback too; the incident issue links the run. The
+  pipeline waits up to two hours for it to finish and holds the `prod-pipeline`
+  queue meanwhile, so a newer release waits behind it. If the wait times out or
+  the job fails or is cancelled first while the rollback run still waits for
+  approval, the job cancels that run, so a stale run can never be approved later
+  on top of a newer release; the rollback is then done by hand if still needed.
+  A run that is already deploying is never cancelled (that could leave production
+  half-deployed): the incident says it is still running and must be checked. A
+  failed cancel is reported in the incident too: cancel that run by hand.
+- **Read the `incident` issue.** It is opened or updated for every failed
+  production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
+  the GitHub app. It says whether the rollback finished, stopped (a phase
+  other than acceptance, no earlier accepted release, a contract migration, a
+  previous release without the stale-rollback guard, or already rolled back
+  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  `current-release`. A stop or a failure fails the pipeline
+  run.
+- **Fix forward.** The failed release stays published, but `latest` and the
+  release image tags never move to it. Ship the fix in a new release.
+
+The rollback never undoes a database migration, and the older image's prestart
+can still refuse to start ("Database" above); that shows as a failed rollback
+deploy, and the incident says so.
+
 ### Reverting pay after acceptance (bookings)
 
 Migration `bookingpayafteraccept20261126` adds `bookings.booking.pay_after_acceptance`

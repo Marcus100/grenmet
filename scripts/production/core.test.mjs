@@ -131,6 +131,13 @@ case "$*" in
     exit 0 ;;
 esac
 case "$*" in
+  # Stale-rollback guard: the running api containers and what they run.
+  "ps -q --filter label=com.docker.compose.project=test --filter label=com.docker.compose.service=api")
+    [[ -z "$TEST_CURRENT_API" ]] || printf '%s\\n' $TEST_CURRENT_API
+    exit 0 ;;
+  "inspect --format {{.Config.Image}}|"*)
+    echo "\${TEST_CURRENT_IMAGE:-}|\${TEST_CURRENT_RELEASE:-}"
+    exit 0 ;;
   *"login"*"--password-stdin"*) cat > /dev/null ;;
   "info --format"*) echo /var/lib/docker ;;
   "version --format"*) echo "\${TEST_ENGINE_VERSION-29.4.2}" ;;
@@ -204,6 +211,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
       join(root, "bin/node"),
       `#!/bin/bash
 [[ "$*" != *smoke.mjs* ]] || echo smoke >> "$TEST_LOG"
+[[ -z "$TEST_SMOKE_FAIL" || "$*" != *smoke.mjs* ]] || exit 1
 [[ -z "$TEST_NO_MIGRATIONS" || "$*" != *"--print migration"* ]] || exit 0
 [[ "$*" != *--print* ]] || exec "${process.execPath}" "$@"
 `,
@@ -254,6 +262,11 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           TEST_CANCEL_SERVICE: "",
           TEST_EXTRA_IMAGE: "",
           TEST_ROOT: root,
+          TEST_SMOKE_FAIL: "",
+          EXPECTED_CURRENT_SHA: "",
+          TEST_CURRENT_API: "",
+          TEST_CURRENT_IMAGE: "",
+          TEST_CURRENT_RELEASE: "",
           TEST_PINNED_SUBNET: "",
           TEST_LIVE_SUBNET: "",
           ROLLOUT_SETTLE_SECONDS: "0",
@@ -530,6 +543,129 @@ test("a failed migration names the migrations phase", () => {
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, FAILED_MIGRATIONS);
+});
+
+// The production pipeline rolls back only a release that failed external
+// acceptance, and reads which phase failed from this step output (issue #2338).
+function failedPhaseOutput(extraEnv) {
+  const dir = mkdtempSync(join(tmpdir(), "core-output-"));
+  try {
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const { result } = runDeploy({
+      environment: "production",
+      extraEnv: { ...extraEnv, GITHUB_OUTPUT: output },
+    });
+    return { result, output: readFileSync(output, "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a failed external acceptance reports the smoke phase as a step output", () => {
+  const { result, output } = failedPhaseOutput({ TEST_SMOKE_FAIL: "1" });
+  assert.notEqual(result.status, 0);
+  assert.ok(output.includes("failed_phase=smoke\n"), output);
+});
+
+test("a failure before acceptance reports its own phase, and success reports none", () => {
+  const failed = failedPhaseOutput({ TEST_FAILURE: "migration" });
+  assert.notEqual(failed.result.status, 0);
+  assert.ok(failed.output.includes("failed_phase=migrations\n"), failed.output);
+  const passed = failedPhaseOutput({});
+  assert.equal(passed.result.status, 0, passed.result.stderr);
+  assert.equal(passed.output.includes("failed_phase="), false);
+});
+
+// Stale-rollback guard (issue #2338): an automatic rollback applies only while
+// production still runs the failed release it replaces.
+const FAILED_COMMIT = "f".repeat(40);
+const STALE_ROLLBACK =
+  /production is no longer on f{40} \(the failed release this rollback replaces\); this rollback is stale and was not applied/u;
+
+function rollbackDeploy(current) {
+  return runDeploy({
+    environment: "production",
+    extraEnv: { EXPECTED_CURRENT_SHA: FAILED_COMMIT, ...current },
+  });
+}
+
+test("a rollback whose failed release still runs goes ahead", () => {
+  for (const current of [
+    {
+      TEST_CURRENT_API: "api1",
+      TEST_CURRENT_IMAGE: `ghcr.io/example/api:production-sha-${FAILED_COMMIT}@sha256:abc`,
+    },
+    { TEST_CURRENT_API: "api1 api2", TEST_CURRENT_RELEASE: FAILED_COMMIT },
+  ]) {
+    const { result, calls } = rollbackDeploy(current);
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.ok(calls.includes("smoke"));
+  }
+});
+
+test("a stale rollback stops before anything changes", () => {
+  const newer = "e".repeat(40);
+  for (const current of [
+    // Someone deployed a fix while the rollback waited for approval.
+    {
+      TEST_CURRENT_API: "api1",
+      TEST_CURRENT_IMAGE: `ghcr.io/example/api:production-sha-${newer}@sha256:abc`,
+      TEST_CURRENT_RELEASE: newer,
+    },
+    // One of two api containers already runs something else.
+    { TEST_CURRENT_API: "api1 api2", TEST_CURRENT_RELEASE: "" },
+    // Nothing is running, so nothing proves the failed release is live.
+    { TEST_CURRENT_API: "" },
+  ]) {
+    const { result, calls } = rollbackDeploy(current);
+    assert.notEqual(result.status, 0, JSON.stringify(current));
+    assert.match(result.stdout, STALE_ROLLBACK);
+    for (const change of [
+      "render-env.py",
+      "login",
+      "image prune",
+      " pull",
+      " up -d",
+      "run --rm",
+      "smoke",
+    ])
+      assert.equal(calls.includes(change), false, `${change} ran`);
+  }
+});
+
+test("a stale rollback reports its own phase, and a malformed commit is refused", () => {
+  const dir = mkdtempSync(join(tmpdir(), "core-output-"));
+  try {
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const { result } = runDeploy({
+      environment: "production",
+      extraEnv: {
+        EXPECTED_CURRENT_SHA: FAILED_COMMIT,
+        TEST_CURRENT_API: "api1",
+        GITHUB_OUTPUT: output,
+      },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      readFileSync(output, "utf8").includes("failed_phase=current-release\n")
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const { result, calls } = runDeploy({
+    environment: "production",
+    extraEnv: { EXPECTED_CURRENT_SHA: "v1.17.0" },
+  });
+  assert.equal(result.status, 2);
+  assert.equal(calls.includes("render-env.py"), false);
+});
+
+test("a deploy without an expected release never reads the running containers", () => {
+  const { result, calls } = runDeploy({ environment: "production" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(calls.includes("com.docker.compose.service=api"), false);
 });
 
 // A lock timeout rolls the whole Alembic upgrade back, so re-running the service is
