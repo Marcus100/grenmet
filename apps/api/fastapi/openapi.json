@@ -418,7 +418,7 @@
           "login"
         ],
         "summary": "Check the staff gate",
-        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification).",
+        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.",
         "operationId": "authGetStaffMe",
         "responses": {
           "200": {
@@ -426,7 +426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserPublic"
+                  "$ref": "#/components/schemas/StaffMePublic"
                 }
               }
             }
@@ -142008,6 +142008,130 @@
         ],
         "title": "StaffInput"
       },
+      "StaffMePublic": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "is_superuser": {
+            "type": "boolean",
+            "title": "Is Superuser",
+            "default": false
+          },
+          "cms_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
+          "registration_pending": {
+            "type": "boolean",
+            "title": "Registration Pending",
+            "default": false
+          },
+          "staff_access_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Access Requested At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "console_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Console Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "username",
+          "first_name",
+          "last_name",
+          "id",
+          "created_at",
+          "updated_at",
+          "full_name",
+          "console_keys"
+        ],
+        "title": "StaffMePublic",
+        "description": "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
+      },
       "StaffOrganiserRow": {
         "properties": {
           "organiser_id": {
@@ -150633,7 +150757,7 @@
             "default": false
           },
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "registration_pending": {
             "type": "boolean",
@@ -150973,7 +151097,7 @@
       "UserUpdate": {
         "properties": {
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "email": {
             "anyOf": [
@@ -154279,6 +154403,15 @@
           "online_ledger_mismatch"
         ]
       },
+      "StaffMePublicPropertiesCmsAccessEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "writer",
+          "publisher"
+        ],
+        "default": "none"
+      },
       "StationCreatePropertiesSourceKindEnum": {
         "type": "string",
         "enum": [
@@ -154377,15 +154510,6 @@
           "out_of_area",
           "duplicate"
         ]
-      },
-      "UserPublicPropertiesCmsAccessEnum": {
-        "type": "string",
-        "enum": [
-          "none",
-          "writer",
-          "publisher"
-        ],
-        "default": "none"
       },
       "VerificationCaseOwnerPropertiesRoleEnum": {
         "type": "string",
