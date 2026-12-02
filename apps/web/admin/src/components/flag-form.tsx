@@ -45,7 +45,7 @@ export function FlagForm({ flag }: { flag?: FeatureFlagAdmin }) {
   const environments = chosenEnvironments(state, flag);
   return (
     <>
-      {state.stepUp ? <StepUpForm /> : null}
+      {state.stepUp ? <StepUpForm attempt={state} /> : null}
       <form action={action} className="mt-3 grid max-w-md gap-3">
         {state.message ? (
           <div className="rounded-md border px-3 py-2 text-sm" role="alert">
