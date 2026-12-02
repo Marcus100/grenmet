@@ -378,12 +378,12 @@ async def test_refund_and_status(stripe_env: StripeStub) -> None:
     assert (await provider.fetch_status(_intent())).status == "succeeded"
 
 
-async def test_refund_sends_the_full_balance_marker_only_when_true(
+async def test_refund_always_sends_the_full_balance_marker(
     stripe_env: StripeStub,
 ) -> None:
     provider = StripeProvider()
     await provider.refund(_intent(), 1200, uuid.uuid4())
-    assert "metadata[requested_full_balance]" not in stripe_env.form()
+    assert stripe_env.form()["metadata[requested_full_balance]"] == "false"
     await provider.refund(_intent(), 1200, uuid.uuid4(), requested_full_balance=True)
     assert stripe_env.form()["metadata[requested_full_balance]"] == "true"
 

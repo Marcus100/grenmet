@@ -482,12 +482,13 @@ class StripeProvider:
             "amount": str(amount_minor),
             "metadata[refund_id]": str(refund_id),
             "metadata[intent_id]": str(intent.id),
+            # Always sent, true or false: the exact request shape release v1.17.0
+            # sends, so a replay of one of its refunds under `refund-<id>` carries
+            # identical parameters (#2293).
+            "metadata[requested_full_balance]": (
+                "true" if requested_full_balance else "false"
+            ),
         }
-        if requested_full_balance:
-            # Sent only when true: a refund made before this field existed (and every
-            # explicit-amount refund) never carried it, so replaying one under its
-            # `refund-<id>` key sends the same parameters Stripe stored (#2293).
-            data["metadata[requested_full_balance]"] = "true"
         if intent.connected_account_id:
             # The refund belongs to the business's account; the platform fee is
             # refunded only when the owner's setting says so (default: kept).
