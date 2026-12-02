@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -399,6 +399,10 @@ async def unlink_account(
             contact.user_id = None
             if account_deleted:
                 contact.former_user_id = user_id
+            else:
+                # The account lives on, so keep only a keyed hash: a later erasure
+                # uses it to hide the account's unlinked orders (#2297).
+                contact.last_account_hash = hash_account_id(user_id)
             await _record_account_marker(
                 session, contact, "unlink_account", {"account": ("linked", "unlinked")}
             )
@@ -518,6 +522,7 @@ async def merge_contacts(
     keep.user_id = keep.user_id or drop.user_id
     # A merge must not lose the handle a deleted account left (#2007).
     keep.former_user_id = keep.former_user_id or drop.former_user_id
+    keep.last_account_hash = keep.last_account_hash or drop.last_account_hash
     if keep.user_id is not None:
         # A live link wins: a stale handle beside it would let deleting the old
         # account (with its opt-in) erase the new owner's record.
@@ -587,7 +592,12 @@ async def erase_contact(
     """
     # Lock the row and re-read it: a save in another domain that holds this contact
     # (bookings' private notes, #2071) finishes first, and this erase sees its result.
-    await session.refresh(contact, with_for_update=True)
+    try:
+        await session.refresh(contact, with_for_update=True)
+    except InvalidRequestError as exc:
+        # A merge deleted this contact while the erase waited for its lock (#2296).
+        # SQLAlchemy raises ObjectDeletedError, an InvalidRequestError, on the refresh.
+        raise ContactNotFoundError from exc
     if contact.erased_at is not None:
         # Erasing again applies today's rules: a domain hook registered after this
         # contact was erased must reach its copies too (#2028). The hooks are
@@ -625,6 +635,10 @@ async def erase_contact(
     linked_account = contact.user_id or contact.former_user_id
     if linked_account is not None:
         contact.erased_account_hash = hash_account_id(linked_account)
+    elif contact.last_account_hash is not None:
+        # No current link: the account changed its email after it was unlinked (#2297).
+        contact.erased_account_hash = contact.last_account_hash
+    contact.last_account_hash = None
     contact.user_id = None
     contact.former_user_id = None
     contact.erased_at = utc_now()
