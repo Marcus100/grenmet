@@ -28,24 +28,22 @@ describe("docs sitemap", () => {
     ]);
   });
 
-  it("never lists sign-in, API or runtime endpoints", () => {
+  it("lists no sign-in, API or runtime endpoints", () => {
     const urls = buildSitemap(SITE, ["index"]).map((entry) => entry.url);
     for (const url of urls) {
       const path = new URL(url).pathname;
-      for (const prefix of PRIVATE_DISALLOW) {
-        expect(path.startsWith(prefix)).toBe(false);
-      }
+      expect(path.startsWith("/api/")).toBe(false);
+      expect(path.startsWith("/auth/")).toBe(false);
     }
+    expect(PRIVATE_DISALLOW).toEqual([]);
   });
 });
 
 describe("docs robots", () => {
-  it("disallows the API, sign-in and runtime config and names the docs sitemap", () => {
+  it("allows every page and names the docs sitemap", () => {
     const result = robots();
     expect(result.sitemap).toBe("https://docs.barrels.gd/sitemap.xml");
     const disallow = (result.rules as { disallow: string[] }).disallow;
-    expect(disallow).toEqual(
-      expect.arrayContaining(["/api/", "/auth/", "/runtime-env.js"])
-    );
+    expect(disallow).toEqual([]);
   });
 });

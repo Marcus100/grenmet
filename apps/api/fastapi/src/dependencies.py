@@ -416,6 +416,33 @@ async def get_current_mfa_superuser(
 MfaAdminUser = Annotated[User, Depends(get_current_mfa_superuser)]
 
 
+async def get_step_up_superuser(
+    admin: MfaAdminUser, session: SessionDep, token: TokenDep
+) -> User:
+    """``MfaAdminUser`` on a barrels-admin session that stepped up in the last
+    ``AUTH_STEP_UP_MAX_AGE_MINUTES`` (ADR-0070). Otherwise 403 ``step_up_required``."""
+    from src.auth import step_up
+
+    await step_up.require_step_up(session, admin, token)
+    return admin
+
+
+StepUpAdminUser = Annotated[User, Depends(get_step_up_superuser)]
+
+
+async def require_console_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """Route dependency for role writes: step-up, except the GMS portal's own app
+    session (temporary, ADR-0070 step 6, #2274). A sid-less token is refused."""
+    from src.auth import step_up
+
+    await step_up.require_step_up_on_console(session, current_user, token)
+
+
+ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
+
+
 async def get_current_mfa_user_manager(
     current_user: CurrentUser, session: SessionDep, token: TokenDep
 ) -> User:

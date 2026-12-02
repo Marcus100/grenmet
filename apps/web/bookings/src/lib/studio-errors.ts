@@ -266,9 +266,45 @@ export function settingsFailure(error: unknown): StudioFailure {
 }
 
 /**
+ * A 429 on an upload: the daily byte limit (code `UPLOAD_DAILY_LIMIT`, whose
+ * detail says "try again tomorrow") or the per-minute request limit, whose body
+ * has no detail. "Try again in a moment" would be wrong advice for the first.
+ */
+function uploadLimitFailure(
+  data: unknown,
+  what: "logo" | "cover photo" | "photograph"
+): StudioFailure {
+  const code =
+    typeof data === "object" && data !== null && "code" in data
+      ? data.code
+      : undefined;
+  // The API's code for an account past its daily upload bytes (#2346).
+  if (code !== "UPLOAD_DAILY_LIMIT") {
+    return {
+      kind: "unavailable",
+      message: "Too many uploads in a short time.",
+      nextStep: `Wait a minute, then upload the ${what} again.`,
+    };
+  }
+  const text = detailText(data);
+  let message = "Your account has reached today's upload limit.";
+  if (text !== "") {
+    message = text.endsWith(".") ? text : `${text}.`;
+  }
+  return {
+    kind: "unavailable",
+    message,
+    nextStep:
+      what === "photograph"
+        ? "Your other settings are not affected."
+        : `You can still save the profile without a new ${what}.`,
+  };
+}
+
+/**
  * A logo upload that failed at the start, the transfer or the confirm step. The
  * API's own sentences are already plain ("The image has too many pixels"), so a
- * 409 or 422 shows them; anything else is a generic retry.
+ * 409 or 422 shows them, a 429 names the limit; anything else is a generic retry.
  */
 export function logoUploadFailure(
   error: unknown,
@@ -305,6 +341,8 @@ export function logoUploadFailure(
         nextStep: "Choose a different image and try again.",
       };
     }
+    case 429:
+      return uploadLimitFailure(error.data, what);
     case 503:
       // A gallery photograph is its own record, saved the moment it is added, so
       // "save the profile without it" would be wrong advice for one.

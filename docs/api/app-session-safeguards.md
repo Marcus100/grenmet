@@ -67,7 +67,9 @@ app. Own-account routes admit it; every other app's token gets 401.
   mint access to another app. The account app cannot leave `account` (403), and the app
   list hides it.
 - `OwnAccountUser` / `RateLimitedOwnAccountUser`: profile and photo routes,
-  `PATCH /auth/users/me` and `POST /auth/users/me/email-change/code`. For full tokens these
+  `PATCH /auth/users/me`, `POST /auth/users/me/email-change/code`,
+  `DELETE /auth/users/me` (delete my account; still refused for a superuser and while
+  employed, and it needs a sign-in from the last 10 minutes: `recent_sign_in_required`) and `GET`/`PUT /notifications/preferences` (#2272 slice 4). For full tokens these
   keep every `CurrentUser` check (active, staff-approved, privileged MFA).
 - `OwnAccountAnyUser` / `RateLimitedOwnAccountAnyUser`: `/auth/users/me` GET, the staff
   request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,
@@ -78,5 +80,18 @@ app. Own-account routes admit it; every other app's token gets 401.
   authenticator pass and staff without one get 403, as with a full token.
   `OwnAccountAnyUser` keeps no gate, like `AccountUser`.
 
+- Organisation screens (slice 3): `GET /organisations/mine` and
+  `POST /organisations/invitations/accept` use `OwnAccountAnyUser` (same checks as
+  `AccountUser` for a full token; membership is the person's own). The organisation rewards
+  routes (`/rewards/programs`, `/rewards/redemptions/confirm`, every `/rewards/org/*`) use
+  `require_org_app("rewards", ..., session_app="account")` and
+  `org_or_key("rewards", ..., session_app="account")` (`rewards/dependencies.py`). The
+  account token resolves through `resolve_org_caller` (active, eligible for `account`), then
+  the unchanged `X-Barrels-Organisation` membership, role (member read, admin write) and
+  `rewards` entitlement checks. There is no privileged-MFA gate on these, as for a full
+  account token. A bookings, events or any other app's token is 401, also for a member of the
+  organisation. An organisation API key (`bk_`) still takes its own path.
+
 Tests: `tests/auth/test_account_app_session.py` refuses a bookings token and admits the
-account token on every route above.
+account token on every route above, and runs memberships, rewards reads and writes and the
+venue code end to end with a real account-app token and an organisation header.

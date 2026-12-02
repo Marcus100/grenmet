@@ -1,4 +1,5 @@
 import { getBookingIcs } from "@/lib/booking-api";
+import { isBusinessSlug } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -6,10 +7,13 @@ export const dynamic = "force-dynamic";
 // stay on the server. No logic of our own.
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ token: string }> }
+  { params }: { params: Promise<{ slug: string; token: string }> }
 ): Promise<Response> {
-  const { token } = await params;
-  const text = await getBookingIcs(token);
+  const { slug, token } = await params;
+  if (!isBusinessSlug(slug)) {
+    return new Response("Not found", { status: 404 });
+  }
+  const text = await getBookingIcs(token, slug);
   if (text === null) {
     return new Response("Not found", { status: 404 });
   }

@@ -779,6 +779,12 @@ class ApiUnderTest:
             "AUTH_TOTP_ENCRYPTION_KEYS": json.dumps(
                 [base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()]
             ),
+            # The API refuses to start outside local without these
+            # (apps/api/fastapi/src/startup_secrets.py); throwaway, distinct values.
+            "EMAIL_HASH_PEPPER": secrets.token_urlsafe(48),
+            "GAA_ADMIN_SSO_CLIENT_SECRET": "drill-gaa-" + secrets.token_urlsafe(48),
+            "CMS_SSO_CLIENT_SECRET": "drill-cms-" + secrets.token_urlsafe(48),
+            # TRUSTED_WEB_SECRET stays unset: optional, and no web host calls the drill API.
         }
         for variable, database in API_DATABASE_VARIABLES.items():
             if database in self.databases:

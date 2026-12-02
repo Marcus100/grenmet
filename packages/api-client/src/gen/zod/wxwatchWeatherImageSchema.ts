@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const wxwatchWeatherImagePathStoragePathSchema = z.string();
@@ -32,6 +33,11 @@ export const wxwatchWeatherImageStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const wxwatchWeatherImageStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const wxwatchWeatherImageResponseSchema = z.unknown();
 
 export const wxwatchWeatherImageErrorSchema = z.union([
@@ -41,6 +47,7 @@ export const wxwatchWeatherImageErrorSchema = z.union([
   wxwatchWeatherImageStatus403Schema,
   wxwatchWeatherImageStatus404Schema,
   wxwatchWeatherImageStatus422Schema,
+  wxwatchWeatherImageStatus429Schema,
 ]);
 
 export const wxwatchWeatherImagePathSchema = z.object({

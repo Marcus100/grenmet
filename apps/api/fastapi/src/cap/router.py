@@ -149,9 +149,11 @@ async def read_escalation(
 )
 async def create_escalation(
     *,
+    # The caller is checked before either database session opens, so a
+    # logged-out request is refused even when the weather database is down.
+    current_user: CurrentUser,
     session: SessionDep,
     weather_session: AuthoringSessionDep,
-    current_user: CurrentUser,
     payload: CapEscalationCreate,
     response: Response,
 ) -> CapEscalationPublic:

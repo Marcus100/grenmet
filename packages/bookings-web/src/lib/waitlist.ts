@@ -25,6 +25,7 @@ export const WAITLIST_CONFIRMATION =
 /** The stable codes the join form reports, each with plain wording. */
 export type WaitlistFailureCode =
   | "closed"
+  | "day_closed"
   | "full"
   | "verification"
   | "invalid"
@@ -106,6 +107,8 @@ export interface WaitlistActions {
 const MESSAGES: Record<WaitlistFailureCode, string> = {
   closed:
     "This business is not taking waitlist requests right now. Please contact the business, or try again later.",
+  day_closed:
+    "The business is not open on this day, so there is no waitlist for it. Choose another day to see its times.",
   full: "You already have three open waitlist requests with this business. Use the leave link in one of their emails to free a place before you add another.",
   verification:
     "Please confirm your email address with the code we send you, then join the waitlist again.",
@@ -150,6 +153,9 @@ export function classifyWaitlistFailure(
     marker.code === mark || (marker.detail?.includes(mark) ?? false);
   if (status === 409 && says("WAITLIST_CLOSED")) {
     return waitlistFailure("closed");
+  }
+  if (status === 409 && says("WAITLIST_DAY_CLOSED")) {
+    return waitlistFailure("day_closed");
   }
   if (status === 409 && says("WAITLIST_FULL")) {
     return waitlistFailure("full");

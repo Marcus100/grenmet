@@ -3,8 +3,8 @@
  * Do not edit manually.
  */
 
+import type { AdminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
 import type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
-import type { AdminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
 
 /**
  * @description One person row for the admin people screen. Contains no secrets, password
@@ -20,7 +20,7 @@ export type AdminPersonPublic = {
   id: string;
   full_name: string;
   email: string;
-  status: AdminPersonPublicPropertiesStatusEnum;
+  status: AdminPersonDetailPropertiesStatusEnum;
   is_superuser: boolean;
   organisations?: AdminPersonOrganisation[];
   role_names?: string[];

@@ -16,6 +16,7 @@ import { PrintixAccessSection } from "@/components/printix-section";
 import { SitesLoading } from "@/components/site-panels";
 import { SitesSection } from "@/components/sites-section";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import {
   getOrganisation,
   getOrganisationHistory,
@@ -79,6 +80,7 @@ export default async function OrganisationPage({
           {notice.text}
         </p>
       ) : null}
+      <StepUpPrompt code={noticeCode} />
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">
           {organisation.name}

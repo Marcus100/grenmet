@@ -199,6 +199,93 @@
         }
       }
     },
+    "/api/v1/auth/sessions/me/step-up": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Step up this admin session",
+        "description": "Verify a current authenticator code on a barrels-admin session that already passed two-step sign-in. Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
+        "operationId": "authStepUpSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired authenticator code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/sessions/refresh": {
       "post": {
         "tags": [
@@ -792,7 +879,7 @@
           "users"
         ],
         "summary": "Delete current user",
-        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
+        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
         "operationId": "authDeleteUserMe",
         "requestBody": {
           "content": {
@@ -828,7 +915,7 @@
             }
           },
           "403": {
-            "description": "Superuser cannot delete own account, or the person is still employed (contact HR first)",
+            "description": "Superuser cannot delete own account, the person is still employed (contact HR first), or the sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1915,7 +2002,7 @@
           "roles"
         ],
         "summary": "Create role",
-        "description": "Create a role (superuser only).",
+        "description": "Create a role (superuser only; the admin console also needs a recent step-up).",
         "operationId": "authCreateRole",
         "security": [
           {
@@ -2039,7 +2126,7 @@
           "roles"
         ],
         "summary": "Update role",
-        "description": "Update a role's name or description (superuser only).",
+        "description": "Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
         "operationId": "authUpdateRole",
         "security": [
           {
@@ -2106,7 +2193,7 @@
           "roles"
         ],
         "summary": "Delete role",
-        "description": "Delete a role (superuser only). Fails while any user still holds the role.",
+        "description": "Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
         "operationId": "authDeleteRole",
         "security": [
           {
@@ -2253,7 +2340,7 @@
           "permissions"
         ],
         "summary": "Create permission",
-        "description": "Create a permission (superuser only).",
+        "description": "Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).",
         "operationId": "authCreatePermission",
         "security": [
           {
@@ -3088,6 +3175,113 @@
         }
       }
     },
+    "/api/v1/auth/admin/roles/{role_id}/holders": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "List the holders of a role",
+        "description": "Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.",
+        "operationId": "authAdminListRoleHolders",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminRoleHolder_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, or no authenticator enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/admin/role-assignments": {
       "get": {
         "tags": [
@@ -3508,7 +3702,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/AdminPersonPublicPropertiesStatusEnum"
+                  "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
                 },
                 {
                   "type": "null"
@@ -3579,6 +3773,189 @@
           },
           "403": {
             "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/people/{user_id}": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Get one person",
+        "description": "The people-list fields plus plain role links and live assignments. Same admission as the list. Returns no secrets. Every read is audited as people_read.",
+        "operationId": "authAdminReadPerson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPersonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Person not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/organisations": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "List organisations for the grant picker",
+        "description": "Id and name only, name search, for granting an organisation role. Superusers only.",
+        "operationId": "authAdminListOrganisations",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminOrganisationOption_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, or no authenticator enrolled",
             "content": {
               "application/json": {
                 "schema": {
@@ -5293,10 +5670,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -5392,10 +5769,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -5522,10 +5899,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -5622,10 +5999,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -5721,10 +6098,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -5848,10 +6225,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -5975,10 +6352,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -6092,10 +6469,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -6191,10 +6568,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -6987,10 +7364,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -7094,10 +7471,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -7203,10 +7580,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -7330,10 +7707,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -7447,10 +7824,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -8395,10 +8772,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key.",
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
           }
         ],
         "responses": {
@@ -8494,10 +8871,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -8621,10 +8998,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "requestBody": {
@@ -8741,10 +9118,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key.",
+              "description": "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
+            "description": "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
           }
         ],
         "requestBody": {
@@ -8868,10 +9245,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -8985,10 +9362,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -9153,10 +9530,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -9295,10 +9672,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
           }
         ],
         "responses": {
@@ -38961,7 +39338,7 @@
           "notifications"
         ],
         "summary": "Read my bell and email preferences",
-        "description": "Per notification: whether the signed-in person gets it in the bell and by email. Urgent notifications always appear in the bell.",
+        "description": "Per notification the signed-in person can receive: whether they get it in the bell and by email. Only notifications their employment, roles or organisation memberships make them a recipient of are listed (a member of the public sees only their own, such as tickets). Urgent notifications always appear in the bell.",
         "operationId": "notificationsGetNotificationPreferences",
         "responses": {
           "200": {
@@ -39048,7 +39425,7 @@
             }
           },
           "400": {
-            "description": "Unknown notification, or an urgent or approval one that cannot be turned off",
+            "description": "Unknown notification or one the person cannot receive, or an urgent or approval one that cannot be turned off",
             "content": {
               "application/json": {
                 "schema": {
@@ -49170,7 +49547,7 @@
           "weather-images"
         ],
         "summary": "Weather Image",
-        "description": "Issue a short-lived download redirect scoped to the environment's wxwatch prefix.\n\nOnly PNG, JPEG, GIF and WebP names are accepted; anything else is a 400.",
+        "description": "Issue a short-lived download redirect scoped to the environment's wxwatch prefix.\n\nOnly PNG, JPEG, GIF and WebP names are accepted; anything else is a 400. At most\n600 a minute per account (429 after that).",
         "operationId": "wxwatchWeatherImage",
         "security": [
           {
@@ -49241,6 +49618,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many image links for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Wxwatchweatherimage"
                 }
               }
             }
@@ -49319,7 +49714,7 @@
           "storage"
         ],
         "summary": "Start an organisation upload",
-        "description": "Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`.",
+        "description": "Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`. At most 30 a minute per account, and the declared sizes count against a daily byte budget per account (429 after either).",
         "operationId": "storageCreateUpload",
         "security": [
           {
@@ -49402,6 +49797,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account, or its daily upload bytes are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagecreateupload"
+                }
+              }
+            }
           }
         }
       }
@@ -49412,7 +49825,7 @@
           "storage"
         ],
         "summary": "Confirm an organisation upload",
-        "description": "Checks the object exists with the declared type and size, then marks it complete.",
+        "description": "Checks the object exists with the declared type and size, then marks it complete. At most 30 a minute per account (429 after that).",
         "operationId": "storageCompleteUpload",
         "security": [
           {
@@ -49505,6 +49918,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagecompleteupload"
+                }
+              }
+            }
           }
         }
       }
@@ -49515,7 +49946,7 @@
           "storage"
         ],
         "summary": "Get a short-lived link to a file",
-        "description": "Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist.",
+        "description": "Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist. At most 120 a minute per account (429 after that).",
         "operationId": "storageGetFile",
         "security": [
           {
@@ -49605,6 +50036,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagegetfile"
+                }
+              }
+            }
           }
         }
       }
@@ -88945,6 +89394,153 @@
         "title": "AdminActivation",
         "description": "The operator vouches for the exact address they saw on the account."
       },
+      "AdminOrganisationOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AdminOrganisationOption",
+        "description": "Id and name only, for the organisation picker."
+      },
+      "AdminPersonAssignment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Name"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role_id",
+          "role_name",
+          "organisation_id",
+          "since"
+        ],
+        "title": "AdminPersonAssignment",
+        "description": "A live organisation role assignment held by one person."
+      },
+      "AdminPersonDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
+          },
+          "is_superuser": {
+            "type": "boolean",
+            "title": "Is Superuser"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonOrganisation"
+            },
+            "type": "array",
+            "title": "Organisations"
+          },
+          "role_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Role Names"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "role_links": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonRoleLink"
+            },
+            "type": "array",
+            "title": "Role Links"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonAssignment"
+            },
+            "type": "array",
+            "title": "Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "status",
+          "is_superuser",
+          "created_at"
+        ],
+        "title": "AdminPersonDetail",
+        "description": "One person with the plain role links and live assignments behind role_names."
+      },
       "AdminPersonOrganisation": {
         "properties": {
           "organisation_id": {
@@ -88989,7 +89585,7 @@
             "title": "Email"
           },
           "status": {
-            "$ref": "#/components/schemas/AdminPersonPublicPropertiesStatusEnum"
+            "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
           },
           "is_superuser": {
             "type": "boolean",
@@ -89038,6 +89634,97 @@
         ],
         "title": "AdminPersonPublic",
         "description": "One person row for the admin people screen. Contains no secrets, password\nhashes, phone numbers or authenticator data."
+      },
+      "AdminPersonRoleLink": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id",
+          "role_name"
+        ],
+        "title": "AdminPersonRoleLink",
+        "description": "A plain role link (no organisation) held by one person."
+      },
+      "AdminRoleHolder": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Name"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "full_name",
+          "email"
+        ],
+        "title": "AdminRoleHolder",
+        "description": "One holder of a role. ``assignment_id`` and the organisation are set for\norganisation assignments; a plain link has neither and no recorded date."
       },
       "AdminRoleHolderGrant": {
         "properties": {
@@ -124379,6 +125066,42 @@
         ],
         "title": "PageFeedbackCreate"
       },
+      "PaginatedResponse_AdminOrganisationOption_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOrganisationOption"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[AdminOrganisationOption]"
+      },
       "PaginatedResponse_AdminPersonPublic_": {
         "properties": {
           "data": {
@@ -124414,6 +125137,42 @@
           "count"
         ],
         "title": "PaginatedResponse[AdminPersonPublic]"
+      },
+      "PaginatedResponse_AdminRoleHolder_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRoleHolder"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[AdminRoleHolder]"
       },
       "PaginatedResponse_AdminRolePublic_": {
         "properties": {
@@ -142471,6 +143230,42 @@
         ],
         "title": "StatutoryTablesPublic"
       },
+      "StepUpPublic": {
+        "properties": {
+          "step_up_verified_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Step Up Verified At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_up_verified_at",
+          "expires_at"
+        ],
+        "title": "StepUpPublic"
+      },
+      "StepUpRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "StepUpRequest",
+        "description": "An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."
+      },
       "StockLevelListPublic": {
         "properties": {
           "data": {
@@ -152287,7 +153082,7 @@
         ],
         "default": "member"
       },
-      "AdminPersonPublicPropertiesStatusEnum": {
+      "AdminPersonDetailPropertiesStatusEnum": {
         "type": "string",
         "enum": [
           "active",

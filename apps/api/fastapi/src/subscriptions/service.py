@@ -62,7 +62,9 @@ def _make_token(
     }
     if ttl is not None:
         claims["exp"] = datetime.now(UTC) + ttl
-    return jwt.encode(claims, auth_settings.SECRET_KEY, algorithm=_ALGORITHM)
+    return jwt.encode(
+        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=_ALGORITHM
+    )
 
 
 def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
@@ -71,7 +73,9 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
     An expired token raises ``jwt.ExpiredSignatureError`` so the caller can say
     "expired" instead of "invalid"."""
     try:
-        claims = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[_ALGORITHM])
+        claims = jwt.decode(
+            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[_ALGORITHM]
+        )
         if claims.get("purpose") != purpose:
             return None
         return uuid.UUID(str(claims["sub"]))
@@ -86,7 +90,7 @@ def _unverified_subscription_id(token: str, *, purpose: str) -> uuid.UUID | None
     try:
         claims = jwt.decode(
             token,
-            auth_settings.SECRET_KEY,
+            auth_settings.SECRET_KEY.get_secret_value(),
             algorithms=[_ALGORITHM],
             options={"verify_exp": False},
         )

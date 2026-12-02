@@ -24,7 +24,12 @@ URGENT = "test.urgent"
 
 
 def _register() -> None:
-    base = {"audience": "tests", "title": "T {{ n }}", "body": "B {{ n }}"}
+    base = {
+        "audience": "tests",
+        "receivers": events.EVERYONE,
+        "title": "T {{ n }}",
+        "body": "B {{ n }}",
+    }
     events.register(
         EventDef(key=CALM, label="Calm", description="d", variables=("n",), **base)
     )

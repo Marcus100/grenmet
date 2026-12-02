@@ -14,6 +14,7 @@ import {
 import { createFlag, deleteFlag, getFlag, updateFlag } from "@/lib/flags-api";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import { type STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // Validate, proxy to FastAPI (which owns the success-metric rule and the flag
 // cache) and either redirect with a fixed notice code or, for a rejected form,
@@ -33,7 +34,7 @@ async function staffToken(): Promise<string> {
   return gate.accessToken;
 }
 
-function done(code: FlagNoticeCode): never {
+function done(code: FlagNoticeCode | typeof STEP_UP_NOTICE): never {
   revalidatePath("/flags");
   redirect(`/flags?notice=${code}`);
 }
@@ -114,6 +115,10 @@ export async function saveFlagAction(
     const problem = await submit(token, flagId, formData);
     if (problem) return problem;
   } catch (error) {
+    // Nothing was saved. The form stays with what was typed and shows the code form.
+    if (stepUpRequired(error)) {
+      return { stepUp: true, values: collectValues(formData) };
+    }
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     if (error.status === NOT_FOUND) done("flag-missing");
@@ -134,6 +139,7 @@ export async function deleteFlagAction(formData: FormData): Promise<never> {
   try {
     await deleteFlag(token, flagId);
   } catch (error) {
+    if (stepUpRequired(error)) return done("step-up-required");
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     if (error.status === NOT_FOUND) return done("flag-missing");

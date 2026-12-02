@@ -44,7 +44,7 @@ def normalise_code(value: str) -> str:
 
 def _tag(code: str) -> str:
     digest = hmac.new(
-        auth_settings.SECRET_KEY.encode(),
+        auth_settings.SECRET_KEY.get_secret_value().encode(),
         f"events-ticket:{code}".encode(),
         hashlib.sha256,
     ).digest()[:_TAG_BYTES]

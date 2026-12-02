@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 import {
   FORBIDDEN_MESSAGES,
   forbiddenKind,
@@ -29,6 +30,8 @@ export interface InviteFormState {
   notice: string | null;
   /** Bumped on success so the fields are remounted empty. */
   resetKey: number;
+  /** The invite needs a step-up; the code form shows inline and the values are kept. */
+  stepUp: boolean;
   values: InviteFormValues;
 }
 
@@ -80,6 +83,7 @@ export async function inviteSuperuserAction(
       ...previous,
       message: parsed.message,
       notice: null,
+      stepUp: false,
       values: parsed.values,
     };
   }
@@ -88,6 +92,16 @@ export async function inviteSuperuserAction(
   try {
     await createSuperuserInvitation(token, parsed.value);
   } catch (error) {
+    // Nothing was sent. The typed values stay and the code form appears inline.
+    if (stepUpRequired(error)) {
+      return {
+        ...previous,
+        message: null,
+        notice: null,
+        stepUp: true,
+        values: parsed.values,
+      };
+    }
     if (!isAuthApiError(error)) throw error;
     if (error.status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
     // Refusals are expected outcomes; only a server fault is reported.
@@ -96,6 +110,7 @@ export async function inviteSuperuserAction(
       ...previous,
       message: refusal(error.status, error.detail),
       notice: null,
+      stepUp: false,
       values: parsed.values,
     };
   }
@@ -103,6 +118,7 @@ export async function inviteSuperuserAction(
     message: null,
     notice: INVITED_NOTICE,
     resetKey: previous.resetKey + 1,
+    stepUp: false,
     values: { email: "", reason: "" },
   };
 }
@@ -116,6 +132,7 @@ export async function revokeSuperuserInvitationAction(
   try {
     await revokeSuperuserInvitation(token, invitationId);
   } catch (error) {
+    if (stepUpRequired(error)) return done(STEP_UP_NOTICE);
     if (!isAuthApiError(error)) throw error;
     if (error.status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
     if (error.status === NOT_FOUND) return done("not-found");

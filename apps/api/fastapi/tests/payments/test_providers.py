@@ -8,12 +8,14 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from src.exceptions import AppException
 from src.payments import return_urls
 from src.payments.config import PaymentsConfig, payments_settings
 from src.payments.exceptions import (
     InvalidCallbackError,
+    PaymentsConflictError,
     ProviderRequestError,
     ProviderUnavailableError,
 )
@@ -84,7 +86,9 @@ async def test_a_live_key_never_sends_a_request(
         return httpx.Response(200, json={})
 
     monkeypatch.setattr(stripe_module, "_transport", httpx.MockTransport(handler))
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_live_realmoney")
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_live_realmoney")
+    )
     with pytest.raises(AppException) as raised:
         registry.get_provider("stripe")
     assert raised.value.status_code == 503
@@ -375,6 +379,32 @@ async def test_refund_and_status(stripe_env: StripeStub) -> None:
     assert (await provider.fetch_status(_intent())).status == "requires_payment"
     stripe_env.paid = True
     assert (await provider.fetch_status(_intent())).status == "succeeded"
+
+
+async def test_refund_always_sends_the_full_balance_marker(
+    stripe_env: StripeStub,
+) -> None:
+    provider = StripeProvider()
+    await provider.refund(_intent(), 1200, uuid.uuid4())
+    assert stripe_env.form()["metadata[requested_full_balance]"] == "false"
+    await provider.refund(_intent(), 1200, uuid.uuid4(), requested_full_balance=True)
+    assert stripe_env.form()["metadata[requested_full_balance]"] == "true"
+
+
+async def test_a_stripe_idempotency_mismatch_is_a_409_not_a_502(
+    monkeypatch: pytest.MonkeyPatch, stripe_env: StripeStub
+) -> None:
+    def mismatch(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={"error": {"type": "idempotency_error", "message": "secret detail"}},
+        )
+
+    monkeypatch.setattr(stripe_module, "_transport", httpx.MockTransport(mismatch))
+    with pytest.raises(PaymentsConflictError) as raised:
+        await StripeProvider().refund(_intent(), 1200, uuid.uuid4())
+    assert raised.value.status_code == 409
+    assert "secret detail" not in raised.value.message
 
 
 # --- manual ---------------------------------------------------------------------------------

@@ -21,6 +21,10 @@ _THROWAWAY_SECRETS = (
     ("POSTGRES_PASSWORD", 24),
     ("FIRST_SUPERUSER_PASSWORD", 24),
     ("SECRET_KEY", 48),
+    # The API refuses to start outside local without these (src/startup_secrets.py).
+    ("EMAIL_HASH_PEPPER", 48),
+    ("GAA_ADMIN_SSO_CLIENT_SECRET", 48),
+    ("CMS_SSO_CLIENT_SECRET", 48),
 )
 
 
@@ -40,6 +44,8 @@ def _scalar_registered_for(environment: str) -> bool:
         # Skips the TOTP key requirement; this probe never signs in.
         "AUTH_PRIVILEGED_MFA_MODE": "disabled",
         "BCRYPT_ROUNDS": "12",
+        # Optional; an ambient short value would stop the API outside local.
+        "TRUSTED_WEB_SECRET": "",
     }
     result = subprocess.run(
         [

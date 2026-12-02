@@ -8,6 +8,7 @@ import {
 const CONTACT_BUSINESS = /contact the business/u;
 const THREE_REQUESTS = /three open waitlist requests/u;
 const CONFIRM_EMAIL = /confirm your email address/u;
+const NOT_OPEN_ON_DAY = /not open on this day/u;
 
 describe("waitlist failures", () => {
   it("names the switched-off business by the API's stable code", () => {
@@ -18,6 +19,26 @@ describe("waitlist failures", () => {
     );
     expect(failure.code).toBe("closed");
     expect(failure.message).toMatch(CONTACT_BUSINESS);
+  });
+
+  it("says a closed day plainly, by the API's WAITLIST_DAY_CLOSED code", () => {
+    const failure = classifyWaitlistFailure(
+      409,
+      { code: "WAITLIST_DAY_CLOSED" },
+      "code-request"
+    );
+    expect(failure.code).toBe("day_closed");
+    expect(failure.message).toMatch(NOT_OPEN_ON_DAY);
+    expect(failure.message).not.toMatch(CONTACT_BUSINESS);
+  });
+
+  it("finds WAITLIST_DAY_CLOSED inside the detail text on the join", () => {
+    const failure = classifyWaitlistFailure(
+      409,
+      { detail: "WAITLIST_DAY_CLOSED: no working hours" },
+      "join"
+    );
+    expect(failure.code).toBe("day_closed");
   });
 
   it("finds WAITLIST_FULL inside the detail text when no code is sent", () => {

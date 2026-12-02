@@ -24,6 +24,7 @@ def register() -> None:
             title="New event: {{ title }}",
             body="{{ organiser }} published {{ title }} on {{ starts }}.",
             variables=("title", "organiser", "starts"),
+            receivers=events.EVERYONE,
         )
     )
     events.register(
@@ -35,6 +36,7 @@ def register() -> None:
             title="Cancelled: {{ title }}",
             body="{{ organiser }} cancelled {{ title }}, planned for {{ starts }}.",
             variables=("title", "organiser", "starts"),
+            receivers=events.EVERYONE,
             email_mutable=False,
         )
     )
@@ -47,6 +49,7 @@ def register() -> None:
             title="New time: {{ title }}",
             body="{{ organiser }} moved {{ title }} to {{ starts }}.",
             variables=("title", "organiser", "starts"),
+            receivers=events.EVERYONE,
             email_mutable=False,
         )
     )
@@ -59,6 +62,7 @@ def register() -> None:
             title="{{ organiser }} is verified",
             body="Barrels verified {{ organiser }}.",
             variables=("organiser",),
+            receivers=events.ORGANISATION_MEMBERS,
             email_mutable=False,
         )
     )
@@ -71,6 +75,7 @@ def register() -> None:
             title="{{ organiser }} was not verified",
             body="Barrels could not verify {{ organiser }}: {{ reason }} Update your details and resubmit for review.",
             variables=("organiser", "reason"),
+            receivers=events.ORGANISATION_MEMBERS,
             email_mutable=False,
         )
     )
@@ -83,6 +88,7 @@ def register() -> None:
             title="Your tickets: {{ title }}",
             body="You have {{ count }} ticket(s) for {{ title }} on {{ starts }}. Open My tickets to show the QR code at the door.",
             variables=("title", "count", "starts"),
+            receivers=events.EVERYONE,
             email_mutable=False,
         )
     )

@@ -40,7 +40,7 @@ from src.database import async_session_factory
 from src.exceptions import AppException, NotFoundError
 from src.organisations import entitlements, grants
 from src.organisations import service as org_service
-from src.storage import image_metadata, transitions
+from src.storage import budget, image_metadata, transitions
 from src.storage import service as storage
 from src.storage.dependencies import UploadContext
 from src.storage.models import OrgUpload, UploadStatus
@@ -169,6 +169,15 @@ class UploadStateError(AppException):
         super().__init__(message, status.HTTP_409_CONFLICT)
 
 
+class UploadBudgetExceededError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Daily upload limit reached for this account; try again tomorrow",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+        self.extra["code"] = "UPLOAD_DAILY_LIMIT"
+
+
 class UploadAppError(AppException):
     def __init__(self) -> None:
         super().__init__(
@@ -217,6 +226,9 @@ async def create_upload(
         await org_service.require_app_enabled(
             session, organisation_id=context.org.organisation_id, app_key=body.app
         )
+    # Last check, so a request refused for another reason uses up no budget (#2346).
+    if not await budget.upload_budget.reserve(str(context.user.id), body.size_bytes):
+        raise UploadBudgetExceededError()
     upload_id, key = object_key(
         context.org.organisation_id,
         body.app,

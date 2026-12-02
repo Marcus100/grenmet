@@ -12,7 +12,7 @@ from src.auth.models import (
     User,
     UserRoleAssignment,
 )
-from src.auth.policy import STAFF_ROLE
+from src.auth.policy import ACCOUNT_APP_ROLE, STAFF_ROLE
 from src.auth.roles import get_role
 from src.auth.schemas import (
     UserRoleAssignmentCreate,
@@ -394,7 +394,7 @@ async def end_assignments_for_employment(
     organisation_id: str,
     organisation_wide: bool,
 ) -> int:
-    """Expire the user's live assignments of every scope (except the SELF-scope baseline staff role) in one organisation (#789).
+    """Expire the user's live assignments of every scope (except the SELF-scope baseline staff role and the account app's role, #2361) in one organisation (#789).
 
     Called when employment there ends, and again on reinstatement so nothing
     left paused revives. Does not commit; each ended assignment gets an audit
@@ -415,6 +415,9 @@ async def end_assignments_for_employment(
                 select(Role.id).where(Role.name == STAFF_ROLE)
             )
             & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
+        ),
+        ~UserRoleAssignment.role_id.in_(
+            select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
         ),
         UserRoleAssignment.effective_to.is_(None)
         | (UserRoleAssignment.effective_to > now),

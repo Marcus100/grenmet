@@ -3,56 +3,34 @@ import { describe, expect, it } from "vitest";
 import { AccountNav } from "./account-nav";
 
 describe("AccountNav", () => {
-  it("gives each section link a 44 px tap target", () => {
-    render(<AccountNav current="profile" />);
-
-    for (const name of ["Profile", "My bookings", "Security"]) {
-      expect(screen.getByRole("link", { name }).className).toContain(
-        "min-h-11"
-      );
-    }
-  });
-
-  it("marks the current section with aria-current", () => {
-    render(<AccountNav current="security" />);
-    expect(screen.getByRole("link", { name: "Security" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
-    expect(
-      screen.getByRole("link", { name: "My bookings" })
-    ).not.toHaveAttribute("aria-current");
-  });
-
-  it("marks My bookings when it is the current section", () => {
-    render(<AccountNav current="bookings" />);
-
-    expect(screen.getByRole("link", { name: "My bookings" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
-    expect(screen.getByRole("link", { name: "Profile" })).not.toHaveAttribute(
-      "aria-current"
-    );
-  });
-
-  it("links every moved section, each with a 44 px tap target", () => {
+  it("links every section, each at least 48 px tall", () => {
     render(<AccountNav current="access" />);
-    const links = screen
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]);
-    expect(links).toEqual([
-      ["Profile", "/"],
-      ["My bookings", "/bookings"],
+    const links = screen.getAllByRole("link");
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")])
+    ).toEqual([
+      ["Home", "/"],
       ["Security", "/security"],
       ["Apps", "/apps"],
       ["Access", "/access"],
-      ["Rewards", "/rewards"],
+      ["Organisations", "/organisations"],
+      ["My bookings", "/bookings"],
       ["Tickets", "/tickets"],
+      ["Rewards", "/rewards"],
     ]);
-    expect(screen.getByRole("link", { name: "Access" })).toHaveAttribute(
-      "aria-current",
-      "page"
+    for (const link of links) {
+      expect(link.className).toContain("min-h-12");
+    }
+  });
+
+  it("marks only the active item, as a filled pill", () => {
+    render(<AccountNav current="security" />);
+    const active = screen.getByRole("link", { name: "Security" });
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active.className).toContain("bg-primary");
+    expect(screen.getAllByRole("link", { current: "page" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
+      "aria-current"
     );
   });
 });

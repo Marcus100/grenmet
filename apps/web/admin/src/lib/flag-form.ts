@@ -219,6 +219,8 @@ export interface FlagFormState {
   message?: string;
   /** Field-level problems from a rejected save, one line each: "field: reason". */
   problems?: string[];
+  /** The save needs a step-up; the form shows the code form inline. */
+  stepUp?: boolean;
   values?: Record<string, string | string[]>;
 }
 

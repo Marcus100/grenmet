@@ -1,6 +1,7 @@
 """Join and leave apps from the auth.barrels.gd account (ADR-0017)."""
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth import app_service, service
 from src.auth.config import auth_settings
@@ -23,8 +24,12 @@ async def seeded(monkeypatch, db_async):
     from src.auth.permissions import seed_permissions_and_roles_async
 
     await seed_permissions_and_roles_async(db_async)
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", CLIENT_SECRET)
-    monkeypatch.setattr(auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", CLIENT_SECRET)
+    monkeypatch.setattr(
+        auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    monkeypatch.setattr(
+        auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
 
@@ -274,7 +279,9 @@ async def test_account_page_join_requests_admin_access(async_client, db_async, s
 
 async def test_cms_is_granted_not_joined(async_client, db_async, seeded, monkeypatch):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "CMS_SSO_CLIENT_SECRET", CLIENT_SECRET)
+    monkeypatch.setattr(
+        auth_settings, "CMS_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
     _, secret = await _public_account(db_async)
     cms = _by_key(await _list(async_client, secret))["cms"]
     assert cms["can_join"] is False and cms["joined"] is False

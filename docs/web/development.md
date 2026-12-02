@@ -42,7 +42,7 @@ The token and key are the owner's; never commit them or put them in an env file.
 | --- | --- | --- | --- | --- |
 | auth | `pnpm dev:web:auth` | 3000 | Yes (`AUTH_API_URL`) | Shared sign-in; renders emails for FastAPI; Playwright e2e |
 | gaa-admin | `pnpm dev:web:gaa-admin` | 3001 | Yes | Staff portal: CAP, HR, WxWatch, WxProducts, Salesbus, Janitorial, Transport |
-| docs | `pnpm dev:web:docs` | 3002 | Sign-in only | MDX via content-collections |
+| docs | `pnpm dev:web:docs` | 3002 | No (static export, sign-in removed 30 Nov 2026; `pnpm build` then `pnpm start` serves `out/`) | MDX via content-collections |
 | gms | `pnpm dev:web:gms` | 3003 | Yes (CAP, wxproducts, CMS feeds) | Public weather site |
 | signal | `pnpm dev:web:signal` | 3004 | No | Static MDX |
 | mbia | `pnpm dev:web:mbia` | 3005 | No | Airport public site |

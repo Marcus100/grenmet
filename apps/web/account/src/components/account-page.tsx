@@ -1,8 +1,12 @@
-import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AccountNav, type AccountSection } from "@/components/account-nav";
+import { AccountShell } from "@/components/account-shell";
+import type { AccountSection } from "@/lib/account-sections";
+import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
+import { profilePhotoSrc } from "@/lib/profile-photo-src";
+import { reportError } from "@/lib/report-error";
+import { requireSession } from "@/lib/session";
 
 export type SecuritySection = "security" | "password" | "sessions";
 
@@ -16,7 +20,7 @@ const SUB_NAV_LINK =
   "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline";
 
 /** Secondary links between the security pages; the current one is `aria-current`. */
-function SecurityNav({ current }: { current: SecuritySection }) {
+export function SecurityNav({ current }: { current: SecuritySection }) {
   return (
     <nav
       aria-label="Security sections"
@@ -46,40 +50,47 @@ interface AccountPageProps {
 }
 
 /**
- * The frame of every signed-in account page: section links, the "Barrels
- * account" label, the page title, and "Sign out of this app" (ADR-0017).
+ * The frame of every inner account page: the shell (left navigation, header
+ * menus) and the page title. "Sign out of this app" (ADR-0017) is in the
+ * avatar menu.
  */
-export function AccountPage({
+export async function AccountPage({
   children,
   current,
   description,
   securitySection,
   title,
 }: AccountPageProps) {
+  // `proxy.ts` only checks that a cookie exists; an expired or revoked session
+  // still reaches here, so send it to sign-in rather than show an empty header.
+  const session = await requireSession();
+  let photoSrc: string | null = null;
+  try {
+    const photo = await getMyProfilePhotoOnce(session.accessToken);
+    photoSrc = photo ? profilePhotoSrc(photo.version) : null;
+  } catch (error) {
+    reportError(error, "account-header-photo");
+  }
   return (
-    <main
-      className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6"
-      id="main-content"
+    <AccountShell
+      current={current}
+      email={session.email}
+      name={session.name}
+      photoSrc={photoSrc}
     >
-      <AccountNav current={current} />
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <p className="text-muted-foreground text-sm font-medium">
-            Barrels account
-          </p>
+      <main
+        className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-4"
+        id="main-content"
+      >
+        <header className="min-w-0 space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {description ? (
             <p className="text-muted-foreground">{description}</p>
           ) : null}
-        </div>
-        <form action="/auth/logout" method="post">
-          <Button type="submit" variant="outline">
-            Sign out of this app
-          </Button>
-        </form>
-      </header>
-      {securitySection ? <SecurityNav current={securitySection} /> : null}
-      {children}
-    </main>
+        </header>
+        {securitySection ? <SecurityNav current={securitySection} /> : null}
+        {children}
+      </main>
+    </AccountShell>
   );
 }

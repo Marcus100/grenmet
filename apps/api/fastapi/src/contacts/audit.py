@@ -33,6 +33,8 @@ def register() -> None:
             # The keyed hash of that same account (#2235): kept out of history for the
             # same reason, so no copy of the link reaches the audit trail.
             "erased_account_hash",
+            # Same identifier, recorded at an email-change unlink (#2297).
+            "last_account_hash",
         ),
         label="Contact",
     )

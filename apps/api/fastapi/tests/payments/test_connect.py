@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -138,8 +138,12 @@ def connect_env(monkeypatch: pytest.MonkeyPatch) -> ConnectStub:
             return httpx.Response(200, json={"id": "re_test_1", "status": "succeeded"})
         return httpx.Response(404, json={})
 
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_test_unit")
-    monkeypatch.setattr(payments_settings, "STRIPE_WEBHOOK_SECRET", WEBHOOK_SIGNING_KEY)
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_test_unit")
+    )
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_WEBHOOK_SECRET", SecretStr(WEBHOOK_SIGNING_KEY)
+    )
     monkeypatch.setattr(
         payments_settings, "STRIPE_SUCCESS_URL", "https://example.test/paid"
     )
@@ -147,7 +151,9 @@ def connect_env(monkeypatch: pytest.MonkeyPatch) -> ConnectStub:
         payments_settings, "STRIPE_CANCEL_URL", "https://example.test/cancelled"
     )
     monkeypatch.setattr(
-        connect_settings, "STRIPE_CONNECT_WEBHOOK_SECRET", CONNECT_SIGNING_KEY
+        connect_settings,
+        "STRIPE_CONNECT_WEBHOOK_SECRET",
+        SecretStr(CONNECT_SIGNING_KEY),
     )
     monkeypatch.setattr(
         connect_settings, "CONNECT_RETURN_URL", "https://example.test/billing"
@@ -414,7 +420,9 @@ async def test_live_key_is_refused_before_any_connect_request(
     connect_env: ConnectStub,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_live_nope")
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_live_nope")
+    )
     org, user = await _org(db_async)
     assert (await _onboard(async_client, org, user)).status_code == 503
     assert connect_env.requests == []
@@ -577,7 +585,9 @@ async def test_connect_webhook_refuses_a_secret_equal_to_the_platform_secret(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        connect_settings, "STRIPE_CONNECT_WEBHOOK_SECRET", WEBHOOK_SIGNING_KEY
+        connect_settings,
+        "STRIPE_CONNECT_WEBHOOK_SECRET",
+        SecretStr(WEBHOOK_SIGNING_KEY),
     )
     event = connect_event("evt_same", "account.updated", {"id": ACCOUNT_ID})
     body, headers = signed(event, secret=WEBHOOK_SIGNING_KEY)
@@ -913,7 +923,9 @@ async def test_connect_payment_is_credited_once_and_only_on_its_account(
     assert await _ledger_total(db_async, org.id) == 5000
 
     # The platform endpoint cannot credit a connected payment either.
-    monkeypatch.setattr(payments_settings, "STRIPE_WEBHOOK_SECRET", WEBHOOK_SIGNING_KEY)
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_WEBHOOK_SECRET", SecretStr(WEBHOOK_SIGNING_KEY)
+    )
     body, headers = signed(
         checkout_completed(
             intent_id, event_id="evt_platform_dup", amount=5000, currency="nzd"

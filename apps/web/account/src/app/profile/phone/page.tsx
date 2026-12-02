@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountNav } from "@/components/account-nav";
+import { AccountPage } from "@/components/account-page";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { requireSession } from "@/lib/session";
@@ -16,18 +16,12 @@ export default async function ProfilePhonePage() {
   const profile = await getMyProfile(session.accessToken);
 
   return (
-    <main
-      className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6"
-      id="main-content"
+    <AccountPage
+      current="profile"
+      description="A business can use it to reach you about a booking."
+      title="Phone number"
     >
-      <AccountNav current="profile" />
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Phone number</h1>
-        <p className="text-muted-foreground">
-          A business can use it to reach you about a booking.
-        </p>
-      </header>
       <PhoneForm phone={profile.phone ?? ""} />
-    </main>
+    </AccountPage>
   );
 }

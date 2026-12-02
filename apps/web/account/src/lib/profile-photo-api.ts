@@ -6,6 +6,7 @@ import {
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
+import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 
 /**
@@ -28,3 +29,9 @@ export async function getMyProfilePhoto(
     throw error;
   }
 }
+
+/**
+ * The same read, shared within one request: the page and the header avatar both
+ * ask for it, and only one call goes out.
+ */
+export const getMyProfilePhotoOnce = cache(getMyProfilePhoto);

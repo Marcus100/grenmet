@@ -21,6 +21,8 @@ from src.organisations.models import MembershipRole
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
+pytestmark = pytest.mark.mfa_step_up_gate
+
 BASE = "/api/v1/auth/admin"
 
 
@@ -549,3 +551,219 @@ async def test_holder_count_includes_assignments_and_link_needs_a_live_account(
     assert (
         await async_client.put(f"{BASE}/people/{u_id}/roles/{role_id}", headers=headers)
     ).status_code == 403
+
+
+# Reads for the roles, people and organisation screens (#2311) ---------------
+
+_SECRET_WORDS = (
+    "hashed_password",
+    "password",
+    "totp",
+    "mfa",
+    "recovery",
+    "token",
+    "known_device",
+    "phone",
+)
+
+
+async def _holder_setup(db: AsyncSession):
+    """Role 'staff' held by two plain links and one live assignment."""
+    from src.hr.models import Organisation
+
+    tag = uuid.uuid4().hex[:6]
+    role = await db.scalar(select(Role).where(Role.name == "console-staff"))
+    org = await db.scalar(select(Organisation))
+    users = [
+        await make_user(db, email=f"holder{i}.{tag}@example.com") for i in range(3)
+    ]
+    ids = [u.id for u in users]
+    role_id, org_id = role.id, org.id
+    db.add(UserRoleLink(user_id=ids[0], role_id=role_id))
+    db.add(UserRoleLink(user_id=ids[1], role_id=role_id))
+    db.add(UserRoleAssignment(user_id=ids[2], role_id=role_id, organisation_id=org_id))
+    await db.commit()
+    return role_id, ids, org_id
+
+
+async def test_role_holders_superuser_only_even_with_flag_on(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id, _, _ = await _holder_setup(db_async)
+    url = f"{BASE}/roles/{role_id}/holders"
+    await _flag_on(db_async, await make_user(db_async, superuser=True))
+    assert (
+        await async_client.get(url, headers=await _console_staff(db_async))
+    ).status_code == 403
+    assert (
+        await async_client.get(url, headers=headers_for(await make_user(db_async)))
+    ).status_code == 403
+    assert (await async_client.get(url)).status_code == 401
+    assert (
+        await async_client.get(url, headers=await _plain_superuser(db_async))
+    ).status_code == 200
+    unknown = f"{BASE}/roles/{uuid.uuid4()}/holders"
+    assert (
+        await async_client.get(unknown, headers=await _plain_superuser(db_async))
+    ).status_code == 404
+
+
+async def test_role_holders_list_paginate_and_stay_clean(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id, ids, org_id = await _holder_setup(db_async)
+    headers = await _plain_superuser(db_async)
+    url = f"{BASE}/roles/{role_id}/holders"
+    full = (await async_client.get(url, headers=headers)).json()
+    assert full["count"] == 3
+    by_user = {h["user_id"]: h for h in full["data"]}
+    assert set(by_user) == {str(i) for i in ids}
+    assert by_user[str(ids[0])]["organisation_id"] is None
+    assert by_user[str(ids[0])]["assignment_id"] is None
+    assigned = by_user[str(ids[2])]
+    assert assigned["organisation_id"] == org_id and assigned["assignment_id"]
+    assert assigned["since"] and assigned["organisation_name"]
+    page1 = (await async_client.get(f"{url}?size=2&page=1", headers=headers)).json()
+    page2 = (await async_client.get(f"{url}?size=2&page=2", headers=headers)).json()
+    assert (page1["count"], len(page1["data"]), len(page2["data"])) == (3, 2, 1)
+    assert {h["user_id"] for h in page1["data"] + page2["data"]} == set(by_user)
+    for item in full["data"]:
+        assert set(item) == {
+            "user_id",
+            "full_name",
+            "email",
+            "organisation_id",
+            "organisation_name",
+            "assignment_id",
+            "since",
+        }
+
+
+async def test_role_holders_skip_expired_assignments(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from src.utils.datetime import utc_now
+
+    role_id, ids, _ = await _holder_setup(db_async)
+    row = await db_async.scalar(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == ids[2])
+    )
+    row.effective_to = utc_now() - timedelta(days=1)
+    await db_async.commit()
+    resp = await async_client.get(
+        f"{BASE}/roles/{role_id}/holders", headers=await _plain_superuser(db_async)
+    )
+    assert resp.json()["count"] == 2
+
+
+async def test_person_flag_off_and_on_admission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    _, ids, _ = await _holder_setup(db_async)
+    url = f"{BASE}/people/{ids[0]}"
+    holder = await _console_staff(db_async)
+    assert (await async_client.get(url, headers=holder)).status_code == 403
+    assert (
+        await async_client.get(url, headers=await _plain_superuser(db_async))
+    ).status_code == 200
+    await _flag_on(db_async, await make_user(db_async, superuser=True))
+    assert (await async_client.get(url, headers=holder)).status_code == 200
+    dev = await _console_staff(db_async, "console-developer")
+    assert (await async_client.get(url, headers=dev)).status_code == 403
+    assert (
+        await async_client.get(url, headers=headers_for(await make_user(db_async)))
+    ).status_code == 403
+    assert (await async_client.get(url)).status_code == 401
+    assert (
+        await async_client.get(
+            f"{BASE}/people/{uuid.uuid4()}", headers=await _plain_superuser(db_async)
+        )
+    ).status_code == 404
+
+
+async def test_person_detail_fields_links_assignments_no_secrets(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id, ids, org_id = await _holder_setup(db_async)
+    headers = await _plain_superuser(db_async)
+    link = (await async_client.get(f"{BASE}/people/{ids[0]}", headers=headers)).json()
+    assert link["role_links"] == [
+        {"role_id": str(role_id), "role_name": "console-staff"}
+    ]
+    assert link["assignments"] == [] and link["role_names"] == ["console-staff"]
+    resp = await async_client.get(f"{BASE}/people/{ids[2]}", headers=headers)
+    body = resp.json()
+    assert body["role_links"] == [] and len(body["assignments"]) == 1
+    assert body["assignments"][0]["organisation_id"] == org_id
+    assert body["assignments"][0]["since"]
+    listed = (
+        await async_client.get(f"{BASE}/people?search={body['email']}", headers=headers)
+    ).json()["data"][0]
+    assert {k: body[k] for k in listed} == listed
+    assert set(body) - set(listed) == {"role_links", "assignments"}
+    lowered = resp.text.lower()
+    for forbidden in _SECRET_WORDS:
+        assert forbidden not in lowered
+
+
+async def test_person_and_holder_reads_are_audited(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id, ids, _ = await _holder_setup(db_async)
+    admin = await make_user(db_async, superuser=True)
+    admin_id = admin.id
+    headers = headers_for(admin)
+    await async_client.get(f"{BASE}/people/{ids[0]}", headers=headers)
+    await async_client.get(f"{BASE}/roles/{role_id}/holders", headers=headers)
+    db_async.expire_all()
+    entries = list(
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.actor_user_id == admin_id,
+                AuditEntry.action == "people_read",
+            )
+        )
+    )
+    assert {e.entity_id for e in entries} == {str(ids[0]), str(role_id)}
+    assert all("example.com" not in str(e.changes) for e in entries)
+
+
+async def test_organisation_picker(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.hr.models import Organisation
+
+    hr_org = await db_async.scalar(select(Organisation))
+    owner = await make_user(db_async)
+    other = await make_org(
+        db_async, "Zzz Picker Salon", members=((owner, MembershipRole.OWNER),)
+    )
+    hr_id = hr_org.id
+    hr_name = hr_org.name
+    other_id = other.id
+    headers = await _plain_superuser(db_async)
+    await _flag_on(db_async, await make_user(db_async, superuser=True))
+    for denied in (
+        await _console_staff(db_async),
+        headers_for(await make_user(db_async)),
+        headers_for(owner, other_id),
+    ):
+        assert (
+            await async_client.get(f"{BASE}/organisations", headers=denied)
+        ).status_code == 403
+    resp = await async_client.get(f"{BASE}/organisations", headers=headers)
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert all(set(o) == {"id", "name"} for o in data)
+    assert hr_id in {o["id"] for o in data}
+    found = await async_client.get(
+        f"{BASE}/organisations?search={hr_name[:4].upper()}&size=1", headers=headers
+    )
+    assert found.json()["size"] == 1 and found.json()["count"] >= 1
+    assert (
+        await async_client.get(f"{BASE}/organisations?search=%25", headers=headers)
+    ).json()["count"] == 0
+    # An organisation with no HR employer row cannot take an assignment: not offered.
+    assert other_id not in {o["id"] for o in data}

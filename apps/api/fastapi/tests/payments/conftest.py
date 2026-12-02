@@ -11,6 +11,7 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -201,8 +202,12 @@ def stripe_env(monkeypatch: pytest.MonkeyPatch) -> StripeStub:
             )
         return httpx.Response(404, json={})
 
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_test_unit")
-    monkeypatch.setattr(payments_settings, "STRIPE_WEBHOOK_SECRET", WEBHOOK_SIGNING_KEY)
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_test_unit")
+    )
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_WEBHOOK_SECRET", SecretStr(WEBHOOK_SIGNING_KEY)
+    )
     monkeypatch.setattr(
         payments_settings, "STRIPE_SUCCESS_URL", "https://example.test/paid"
     )

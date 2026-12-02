@@ -3,6 +3,7 @@
 Decoupled from global Settings (fastapi-best-practices), mirroring email_config.py.
 """
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,9 @@ class StorageConfig(BaseSettings):
     # When unset, public_url() falls back to "<endpoint>/<bucket>".
     STORAGE_PUBLIC_BASE_URL: str | None = None
     STORAGE_PRESIGN_EXPIRY_SECONDS: int = 3600
+    # Bytes one account may reserve through presigned uploads per UTC day (#2346);
+    # 0 turns the budget off. 1 GiB is about a hundred 10 MB photographs.
+    STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT: int = Field(default=1024**3, ge=0)
 
     @property
     def enabled(self) -> bool:

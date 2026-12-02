@@ -1,6 +1,6 @@
 name: Promote Staging
 
-# Daily dev -> staging promotion, then auto-merge so the Staging Pipeline deploys
+# Twice-daily dev -> staging promotion, then auto-merge so the Staging Pipeline deploys
 # without a click. STAGING ONLY: the script refuses any other base, and nothing
 # here touches main, tags or production. Off until the repository variable
 # PROMOTE_STAGING_ENABLED is "true". Hold it with PROMOTE_STAGING_HOLD=true.
@@ -8,7 +8,10 @@ name: Promote Staging
 
 on:
   schedule:
-    - cron: "0 10 * * *" # 06:00 America/Grenada (UTC-4, no daylight saving)
+    # Grenada is UTC-4 all year (no daylight saving). Production goes out from
+    # 21:00 (docs/scrum.md, daily release train).
+    - cron: "0 13 * * *" # 09:00 America/Grenada, morning cut
+    - cron: "0 21 * * *" # 17:00 America/Grenada, evening cut for tonight's release
   workflow_dispatch:
     inputs:
       dry_run:

@@ -36,7 +36,7 @@ from src.wxwatch.config import wxwatch_settings
 
 from . import events
 from . import service as notification_service
-from .events import EventDef
+from .events import Audience, EventDef
 
 FORECAST_OVERDUE = "gms.forecast_overdue"
 REVIEW_REQUESTED = "gms.review_requested"
@@ -53,6 +53,18 @@ REGISTER_REVIEW_PERMISSIONS = ("eregister.qc", "eregister.send")
 OBSERVER_PERMISSIONS = ("eregister.observe",)
 SENDER_PERMISSIONS = ("eregister.send", "cap.alert.publish", "cap.integrations.manage")
 CAP_DUTY_PERMISSIONS = ("cap.alert.publish", "cap.alert.publish_emergency")
+# Who can receive any GMS event (#2362): GMS staff, and the permission holders the
+# senders fall back to (they are found within the GMS departments).
+GMS_RECEIVERS = Audience(
+    departments=GMS_DEPARTMENT_IDS,
+    permissions=(
+        *REGISTER_REVIEW_PERMISSIONS,
+        *OBSERVER_PERMISSIONS,
+        *SENDER_PERMISSIONS,
+        *CAP_DUTY_PERMISSIONS,
+        "cap.alert.approve",
+    ),
+)
 
 _AUDIENCE = "{} by default; each person chooses the bell and email in their profile"
 
@@ -67,6 +79,7 @@ def register() -> None:
             title="{{ product }} forecast is overdue",
             body="The {{ product }} forecast was due at {{ due }} and has not been issued.",
             variables=("product", "due"),
+            receivers=GMS_RECEIVERS,
             urgent=True,
         ),
         EventDef(
@@ -77,6 +90,7 @@ def register() -> None:
             title="Review requested: {{ subject }}",
             body="{{ detail }}",
             variables=("subject", "detail"),
+            receivers=GMS_RECEIVERS,
             grouped=True,
         ),
         EventDef(
@@ -87,6 +101,7 @@ def register() -> None:
             title="Warning {{ action }}: {{ headline }}",
             body="{{ identifier }} was {{ action }}.",
             variables=("action", "headline", "identifier"),
+            receivers=GMS_RECEIVERS,
             urgent=True,
         ),
         EventDef(
@@ -102,6 +117,7 @@ def register() -> None:
             title="CAP format problem: {{ headline }}",
             body="{{ identifier }} was {{ action }} with a CAP format problem: {{ problem }}",
             variables=("action", "headline", "identifier", "problem"),
+            receivers=GMS_RECEIVERS,
             urgent=True,
         ),
         EventDef(
@@ -112,6 +128,7 @@ def register() -> None:
             title="Warning expires soon: {{ headline }}",
             body="{{ identifier }} expires at {{ expires }} and has not been updated or replaced.",
             variables=("headline", "identifier", "expires"),
+            receivers=GMS_RECEIVERS,
         ),
         EventDef(
             key=OBSERVATION_MISSING,
@@ -123,6 +140,7 @@ def register() -> None:
             title="Observation missing for {{ hour }}",
             body="No observation for station {{ station }} at {{ hour }} has been recorded.",
             variables=("station", "hour"),
+            receivers=GMS_RECEIVERS,
             grouped=True,
         ),
         EventDef(
@@ -135,6 +153,7 @@ def register() -> None:
             title="Send failed: {{ what }}",
             body="{{ detail }} Check the sending history and retry.",
             variables=("what", "detail"),
+            receivers=GMS_RECEIVERS,
             urgent=True,
             grouped=True,
         ),
@@ -146,6 +165,7 @@ def register() -> None:
             title="A reviewer has a query on your observation",
             body="Station {{ station }}, {{ hour }}. Open the register to read it and respond.",
             variables=("station", "hour"),
+            receivers=GMS_RECEIVERS,
         ),
         EventDef(
             key=NHC_PRODUCT,
@@ -155,6 +175,7 @@ def register() -> None:
             title="New National Hurricane Center product",
             body="{{ product }} was collected.",
             variables=("product",),
+            receivers=GMS_RECEIVERS,
             grouped=True,
         ),
     ):

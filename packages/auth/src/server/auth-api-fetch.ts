@@ -206,8 +206,16 @@ function readValidationErrors(value: unknown): ValidationErrorItem[] {
 }
 
 interface AuthApiErrorBody {
+  code: string | undefined;
   detail: string;
   errors: ValidationErrorItem[];
+}
+
+/** The API's `code` string when the body carries one; nothing else is trusted. */
+function readErrorCode(payload: AuthApiErrorPayload & { code?: unknown }) {
+  return typeof payload.code === "string" && payload.code.trim()
+    ? payload.code.trim()
+    : undefined;
 }
 
 async function readErrorBody(
@@ -219,25 +227,28 @@ async function readErrorBody(
 
   if (contentType.includes("application/json")) {
     try {
-      const payload = (await response.json()) as AuthApiErrorPayload;
+      const payload = (await response.json()) as AuthApiErrorPayload & {
+        code?: unknown;
+      };
       // The documented 422 envelope has a string `detail` ("Validation error")
       // plus `errors`. The field messages travel on `errors`, so callers can
       // show them; `detail` keeps its one-line meaning for existing callers.
       const errors = readValidationErrors(payload.errors);
+      const code = readErrorCode(payload);
       if (typeof payload.detail === "string" && payload.detail.trim()) {
-        return { detail: payload.detail, errors };
+        return { code, detail: payload.detail, errors };
       }
       const sentence = sentenceFromValidationErrors(
         Array.isArray(payload.detail) ? payload.detail : payload.errors
       );
-      if (sentence) return { detail: sentence, errors };
+      if (sentence) return { code, detail: sentence, errors };
     } catch {
       // Fall back to raw text below.
     }
   }
 
   const detail = await clonedResponse.text();
-  return { detail: detail || fallbackMessage, errors: [] };
+  return { code: undefined, detail: detail || fallbackMessage, errors: [] };
 }
 
 /**
@@ -267,8 +278,11 @@ export async function authApiFormFetch<T>(
 
   if (!response.ok) {
     const fallbackMessage = `Auth request failed (${response.status})`;
-    const { detail, errors } = await readErrorBody(response, fallbackMessage);
-    throw new AuthApiError(response.status, detail, errors);
+    const { code, detail, errors } = await readErrorBody(
+      response,
+      fallbackMessage
+    );
+    throw new AuthApiError(response.status, detail, errors, code);
   }
 
   return parser.parse(await response.json());
@@ -301,8 +315,11 @@ export async function authApiFetchResponse(
 
   if (!response.ok) {
     const fallbackMessage = `Auth request failed (${response.status})`;
-    const { detail, errors } = await readErrorBody(response, fallbackMessage);
-    throw new AuthApiError(response.status, detail, errors);
+    const { code, detail, errors } = await readErrorBody(
+      response,
+      fallbackMessage
+    );
+    throw new AuthApiError(response.status, detail, errors, code);
   }
 
   return response;

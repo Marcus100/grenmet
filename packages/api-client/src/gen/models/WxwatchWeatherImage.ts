@@ -4,6 +4,7 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type WxwatchWeatherImagePath = {
@@ -42,6 +43,8 @@ export type WxwatchWeatherImageStatus404 = ApiError;
  */
 export type WxwatchWeatherImageStatus422 = ValidationErrorResponse;
 
+export type WxwatchWeatherImageStatus429 = ApiError | ErrorMessage;
+
 export type WxwatchWeatherImageOptions = {
   body?: never;
   path: WxwatchWeatherImagePath;
@@ -56,6 +59,7 @@ export type WxwatchWeatherImageResponses = {
   "403": WxwatchWeatherImageStatus403;
   "404": WxwatchWeatherImageStatus404;
   "422": WxwatchWeatherImageStatus422;
+  "429": WxwatchWeatherImageStatus429;
 };
 
 /**
@@ -67,4 +71,5 @@ export type WxwatchWeatherImageResponse =
   | WxwatchWeatherImageStatus401
   | WxwatchWeatherImageStatus403
   | WxwatchWeatherImageStatus404
-  | WxwatchWeatherImageStatus422;
+  | WxwatchWeatherImageStatus422
+  | WxwatchWeatherImageStatus429;

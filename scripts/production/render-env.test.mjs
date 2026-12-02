@@ -50,6 +50,7 @@ function fixture(directory) {
     "GAA_ADMIN_SSO_CLIENT_SECRET",
     "CMS_SSO_CLIENT_SECRET",
     "TRUSTED_WEB_SECRET",
+    "EMAIL_HASH_PEPPER",
     "RESEND_API_KEY",
     "EMAIL",
     "USERNAME",
@@ -1164,6 +1165,15 @@ test("TRUSTED_WEB_SECRET is required, at least 32 characters and distinct, witho
     assert.equal(result.stderr.includes("DO_NOT_ECHO"), false);
     assert.equal(result.stderr.includes("test-only-configuration"), false);
   }
+});
+
+test("EMAIL_HASH_PEPPER is required, so the deploy stops before the API refuses to start", () => {
+  const ok = renderWith({});
+  assert.equal(ok.result.status, 0, ok.result.stderr);
+  assert.match(ok.rendered, /^EMAIL_HASH_PEPPER=".+"$/mu);
+  const { result } = renderWith({ EMAIL_HASH_PEPPER: "" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /EMAIL_HASH_PEPPER is required/u);
 });
 
 test("TRUSTED_WEB_SECRET reaches the API and the visitor-forwarding web hosts only, from deploy.yml", () => {

@@ -3,14 +3,14 @@
  * Do not edit manually.
  */
 
-import type { AdminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
+import type { AdminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
 import type { ApiError } from "./ApiError.js";
 import type { PaginatedResponseAdminPersonPublic } from "./PaginatedResponseAdminPersonPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type AuthAdminListPeopleQuery = {
   search?: string | null;
-  status?: AdminPersonPublicPropertiesStatusEnum | null;
+  status?: AdminPersonDetailPropertiesStatusEnum | null;
   /**
    * @description Page number (1-indexed)
    * @minimum 1
