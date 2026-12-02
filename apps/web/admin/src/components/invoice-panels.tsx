@@ -10,9 +10,9 @@ import {
 import {
   deleteDraftAction,
   issueAction,
-  recordPaymentAction,
   voidAction,
 } from "@/app/(console)/invoices/actions";
+import { PaymentForm } from "@/components/payment-form";
 import { formatMinor } from "@/lib/invoice-form";
 
 const FIELD = "rounded-md border bg-background px-2.5 py-1.5";
@@ -167,11 +167,14 @@ export function IssuePanel({ invoice }: { invoice: InvoiceDetailPublic }) {
 }
 
 export function PaymentPanel({
+  formKey,
   idempotencyKey,
   invoice,
   today,
 }: {
-  /** From `paymentKeyForView`: kept across failed submits, new after success. */
+  /** Remounts the form (and its key) after a confirmed success; from the `p` query. */
+  formKey: string;
+  /** A fresh key for a new payment. */
   idempotencyKey: string;
   invoice: InvoiceDetailPublic;
   today: string;
@@ -181,59 +184,17 @@ export function PaymentPanel({
       <h2 className="text-lg font-semibold">Record a payment</h2>
       <p className="text-muted-foreground text-sm">
         Manual payments only: bank transfer, cash or cheque. A payment above the
-        outstanding balance is refused.
+        outstanding balance is refused. Payments already recorded are listed
+        above.
       </p>
-      <form action={recordPaymentAction} className="grid max-w-md gap-3">
-        <HiddenId id={invoice.id} />
-        <input name="idempotency_key" type="hidden" value={idempotencyKey} />
-        <label className="grid gap-1 text-sm">
-          Method
-          <select className={FIELD} defaultValue="bank_transfer" name="method">
-            <option value="bank_transfer">Bank transfer</option>
-            <option value="cash">Cash</option>
-            <option value="cheque">Cheque</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm">
-          Amount ({invoice.currency})
-          <input
-            className={FIELD}
-            defaultValue={formatMinor(invoice.outstanding_minor).replaceAll(
-              ",",
-              ""
-            )}
-            inputMode="decimal"
-            name="amount"
-            required
-            type="text"
-          />
-        </label>
-        <label className="grid gap-1 text-sm">
-          Date received
-          <input
-            className={FIELD}
-            defaultValue={today}
-            max={today}
-            name="paid_date"
-            required
-            type="date"
-          />
-        </label>
-        <label className="grid gap-1 text-sm">
-          Reference (optional)
-          <input
-            className={FIELD}
-            maxLength={200}
-            name="reference"
-            type="text"
-          />
-        </label>
-        <div>
-          <button className={BUTTON} type="submit">
-            Record payment
-          </button>
-        </div>
-      </form>
+      <PaymentForm
+        currency={invoice.currency}
+        idempotencyKey={idempotencyKey}
+        invoiceId={invoice.id}
+        key={formKey}
+        outstandingMinor={invoice.outstanding_minor}
+        today={today}
+      />
     </section>
   );
 }

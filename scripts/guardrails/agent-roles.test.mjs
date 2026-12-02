@@ -45,6 +45,7 @@ test("the company roles exist", () => {
   assert.deepEqual(names, [
     "api-engineer",
     "architect",
+    "builder",
     "code-reviewer",
     "planner",
     "qa-engineer",

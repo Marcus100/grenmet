@@ -30,7 +30,7 @@ export default async function ManageBookingPage({
   if (!isBusinessSlug(slug)) {
     notFound();
   }
-  const booking = await getBooking(token);
+  const booking = await getBooking(token, slug);
   if (!booking) {
     // Answered here, not with notFound(): a dynamic page that throws it sends
     // an empty document. The proxy sets the 404 status for a full page load.
@@ -48,10 +48,10 @@ export default async function ManageBookingPage({
       </header>
       <ManageBooking
         actions={{
-          cancel: cancelMyBooking,
-          stopRebookReminder: stopMyRebookReminder,
+          cancel: cancelMyBooking.bind(null, slug),
+          stopRebookReminder: stopMyRebookReminder.bind(null, slug),
           loadSlots: loadRescheduleSlots.bind(null, slug),
-          reschedule: rescheduleMyBooking,
+          reschedule: rescheduleMyBooking.bind(null, slug),
         }}
         booking={booking}
         calendarHref={`/${slug}/booking/${token}/ics`}

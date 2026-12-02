@@ -48,24 +48,3 @@ export const initialEmailCodeState: EmailCodeState = {
   error: null,
   step: "email",
 };
-
-export interface NamePromptState {
-  error: string | null;
-  saved: boolean;
-}
-
-export const initialNamePromptState: NamePromptState = {
-  error: null,
-  saved: false,
-};
-
-export interface EmailChangeState {
-  // Set after a code was emailed to the current address (an account with no password).
-  codeSent: boolean;
-  error: string | null;
-}
-
-export const initialEmailChangeState: EmailChangeState = {
-  error: null,
-  codeSent: false,
-};

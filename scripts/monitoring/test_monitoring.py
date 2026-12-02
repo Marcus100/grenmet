@@ -75,7 +75,7 @@ class MonitoringTests(unittest.TestCase):
             self.assertIn(job["heartbeatId"], declared[("production", "heartbeats")])
         # Live sites without a Better Stack slot stay covered by the probe runner.
         services = {s["id"]: s for s in catalogue["services"]}
-        for app in ("admin", "commit", "printix"):
+        for app in ("admin", "commit", "printix", "gmsdash", "mbia"):
             entry = services[app]["environments"]["production"]
             self.assertTrue(entry["origin"].startswith("https://"))
             self.assertNotEqual(entry["deployment"], "pending")

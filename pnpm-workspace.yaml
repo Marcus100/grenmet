@@ -16,10 +16,19 @@ strictPeerDependencies: false
 autoInstallPeers: true
 # Reject hardcoded versions for catalogued dependencies at `pnpm add` time.
 catalogMode: strict
-# Host and devcontainer bind-mount the same repo, so they must share one store.
-# A relative path resolves to the same physical dir from both, on the same fs as
-# node_modules (required for hardlinking). Never set an absolute path here.
-storeDir: .pnpm-store
+# No storeDir here: every host checkout and worktree uses pnpm's default user
+# store (~/.local/share/pnpm/store), one content-addressable store on the same
+# filesystem as ~/worktrees, so each worktree's node_modules hard-links into it.
+# The shared store is safe across different lockfiles (files are addressed by
+# content and integrity-checked), but node_modules files are hard links into
+# it: editing one in place changes it in every worktree. Never edit files under
+# node_modules (use `pnpm patch` and patchedDependencies), and do not prune the
+# store casually (another worktree may still need a package). Never share one
+# node_modules between worktrees. A relative storeDir gave every worktree its own ~1.7 GB
+# store (48 GB across 29 worktrees, 1 Dec 2026). Places that still want an
+# in-repo store pin it with the pnpm_config_store_dir environment variable
+# (pnpm 12 ignores npm_config_store_dir): the dev container (containerEnv in
+# .devcontainer/devcontainer.json) and scripts/agents/cloud-bootstrap.sh.
 # pnpm 12 otherwise reinstalls before running any script, which wipes the shared
 # node_modules mid-command. Install explicitly instead.
 verifyDepsBeforeRun: false

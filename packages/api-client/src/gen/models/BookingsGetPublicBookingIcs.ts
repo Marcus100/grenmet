@@ -16,6 +16,13 @@ export type BookingsGetPublicBookingIcsPath = {
   token: string;
 };
 
+export type BookingsGetPublicBookingIcsQuery = {
+  /**
+   * @description The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link.
+   */
+  business?: string | null;
+};
+
 export type BookingsGetPublicBookingIcsStatus200 = string;
 
 /**
@@ -33,7 +40,7 @@ export type BookingsGetPublicBookingIcsStatus422 = ValidationErrorResponse;
 export type BookingsGetPublicBookingIcsOptions = {
   body?: never;
   path: BookingsGetPublicBookingIcsPath;
-  query?: never;
+  query?: BookingsGetPublicBookingIcsQuery;
   headers?: never;
 };
 

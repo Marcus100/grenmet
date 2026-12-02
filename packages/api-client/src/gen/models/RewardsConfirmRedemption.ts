@@ -10,7 +10,7 @@ import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type RewardsConfirmRedemptionHeaders = {
   /**
-   * @description Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key.
+   * @description Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key.
    */
   "X-Barrels-Organisation"?: string | null;
 };

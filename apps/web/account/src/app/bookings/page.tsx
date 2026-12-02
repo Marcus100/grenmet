@@ -2,7 +2,7 @@ import type { BookingMyBookingList } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AccountNav } from "@/components/account-nav";
+import { AccountPage } from "@/components/account-page";
 import { BookingList } from "@/components/my-bookings/booking-list";
 import { BookingTabs } from "@/components/my-bookings/booking-tabs";
 import { ListPager } from "@/components/my-bookings/list-pager";
@@ -121,18 +121,7 @@ export default async function MyBookingsPage({
   const bookingsBaseUrl = env.BOOKINGS_APP_URL;
 
   return (
-    <main
-      className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8 p-6"
-      id="main-content"
-    >
-      <AccountNav current="bookings" />
-      <header className="min-w-0 space-y-1">
-        <p className="text-muted-foreground text-sm font-medium">
-          Barrels account
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">My bookings</h1>
-      </header>
-
+    <AccountPage current="bookings" title="My bookings">
       <BookingTabs current={tab.key} />
 
       <section aria-labelledby="list-heading" className="min-w-0 space-y-4">
@@ -160,6 +149,6 @@ export default async function MyBookingsPage({
           </p>
         )}
       </section>
-    </main>
+    </AccountPage>
   );
 }

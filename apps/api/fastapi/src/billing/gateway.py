@@ -1,4 +1,5 @@
 import logging
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
@@ -27,6 +28,27 @@ logger = logging.getLogger(__name__)
 #: On (BILLING_STRIPE_LIVE_ENABLED, ADR-0065 "Going live"): only LIVE keys may.
 TEST_KEY_PREFIX = "sk_test_"
 LIVE_KEY_PREFIX = "sk_live_"
+
+
+#: Marker on the one Customer Portal configuration this code owns (see
+#: ``src/billing/AGENTS.md``). Bump the version to roll out a changed configuration.
+PORTAL_CONFIG_MARKER = {"barrels_portal": "v1"}
+
+#: Cancel always takes effect at the end of the paid period, with no proration or
+#: refund (owner policy, 1 Dec 2026). Update and history match the Studio copy.
+PORTAL_CONFIG_FEATURES: dict[str, Any] = {
+    "subscription_cancel": {
+        "enabled": True,
+        "mode": "at_period_end",
+        "proration_behavior": "none",
+    },
+    "payment_method_update": {"enabled": True},
+    "invoice_history": {"enabled": True},
+}
+
+#: Configuration id per Stripe mode ("test" or "live"), found or created once.
+_portal_config_ids: dict[str, str] = {}
+_portal_config_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -81,6 +103,10 @@ class StripeGateway(Protocol):
     def get_app_subscription_checkout(
         self, *, session_id: str
     ) -> CheckoutSessionState: ...
+
+    def create_billing_portal_session(
+        self, *, customer_id: str, return_url: str
+    ) -> str: ...
 
     def construct_webhook_event(
         self, *, payload: bytes, signature: str
@@ -213,6 +239,90 @@ class StripeSdkGateway:
             url=session.url if session.status == "open" else None,
         )
 
+    def create_billing_portal_session(
+        self, *, customer_id: str, return_url: str
+    ) -> str:
+        """A Stripe Customer Portal session for one customer, returning to ``return_url``
+        (the studio plan page). The key guard runs first, so a wrong-mode key sends
+        nothing. A portal with no saved configuration is reported as not set up."""
+        secret_key = self._stripe_key()
+        try:
+            client = stripe.StripeClient(secret_key, max_network_retries=2)
+            with provider_health.watch(
+                "stripe",
+                "billing-portal",
+                errors=(stripe.APIConnectionError, stripe.APIError),
+            ):
+                try:
+                    session = self._create_portal_session(
+                        client, secret_key, customer_id, return_url
+                    )
+                except stripe.InvalidRequestError as exc:
+                    if not _portal_configuration_gone(exc):
+                        raise
+                    # The pinned configuration was deleted or deactivated in the
+                    # dashboard: forget it, find or create it again, retry once.
+                    logger.warning("Stripe portal configuration is gone; re-resolving")
+                    self._forget_portal_configuration(secret_key)
+                    session = self._create_portal_session(
+                        client, secret_key, customer_id, return_url
+                    )
+        except stripe.StripeError as exc:
+            raise BillingProviderError("Stripe billing portal request failed") from exc
+        if not session.url:
+            raise BillingProviderError("Stripe did not return a billing portal URL")
+        return str(session.url)
+
+    def _create_portal_session(
+        self, client: Any, secret_key: str, customer_id: str, return_url: str
+    ) -> Any:
+        return client.v1.billing_portal.sessions.create(
+            {
+                "configuration": self._portal_configuration_id(client, secret_key),
+                "customer": customer_id,
+                "return_url": return_url,
+            }
+        )
+
+    @staticmethod
+    def _portal_mode(secret_key: str) -> str:
+        return "live" if secret_key.startswith(LIVE_KEY_PREFIX) else "test"
+
+    def _forget_portal_configuration(self, secret_key: str) -> None:
+        with _portal_config_lock:
+            _portal_config_ids.pop(self._portal_mode(secret_key), None)
+
+    def _portal_configuration_id(self, client: Any, secret_key: str) -> str:
+        """The pinned portal configuration: found by its metadata marker, created once
+        when missing, and cached per Stripe mode for the life of the process."""
+        mode = self._portal_mode(secret_key)
+        with _portal_config_lock:
+            cached = _portal_config_ids.get(mode)
+            if cached:
+                return cached
+            configurations = client.v1.billing_portal.configurations
+            found = [
+                c
+                for c in configurations.list(
+                    {"active": True, "limit": 100}
+                ).auto_paging_iter()
+                if (c.metadata or {}).get("barrels_portal")
+                == PORTAL_CONFIG_MARKER["barrels_portal"]
+            ]
+            if found:
+                # Oldest wins, so two racing processes converge on one configuration.
+                config_id = str(min(found, key=lambda c: c.created).id)
+            else:
+                created = configurations.create(
+                    {
+                        "features": PORTAL_CONFIG_FEATURES,
+                        "metadata": PORTAL_CONFIG_MARKER,
+                    }
+                )
+                config_id = str(created.id)
+            _portal_config_ids[mode] = config_id
+            return config_id
+
     def _stripe_key(self) -> str:
         return _require_stripe_key(
             self._config.STRIPE_SECRET_KEY,
@@ -266,6 +376,17 @@ class StripeSdkGateway:
             data_object=data_object if isinstance(data_object, dict) else {},
             livemode=livemode if isinstance(livemode, bool) else None,
         )
+
+
+def _portal_configuration_gone(exc: stripe.InvalidRequestError) -> bool:
+    """Whether Stripe refused a portal session because the pinned configuration no
+    longer exists or is inactive (as opposed to, say, an unknown customer)."""
+    if getattr(exc, "param", None) == "configuration":
+        return True
+    message = str(exc).lower()
+    return "configuration" in message and (
+        "no such" in message or "inactive" in message or "not active" in message
+    )
 
 
 def _require_stripe_key(secret_key: str | None, *, live_enabled: bool) -> str:

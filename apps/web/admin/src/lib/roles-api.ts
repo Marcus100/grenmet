@@ -1,0 +1,163 @@
+import "server-only";
+
+import {
+  adminRoleHolderGrantSchema,
+  adminRolePublicSchema,
+  paginatedResponseAdminPersonPublicSchema,
+  paginatedResponseAdminRolePublicSchema,
+  type RoleCreate,
+  type RoleUpdate,
+  userPublicSchema,
+  userRoleAssignmentsPublicSchema,
+} from "@barrelsgd/api-client";
+import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
+import { getAuthConfig } from "@/lib/auth-config";
+
+// Superuser routes under /api/v1/auth/admin (ADR-0070). Writes need an authenticator and,
+// once ADR-0070 step 2 is merged, a fresh step-up. The API owns every rule; this only
+// proxies, so nothing here decides who may do what.
+
+/** The API's largest page; roles are few, so the screen shows one page. */
+export const ROLE_LIST_SIZE = 100;
+
+export function listRoles(accessToken: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/roles?page=1&size=${ROLE_LIST_SIZE}`,
+    paginatedResponseAdminRolePublicSchema,
+    { accessToken }
+  );
+}
+
+export function readRole(accessToken: string, roleId: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/roles/${encodeURIComponent(roleId)}`,
+    adminRolePublicSchema,
+    { accessToken }
+  );
+}
+
+export function createRole(accessToken: string, body: RoleCreate) {
+  return authApiFetch(
+    getAuthConfig(),
+    "/auth/admin/roles",
+    adminRolePublicSchema,
+    {
+      accessToken,
+      body,
+      method: "POST",
+    }
+  );
+}
+
+export function updateRole(
+  accessToken: string,
+  roleId: string,
+  body: RoleUpdate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/roles/${encodeURIComponent(roleId)}`,
+    adminRolePublicSchema,
+    { accessToken, body, method: "PATCH" }
+  );
+}
+
+/** 204 on success; refused while anyone still holds the role (400). */
+export async function deleteRole(
+  accessToken: string,
+  roleId: string
+): Promise<void> {
+  await authApiFetchResponse(
+    getAuthConfig(),
+    `/auth/admin/roles/${encodeURIComponent(roleId)}`,
+    { accessToken, method: "DELETE" }
+  );
+}
+
+export interface PeopleFilters {
+  page: number;
+  search?: string;
+  size: number;
+  status?: "active" | "inactive" | "pending";
+}
+
+export function listPeople(accessToken: string, filters: PeopleFilters) {
+  const params = new URLSearchParams({
+    page: String(filters.page),
+    size: String(filters.size),
+  });
+  if (filters.search) params.set("search", filters.search);
+  if (filters.status) params.set("status", filters.status);
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/people?${params}`,
+    paginatedResponseAdminPersonPublicSchema,
+    { accessToken }
+  );
+}
+
+/**
+ * Account read for the person page header. This is the legacy `GET /auth/users/{id}`: it
+ * also admits managers with `user.manage` in scope, and the superuser gate in
+ * `requireGate` runs first on every page, so only superusers reach it here. The proper
+ * admin read is tracked in #2311; move to it when it exists.
+ */
+export function getUser(accessToken: string, userId: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/users/${encodeURIComponent(userId)}`,
+    userPublicSchema,
+    { accessToken }
+  );
+}
+
+/** Plain role link: idempotent grant (ADR-0070 section 1). */
+export function grantRoleLink(
+  accessToken: string,
+  userId: string,
+  roleId: string
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/people/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+    adminRoleHolderGrantSchema,
+    { accessToken, method: "PUT" }
+  );
+}
+
+/** Plain role link: idempotent revoke. */
+export function revokeRoleLink(
+  accessToken: string,
+  userId: string,
+  roleId: string
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/people/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+    adminRoleHolderGrantSchema,
+    { accessToken, method: "DELETE" }
+  );
+}
+
+export function listRoleAssignments(accessToken: string, userId: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/role-assignments?user_id=${encodeURIComponent(userId)}`,
+    userRoleAssignmentsPublicSchema,
+    { accessToken }
+  );
+}
+
+/** 204 on success. */
+export async function revokeRoleAssignment(
+  accessToken: string,
+  assignmentId: string
+): Promise<void> {
+  await authApiFetchResponse(
+    getAuthConfig(),
+    `/auth/admin/role-assignments/${encodeURIComponent(assignmentId)}`,
+    { accessToken, method: "DELETE" }
+  );
+}

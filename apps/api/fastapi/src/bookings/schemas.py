@@ -232,8 +232,12 @@ def link_host_allowed(link: str | None) -> bool:
     ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
     if not link:
         return True
-    if "\\" in link:
-        # Browsers read a backslash as a slash, so the host they reach can differ.
+    if any(
+        character == "\\" or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in link
+    ):
+        # Browsers read a backslash as a slash, and strip or split on control
+        # characters, so the host they reach can differ from the one checked (#2145).
         return False
     return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
 
@@ -1468,6 +1472,13 @@ class BookingStudioDetail(BaseModel):
     deposit_intent_id: uuid.UUID | None = Field(
         description="The payments intent for the deposit, to record a manual payment."
     )
+    deposit_provider: str | None = Field(
+        default=None,
+        description=(
+            "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when "
+            "there is one. Staff record a WiPay dashboard refund only for `wipay`."
+        ),
+    )
     deposit_captured_minor: int
     deposit_refunded_minor: int
     events: list[BookingStudioEvent]
@@ -1619,6 +1630,14 @@ class BookingGalleryImage(BaseModel):
 class BookingStorefront(BaseModel):
     """What a client site needs to render its booking page."""
 
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "True while the business takes waitlist requests for a fully booked day "
+            "(#2054). Offer 'join the waitlist' on an empty day only then; while false "
+            "the page offers no waitlist at all."
+        ),
+    )
     accepting_bookings: bool = Field(
         default=True,
         description=(
@@ -2203,6 +2222,13 @@ class BookingSettings(BaseModel):
 
     profile: BookingProfilePublic | None = Field(
         description="Null until the business creates its booking profile."
+    )
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "The waitlist switch for a fully booked day (off by default; set with "
+            "`PUT /bookings/org/waitlist/settings`)."
+        ),
     )
     services: list[BookingServicePublic]
     providers: list[BookingProviderSettings]

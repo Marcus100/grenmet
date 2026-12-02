@@ -14,8 +14,10 @@ Additive, with a downgrade:
 - ``bookings.profile.deposit_payment_link`` (nullable; https, validated in the API):
   the business's own payment link, used when no online provider is ready.
 
-Downgrade removes the new objects. Restoring the provider checks fails while a
-``wipay`` row exists, by design: that money must be reconciled first.
+Downgrade refuses, before any DDL, while WiPay payments, WiPay ledger entries, WiPay
+merchant accounts or booking payment links exist (``_refuse_while_wipay_data_exists``):
+a rollback keeps recorded work, and the refusal names what it found. With none of that
+data it removes the new objects and restores the narrower provider checks.
 
 The provider checks are the only drop in this file. It widens the list the expand
 ``payments20261020`` created (no row is removed, and the previous release never writes
@@ -63,6 +65,40 @@ def _validate_provider_checks() -> None:
     block): a failure rolls back the whole change, the drop included."""
     for table, name in PROVIDER_CHECKS:
         op.execute(f"ALTER TABLE payments.{table} VALIDATE CONSTRAINT {name}")
+
+
+def _refuse_while_wipay_data_exists() -> None:
+    """Refuse a rollback that would drop or narrow WiPay data (#1671 item 4).
+
+    Rollback keeps recorded work (docs/releases/v1.16.0.md): a downgrade never deletes a
+    payment, a ledger entry, a merchant account or a booking's payment link. The counts
+    are read before any DDL, so a refusal changes nothing and names what it found."""
+    bind = op.get_bind()
+    found = {
+        "WiPay payments": bind.execute(
+            sa.text("SELECT count(*) FROM payments.intent WHERE provider = 'wipay'")
+        ).scalar_one(),
+        "WiPay ledger entries": bind.execute(
+            sa.text(
+                "SELECT count(*) FROM payments.ledger_entry WHERE provider = 'wipay'"
+            )
+        ).scalar_one(),
+        "WiPay merchant accounts": bind.execute(
+            sa.text("SELECT count(*) FROM payments.merchant_account")
+        ).scalar_one(),
+        "booking payment links": bind.execute(
+            sa.text(
+                "SELECT count(*) FROM bookings.profile WHERE deposit_payment_link IS NOT NULL"
+            )
+        ).scalar_one(),
+    }
+    present = [f"{label} {count}" for label, count in found.items() if count]
+    if present:
+        raise RuntimeError(
+            "Downgrade refused, nothing was changed. Found: "
+            + "; ".join(present)
+            + ". Reconcile or archive this data before rolling back the WiPay migrations."
+        )
 
 
 def upgrade() -> None:
@@ -137,6 +173,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    _refuse_while_wipay_data_exists()
     op.drop_column("profile", "deposit_payment_link", schema="bookings")
     op.drop_index(
         op.f("payments_merchant_account_organisation_id_idx"),
