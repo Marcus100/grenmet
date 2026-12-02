@@ -84,8 +84,9 @@ class DailyByteBudget:
         WATCH makes the commit fail when another request changed the total after
         the read, and the check runs again on the new total. A refusal writes
         nothing, so there is never a count to undo. Endless contention on one
-        account is not expected (starting uploads is limited per minute); after
-        ``RESERVE_ATTEMPTS`` the upload is allowed, as when the store is down.
+        account is not expected (starting uploads is limited per minute). After
+        ``RESERVE_ATTEMPTS`` lost rounds it falls back to ``_count_then_undo``, so
+        many concurrent starts cannot win through uncounted.
         """
         async with client.pipeline(transaction=True) as pipe:
             for _ in range(RESERVE_ATTEMPTS):
@@ -103,8 +104,21 @@ class DailyByteBudget:
                     return True
                 except WatchError:
                     continue
-        logger.warning("Upload budget stayed contended; allowing upload")
-        return True
+        logger.warning("Upload budget stayed contended; counting unconditionally")
+        return await self._count_then_undo(client, key, size_bytes)
+
+    async def _count_then_undo(self, client: Redis, key: str, size_bytes: int) -> bool:
+        """Add ``size_bytes`` unconditionally; past the budget, take it back and
+        refuse. Used only when the optimistic step keeps losing."""
+        async with client.pipeline(transaction=True) as pipe:
+            # The key never exists without its TTL.
+            pipe.set(key, 0, nx=True, ex=KEY_TTL_SECONDS)
+            pipe.incrby(key, size_bytes)
+            _, total = await pipe.execute()
+        if int(total) <= self.daily_bytes:
+            return True
+        await client.decrby(key, size_bytes)
+        return False
 
     async def reserve(
         self, account: str, size_bytes: int, *, now: datetime | None = None
