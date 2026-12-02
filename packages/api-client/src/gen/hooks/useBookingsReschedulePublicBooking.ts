@@ -41,10 +41,11 @@ export function bookingsReschedulePublicBookingMutationOptions<
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, body }) => {
+    mutationFn: async ({ path, query, body }) => {
       return bookingsReschedulePublicBooking({
         ...config,
         path,
+        query,
         body,
         throwOnError: true,
       }).unwrap();

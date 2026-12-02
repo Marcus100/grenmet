@@ -26,6 +26,22 @@ export default function BusinessLayout({
           </a>
           .
         </span>
+        <span>
+          {/* Legal pages live on the Barrels site, not on this app. */}
+          <a
+            className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
+            href="https://barrels.gd/terms"
+          >
+            Terms of service
+          </a>
+          {" · "}
+          <a
+            className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
+            href="https://barrels.gd/privacy"
+          >
+            Privacy policy
+          </a>
+        </span>
       </footer>
     </div>
   );

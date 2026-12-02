@@ -52,6 +52,8 @@ async def test_a_wipay_deposit_reads_wipay(
     assert receipt["booking"]["payment"]["payment_kind"] == "deposit"
     detail = await _detail(async_client, studio, receipt["booking"]["id"])
     assert detail["deposit_route"] == "wipay"
+    # The Studio shows "Record WiPay refund" only for a WiPay payment (#1671 item 9).
+    assert detail["deposit_provider"] == "wipay"
 
 
 @pytest.mark.usefixtures("wipay_env")

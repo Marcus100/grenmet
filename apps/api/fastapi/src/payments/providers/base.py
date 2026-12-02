@@ -44,6 +44,9 @@ class ProviderRefund:
     status: str
     #: Our refund id, echoed back in the provider's metadata when we made the refund.
     refund_id: uuid.UUID | None = None
+    #: True when our request for this refund omitted the amount (the whole balance),
+    #: echoed back in the provider's metadata (#2207). False when unknown.
+    requested_full_balance: bool = False
 
 
 @dataclass(frozen=True)
@@ -117,7 +120,13 @@ class PaymentProvider(Protocol):
     ) -> ProviderEvent: ...
 
     async def refund(
-        self, intent: Intent, amount_minor: int, refund_id: uuid.UUID, /
+        self,
+        intent: Intent,
+        amount_minor: int,
+        refund_id: uuid.UUID,
+        /,
+        *,
+        requested_full_balance: bool = False,
     ) -> RefundResult: ...
 
     async def fetch_status(self, intent: Intent, /) -> ProviderStatus: ...

@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from src.dependencies import AccountUser, SessionDep
+from src.dependencies import OwnAccountAnyUser, SessionDep
 from src.openapi_responses import (
     AUTHENTICATED,
     BAD_REQUEST,
@@ -270,7 +270,7 @@ async def org_create_achievement(
     responses={**WRITE_ERRORS, **UNAVAILABLE},
 )
 async def create_check_in(
-    *, session: SessionDep, current_user: AccountUser, payload: CheckInCreate
+    *, session: SessionDep, current_user: OwnAccountAnyUser, payload: CheckInCreate
 ) -> Any:
     outcome = await gamification.check_in(
         session, user=current_user, token=payload.token
@@ -298,7 +298,7 @@ async def create_check_in(
     operation_id="rewardsGetPassport",
     responses={**AUTHENTICATED},
 )
-async def get_passport(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def get_passport(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
     return await gamification.passport(session, current_user.id)
 
 
@@ -311,7 +311,7 @@ async def get_passport(*, session: SessionDep, current_user: AccountUser) -> Any
     responses={**AUTHENTICATED},
 )
 async def list_my_achievements(
-    *, session: SessionDep, current_user: AccountUser
+    *, session: SessionDep, current_user: OwnAccountAnyUser
 ) -> Any:
     return await gamification.my_achievements(session, current_user.id)
 
@@ -324,5 +324,5 @@ async def list_my_achievements(
     operation_id="rewardsGetStreak",
     responses={**AUTHENTICATED},
 )
-async def get_streak(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def get_streak(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
     return await gamification.streak(session, current_user.id)

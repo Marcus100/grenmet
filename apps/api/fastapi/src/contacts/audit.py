@@ -30,6 +30,9 @@ def register() -> None:
             # The deleted account's id (#2007): the same identifier, so the same
             # rule. In history it would let two businesses link one person.
             "former_user_id",
+            # The keyed hash of that same account (#2235): kept out of history for the
+            # same reason, so no copy of the link reaches the audit trail.
+            "erased_account_hash",
         ),
         label="Contact",
     )

@@ -10,7 +10,12 @@ from src.auth.schemas import (
     TwoFactorSetupResponse,
     TwoFactorStatusPublic,
 )
-from src.dependencies import AccountUser, RateLimitedAccountUser, SessionDep, TokenDep
+from src.dependencies import (
+    AccountUser,
+    RateLimitedOwnAccountAnyUser,
+    SessionDep,
+    TokenDep,
+)
 from src.exceptions import AppException
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody
@@ -58,7 +63,7 @@ async def twofa_setup(
     *,
     request: Request,
     session: SessionDep,
-    current_user: RateLimitedAccountUser,
+    current_user: RateLimitedOwnAccountAnyUser,
     token: TokenDep,
 ) -> TwoFactorSetupResponse:
     _ = request  # the rate limiter reads it
@@ -99,7 +104,7 @@ async def twofa_activate(
     *,
     request: Request,
     session: SessionDep,
-    current_user: RateLimitedAccountUser,
+    current_user: RateLimitedOwnAccountAnyUser,
     token: TokenDep,
     payload: TwoFactorCodeRequest,
 ) -> TwoFactorStatusPublic:
@@ -137,7 +142,7 @@ async def twofa_disable(
     *,
     request: Request,
     session: SessionDep,
-    current_user: RateLimitedAccountUser,
+    current_user: RateLimitedOwnAccountAnyUser,
     payload: TwoFactorDisableRequest,
 ) -> TwoFactorStatusPublic:
     _ = request  # the rate limiter reads it

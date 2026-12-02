@@ -21,6 +21,9 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // The signed-in home is the account app (ADR-0057). Point it at a stub host the
+    // tests intercept, so sign-in can prove where it sends the person.
+    env: { ACCOUNT_APP_URL: "http://account.e2e.test" },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

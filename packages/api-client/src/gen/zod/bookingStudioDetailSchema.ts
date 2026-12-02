@@ -125,6 +125,12 @@ export const bookingStudioDetailSchema = z
       .describe(
         "The payments intent for the deposit, to record a manual payment."
       ),
+    deposit_provider: z
+      .union([z.string(), z.null()])
+      .optional()
+      .describe(
+        "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when there is one. Staff record a WiPay dashboard refund only for `wipay`."
+      ),
     deposit_captured_minor: z.int(),
     deposit_refunded_minor: z.int(),
     events: z.array(bookingStudioEventSchema),

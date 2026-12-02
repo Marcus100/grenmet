@@ -54,6 +54,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.roles",
     "auth.permissions",
     "auth.role_assignments",
+    "auth.admin",
     "billing.billing",
     "billing.invoices",
     "rewards.rewards",

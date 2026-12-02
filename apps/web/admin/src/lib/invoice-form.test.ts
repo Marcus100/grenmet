@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dollarsToMinor,
   formatMinor,
+  initialPaymentState,
   noticeFor,
   noticeForStatus,
   parseCustomer,
@@ -11,6 +12,9 @@ import {
   parsePayment,
   parseVoidReason,
 } from "@/lib/invoice-form";
+
+const RE_1 = /start a new payment/u;
+const RE_2 = /payments list/u;
 
 const CUSTOMER = "0b7d6c0e-4a52-4f57-8a63-9d2e6c1f7a10";
 
@@ -175,5 +179,31 @@ describe("other forms", () => {
     expect(noticeForStatus(500)).toBe("failed");
     expect(noticeFor("issued")?.tone).toBe("ok");
     expect(noticeFor("<script>")).toBeUndefined();
+  });
+});
+
+describe("initialPaymentState", () => {
+  it("starts a payment at the outstanding balance with the given key", () => {
+    const key = "5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001";
+    expect(initialPaymentState(key, 75_000, "2026-11-30")).toEqual({
+      attempt: 0,
+      key,
+      values: {
+        amount: "750.00",
+        method: "bank_transfer",
+        paid_date: "2026-11-30",
+        reference: "",
+      },
+    });
+  });
+});
+
+describe("payment outcome notices", () => {
+  it("says a changed payment needs a new one on a conflict", () => {
+    expect(noticeFor("conflict")?.text).toMatch(RE_1);
+  });
+
+  it("points an unknown outcome at the payments list", () => {
+    expect(noticeFor("unknown")?.text).toMatch(RE_2);
   });
 });

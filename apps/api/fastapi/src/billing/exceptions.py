@@ -102,3 +102,19 @@ class AppSubscriptionNotYetWrittenError(AppException):
             "The subscription for this Stripe event is not available yet",
             status.HTTP_503_SERVICE_UNAVAILABLE,
         )
+
+
+class BillingPortalNoCustomerError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "There is no billing account to manage yet. Start the plan first.",
+            status.HTTP_409_CONFLICT,
+        )
+
+
+class BillingPortalNotConfiguredError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Managing billing is not available yet. Email Barrels and we will help.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )

@@ -39,10 +39,65 @@ export {
   useAuthAdminActivateAccount,
 } from "./useAuthAdminActivateAccount.js";
 export {
+  authAdminCreateRoleMutationKey,
+  authAdminCreateRoleMutationOptions,
+  useAuthAdminCreateRole,
+} from "./useAuthAdminCreateRole.js";
+export {
+  authAdminDeleteRoleMutationKey,
+  authAdminDeleteRoleMutationOptions,
+  useAuthAdminDeleteRole,
+} from "./useAuthAdminDeleteRole.js";
+export {
+  authAdminGrantRoleAssignmentMutationKey,
+  authAdminGrantRoleAssignmentMutationOptions,
+  useAuthAdminGrantRoleAssignment,
+} from "./useAuthAdminGrantRoleAssignment.js";
+export {
+  authAdminGrantRoleLinkMutationKey,
+  authAdminGrantRoleLinkMutationOptions,
+  useAuthAdminGrantRoleLink,
+} from "./useAuthAdminGrantRoleLink.js";
+export {
+  authAdminListPeopleQueryKey,
+  authAdminListPeopleQueryOptions,
+  useAuthAdminListPeople,
+} from "./useAuthAdminListPeople.js";
+export {
+  authAdminListRoleAssignmentsQueryKey,
+  authAdminListRoleAssignmentsQueryOptions,
+  useAuthAdminListRoleAssignments,
+} from "./useAuthAdminListRoleAssignments.js";
+export {
+  authAdminListRolesQueryKey,
+  authAdminListRolesQueryOptions,
+  useAuthAdminListRoles,
+} from "./useAuthAdminListRoles.js";
+export {
+  authAdminReadRoleQueryKey,
+  authAdminReadRoleQueryOptions,
+  useAuthAdminReadRole,
+} from "./useAuthAdminReadRole.js";
+export {
   authAdminResendVerificationMutationKey,
   authAdminResendVerificationMutationOptions,
   useAuthAdminResendVerification,
 } from "./useAuthAdminResendVerification.js";
+export {
+  authAdminRevokeRoleAssignmentMutationKey,
+  authAdminRevokeRoleAssignmentMutationOptions,
+  useAuthAdminRevokeRoleAssignment,
+} from "./useAuthAdminRevokeRoleAssignment.js";
+export {
+  authAdminRevokeRoleLinkMutationKey,
+  authAdminRevokeRoleLinkMutationOptions,
+  useAuthAdminRevokeRoleLink,
+} from "./useAuthAdminRevokeRoleLink.js";
+export {
+  authAdminUpdateRoleMutationKey,
+  authAdminUpdateRoleMutationOptions,
+  useAuthAdminUpdateRole,
+} from "./useAuthAdminUpdateRole.js";
 export {
   authAppEmailCodeStartMutationKey,
   authAppEmailCodeStartMutationOptions,
@@ -463,6 +518,11 @@ export {
   billingCreateInvoiceMutationOptions,
   useBillingCreateInvoice,
 } from "./useBillingCreateInvoice.js";
+export {
+  billingCreateOrgPortalSessionMutationKey,
+  billingCreateOrgPortalSessionMutationOptions,
+  useBillingCreateOrgPortalSession,
+} from "./useBillingCreateOrgPortalSession.js";
 export {
   billingCreateSubscriptionCheckoutMutationKey,
   billingCreateSubscriptionCheckoutMutationOptions,
@@ -3668,6 +3728,11 @@ export {
   paymentsRecordManualPaymentMutationOptions,
   usePaymentsRecordManualPayment,
 } from "./usePaymentsRecordManualPayment.js";
+export {
+  paymentsRecordWipayRefundMutationKey,
+  paymentsRecordWipayRefundMutationOptions,
+  usePaymentsRecordWipayRefund,
+} from "./usePaymentsRecordWipayRefund.js";
 export {
   paymentsSaveMerchantAccountMutationKey,
   paymentsSaveMerchantAccountMutationOptions,

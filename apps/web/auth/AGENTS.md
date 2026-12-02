@@ -15,18 +15,16 @@ This IS the auth app — it does not delegate to itself. It integrates directly 
 
 ```text
 src/app/
-  page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form
+  page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272); with a `returnTo` they go there
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
   forgot-password/page.tsx
   reset-password/page.tsx
   code/page.tsx                   ← sign in with an emailed one-time code (account session)
   superuser-invite/page.tsx       ← accept a Barrels superuser invitation: token read from the #fragment in the browser, POST body only, no-referrer (ADR-0059)
   continue/page.tsx               ← single sign-on into another app (ADR-0017): hand off, "Join <app>?", or "no access"; an instant-join app is joined without the question only with the mark a code sign-in for that app leaves (`lib/join-intent.ts`), never on the GET alone
-  organisations/page.tsx          ← account tab: my memberships (`GET /organisations/mine`)
+  organisations/page.tsx          ← account tab: my memberships (`GET /organisations/mine`); the account tab bar (`components/account-tabs.tsx`) links every other tab to the account app
   organisations/accept/page.tsx   ← emailed invitation link (`?token=`); a form posts the token in the body (ADR-0022)
-  tickets/page.tsx                ← account tab: my Events tickets (`GET /rewards/me/tickets`, read-only)
-  rewards/page.tsx                ← account tab: venue check-in form, streak, Passport trails, achievements, stamp cards, redeem (server actions), trust badges
-                                     (check-in/passport/achievements/streak: `/rewards/me/*`; sections in `components/rewards-panels.tsx`; a section that fails shows a fallback and calls `reportError`; outcomes are fixed `?notice=` codes — 409 already checked in, 400 one generic invalid/expired message, 503 unavailable. Copy: rewards come from real check-ins, never app opens, no ranking by spend. No leaderboard/challenge/gifting UI until their API ships.)
+  password/route.ts, security/route.ts, sessions/route.ts, access/route.ts, apps/route.ts, rewards/route.ts, tickets/route.ts  ← moved to the account app (ADR-0057, #2272): each answers 308 to `accountPageUrl()` (`src/lib/account-links.ts`, the only way auth builds a link to them; a fixed path list). Without a known account host they answer 503 with no redirect. The account pages live in `apps/web/account`. `security/qr-code.tsx` is shared with the venue code screen.
   organisations/[organisationId]/rewards/page.tsx  ← organisation rewards admin (owner/admin; `X-Barrels-Organisation` on every call): stamp cards (pause/resume), redemption confirm + recent entries/redemptions, venues, trails + stops, achievements, challenges; each section streams behind Suspense with its own empty/error state
                                      (reachable from the Organisations tab only when `canManageRewards` says the API doesn't answer 403; a direct visit explains missing entitlement/role. Server actions in `rewards/actions.ts` return text outcomes via `useActionState` (`components/org-rewards/action-form.tsx`), including the API's 422 text; a 404 on challenges means the flag is off ("not enabled yet"); a redeem 404 is one generic message. The qualifying-source list in `lib/org-rewards-options.ts` mirrors `src/rewards/sources.py` because the API has no catalogue endpoint. No account identities are ever shown.)
   organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx  ← venue check-in code screen; `components/org-rewards/venue-code-display.tsx` polls every 30 s

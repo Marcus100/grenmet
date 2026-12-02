@@ -46,11 +46,34 @@ const TEXT_PRIMARY_DECL = /color: var\(--brand-text-primary\)/u;
 const PANEL_BG_DECL = /background: var\(--brand-surface-panel\)/u;
 const CANONICAL_LINK = /<link href="([^"]+)" rel="canonical">/u;
 
+// Module-level patterns for the layout and legal-page checks.
+const CSS_MAX_WIDTH = /max-width: 80rem;/u;
+const CSS_CENTRED = /margin-inline: auto;/u;
+const MEDIA_TABLET = /@media \(min-width: 40rem\)/u;
+const MEDIA_DESKTOP = /@media \(min-width: 64rem\)/u;
+const MEDIA_WIDE = /@media \(min-width: 80rem\)/u;
+const GRID_THREE = /repeat\(3, minmax\(0, 1fr\)\)/u;
+const VIEWPORT_COVER = /viewport-fit=cover/u;
+const PADDING_TOP_HEADING =
+  /padding-top: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
+const PADDING_BOTTOM_HEADING =
+  /padding-bottom: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+const PADDING_TOP_BODY =
+  /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
+const PADDING_BOTTOM_PRIVACY =
+  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+const LEGAL_H1 = /<h1>(Terms of service|Privacy policy)<\/h1>/u;
+const WHITESPACE_RUN = /\s+/gu;
+const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
+const TRAILING_SLASH = /\/$/u;
+
 const PAGES = [
   "index.html",
   "services/index.html",
   "products/index.html",
   "contact/index.html",
+  "terms/index.html",
+  "privacy/index.html",
   "subscribe/status/index.html",
   // Served with status 404 by Cloudflare Pages (and Vercel) for unknown paths.
   "404.html",
@@ -710,6 +733,8 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
     "https://barrels.gd/services/",
     "https://barrels.gd/products/",
     "https://barrels.gd/contact/",
+    "https://barrels.gd/terms/",
+    "https://barrels.gd/privacy/",
   ]);
   assert.ok(
     !sitemap.includes("subscribe"),
@@ -894,24 +919,26 @@ test("security headers: HSTS without subdomains or preload, frame and permission
 // 4 for the four-item lists) columns, and a hero that uses the desktop width.
 test("layout is responsive: centred column, stepped grids and a full-width hero", () => {
   const css = read("style.css");
-  assert.match(css, /max-width: 80rem;/u, "centred container has a max width");
-  assert.match(css, /margin-inline: auto;/u, "container is centred");
-  assert.match(css, /@media \(min-width: 40rem\)/u, "tablet breakpoint");
-  assert.match(css, /@media \(min-width: 64rem\)/u, "desktop breakpoint");
-  assert.match(css, /@media \(min-width: 80rem\)/u, "wide breakpoint");
-  assert.match(css, /repeat\(3, minmax\(0, 1fr\)\)/u, "three-column grid");
+  assert.match(css, CSS_MAX_WIDTH, "centred container has a max width");
+  assert.match(css, CSS_CENTRED, "container is centred");
+  assert.match(css, MEDIA_TABLET, "tablet breakpoint");
+  assert.match(css, MEDIA_DESKTOP, "desktop breakpoint");
+  assert.match(css, MEDIA_WIDE, "wide breakpoint");
+  assert.match(css, GRID_THREE, "three-column grid");
   assert.ok(!css.includes("* 14)"), "hero is not capped at the phone width");
   assert.ok(
     css.includes("env(safe-area-inset-left"),
     "gutters respect the left safe area"
   );
   for (const page of PAGES)
-    assert.match(read(page), /viewport-fit=cover/u, `${page} covers safe areas`);
+    assert.match(read(page), VIEWPORT_COVER, `${page} covers safe areas`);
 });
 
 test("four-item lists use the four-column grid on the home and products pages", () => {
   for (const page of ["index.html", "products/index.html"]) {
-    const lists = [...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu)];
+    const lists = [
+      ...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu),
+    ];
     assert.equal(lists.length, 2, `${page} has two four-item lists`);
   }
 });
@@ -922,22 +949,22 @@ test("vertical padding respects the top and bottom safe-area insets", () => {
   const css = read("style.css");
   assert.match(
     css,
-    /padding-top: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    PADDING_TOP_HEADING,
     "body top padding clears the status bar"
   );
   assert.match(
     css,
-    /padding-bottom: max\(\s*var\(--line-height-heading-md\),\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    PADDING_BOTTOM_HEADING,
     "body bottom padding clears the home indicator"
   );
   assert.match(
     css,
-    /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u,
+    PADDING_TOP_BODY,
     "phone top padding clears the status bar"
   );
   assert.match(
     css,
-    /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u,
+    PADDING_BOTTOM_PRIVACY,
     "privacy-open clearance adds the home indicator inset"
   );
 });
@@ -954,4 +981,55 @@ test("fixed privacy controls offset by the safe-area insets", () => {
   assert.match(css, offset("bottom"), "privacy button bottom offset");
   assert.match(css, offset("left"), "privacy button left offset");
   assert.match(css, offset("right"), "privacy card right offset");
+});
+
+// Legal pages: plain-language terms and privacy, in the shared layout.
+const LEGAL_PAGES = ["terms/index.html", "privacy/index.html"];
+const FOOTER = /<footer class="site-footer">[\s\S]*?<\/footer>/u;
+const LOCAL_LINK = /\s(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/gu;
+
+test("terms and privacy pages have a title, one h1, the shared footer and legal links", () => {
+  for (const page of LEGAL_PAGES) {
+    const html = read(page);
+    assert.match(html, TITLE_TAG_PRESENT, `${page} title`);
+    assert.equal((html.match(H1_TAG) ?? []).length, 1, `${page} one h1`);
+    assert.match(html, LEGAL_H1, page);
+    assert.ok(html.includes("Last updated 1 December 2026"), `${page} date`);
+    assert.ok(
+      html
+        .replace(WHITESPACE_RUN, " ")
+        .includes("If anything here is unclear, email support@barrels.gd."),
+      `${page} plain-language note`
+    );
+    const footer = html.match(FOOTER)?.[0];
+    assert.ok(footer, `${page} has the shared footer`);
+    assert.ok(footer.includes('href="/terms/"'), `${page} footer links terms`);
+    assert.ok(
+      footer.includes('href="/privacy/"'),
+      `${page} footer links privacy`
+    );
+  }
+});
+
+test("every legal and footer link on the built site points at a page or file that exists", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    for (const [, path] of html.matchAll(LOCAL_LINK)) {
+      if (path === "/") {
+        assert.ok(
+          existsSync(new URL("./dist/index.html", import.meta.url)),
+          page
+        );
+        continue;
+      }
+      const isFile = FILE_EXTENSION.test(path) && !path.endsWith("/");
+      const candidates = isFile
+        ? [path]
+        : [`${path}index.html`, `${path.replace(TRAILING_SLASH, "")}.html`];
+      const found = candidates.some((candidate) =>
+        existsSync(new URL(`./dist${candidate}`, import.meta.url))
+      );
+      assert.ok(found, `${page} links ${path}, which is not built`);
+    }
+  }
 });

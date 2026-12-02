@@ -1860,3 +1860,129 @@ test("deploy.yml passes STORAGE_* as is and the old names on staging only; core.
   assert.ok(render > 0 && unset > render, "unset follows render-env.py");
   assert.ok(unset < core.indexOf("--env-file runtime/.env.local"));
 });
+
+// WiPay (#1671 item 7): plain settings from GitHub variables, each with the app's default.
+const WIPAY_VARIABLES = {
+  PAYMENTS_WIPAY_FEE_STRUCTURE: "customer_pay",
+  PAYMENTS_WIPAY_METHOD: "3co_simple",
+  PAYMENTS_WIPAY_COUNTRY_CODE: "JM",
+  PAYMENTS_WIPAY_ORIGIN: "Barrels-Shop_1",
+};
+
+test("WiPay settings render the app defaults when unset or blank, in both environments", () => {
+  for (const environment of ["staging", "production"]) {
+    const { result, output } = renderFor(environment, {
+      PAYMENTS_WIPAY_FEE_STRUCTURE: "",
+      PAYMENTS_WIPAY_METHOD: undefined,
+      PAYMENTS_WIPAY_COUNTRY_CODE: "",
+      PAYMENTS_WIPAY_ORIGIN: undefined,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_FEE_STRUCTURE"),
+      'PAYMENTS_WIPAY_FEE_STRUCTURE="merchant_absorb"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_METHOD"),
+      'PAYMENTS_WIPAY_METHOD="credit_card_co"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_COUNTRY_CODE"),
+      'PAYMENTS_WIPAY_COUNTRY_CODE="GD"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_ORIGIN"),
+      'PAYMENTS_WIPAY_ORIGIN="BarrelsBookings"',
+      environment
+    );
+  }
+});
+
+test("WiPay settings render the values they are given", () => {
+  const { result, output } = renderFor("staging", WIPAY_VARIABLES);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_FEE_STRUCTURE"),
+    'PAYMENTS_WIPAY_FEE_STRUCTURE="customer_pay"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_METHOD"),
+    'PAYMENTS_WIPAY_METHOD="3co_simple"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_COUNTRY_CODE"),
+    'PAYMENTS_WIPAY_COUNTRY_CODE="JM"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_ORIGIN"),
+    'PAYMENTS_WIPAY_ORIGIN="Barrels-Shop_1"'
+  );
+});
+
+test("a WiPay setting the app would refuse stops the render and never echoes the value", () => {
+  for (const [name, value] of [
+    ["PAYMENTS_WIPAY_FEE_STRUCTURE", "free-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_METHOD", "card-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_COUNTRY_CODE", "gd"],
+    ["PAYMENTS_WIPAY_COUNTRY_CODE", "USA-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_ORIGIN", "bad origin DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_ORIGIN", "x".repeat(65)],
+  ]) {
+    const { result } = renderFor("staging", { [name]: value });
+    assert.notEqual(result.status, 0, name);
+    assert.ok(result.stderr.includes(name), result.stderr);
+    assert.ok(!result.stderr.includes("DO-NOT-ECHO"), result.stderr);
+  }
+});
+
+test("deploy.yml passes the WiPay settings from GitHub variables, never from secrets", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  for (const name of Object.keys(WIPAY_VARIABLES)) {
+    assert.ok(
+      workflow.includes(`          ${name}: \${{ vars.${name} }}`),
+      `${name} is not passed from vars`
+    );
+  }
+  assert.doesNotMatch(workflow, /secrets\.PAYMENTS_WIPAY_/u);
+});
+
+const CAP_DESK_CUTOVER_FROM_VARS =
+  /^\s+CAP_DESK_CUTOVER: \$\{\{ vars\.CAP_DESK_CUTOVER \|\| 'false' \}\}$/mu;
+
+test("deploy.yml passes the CAP desk cutover switch to render-env.py", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, CAP_DESK_CUTOVER_FROM_VARS);
+});
+
+test("the CAP desk cutover renders false by default and true when set, in any case", () => {
+  const unset = render();
+  assert.equal(unset.result.status, 0, unset.result.stderr);
+  assert.equal(
+    GENERATED_LINE(unset.output, "CAP_DESK_CUTOVER"),
+    'CAP_DESK_CUTOVER="false"'
+  );
+  for (const value of ["true", "TRUE"]) {
+    const { result, output } = render({ CAP_DESK_CUTOVER: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "CAP_DESK_CUTOVER"),
+      'CAP_DESK_CUTOVER="true"',
+      value
+    );
+  }
+});
+
+test("the CAP desk cutover refuses anything but true or false, without echoing it", () => {
+  for (const value of ["yes", "1", " true", "DO-NOT-ECHO"]) {
+    const { result } = render({ CAP_DESK_CUTOVER: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(
+      result.stderr.includes("CAP_DESK_CUTOVER must be true or false"),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});

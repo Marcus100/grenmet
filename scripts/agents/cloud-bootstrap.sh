@@ -132,7 +132,11 @@ ensure_pnpm() {
   say "ok pnpm: $(pnpm --version)"
 }
 
-# The workspace keeps its pnpm store at <repo>/.pnpm-store (pnpm-workspace.yaml).
+# A cloud session keeps its pnpm store at <repo>/.pnpm-store. pnpm-workspace.yaml
+# no longer sets storeDir (host worktrees share pnpm's user store), so pin it
+# here and in write_env; pnpm 12 reads pnpm_config_store_dir, not npm_config_*.
+export pnpm_config_store_dir="$ROOT/.pnpm-store"
+
 # The environment setup script (cloud-setup.sh) leaves a filled copy in the
 # cache; hard-linking it in first lets pnpm install without downloading, and the
 # store stays where every later pnpm command expects it.
@@ -217,6 +221,7 @@ write_env() {
   lines="$(cat <<EOF
 export PATH="$BIN:\$PATH"
 export npm_config_manage_package_manager_versions=false
+$(printf 'export pnpm_config_store_dir=%q' "$ROOT/.pnpm-store")
 export POSTGRES_SERVER="\${POSTGRES_SERVER:-localhost}"
 export REDIS_URL="\${REDIS_URL:-redis://localhost:6379/0}"
 export WXPRODUCTS_DATABASE_URL="\${WXPRODUCTS_DATABASE_URL:-postgresql://app:changethis@localhost:5432/app}"
@@ -245,7 +250,7 @@ step "pnpm install --frozen-lockfile" install_node_deps
 step "uv sync --package fast-back --package gms-ingest" sync_python
 step "postgres: start the cluster; create role and database 'app'" ensure_postgres
 step "redis: start without snapshots outside the repo" ensure_redis
-step "env: PATH, pnpm switching off, POSTGRES_SERVER, REDIS_URL, WXPRODUCTS_DATABASE_URL" write_env
+step "env: PATH, pnpm switching off, pnpm store, POSTGRES_SERVER, REDIS_URL, WXPRODUCTS_DATABASE_URL" write_env
 
 [ "$DRY_RUN" = 1 ] || say "done ($FAILED warning(s))"
 exit 0

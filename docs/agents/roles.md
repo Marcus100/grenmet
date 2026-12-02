@@ -73,7 +73,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (Scrum Master, at the Tuesday cut or when the owner asks) → owner merges into staging
+        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (Scrum Master, at the weekly cut or when the owner asks) → owner merges into staging
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -178,7 +178,7 @@ unresolved goes to the owner.
    factory-flow rule in `AGENTS.md` and [workflow.md](workflow.md). The
    `Protect dev` ruleset requires CI; the worker's review statuses are advisory.
 3. **Promotion.** The Scrum Master creates or updates the `dev → staging` PR,
-   with a recap of what changed, at the Tuesday 09:00 cut or when the owner asks
+   with a recap of what changed, at the weekly release cut or when the owner asks
    (owner, 29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and
    do not open it after ordinary merges. The owner reviews and merges
    into `staging`; agents do not arm auto-merge, and GitHub merges only once the

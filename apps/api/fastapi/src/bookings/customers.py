@@ -243,6 +243,10 @@ async def get_history(
     )
 
 
+#: Re-locks after a merge moved the customer; more moves than this is a conflict.
+_MAX_CUSTOMER_MOVES = 3
+
+
 async def set_notes(
     session: AsyncSession,
     organisation_id: str,
@@ -257,9 +261,37 @@ async def set_notes(
     An erased person's customer takes no new notes: erasure already ran, and nothing
     would clear health detail written afterwards (409)."""
     customer = await _own_customer(session, organisation_id, customer_id)
-    erased = await session.scalar(
-        select(Contact.erased_at).where(Contact.id == customer.contact_id)
-    )
+    # Lock the contact the customer belongs to, then re-read the customer under that
+    # lock. A merge can move the customer to another contact (or delete it) after the
+    # read above, so repeat until the customer and its lock agree (#2236). Erasing
+    # that contact waits for this save, and clears what it wrote, or has committed and
+    # this refuses. Without the lock a commit between the check and the write restored
+    # the notes the erase had just cleared (#2071).
+    contact_id = customer.contact_id
+    for _ in range(_MAX_CUSTOMER_MOVES):
+        erased = await session.scalar(
+            select(Contact.erased_at).where(Contact.id == contact_id).with_for_update()
+        )
+        current = await session.scalar(
+            select(Customer)
+            .where(
+                Customer.id == customer_id,
+                Customer.organisation_id == organisation_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if current is None:
+            # Folded into another customer by a merge while this save waited.
+            raise BookingNotFoundError("Customer")
+        if current.contact_id == contact_id:
+            break
+        contact_id = current.contact_id
+    else:
+        raise BookingConflictError(
+            "This customer was being merged while the notes were saved. Try again."
+        )
+    customer = current
     if erased is not None:
         raise BookingConflictError(
             "This customer's details were erased, so no notes can be kept about them."
