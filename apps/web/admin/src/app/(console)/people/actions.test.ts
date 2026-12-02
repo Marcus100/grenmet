@@ -53,8 +53,8 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-function apiError(status: number, detail: string): Error {
-  return Object.assign(new Error("api"), { status, detail });
+function apiError(status: number, detail: string, code?: string): Error {
+  return Object.assign(new Error("api"), { status, detail, code });
 }
 
 /** The person as read back after a change: `roleNames` is what the API merges. */
@@ -148,13 +148,15 @@ describe("person role actions", () => {
 
   it("sends a 403 step_up_required back as the step-up notice", async () => {
     mocks.grantRoleLink.mockRejectedValue(
-      apiError(403, "Needs a fresh code (step_up_required)")
+      apiError(403, "Needs a fresh code", "step_up_required")
     );
     await expect(
       setPersonRoleAction(
         form({ user_id: USER_ID, role_id: ROLE_ID, intent: "grant" })
       )
-    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=step-up`);
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /people/${USER_ID}?notice=step-up-required`
+    );
   });
 
   it("refuses an unknown intent without calling the API", async () => {

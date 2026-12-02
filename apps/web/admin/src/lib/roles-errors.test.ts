@@ -17,11 +17,11 @@ import { refusedWrite, unreadable } from "@/lib/roles-errors";
 import {
   SET_UP_AUTHENTICATOR_MESSAGE,
   SIGN_IN_AGAIN_MESSAGE,
-  STEP_UP_MESSAGE,
 } from "@/lib/roles-form";
+import { STEP_UP_PROBLEM_TEXT } from "@/lib/step-up";
 
-function apiError(status: number, detail = ""): Error {
-  return Object.assign(new Error("api"), { status, detail });
+function apiError(status: number, detail = "", code?: string): Error {
+  return Object.assign(new Error("api"), { status, detail, code });
 }
 
 describe("refusedWrite", () => {
@@ -29,13 +29,26 @@ describe("refusedWrite", () => {
     vi.clearAllMocks();
   });
 
-  it("maps a step-up refusal to its message and notice code", () => {
+  it("maps a step_up_required 403 to the step-up form and its notice", () => {
+    expect(
+      refusedWrite(
+        apiError(403, "Needs a code", "step_up_required"),
+        "admin-roles"
+      )
+    ).toEqual({
+      message: STEP_UP_PROBLEM_TEXT,
+      notice: "step-up-required",
+      stepUp: true,
+    });
+  });
+
+  it("does not read a step-up from the detail text alone", () => {
     expect(
       refusedWrite(
         apiError(403, "Needs a code (step_up_required)"),
         "admin-roles"
       )
-    ).toEqual({ message: STEP_UP_MESSAGE, notice: "step-up" });
+    ).toMatchObject({ notice: "sign-in-again", stepUp: false });
   });
 
   it("asks for an authenticator when none is enrolled", () => {
@@ -44,6 +57,7 @@ describe("refusedWrite", () => {
     ).toEqual({
       message: SET_UP_AUTHENTICATOR_MESSAGE,
       notice: "set-up-authenticator",
+      stepUp: false,
     });
   });
 
@@ -53,6 +67,7 @@ describe("refusedWrite", () => {
     ).toEqual({
       message: "Role is still held by people",
       notice: "failed",
+      stepUp: false,
     });
   });
 
@@ -60,6 +75,7 @@ describe("refusedWrite", () => {
     expect(refusedWrite(apiError(404), "admin-roles")).toEqual({
       message: "That role or person no longer exists.",
       notice: "not-found",
+      stepUp: false,
     });
   });
 
@@ -67,6 +83,7 @@ describe("refusedWrite", () => {
     expect(refusedWrite(apiError(500, "db down"), "admin-roles")).toEqual({
       message: "The change was not made. Try again.",
       notice: "failed",
+      stepUp: false,
     });
     expect(mocks.report).toHaveBeenCalledWith(expect.any(Error), "admin-roles");
   });

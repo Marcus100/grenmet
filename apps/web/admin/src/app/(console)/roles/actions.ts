@@ -10,7 +10,7 @@ import {
   listPeople,
   updateRole,
 } from "@/lib/roles-api";
-import { refusedWrite } from "@/lib/roles-errors";
+import { refusedRoleState, refusedWrite } from "@/lib/roles-errors";
 import {
   isUuid,
   nextRoleState,
@@ -56,10 +56,7 @@ export async function createRoleAction(
   try {
     roleId = (await createRole(token, parsed.value)).id;
   } catch (error) {
-    return nextRoleState(previous, {
-      message: refusedWrite(error, "admin-roles").message,
-      values: parsed.values,
-    });
+    return refusedRoleState(previous, error, "admin-roles", parsed.values);
   }
   revalidatePath("/roles");
   back(`/roles/${roleId}`, "role-created");
@@ -86,10 +83,7 @@ export async function updateRoleAction(
   try {
     await updateRole(token, roleId, parsed.value);
   } catch (error) {
-    return nextRoleState(previous, {
-      message: refusedWrite(error, "admin-roles").message,
-      values: parsed.values,
-    });
+    return refusedRoleState(previous, error, "admin-roles", parsed.values);
   }
   revalidatePath("/roles");
   revalidatePath(`/roles/${roleId}`);
@@ -114,9 +108,7 @@ export async function deleteRoleAction(
   try {
     await deleteRole(token, roleId);
   } catch (error) {
-    return nextRoleState(previous, {
-      message: refusedWrite(error, "admin-roles").message,
-    });
+    return refusedRoleState(previous, error, "admin-roles");
   }
   revalidatePath("/roles");
   back("/roles", "role-deleted");

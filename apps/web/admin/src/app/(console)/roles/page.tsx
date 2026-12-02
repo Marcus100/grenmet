@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { RoleCreateForm } from "@/components/roles/role-forms";
 import { RolesSection } from "@/components/roles/roles-section";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import { roleNoticeFor } from "@/lib/roles-form";
 import { requireGate } from "@/lib/staff-gate";
 
@@ -23,7 +24,8 @@ export default async function RolesPage({
 }) {
   const gate = await requireGate("/roles");
   if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
-  const notice = roleNoticeFor(one((await searchParams).notice));
+  const noticeCode = one((await searchParams).notice);
+  const notice = roleNoticeFor(noticeCode);
 
   return (
     <>
@@ -31,6 +33,7 @@ export default async function RolesPage({
         description="Roles are sets of permissions granted to people with no organisation needed. Creating, renaming and deleting a role, and granting or revoking one, need your authenticator."
         title="Roles"
       />
+      <StepUpPrompt code={noticeCode} />
       {notice ? (
         <p className="text-sm" role="status">
           {notice}

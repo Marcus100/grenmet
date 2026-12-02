@@ -37,7 +37,8 @@ vi.mock("@/lib/roles-api", () => ({
   listPeople: mocks.listPeople,
 }));
 
-import { emptyRoleState, STEP_UP_MESSAGE } from "@/lib/roles-form";
+import { emptyRoleState } from "@/lib/roles-form";
+import { STEP_UP_PROBLEM_TEXT } from "@/lib/step-up";
 import {
   createRoleAction,
   deleteRoleAction,
@@ -54,8 +55,8 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-function apiError(status: number, detail: string): Error {
-  return Object.assign(new Error("api"), { status, detail });
+function apiError(status: number, detail: string, code?: string): Error {
+  return Object.assign(new Error("api"), { status, detail, code });
 }
 
 describe("role actions", () => {
@@ -79,13 +80,14 @@ describe("role actions", () => {
 
   it("shows the step-up message when a rename needs a fresh code", async () => {
     mocks.updateRole.mockRejectedValue(
-      apiError(403, "Needs a fresh code (step_up_required)")
+      apiError(403, "Needs a fresh code", "step_up_required")
     );
     const state = await updateRoleAction(
       emptyRoleState(),
       form({ role_id: ROLE_ID, name: "renamed", description: "" })
     );
-    expect(state.message).toBe(STEP_UP_MESSAGE);
+    expect(state.message).toBe(STEP_UP_PROBLEM_TEXT);
+    expect(state.stepUp).toBe(true);
     expect(state.values.name).toBe("renamed");
     expect(mocks.report).not.toHaveBeenCalled();
   });

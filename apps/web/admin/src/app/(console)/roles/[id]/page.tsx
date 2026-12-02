@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { RoleDeleteForm, RoleEditForm } from "@/components/roles/role-forms";
 import { RoleHolders } from "@/components/roles/role-holders";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import { readRole } from "@/lib/roles-api";
 import { unreadable } from "@/lib/roles-errors";
 import { isUuid, roleNoticeFor } from "@/lib/roles-form";
@@ -43,7 +44,8 @@ export default async function RolePage({
       </p>
     );
   }
-  const notice = roleNoticeFor(one((await searchParams).notice));
+  const noticeCode = one((await searchParams).notice);
+  const notice = roleNoticeFor(noticeCode);
 
   return (
     <>
@@ -55,6 +57,7 @@ export default async function RolePage({
         }
         title={role.name}
       />
+      <StepUpPrompt code={noticeCode} />
       {notice ? (
         <p className="text-sm" role="status">
           {notice}
