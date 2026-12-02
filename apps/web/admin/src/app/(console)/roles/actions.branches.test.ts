@@ -31,7 +31,8 @@ vi.mock("@/lib/roles-api", () => ({
   listPeople: mocks.listPeople,
 }));
 
-import { emptyRoleState, STEP_UP_MESSAGE } from "@/lib/roles-form";
+import { emptyRoleState } from "@/lib/roles-form";
+import { STEP_UP_PROBLEM_TEXT } from "@/lib/step-up";
 import {
   createRoleAction,
   deleteRoleAction,
@@ -54,8 +55,8 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-function apiError(status: number, detail: string): Error {
-  return Object.assign(new Error("api"), { status, detail });
+function apiError(status: number, detail: string, code?: string): Error {
+  return Object.assign(new Error("api"), { status, detail, code });
 }
 
 describe("role actions, branches", () => {
@@ -107,13 +108,14 @@ describe("role actions, branches", () => {
 
   it("shows the step-up message for a refused update", async () => {
     mocks.updateRole.mockRejectedValue(
-      apiError(403, "Needs a code (step_up_required)")
+      apiError(403, "Needs a code", "step_up_required")
     );
     const state = await updateRoleAction(
       emptyRoleState(),
       form({ role_id: ROLE_ID, name: "renamed" })
     );
-    expect(state.message).toBe(STEP_UP_MESSAGE);
+    expect(state.message).toBe(STEP_UP_PROBLEM_TEXT);
+    expect(state.stepUp).toBe(true);
   });
 
   it("saves a valid update and says so", async () => {
@@ -187,10 +189,12 @@ describe("role actions, branches", () => {
       count: 1,
     });
     mocks.grantRoleLink.mockRejectedValue(
-      apiError(403, "Needs a code (step_up_required)")
+      apiError(403, "Needs a code", "step_up_required")
     );
     await expect(
       grantRoleByEmailAction(form({ role_id: ROLE_ID, email: "a@b.c" }))
-    ).rejects.toThrow(`NEXT_REDIRECT /roles/${ROLE_ID}?notice=step-up`);
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /roles/${ROLE_ID}?notice=step-up-required`
+    );
   });
 });

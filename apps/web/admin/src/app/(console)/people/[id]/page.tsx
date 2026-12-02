@@ -9,6 +9,7 @@ import {
   PersonRoles,
 } from "@/components/people/person-panels";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import {
   getUser,
   listPeople,
@@ -108,7 +109,8 @@ export default async function PersonPage({
       )
     ),
   ]);
-  const notice = roleNoticeFor(one((await searchParams).notice));
+  const noticeCode = one((await searchParams).notice);
+  const notice = roleNoticeFor(noticeCode);
   const row = listing.ok ? listing.value : null;
   const roleNames = roles.ok
     ? new Map(roles.value.data.map((role) => [role.id, role.name]))
@@ -139,6 +141,7 @@ export default async function PersonPage({
         {user.email} · {statusOf(user)}
         {user.is_superuser ? " · Superuser" : ""}
       </p>
+      <StepUpPrompt code={noticeCode} />
       {notice ? (
         <p className="text-sm" role="status">
           {notice}

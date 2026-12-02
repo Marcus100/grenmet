@@ -10,6 +10,7 @@ import {
   deleteRoleAction,
   updateRoleAction,
 } from "@/app/(console)/roles/actions";
+import { StepUpForm } from "@/components/step-up-form";
 import {
   emptyRoleState,
   ROLE_DESCRIPTION_MAX,
@@ -20,6 +21,12 @@ import {
 
 // Role writes return the API's refusal into form state (useActionState), so the message
 // sits next to the fields. Fields remount from `state.values` via `key={attempt}`.
+// The step-up code form sits outside the keyed form (it cannot nest a form, and a
+// remount would drop its result).
+
+function StepUpSlot({ state }: { state: RoleFormState }) {
+  return state.stepUp ? <StepUpForm /> : null;
+}
 
 function FormMessages({ state }: { state: RoleFormState }) {
   return (
@@ -74,13 +81,16 @@ export function RoleCreateForm() {
     emptyRoleState()
   );
   return (
-    <form action={action} className="space-y-4" key={state.attempt}>
-      <RoleFields values={state.values} />
-      <FormMessages state={state} />
-      <Button disabled={pending} type="submit">
-        {pending ? "Creating…" : "Create role"}
-      </Button>
-    </form>
+    <>
+      <form action={action} className="space-y-4" key={state.attempt}>
+        <RoleFields values={state.values} />
+        <FormMessages state={state} />
+        <Button disabled={pending} type="submit">
+          {pending ? "Creating…" : "Create role"}
+        </Button>
+      </form>
+      <StepUpSlot state={state} />
+    </>
   );
 }
 
@@ -96,14 +106,17 @@ export function RoleEditForm({
     emptyRoleState(initial)
   );
   return (
-    <form action={action} className="space-y-4" key={state.attempt}>
-      <input name="role_id" type="hidden" value={roleId} />
-      <RoleFields values={state.values} />
-      <FormMessages state={state} />
-      <Button disabled={pending} type="submit" variant="outline">
-        {pending ? "Saving…" : "Save role"}
-      </Button>
-    </form>
+    <>
+      <form action={action} className="space-y-4" key={state.attempt}>
+        <input name="role_id" type="hidden" value={roleId} />
+        <RoleFields values={state.values} />
+        <FormMessages state={state} />
+        <Button disabled={pending} type="submit" variant="outline">
+          {pending ? "Saving…" : "Save role"}
+        </Button>
+      </form>
+      <StepUpSlot state={state} />
+    </>
   );
 }
 
@@ -114,16 +127,19 @@ export function RoleDeleteForm({ roleId }: { roleId: string }) {
     emptyRoleState()
   );
   return (
-    <form action={action} className="space-y-3">
-      <input name="role_id" type="hidden" value={roleId} />
-      <p className="text-muted-foreground text-sm">
-        Deleting removes the role. It is refused while anyone still holds it;
-        revoke it from each person first.
-      </p>
-      <FormMessages state={state} />
-      <Button disabled={pending} type="submit" variant="destructive">
-        {pending ? "Deleting…" : "Delete role"}
-      </Button>
-    </form>
+    <>
+      <form action={action} className="space-y-3">
+        <input name="role_id" type="hidden" value={roleId} />
+        <p className="text-muted-foreground text-sm">
+          Deleting removes the role. It is refused while anyone still holds it;
+          revoke it from each person first.
+        </p>
+        <FormMessages state={state} />
+        <Button disabled={pending} type="submit" variant="destructive">
+          {pending ? "Deleting…" : "Delete role"}
+        </Button>
+      </form>
+      <StepUpSlot state={state} />
+    </>
   );
 }

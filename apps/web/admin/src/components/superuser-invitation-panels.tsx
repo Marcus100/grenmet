@@ -5,12 +5,14 @@ import {
   type InviteFormState,
   inviteSuperuserAction,
 } from "@/app/(console)/superusers/actions";
+import { StepUpForm } from "@/components/step-up-form";
 import { REASON_MAX, REASON_MIN } from "@/lib/superuser-invitation-form";
 
 const EMPTY: InviteFormState = {
   message: null,
   notice: null,
   resetKey: 0,
+  stepUp: false,
   values: { email: "", reason: "" },
 };
 
@@ -104,6 +106,7 @@ export function InviteSuperuserForm() {
           pending={pending}
         />
       </form>
+      {state.stepUp ? <StepUpForm /> : null}
     </div>
   );
 }

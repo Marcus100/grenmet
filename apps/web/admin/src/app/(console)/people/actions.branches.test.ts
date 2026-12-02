@@ -52,8 +52,8 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-function apiError(status: number, detail: string): Error {
-  return Object.assign(new Error("api"), { status, detail });
+function apiError(status: number, detail: string, code?: string): Error {
+  return Object.assign(new Error("api"), { status, detail, code });
 }
 
 describe("person role actions, branches", () => {
@@ -160,7 +160,7 @@ describe("person role actions, branches", () => {
 
   it("sends a refused assignment revoke back with its notice", async () => {
     mocks.revokeRoleAssignment.mockRejectedValue(
-      apiError(403, "Needs a code (step_up_required)")
+      apiError(403, "Needs a code", "step_up_required")
     );
     await expect(
       revokeAssignmentAction(
@@ -170,7 +170,9 @@ describe("person role actions, branches", () => {
           role_id: ROLE_ID,
         })
       )
-    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=step-up`);
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /people/${USER_ID}?notice=step-up-required`
+    );
   });
 
   it("reports unverified when the assignment's role id is missing", async () => {

@@ -5,7 +5,7 @@ import {
   parseRoleFields,
   refusalFor,
   roleNoticeFor,
-  STEP_UP_MESSAGE,
+  SIGN_IN_AGAIN_MESSAGE,
 } from "@/lib/roles-form";
 
 function form(values: Record<string, string>): FormData {
@@ -29,14 +29,14 @@ describe("role form", () => {
     expect(parsed.ok).toBe(false);
   });
 
-  it("shows the step-up wording for a 403 step_up_required", () => {
+  it("reads no step-up from the detail text: that is the error code's job", () => {
     expect(refusalFor(403, "Needs a code (step_up_required)")).toBe(
-      STEP_UP_MESSAGE
+      SIGN_IN_AGAIN_MESSAGE
     );
     expect(noticeCodeFor(403, "Needs a code (step_up_required)")).toBe(
-      "step-up"
+      "sign-in-again"
     );
-    expect(roleNoticeFor("step-up")).toBe(STEP_UP_MESSAGE);
+    expect(roleNoticeFor("step-up-required")).toBeNull();
   });
 
   it("asks for an authenticator when none is enrolled, and sign-in otherwise", () => {

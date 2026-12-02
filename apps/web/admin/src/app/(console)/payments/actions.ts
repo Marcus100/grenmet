@@ -11,6 +11,7 @@ import {
 import { createPayout } from "@/lib/payments-api";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // The confirmation step is the page (a GET with the proposed payout); this
 // action is the confirmed POST. It validates, proxies to FastAPI (which locks
@@ -20,6 +21,23 @@ import { requireGate } from "@/lib/staff-gate";
 const SERVER_ERROR = 500;
 const REQUEST_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/**
+ * Back to the same proposal (its query params) with the step-up notice, so the typed
+ * values stay and the code form sits above it. Nothing was recorded; not submitted again.
+ */
+function stepUpBackUrl(
+  formData: FormData
+): `/payments?${string}#payout-heading` {
+  const back = new URLSearchParams({
+    notice: STEP_UP_NOTICE,
+    payout_amount: String(formData.get("amount") ?? ""),
+    payout_note: String(formData.get("note") ?? ""),
+    payout_organisation_id: String(formData.get("organisation_id") ?? ""),
+    payout_reference: String(formData.get("reference") ?? ""),
+  });
+  return `/payments?${back}#payout-heading`;
+}
 
 export async function recordPayoutAction(formData: FormData): Promise<never> {
   const gate = await requireGate("/payments");
@@ -49,6 +67,7 @@ export async function recordPayoutAction(formData: FormData): Promise<never> {
       request_id: requestId,
     });
   } catch (error) {
+    if (stepUpRequired(error)) redirect(stepUpBackUrl(formData));
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     if (error.status >= SERVER_ERROR) reportError(error, "admin-payments");

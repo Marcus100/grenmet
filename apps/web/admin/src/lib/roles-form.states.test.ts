@@ -93,6 +93,7 @@ describe("form state helpers", () => {
       attempt: 0,
       message: null,
       notice: null,
+      stepUp: false,
       values: { description: "", name: "" },
     });
   });
@@ -104,6 +105,7 @@ describe("form state helpers", () => {
       attempt: 1,
       message: "Nope.",
       notice: null,
+      stepUp: false,
       values: { description: "d", name: "n" },
     });
   });

@@ -62,16 +62,10 @@ export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
-/** Step-up (ADR-0070 section 3): the API answers 403 with `code="step_up_required"`. */
-// TODO(#2305): AuthApiError only keeps `detail` today, so this matches the detail text.
-// Once #2305 adds `code` to AuthApiError, match on `error.code === "step_up_required"`.
-const STEP_UP = /step_up_required/u;
+// A step-up (403 `code="step_up_required"`) is read from the error code in
+// roles-errors.ts, never from this detail text. This file only knows the rest.
 const NO_AUTHENTICATOR = /superuser_mfa_required|mfa_enrolment_required/u;
 
-// TODO(#2305): when the admin step-up code form is on dev, replace this wording with a
-// link to that form (it returns to the same page and never retries the action).
-export const STEP_UP_MESSAGE =
-  "This change needs a fresh authenticator code, so nothing was changed. Confirm with your authenticator and try again.";
 export const SET_UP_AUTHENTICATOR_MESSAGE =
   "Set up your authenticator in account security before you change roles.";
 export const SIGN_IN_AGAIN_MESSAGE =
@@ -80,7 +74,6 @@ export const SIGN_IN_AGAIN_MESSAGE =
 /** Wording for a refused write, from the status and the API's one-line detail. */
 export function refusalFor(status: number, detail: string): string {
   if (status === 403) {
-    if (STEP_UP.test(detail)) return STEP_UP_MESSAGE;
     if (NO_AUTHENTICATOR.test(detail)) return SET_UP_AUTHENTICATOR_MESSAGE;
     return SIGN_IN_AGAIN_MESSAGE;
   }
@@ -93,7 +86,6 @@ export function refusalFor(status: number, detail: string): string {
 /** The fixed notice code for a refused write that is sent back in a redirect. */
 export function noticeCodeFor(status: number, detail: string): string {
   if (status === 403) {
-    if (STEP_UP.test(detail)) return "step-up";
     if (NO_AUTHENTICATOR.test(detail)) return "set-up-authenticator";
     return "sign-in-again";
   }
@@ -114,7 +106,6 @@ export const ROLE_NOTICES: Record<string, string> = {
     "The change was sent, but the person could not be read back to confirm it. Reload the page to check.",
   "assignment-revoked": "Organisation role revoked.",
   "person-not-found": "No person has that email address.",
-  "step-up": STEP_UP_MESSAGE,
   "set-up-authenticator": SET_UP_AUTHENTICATOR_MESSAGE,
   "sign-in-again": SIGN_IN_AGAIN_MESSAGE,
   "not-found": "That role or person no longer exists.",
@@ -133,6 +124,8 @@ export interface RoleFormState {
   attempt: number;
   message: string | null;
   notice: string | null;
+  /** The write needs a step-up; the code form shows inline and the values are kept. */
+  stepUp: boolean;
   values: RoleFormValues;
 }
 
@@ -141,7 +134,7 @@ export const EMPTY_ROLE_VALUES: RoleFormValues = { description: "", name: "" };
 export function emptyRoleState(
   values: RoleFormValues = EMPTY_ROLE_VALUES
 ): RoleFormState {
-  return { attempt: 0, message: null, notice: null, values };
+  return { attempt: 0, message: null, notice: null, stepUp: false, values };
 }
 
 /** The next form state after a submit: bump the attempt, keep the sent values. */
@@ -153,6 +146,7 @@ export function nextRoleState(
     attempt: previous.attempt + 1,
     message: null,
     notice: null,
+    stepUp: false,
     values: previous.values,
     ...patch,
   };
