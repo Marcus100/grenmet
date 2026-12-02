@@ -14,6 +14,30 @@ vi.mock("./two-step-settings", () => ({ TwoStepSettings: () => null }));
 vi.mock("./email-change-settings", () => ({
   EmailChangeSettings: () => null,
 }));
+vi.mock("@/components/account-page", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/components/account-page")
+  >("@/components/account-page");
+  return {
+    AccountPage: ({
+      children,
+      securitySection,
+      title,
+    }: {
+      children: React.ReactNode;
+      securitySection?: "security" | "password" | "sessions";
+      title: string;
+    }) => (
+      <main>
+        <h1>{title}</h1>
+        {securitySection ? (
+          <actual.SecurityNav current={securitySection} />
+        ) : null}
+        {children}
+      </main>
+    ),
+  };
+});
 vi.mock("@/lib/session", () => ({
   requireSessionDetails: vi.fn(async () => ({
     session: { id: "session-1", mfa_verified_at: null },
