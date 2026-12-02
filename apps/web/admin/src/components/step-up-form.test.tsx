@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STEP_UP_CODE_PATTERN } from "@/lib/step-up";
 import { StepUpForm } from "./step-up-form";
@@ -178,8 +179,64 @@ describe("StepUpForm", () => {
 
     rerender(<StepUpForm attempt={{ stepUp: true }} />);
 
+    expect(codeInput()).toBeInTheDocument();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  it("Cancel returns focus to the opener under StrictMode, whose second effect run sees the code input", () => {
+    function Host({ open }: { open: boolean }) {
+      return (
+        <main>
+          <h1>Flags</h1>
+          <button type="button">Create flag</button>
+          {open ? <StepUpForm attempt={OPENED} /> : null}
+        </main>
+      );
+    }
+    const { rerender } = render(
+      <StrictMode>
+        <Host open={false} />
+      </StrictMode>
+    );
+    const opener = screen.getByRole("button", { name: "Create flag" });
+    opener.focus();
+
+    rerender(
+      <StrictMode>
+        <Host open />
+      </StrictMode>
+    );
+    expect(codeInput()).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(opener).toHaveFocus();
+  });
+
+  it("keeps the first opener when a second refusal remounts the form with nothing focused", () => {
+    function Host({ attempt }: { attempt: unknown }) {
+      return (
+        <main>
+          <h1>Flags</h1>
+          <button type="button">Create flag</button>
+          {attempt ? <StepUpForm attempt={attempt} /> : null}
+        </main>
+      );
+    }
+    const { rerender } = render(<Host attempt={null} />);
+    const opener = screen.getByRole("button", { name: "Create flag" });
+    opener.focus();
+    rerender(<Host attempt={{ stepUp: true }} />);
+    expect(codeInput()).toHaveFocus();
+
+    // The second refusal arrives after focus left the page (the body has it).
+    codeInput().blur();
+    expect(document.activeElement).toBe(document.body);
+    rerender(<Host attempt={{ stepUp: true }} />);
+    expect(codeInput()).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(opener).toHaveFocus();
   });
 
   it("starts afresh, focused, when a second refusal arrives while it is open", async () => {
