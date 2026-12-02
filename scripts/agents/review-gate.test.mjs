@@ -1322,9 +1322,11 @@ test("a finding that escalates needs a new answer (4749790379)", () => {
       { ...minor, id: 56, submitted_at: "2026-11-30T13:00:00Z" },
     ],
   });
+  // A repeat is still open on the later head: it counts from its latest
+  // report, so the earlier answer no longer settles it.
   assert.equal(
     bodyFindings(repeat.reviews)[0].created_at,
-    "2026-11-30T09:00:00Z"
+    "2026-11-30T13:00:00Z"
   );
 });
 

@@ -794,7 +794,7 @@ export function unparsedBodies(reviews) {
     .filter(({ problems }) => problems.length > 0);
 }
 
-/** Findings listed in CodeRabbit review bodies, one per key, oldest first. */
+/** Findings listed in CodeRabbit review bodies, one per key, at their latest report. */
 export function bodyFindings(reviews) {
   const findings = new Map();
   const ordered = [...reviews]
@@ -804,10 +804,13 @@ export function bodyFindings(reviews) {
     );
   for (const finding of ordered.flatMap(parseReviewBody)) {
     const known = findings.get(finding.key);
-    // The same finding repeated keeps its first date; one that escalates is a
-    // new finding from the escalation on, so an earlier answer does not count.
-    if (!known || SEVERITY_RANK[finding.level] > SEVERITY_RANK[known.level])
+    // A finding CodeRabbit reports again is still open on that later head,
+    // so it counts from its latest report: an answer given before the repeat
+    // does not settle it. A repeat never lowers the severity.
+    if (!known || SEVERITY_RANK[finding.level] >= SEVERITY_RANK[known.level])
       findings.set(finding.key, finding);
+    else
+      findings.set(finding.key, { ...known, created_at: finding.created_at });
   }
   return [...findings.values()];
 }
