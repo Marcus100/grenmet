@@ -26,6 +26,12 @@ PARTIALLY_DELIVERED = "stores.requisition_partially_delivered"
 DELIVERED = "stores.requisition_delivered"
 
 VARIABLES = ("reference", "requester_name", "department")
+# Who can receive stores events (#2362): requesters need an employment record;
+# approvers and keepers may act through a role alone. The configured roles
+# (``stores-approver`` by default) are added by the service.
+STORES_RECEIVERS = events.Audience(
+    employees=True, permissions=("stores.approve", "stores.manage")
+)
 APPROVALS_LINK = "/salesbus/sales"
 REQUISITIONS_LINK = "/salesbus/settlements/transactions"
 
@@ -40,7 +46,7 @@ def register() -> None:
             title="{{ reference }} waiting for your approval",
             body="{{ requester_name }} ({{ department }}) submitted a stores requisition.",
             variables=VARIABLES,
-            receivers=events.EMPLOYEES,
+            receivers=STORES_RECEIVERS,
             email_mutable=False,
             default_roles=("stores-approver",),
         ),
@@ -52,7 +58,7 @@ def register() -> None:
             title="{{ reference }} was approved",
             body="Your stores requisition was approved and is waiting for the stores.",
             variables=VARIABLES,
-            receivers=events.EMPLOYEES,
+            receivers=STORES_RECEIVERS,
         ),
         EventDef(
             key=REJECTED,
@@ -62,7 +68,7 @@ def register() -> None:
             title="{{ reference }} was not approved",
             body="Open the portal to see the decision.",
             variables=VARIABLES,
-            receivers=events.EMPLOYEES,
+            receivers=STORES_RECEIVERS,
         ),
         EventDef(
             key=PARTIALLY_DELIVERED,
@@ -72,7 +78,7 @@ def register() -> None:
             title="{{ reference }} partly delivered",
             body="Some items were delivered; the rest are still to come.",
             variables=VARIABLES,
-            receivers=events.EMPLOYEES,
+            receivers=STORES_RECEIVERS,
         ),
         EventDef(
             key=DELIVERED,
@@ -82,7 +88,7 @@ def register() -> None:
             title="{{ reference }} delivered",
             body="Everything approved on your stores requisition was delivered.",
             variables=VARIABLES,
-            receivers=events.EMPLOYEES,
+            receivers=STORES_RECEIVERS,
         ),
     ):
         events.register(event)

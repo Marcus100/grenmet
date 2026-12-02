@@ -199,3 +199,182 @@ async def test_the_route_lists_only_receivable_notifications(
     )
     assert listed.status_code == 200, listed.text
     assert LISTING_PUBLISHED in {p["event_key"] for p in listed.json()}
+
+
+# ── Receivers cover the senders' recipient queries (review of #2380) ─────────
+
+
+async def _can_receive(db: AsyncSession, user: User, key: str) -> bool:
+    return key in {
+        e.key
+        for e in await notification_service.receivable_events(session=db, user=user)
+    }
+
+
+async def _every_recipient_can_see_it(db: AsyncSession) -> int:
+    """Each queued notification's recipient lists that notification's event."""
+    from src.notifications.models import Notification
+
+    rows = (await db.execute(select(Notification))).scalars().all()
+    for row in rows:
+        recipient = await db.get(User, row.recipient_user_id)
+        assert recipient is not None
+        assert await _can_receive(db, recipient, row.event_key), (
+            row.event_key,
+            recipient.id,
+        )
+    return len(rows)
+
+
+async def test_role_only_approver_and_hr_admin_see_and_mute_hr_events(
+    db_async: AsyncSession,
+) -> None:
+    """``pending_approvers`` and ``hr-admin`` reach people with no employment."""
+    from src.auth.models import RoleAssignmentScope
+    from src.hr.workflow.models import WorkflowAction
+    from src.hr.workflow.schemas import WorkflowActionRequest
+    from src.hr.workflow.service import apply_workflow_action
+    from tests.notifications.test_notifications import _leave_setup, _submit_leave
+
+    dept, requester, approver, hr_admin = await _leave_setup(
+        db_async, "dept_pref_role_only"
+    )
+    # A second approver who holds the step role organisation-wide and has no
+    # employment record at all.
+    from src.auth.models import Role
+    from src.hr.workflow.models import WorkflowStepTemplate, WorkflowTemplate
+
+    role_id = await db_async.scalar(
+        select(WorkflowStepTemplate.required_role_id)
+        .join(
+            WorkflowTemplate,
+            WorkflowTemplate.id == WorkflowStepTemplate.workflow_template_id,
+        )
+        .where(WorkflowTemplate.department_id == dept.id)
+    )
+    step_role = await db_async.get(Role, role_id)
+    outsider = await make_user(db_async)
+    await assign_role(
+        db_async, user=outsider, role=step_role, scope=RoleAssignmentScope.ALL
+    )
+
+    leave = await _submit_leave(db_async, requester, dept.id)
+    from src.notifications.models import Notification
+
+    awaiting = set(
+        (
+            await db_async.scalars(
+                select(Notification.recipient_user_id).where(
+                    Notification.event_key == "workflow.step_awaiting"
+                )
+            )
+        ).all()
+    )
+    assert outsider.id in awaiting
+    await apply_workflow_action(
+        session=db_async,
+        current_user=approver,
+        workflow_instance_id=leave.workflow_instance_id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+    )
+    assert await _every_recipient_can_see_it(db_async) >= 3
+
+    assert {"workflow.step_awaiting", "workflow.step_overdue"} <= await _listed(
+        db_async, outsider
+    )
+    assert "workflow.final_approved_hr" in await _listed(db_async, hr_admin)
+    saved = await notification_service.update_preferences(
+        session=db_async,
+        user=outsider,
+        payload=[
+            NotificationPreferenceUpdate(
+                event_key="workflow.step_awaiting", bell_enabled=False
+            )
+        ],
+    )
+    awaiting_pref = next(p for p in saved if p.event_key == "workflow.step_awaiting")
+    assert awaiting_pref.bell_enabled is False
+
+
+async def test_default_role_holders_without_employment_see_the_event(
+    db_async: AsyncSession,
+) -> None:
+    """``users_with_roles`` reaches holders of an event's roles (``hr-admin``,
+    ``stores-approver``, ...) whatever their employment, so they see it."""
+    from src.auth.models import Role, RoleAssignmentScope
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    await seed_permissions_and_roles_async(db_async)
+    with_roles = [e for e in events.all_events() if e.default_roles]
+    assert {"workflow.final_approved_hr", "stores.requisition_submitted"} <= {
+        e.key for e in with_roles
+    }
+    for event in with_roles:
+        holder = await make_user(db_async)
+        for name in event.default_roles:
+            role = await db_async.scalar(select(Role).where(Role.name == name))
+            assert role is not None, name
+            await assign_role(
+                db_async, user=holder, role=role, scope=RoleAssignmentScope.ALL
+            )
+        reached = await notification_service.users_with_roles(
+            db_async, event.default_roles, organisation_id="gaa"
+        )
+        assert holder.id in reached, event.key
+        assert await _can_receive(db_async, holder, event.key), event.key
+
+
+async def test_organisation_chosen_roles_make_the_event_visible(
+    db_async: AsyncSession,
+) -> None:
+    from src.auth.models import RoleAssignmentScope
+    from src.notifications.models import NotificationSetting
+
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "calendar.view")
+    await assign_role(db_async, user=person, role=role, scope=RoleAssignmentScope.ALL)
+    assert not await _can_receive(db_async, person, STORES_APPROVED)
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key=STORES_APPROVED,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+
+    assert await _can_receive(db_async, person, STORES_APPROVED)
+
+
+async def test_an_existing_choice_stays_listed(db_async: AsyncSession) -> None:
+    """A person whose employment ended keeps seeing (and can undo) a muted row."""
+    from src.hr.models import EmploymentStatus
+
+    person = await make_user(db_async)
+    department = await make_department(db_async, "dept_pref_kept_row")
+    record = await make_employee(db_async, user=person, department_id=department.id)
+    await notification_service.update_preferences(
+        session=db_async,
+        user=person,
+        payload=[
+            NotificationPreferenceUpdate(
+                event_key=WORKFLOW_APPROVED, email_enabled=False
+            )
+        ],
+    )
+    record.status = EmploymentStatus.TERMINATED
+    await db_async.commit()
+
+    listed = await _listed(db_async, person)
+    assert WORKFLOW_APPROVED in listed
+    assert "workflow.rejected" not in listed
+    saved = await notification_service.update_preferences(
+        session=db_async,
+        user=person,
+        payload=[
+            NotificationPreferenceUpdate(
+                event_key=WORKFLOW_APPROVED, email_enabled=True
+            )
+        ],
+    )
+    assert next(p for p in saved if p.event_key == WORKFLOW_APPROVED).email_enabled

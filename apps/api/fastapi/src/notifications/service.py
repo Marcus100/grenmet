@@ -473,8 +473,9 @@ async def receivable_events(
     """The events this person can receive, by each event's ``receivers`` (#2362).
 
     The same facts the senders use: live employment (and its department), live
-    roles and their permission keys, and active organisation membership.
-    Superusers can receive every event.
+    roles and their permission keys, the event's default or organisation-chosen
+    roles, and active organisation membership. An event the person already has a
+    preference row for is always included. Superusers can receive every event.
     """
     catalogue = events.all_events()
     if user.is_superuser:
@@ -509,17 +510,42 @@ async def receivable_events(
         is not None
     )
 
-    def receives(audience: events.Audience) -> bool:
+    # The roles an organisation chose for an event (or its default roles) also
+    # make someone a recipient (``users_with_roles``), so their holders see it.
+    configured: dict[str, set[str]] = {}
+    for event_key, chosen in (
+        await session.execute(
+            select(NotificationSetting.event_key, NotificationSetting.recipient_roles)
+        )
+    ).all():
+        configured.setdefault(event_key, set()).update(chosen or ())
+    # A notification the person already chose for stays listed, so a muted
+    # choice can always be changed back.
+    chosen_keys = set(
+        (
+            await session.scalars(
+                select(NotificationPreference.event_key).where(
+                    NotificationPreference.user_id == user.id
+                )
+            )
+        ).all()
+    )
+
+    def receives(event: events.EventDef) -> bool:
+        audience = event.receivers
         return (
             audience.everyone
             or (audience.employees and bool(departments))
             or bool(departments & audience.departments)
             or any(key.lower() in keys for key in audience.permissions)
             or bool(role_names.intersection(audience.roles))
+            or bool(role_names.intersection(event.default_roles))
+            or bool(role_names & configured.get(event.key, set()))
             or (audience.organisation_members and member)
+            or event.key in chosen_keys
         )
 
-    return [event for event in catalogue if receives(event.receivers)]
+    return [event for event in catalogue if receives(event)]
 
 
 async def list_preferences(
