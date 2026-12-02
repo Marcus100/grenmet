@@ -624,4 +624,156 @@ describe("SlotPicker across the business's midnight", () => {
     expect(onDayChange).not.toHaveBeenCalled();
     expect(screen.getByText(nothingFreeOn(later))).toBeInTheDocument();
   });
+  // Layout shift (#2312): the results block gives up its height while the next
+  // window loads, so everything below the picker jumped up and back down.
+  describe("results height while loading", () => {
+    const realHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight"
+    );
+    afterEach(() => {
+      if (realHeight) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "offsetHeight",
+          realHeight
+        );
+      }
+    });
+
+    it("holds the previous results height until the next window arrives", async () => {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          return this.classList.contains("slots-results") ? 360 : 0;
+        },
+      });
+      const user = userEvent.setup();
+      let release: (outcome: Outcome<SlotList>) => void = () => undefined;
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              release = resolve;
+            })
+        );
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      const results = container.querySelector(".slots-results");
+      expect(results).not.toBeNull();
+      expect(results).not.toHaveAttribute("style");
+
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByText(LOADING);
+      expect(results).toHaveAttribute("data-loading", "true");
+      expect(results).toHaveStyle({ minHeight: "360px" });
+
+      act(() => {
+        release(list([{ starts_at: MORNING_LATER }]));
+      });
+      await waitFor(() =>
+        expect(results).not.toHaveStyle({ minHeight: "360px" })
+      );
+      expect(results).not.toHaveAttribute("data-loading");
+    });
+
+    it("keeps the last height of a window with times across an empty one", async () => {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          if (!this.classList.contains("slots-results")) {
+            return 0;
+          }
+          return this.textContent?.includes("No times are open") ? 40 : 360;
+        },
+      });
+      const user = userEvent.setup();
+      let release: (outcome: Outcome<SlotList>) => void = () => undefined;
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockResolvedValueOnce(list([]))
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              release = resolve;
+            })
+        );
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByText(NO_TIMES);
+      await user.click(screen.getByRole("button", { name: "Earlier dates" }));
+      await screen.findByText(LOADING);
+      expect(container.querySelector(".slots-results")).toHaveStyle({
+        minHeight: "360px",
+      });
+      act(() => {
+        release(list([{ starts_at: NOON }]));
+      });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+    });
+
+    it("keeps the held height through an error so Retry does not jump", async () => {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          return this.classList.contains("slots-results") ? 360 : 0;
+        },
+      });
+      const user = userEvent.setup();
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockResolvedValueOnce({
+          ok: false,
+          code: "unavailable",
+          message: "Nope",
+        });
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByRole("alert");
+      expect(container.querySelector(".slots-results")).toHaveStyle({
+        minHeight: "360px",
+      });
+    });
+
+    it("measures again when the window is resized", async () => {
+      let height = 360;
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          return this.classList.contains("slots-results") ? height : 0;
+        },
+      });
+      const user = userEvent.setup();
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      height = 500;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByText(LOADING);
+      expect(container.querySelector(".slots-results")).toHaveStyle({
+        minHeight: "500px",
+      });
+    });
+
+    it("marks the first load so the stylesheet can reserve room for it", () => {
+      const load = vi.fn<Load>().mockReturnValue(new Promise(() => undefined));
+      const { container } = renderPicker({ load });
+      expect(container.querySelector(".slots-results")).toHaveAttribute(
+        "data-loading",
+        "true"
+      );
+    });
+  });
 });
