@@ -122,8 +122,9 @@ organisation is resolved. The public create flow sets it from the slug's profile
 
 ### 3. Policies fail closed and read the setting once
 
-Every tenant table gets two permissive policies, `TO PUBLIC` (the runtime login's
-name is configurable):
+Every tenant table gets two permissive policies, `TO PUBLIC`: they apply to every role that is not exempt from row-level
+security (the table owner, superusers and `BYPASSRLS` roles are exempt), not to one
+named runtime login:
 
 ```sql
 CREATE POLICY tenant_isolation ON <table> AS PERMISSIVE FOR ALL TO PUBLIC
@@ -233,17 +234,26 @@ policies hide every row.
   `BYPASSRLS` or owns a pilot table it logs an error (and refuses to start where
   `ENVIRONMENT` is staging or production), because the backstop would silently
   do nothing.
+  The check looks at `current_user` only: `SET ROLE` or membership in a
+  `BYPASSRLS` role is an edge case it does not cover. After step 3, add a check
+  with `pg_has_role(current_user, <role>, 'USAGE')` over `BYPASSRLS` and owner
+  roles, and a `pg_class` query that `relrowsecurity` is true (and
+  `relforcerowsecurity` as decided) on every pilot table.
 
 ### 11. Bypass specification
 
 - `bypass` restores `app.rls_bypass` to its previous value and clears the value in
   `session.info` on every exit, including an exception. A bypass set inside a
   rolled-back savepoint reverts with it, which fails closed.
-- Hardening for step 3: replace the literal `on` with a secret value that the
-  policy reads from a database-level setting (`ALTER DATABASE ... SET
-  app.rls_bypass_secret`, set at deploy, never in the repository) and the process
-  receives through its environment. It only stops copy-pasted injected SQL; it is
-  not a boundary. The pilot uses `on`; the choice is part of step 3.
+- Open step 3 choice, hardening the bypass. Replacing the literal `on` with another
+  value held in a database-level setting is NOT sound: such a setting is only a
+  default, any session can `SET` a custom `app.*` setting (they are not
+  privileged), and the runtime login can read it with `SHOW` or
+  `current_setting`. A bug or injected SQL can therefore read and override both the
+  value and the bypass. A different literal only stops copy-pasted injected SQL and
+  is not a boundary. The sound alternatives are a `BYPASSRLS` worker login
+  (option 6) or a bypass check through a `SECURITY DEFINER` function that the API
+  login cannot call. The pilot uses `on`; the choice stays open for step 3.
 - The public token flow bypasses for the lookup only, selecting by token alone and
   returning a minimal row (organisation id and booking id), then leaves the
   bypass and sets the found booking's organisation as tenant. Both are never live
