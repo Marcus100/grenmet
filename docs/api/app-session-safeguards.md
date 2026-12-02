@@ -51,6 +51,65 @@ and `tests/auth/test_app_handoff.py`.
   `mfa_rollout` and the sign-in-setup ceiling keep `is_privileged`, so a holder who is
   not privileged does not need an authenticator to use other apps.
 
+## Role-based admission: `access_key` and `admits` (ADR-0070 step 5, #1655)
+
+`AppDefinition.access_key` and `access_flag` (both default None) let a `superuser_only`
+staff app also admit holders of one permission key while a feature flag is on. Only
+`barrels-admin` sets them (`app.barrels-admin.access`, flag `admin-console-roles`).
+`allows()` is gone; `await app.admits(session=, user=)` replaces it.
+
+- **Rule.** A superuser is always admitted. Flag off, or no row: only superusers, the old
+  rule, and no flag or role query runs for a superuser. Flag on: an active holder of the key
+  through `access.effective_roles` (live assignments and plain links, so ended employment
+  ends it) is admitted. `is_staff_eligible` (active, staff approval) is a separate check, run
+  first, and still applies to a holder: a holder still awaiting staff approval
+  (`registration_pending`) is refused with the usual staff approval message until approved
+  (ADR-0059 rule 5 stays superuser-only).
+- **Callers moved to `admits`:** `app_service._session_response` (every sign-in method and
+  handoff redeem), `handoff_start`, `_uses_app` (the account app list), `join_account_app`,
+  `sessions.exchange_session_for_access_token` and, new, `routers/login.py` refresh for staff
+  apps that are `superuser_only` (a demoted superuser or a removed console role cannot rotate
+  into a new session; the session is revoked).
+- **Authenticator.** `AppDefinition.authenticator_required_of(user)` is `require_authenticator`
+  or, for an app with `access_key`, any non-superuser. It replaces the plain field in
+  `_require_app_authenticator` (sign-in backstop and early in `handoff_start`), the handoff
+  redeem check on the account session's `mfa_verified_at` and `sessions.app_refuses`. This is
+  mode-independent, so a holder with no authenticator is always refused with
+  `authenticator_required`. `barrels-admin` does not set `require_authenticator=True` (the ADR's
+  wording) because that would also refuse superusers with no authenticator while privileged MFA
+  is `disabled`, a flag-off change.
+- **Privileged MFA.** `app.barrels-admin.access` is in
+  `privileged_mfa.PRIVILEGED_PERMISSION_KEYS`, so a holder is privileged for every token:
+  an account-session token, an app session token and a token with no session
+  (`POST /auth/token`) are all MFA-checked (a session that passed the factor check is
+  needed; a token with no session is refused), because those tokens reach routes that check
+  only a key (`billing.manage`, `audit.entries.read`, `user.read.all`). It follows
+  `AUTH_PRIVILEGED_MFA_MODE` (enforce outside local) and applies whatever the flag says, so
+  granting a console role ahead of the flip already makes the person privileged. A session of
+  an app with an `access_key`, or a handoff to one (`target_app`), is also treated as
+  privileged, which covers a person who has just lost the key. `is_privileged` reads the
+  person's roles once for all keys. `privileged_members=True` on `barrels-admin` makes
+  holders privileged for authenticator enrolment (emailed code, other sessions ended).
+- **Step-up on role writes.** The GMS portal's own session skips step-up on the legacy role
+  and role-assignment routes (temporary, #2274). That exemption does not apply when the
+  write names a `console-*` role, a role that carries `app.barrels-admin.access`, or sets
+  that key on a role (`step_up.require_step_up_for_console_roles`, called from the legacy
+  `/auth/roles`, `/auth/role-assignments` and `/hr/setup/roles/{id}` handlers).
+- **Flag cache.** Flag reads use the 30-second definition cache, so a flip takes up to 30
+  seconds per API process. Existing access tokens stay valid until they expire; the next
+  exchange or refresh refuses the session.
+- **Turning the flag off.** It stops admission to `barrels-admin` (sign-in, exchange,
+  refresh, Join) and ends console sessions. It does not remove key-based API access that
+  holders already have on legacy routes: a holder keeps whatever their own keys open
+  (`feature_flags.manage`, `audit.entries.read`, `billing.manage`) with any valid token that
+  passes the MFA rule above, until the role link or assignment is removed. To take access
+  away, remove the role, not only the flag.
+- **Not changed.** `_can_join` (the console is never joinable), `superuser_only` as the flag-off
+  path, the refusal text "Barrels staff only", and per-request staff checks (every console route
+  still checks its own key or superuser, and step-up gates the writes).
+
+Tests: `tests/auth/test_console_admission.py`.
+
 Printix is switched on in `src/auth/apps.py` with `max_session_hours=12,
 require_authenticator=True, privileged_members=True` (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the

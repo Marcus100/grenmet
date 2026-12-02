@@ -467,6 +467,8 @@ ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<au
 
 `StepUpAdminUser` (`src/dependencies.py`) is the superuser MFA session plus `step_up.require_step_up`: 403 with body `code="step_up_required"` when the stamp is missing or older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10). Every write route under `/auth/admin` (roles, role assignments, plain role links) uses it too. Gated routes are listed in `tests/auth/test_step_up.py` (`ROUTES`, `ADR_SECTION_3_REQUIRED`); a test fails if a route uses a gate and is not listed.
 
+`POST /auth/permissions` (permission create, a role definition write with no caller outside the admin console, #2368) uses `StepUpAdminUser` as well.
+
 Role definition writes (`/auth/roles`, `PUT /hr/setup/roles/{id}`) and role assignment writes use `require_console_step_up`: it asks only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt; this is temporary and ends at ADR-0070 step 6 (#2274). A superuser on any other app's session, or with a token that has no session, gets 403 `step_up_required` and cannot step up.
 
 Known limit: a TOTP code can be replayed inside its validity window, as at sign-in. Not changed here.

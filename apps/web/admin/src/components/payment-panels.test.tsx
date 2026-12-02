@@ -18,6 +18,8 @@ import {
 } from "@/components/payment-panels";
 
 vi.mock("@/app/(console)/payments/actions", () => ({
+  cancelPayoutAction: () => Promise.resolve(undefined as never),
+  proposePayoutAction: () => Promise.resolve(undefined as never),
   recordPayoutAction: () => Promise.resolve(undefined as never),
 }));
 
@@ -158,11 +160,32 @@ describe("ReconciliationPanel", () => {
 });
 
 describe("payout steps", () => {
-  it("step one is a GET form, so nothing is recorded yet", () => {
+  it("step one posts to the review step, never a GET that puts the payout in the address", () => {
     const { container } = render(<PayoutForm />);
     const form = container.querySelector("form") as HTMLFormElement;
-    expect(form.getAttribute("method")).toBe("get");
+    expect(form.getAttribute("method")).not.toBe("get");
+    for (const name of ["organisation_id", "amount", "reference", "note"]) {
+      expect(form.querySelector(`input[name="${name}"]`)).toBeTruthy();
+    }
+    expect(form.querySelector('input[name^="payout_"]')).toBeNull();
     expect(screen.getByRole("button", { name: "Review payout" })).toBeTruthy();
+  });
+
+  it("step two cancels with a button that removes the draft", () => {
+    render(
+      <PayoutConfirm
+        owedMinor={undefined}
+        payout={{
+          organisationId: "org_1",
+          amountMinor: 1250,
+          reference: "TT-1",
+          note: null,
+        }}
+        requestId="5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001"
+      />
+    );
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cancel" })).toBeNull();
   });
 
   it("step two shows XCD amounts and a confirm button with minor-unit-safe values", () => {

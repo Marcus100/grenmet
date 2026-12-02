@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, status
 
-from src.auth import service
+from src.auth import service, step_up
 from src.auth.constants import ERROR_ROLE_ASSIGNMENT_NOT_FOUND
 from src.auth.schemas import (
     UserRoleAssignmentCreate,
@@ -16,6 +16,7 @@ from src.auth.schemas import (
 from src.dependencies import (
     CurrentUser,
     SessionDep,
+    StepUpTokenDep,
     get_current_user_manager,
     require_console_step_up,
 )
@@ -115,8 +116,12 @@ async def create_role_assignment(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: StepUpTokenDep,
     assignment_in: UserRoleAssignmentCreate,
 ) -> Any:
+    await step_up.require_step_up_for_console_roles(
+        session, current_user, token, role_ids=[assignment_in.role_id]
+    )
     assignment = await service.create_user_role_assignment(
         session=session, assignment_in=assignment_in, current_user=current_user
     )
@@ -150,6 +155,7 @@ async def update_role_assignment(
     session: SessionDep,
     assignment_id: uuid.UUID,
     current_user: CurrentUser,
+    token: StepUpTokenDep,
     assignment_in: UserRoleAssignmentUpdate,
 ) -> Any:
     db_assignment = await service.get_user_role_assignment(
@@ -157,6 +163,9 @@ async def update_role_assignment(
     )
     if not db_assignment:
         raise NotFoundError(ERROR_ROLE_ASSIGNMENT_NOT_FOUND)
+    await step_up.require_step_up_for_console_roles(
+        session, current_user, token, role_ids=[db_assignment.role_id]
+    )
     assignment = await service.update_user_role_assignment(
         session=session,
         db_assignment=db_assignment,
@@ -189,13 +198,20 @@ async def update_role_assignment(
     },
 )
 async def delete_role_assignment(
-    *, session: SessionDep, current_user: CurrentUser, assignment_id: uuid.UUID
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: StepUpTokenDep,
+    assignment_id: uuid.UUID,
 ) -> None:
     db_assignment = await service.get_user_role_assignment(
         session=session, assignment_id=assignment_id
     )
     if not db_assignment:
         raise NotFoundError(ERROR_ROLE_ASSIGNMENT_NOT_FOUND)
+    await step_up.require_step_up_for_console_roles(
+        session, current_user, token, role_ids=[db_assignment.role_id]
+    )
     await service.require_assignment_management(session, current_user, db_assignment)
     await service.delete_user_role_assignment(
         session=session, db_assignment=db_assignment
