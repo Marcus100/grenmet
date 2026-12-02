@@ -530,9 +530,12 @@ What a person still does:
   reviewer applies to the rollback too; the incident issue links the run. The
   pipeline waits up to two hours for it to finish and holds the `prod-pipeline`
   queue meanwhile, so a newer release waits behind it. If the wait times out or
-  the job fails or is cancelled first, the job cancels the rollback run, so a
-  stale run can never be approved later on top of a newer release; the incident
-  says so, and the rollback is then done by hand if still needed.
+  the job fails or is cancelled first while the rollback run still waits for
+  approval, the job cancels that run, so a stale run can never be approved later
+  on top of a newer release; the rollback is then done by hand if still needed.
+  A run that is already deploying is never cancelled (that could leave production
+  half-deployed): the incident says it is still running and must be checked. A
+  failed cancel is reported in the incident too: cancel that run by hand.
 - **Read the `incident` issue.** It is opened or updated for every acceptance
   failure (and for a failure in an unknown phase), and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (no previous

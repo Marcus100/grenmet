@@ -483,7 +483,12 @@ test("automatic rollback is opt-in, runs only after a failed deploy and never pu
   assert.ok(!rollback.includes("environment:\n"));
   // Only the Actions bot's marker counts, and the dispatched run is found by the
   // bot's identity and the previous commit, not just by time.
-  assert.ok(rollback.includes('.author.login == "github-actions[bot]"'));
+  for (const login of [
+    "github-actions",
+    "app/github-actions",
+    "github-actions[bot]",
+  ])
+    assert.ok(rollback.includes(`.author.login == "${login}"`), login);
   assert.ok(rollback.includes('.actor.login == \\"github-actions[bot]\\"'));
   assert.ok(rollback.includes("-2 minutes"));
   // An unfinished rollback run is cancelled whenever the job did not see it pass.
@@ -494,6 +499,12 @@ test("automatic rollback is opt-in, runs only after a failed deploy and never pu
   assert.ok(cancel.includes("always()"));
   assert.ok(cancel.includes("steps.watch.outcome != 'success'"));
   assert.ok(cancel.includes('gh run cancel "$RUN_ID"'));
+  // Only a run still waiting for approval is cancelled; an approved, deploying
+  // run is left alone and reported, and so is a failed cancel.
+  assert.ok(cancel.includes("waiting | queued | requested | pending)"));
+  assert.ok(cancel.includes("rollback_run=still-running"));
+  assert.ok(cancel.includes("rollback_run=cancel-failed"));
+  assert.ok(!cancel.includes("in_progress)"));
   assert.ok(
     rollback.indexOf("Cancel an unfinished rollback deploy") <
       rollback.indexOf("- name: Report the outcome")

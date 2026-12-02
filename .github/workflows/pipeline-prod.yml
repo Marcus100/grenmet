@@ -134,8 +134,9 @@ jobs:
           title="incident: production release $FAILED_TAG failed its deploy"
           number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --label incident --search "\"$title\" in:title" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
           # Only text this workflow wrote counts: the issue body or comments by the
-          # Actions bot (gh names it github-actions; the REST API, github-actions[bot]).
-          bot='(.author.login == "github-actions" or .author.login == "github-actions[bot]")'
+          # Actions bot (gh may name it github-actions or app/github-actions; the REST
+          # API, github-actions[bot]). Missing it would fail open into a second rollback.
+          bot='(.author.login == "github-actions" or .author.login == "app/github-actions" or .author.login == "github-actions[bot]")'
           already=false
           if [[ -n "$number" ]] &&
             [[ "$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json author,body,comments \
@@ -241,7 +242,8 @@ jobs:
           RUN_ID: ${{ steps.dispatch.outputs.run_id }}
         run: timeout 120m gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status --interval 60
       # A rollback run left waiting for approval could otherwise be approved later,
-      # on top of a newer release. Stop it whenever this job did not see it pass.
+      # on top of a newer release. Cancel it while it still waits; never cancel one
+      # that is already deploying.
       - name: Cancel an unfinished rollback deploy
         id: cancel
         if: ${{ always() && steps.dispatch.outputs.run_id != '' && steps.watch.outcome != 'success' }}
@@ -249,11 +251,21 @@ jobs:
           RUN_ID: ${{ steps.dispatch.outputs.run_id }}
         run: |
           set -euo pipefail
-          status="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json status --jq .status)"
-          if [[ "$status" != completed ]]; then
-            gh run cancel "$RUN_ID" --repo "$GITHUB_REPOSITORY"
-            echo "cancelled=true" >> "$GITHUB_OUTPUT"
-          fi
+          status="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json status --jq .status || echo unknown)"
+          case "$status" in
+            # Not approved yet: nothing has touched production, so stop it.
+            waiting | queued | requested | pending)
+              if gh run cancel "$RUN_ID" --repo "$GITHUB_REPOSITORY"; then
+                echo "rollback_run=cancelled" >> "$GITHUB_OUTPUT"
+              else
+                echo "rollback_run=cancel-failed" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            completed) ;;
+            # Approved and deploying (or unreadable): cancelling could leave production
+            # half-deployed, so leave it and tell a person.
+            *) echo "rollback_run=still-running" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Report the outcome
         if: ${{ always() && steps.decide.outputs.decision != 'skip' }}
         env:
@@ -263,7 +275,7 @@ jobs:
           REASON: ${{ steps.decide.outputs.reason }}
           PREVIOUS_TAG: ${{ steps.decide.outputs.previous_tag }}
           ROLLBACK_RUN: ${{ steps.dispatch.outputs.run_id }}
-          CANCELLED: ${{ steps.cancel.outputs.cancelled }}
+          ROLLBACK_RUN_STATE: ${{ steps.cancel.outputs.rollback_run }}
           JOB_STATUS: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -274,9 +286,12 @@ jobs:
           else
             message="The automatic rollback did not finish ($JOB_STATUS; decision '${DECISION:-none}'). Production may be serving $FAILED_TAG or a partial rollback. Check $RUN_URL and the release runbook."
           fi
-          if [[ "$CANCELLED" == true ]]; then
-            message+=" The rollback deploy run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$ROLLBACK_RUN was cancelled, so it cannot be approved later; roll back by hand if still needed."
-          fi
+          rollback_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$ROLLBACK_RUN"
+          case "${ROLLBACK_RUN_STATE:-}" in
+            cancelled) message+=" The rollback deploy run $rollback_url was cancelled before approval, so it cannot be approved later; roll back by hand if still needed." ;;
+            cancel-failed) message+=" Cancelling the unapproved rollback deploy run $rollback_url FAILED: cancel it by hand before anyone approves it." ;;
+            still-running) message+=" The rollback deploy run $rollback_url is still running (already approved), so it was not cancelled: check it and production now." ;;
+          esac
           if [[ -z "$INCIDENT" ]]; then
             gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
               --description "Production incident: a release failed or was rolled back" 2>/dev/null || true
