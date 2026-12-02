@@ -91,6 +91,18 @@ describe("saveNameAction", () => {
     expect(authApiFetch).not.toHaveBeenCalled();
   });
 
+  it("names the limit for an over-long name and does not call the API", async () => {
+    const state = await saveNameAction(
+      NAME_START,
+      form({ first_name: "K".repeat(101), last_name: "Mitchell" })
+    );
+
+    expect(state.fieldErrors).toEqual({
+      first_name: "Use 100 characters or fewer.",
+    });
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
   it("saves a one-word name with a blank last name", async () => {
     authApiFetch.mockResolvedValue({});
 
