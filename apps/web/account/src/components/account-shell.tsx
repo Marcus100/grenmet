@@ -28,8 +28,13 @@ function FooterLinks({ className }: { readonly className?: string }) {
 interface AccountShellProps {
   readonly children: ReactNode;
   readonly current: AccountSection;
-  readonly email: string;
-  readonly name: string | null;
+  readonly email?: string;
+  /**
+   * Replaces the launcher and avatar menu. Loading skeletons use it: they have
+   * no session yet, but must keep the header and navigation where they will be.
+   */
+  readonly menu?: ReactNode;
+  readonly name?: string | null;
   readonly photoSrc?: string | null;
 }
 
@@ -43,8 +48,9 @@ interface AccountShellProps {
 export function AccountShell({
   children,
   current,
-  email,
-  name,
+  email = "",
+  menu,
+  name = null,
   photoSrc = null,
 }: AccountShellProps) {
   return (
@@ -57,8 +63,12 @@ export function AccountShell({
           Barrels account
         </Link>
         <div className="flex items-center gap-1">
-          <AccountLauncher />
-          <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+          {menu ?? (
+            <>
+              <AccountLauncher />
+              <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+            </>
+          )}
         </div>
       </header>
       <div className="flex flex-1 gap-6 px-4 pb-8 lg:px-6">

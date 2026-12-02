@@ -36,14 +36,34 @@ export function isOrganisationPathId(value: string): boolean {
 /** The account app's dev port (docs/ports.md); used only in development. */
 const DEV_ACCOUNT_URL = "http://localhost:3018";
 
+const SWITCH_ON = new Set(["1", "true"]);
+const SWITCH_OFF = new Set(["0", "false"]);
+
 /**
- * Absolute URL of a moved account page, or null when no account host is known.
- * Production must set ACCOUNT_APP_URL: a redirect built from a guess would be
- * cached by browsers, so callers answer an error instead of redirecting.
+ * Whether account sign-in is configured (#2307). The account app cannot finish
+ * a sign-in without its client secret, so while that is missing the moved pages
+ * would be unreachable: auth must keep the visitor here instead. Auth never
+ * reads the secret. The deploy compose passes ACCOUNT_SSO_ENABLED=true only
+ * when the secret is set. An explicit value wins; unset or empty means on in
+ * development (like the local account port) and off everywhere else.
+ */
+export function accountSsoEnabled(): boolean {
+  const value = env.ACCOUNT_SSO_ENABLED?.trim().toLowerCase() ?? "";
+  if (SWITCH_ON.has(value)) return true;
+  if (SWITCH_OFF.has(value)) return false;
+  return env.NODE_ENV === "development";
+}
+
+/**
+ * Absolute URL of a moved account page, or null when account sign-in is not
+ * configured or no account host is known. Production must set ACCOUNT_APP_URL:
+ * a redirect built from a guess would be cached by browsers, so callers answer
+ * an error instead of redirecting.
  */
 export function accountPageUrl(
   path: AccountPagePath | AccountOrganisationPath
 ): string | null {
+  if (!accountSsoEnabled()) return null;
   const base =
     env.ACCOUNT_APP_URL ??
     (env.NODE_ENV === "development" ? DEV_ACCOUNT_URL : undefined);

@@ -2,9 +2,14 @@ import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ createPayout: vi.fn() }));
+const draft = vi.hoisted(() => ({
+  clearPayoutDraft: vi.fn(),
+  savePayoutDraft: vi.fn(),
+}));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 
 vi.mock("@/lib/payments-api", () => api);
+vi.mock("@/lib/payout-draft", () => draft);
 vi.mock("@/lib/report-error", () => report);
 vi.mock("@/lib/staff-gate", () => ({
   requireGate: () =>
@@ -39,7 +44,7 @@ describe("recordPayoutAction under step-up (ADR-0070)", () => {
     vi.clearAllMocks();
   });
 
-  it("returns to the same proposal with the step-up notice and does not retry the payout", async () => {
+  it("returns to the same review with the step-up notice, keeps the values out of the address and does not retry", async () => {
     api.createPayout.mockRejectedValue(
       new AuthApiError(
         403,
@@ -52,18 +57,27 @@ describe("recordPayoutAction under step-up (ADR-0070)", () => {
     data.set("organisation_id", ORG);
     data.set("amount", "12.50");
     data.set("reference", "BANK-REF-1");
-    data.set("note", "");
+    data.set("note", "Paid early");
     data.set("request_id", REQUEST);
 
     const url = await redirected(recordPayoutAction(data));
 
     expect(api.createPayout).toHaveBeenCalledOnce();
-    expect(url).toContain("/payments?");
-    expect(url).toContain("notice=step-up-required");
-    expect(url).toContain("payout_amount=12.50");
-    expect(url).toContain(`payout_organisation_id=${ORG}`);
-    expect(url).toContain("payout_reference=BANK-REF-1");
-    expect(url.endsWith("#payout-heading")).toBe(true);
+    // The prompt sits above the payout heading, so the address points at it.
+    expect(url).toBe(
+      "/payments?payout=review&notice=step-up-required#payout-step-up"
+    );
+    for (const value of ["12.50", "1250", "BANK-REF-1", "Paid", ORG]) {
+      expect(url).not.toContain(value);
+    }
+    // The draft is kept (and its short window renewed) on the server side.
+    expect(draft.savePayoutDraft).toHaveBeenCalledWith({
+      organisationId: ORG,
+      amountMinor: 1250,
+      reference: "BANK-REF-1",
+      note: "Paid early",
+    });
+    expect(draft.clearPayoutDraft).not.toHaveBeenCalled();
     expect(report.reportError).not.toHaveBeenCalled();
   });
 });

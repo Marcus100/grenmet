@@ -3,16 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { envValues } = vi.hoisted(() => ({
   envValues: {
     ACCOUNT_APP_URL: undefined as string | undefined,
+    ACCOUNT_SSO_ENABLED: undefined as string | undefined,
     NODE_ENV: "production" as string,
   },
 }));
 
 vi.mock("@/lib/env", () => ({ env: envValues }));
 
-import { accountPageHref, accountPageUrl } from "./account-links";
+import {
+  accountPageHref,
+  accountPageUrl,
+  accountSsoEnabled,
+} from "./account-links";
 
 beforeEach(() => {
   envValues.ACCOUNT_APP_URL = undefined;
+  envValues.ACCOUNT_SSO_ENABLED = "true";
   envValues.NODE_ENV = "production";
 });
 
@@ -33,6 +39,7 @@ describe("accountPageUrl", () => {
 
   it("uses the account dev port only in development", () => {
     envValues.NODE_ENV = "development";
+    envValues.ACCOUNT_SSO_ENABLED = undefined;
     expect(accountPageUrl("/security")).toBe("http://localhost:3018/security");
   });
 
@@ -46,5 +53,40 @@ describe("accountPageUrl", () => {
     expect(accountPageHref("/security")).toBe(
       "https://account.barrels.gd/security"
     );
+  });
+});
+
+describe("when account sign-in is not configured (#2307)", () => {
+  beforeEach(() => {
+    envValues.ACCOUNT_APP_URL = "https://account.barrels.gd";
+  });
+
+  it.each([undefined, "", "false", "0", "no"])(
+    "builds no URL for ACCOUNT_SSO_ENABLED=%j in production",
+    (value) => {
+      envValues.ACCOUNT_SSO_ENABLED = value;
+      expect(accountSsoEnabled()).toBe(false);
+      expect(accountPageUrl("/security")).toBeNull();
+      expect(accountPageUrl("/organisations/org_1/rewards")).toBeNull();
+    }
+  );
+
+  it("keeps links on auth's home", () => {
+    envValues.ACCOUNT_SSO_ENABLED = "";
+    expect(accountPageHref("/security")).toBe("/");
+  });
+
+  it.each(["true", "TRUE", " 1 "])("is on for %j", (value) => {
+    envValues.ACCOUNT_SSO_ENABLED = value;
+    expect(accountSsoEnabled()).toBe(true);
+    expect(accountPageUrl("/")).toBe("https://account.barrels.gd/");
+  });
+
+  it("is on by default in development and still switched off by an explicit false", () => {
+    envValues.NODE_ENV = "development";
+    envValues.ACCOUNT_SSO_ENABLED = undefined;
+    expect(accountSsoEnabled()).toBe(true);
+    envValues.ACCOUNT_SSO_ENABLED = "false";
+    expect(accountSsoEnabled()).toBe(false);
   });
 });

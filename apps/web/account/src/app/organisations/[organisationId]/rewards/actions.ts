@@ -31,6 +31,7 @@ import {
 } from "@/lib/org-rewards-options";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
+import { signInPath } from "@/lib/sign-in-path";
 import type { FormState } from "./state";
 
 /**
@@ -75,8 +76,12 @@ async function perform(
   options: Options = {}
 ): Promise<FormState> {
   const organisationId = field(formData, "organisation_id");
+  // Back to this organisation's rewards page after signing in again.
+  const here = ORGANISATION_ID.test(organisationId)
+    ? `/organisations/${organisationId}/rewards`
+    : "/organisations";
   const session = await getSession();
-  if (!session) redirect("/signin?returnTo=%2Forganisations");
+  if (!session) redirect(signInPath(here));
   if (!ORGANISATION_ID.test(organisationId)) return fail(FAILURE_TEXT.invalid);
 
   let result: FormState;
@@ -86,8 +91,7 @@ async function perform(
     result = ok(message);
   } catch (error) {
     const kind = classifyFailure(error);
-    if (kind === "unauthorised")
-      redirect("/signin?sign_in=expired&returnTo=%2Forganisations");
+    if (kind === "unauthorised") redirect(signInPath(here, { expired: true }));
     reportError(error, area);
     if (kind === "not-found" && options.notFound) {
       result = fail(options.notFound);

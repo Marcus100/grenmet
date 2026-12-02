@@ -16,9 +16,10 @@ import httpx
 import pytest
 
 from src.bookings import external_calendar
+from src.cap import safe_fetch, validation
 from src.cap import service as cap_service
-from src.cap import validation
-from src.cap.exceptions import CapImportError
+from src.cap.exceptions import CapFeedUrlError, CapImportError
+from src.utils import pinned_post
 from src.webhooks_out import ssrf
 from src.worker import publishers
 
@@ -228,3 +229,57 @@ def test_guarded_clients_never_follow_redirects_or_read_proxy_settings() -> None
     calendar = external_calendar.client()
     assert calendar.follow_redirects is False
     assert calendar.trust_env is False
+
+
+#: URLs whose host one parser reads differently from another, or that hide a host in
+#: credentials (#2389). The httpx fetchers must refuse them at the URL check, and the
+#: URL httpx actually connects to is built from the checked address alone.
+_PARSER_TRICKS = [
+    "https://evil.example\\@example.com/x",
+    "https://EVIL.EXAMPLE\\@EXAMPLE.COM/x",
+    "https://evil.example%5C@example.com/x",
+    "https://example.com@evil.example/",
+    "https://evil.example\t@example.com/x",
+    "https://example.com\\@169.254.169.254/x",
+]
+
+
+@pytest.mark.parametrize("url", _PARSER_TRICKS)
+def test_url_checks_refuse_parser_tricks(url: str) -> None:
+    with pytest.raises(ssrf.UnsafeTargetError):
+        ssrf.parse_url(url)
+    with pytest.raises(CapImportError):
+        validation.validate_import_url(url)
+    with pytest.raises(CapFeedUrlError):
+        validation.validate_feed_url(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        *_PARSER_TRICKS,
+        "https://example.com/a\\@evil.example",
+        "https://example.com/a\\b?c=@evil.example",
+    ],
+)
+def test_the_pinned_url_httpx_connects_to_is_the_checked_address(url: str) -> None:
+    """Even a URL that passed the checks connects only to the checked address: the
+    pinned URL is rebuilt from urlsplit's parts with the address as its host."""
+    assert httpx.URL(pinned_post.pinned_url(url, PUBLIC)).host == PUBLIC
+
+
+async def test_fetch_pinned_connects_to_the_checked_address_only() -> None:
+    seen: list[httpx.URL] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        return httpx.Response(200, content=b"ok")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await safe_fetch.fetch_pinned(
+            client,
+            "https://example.com/a\\@evil.example",
+            address=PUBLIC,
+            max_bytes=100,
+        )
+    assert [url.host for url in seen] == [PUBLIC]
