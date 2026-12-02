@@ -15,7 +15,7 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import _active_assignments
+from src.auth.policy import ACCOUNT_APP_ROLE, _active_assignments
 from src.auth.schemas import AccessReviewData as AccessReviewData
 from src.auth.schemas import EffectiveAccess as EffectiveAccess
 from src.auth.schemas import ReviewAssignment as ReviewAssignment
@@ -35,7 +35,7 @@ async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
     ids = {a.role_id for a in active}
     # Preserve legacy grants only where there has never been a scoped assignment.
     legacy = await session.execute(
-        select(UserRoleLink.role_id)
+        select(UserRoleLink.role_id, Role.name)
         .join(Role, Role.id == UserRoleLink.role_id)
         .where(
             UserRoleLink.user_id == user.id,
@@ -48,7 +48,8 @@ async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
             ),
         )
     )
-    # Ended employment (records exist, none ACTIVE) also ends old plain links (#789).
+    # Ended employment (records exist, none ACTIVE) also ends old plain links (#789),
+    # except the account app's role: every person keeps their own account (#2361).
     has_record = await session.scalar(
         select(EmploymentRecord.id).where(EmploymentRecord.user_id == user.id)
     )
@@ -58,8 +59,12 @@ async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
             live_employment_clause(local_today()),
         )
     )
-    if not (has_record and not has_active):
-        ids.update(legacy.scalars().all())
+    ended = bool(has_record and not has_active)
+    ids.update(
+        role_id
+        for role_id, name in legacy.all()
+        if not ended or name == ACCOUNT_APP_ROLE
+    )
     if not ids:
         return []
     return list(

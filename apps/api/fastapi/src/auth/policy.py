@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 # Baseline self-service role (leave, timesheets, own records); survives ended employment.
 STAFF_ROLE = "staff"
+# The account app's default role (ADR-0057): every person's own account, not a staff
+# role, so ending employment never ends it, at any scope or as a plain link (#2361).
+ACCOUNT_APP_ROLE = "account-member"
 
 ERROR_PERMISSION_DENIED = "Insufficient permission for this operation"
 
@@ -57,7 +60,8 @@ async def active_assignments_of(
     # decision 2026-10-28, #789). No employment record at all (organisation
     # administrators, platform staff) keeps the assignment; an ended record, or a
     # deactivated account, drops it. Every scope is gated, SELF included (SELF
-    # approver roles are common); only the SELF-scope baseline staff role stays.
+    # approver roles are common); only the SELF-scope baseline staff role and the
+    # account app's role stay (#2361). A deactivated account still fails sign-in.
     live_holder = (
         ~exists(
             select(EmploymentRecord.id).where(
@@ -81,6 +85,9 @@ async def active_assignments_of(
                     select(Role.id).where(Role.name == STAFF_ROLE)
                 )
                 & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
+            )
+            | UserRoleAssignment.role_id.in_(
+                select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
             )
             | live_holder,
             UserRoleAssignment.effective_from <= now,
