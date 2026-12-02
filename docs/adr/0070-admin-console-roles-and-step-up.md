@@ -106,6 +106,13 @@ where step-up applies.
 - `barrels-admin` sets `access_key="app.barrels-admin.access"`,
   `require_authenticator=True` and `privileged_members=True`. Every console role is
   privileged and must have an authenticator.
+- **As built (step 5):** `barrels-admin` does not set `require_authenticator=True`. That
+  field applies to everyone, so it would also refuse a superuser with no authenticator
+  while privileged MFA is `disabled` (a flag-off change). The code uses
+  `AppDefinition.authenticator_required_of(user)` instead: `require_authenticator`, or any
+  non-superuser admitted through `access_key`. Console role holders are also privileged
+  for every token (`app.barrels-admin.access` is in `PRIVILEGED_PERMISSION_KEYS`), not only
+  their `barrels-admin` sessions. See `docs/api/app-session-safeguards.md`.
 - `superuser_only` stays in the code as the flag-off path, so the change can be undone.
   The refusal text "Barrels staff only" is unchanged.
 - ADR-0059 rule 5 (skip `registration_pending`) extends to people invited as Barrels
@@ -128,7 +135,11 @@ where step-up applies.
   action automatically.
 - **Required on:** feature flag create, change and delete; superuser invite and revoke;
   API-key revoke; role grants and revokes; secret writes; payouts, fee cap and live
-  approval (each approver steps up separately).
+  approval (each approver steps up separately). Added 2 Dec 2026 (#2368): permission
+  create (`POST /auth/permissions`), which defines a key roles can carry and so is a
+  role definition write. It uses the full admin console gate (`StepUpAdminUser`); the
+  GMS portal exemption of `/auth/roles` does not apply because no other client
+  creates permissions.
 
 ### 4. Second approver
 

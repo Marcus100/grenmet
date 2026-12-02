@@ -7,6 +7,7 @@ upload also reserves its declared size against a daily byte budget per account
 (``src/storage/budget.py``), kept in an in-memory fakeredis here.
 """
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -14,7 +15,8 @@ from typing import Any
 
 import httpx
 import pytest
-from fakeredis import FakeAsyncRedis
+from fakeredis import FakeAsyncRedis, FakeServer
+from redis.exceptions import WatchError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -219,6 +221,102 @@ async def test_budget_refuses_past_the_daily_bytes_and_counts_nothing_refused() 
     assert not await allowance.reserve("alice", 1, now=day)
     assert await client.get(allowance.key("alice", day)) == "3000"
     assert 0 < await client.ttl(allowance.key("alice", day)) <= budget.KEY_TTL_SECONDS
+
+
+async def test_a_refused_reservation_never_writes_the_count() -> None:
+    """Check and reserve are one step: a refusal changes nothing, so there is no
+    leftover count to undo (and none left behind when an undo would fail)."""
+
+    class NoUndoRedis(FakeAsyncRedis):
+        async def decrby(self, *args: Any, **kwargs: Any) -> Any:
+            raise ConnectionError("store down")
+
+    client = NoUndoRedis(decode_responses=True)
+    allowance = DailyByteBudget(redis_url=None, daily_bytes=3000, client=client)
+    day = datetime(2026, 12, 2, 10, tzinfo=UTC)
+    assert await allowance.reserve("alice", 2500, now=day)
+    assert not await allowance.reserve("alice", 1000, now=day)
+    assert await client.get(allowance.key("alice", day)) == "2500"
+    assert await allowance.reserve("alice", 500, now=day)
+
+
+async def test_concurrent_reservations_never_pass_the_budget() -> None:
+    client = FakeAsyncRedis(decode_responses=True)
+    allowance = DailyByteBudget(redis_url=None, daily_bytes=3000, client=client)
+    day = datetime(2026, 12, 2, 10, tzinfo=UTC)
+    results = await asyncio.gather(
+        *(allowance.reserve("alice", 1000, now=day) for _ in range(10))
+    )
+    assert results.count(True) == 3
+    assert await client.get(allowance.key("alice", day)) == "3000"
+
+
+async def test_a_reservation_rechecks_when_the_count_moves_underneath_it() -> None:
+    """Another request's write between this one's read and its commit is never
+    lost or overrun: the commit is refused and the check runs on the new total."""
+    server = FakeServer()
+    other = FakeAsyncRedis(server=server, decode_responses=True)
+    day = datetime(2026, 12, 2, 10, tzinfo=UTC)
+    sneaked: list[bool] = []
+
+    class RacedRedis(FakeAsyncRedis):
+        def pipeline(self, *args: Any, **kwargs: Any) -> Any:
+            pipe = super().pipeline(*args, **kwargs)
+            real_get = pipe.get
+
+            async def get(name: str) -> Any:
+                value = await real_get(name)
+                if not sneaked:
+                    sneaked.append(True)
+                    # A second writer, on its own connection, after this read.
+                    await other.incrby(name, 2500)
+                return value
+
+            pipe.get = get
+            return pipe
+
+    client = RacedRedis(server=server, decode_responses=True)
+    allowance = DailyByteBudget(redis_url=None, daily_bytes=3000, client=client)
+    assert not await allowance.reserve("alice", 1000, now=day)
+    assert sneaked == [True]
+    assert await client.get(allowance.key("alice", day)) == "2500"
+
+
+class _AlwaysContendedRedis(FakeAsyncRedis):
+    """Every optimistic attempt loses: another request always changed the total."""
+
+    def pipeline(self, *args: Any, **kwargs: Any) -> Any:
+        pipe = super().pipeline(*args, **kwargs)
+
+        async def watch(*_names: Any) -> None:
+            raise WatchError("contended")
+
+        pipe.watch = watch
+        return pipe
+
+
+async def test_exhausted_retries_still_refuse_an_upload_past_the_budget() -> None:
+    """Concurrent starts that keep losing the optimistic race must not get through
+    uncounted: the fallback counts unconditionally and undoes a refusal."""
+    client = _AlwaysContendedRedis(decode_responses=True)
+    allowance = DailyByteBudget(redis_url=None, daily_bytes=3000, client=client)
+    day = datetime(2026, 12, 2, 10, tzinfo=UTC)
+    await client.set(allowance.key("alice", day), 2500)
+    assert not await allowance.reserve("alice", 1000, now=day)
+    assert await client.get(allowance.key("alice", day)) == "2500"
+
+
+async def test_exhausted_retries_within_the_budget_are_counted() -> None:
+    client = _AlwaysContendedRedis(decode_responses=True)
+    allowance = DailyByteBudget(redis_url=None, daily_bytes=3000, client=client)
+    day = datetime(2026, 12, 2, 10, tzinfo=UTC)
+    key = allowance.key("alice", day)
+    assert await allowance.reserve("alice", 1000, now=day)
+    assert await allowance.reserve("alice", 2000, now=day)
+    assert await client.get(key) == "3000"
+    assert 0 < await client.ttl(key) <= budget.KEY_TTL_SECONDS
+    assert not await allowance.reserve("alice", 1, now=day)
+    assert await client.get(key) == "3000"
 
 
 async def test_budget_is_per_account_and_per_day() -> None:

@@ -12,11 +12,12 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
   `/auth/logout` ends this app's session only. Registry key `account`
-  (`apps/api/fastapi/src/auth/apps.py`). The callback returns 503 while the
-  secret is empty, so nobody can complete sign-in. That is the state on
-  production (14 Nov 2026): the secret is not set there, so sign-in is off. On
-  staging sign-in works; the account app asks no "Join" question, since its
-  default role is granted on first sign-in (#1335).
+  (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
+  2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
+  Whether `ACCOUNT_SSO_CLIENT_SECRET` is set on each host is unconfirmed: agents
+  cannot read it, so ask the owner. The callback returns 503 while the secret is
+  empty. The account app asks no "Join" question: its default role is granted on
+  first sign-in (#1335).
 - The session is a host-only `ACCOUNT_SESSION_COOKIE_NAME` cookie
   (`account_session`). `src/lib/session.ts` exchanges it for an app-scoped
   access token on the server; FastAPI checks the token on every call.
@@ -143,16 +144,15 @@ src/app/
   Report-Only until a clean report window. Before enforcing, confirm that the
   deployed `STORAGE_ENDPOINT_URL` is `https://nyc3.digitaloceanspaces.com`
   (owner: the secret is not readable by agents).
-- Production go-live owner steps (#1335, ADR-0057 step 5): `render-env.py` and
-  `deploy.yml` already carry `ACCOUNT_SSO_CLIENT_SECRET` (PR #1360), but the
-  secret value is not set on production yet (owner). The Cloudflare origin-secret
-  rule must be re-applied for production (`scripts/production/cloudflare-origin-header.py
-  --environment production --apply`; the host list already includes `account`, done for
-  staging on 14 Nov 2026; `docs/operations/cloudflare-proxy.md`, step 3). The
-  Better Stack monitor for `account.barrels.gd/api/health` is not in
+- Go-live leftovers (#1335, ADR-0057 step 5): sign-in was reported live on
+  production (2 Dec 2026 audit, not re-verified). The audit did not confirm these,
+  so check before relying on them: the Cloudflare origin-secret rule for the
+  `account` host (`scripts/production/cloudflare-origin-header.py --environment
+  production --apply`, `docs/operations/cloudflare-proxy.md` step 3), and the Better
+  Stack monitor for `account.barrels.gd/api/health`, which is not in
   `scripts/monitoring/betterstack.json` (owner-only path; the file records a limit
-  of 10 monitors and already lists 14 URLs, so adding one is an owner plan
-  decision first), and DNS is a production step.
+  of 10 monitors and already lists 14 URLs, so adding one is an owner plan decision
+  first).
 - No "Join" prompt for this app: `join_prompt=False` in the API registry (#1335).
 
 ## Tests
@@ -200,7 +200,7 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Organisations (#2272 slice 3) moved with the same behaviour; the organisation
   rewards calls send this app's token with `X-Barrels-Organisation`, which the
   API admits through `session_app="account"` (`docs/api/app-session-safeguards.md`).
-  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo`.
+  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo` (`lib/sign-in-path.ts`, through the shared return-path allowlist): the invitation action returns to `/organisations/accept?token=…`, the rewards actions to `/organisations/<id>/rewards` (#2320).
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 

@@ -53,12 +53,19 @@ describe("acceptInvitation", () => {
     expect(acceptOrganisationInvitation).toHaveBeenCalledWith("access", TOKEN);
   });
 
-  it("sends a signed-out visitor to sign in", async () => {
+  it("sends a signed-out visitor to sign in and back to the invitation", async () => {
     getSession.mockResolvedValue(null);
     expect(await destination(acceptInvitation(form(TOKEN)))).toBe(
-      "/signin?returnTo=%2Forganisations"
+      `/signin?returnTo=${encodeURIComponent(`/organisations/accept?token=${TOKEN}`)}`
     );
     expect(acceptOrganisationInvitation).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the organisations page when the token is malformed", async () => {
+    getSession.mockResolvedValue(null);
+    expect(await destination(acceptInvitation(form("../etc/passwd")))).toBe(
+      "/signin?returnTo=%2Forganisations"
+    );
   });
 
   it("refuses a malformed token without calling the API", async () => {
@@ -91,11 +98,11 @@ describe("acceptInvitation", () => {
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
-  it("returns to sign-in when the session has expired", async () => {
+  it("returns to sign-in with the invitation when the session has expired", async () => {
     getSession.mockResolvedValue({ accessToken: "access" });
     acceptOrganisationInvitation.mockRejectedValue({ status: 401 });
     expect(await destination(acceptInvitation(form(TOKEN)))).toBe(
-      "/signin?sign_in=expired&returnTo=%2Forganisations"
+      `/signin?sign_in=expired&returnTo=${encodeURIComponent(`/organisations/accept?token=${TOKEN}`)}`
     );
   });
 });

@@ -25,6 +25,8 @@ export default defineConfig({
     // tests intercept, so sign-in can prove where it sends the person.
     env: {
       ACCOUNT_APP_URL: "http://account.e2e.test",
+      // The redirect only happens while account sign-in is configured (#2307).
+      ACCOUNT_SSO_ENABLED: "true",
       // A plain allowed return host for the returnTo journey (no app handoff).
       AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
     },
