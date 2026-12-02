@@ -1,9 +1,9 @@
-import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AccountLauncher } from "@/components/account-launcher";
-import { AccountNav, type AccountSection } from "@/components/account-nav";
+import { AccountShell } from "@/components/account-shell";
+import type { AccountSection } from "@/lib/account-sections";
+import { getSession } from "@/lib/session";
 
 export type SecuritySection = "security" | "password" | "sessions";
 
@@ -17,7 +17,7 @@ const SUB_NAV_LINK =
   "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline";
 
 /** Secondary links between the security pages; the current one is `aria-current`. */
-function SecurityNav({ current }: { current: SecuritySection }) {
+export function SecurityNav({ current }: { current: SecuritySection }) {
   return (
     <nav
       aria-label="Security sections"
@@ -41,49 +41,46 @@ interface AccountPageProps {
   readonly children: ReactNode;
   readonly current: AccountSection;
   readonly description?: string;
+  /** The signed-in person, when the page already has the session. */
+  readonly identity?: { readonly email: string; readonly name: string | null };
   /** Set on the security pages to show the secondary security links. */
   readonly securitySection?: SecuritySection;
   readonly title: string;
 }
 
 /**
- * The frame of every signed-in account page: section links, the "Barrels
- * account" label, the page title, and "Sign out of this app" (ADR-0017).
+ * The frame of every inner account page: the shell (left navigation, header
+ * menus) and the page title. "Sign out of this app" (ADR-0017) is in the
+ * avatar menu.
  */
-export function AccountPage({
+export async function AccountPage({
   children,
   current,
   description,
+  identity,
   securitySection,
   title,
 }: AccountPageProps) {
+  const who = identity ?? (await getSession());
   return (
-    <main
-      className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6"
-      id="main-content"
+    <AccountShell
+      current={current}
+      email={who?.email ?? ""}
+      name={who?.name ?? null}
     >
-      <AccountNav current={current} />
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <p className="text-muted-foreground text-sm font-medium">
-            Barrels account
-          </p>
+      <main
+        className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-4"
+        id="main-content"
+      >
+        <header className="min-w-0 space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {description ? (
             <p className="text-muted-foreground">{description}</p>
           ) : null}
-        </div>
-        <div className="flex items-center gap-2">
-          <AccountLauncher />
-          <form action="/auth/logout" method="post">
-            <Button type="submit" variant="outline">
-              Sign out of this app
-            </Button>
-          </form>
-        </div>
-      </header>
-      {securitySection ? <SecurityNav current={securitySection} /> : null}
-      {children}
-    </main>
+        </header>
+        {securitySection ? <SecurityNav current={securitySection} /> : null}
+        {children}
+      </main>
+    </AccountShell>
   );
 }
