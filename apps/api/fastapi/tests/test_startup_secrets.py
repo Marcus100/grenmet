@@ -1,10 +1,12 @@
 """The API refuses to start with missing or weak secrets outside local (#2369)."""
 
+import importlib.util
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -310,3 +312,39 @@ def test_api_env_placeholders_build_valid_local_settings() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+# --- The monthly restore drill starts the release API image in production mode ---
+
+
+def _load_restore_drill() -> Any:
+    path = REPO / "scripts" / "production" / "restore-drill.py"
+    spec = importlib.util.spec_from_file_location("restore_drill", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_restore_drill_api_environment_passes_the_startup_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """scripts/production/restore-drill.py runs ``uvicorn src.main:app`` with
+    ENVIRONMENT=production; its container settings must satisfy the API check."""
+    drill = _load_restore_drill()
+    postgres = SimpleNamespace(password="drill-test-database-value-01")
+    api = drill.ApiUnderTest(
+        "unused-image", postgres, list(drill.API_DATABASE_VARIABLES.values()), "app"
+    )
+    plain, secret = api._environment()
+    environment = {**plain, **secret}
+    assert environment["ENVIRONMENT"] == "production"
+    for name in list(os.environ):
+        if name.endswith(("_SECRET", "_PEPPER")) or name == "SECRET_KEY":
+            monkeypatch.delenv(name, raising=False)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    settings = Settings(_env_file=None)
+    auth = AuthConfig(_env_file=None)
+    check_api_secrets(settings, auth)
