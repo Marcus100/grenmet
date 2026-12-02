@@ -231,6 +231,7 @@ export function accountGroups(
       label: "Data & privacy",
       rows: [
         {
+          href: "/notifications",
           icon: Bell,
           summary: "Choose which emails and alerts you get",
           title: "Notification preferences",
@@ -243,6 +244,7 @@ export function accountGroups(
 
 /** "Delete my account" sits in a card of its own, apart from everyday rows. */
 export const DELETE_ACCOUNT_ROW: AccountRow = {
+  href: "/delete-account",
   icon: Trash2,
   summary: "Close your account and remove your data",
   title: "Delete my account",
@@ -327,6 +329,16 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     href: "/rewards",
     keywords: "rewards stamps streak passport achievements check-in",
     title: "Rewards",
+  },
+  {
+    href: "/notifications",
+    keywords: "notifications preferences emails alerts bell mute",
+    title: "Notification preferences",
+  },
+  {
+    href: "/delete-account",
+    keywords: "delete close remove account erase data privacy",
+    title: "Delete my account",
   },
   {
     href: "/#appearance",

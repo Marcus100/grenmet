@@ -19,7 +19,8 @@ This guide records the current Barrels Grenada security posture and the rules th
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
 | Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
 | Authorization | FastAPI has superuser checks plus role, permission, and scoped role-assignment checks. CAP uses explicit permission keys such as `cap.alert.publish`. |
-| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. |
+| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. Password recovery is also capped at 5 mails per mailbox and 20 requests per client address an hour. |
+| Sign-in lockout | See "Sign-in lockout and recovery caps" below. |
 | Webhooks | The Resend webhook verifies Svix signatures when `RESEND_WEBHOOK_SECRET` is set. If unset, it logs a warning and accepts events. |
 | CAP feed and import fetches | Registered CAP feeds must be `https` on port 443, with no credentials and no literal private host (checked when the URL is saved). Every fetch re-checks the host resolves to a public address, connects to that checked address, follows no redirects, has a fixed timeout and reads at most 5 MB (`apps/api/fastapi/src/cap/safe_fetch.py`). A feed registered on plain `http` before the rule keeps working for 14 days from the day it was first flagged, then is skipped with the error "plain http no longer allowed" until its URL is changed to `https`. See `apps/api/fastapi/src/cap/AGENTS.md`. |
 | Vulnerability scanning | Image verification blocks fixable high/critical findings before publishing; JSON/SARIF evidence is retained. The initial enforcement candidate still requires remediation and staging acceptance. |
@@ -365,6 +366,34 @@ Perl condition and missing archive module from current applicability, without
 scanner exclusions. SQLite and the other Perl findings remain under review.
 
 
+## Sign-in lockout and recovery caps
+
+Issue #2342; code in `apps/api/fastapi/src/auth/lockout.py`. All of it is Redis-backed
+and fails open without Redis; an outage is logged at error level and sent to Sentry once
+per outage.
+
+- **Two sign-in keys.** Wrong passwords count on (email, client address), locking at
+  `LOGIN_MAX_FAILED_ATTEMPTS` (5), and on the email alone, locking the account everywhere
+  at `LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT` (10, the old account-wide value). Both
+  count within `LOGIN_FAILURE_WINDOW_SECONDS` and lock for `LOGIN_LOCKOUT_SECONDS` (900
+  each). Unknown emails count like known ones. The client address is the connecting
+  address (`rate_limit.sign_in_address`), never a claimed `X-Visitor-IP`; it depends
+  on `VISITOR_IP_PROXY_HOPS` being right for the edge (2 behind Cloudflare). A wrong
+  value puts every visitor on one address, and five wrong passwords then lock that
+  email for everyone.
+- **Signed-in proofs.** Changing the password, turning off two-step verification,
+  replacing recovery codes and changing the email count on the fixed address
+  `SIGNED_IN`, so a stolen session gets five guesses. A later successful sign-in clears
+  the account count and its own address's count but **not** the `SIGNED_IN` lock, which
+  expires after `LOGIN_LOCKOUT_SECONDS`.
+- **Authenticator codes.** The authenticator-code lock (`factor_lockout`, per account
+  id) shares `LOGIN_MAX_FAILED_ATTEMPTS`, so since #2342 it trips after 5 wrong codes
+  instead of 10.
+- **Residual risk: recovery cap.** `POST /auth/password/recovery` sends at most 5 mails
+  per mailbox an hour. Anyone can use up a victim's 5 and silently block their password
+  recovery for up to an hour (the reply never changes, by design). Code sign-in still
+  works, and the same is true of the emailed-code cap.
+
 ## Account activation without email
 
 Superusers may approve identity in person and deliver a single-use activation link directly. This establishes a password without claiming ownership of a mailbox. See [staff onboarding](operations/staff-onboarding.md) and [modular access decision](adr/0018-modular-access-and-onboarding.md). Links are hashed in storage, expire after 30 minutes, bind to the current account credentials/email and issuing administrator, and are revocable. Redemption revokes existing sessions and retains MFA. Existing approved staff exempt from email verification may enter CMS with explicit access; public accounts retain the verified-email gate.
@@ -380,6 +409,10 @@ Owner decision, 26 Nov 2026: the subject of the emailed sign-in code starts with
 ## Privileged two-step verification
 
 Privileged access has a separately activated MFA gate with encrypted authenticator storage, live session evidence, saved recovery codes and an operator readiness command. The API's own default is `enforce` outside local development: a superuser or privileged-permission holder with no enrolled authenticator is refused with 403 `mfa_enrolment_required` and sent to account security to enrol (issue #501). The deployment renderer still passes `disabled` unless the environment variable is set, so production enforcement is switched on operationally. Known residual: a stolen password alone still lets an attacker enrol their own authenticator on an unenrolled account. Enrolment emails the account owner (detection only), and the first authenticator of a privileged account also needs a code emailed to the account (#625). That emailed code is skipped only when the setup's own session was opened by an emailed code less than 10 minutes earlier (ADR-0059 rule 2); the setup then also marks that session two-step verified once the authenticator code is checked (rule 4). Password, Google and older sessions keep the emailed code and are never upgraded. Residual risk: a session token stolen within that 10-minute window can enrol an authenticator without a second emailed code. See [rollout and recovery](operations/privileged-mfa.md).
+
+## Session lookup commits inside a read
+
+`get_active_session_by_secret` looks like a read, but when the secret belongs to a rotated session it ends the chain and commits (replay check, #2193). Callers must not hold uncommitted work in the same session when they call it. If the check hits a lock conflict twice, it queues an `auth.session_chain_end` outbox row instead. That row's dedupe key holds the replayed id and the chain's live end, plus the next free suffix when earlier rows for that key are all done or dead (not a count, so retention purging or an operator re-arm cannot cause a collision), so a later replay is never swallowed (#2294).
 
 ## Data retention (public forms and mailing lists)
 

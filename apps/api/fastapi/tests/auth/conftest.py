@@ -36,3 +36,5 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(app_service, name, disabled())
     for name in ("password_setup_send_limit", "password_setup_ip_limit"):
         monkeypatch.setattr(modern_service, name, disabled())
+    for name in ("password_recovery_send_limit", "password_recovery_ip_limit"):
+        monkeypatch.setattr(login, name, disabled())

@@ -34,7 +34,15 @@ from src.auth.constants import (
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.exceptions import AccountLockedError, PasswordSetupPendingError
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import (
+    factor_lockout,
+    normalised_address,
+    password_recovery_ip_limit,
+    password_recovery_send_limit,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
+)
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
 from src.auth.modern_schemas import EmailRequest
@@ -64,7 +72,7 @@ from src.openapi_responses import (
     RateLimitedBody,
     as_json,
 )
-from src.rate_limit import limiter, request_ip
+from src.rate_limit import limiter, mail_limit_address, request_ip, sign_in_address
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -158,13 +166,14 @@ async def login_access_token(
     Accounts with 2FA enabled must use /auth/sessions (which carries the TOTP code);
     this legacy OAuth2 endpoint rejects them rather than bypassing 2FA.
     """
-    if await login_lockout.is_locked(form_data.username):
+    address = sign_in_address(request)
+    if await sign_in_locked(form_data.username, address):
         raise AccountLockedError()
     user = await service.authenticate(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        await login_lockout.record_failure(form_data.username)
+        await record_sign_in_failure(form_data.username, address)
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     elif not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -176,7 +185,7 @@ async def login_access_token(
             "This account uses two-factor authentication; sign in via /auth/sessions",
             400,
         )
-    await login_lockout.reset(form_data.username)
+    await reset_sign_in(form_data.username, address)
     # Tie the token to a persisted session (#2184): logout-all, a password change
     # and session revocation end it like every other access token. The session's
     # secret is never returned, so it cannot be refreshed; it lives as long as the
@@ -223,7 +232,8 @@ async def login_session(
     body: SessionLoginRequest,
 ) -> SessionLoginResponse:
     """Create a long-lived session plus a short-lived access token for web clients."""
-    if await login_lockout.is_locked(body.email):
+    address = sign_in_address(request)
+    if await sign_in_locked(body.email, address):
         raise AccountLockedError()
     user = await service.authenticate(
         session=session,
@@ -231,7 +241,7 @@ async def login_session(
         password=body.password,
     )
     if not user:
-        await login_lockout.record_failure(body.email)
+        await record_sign_in_failure(body.email, address)
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -249,7 +259,7 @@ async def login_session(
                 "Two-factor authentication code required or invalid", 400
             )
         await factor_lockout.reset(str(user.id))
-    await login_lockout.reset(body.email)
+    await reset_sign_in(body.email, address)
 
     user_agent, ip_address = _request_metadata(request)
     new_device = remember_device(user, user_agent)
@@ -475,8 +485,15 @@ async def recover_password(
     """
     Password Recovery.
     """
-    _ = request
+    # The same reply for every address: known, unknown, inactive and capped. Each
+    # mailbox gets at most five recovery mails an hour and each client address twenty
+    # (#2342), as for emailed codes; past a cap nothing is sent and the reply is the same.
     email = body.email
+    within_limits = await password_recovery_ip_limit.allow(
+        mail_limit_address(request)
+    ) and await password_recovery_send_limit.allow(normalised_address(str(email)))
+    if not within_limits:
+        return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
     user = await service.get_user_by_email(session=session, email=email)
     if user and user.is_active:
         await session.execute(

@@ -6,7 +6,7 @@
 // Reads only from GitHub through `gh`; it never changes anything.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ownerMergeRequired } from "./review-worker.mjs";
 
@@ -223,7 +223,15 @@ export function render({ rows, shared }) {
 /** Check names the `Protect dev` ruleset requires, or null if the file is unreadable. */
 export function requiredContexts(path = RULESETS_PATH) {
   try {
-    const rulesets = JSON.parse(readFileSync(path, "utf8"));
+    return requiredContextsFrom(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return null;
+  }
+}
+
+/** The same, from rulesets already parsed (for example read from dev on GitHub). */
+export function requiredContextsFrom(rulesets) {
+  try {
     // Same fallback as the review worker: until the snapshot lists `Protect dev`,
     // `Protect staging` carries the same required checks.
     const ruleset =
@@ -322,7 +330,19 @@ export function run(
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** True when this file is the entry point, also when run through a symlink. */
+function invokedDirectly() {
+  try {
+    return (
+      realpathSync(process.argv[1] ?? "") ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     process.exitCode = run(process.argv.slice(2));
   } catch (error) {
