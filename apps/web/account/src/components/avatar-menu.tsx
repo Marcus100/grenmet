@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { LogOut } from "@barrelsgd/ui/lib/icons";
-import { initialsFor } from "@/components/profile-photo/profile-photo-panel";
+import { initialsFor } from "@/lib/initials";
 
 interface AvatarMenuProps {
   readonly email: string;

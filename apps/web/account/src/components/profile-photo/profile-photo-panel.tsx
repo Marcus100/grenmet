@@ -22,6 +22,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useId, useState } from "react";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import { initialsFor } from "@/lib/initials";
 import { profilePhotoErrorMessage } from "@/lib/profile-photo-error";
 import {
   PROFILE_PHOTO_ACCEPT,
@@ -30,9 +31,6 @@ import {
   profilePhotoType,
 } from "@/lib/profile-photo-rules";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
-
-/** Word breaks in a name or an email local part, for the initials. */
-const NAME_SEPARATORS = /[\s._-]+/u;
 
 // The browser calls /api/v1/* on this host; the proxy adds the session token.
 ensureSameOriginApiClient();
@@ -61,17 +59,6 @@ function uploadVariables(
     return { body: file, contentType: { request: "image/webp" } };
   }
   return { body: file, contentType: { request: "image/jpeg" } };
-}
-
-/** Initials for the fallback: first letters of the first two words of the name, else of the email. */
-export function initialsFor(name: string | null, email: string): string {
-  const source = name?.trim() || email.split("@")[0] || "";
-  const words = source.split(NAME_SEPARATORS).filter(Boolean);
-  const letters = words
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-  return letters || "?";
 }
 
 function PhotoPanel({ email, initialPhoto, name }: ProfilePhotoPanelProps) {
@@ -166,8 +153,12 @@ function PhotoPanel({ email, initialPhoto, name }: ProfilePhotoPanelProps) {
           />
         </Field>
 
-        {photo ? (
-          <div>
+        {/* Both slots keep their height whether or not they hold anything:
+            the button appears after an upload and the notice after the
+            request returns, seconds later on a slow link, and the Appearance
+            section below must not move when they do. */}
+        <div className="min-h-8" data-testid="photo-actions">
+          {photo ? (
             <Button
               disabled={busy}
               onClick={onRemove}
@@ -176,24 +167,26 @@ function PhotoPanel({ email, initialPhoto, name }: ProfilePhotoPanelProps) {
             >
               Remove photo
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
 
-        {busy ? (
-          <p className="text-muted-foreground text-sm" role="status">
-            Saving…
-          </p>
-        ) : null}
-        {notice ? (
-          <p
-            className={
-              notice.tone === "error" ? "text-destructive text-sm" : "text-sm"
-            }
-            role={notice.tone === "error" ? "alert" : "status"}
-          >
-            {notice.text}
-          </p>
-        ) : null}
+        <div className="min-h-10" data-testid="photo-notice">
+          {busy ? (
+            <p className="text-muted-foreground text-sm" role="status">
+              Saving…
+            </p>
+          ) : null}
+          {notice ? (
+            <p
+              className={
+                notice.tone === "error" ? "text-destructive text-sm" : "text-sm"
+              }
+              role={notice.tone === "error" ? "alert" : "status"}
+            >
+              {notice.text}
+            </p>
+          ) : null}
+        </div>
       </div>
     </div>
   );

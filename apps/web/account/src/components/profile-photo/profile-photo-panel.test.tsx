@@ -17,7 +17,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { initialsFor, ProfilePhotoPanel } from "./profile-photo-panel";
+import { ProfilePhotoPanel } from "./profile-photo-panel";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -223,12 +223,14 @@ describe("ProfilePhotoPanel: removing a photo", () => {
   });
 });
 
-describe("initialsFor", () => {
-  it("uses the first letters of the name, then the email", () => {
-    expect(initialsFor("Ada Lovelace", "ada@example.com")).toBe("AL");
-    expect(initialsFor("  ", "grace.hopper@example.com")).toBe("GH");
-    expect(initialsFor(null, "linus@example.com")).toBe("L");
-    expect(initialsFor("Mary-Anne Jones Smith", "x@y.z")).toBe("MA");
-    expect(initialsFor(null, "")).toBe("?");
+describe("reserved space", () => {
+  it("keeps the button and notice slots in the layout with and without a photo", () => {
+    const { unmount } = mountPanel(null);
+    expect(screen.getByTestId("photo-actions").className).toContain("min-h-8");
+    expect(screen.getByTestId("photo-notice").className).toContain("min-h-10");
+    expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
+    unmount();
+    mountPanel(PHOTO);
+    expect(screen.getByTestId("photo-actions").className).toContain("min-h-8");
   });
 });

@@ -3,7 +3,7 @@ import {
   createTrailAction,
   setTrailStatusAction,
 } from "@/app/organisations/[organisationId]/rewards/actions";
-import { inputClass } from "@/components/form-styles";
+import { inputClass, selectClass } from "@/components/form-styles";
 import {
   SettingsRow,
   SettingsSection,
@@ -12,7 +12,7 @@ import {
 import { listTrails, listVenues } from "@/lib/org-rewards";
 import { TRAIL_KINDS, TRAIL_STATUSES } from "@/lib/org-rewards-options";
 import { reportError } from "@/lib/report-error";
-import { ActionForm, Field, selectClass } from "./action-form";
+import { ActionForm, Field } from "./action-form";
 import { EmptyNote, FormPanel, SectionFailure } from "./section-frame";
 
 interface SectionProps {
