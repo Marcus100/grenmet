@@ -8,12 +8,13 @@ import {
   outcomeForStatus,
   parseStepUpCode,
   type StepUpFormState,
+  stepUpWindowMinutes,
 } from "@/lib/step-up";
 import { verifyStepUp } from "@/lib/step-up-api";
 
 // Verifies the code only. It never runs the action that asked for it: the user
-// submits that action again after "Verified for 10 minutes", so nothing is
-// retried automatically.
+// submits that action again after "Verified for <the API's window> minutes", so
+// nothing is retried automatically.
 
 const UNAUTHORIZED = 401;
 const SERVER_ERROR = 500;
@@ -32,8 +33,9 @@ export async function verifyStepUpAction(
   const gate = await requireGate("/");
   if (gate.status !== "staff") redirect("/");
 
+  let verified: Awaited<ReturnType<typeof verifyStepUp>>;
   try {
-    await verifyStepUp(gate.accessToken, { code });
+    verified = await verifyStepUp(gate.accessToken, { code });
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
     if (error.status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
@@ -41,5 +43,12 @@ export async function verifyStepUpAction(
     if (error.status >= SERVER_ERROR) reportError(error, "admin-step-up");
     return outcome(outcomeForStatus(error.status));
   }
-  return outcome("verified");
+  // The window the API granted (`AUTH_STEP_UP_MAX_AGE_MINUTES`), never a fixed 10.
+  return {
+    outcome: "verified",
+    minutes: stepUpWindowMinutes(
+      verified.step_up_verified_at,
+      verified.expires_at
+    ),
+  };
 }
