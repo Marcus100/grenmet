@@ -380,7 +380,7 @@ async def request_staff_access(
 )
 async def delete_user_me(
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: OwnAccountUser,
     payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
 ) -> Any:
     if current_user.is_superuser:
