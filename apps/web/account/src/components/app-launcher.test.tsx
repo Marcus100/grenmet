@@ -93,6 +93,14 @@ describe("AppLauncher", () => {
     ).toBeTruthy();
   });
 
+  it("moves focus into the panel when it opens", async () => {
+    fireEvent.click(renderLauncher());
+    const dialog = await screen.findByRole("dialog", { name: "Barrels apps" });
+    await waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    );
+  });
+
   it("renders every tile as a link with its label", async () => {
     fireEvent.click(renderLauncher());
     const account = await screen.findByRole("link", { name: "Account" });

@@ -39,8 +39,6 @@ function targetIndex(key: string, index: number, count: number) {
 }
 
 interface AppLauncherProps {
-  /** Photo for the Account tile, when the host has one. */
-  readonly accountImageUrl?: string | null;
   readonly className?: string;
   /** Built on the server with `buildLauncherGroups`. */
   readonly groups: readonly LauncherGroup[];
@@ -53,11 +51,7 @@ interface AppLauncherProps {
  * arrow keys, Home and End move between tiles. The panel has a fixed size so
  * opening it shifts nothing. Presentational: the host builds `groups`.
  */
-export function AppLauncher({
-  accountImageUrl,
-  className,
-  groups,
-}: AppLauncherProps) {
+export function AppLauncher({ className, groups }: AppLauncherProps) {
   const panel = useRef<HTMLDivElement>(null);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -120,19 +114,7 @@ export function AppLauncher({
                           meta.colour
                         )}
                       >
-                        {tile.key === "account" && accountImageUrl ? (
-                          // biome-ignore lint/performance/noImgElement: tiny remote avatar, no optimiser in a shared package
-                          <img
-                            alt=""
-                            className="size-full object-cover"
-                            height={48}
-                            referrerPolicy="no-referrer"
-                            src={accountImageUrl}
-                            width={48}
-                          />
-                        ) : (
-                          <Icon aria-hidden="true" className="size-6" />
-                        )}
+                        <Icon aria-hidden="true" className="size-6" />
                       </span>
                       <span className="text-foreground w-full truncate text-center text-xs font-medium">
                         {meta.label}

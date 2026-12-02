@@ -30,6 +30,8 @@ export interface LauncherAppMeta {
   readonly staff: boolean;
 }
 
+// The `staff` flags are hard-coded for now; #2322 replaces them with the
+// scope the API reports for each app.
 export const LAUNCHER_APPS = {
   account: {
     colour: "bg-primary text-primary-foreground",
