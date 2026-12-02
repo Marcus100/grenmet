@@ -50,7 +50,7 @@ test("agent-rules files are high (owner-merge with review lines)", () => {
 
 test("ordinary source changes are standard", () => {
   assert.equal(tier("apps/web/gms/src/app/page.tsx"), "standard");
-  assert.equal(tier("apps/api/fastapi/src/wxproducts/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
   assert.equal(tier("docs/x.md", "packages/ui/src/lib/utils.ts"), "standard");
 });
 
@@ -143,7 +143,7 @@ test("money, access and delivery domains of the API are high", () => {
   ])
     assert.equal(tier(file), "high", file);
   // Controls: other domains stay standard, and their tests stay low.
-  assert.equal(tier("apps/api/fastapi/src/wxproducts/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
   assert.equal(tier("apps/api/fastapi/src/almanac/router.py"), "standard");
   assert.equal(tier("apps/api/fastapi/src/payments_report.py"), "standard");
   assert.equal(tier("apps/api/fastapi/tests/payments/test_router.py"), "low");
@@ -289,6 +289,9 @@ test("every API domain package is classed high or standard, once", () => {
   );
   for (const domain of domains)
     assert.ok(classed.includes(domain), `unclassed API domain: ${domain}`);
+  assert.ok(domains.length > 20, "the API source folder was not read");
+  for (const domain of classed)
+    assert.ok(domains.includes(domain), `stale API domain entry: ${domain}`);
 });
 
 test("warning, publishing and machine-secret domains are high risk", () => {
@@ -298,6 +301,10 @@ test("warning, publishing and machine-secret domains are high risk", () => {
     "apps/api/fastapi/src/wxwatch/router.py",
     "apps/api/fastapi/src/events/router.py",
     "apps/api/fastapi/src/monitoring/router.py",
+    "apps/api/fastapi/src/baseline/balance_import.py",
+    "apps/api/fastapi/src/janitorial/models.py",
+    "apps/api/fastapi/src/utils/signing.py",
+    "apps/api/fastapi/src/wxproducts/router.py",
   ])
     assert.equal(riskTier([file]).tier, "high", file);
   assert.notEqual(

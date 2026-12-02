@@ -15,9 +15,11 @@ import { fileURLToPath } from "node:url";
 // fails when a new one appears in neither list, so nobody adds a domain
 // that silently skips the high-risk reviews.
 // High: moves money, grants access, holds personal or staff records, sends
-// to outside endpoints, publishes official warnings, or holds a machine secret.
+// to outside endpoints, publishes official products or warnings, holds a
+// machine secret, or provides shared crypto and signing helpers (utils).
 export const HIGH_API_DOMAINS = [
   "audit",
+  "baseline",
   "billing",
   "bookings",
   "cap",
@@ -26,14 +28,18 @@ export const HIGH_API_DOMAINS = [
   "contact",
   "contacts",
   "content_distribution",
+  "environmental",
   "eregister",
   "events",
   "feature_flags",
   "feedback",
+  "flights",
   "hr",
   "incidents",
+  "janitorial",
   "monitoring",
   "notifications",
+  "opslog",
   "organisations",
   "payments",
   "printix",
@@ -41,26 +47,18 @@ export const HIGH_API_DOMAINS = [
   "push",
   "rewards",
   "storage",
+  "stores",
   "subscriptions",
+  "utils",
   "webhooks",
   "webhooks_out",
   "worker",
+  "wxproducts",
   "wxwatch",
 ];
-// Standard: read models, internal tools and reference data.
-export const STANDARD_API_DOMAINS = [
-  "almanac",
-  "baseline",
-  "environmental",
-  "flights",
-  "janitorial",
-  "models_guidance",
-  "opslog",
-  "stores",
-  "transport",
-  "utils",
-  "wxproducts",
-];
+// Standard: read-only reference data and internal tools with no personal data,
+// secrets or publishing. Anything else is high.
+export const STANDARD_API_DOMAINS = ["almanac", "models_guidance", "transport"];
 
 // Security, data, delivery, enforcement and dependency surfaces. Order is
 // irrelevant. Keep in step with the enforcement group in
