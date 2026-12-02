@@ -66,8 +66,12 @@ const SECURITY = {
   totp_enabled: false,
 };
 
-async function renderSecurity() {
-  render(await SecurityPage());
+async function renderSecurity(notice?: string) {
+  render(
+    await SecurityPage({
+      searchParams: Promise.resolve(notice === undefined ? {} : { notice }),
+    })
+  );
 }
 
 describe("security page", () => {
@@ -112,10 +116,43 @@ describe("security page", () => {
     );
   });
 
+  it("asks staff for a fresh sign-in that ends every session when this one lacks the authenticator check", async () => {
+    loadSecurity.mockResolvedValue({
+      ...SECURITY,
+      current_session_mfa_verified: false,
+      privileged_mfa_enforced: true,
+      privileged_mfa_required: true,
+      totp_enabled: true,
+    });
+    await renderSecurity();
+
+    // A plain /auth/start link would hand the same session back (#2366).
+    expect(
+      screen.queryByRole("link", { name: "Sign in again with your code" })
+    ).not.toBeInTheDocument();
+    const form = screen
+      .getByRole("button", { name: "Sign in again with your code" })
+      .closest("form");
+    expect(form).toHaveAttribute("action", "/auth/reauth");
+    expect(form).toHaveFormValues({ returnTo: "/security" });
+  });
+
   it("says so when the security details cannot be loaded", async () => {
     loadSecurity.mockRejectedValue(new Error("down"));
     await renderSecurity();
 
     expect(screen.getByText(UNAVAILABLE)).toBeVisible();
+  });
+
+  it("says the sign-out everywhere failed after a failed fresh sign-in", async () => {
+    await renderSecurity("sign-out-failed");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not sign you out everywhere. Try again."
+    );
+  });
+
+  it("shows no notice for an unknown code", async () => {
+    await renderSecurity("constructor");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
