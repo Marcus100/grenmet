@@ -256,11 +256,13 @@ docker compose version  # Docker Compose v2.x
 
 ### 2.4 Create a dedicated runner user
 
-Using a dedicated `github` user (rather than root) limits what the runner can access:
+Using a dedicated `github-runner` user (rather than root) limits what the runner
+can access. It is not in the `sudo` group (production confirmed 1 Dec 2026:
+`sudo -l -U github-runner` says it may not run sudo):
 
 ```bash
-adduser github
-usermod -aG docker github
+adduser github-runner
+usermod -aG docker github-runner
 ```
 
 ### 2.5 Open firewall ports
@@ -284,10 +286,10 @@ to Cloudflare.
 On GitHub, go to **Settings → Actions → Runners → New self-hosted runner**.
 Select **Linux / x64**. GitHub will show you the exact download URL and token for your repo.
 
-Switch to the `github` user and follow the on-screen commands:
+Switch to the `github-runner` user and follow the on-screen commands:
 
 ```bash
-sudo su - github
+sudo su - github-runner
 
 mkdir actions-runner && cd actions-runner
 
@@ -307,9 +309,9 @@ Install as a system service so it restarts on reboot:
 ```bash
 exit   # back to root
 
-cd /home/github/actions-runner
+cd /home/github-runner/actions-runner
 
-./svc.sh install github   # run as the 'github' user
+./svc.sh install github-runner   # run as the 'github-runner' user
 ./svc.sh start
 ./svc.sh status           # should show: active (running)
 ```
@@ -475,7 +477,7 @@ clean before you set it for `production`.
 
 ```bash
 # On the server, with sudo:
-cd /home/github/actions-runner
+cd /home/github-runner/actions-runner
 ./svc.sh status
 ./svc.sh start
 ```
@@ -565,6 +567,42 @@ See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 
 Application rollback does not reverse database migrations or restore data.
 Assess migration compatibility before reverting application code.
+
+## CAP desk cutover
+
+The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
+portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
+switch is on. With it on, those pages answer HTTP 307 to the desk, and the
+portal's CAP links go straight to the desk.
+
+The deploy workflow passes the variable only once #2279 (owner-merge: `deploy.yml` and
+`render-env.py`) is merged; until then setting it has no effect, so set it after
+that lands.
+
+The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
+**Settings → Environments → \<environment\> → Environment variables**, not as a
+secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
+a change takes effect on the next deploy of that environment; it is not a live
+toggle.
+
+Turn it on in this order:
+
+1. **Staging.** Set `CAP_DESK_CUTOVER` to `true` on the `staging` environment,
+   then deploy staging. Check that `/cap` on `gms.staging.<domain>` answers 307 to
+   `cap.staging.<domain>/desk`. The staging gate needs its basic-auth credentials,
+   so pass them to `curl -u`. Then check that a staff user reaches the desk board,
+   opens an alert, an area and the settings, and that the sidebar CAP links open
+   the desk with no redirect.
+2. **Production.** After the staging check passes, set `CAP_DESK_CUTOVER` to
+   `true` on the `production` environment and deploy with the release (Part 4).
+   Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
+
+To roll back, set `CAP_DESK_CUTOVER` to `false` (or delete it) on the affected
+environment and deploy that environment again. The portal's own CAP pages return.
+Nothing is lost, because the switch only changes routing.
+
+Removing the portal's CAP pages is a separate follow-up. It waits until the
+cutover has run in production.
 
 ## Manual deploy (fallback — no CI)
 

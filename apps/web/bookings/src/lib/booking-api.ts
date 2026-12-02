@@ -15,16 +15,25 @@ import {
   type BookingPublicDetail,
   type BookingPublicReceipt,
   type BookingStorefront,
+  type BookingWaitlistCodeConfirm,
+  type BookingWaitlistCodeRequest,
+  type BookingWaitlistCodeSent,
+  type BookingWaitlistJoin,
+  type BookingWaitlistProof,
+  type BookingWaitlistReceipt,
   bookingsCancelPublicBooking,
   bookingsConfirmEmailCode,
+  bookingsConfirmWaitlistCode,
   bookingsCreatePublicBooking,
   bookingsGetAvailability,
   bookingsGetMyChoices,
   bookingsGetPublicBooking,
   bookingsGetPublicBookingIcs,
   bookingsGetStorefront,
+  bookingsJoinWaitlist,
   bookingsLeaveWaitlist,
   bookingsRequestEmailCode,
+  bookingsRequestWaitlistCode,
   bookingsReschedulePublicBooking,
   bookingsStopRebookReminder,
   createClient,
@@ -192,14 +201,66 @@ export async function confirmEmailCode(
     .catch(redactRequest);
 }
 
+/** Asks for the emailed code that proves an address before a waitlist join. */
+export async function requestWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeRequest,
+  accessToken?: string
+): Promise<BookingWaitlistCodeSent> {
+  return bookingsRequestWaitlistCode({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Exchanges the waitlist code for a single-use proof. */
+export async function confirmWaitlistCode(
+  slug: string,
+  body: BookingWaitlistCodeConfirm
+): Promise<BookingWaitlistProof> {
+  return bookingsConfirmWaitlistCode({
+    ...(await options()),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** Joins the waitlist for one service on one day. */
+export async function joinWaitlist(
+  slug: string,
+  body: BookingWaitlistJoin,
+  accessToken?: string
+): Promise<BookingWaitlistReceipt> {
+  return bookingsJoinWaitlist({
+    ...(await options(accessToken)),
+    path: { slug },
+    body,
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+// The business slug limits a readable `<REFERENCE>-<secret>` to that business
+// (#2270). Omitted, it sends no parameter, which is what an older link needs.
+function businessQuery(business: string | undefined) {
+  return business ? { query: { business } } : {};
+}
+
 /** The customer's booking; null for an unknown, expired or cleared token. */
 export async function getBooking(
-  token: string
+  token: string,
+  business?: string
 ): Promise<BookingPublicDetail | null> {
   try {
     return await bookingsGetPublicBooking({
       ...(await options()),
       path: { token },
+      ...businessQuery(business),
     })
       .unwrap()
       .catch(redactRequest);
@@ -211,12 +272,14 @@ export async function getBooking(
 /** Cancels the booking; `reason` is the customer's optional note (the business sees it). */
 export async function cancelBooking(
   token: string,
-  reason: string | null
+  reason: string | null,
+  business?: string
 ): Promise<BookingPublicDetail> {
   return bookingsCancelPublicBooking({
     ...(await options()),
     path: { token },
     body: reason ? { reason } : {},
+    ...businessQuery(business),
   })
     .unwrap()
     .catch(redactRequest);
@@ -249,23 +312,29 @@ export async function leaveWaitlist(token: string): Promise<void> {
 
 export async function rescheduleBooking(
   token: string,
-  startsAt: string
+  startsAt: string,
+  business?: string
 ): Promise<BookingPublicDetail> {
   return bookingsReschedulePublicBooking({
     ...(await options()),
     path: { token },
     body: { starts_at: startsAt },
+    ...businessQuery(business),
   })
     .unwrap()
     .catch(redactRequest);
 }
 
 /** The booking as iCalendar text; null for an unknown token. */
-export async function getBookingIcs(token: string): Promise<string | null> {
+export async function getBookingIcs(
+  token: string,
+  business?: string
+): Promise<string | null> {
   try {
     return await bookingsGetPublicBookingIcs({
       ...(await options()),
       path: { token },
+      ...businessQuery(business),
     })
       .unwrap()
       .catch(redactRequest);

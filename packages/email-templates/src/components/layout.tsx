@@ -94,7 +94,7 @@ export function safeLogo(logo: CardLogo | null | undefined): CardLogo | null {
 }
 
 /** The legacy bgcolor attribute (Outlook reads it; the style covers the rest). */
-function bgcolorAttribute(color: string): { bgcolor: string } {
+export function bgcolorAttribute(color: string): { bgcolor: string } {
   return { bgcolor: color };
 }
 

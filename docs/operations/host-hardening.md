@@ -306,7 +306,7 @@ sudo ufw status numbered
 ## Step 5: Self-hosted GitHub runner, least privilege
 
 **Why it matters:** the runner executes whatever a workflow tells it to. The
-`github` user is in the `docker` group, and **membership of `docker` is the same
+`github-runner` user is in the `docker` group, and **membership of `docker` is the same
 as root**: anyone who can run `docker run -v /:/host ...` can read or change any
 file on the machine. So the real protection is controlling **which workflows**
 can reach the runner, not file permissions.
@@ -316,8 +316,9 @@ Checklist:
 1. **Dedicated user, no SSH, no sudo.**
 
    ```bash
-   id github                       # groups: github docker (no sudo)
-   sudo grep -c . /home/github/.ssh/authorized_keys 2>/dev/null || echo "no SSH keys: good"
+   id github-runner                # groups: github-runner docker (no sudo)
+   sudo -l -U github-runner        # "not allowed to run sudo"
+   sudo grep -c . /home/github-runner/.ssh/authorized_keys 2>/dev/null || echo "no SSH keys: good"
    ```
 
    Undo: none needed; this only checks.
@@ -347,8 +348,8 @@ Checklist:
    **Settings → Actions → Runners** each quarter.
 
 **Undo:** to remove a runner, on the host run
-`cd /home/github/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh uninstall`,
-then `./config.sh remove --token <token from the Runners page>` as `github`.
+`cd /home/github-runner/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh uninstall`,
+then `./config.sh remove --token <token from the Runners page>` as `github-runner`.
 
 ## Step 6: Disk and memory alerts
 
@@ -374,7 +375,7 @@ Tick each host once all lines pass. Re-run quarterly with the
 | Cloud Firewall attached | DO → Networking → Firewalls | droplet listed |
 | 5432 closed publicly | `nc -vz -w 5 <host> 5432` from laptop | timeout |
 | SSH closed to others | `nc -vz -w 5 <host> 22` from phone hotspot | timeout |
-| Runner user not sudo | `id github` | no `sudo` group |
+| Runner user not sudo | `id github-runner` | no `sudo` group |
 | Production env protected | GitHub → Settings → Environments | branch/tag rule and reviewer |
 | Alerts exist | DO → Monitoring | CPU, memory, disk policies |
 | Snapshot cleaned up | DO → Snapshots | old hardening snapshot deleted after a week |

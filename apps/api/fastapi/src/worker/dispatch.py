@@ -19,7 +19,7 @@ from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapSta
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 from src.worker import cap_email, cap_push, last_known_good, publishers
-from src.worker.publishers import PublishError, _prior_delivered
+from src.worker.publishers import PublishError, _prior_delivered, _prior_next_hook
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +68,32 @@ def _keep_delivered(previous: object) -> dict[str, Any]:
     return {"delivered": delivered} if delivered else {}
 
 
+#: A webhook job whose batch ran out of time, after reaching new hooks, is resumed
+#: without spending an attempt. This ceiling bounds those resumed runs (#2207): about
+#: six hooks fit in one run, so 40 runs cover well over 200 hooks.
+WEBHOOK_PROGRESS_ROUNDS_MAX = 40
+
+
+def _progress_rounds(result: object) -> int:
+    """How many runs of this job moved on to new hooks without using an attempt."""
+    if not isinstance(result, dict):
+        return 0
+    rounds = result.get("progress_rounds", 0)
+    return rounds if isinstance(rounds, int) else 0
+
+
+def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
+    """True when this run of a webhook job stopped at a hook it had not stopped at before.
+
+    ``job.result`` is the failure record of this run, so its ``next_hook`` is where
+    this run stopped; a run that stopped where the last one did made no progress.
+    """
+    if job.kind != "publish.webhooks":
+        return False
+    stopped_at = _prior_next_hook(job.result)
+    return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
+
+
 KIND_HANDLERS: dict[str, Handler] = {
     "publish.webhooks": publishers.publish_webhooks,
     "publish.pdf": publishers.publish_pdf,
@@ -80,7 +106,11 @@ KIND_HANDLERS: dict[str, Handler] = {
 
 
 async def dispatch_job(
-    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+    *,
+    session: AsyncSession,
+    job: CapJobEvent,
+    http_client: httpx.AsyncClient,
+    deadline: float | None = None,
 ) -> CapJobEvent:
     """Run a single job's handler and persist its outcome (status/attempts/result)."""
     # Commit RUNNING before anything is sent, so another worker tick no longer
@@ -104,7 +134,13 @@ async def dispatch_job(
         ):
             result = {"skipped": True, "reason": "CAP message is not Public Actual"}
         else:
-            result = await handler(session=session, job=job, http_client=http_client)
+            # Only webhooks deliver hook by hook and need the batch's deadline.
+            extra = (
+                {"deadline": deadline} if handler is publishers.publish_webhooks else {}
+            )
+            result = await handler(
+                session=session, job=job, http_client=http_client, **extra
+            )
         _set_status(
             job,
             CapJobStatus.SKIPPED if result.get("skipped") else CapJobStatus.SUCCEEDED,
@@ -114,21 +150,43 @@ async def dispatch_job(
     except PublishError as exc:
         _set_status(job, CapJobStatus.FAILED)
         job.result = {**exc.details, "error_class": "PublishError"}
-        job.next_retry_at = utc_now() + timedelta(
-            seconds=_retry_delay_seconds(job.attempts)
-        )
+        rounds = _progress_rounds(previous_result)
+        if _webhooks_moved_on(job, previous_result) and rounds < (
+            WEBHOOK_PROGRESS_ROUNDS_MAX
+        ):
+            # The batch ran out of time after reaching new hooks: this run made progress,
+            # so it does not use up one of the job's attempts (#2207).
+            rounds += 1
+            job.attempts -= 1
+            job.next_retry_at = utc_now()
+        else:
+            job.next_retry_at = utc_now() + timedelta(
+                seconds=_retry_delay_seconds(job.attempts)
+            )
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
         logger.warning(
             "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
         )
     except Exception as exc:  # noqa: BLE001 - never let one job kill the batch
+        # A failed statement leaves the transaction unusable: roll back, then reload the
+        # job as committed (including the hooks the run saved before it failed).
+        await session.rollback()
+        await session.refresh(job)
+        in_run = job.result
         _set_status(job, CapJobStatus.FAILED)
         job.result = {"error": str(exc), "error_class": type(exc).__name__}
         # Keep who already received it so the retry does not send to them again.
-        delivered = sorted(
-            _prior_delivered(previous_result) | _prior_delivered(job.result)
-        )
+        delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
         if delivered:
             job.result = {**job.result, "delivered": delivered}
+        # Where the run had got to, so the retry does not restart at the first hook.
+        next_hook = _prior_next_hook(in_run)
+        if next_hook is not None:
+            job.result = {**job.result, "next_hook": next_hook}
+        rounds = _progress_rounds(in_run)
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
         job.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(job.attempts)
         )
@@ -241,10 +299,13 @@ async def process_due_jobs(
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient()
     handled = 0
+    # The worker cancels the whole batch at its job timeout: stop starting jobs early
+    # enough that the last one can finish.
+    deadline = publishers.batch_deadline()
     try:
         await retire_unconfigured_channel_jobs(session=session)
         await fail_abandoned_jobs(session=session, max_attempts=max_attempts)
-        while handled < limit:
+        while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
                 .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
@@ -256,7 +317,9 @@ async def process_due_jobs(
             job = result.scalars().first()
             if job is None:
                 break
-            await dispatch_job(session=session, job=job, http_client=client)
+            await dispatch_job(
+                session=session, job=job, http_client=client, deadline=deadline
+            )
             handled += 1
         if handled:
             logger.info("Processed CAP jobs", extra={"count": handled})

@@ -69,6 +69,14 @@ class FakeAppGateway:
         self.calls: list[dict[str, Any]] = []
         self.retrieved: list[str] = []
         self.session_status: dict[str, str] = {}
+        self.portal_calls: list[dict[str, Any]] = []
+        self.portal_error: Exception | None = None
+
+    def create_billing_portal_session(self, **kwargs: Any) -> str:
+        self.portal_calls.append(kwargs)
+        if self.portal_error is not None:
+            raise self.portal_error
+        return "https://billing.stripe.com/p/session/test_fake_portal"
 
     def create_app_subscription_checkout(self, **kwargs: Any) -> CheckoutSessionResult:
         self.calls.append(kwargs)

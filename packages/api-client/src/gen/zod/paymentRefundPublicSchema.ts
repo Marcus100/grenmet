@@ -13,4 +13,10 @@ export const paymentRefundPublicSchema = z.object({
   reason: z.string(),
   status: refundStatusSchema,
   created_at: z.iso.datetime(),
+  refunded_on: z
+    .union([z.iso.date(), z.null()])
+    .optional()
+    .describe(
+      "The day a refund made in the provider's dashboard was made (WiPay)."
+    ),
 });

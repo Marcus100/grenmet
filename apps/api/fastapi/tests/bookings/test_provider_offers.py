@@ -99,6 +99,40 @@ async def test_an_offer_is_set_read_back_and_validated(
         assert refused.status_code == 422, (bad, refused.text)
 
 
+async def test_a_partial_offer_update_changes_only_the_fields_sent(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    # #2204: sending only one field must not clear the other.
+    studio = await _studio(db_async, async_client)
+    assert (
+        await _set_offer(async_client, studio, price_minor=30000, duration_min=90)
+    ).status_code == 200
+
+    only_price = await async_client.put(
+        _offer_url(studio), headers=studio.headers, json={"price_minor": 35000}
+    )
+    assert only_price.status_code == 200, only_price.text
+    assert only_price.json()["price_minor"] == 35000
+    assert only_price.json()["duration_min"] == 90
+
+    only_length = await async_client.put(
+        _offer_url(studio), headers=studio.headers, json={"duration_min": 60}
+    )
+    assert only_length.status_code == 200, only_length.text
+    assert only_length.json()["price_minor"] == 35000
+    assert only_length.json()["duration_min"] == 60
+
+    # An explicit null still clears that one field.
+    cleared_price = await async_client.put(
+        _offer_url(studio),
+        headers=studio.headers,
+        json={"price_minor": None},
+    )
+    assert cleared_price.status_code == 200, cleared_price.text
+    assert cleared_price.json()["price_minor"] is None
+    assert cleared_price.json()["duration_min"] == 60
+
+
 async def test_an_offer_needs_a_service_the_provider_offers(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:

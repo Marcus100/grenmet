@@ -45,6 +45,16 @@ describe("timeParam", () => {
 describe("withChoices", () => {
   const base = "https://bookings.example/studio?utm=1#top";
 
+  it("replaces the waitlist email's date with the day the visitor chose", () => {
+    const linked =
+      "https://bookings.example/sea-salt?service=s1&date=2027-01-05";
+    const next = new URL(
+      withChoices(linked, { day: "2027-01-09", service: "s1" })
+    );
+    expect(next.searchParams.has("date")).toBe(false);
+    expect(next.searchParams.get("day")).toBe("2027-01-09");
+  });
+
   it("writes the choices and keeps other parameters and the hash", () => {
     const next = new URL(
       withChoices(base, {

@@ -290,10 +290,13 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
     return await _status_url(session, row.list_key, "confirmed")
 
 
-def _mark_unsubscribed(row: ListSubscription, now: datetime) -> None:
-    """Unsubscribe a row and drop its plaintext address, keeping only the hash."""
+async def _mark_unsubscribed(
+    session: AsyncSession, row: ListSubscription, now: datetime
+) -> None:
+    """Unsubscribe a row and drop its plaintext address, keeping only the hash. A
+    legacy row whose hash a sibling in the same list already holds keeps no hash (#2237)."""
     if row.email_hash is None and row.email is not None:
-        row.email_hash = hash_email(row.email)
+        row.email_hash = await _hash_unless_taken(session, row)
     transitions.move_subscription(row, "unsubscribe")
     row.unsubscribed_at = now
     row.updated_at = now
@@ -347,7 +350,7 @@ async def unsubscribe(*, session: AsyncSession, token: str) -> str | None:
     if row is None:
         return None
     if row.status != SubscriptionStatus.UNSUBSCRIBED.value:
-        _mark_unsubscribed(row, utc_now())
+        await _mark_unsubscribed(session, row, utc_now())
         await session.commit()
     return await _list_name(session, row.list_key)
 
@@ -429,7 +432,7 @@ async def unsubscribe_one_list(
         session, email_hash=email_hash, email=email, confirmed_only=True
     ):
         if row.list_key == list_key:
-            _mark_unsubscribed(row, now)
+            await _mark_unsubscribed(session, row, now)
     await session.commit()
     return await _preference_lists(session, email_hash=email_hash, email=email)
 
@@ -449,14 +452,36 @@ async def preferences_url(
     return preferences_link(await site_url_for(session, list_key), subscription_id)
 
 
+async def _hash_unless_taken(
+    session: AsyncSession, row: ListSubscription
+) -> str | None:
+    """The hash of a legacy row's plaintext, or None when another row in the same list
+    already holds that hash (unique on ``list_key, email_hash``). The other row keeps
+    the consent proof; the legacy row keeps its dates and only loses its plaintext."""
+    assert row.email is not None
+    address_hash = hash_email(row.email)
+    taken = await session.scalar(
+        select(ListSubscription.id).where(
+            ListSubscription.list_key == row.list_key,
+            ListSubscription.email_hash == address_hash,
+            ListSubscription.id != row.id,
+        )
+    )
+    return None if taken is not None else address_hash
+
+
 async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int:
     """End every mailing-list subscription of a deleted account's address (#1629,
     owner decision 29 Nov 2026). Runs in the caller's transaction; does not commit.
 
     A pending row is deleted: it was never confirmed, so there is no consent to
     prove. A confirmed row is unsubscribed the normal way, which drops the plaintext
-    address and keeps only ``email_hash`` as the consent record. Rows already
-    unsubscribed hold no address. Returns the number of rows changed."""
+    address and keeps only ``email_hash`` as the consent record. An unsubscribed row
+    is not unsubscribed again: a legacy one that still holds plaintext is hashed and
+    cleared, and its dates stay as they are (#2093). When a sibling row in the same
+    list already holds that hash, the legacy row is cleared without a hash rather than
+    deleted, so its dates survive and the deletion transaction does not fail (#2237).
+    A row already clean is left alone. Returns the number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -468,15 +493,32 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     # Legacy rows may predate the hash and normalisation.
                     func.lower(func.trim(ListSubscription.email)) == clean,
                 ),
-                ListSubscription.status != SubscriptionStatus.UNSUBSCRIBED.value,
             )
             .with_for_update()
         )
     ).all()
     now = utc_now()
+    changed = 0
+    # Pending rows go first and are flushed, so the hash checks below only see rows
+    # that survive the sweep (a deleted pending row must not keep a hash, #2237).
     for row in rows:
         if row.status == SubscriptionStatus.PENDING.value:
             await session.delete(row)
+            changed += 1
+    await session.flush()
+    # The session has autoflush off: flush after each row, so the next collision check
+    # sees the hash this row just took (two case variants must not share one).
+    for row in rows:
+        if row.status == SubscriptionStatus.PENDING.value:
+            continue
+        if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+            if row.email is not None:
+                if row.email_hash is None:
+                    row.email_hash = await _hash_unless_taken(session, row)
+                row.email = None
+                changed += 1
         else:
-            _mark_unsubscribed(row, now)
-    return len(rows)
+            await _mark_unsubscribed(session, row, now)
+            changed += 1
+        await session.flush()
+    return changed

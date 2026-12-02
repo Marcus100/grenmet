@@ -60,6 +60,12 @@ PaymentsOrgAdminFromStudio = Annotated[
     OrgContext,
     Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
 ]
+# Recording a refund made in WiPay's dashboard: the org-bound key (owners and admins hold
+# it), from Bookings Studio (its session) or the payments app.
+WiPayRefundOrgManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("payments.refund", session_app="bookings")),
+]
 # Stripe Connect set-up for the business: owners and admins hold the key by default.
 ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
@@ -169,6 +175,39 @@ async def get_balance(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
     return schemas.PaymentBalanceListPublic(
         data=await service.balances(session, org.organisation_id)
     )
+
+
+@router.post(
+    "/org/intents/{intent_id}/wipay-refunds",
+    response_model=schemas.PaymentRefundPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a WiPay refund made in the WiPay dashboard",
+    description=(
+        "WiPay has no refund API: the business refunds in its WiPay dashboard and this "
+        "records it. The WiPay reference is the idempotency key, so a repeat of the same "
+        "refund is answered with the first record. Refused when the total would exceed "
+        "what was captured (422), when the reference is recorded with another amount, "
+        "day or payment (409), and for any payment that is not a WiPay payment (409)."
+    ),
+    operation_id="paymentsRecordWipayRefund",
+    responses={**WRITE_ERRORS},
+)
+async def record_wipay_refund(
+    *,
+    session: SessionDep,
+    org: WiPayRefundOrgManager,
+    intent_id: uuid.UUID,
+    payload: schemas.WiPayRefundRecord,
+) -> Any:
+    result = await service.record_wipay_refund(
+        session,
+        organisation_id=org.organisation_id,
+        intent_id=intent_id,
+        actor=org.user,
+        payload=payload,
+    )
+    await session.commit()
+    return result
 
 
 @router.get(

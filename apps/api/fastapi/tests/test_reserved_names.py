@@ -254,3 +254,50 @@ async def test_platform_seeds_may_claim_their_own_reserved_name(
         db_async, name="Studio Seed", slug="studio", reserved_ok=True
     )
     assert org.slug == "studio"
+
+
+@pytest.mark.parametrize("slug", ["janitor", "reminders"])
+async def test_a_profile_grandfathered_on_a_reserved_slug_saves_other_fields(
+    db_async: AsyncSession, slug: str
+) -> None:
+    """#2174 / #2091: a booking address taken before the name was reserved keeps
+    saving its other fields; the reserved name is refused only when newly chosen."""
+    org = await organisation_service.create_organisation(db_async, name="Slug Co")
+    await bookings_service.upsert_profile(
+        db_async,
+        organisation_id=org.id,
+        payload=BookingProfileUpdate(public_slug="slug-co", display_name="Slug Co"),
+    )
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == org.id)
+    )
+    assert profile is not None
+    profile.public_slug = slug  # stored before the name was reserved
+    await db_async.commit()
+
+    saved = await bookings_service.upsert_profile(
+        db_async,
+        organisation_id=org.id,
+        payload=BookingProfileUpdate(public_slug=slug, display_name="Slug Co Ltd"),
+    )
+    assert (saved.public_slug, saved.display_name) == (slug, "Slug Co Ltd")
+
+    with pytest.raises(BookingValidationError, match="reserved"):
+        await bookings_service.upsert_profile(
+            db_async,
+            organisation_id=org.id,
+            payload=BookingProfileUpdate(public_slug="studio", display_name="X"),
+        )
+
+
+@pytest.mark.parametrize("slug", ["janitor", "reminders"])
+async def test_a_new_profile_cannot_take_a_reserved_slug(
+    db_async: AsyncSession, slug: str
+) -> None:
+    org = await organisation_service.create_organisation(db_async, name="New Co")
+    with pytest.raises(BookingValidationError, match="reserved"):
+        await bookings_service.upsert_profile(
+            db_async,
+            organisation_id=org.id,
+            payload=BookingProfileUpdate(public_slug=slug, display_name="New Co"),
+        )

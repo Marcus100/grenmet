@@ -136,13 +136,39 @@ class DailyReceiptTests(unittest.TestCase):
         for call in psql:
             args = call["args"]
             self.assertEqual(args[args.index("--username") + 1], "grenmet_monitor")
-            self.assertEqual(args[args.index("--dbname") + 1], "eregister_staging")
+            # eregister_send is created by the main API migrations, so it lives
+            # in the app database, not the separate eRegister database (#2244).
+            self.assertEqual(args[args.index("--dbname") + 1], "app_staging")
             self.assertTrue(call["input"].startswith("BEGIN READ ONLY;"))
             self.assertIn("statement_timeout = '3s'", call["input"])
         self.assertIn("WHERE target = 'email'", psql[0]["input"])
         self.assertIn("WHERE target = 'wis2'", psql[1]["input"])
         ps = next(c for c in runner.calls if c["args"][:2] == ["docker", "ps"])
         self.assertIn("label=com.docker.compose.project=grenmet-staging", ps["args"])
+
+    def test_send_check_reads_each_environments_app_database(self):
+        for environment in ("staging", "production"):
+            with self.subTest(environment=environment):
+                config = daily_receipts.deploy_config(environment)
+                runner = FakeRunner()
+                daily_receipts.send_failures(environment, "email", ENV, runner)
+                psql = next(c["args"] for c in runner.calls if "psql" in c["args"])
+                database = psql[psql.index("--dbname") + 1]
+                self.assertEqual(database, config["POSTGRES_DB"])
+                self.assertNotEqual(database, config["EREGISTER_DB_NAME"])
+
+    def test_send_check_without_an_app_database_name_is_unavailable(self):
+        for config in ({"EREGISTER_DB_NAME": "eregister_staging"}, {"POSTGRES_DB": ""}):
+            with (
+                self.subTest(config=config),
+                unittest.mock.patch.object(
+                    daily_receipts, "deploy_config", return_value=config
+                ),
+                self.assertRaisesRegex(
+                    daily_receipts.Unavailable, "^app database name unavailable$"
+                ),
+            ):
+                daily_receipts.send_failures("staging", "email", ENV, FakeRunner())
 
     def test_redis_reads_only_the_previous_day_job_hash(self):
         _receipt, runner, _fetch = self.collect()

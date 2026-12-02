@@ -86,24 +86,30 @@ describe("cancelMyBooking", () => {
     vi.mocked(cancelBooking).mockResolvedValue({
       status: "cancelled",
     } as never);
-    expect(await cancelMyBooking("tok", null)).toEqual({
+    expect(await cancelMyBooking("sea-salt-spa", "tok", null)).toEqual({
       ok: true,
       data: { status: "cancelled" },
     });
-    expect(cancelBooking).toHaveBeenCalledWith("tok", null);
+    expect(cancelBooking).toHaveBeenCalledWith("tok", null, "sea-salt-spa");
   });
 
   it("passes the customer's reason on to the API", async () => {
     vi.mocked(cancelBooking).mockResolvedValue({
       status: "cancelled",
     } as never);
-    await cancelMyBooking("tok", "Flight changed");
-    expect(cancelBooking).toHaveBeenCalledWith("tok", "Flight changed");
+    await cancelMyBooking("sea-salt-spa", "tok", "Flight changed");
+    expect(cancelBooking).toHaveBeenCalledWith(
+      "tok",
+      "Flight changed",
+      "sea-salt-spa"
+    );
   });
 
   it("refuses a reason longer than the API keeps, without calling it", async () => {
     vi.mocked(cancelBooking).mockClear();
-    expect(await cancelMyBooking("tok", "x".repeat(301))).toMatchObject({
+    expect(
+      await cancelMyBooking("sea-salt-spa", "tok", "x".repeat(301))
+    ).toMatchObject({
       ok: false,
     });
     expect(cancelBooking).not.toHaveBeenCalled();
@@ -113,13 +119,25 @@ describe("cancelMyBooking", () => {
     vi.mocked(cancelBooking).mockRejectedValue(
       apiError(409, "Too late to cancel online")
     );
-    expect(await cancelMyBooking("tok", null)).toMatchObject({ ok: false });
+    expect(await cancelMyBooking("sea-salt-spa", "tok", null)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("refuses a malformed slug without calling the API", async () => {
+    vi.mocked(cancelBooking).mockClear();
+    expect(await cancelMyBooking("Not A Slug", "tok", null)).toMatchObject({
+      ok: false,
+    });
+    expect(cancelBooking).not.toHaveBeenCalled();
   });
 });
 
 describe("rescheduleMyBooking", () => {
   it("rejects a non-UTC instant", async () => {
-    expect(await rescheduleMyBooking("tok", "next tuesday")).toMatchObject({
+    expect(
+      await rescheduleMyBooking("sea-salt-spa", "tok", "next tuesday")
+    ).toMatchObject({
       ok: false,
       code: "invalid",
     });
@@ -130,10 +148,15 @@ describe("rescheduleMyBooking", () => {
     vi.mocked(rescheduleBooking).mockResolvedValue({
       status: "pending",
     } as never);
-    const outcome = await rescheduleMyBooking("tok", "2027-01-06T13:30:00Z");
-    expect(rescheduleBooking).toHaveBeenCalledWith(
+    const outcome = await rescheduleMyBooking(
+      "sea-salt-spa",
       "tok",
       "2027-01-06T13:30:00Z"
+    );
+    expect(rescheduleBooking).toHaveBeenCalledWith(
+      "tok",
+      "2027-01-06T13:30:00Z",
+      "sea-salt-spa"
     );
     expect(outcome.ok).toBe(true);
   });
@@ -145,16 +168,25 @@ describe("stopMyRebookReminder", () => {
     vi.mocked(getBooking).mockResolvedValue({
       rebook_reminder_days: null,
     } as never);
-    expect(await stopMyRebookReminder("tok-1234567890abcdef")).toEqual({
+    expect(
+      await stopMyRebookReminder("sea-salt-spa", "tok-1234567890abcdef")
+    ).toEqual({
       ok: true,
       data: { rebook_reminder_days: null },
     });
     expect(stopRebookReminder).toHaveBeenCalledWith("tok-1234567890abcdef");
+    expect(getBooking).toHaveBeenCalledWith(
+      "tok-1234567890abcdef",
+      "sea-salt-spa"
+    );
   });
 
   it("reports an expired link like any other manage action", async () => {
     vi.mocked(stopRebookReminder).mockRejectedValue(apiError(404, "Not found"));
-    const outcome = await stopMyRebookReminder("tok-1234567890abcdef");
+    const outcome = await stopMyRebookReminder(
+      "sea-salt-spa",
+      "tok-1234567890abcdef"
+    );
     expect(outcome.ok).toBe(false);
   });
 });

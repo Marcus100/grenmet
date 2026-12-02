@@ -6,10 +6,12 @@ import {
   CreditCard,
   FileText,
   Flag,
+  KeyRound,
   LayoutDashboard,
   ScrollText,
   ShieldCheck,
   Store,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -34,6 +36,8 @@ export const CONSOLE_NAV: readonly ConsoleNavGroup[] = [
       { href: "/moderation", icon: BadgeCheck, title: "Moderation" },
       { href: "/bookings/listings", icon: Store, title: "Bookings listings" },
       { href: "/audit", icon: ScrollText, title: "Audit" },
+      { href: "/people", icon: UserRound, title: "People" },
+      { href: "/roles", icon: KeyRound, title: "Roles" },
     ],
   },
   {

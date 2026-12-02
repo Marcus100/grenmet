@@ -45,6 +45,16 @@ describe("Barrels support address on bookings pages", () => {
     );
   });
 
+  it("links the terms and privacy pages from the public business footer", () => {
+    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+    expect(
+      screen.getByRole("link", { name: "Terms of service" })
+    ).toHaveAttribute("href", "https://barrels.gd/terms");
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" })
+    ).toHaveAttribute("href", "https://barrels.gd/privacy");
+  });
+
   it("links the mailbox from the error fallback next to the business contact text", () => {
     render(<BusinessError retry={() => undefined} />);
     expect(screen.getByText(BUSINESS_CONTACT)).toBeInTheDocument();

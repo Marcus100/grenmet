@@ -25,6 +25,20 @@ const CANCELLED_EMPTY_BODY = /requests a business declined, and unpaid holds/u;
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({
+    children,
+    title,
+  }: {
+    children: React.ReactNode;
+    title: string;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      {children}
+    </main>
+  ),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
     accessToken: "tok-1",

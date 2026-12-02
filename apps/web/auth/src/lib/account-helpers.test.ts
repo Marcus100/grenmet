@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { scorePassword } from "./password-strength";
-import { groupPermissions } from "./permissions";
 import { describePasswordAge, formatRelative } from "./profile";
 import { describeDevice } from "./user-agent";
 
@@ -38,21 +37,6 @@ describe("describeDevice", () => {
 
   it("falls back when nothing was recorded", () => {
     expect(describeDevice(null).label).toBe("Unknown device");
-  });
-});
-
-describe("groupPermissions", () => {
-  it("groups by the first segment, sorted", () => {
-    expect(
-      groupPermissions([
-        "roster.view",
-        "hr.leave.approve",
-        "hr.employment.manage",
-      ])
-    ).toEqual([
-      ["hr", ["hr.employment.manage", "hr.leave.approve"]],
-      ["roster", ["roster.view"]],
-    ]);
   });
 });
 

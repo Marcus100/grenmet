@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderTemplate } from "./render";
 
+const MSO_PADDING = /mso-padding-alt:\s*12px 24px/u;
 const INVITATION_EXPIRY = /expires in (<!-- -->)?24(<!-- -->)? hours/u;
 const RESET_EXPIRY = /expires in (<!-- -->)?48(<!-- -->)? hours/u;
 const WELCOME_BUTTON = /href="https:\/\/auth\.example\.test"/u;
@@ -405,5 +406,194 @@ describe("notification template on the shared layout", () => {
     expect(html).toContain("Leave approved");
     expect(text).toContain("Your leave was approved.");
     expect(text).toContain("https://gms.example.test/hr");
+  });
+});
+
+describe("letter template", () => {
+  const letter = {
+    subject: "Welcome to Barrels Bookings",
+    preview: "A short note from Eugine",
+    companyName: "Barrels Grenada",
+    postalAddress: "Barrels Grenada, St. George's, Grenada",
+    recipientFirstName: "Ann",
+    senderFirstName: "Eugine",
+    paragraphs: [
+      "Thank you for trying Barrels Bookings.",
+      "Your account is ready.",
+    ],
+    emphasis: "Would you reply and tell me what kind of business you run?",
+    primary: {
+      label: "Open Barrels Bookings",
+      url: "https://bookings.example.test/studio",
+    },
+    unsubscribeUrl: "https://auth.example.test/unsubscribe?token=t",
+    preferencesUrl: "https://auth.example.test/preferences?token=t",
+  };
+
+  it("gives Outlook the button padding on the cell", async () => {
+    const { html } = await renderTemplate("letter", letter);
+    expect(html).toMatch(MSO_PADDING);
+  });
+
+  it("renders the greeting, the paragraphs, the emphasis and the sign-off", async () => {
+    const { html, subject } = await renderTemplate("letter", letter);
+    expect(html).toContain("Hi Ann,");
+    expect(html).toContain("Thank you for trying Barrels Bookings.");
+    expect(html).toContain("Your account is ready.");
+    expect(html).toContain(
+      "Would you reply and tell me what kind of business you run?"
+    );
+    expect(html).toContain("Best,");
+    expect(html).toContain(">Eugine<");
+    expect(html).toContain("Open Barrels Bookings");
+    expect(html).toContain('href="https://bookings.example.test/studio"');
+    expect(subject).toBe("Welcome to Barrels Bookings");
+  });
+
+  it("drops the button when its URL is not an absolute http(s) address", async () => {
+    for (const url of [
+      "javascript:alert(1)",
+      "/relative/path",
+      "https://bad host.example.test",
+    ]) {
+      const { html } = await renderTemplate("letter", {
+        ...letter,
+        primary: { label: "Open Barrels Bookings", url },
+      });
+      expect(html).not.toContain("Open Barrels Bookings");
+      expect(html).not.toContain("javascript:");
+      expect(html).toContain("Best,");
+    }
+  });
+
+  it("prints the unsubscribe and preferences links only when given", async () => {
+    const full = await renderTemplate("letter", letter);
+    expect(full.html).toContain("Unsubscribe");
+    expect(full.html).toContain("Manage preferences");
+    expect(full.html).toContain(letter.unsubscribeUrl);
+    expect(full.html).toContain(letter.preferencesUrl.replace(/&/gu, "&amp;"));
+
+    const bare = await renderTemplate("letter", {
+      ...letter,
+      unsubscribeUrl: undefined,
+      preferencesUrl: null,
+    });
+    expect(bare.html).not.toContain("Unsubscribe");
+    expect(bare.html).not.toContain("Manage preferences");
+    expect(bare.text).toContain(letter.postalAddress);
+    expect(bare.text).not.toContain("Unsubscribe");
+  });
+
+  it("has a plain-text part with the same content", async () => {
+    const { text } = await renderTemplate("letter", letter);
+    expect(text).toContain("Hi Ann,");
+    expect(text).toContain("Thank you for trying Barrels Bookings.");
+    expect(text).toContain(
+      "Would you reply and tell me what kind of business you run?"
+    );
+    expect(text).toContain("Open Barrels Bookings");
+    expect(text).toContain("https://bookings.example.test/studio");
+    expect(text).toContain("Best,");
+    expect(text).toContain("Eugine");
+    expect(text).toContain("Barrels Grenada");
+    expect(text).toContain(letter.postalAddress);
+    expect(text).toContain("Unsubscribe");
+    expect(text).toContain("Manage preferences");
+  });
+
+  it("escapes every text value", async () => {
+    const { html, text } = await renderTemplate("letter", {
+      ...letter,
+      recipientFirstName: "<b>Ann</b>",
+      paragraphs: ["<script>alert(1)</script> & more"],
+      emphasis: "<img src=x onerror=alert(1)>",
+      companyName: "Tom & Jerry",
+    });
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<b>Ann</b>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more");
+    expect(html).toContain("Tom &amp; Jerry");
+    expect(text).toContain("Tom & Jerry");
+  });
+
+  it("refuses to render without the required fields", async () => {
+    await expect(
+      renderTemplate("letter", { ...letter, senderFirstName: "" })
+    ).rejects.toThrow("letter requires");
+    await expect(
+      renderTemplate("letter", { ...letter, paragraphs: [] })
+    ).rejects.toThrow("letter paragraphs");
+  });
+});
+
+describe("letter template validation and links", () => {
+  const letter = {
+    subject: "Welcome to Barrels Bookings",
+    companyName: "Barrels Grenada",
+    postalAddress: "Barrels Grenada, St. George's, Grenada",
+    recipientFirstName: "Ann",
+    senderFirstName: "Eugine",
+    paragraphs: ["Thank you for trying Barrels Bookings."],
+  };
+
+  it("rejects paragraphs that are not a non-empty list of text", async () => {
+    for (const paragraphs of [[], "text", ["ok", 3], [""], null]) {
+      await expect(
+        renderTemplate("letter", { ...letter, paragraphs })
+      ).rejects.toThrow("letter paragraphs must be a non-empty list of text");
+    }
+  });
+
+  it("rejects a subject that is not text", async () => {
+    await expect(
+      renderTemplate("letter", { ...letter, subject: 42 })
+    ).rejects.toThrow("letter subject must be non-empty text");
+  });
+
+  it("a missing logo shows the company name as text and no image", async () => {
+    const { html, text } = await renderTemplate("letter", letter);
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Barrels Grenada</p>");
+    expect(text).toContain("Barrels Grenada");
+  });
+
+  it("an http logo is dropped: no image, the company name still shows", async () => {
+    const { html } = await renderTemplate("letter", {
+      ...letter,
+      logo: { url: "http://cdn.example.test/logo.png", alt: "Barrels" },
+    });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("cdn.example.test");
+    expect(html).toContain("Barrels Grenada</p>");
+  });
+
+  it("drops an unsafe unsubscribe link and keeps the safe preferences link", async () => {
+    const { html, text } = await renderTemplate("letter", {
+      ...letter,
+      unsubscribeUrl: "javascript:alert(1)",
+      preferencesUrl: "https://auth.example.test/preferences?token=t",
+    });
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("Unsubscribe");
+    expect(html).toContain("Manage preferences");
+    expect(text).not.toContain("Unsubscribe");
+  });
+
+  it("drops unsafe preferences and unsubscribe URLs entirely", async () => {
+    for (const url of [
+      "/relative/path",
+      "http://",
+      "https://bad host.example.test",
+    ]) {
+      const { html } = await renderTemplate("letter", {
+        ...letter,
+        unsubscribeUrl: url,
+        preferencesUrl: url,
+      });
+      expect(html).not.toContain("Unsubscribe");
+      expect(html).not.toContain("Manage preferences");
+      expect(html).not.toContain(`href="${url}"`);
+    }
   });
 });

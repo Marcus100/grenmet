@@ -9,6 +9,7 @@ import "server-only";
 import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
+  type BillingPortalSessionPublic,
   type BookingAgenda,
   type BookingAgendaItem,
   type BookingCalendarFeedLink,
@@ -42,9 +43,12 @@ import {
   type BookingStudioCreate,
   type BookingStudioDetail,
   type BookingsCreateExternalCalendarBody,
+  type BookingWaitlistEntry,
+  type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
+  billingCreateOrgPortalSession,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
@@ -80,11 +84,13 @@ import {
   bookingsListProviderOffers,
   bookingsListProviders,
   bookingsListServices,
+  bookingsListWaitlist,
   bookingsMarkDepositReceived,
   bookingsNoShowStudioBooking,
   bookingsRecordManualDeposit,
   bookingsRefreshExternalCalendar,
   bookingsRemoveGalleryPhoto,
+  bookingsRemoveWaitlistEntry,
   bookingsReorderGallery,
   bookingsReplaceWorkingHours,
   bookingsRescheduleStudioBooking,
@@ -92,6 +98,7 @@ import {
   bookingsSearchStudioBookings,
   bookingsSetCustomerNotes,
   bookingsSetProviderOffer,
+  bookingsSetWaitlistSettings,
   bookingsUndoDepositReceived,
   bookingsUpdateExternalCalendar,
   bookingsUpdateProvider,
@@ -105,7 +112,9 @@ import {
   type MerchantAccountPublic,
   type MerchantAccountUpsert,
   type PaymentCheckoutPublic,
+  type PaymentRefundPublic,
   paymentsListMerchantAccounts,
+  paymentsRecordWipayRefund,
   paymentsSaveMerchantAccount,
   paymentsStartWipayTestCheckout,
   ResponseError,
@@ -118,6 +127,7 @@ import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
 import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
+import { WAITLIST_MAX_PAGES, WAITLIST_PAGE_SIZE } from "./waitlist-paging";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
 const DEFAULT_CURRENCY = "XCD";
@@ -227,6 +237,21 @@ export function startAppSubscriptionCheckout(
 ): Promise<AppSubscriptionCheckoutPublic> {
   return billingCreateAppSubscriptionCheckout({
     body: { plan_key: planKey, currency: "XCD" },
+    client: studioClient(accessToken, organisationId),
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * The Stripe Customer Portal session for this organisation's own customer (cancel,
+ * card, invoices). The caller redirects after checking the host; this never follows it.
+ */
+export function createBillingPortalSession(
+  accessToken: string,
+  organisationId: string
+): Promise<BillingPortalSessionPublic> {
+  return billingCreateOrgPortalSession({
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
@@ -605,6 +630,35 @@ export function markDepositReceived(
       method: input.method,
       ...(input.reference ? { reference: input.reference } : {}),
       ...(input.receivedAt ? { received_at: input.receivedAt } : {}),
+    },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/**
+ * Records a refund the business made in its WiPay dashboard (WiPay has no refund API).
+ * The API keys it on the WiPay reference, so a repeat is the same refund.
+ */
+export function recordWipayRefund(
+  accessToken: string,
+  organisationId: string,
+  intentId: string,
+  input: {
+    amountMinor: number;
+    reason: string;
+    refundedOn: string;
+    wipayReference: string;
+  }
+): Promise<PaymentRefundPublic> {
+  return paymentsRecordWipayRefund({
+    client: studioClient(accessToken, organisationId),
+    path: { intent_id: intentId },
+    body: {
+      amount_minor: input.amountMinor,
+      reason: input.reason,
+      refunded_on: input.refundedOn,
+      wipay_reference: input.wipayReference,
     },
   })
     .unwrap()
@@ -1188,6 +1242,79 @@ export function getCustomerNoteHistory(
   return bookingsGetCustomerNoteHistory({
     client: studioClient(accessToken, organisationId),
     path: { customer_id: customerId },
+  })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+// --- waitlist for a fully booked day (#2054, gap 8) ---------------------------
+// The list is one service on one local day. Its `enabled` is the same switch the
+// settings read carries (`BookingSettings.waitlist_enabled`); the Studio page
+// reads it from here because it shows the list anyway.
+
+export interface WaitlistPage {
+  enabled: boolean;
+  entries: BookingWaitlistEntry[];
+  /** True when the cap was reached before the last page: more rows exist. */
+  truncated: boolean;
+}
+
+/**
+ * Every entry for one service on one day, open and closed, in join order. The
+ * API has no status filter, so the pages are read in turn until one is short.
+ */
+export async function listWaitlist(
+  accessToken: string,
+  organisationId: string,
+  query: { serviceId: string; wantedOn: string }
+): Promise<WaitlistPage> {
+  const entries: BookingWaitlistEntry[] = [];
+  let enabled = false;
+  for (let page = 0; page < WAITLIST_MAX_PAGES; page += 1) {
+    const list = await bookingsListWaitlist({
+      client: studioClient(accessToken, organisationId),
+      query: {
+        limit: WAITLIST_PAGE_SIZE,
+        offset: page * WAITLIST_PAGE_SIZE,
+        service_id: query.serviceId,
+        wanted_on: query.wantedOn,
+      },
+    })
+      .unwrap()
+      .catch(redactRequest);
+    enabled = list.enabled;
+    entries.push(...list.entries);
+    if (list.entries.length < WAITLIST_PAGE_SIZE) {
+      return { enabled, entries, truncated: false };
+    }
+  }
+  return { enabled, entries, truncated: true };
+}
+
+/** Staff take one entry off the waitlist (its status becomes `removed`). */
+export function removeWaitlistEntry(
+  accessToken: string,
+  organisationId: string,
+  entryId: string
+): Promise<void> {
+  return bookingsRemoveWaitlistEntry({
+    client: studioClient(accessToken, organisationId),
+    path: { entry_id: entryId },
+  })
+    .unwrap()
+    .then(() => undefined)
+    .catch(redactRequest);
+}
+
+/** Switches the business's waitlist on or off (off by default). */
+export function setWaitlistEnabled(
+  accessToken: string,
+  organisationId: string,
+  enabled: boolean
+): Promise<BookingWaitlistSettings> {
+  return bookingsSetWaitlistSettings({
+    body: { enabled },
+    client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);

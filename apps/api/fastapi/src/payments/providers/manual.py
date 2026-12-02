@@ -51,6 +51,8 @@ class ManualProvider:
         _amount_minor: int,
         _refund_id: uuid.UUID,
         /,
+        *,
+        requested_full_balance: bool = False,
     ) -> RefundResult:
         # Staff hand the money back themselves; the refund is the record of it.
         return RefundResult(provider_ref=None, status="succeeded")
