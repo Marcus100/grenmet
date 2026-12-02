@@ -213,8 +213,12 @@ async def test_muted_email_keeps_in_app(db_async: AsyncSession) -> None:
 
 
 async def test_approval_emails_cannot_be_muted(db_async: AsyncSession) -> None:
+    # An employee: approvals reach staff only, so a non-employee would get the
+    # "unknown notification" refusal instead (#2362).
     user = await make_user(db_async)
-    with pytest.raises(AppException):
+    department = await make_department(db_async, "dept_ntf_approval_mute")
+    await make_employee(db_async, user=user, department_id=department.id)
+    with pytest.raises(AppException, match="cannot be turned off"):
         await notification_service.update_preferences(
             session=db_async,
             user=user,

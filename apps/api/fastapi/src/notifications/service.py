@@ -467,9 +467,65 @@ async def mark_all_read(*, session: AsyncSession, user: User) -> UnreadCountPubl
 # ── Personal email preferences ────────────────────────────────────────────────
 
 
+async def receivable_events(
+    *, session: AsyncSession, user: User
+) -> list[events.EventDef]:
+    """The events this person can receive, by each event's ``receivers`` (#2362).
+
+    The same facts the senders use: live employment (and its department), live
+    roles and their permission keys, and active organisation membership.
+    Superusers can receive every event.
+    """
+    catalogue = events.all_events()
+    if user.is_superuser:
+        return catalogue
+    from src.auth.access import effective_roles
+    from src.hr.models import EmploymentRecord, live_employment_clause
+    from src.organisations.models import Membership, MembershipStatus
+    from src.utils.timezones import local_today
+
+    departments = set(
+        (
+            await session.scalars(
+                select(EmploymentRecord.department_id).where(
+                    EmploymentRecord.user_id == user.id,
+                    live_employment_clause(local_today()),
+                )
+            )
+        ).all()
+    )
+    roles = await effective_roles(session, user)
+    role_names = {role.name for role in roles}
+    keys = {permission.key.lower() for role in roles for permission in role.permissions}
+    member = (
+        await session.scalar(
+            select(Membership.id)
+            .where(
+                Membership.user_id == user.id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+    def receives(audience: events.Audience) -> bool:
+        return (
+            audience.everyone
+            or (audience.employees and bool(departments))
+            or bool(departments & audience.departments)
+            or any(key.lower() in keys for key in audience.permissions)
+            or bool(role_names.intersection(audience.roles))
+            or (audience.organisation_members and member)
+        )
+
+    return [event for event in catalogue if receives(event.receivers)]
+
+
 async def list_preferences(
     *, session: AsyncSession, user: User
 ) -> list[NotificationPreferencePublic]:
+    """The person's choices, for the notifications they can receive only."""
     rows = (
         await session.execute(
             select(NotificationPreference).where(
@@ -480,7 +536,7 @@ async def list_preferences(
     chosen = {row.event_key: row for row in rows}
     return [
         _preference_public(event, chosen.get(event.key))
-        for event in events.all_events()
+        for event in await receivable_events(session=session, user=user)
     ]
 
 
@@ -507,13 +563,15 @@ async def update_preferences(
     user: User,
     payload: list[NotificationPreferenceUpdate],
 ) -> list[NotificationPreferencePublic]:
+    # A notification the person cannot receive is refused like an unknown one.
+    receivable = {
+        event.key: event
+        for event in await receivable_events(session=session, user=user)
+    }
     for item in payload:
-        try:
-            event = events.get(item.event_key)
-        except KeyError:
-            raise AppException(
-                f"Unknown notification '{item.event_key}'", 400
-            ) from None
+        event = receivable.get(item.event_key)
+        if event is None:
+            raise AppException(f"Unknown notification '{item.event_key}'", 400)
         if item.email_enabled is False and not event.email_mutable:
             raise AppException(f"'{event.label}' emails cannot be turned off", 400)
         if item.bell_enabled is False and event.urgent:

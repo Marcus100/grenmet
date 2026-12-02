@@ -14,9 +14,9 @@ const parser = {
 };
 
 /**
- * The signed-in person's bell and email choice for every notification, read on
- * the server with their app token. Any failure throws; the page decides what
- * to show.
+ * The signed-in person's bell and email choice for each notification they can
+ * receive (the API lists only those, #2362), read on the server with their app
+ * token. Any failure throws; the page decides what to show.
  */
 export function getMyNotificationPreferences(
   accessToken: string

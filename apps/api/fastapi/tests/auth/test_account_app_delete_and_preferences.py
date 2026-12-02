@@ -99,8 +99,16 @@ async def test_account_app_reads_and_changes_notification_preferences(
 
 @pytest.mark.asyncio
 async def test_account_app_cannot_mute_an_urgent_bell(async_client, db_async, seeded):
+    from tests.factories import make_department, make_employee
+
     _ = seeded
     headers = await _account_headers(async_client, db_async, "urgent@example.com")
+    # Urgent notifications are GMS staff ones; since #2362 only people who can
+    # receive a notification see it, so this person works in a GMS department.
+    user = await get_user_by_email(session=db_async, email="urgent@example.com")
+    assert user is not None
+    await make_department(db_async, "gms")
+    await make_employee(db_async, user=user, department_id="gms")
     listed = (await async_client.get(PREFERENCES, headers=headers)).json()
     urgent = [row for row in listed if not row["bell_mutable"]]
     assert urgent, "the catalogue registers at least one urgent notification"

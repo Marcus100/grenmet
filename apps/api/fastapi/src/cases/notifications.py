@@ -19,6 +19,7 @@ def register() -> None:
             title="Action for {{ reference }}: {{ title }}",
             body="You own a corrective action for {{ reference }}, due {{ due }}: {{ title }}",
             variables=("reference", "title", "due"),
+            receivers=events.ORGANISATION_MEMBERS,
             email_mutable=False,
         )
     )

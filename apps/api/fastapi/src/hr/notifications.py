@@ -89,6 +89,7 @@ def register() -> None:
             title="{{ request_type }} waiting for your approval",
             body="{{ requester_name }} — {{ summary }}",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
             email_mutable=False,
         ),
         EventDef(
@@ -99,6 +100,7 @@ def register() -> None:
             title="Your {{ request_type | lower }} was approved",
             body="{{ summary }}",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="workflow.rejected",
@@ -108,6 +110,7 @@ def register() -> None:
             title="Your {{ request_type | lower }} was not approved",
             body="{{ summary }}. Open the portal to see the decision.",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="workflow.returned",
@@ -117,6 +120,7 @@ def register() -> None:
             title="Your {{ request_type | lower }} was returned for changes",
             body="{{ summary }}. Reason: {{ reason }}. Open the portal to update and resubmit it.",
             variables=RETURNED_VARIABLES,
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="workflow.cancelled",
@@ -126,6 +130,7 @@ def register() -> None:
             title="{{ request_type }} cancelled",
             body="{{ requester_name }} — {{ summary }}",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="workflow.final_approved_hr",
@@ -135,6 +140,7 @@ def register() -> None:
             title="Approved: {{ request_type }} — {{ requester_name }}",
             body="{{ summary }}. No action needed; this is a record notification.",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
             default_roles=("hr-admin",),
         ),
         EventDef(
@@ -145,6 +151,7 @@ def register() -> None:
             title="Reminder: {{ request_type }} waiting {{ days_waiting }} days",
             body="{{ requester_name }} — {{ summary }}",
             variables=(*REQUEST_VARIABLES, "days_waiting", "step_label"),
+            receivers=events.EMPLOYEES,
             email_mutable=False,
             default_params={"remind_after_days": 2},
         ),
@@ -156,6 +163,7 @@ def register() -> None:
             title="Overdue approval: {{ request_type }} for {{ requester_name }}",
             body="Waiting {{ days_waiting }} days at “{{ step_label }}”. {{ summary }}",
             variables=(*REQUEST_VARIABLES, "days_waiting", "step_label"),
+            receivers=events.EMPLOYEES,
             default_roles=("hr-admin",),
             default_params={"escalate_after_days": 5},
         ),
@@ -167,6 +175,7 @@ def register() -> None:
             title="{{ requester_name }} asked to exchange a shift with you",
             body="{{ summary }}",
             variables=REQUEST_VARIABLES,
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="leave.acting_appointment",
@@ -176,6 +185,7 @@ def register() -> None:
             title="You are acting for {{ requester_name }}",
             body="{{ start_date }} to {{ end_date }}.",
             variables=("requester_name", "start_date", "end_date"),
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="roster.published",
@@ -185,6 +195,7 @@ def register() -> None:
             title="{{ department }} roster published",
             body="Your shifts for {{ period }} are available.",
             variables=("department", "period"),
+            receivers=events.EMPLOYEES,
         ),
         EventDef(
             key="document.expiring",
@@ -194,6 +205,7 @@ def register() -> None:
             title="{{ document_title }} expires on {{ expiry_date }}",
             body="{{ employee_name }} — {{ days_left }} days left.",
             variables=("document_title", "employee_name", "expiry_date", "days_left"),
+            receivers=events.EMPLOYEES,
             default_roles=("hr-admin",),
             default_params={"expiry_days_before": [30, 7]},
         ),
@@ -205,6 +217,7 @@ def register() -> None:
             title="{{ course_name }} expires on {{ expiry_date }}",
             body="{{ employee_name }} — {{ days_left }} days left.",
             variables=("course_name", "employee_name", "expiry_date", "days_left"),
+            receivers=events.EMPLOYEES,
             default_roles=("hr-admin",),
             default_params={"expiry_days_before": [30, 7]},
         ),
@@ -216,6 +229,7 @@ def register() -> None:
             title="Vehicle insurance expires on {{ expiry_date }}",
             body="{{ employee_name }} — parking permit {{ decal_number }}, {{ days_left }} days left.",
             variables=("employee_name", "decal_number", "expiry_date", "days_left"),
+            receivers=events.EMPLOYEES,
             default_roles=("hr-admin",),
             default_params={"expiry_days_before": [30, 7]},
         ),
