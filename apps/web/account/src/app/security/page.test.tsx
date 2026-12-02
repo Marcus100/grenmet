@@ -66,8 +66,12 @@ const SECURITY = {
   totp_enabled: false,
 };
 
-async function renderSecurity() {
-  render(await SecurityPage());
+async function renderSecurity(notice?: string) {
+  render(
+    await SecurityPage({
+      searchParams: Promise.resolve(notice === undefined ? {} : { notice }),
+    })
+  );
 }
 
 describe("security page", () => {
@@ -138,5 +142,17 @@ describe("security page", () => {
     await renderSecurity();
 
     expect(screen.getByText(UNAVAILABLE)).toBeVisible();
+  });
+
+  it("says the sign-out everywhere failed after a failed fresh sign-in", async () => {
+    await renderSecurity("sign-out-failed");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not sign you out everywhere. Try again."
+    );
+  });
+
+  it("shows no notice for an unknown code", async () => {
+    await renderSecurity("constructor");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

@@ -34,3 +34,25 @@ export function reauthReturnPath(value: unknown): ReauthReturnPath {
  * fix it, setting one up in Security can.
  */
 export const MFA_ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required";
+
+/**
+ * `/auth/reauth` could not end every session (#2365), so it sent the person
+ * back to the page that asked, still signed in, with this fixed notice code.
+ */
+export const SIGN_OUT_FAILED_NOTICE = "sign-out-failed";
+
+/** The `?notice=` sentences of the pages in `REAUTH_RETURN_PATHS`. */
+const REAUTH_NOTICES: Readonly<Record<string, string>> = {
+  [SIGN_OUT_FAILED_NOTICE]: "We could not sign you out everywhere. Try again.",
+};
+
+/**
+ * The sentence for a page's `?notice=` value. Fixed codes only: an unknown
+ * code (or `constructor`) shows nothing and is never echoed.
+ */
+export function reauthNotice(
+  value: string | string[] | undefined
+): string | undefined {
+  const code = typeof value === "string" ? value : "";
+  return Object.hasOwn(REAUTH_NOTICES, code) ? REAUTH_NOTICES[code] : undefined;
+}

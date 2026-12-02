@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
 import { textLinkClass } from "@/components/form-styles";
 import { NotificationPreferencesPanel } from "@/components/notification-preferences/notification-preferences-panel";
+import { ReauthNotice } from "@/components/reauth-notice";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { getMyNotificationPreferences } from "@/lib/notification-preferences-api";
 import {
@@ -101,8 +102,13 @@ function NextStep({ reason }: { readonly reason: Refusal | "failed" }) {
   return null;
 }
 
-export default async function NotificationPreferencesPage() {
+export default async function NotificationPreferencesPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSession(RETURN_TO);
+  const { notice } = await searchParams;
   const result = await load(session.accessToken);
   return (
     <AccountPage
@@ -110,6 +116,7 @@ export default async function NotificationPreferencesPage() {
       description="Choose, for each notification, whether it appears under the bell in Barrels apps, in your email, or both. Changes save as soon as you switch them."
       title="Notification preferences"
     >
+      <ReauthNotice value={notice} />
       {result.ok ? (
         <NotificationPreferencesPanel initialPreferences={result.preferences} />
       ) : (

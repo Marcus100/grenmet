@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { ReauthNotice } from "@/components/reauth-notice";
 import {
   SettingsRow,
   SettingsSection,
@@ -61,8 +62,13 @@ function MfaGuidance({ security }: { readonly security: Security }) {
   );
 }
 
-export default async function SecurityPage() {
+export default async function SecurityPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSessionDetails("/security");
+  const { notice } = await searchParams;
   const security = await loadSecurity().catch((error: unknown) => {
     reportError(error, "account-security");
     return null;
@@ -75,6 +81,7 @@ export default async function SecurityPage() {
       securitySection="security"
       title="Security"
     >
+      <ReauthNotice value={notice} />
       {security ? (
         <div className="space-y-10">
           <SettingsSection title="Two-step verification">

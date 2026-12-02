@@ -69,7 +69,9 @@ beforeEach(() => {
 describe("NotificationPreferencesPage", () => {
   it("reads the choices on the server and hands them to the panel", async () => {
     mocks.load.mockResolvedValue([{ label: "Tickets issued" }]);
-    render(await NotificationPreferencesPage());
+    render(
+      await NotificationPreferencesPage({ searchParams: Promise.resolve({}) })
+    );
     expect(
       screen.getByRole("heading", {
         level: 1,
@@ -82,7 +84,9 @@ describe("NotificationPreferencesPage", () => {
 
   it("offers a fresh sign-in after an ended session and reports nothing", async () => {
     mocks.load.mockRejectedValue(new FakeAuthApiError(401));
-    render(await NotificationPreferencesPage());
+    render(
+      await NotificationPreferencesPage({ searchParams: Promise.resolve({}) })
+    );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "could not be opened with this sign-in"
     );
@@ -99,7 +103,9 @@ describe("NotificationPreferencesPage", () => {
     mocks.load.mockRejectedValue(
       new FakeAuthApiError(403, NO_AUTHENTICATOR_CHECK)
     );
-    render(await NotificationPreferencesPage());
+    render(
+      await NotificationPreferencesPage({ searchParams: Promise.resolve({}) })
+    );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Sign in again with your authenticator"
     );
@@ -118,7 +124,9 @@ describe("NotificationPreferencesPage", () => {
 
   it("sends staff without an authenticator to set one up", async () => {
     mocks.load.mockRejectedValue(new FakeAuthApiError(403, NO_AUTHENTICATOR));
-    render(await NotificationPreferencesPage());
+    render(
+      await NotificationPreferencesPage({ searchParams: Promise.resolve({}) })
+    );
     expect(
       screen.getByRole("link", { name: "Set up two-step verification" })
     ).toHaveAttribute("href", "/security");
@@ -128,11 +136,35 @@ describe("NotificationPreferencesPage", () => {
 
   it("reports a server failure", async () => {
     mocks.load.mockRejectedValue(new Error("down"));
-    render(await NotificationPreferencesPage());
+    render(
+      await NotificationPreferencesPage({ searchParams: Promise.resolve({}) })
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
     expect(mocks.report).toHaveBeenCalledWith(
       expect.any(Error),
       "account-notification-preferences"
     );
+  });
+
+  it("says the sign-out everywhere failed after a failed fresh sign-in", async () => {
+    mocks.load.mockResolvedValue([]);
+    render(
+      await NotificationPreferencesPage({
+        searchParams: Promise.resolve({ notice: "sign-out-failed" }),
+      })
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not sign you out everywhere. Try again."
+    );
+  });
+
+  it("shows nothing for an unknown notice", async () => {
+    mocks.load.mockResolvedValue([]);
+    render(
+      await NotificationPreferencesPage({
+        searchParams: Promise.resolve({ notice: "constructor" }),
+      })
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

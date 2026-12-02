@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
-import { textLinkClass } from "@/components/form-styles";
+import { errorBoxClass, textLinkClass } from "@/components/form-styles";
 import { KEPT, REMOVED } from "@/lib/delete-account";
+import { reauthNotice } from "@/lib/reauth";
 import { requireSession } from "@/lib/session";
 import { DeleteAccountForm } from "./delete-account-form";
 
@@ -34,14 +35,24 @@ function Facts({
  * refuses while the person is still employed or is a superuser (its reason is
  * shown as written), and asks for a sign-in from the last 10 minutes.
  */
-export default async function DeleteAccountPage() {
+export default async function DeleteAccountPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireSession("/delete-account");
+  const notice = reauthNotice((await searchParams).notice);
   return (
     <AccountPage
       current="profile"
       description="Deleting your account closes it for good and signs you out everywhere. For your safety, it needs a sign-in from the last 10 minutes."
       title="Delete my account"
     >
+      {notice ? (
+        <div className={`${errorBoxClass} max-w-md`} role="alert">
+          {notice}
+        </div>
+      ) : null}
       <Facts heading="What is removed" items={REMOVED} />
       <Facts heading="What is kept" items={KEPT} />
       <p className="text-muted-foreground text-sm">
