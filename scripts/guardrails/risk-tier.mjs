@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 // to outside endpoints, publishes official products or warnings, holds a
 // machine secret, or provides shared crypto and signing helpers (utils).
 export const HIGH_API_DOMAINS = [
+  "models_guidance",
   "audit",
   "baseline",
   "billing",
@@ -56,9 +57,10 @@ export const HIGH_API_DOMAINS = [
   "wxproducts",
   "wxwatch",
 ];
-// Standard: read-only reference data and internal tools with no personal data,
-// secrets or publishing. Anything else is high.
-export const STANDARD_API_DOMAINS = ["almanac", "models_guidance", "transport"];
+// Standard: read-only reference data with no personal data, secrets,
+// publishing or access grants. Anything else is high. transport moves to high
+// when drivers, rider registration or live location land (its roadmap).
+export const STANDARD_API_DOMAINS = ["almanac", "transport"];
 
 // Security, data, delivery, enforcement and dependency surfaces. Order is
 // irrelevant. Keep in step with the enforcement group in
