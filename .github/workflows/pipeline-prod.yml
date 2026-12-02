@@ -215,13 +215,17 @@ jobs:
           PREVIOUS_SHA: ${{ steps.decide.outputs.previous_sha }}
           DIGESTS: ${{ steps.digests.outputs.digests }}
           INCIDENT: ${{ steps.incident.outputs.number }}
+          # The failed release's commit. The rollback run waits for approval; if
+          # production runs anything else by then, core.sh refuses it as stale.
+          FAILED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           [[ -n "${DIGESTS//[[:space:]]/}" ]] || { echo "::error::No digests for $PREVIOUS_TAG"; exit 1; }
           # Two minutes of margin for clock skew between this runner and GitHub.
           since="$(date -u -d '-2 minutes' +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref "$PREVIOUS_TAG" \
-            -f environment=production -f "image_tag=sha-$PREVIOUS_SHA" -f "image_digests=$DIGESTS"
+            -f environment=production -f "image_tag=sha-$PREVIOUS_SHA" -f "image_digests=$DIGESTS" \
+            -f "expected_current_sha=$FAILED_SHA"
           run_id=""
           for _ in $(seq 1 18); do
             sleep 10

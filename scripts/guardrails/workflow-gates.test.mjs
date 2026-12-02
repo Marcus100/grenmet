@@ -537,3 +537,44 @@ test("automatic rollback is opt-in, runs only after a failed deploy and never pu
     )
   );
 });
+
+test("an automatic rollback carries the failed commit and core.sh refuses a stale one before any change", () => {
+  const prod = readWorkflow("pipeline-prod.yml");
+  const rollback = prod.split("\n  rollback:\n")[1]?.split(NEXT_JOB)[0] ?? "";
+  const dispatch = rollback.split("- name: Redeploy the previous release")[1];
+  assert.ok(dispatch, "rollback: missing dispatch step");
+  assert.ok(dispatch.includes(`FAILED_SHA: ${expression("github.sha")}`));
+  assert.ok(dispatch.includes('-f "expected_current_sha=$FAILED_SHA"'));
+  // Deploy declares the input for both triggers and hands it to core.sh; a manual
+  // deploy leaves it empty, which skips the guard.
+  const deploy = readWorkflow("deploy.yml");
+  assert.equal(deploy.split("\n      expected_current_sha:\n").length - 1, 2);
+  for (const block of deploy.split("\n      expected_current_sha:\n").slice(1))
+    assert.ok(
+      block.startsWith("        description:") && block.includes('default: ""')
+    );
+  assert.ok(
+    deploy.includes(
+      `EXPECTED_CURRENT_SHA: ${expression("inputs.expected_current_sha")}`
+    )
+  );
+  // core.sh checks what production runs before it touches anything.
+  const core = readFileSync(
+    new URL("../production/core.sh", import.meta.url),
+    "utf8"
+  );
+  const guard = core.indexOf('EXPECTED_CURRENT_SHA:-}" ]]; then');
+  assert.ok(guard > 0, "core.sh: missing stale-rollback guard");
+  for (const change of [
+    "# Never act on unfinished-rollout records",
+    "phase render-config",
+    "phase auth",
+    "phase disk",
+    "phase migrations",
+  ])
+    assert.ok(guard < core.indexOf(change), change);
+  assert.ok(core.indexOf("trap finish EXIT") < guard);
+  assert.ok(
+    core.slice(guard).includes("this rollback is stale and was not applied")
+  );
+});

@@ -32,6 +32,23 @@ export const MIGRATION_PATHS = [
   "apps/api/fastapi/src/*/migrations/versions/*.py",
 ];
 
+/**
+ * The Deploy input that makes core.sh refuse a stale rollback. The rollback runs
+ * the previous release's own deploy.yml, so that release must already have it.
+ */
+export const GUARD_INPUT = "expected_current_sha";
+
+/** Whether a release's Deploy workflow accepts the stale-rollback guard input. */
+export function hasStaleRollbackGuard(tag, git) {
+  let workflow;
+  try {
+    workflow = git(["show", `${tag}:.github/workflows/deploy.yml`]);
+  } catch {
+    return false;
+  }
+  return workflow.includes(`\n      ${GUARD_INPUT}:\n`);
+}
+
 /** The phase core.sh reports when the release runs but fails acceptance. */
 export const ACCEPTANCE_PHASE = "smoke";
 
@@ -191,6 +208,13 @@ export function decide({
     return {
       decision: "stop",
       reason: `${failedTag} adds a contract migration since ${previousTag} (${contracts.join(", ")}), so ${previousTag} may not run on the new schema`,
+      previousTag,
+      contracts,
+    };
+  if (!hasStaleRollbackGuard(previousTag, git))
+    return {
+      decision: "stop",
+      reason: `${previousTag}'s Deploy workflow predates the stale-rollback guard (no ${GUARD_INPUT} input), so an automatic rollback to it could be approved after production moved on`,
       previousTag,
       contracts,
     };

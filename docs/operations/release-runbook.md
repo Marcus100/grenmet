@@ -518,6 +518,10 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
    counts.
+5. The previous release's own Deploy workflow must have the stale-rollback
+   guard (the `expected_current_sha` input, below); an older release stops. So
+   automatic rollback first works once the release that added the guard is
+   itself the release being rolled back to.
 
 On `rollback` it reads the digests production accepted for the previous release
 from its release image tags (`<image>:vX.Y.Z`; `publish-tags` sets them only
@@ -528,6 +532,16 @@ promotion summary lists) and dispatches **Deploy** on the previous tag with
 manual "Rollback by digest" above, done by the pipeline. It cannot call Deploy as
 a reusable workflow from the release run, because that run's commit is the
 failed release and Deploy requires the image commit to match it.
+
+**Stale-rollback guard.** The dispatch also passes `expected_current_sha`, the
+failed release's commit. The rollback run waits for the owner's approval, and
+production may move on meanwhile, for example when someone deploys a fix by
+hand. Before it changes anything (its first phase, `current-release`), `core.sh`
+checks that every running `api` container still runs that commit: its image is
+tagged `production-sha-<commit>`, or its `SENTRY_RELEASE` is the commit. If not,
+it stops with "production is no longer on <commit> (the failed release this
+rollback replaces); this rollback is stale and was not applied" and nothing is
+changed. A manual Deploy leaves the input empty and skips the check.
 
 What a person still does:
 
@@ -544,8 +558,10 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, or
-  already rolled back once) or failed. A stop or a failure fails the pipeline
+  other than acceptance, no earlier accepted release, a contract migration, a
+  previous release without the stale-rollback guard, or already rolled back
+  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  `current-release`. A stop or a failure fails the pipeline
   run.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.

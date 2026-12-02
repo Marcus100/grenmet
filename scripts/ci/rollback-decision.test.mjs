@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -11,6 +17,8 @@ import {
   contractMigrations,
   decide,
   earlierReleases,
+  GUARD_INPUT,
+  hasStaleRollbackGuard,
   MIGRATION_PATHS,
   previousRelease,
   releaseDigests,
@@ -41,11 +49,25 @@ const RELEASES = [
   release("v0.31"),
 ];
 
-/** A git stub: `diff` lists changed migrations, `grep` lists marked ones. */
-function fakeGit({ changed = [], marked = [], grepError = null } = {}) {
+const GUARDED_DEPLOY = `on:\n  workflow_dispatch:\n    inputs:\n      ${GUARD_INPUT}:\n        type: string\n`;
+const UNGUARDED_DEPLOY =
+  "on:\n  workflow_dispatch:\n    inputs:\n      image_tag:\n        type: string\n";
+
+/**
+ * A git stub: `diff` lists changed migrations, `grep` lists marked ones, `show`
+ * returns a release's deploy.yml (with the stale-rollback guard unless told not).
+ */
+function fakeGit({
+  changed = [],
+  marked = [],
+  grepError = null,
+  guarded = true,
+} = {}) {
   const calls = [];
   const git = (args) => {
     calls.push(args);
+    if (args[0] === "show" && args[1].endsWith(":.github/workflows/deploy.yml"))
+      return guarded ? GUARDED_DEPLOY : UNGUARDED_DEPLOY;
     if (args[0] === "diff") return changed.map((path) => `${path}\n`).join("");
     if (args[0] === "grep") {
       if (grepError) throw grepError;
@@ -384,4 +406,44 @@ test("release digests are the images tagged with the release, and the API is req
   assert.ok(!digests.includes(secondWeb.repo));
   assert.throws(() => releaseDigests("v1.15.0", context), NO_API_IMAGE);
   assert.throws(() => releaseDigests("staging", context), NOT_A_TAG);
+});
+
+test("a previous release without the stale-rollback guard is not rolled back to", () => {
+  const result = decide({
+    ...base,
+    git: fakeGit({ changed: [MAIN], guarded: false }).git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.previousTag, "v1.16.0");
+  assert.ok(result.reason.includes("predates the stale-rollback guard"));
+});
+
+test("the guard is read from the previous release's own Deploy workflow", () => {
+  const { git, calls } = fakeGit();
+  assert.equal(hasStaleRollbackGuard("v1.16.0", git), true);
+  assert.deepEqual(calls[0], ["show", "v1.16.0:.github/workflows/deploy.yml"]);
+  assert.equal(
+    hasStaleRollbackGuard("v1.16.0", fakeGit({ guarded: false }).git),
+    false
+  );
+  const missing = () => {
+    throw new Error("fatal: path does not exist");
+  };
+  assert.equal(hasStaleRollbackGuard("v0.31", missing), false);
+});
+
+test("this branch's Deploy workflow declares the guard for both triggers", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/deploy.yml", import.meta.url),
+    "utf8"
+  );
+  assert.equal(
+    workflow.split(`\n      ${GUARD_INPUT}:\n`).length - 1,
+    2,
+    "workflow_call and workflow_dispatch"
+  );
+  assert.equal(
+    hasStaleRollbackGuard("HEAD", () => workflow),
+    true
+  );
 });
