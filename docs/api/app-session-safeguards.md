@@ -73,9 +73,10 @@ app. Own-account routes admit it; every other app's token gets 401.
   request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,
   password, two-step setup, activate and disable, and the rewards `/me` routes. For full
   tokens they match `AccountUser`.
-- Known limit (#2303): an app-scoped session skips `require_privileged_mfa`, so a
-  privileged person without an authenticator can edit profile fields through the account
-  app. Email change stays blocked by `ensure_email_change_allowed`.
+- `OwnAccountUser` applies the privileged-MFA gate to the account-app token too (#2303).
+  The handoff copies the sign-in session's MFA time, so staff who signed in with their
+  authenticator pass and staff without one get 403, as with a full token.
+  `OwnAccountAnyUser` keeps no gate, like `AccountUser`.
 
 Tests: `tests/auth/test_account_app_session.py` refuses a bookings token and admits the
 account token on every route above.

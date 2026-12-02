@@ -211,15 +211,19 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
-    if app is None:
-        from src.auth.privileged_mfa import require_privileged_mfa
+    from src.auth.privileged_mfa import require_privileged_mfa
 
+    if app is None:
         await require_privileged_mfa(session, user, token=token)
         return user
     from src.auth.eligibility import is_eligible_for_app
 
     if not await is_eligible_for_app(session=session, user=user, app_key=app):
         raise _unauthorized("Sign in to this app to continue")
+    # The same privileged-MFA gate as a full token (#2303): the handoff copies the
+    # sign-in session's MFA time onto the account-app session, so staff who signed
+    # in with their authenticator pass and staff without one are refused, as before.
+    await require_privileged_mfa(session, user, token=token, app_key=app)
     return user
 
 

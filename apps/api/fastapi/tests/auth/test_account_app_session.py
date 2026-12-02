@@ -7,11 +7,14 @@ person gets 401 everywhere. A handoff never accepts the account app's session.
 
 from datetime import timedelta
 
+import pyotp
 import pytest
+from cryptography.fernet import Fernet
 
-from src.auth import service
+from src.auth import service, totp
 from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.user_queries import get_user_by_email
 from src.auth.utils import create_access_token, get_password_hash
 from src.utils.datetime import utc_now
 
@@ -210,6 +213,53 @@ async def test_bookings_token_cannot_change_an_email(async_client, db_async, see
         json={"email": "nope@example.com", "current_password": PASSWORD},
     )
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_privileged_account_app_token_needs_mfa_for_profile_writes(
+    async_client, db_async, seeded, monkeypatch
+):
+    """#2303: a superuser's account-app session without MFA cannot edit the profile."""
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    secret = await _session(db_async, "account", email="boss@example.com")
+    user = await get_user_by_email(session=db_async, email="boss@example.com")
+    assert user is not None
+    user.is_superuser = True
+    await db_async.commit()
+    headers = await _direct_token(db_async, secret, "account")
+    response = await async_client.patch(
+        ME, headers=headers, json={"first_name": "Changed"}
+    )
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.asyncio
+async def test_privileged_account_app_token_with_mfa_edits_the_profile(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    secret = await _session(db_async, "account", email="boss2@example.com")
+    user = await get_user_by_email(session=db_async, email="boss2@example.com")
+    assert user is not None
+    user.is_superuser = True
+    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
+    user.totp_enabled = True
+    row = await service.get_active_session_by_secret(
+        session=db_async, session_secret=secret
+    )
+    assert row is not None
+    row.mfa_verified_at = utc_now()
+    await db_async.commit()
+    headers = await _direct_token(db_async, secret, "account")
+    response = await async_client.patch(
+        ME, headers=headers, json={"first_name": "Changed"}
+    )
+    assert response.status_code == 200, response.text
 
 
 # Every route the account page calls that now admits the account app's token.
