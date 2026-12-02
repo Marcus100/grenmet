@@ -1,5 +1,6 @@
 """Web Push: public endpoints, VAPID key generation and per-browser sending."""
 
+import io
 import json
 import uuid
 from types import SimpleNamespace
@@ -7,6 +8,8 @@ from typing import Any
 
 import httpx
 import pytest
+import requests
+import requests.adapters
 from pydantic import SecretStr
 from pywebpush import WebPushException
 from sqlalchemy import select
@@ -186,3 +189,64 @@ async def test_send_other_failures_are_not_gone(
 async def test_send_does_nothing_when_disabled() -> None:
     outcome = await service.send(_subscription(), {})
     assert not outcome.ok and outcome.error == "web push not configured"
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://evil.example/push/abc",
+        "http://fcm.googleapis.com/fcm/send/abc",
+        "https://fcm.googleapis.com.evil.example/fcm/send/abc",
+        "https://169.254.169.254/latest/meta-data",
+    ],
+)
+@pytest.mark.usefixtures("push_on")
+async def test_send_rechecks_the_allowlist_and_never_posts_elsewhere(
+    monkeypatch: pytest.MonkeyPatch, endpoint: str
+) -> None:
+    """A row written around the API schema (a script, a migration) is still
+    refused at send time and marked gone, so the worker deletes it (#2389)."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(service, "webpush", lambda **kw: calls.append(kw))
+    row = _subscription()
+    row.endpoint = endpoint
+    outcome = await service.send(row, {"title": "t"})
+    assert calls == []
+    assert not outcome.ok and outcome.gone
+    assert outcome.error == "endpoint not on the push service allowlist"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_send_uses_a_session_that_never_follows_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sessions: list[object] = []
+    monkeypatch.setattr(
+        service, "webpush", lambda **kw: sessions.append(kw["requests_session"])
+    )
+    assert (await service.send(_subscription(), {})).ok
+    assert isinstance(sessions[0], service.NoRedirectSession)
+
+
+def test_no_redirect_session_returns_the_redirect_instead_of_following_it() -> None:
+    """A push service answering 3xx must not steer the worker to another host."""
+    seen: list[str] = []
+
+    class Recorder(requests.adapters.HTTPAdapter):
+        def send(
+            self, request: requests.PreparedRequest, *_args: Any, **_kwargs: Any
+        ) -> requests.Response:
+            seen.append(str(request.url))
+            response = requests.Response()
+            response.status_code = 307
+            response.headers["Location"] = "https://169.254.169.254/latest"
+            response.url = str(request.url)
+            response.request = request
+            response.raw = io.BytesIO(b"")
+            return response
+
+    session = service.NoRedirectSession()
+    session.mount("https://", Recorder())
+    response = session.post(f"{_GOOD_ENDPOINT}abc", data=b"x", allow_redirects=True)
+    assert response.status_code == 307
+    assert seen == [f"{_GOOD_ENDPOINT}abc"]
