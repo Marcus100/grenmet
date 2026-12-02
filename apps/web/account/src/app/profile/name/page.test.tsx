@@ -4,6 +4,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const { getMyProfile } = vi.hoisted(() => ({ getMyProfile: vi.fn() }));
 vi.mock("@/lib/account-profile-api", () => ({ getMyProfile }));
 vi.mock("@/app/profile/actions", () => ({ saveNameAction: vi.fn() }));
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({
+    children,
+    title,
+  }: {
+    children: React.ReactNode;
+    title: string;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      {children}
+    </main>
+  ),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
     accessToken: "tok-1",

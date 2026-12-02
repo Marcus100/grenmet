@@ -53,7 +53,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 ```text
 src/app/
-  page.tsx                     ← profile: name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
+  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, card groups ("Coming soon" rows for notification preferences and delete my account), then the checklist, photo, Appearance (theme) and details; name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
@@ -105,7 +105,21 @@ src/app/
   401 that arrives with that marker shows the section's inline message and does
   not redirect again (no sign-in loop). Other 4xx show the inline message without
   a report; anything else is reported with `reportError(error, "account-my-bookings")`.
-- `AccountNav` (Profile, My bookings) sits at the top of both pages.
+- `AccountPage` (title) inside `AccountShell` frames every inner page.
+
+## Shell and theme (#2313)
+
+- `AccountShell` (`components/account-shell.tsx`): header (mark, app launcher,
+  `AvatarMenu` with Theme and sign-out), left `AccountNav` from `lg` (icon tile
+  per section, filled active pill, Privacy/Terms/Help at the bottom), and an
+  "Account home" link instead of a sidebar on phones. Sections live in
+  `lib/account-sections.ts` (nav, phone card groups, search index).
+- Home search is client-side over `SEARCH_INDEX` (`lib/account-search.ts`).
+- Theme: `ThemeProvider` in `layout.tsx` and `ThemeChoice`/`ThemeMenuItems`
+  from `@barrelsgd/ui` (next-themes, localStorage `theme`, default System).
+- Icons come from `@barrelsgd/ui/lib/icons` (this app has no lucide dependency).
+- `AccountPage` is async (reads the session unless `identity` is passed), so
+  page tests mock `@/components/account-page`.
 
 ## Errors and telemetry
 
@@ -117,7 +131,7 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- Delete my account and notification preferences (#2272, no screen or API yet).
+- Delete my account and notification preferences (#2272, no screen or API yet; shown as "Coming soon" rows on the home).
   Everything else on the move list is built and `auth` redirects its old paths.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
