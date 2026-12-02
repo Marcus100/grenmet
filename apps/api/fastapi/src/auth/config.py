@@ -2,8 +2,34 @@ import secrets
 import warnings
 from typing import Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#: Single sign-on client secret per registered app (src/auth/apps.py, ADR-0017).
+#: An empty secret switches single sign-on off for that app. Printix has none.
+SSO_CLIENT_SECRET_FIELDS: dict[str, str] = {
+    "events": "EVENTS_SSO_CLIENT_SECRET",
+    "gaa-admin": "GAA_ADMIN_SSO_CLIENT_SECRET",
+    "barrels-admin": "BARRELS_ADMIN_SSO_CLIENT_SECRET",
+    "cap": "CAP_SSO_CLIENT_SECRET",
+    "hr": "HR_SSO_CLIENT_SECRET",
+    "cms": "CMS_SSO_CLIENT_SECRET",
+    "weather": "WEATHER_SSO_CLIENT_SECRET",
+    "mbia": "MBIA_SSO_CLIENT_SECRET",
+    "signal": "SIGNAL_SSO_CLIENT_SECRET",
+    "docs": "DOCS_SSO_CLIENT_SECRET",
+    "gmsdash": "GMSDASH_SSO_CLIENT_SECRET",
+    "bookings": "BOOKINGS_SSO_CLIENT_SECRET",
+    "account": "ACCOUNT_SSO_CLIENT_SECRET",
+}
+#: Staff apps that cannot sign in without single sign-on, so every deployment
+#: sets their secret. Must match REQUIRED_SECRETS in scripts/production/render-env.py.
+REQUIRED_SSO_CLIENT_SECRETS: tuple[str, ...] = (
+    "GAA_ADMIN_SSO_CLIENT_SECRET",
+    "CMS_SSO_CLIENT_SECRET",
+)
+#: Shortest single sign-on client secret a deployment accepts (render-env.py).
+MIN_SSO_CLIENT_SECRET_LENGTH = 32
 
 
 class AuthConfig(BaseSettings):
@@ -18,7 +44,7 @@ class AuthConfig(BaseSettings):
 
     API_V1_STR: str = "/api/v1"
     GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_CLIENT_SECRET: SecretStr = SecretStr("")
     GOOGLE_REDIRECT_URI: str = ""
     AUTH_FRONTEND_URL: str = "http://localhost:3000"
     ALLOW_PUBLIC_SIGNUP: bool = True
@@ -28,38 +54,38 @@ class AuthConfig(BaseSettings):
     EVENTS_GOOGLE_REDIRECT_URI: str = ""
     # Shared with the Events web server; it must present this to redeem a
     # single sign-on code (ADR-0017). Empty disables single sign-on for Events.
-    EVENTS_SSO_CLIENT_SECRET: str = ""
+    EVENTS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Staff apps that sign in through auth.barrels.gd (ADR-0017). An empty
     # secret switches single sign-on off for that app.
     GAA_ADMIN_APP_URL: str = "http://localhost:3001"
-    GAA_ADMIN_SSO_CLIENT_SECRET: str = ""
+    GAA_ADMIN_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     BARRELS_ADMIN_APP_URL: str = "http://localhost:3012"
-    BARRELS_ADMIN_SSO_CLIENT_SECRET: str = ""
+    BARRELS_ADMIN_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # The CAP warning desk at cap.barrels.gd/desk (apps/web/cap). Staff scope:
     # ordinary staff tokens, so the /api/v1/cap/* permission checks apply.
     CAP_APP_URL: str = "http://localhost:3010"
-    CAP_SSO_CLIENT_SECRET: str = ""
+    CAP_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     HR_APP_URL: str = "http://localhost:3016"
-    HR_SSO_CLIENT_SECRET: str = ""
+    HR_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     CMS_APP_URL: str = "http://localhost:3006"
-    CMS_SSO_CLIENT_SECRET: str = ""
+    CMS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Public sites with "Sign in" (ADR-0017 step 4); members join automatically.
     WEATHER_APP_URL: str = "http://localhost:3003"
-    WEATHER_SSO_CLIENT_SECRET: str = ""
+    WEATHER_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     MBIA_APP_URL: str = "http://localhost:3005"
-    MBIA_SSO_CLIENT_SECRET: str = ""
+    MBIA_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     SIGNAL_APP_URL: str = "http://localhost:3004"
-    SIGNAL_SSO_CLIENT_SECRET: str = ""
+    SIGNAL_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     DOCS_APP_URL: str = "http://localhost:3002"
-    DOCS_SSO_CLIENT_SECRET: str = ""
+    DOCS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     GMSDASH_APP_URL: str = "http://localhost:3013"
-    GMSDASH_SSO_CLIENT_SECRET: str = ""
+    GMSDASH_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     BOOKINGS_APP_URL: str = "http://localhost:3015"
-    BOOKINGS_SSO_CLIENT_SECRET: str = ""
+    BOOKINGS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Barrels account (apps/web/account, ADR-0057): a person's profile and
     # security pages, separate from sign-in. Self-service, like the sites.
     ACCOUNT_APP_URL: str = "http://localhost:3018"
-    ACCOUNT_SSO_CLIENT_SECRET: str = ""
+    ACCOUNT_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Printix scanner and organiser app (ADR-0061): browser-only, no client secret,
     # so it never takes part in single sign-on. Sign-in is from its own pages.
     PRINTIX_APP_URL: str = "https://scan.barrels.gd"
@@ -78,7 +104,7 @@ class AuthConfig(BaseSettings):
     # Dedicated Fernet keys: first encrypts; remaining keys decrypt during rotation.
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []
 
-    SECRET_KEY: str = secrets.token_urlsafe(32)
+    SECRET_KEY: SecretStr = SecretStr(secrets.token_urlsafe(32))
     # Legacy OAuth2 bearer token (/auth/token). Short-lived by default: the
     # primary web path is the cookie-session (15-min access + 30-day rotating
     # session via /auth/sessions/refresh), so bearer tokens need not be long-lived.
@@ -146,6 +172,11 @@ class AuthConfig(BaseSettings):
         if value.lower() in weak_passwords:
             raise ValueError(f"{var_name} uses a common weak password")
 
+    def sso_client_secret(self, field: str) -> str:
+        """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
+        value: SecretStr = getattr(self, field)
+        return value.get_secret_value()
+
     @model_validator(mode="after")
     def _check_lockout_policy(self) -> Self:
         for name in (
@@ -174,8 +205,9 @@ class AuthConfig(BaseSettings):
                 f"SECRET_KEY must be set explicitly in the {self.ENVIRONMENT} "
                 "environment; refusing to fall back to the generated ephemeral default."
             )
-        self._check_default_secret("SECRET_KEY", self.SECRET_KEY)
-        self._validate_secret_strength("SECRET_KEY", self.SECRET_KEY)
+        secret_key = self.SECRET_KEY.get_secret_value()
+        self._check_default_secret("SECRET_KEY", secret_key)
+        self._validate_secret_strength("SECRET_KEY", secret_key)
         if self.ENVIRONMENT != "local" and self.BCRYPT_ROUNDS < 12:
             raise ValueError(
                 f"BCRYPT_ROUNDS must be at least 12 in the {self.ENVIRONMENT} "

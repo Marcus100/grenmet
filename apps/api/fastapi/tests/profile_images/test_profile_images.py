@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from PIL import Image
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -450,7 +451,7 @@ async def _account_app_token(
 
     await seed_permissions_and_roles_async(db_async)
     secret = "account-test-client-secret"
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", secret)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(secret))
     base = "/api/v1/auth/apps/account"
     session_secret = await _account_session(db_async, email="photo-owner@example.com")
     state = _state()

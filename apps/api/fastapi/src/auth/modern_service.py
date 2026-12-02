@@ -223,7 +223,7 @@ async def email_confirm(
 def google_ready() -> None:
     if not (
         auth_settings.GOOGLE_CLIENT_ID
-        and auth_settings.GOOGLE_CLIENT_SECRET
+        and auth_settings.GOOGLE_CLIENT_SECRET.get_secret_value()
         and auth_settings.GOOGLE_REDIRECT_URI
     ):
         raise AppException("Google sign-in is not configured yet", 503)
@@ -273,7 +273,7 @@ async def google_claims(
             data={
                 "code": code,
                 "client_id": auth_settings.GOOGLE_CLIENT_ID,
-                "client_secret": auth_settings.GOOGLE_CLIENT_SECRET,
+                "client_secret": auth_settings.GOOGLE_CLIENT_SECRET.get_secret_value(),
                 "redirect_uri": redirect_uri or auth_settings.GOOGLE_REDIRECT_URI,
                 "grant_type": "authorization_code",
                 "code_verifier": verifier,
@@ -460,7 +460,7 @@ async def account_security(
         email_verified=user.email_verified_at is not None,
         google_configured=bool(
             auth_settings.GOOGLE_CLIENT_ID
-            and auth_settings.GOOGLE_CLIENT_SECRET
+            and auth_settings.GOOGLE_CLIENT_SECRET.get_secret_value()
             and auth_settings.GOOGLE_REDIRECT_URI
         ),
         google_linked=bool(identities),

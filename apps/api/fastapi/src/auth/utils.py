@@ -27,7 +27,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
     The only place ``src`` verifies an access token's signature
     (``tests/auth/test_token_types.py``): it also refuses a JWT of another type."""
     claims: dict[str, Any] = jwt.decode(
-        token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
     )
     token_type = claims.get("typ")
     if token_type is None and ACCEPT_UNTYPED_ACCESS_TOKENS:
@@ -70,7 +70,9 @@ def create_access_token(
         to_encode["sid"] = session_id
     if app is not None:
         to_encode["app"] = app
-    encoded_jwt = jwt.encode(to_encode, auth_settings.SECRET_KEY, algorithm=ALGORITHM)
+    encoded_jwt = jwt.encode(
+        to_encode, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
+    )
     return encoded_jwt
 
 

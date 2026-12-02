@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import jwt
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from src.auth import app_service, apps, service
@@ -25,11 +26,19 @@ async def seeded(monkeypatch, db_async):
     from src.auth.permissions import seed_permissions_and_roles_async
 
     await seed_permissions_and_roles_async(db_async)
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", CLIENT_SECRET)
-    monkeypatch.setattr(auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", CLIENT_SECRET)
-    monkeypatch.setattr(auth_settings, "BARRELS_ADMIN_SSO_CLIENT_SECRET", CLIENT_SECRET)
-    monkeypatch.setattr(auth_settings, "CAP_SSO_CLIENT_SECRET", CLIENT_SECRET)
-    monkeypatch.setattr(auth_settings, "HR_SSO_CLIENT_SECRET", CLIENT_SECRET)
+    monkeypatch.setattr(
+        auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    monkeypatch.setattr(
+        auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    monkeypatch.setattr(
+        auth_settings, "BARRELS_ADMIN_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    monkeypatch.setattr(
+        auth_settings, "CAP_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    monkeypatch.setattr(auth_settings, "HR_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET))
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
 
@@ -92,7 +101,9 @@ async def test_join_once_then_handoff_creates_an_app_session(
     assert session_body["session"]["app_name"] == "events"
     assert session_body["session_token"] != secret
     claims = jwt.decode(
-        session_body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        session_body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert claims["app"] == "events"
 
@@ -243,7 +254,9 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
     body = redeemed.json()
     assert body["session"]["app_name"] == "gaa-admin"
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert "app" not in claims
     me = await async_client.get(
@@ -259,7 +272,7 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
     )
     assert "app" not in jwt.decode(
         exchanged.json()["access_token"],
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithms=[ALGORITHM],
     )
     async_client.cookies.set(
@@ -353,7 +366,9 @@ async def test_barrels_admin_signs_in_superusers_with_staff_tokens(
     body = redeemed.json()
     assert body["session"]["app_name"] == "barrels-admin"
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert "app" not in claims
 
@@ -394,7 +409,9 @@ async def test_cap_desk_signs_in_approved_staff_with_staff_tokens(
     body = redeemed.json()
     assert body["session"]["app_name"] == "cap"
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert "app" not in claims
     assert apps.get_app("cap").callback_url.endswith("/auth/callback")
@@ -440,7 +457,7 @@ async def test_hr_handoff_and_redeem_return_503_without_a_secret(
     async_client, db_async, seeded, monkeypatch
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "HR_SSO_CLIENT_SECRET", "")
+    monkeypatch.setattr(auth_settings, "HR_SSO_CLIENT_SECRET", SecretStr(""))
     secret = await _account_session(db_async)
     started = await _start(async_client, secret, _state(), base=HR)
     assert started.status_code == 503
@@ -473,7 +490,9 @@ async def test_hr_signs_in_approved_gaa_staff_with_staff_tokens(
     body = redeemed.json()
     assert body["session"]["app_name"] == "hr"
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert "app" not in claims
     response = await async_client.get(

@@ -3,6 +3,7 @@
 import secrets
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth import service
 from src.auth.config import auth_settings
@@ -17,7 +18,9 @@ BASE = "/api/v1/auth/apps/cms"
 async def test_cms_grant_downgrade_revoke_and_staff_isolation(
     async_client, db_async, superuser_token_headers_async, monkeypatch
 ):
-    monkeypatch.setattr(auth_settings, "CMS_SSO_CLIENT_SECRET", "cms-test-secret")
+    monkeypatch.setattr(
+        auth_settings, "CMS_SSO_CLIENT_SECRET", SecretStr("cms-test-secret")
+    )
     user = User(
         email="cms-writer@example.com",
         username="cms-writer",
@@ -177,7 +180,9 @@ async def test_user_manager_cannot_grant_cms(
 async def test_approved_legacy_staff_can_use_explicit_cms_access_without_email(
     async_client, db_async, monkeypatch, is_admin, grant, permission
 ):
-    monkeypatch.setattr(auth_settings, "CMS_SSO_CLIENT_SECRET", "cms-test-secret")
+    monkeypatch.setattr(
+        auth_settings, "CMS_SSO_CLIENT_SECRET", SecretStr("cms-test-secret")
+    )
     user = User(
         email="legacy-admin@example.com",
         username="legacy-admin",
