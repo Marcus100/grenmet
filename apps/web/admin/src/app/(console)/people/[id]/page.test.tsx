@@ -99,9 +99,61 @@ describe("person page", () => {
     const row = screen.getByRole("row", { name: ROW_PATTERN_0 });
     expect(row.textContent).toContain("Held");
     expect(
-      screen.getByRole("button", { name: "Revoke console-staff" })
+      screen.getByRole("button", { name: "Revoke plain link to console-staff" })
     ).toBeTruthy();
     expect(screen.getByText("Not a member of any organisation.")).toBeTruthy();
+  });
+
+  it("shows an organisation-held role without a plain-link revoke, and revokes it from its assignment", async () => {
+    api.listRoleAssignments.mockResolvedValue({
+      count: 1,
+      data: [
+        {
+          id: "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8",
+          role_id: ROLE_ID,
+          organisation_id: "org-1",
+          user_id: ID,
+          is_effective: true,
+        },
+      ],
+    });
+    api.listPeople.mockResolvedValue({
+      count: 1,
+      page: 1,
+      size: 50,
+      data: [
+        {
+          id: ID,
+          full_name: "Ada Lovelace",
+          email: "ada@example.org",
+          status: "active",
+          is_superuser: false,
+          organisations: [
+            {
+              organisation_id: "org-1",
+              name: "Grenada Airports Authority",
+              membership_role: "member",
+              membership_status: "active",
+            },
+          ],
+          role_names: ["console-staff"],
+          created_at: "2026-11-01T00:00:00Z",
+          last_login_at: null,
+        },
+      ],
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("button", {
+        name: "Revoke plain link to console-staff",
+      })
+    ).toBeNull();
+    expect(screen.getByText("Through an organisation")).toBeTruthy();
+    const assignmentRow = screen
+      .getAllByRole("row")
+      .find((row) => row.textContent?.includes("Grenada Airports Authority"));
+    expect(assignmentRow?.textContent).toContain("console-staff");
+    expect(screen.getByRole("button", { name: "Revoke" })).toBeTruthy();
   });
 
   it("says the roles are unknown when the person cannot be matched in the list", async () => {

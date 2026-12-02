@@ -113,6 +113,17 @@ export default async function PersonPage({
   const roleNames = roles.ok
     ? new Map(roles.value.data.map((role) => [role.id, role.name]))
     : new Map<string, string>();
+  const organisationNames = new Map(
+    (row?.organisations ?? []).map((org) => [org.organisation_id, org.name])
+  );
+  // Roles a live organisation assignment holds. Those are not changed as plain links.
+  const assignedRoleIds = new Set(
+    assignments.ok
+      ? assignments.value.data
+          .filter((assignment) => assignment.is_effective)
+          .map((assignment) => assignment.role_id)
+      : []
+  );
 
   return (
     <>
@@ -151,6 +162,7 @@ export default async function PersonPage({
         </h2>
         {roles.ok ? (
           <PersonRoles
+            assignedRoleIds={assignedRoleIds}
             heldNames={row ? new Set(row.role_names) : undefined}
             roles={roles.value.data}
             userId={id}
@@ -167,6 +179,7 @@ export default async function PersonPage({
         {assignments.ok ? (
           <PersonAssignments
             assignments={assignments.value.data}
+            organisationNames={organisationNames}
             roleNames={roleNames}
             userId={id}
           />

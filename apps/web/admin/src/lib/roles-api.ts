@@ -98,7 +98,12 @@ export function listPeople(accessToken: string, filters: PeopleFilters) {
   );
 }
 
-/** Account read used for the person page header (superuser). */
+/**
+ * Account read for the person page header. This is the legacy `GET /auth/users/{id}`: it
+ * also admits managers with `user.manage` in scope, and the superuser gate in
+ * `requireGate` runs first on every page, so only superusers reach it here. The proper
+ * admin read is tracked in #2311; move to it when it exists.
+ */
 export function getUser(accessToken: string, userId: string) {
   return authApiFetch(
     getAuthConfig(),

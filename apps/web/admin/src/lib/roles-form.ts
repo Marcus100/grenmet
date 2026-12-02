@@ -108,6 +108,10 @@ export const ROLE_NOTICES: Record<string, string> = {
   "role-deleted": "Role deleted.",
   "role-granted": "Role granted.",
   "role-revoked": "Role revoked.",
+  "role-still-held":
+    "The role is still held after this change, so it did not fully take effect. It may also be held through an organisation or another link. Check the lists below.",
+  "role-unverified":
+    "The change was sent, but the person could not be read back to confirm it. Reload the page to check.",
   "assignment-revoked": "Organisation role revoked.",
   "person-not-found": "No person has that email address.",
   "step-up": STEP_UP_MESSAGE,
