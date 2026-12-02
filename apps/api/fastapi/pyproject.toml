@@ -193,6 +193,7 @@ markers = [
     "unit: no database required",
     "integration: requires Postgres",
     "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
+    "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "fuzz: Schemathesis API fuzzing; skipped by default, CI runs it with -m fuzz",
 ]
 filterwarnings = [

@@ -457,6 +457,7 @@ def _open_step_up_gate(
     from src.auth import step_up
     from src.dependencies import (
         get_current_active_superuser,
+        get_current_mfa_superuser,
         get_step_up_superuser,
         require_console_step_up,
     )
@@ -468,7 +469,12 @@ def _open_step_up_gate(
         return None
 
     monkeypatch.setattr(step_up, "require_step_up", no_step_up)
-    app.dependency_overrides[get_step_up_superuser] = get_current_active_superuser
+    # ``mfa_step_up_gate`` keeps the MFA-session check and skips only the step-up stamp.
+    app.dependency_overrides[get_step_up_superuser] = (
+        get_current_mfa_superuser
+        if request.node.get_closest_marker("mfa_step_up_gate")
+        else get_current_active_superuser
+    )
     app.dependency_overrides[require_console_step_up] = open_console_gate
     try:
         yield

@@ -69,7 +69,7 @@ async function missingAddress(
     return "not-a-page";
   }
   if (isManagePage && token !== undefined) {
-    return (await bookingLinkExists(token, request.headers)) === false
+    return (await bookingLinkExists(token, request.headers, slug)) === false
       ? "booking-link"
       : null;
   }

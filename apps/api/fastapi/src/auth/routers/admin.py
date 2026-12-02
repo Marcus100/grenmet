@@ -1,8 +1,8 @@
 """Admin-zone roles, role grants and people (ADR-0070 steps 1 and 6, issue #2274).
 
 Legacy ``/auth/roles``, ``/auth/role-assignments`` and ``/auth/users`` stay as they
-are. Role definitions and grants need a superuser with an authenticator
-(``MfaAdminUser``); the people list admits ``user.read.all`` holders while the
+are. Role definitions and grants need a superuser with an authenticator and a recent
+step-up (``StepUpAdminUser``, ADR-0070 section 3); the people list admits ``user.read.all`` holders while the
 ``admin-console-roles`` flag is on and superusers only while it is off.
 """
 
@@ -25,7 +25,7 @@ from src.auth.schemas import (
     UserRoleAssignmentPublic,
     UserRoleAssignmentsPublic,
 )
-from src.dependencies import AdminUser, CurrentUser, MfaAdminUser, SessionDep
+from src.dependencies import AdminUser, CurrentUser, SessionDep, StepUpAdminUser
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 from src.pagination import PaginatedResponse, PaginationDep
@@ -93,7 +93,6 @@ async def admin_read_role(
     return await admin_service.get_role(session, role_id)
 
 
-# step-up: added with ADR-0070 step 2 (role definition writes below)
 @router.post(
     "/roles",
     response_model=AdminRolePublic,
@@ -103,13 +102,12 @@ async def admin_read_role(
     responses={**AUTHENTICATED, **_NOT_SUPERUSER},
 )
 async def admin_create_role(
-    *, session: SessionDep, admin: MfaAdminUser, role_in: RoleCreate
+    *, session: SessionDep, admin: StepUpAdminUser, role_in: RoleCreate
 ) -> Any:
     role_id = await admin_service.create_role(session, admin, role_in)
     return await admin_service.get_role(session, role_id)
 
 
-# step-up: added with ADR-0070 step 2
 @router.patch(
     "/roles/{role_id}",
     response_model=AdminRolePublic,
@@ -124,7 +122,7 @@ async def admin_create_role(
 async def admin_update_role(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     role_id: uuid.UUID,
     role_in: RoleUpdate,
 ) -> Any:
@@ -132,7 +130,6 @@ async def admin_update_role(
     return await admin_service.get_role(session, role_id)
 
 
-# step-up: added with ADR-0070 step 2
 @router.delete(
     "/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -149,7 +146,7 @@ async def admin_update_role(
     },
 )
 async def admin_delete_role(
-    *, session: SessionDep, admin: MfaAdminUser, role_id: uuid.UUID
+    *, session: SessionDep, admin: StepUpAdminUser, role_id: uuid.UUID
 ) -> Response:
     await admin_service.delete_role(session, admin, role_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -177,7 +174,6 @@ async def admin_list_role_assignments(
     )
 
 
-# step-up: added with ADR-0070 step 2
 @router.post(
     "/role-assignments",
     response_model=UserRoleAssignmentPublic,
@@ -189,14 +185,13 @@ async def admin_list_role_assignments(
 async def admin_grant_role_assignment(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     assignment_in: UserRoleAssignmentCreate,
 ) -> Any:
     assignment = await admin_service.grant_assignment(session, admin, assignment_in)
     return (await _assignments_public(session, [assignment]))[0]
 
 
-# step-up: added with ADR-0070 step 2
 @router.delete(
     "/role-assignments/{assignment_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -212,13 +207,12 @@ async def admin_grant_role_assignment(
     },
 )
 async def admin_revoke_role_assignment(
-    *, session: SessionDep, admin: MfaAdminUser, assignment_id: uuid.UUID
+    *, session: SessionDep, admin: StepUpAdminUser, assignment_id: uuid.UUID
 ) -> Response:
     await admin_service.revoke_assignment(session, admin, assignment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# step-up: added with ADR-0070 step 2
 @router.put(
     "/people/{user_id}/roles/{role_id}",
     response_model=AdminRoleHolderGrant,
@@ -236,7 +230,7 @@ async def admin_revoke_role_assignment(
 async def admin_grant_role_link(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     user_id: uuid.UUID,
     role_id: uuid.UUID,
 ) -> Any:
@@ -246,7 +240,6 @@ async def admin_grant_role_link(
     return AdminRoleHolderGrant(user_id=user_id, role_id=role_id, granted=True)
 
 
-# step-up: added with ADR-0070 step 2
 @router.delete(
     "/people/{user_id}/roles/{role_id}",
     response_model=AdminRoleHolderGrant,
@@ -264,7 +257,7 @@ async def admin_grant_role_link(
 async def admin_revoke_role_link(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     user_id: uuid.UUID,
     role_id: uuid.UUID,
 ) -> Any:

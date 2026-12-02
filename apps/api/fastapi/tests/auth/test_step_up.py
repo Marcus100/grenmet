@@ -315,6 +315,13 @@ ROUTES = [
     ("POST", "/api/v1/payments/admin/payouts", {}),
     ("POST", f"/api/v1/payments/admin/connect/accounts/{ID}/platform-fee", {}),
     ("POST", f"/api/v1/payments/admin/merchant-accounts/{ID}/wipay/live-approval", {}),
+    ("POST", "/api/v1/auth/admin/roles", {"name": "r"}),
+    ("PATCH", f"/api/v1/auth/admin/roles/{ID}", {}),
+    ("DELETE", f"/api/v1/auth/admin/roles/{ID}", None),
+    ("POST", "/api/v1/auth/admin/role-assignments", {}),
+    ("DELETE", f"/api/v1/auth/admin/role-assignments/{ID}", None),
+    ("PUT", f"/api/v1/auth/admin/people/{ID}/roles/{ID}", None),
+    ("DELETE", f"/api/v1/auth/admin/people/{ID}/roles/{ID}", None),
     ("POST", "/api/v1/auth/role-assignments", {}),
     ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
     ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
@@ -356,7 +363,12 @@ async def test_site_update_without_a_secret_needs_no_step_up(
     assert response.json().get("code") != "step_up_required"
 
 
-ROLE_WRITES = [r for r in ROUTES if "/roles" in r[1] or "role-assignments" in r[1]]
+# Console routes (/auth/admin) use the full gate; this list is the shared role routes.
+ROLE_WRITES = [
+    r
+    for r in ROUTES
+    if ("/roles" in r[1] or "role-assignments" in r[1]) and "/auth/admin/" not in r[1]
+]
 
 
 async def test_gms_portal_session_superuser_keeps_role_writes_without_step_up(
@@ -515,3 +527,68 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
         )
     ]
     assert missing == []
+
+
+#: Every route ADR-0070 section 3 says needs step-up, as written down by hand. The
+#: tests below check each one is a real route that uses the gate, so a route that
+#: should be gated and is not fails here, not only a gated route missing from ROUTES.
+ADR_SECTION_3_REQUIRED = [
+    ("POST", "/api/v1/feature-flags/admin"),
+    ("PATCH", "/api/v1/feature-flags/admin/{}"),
+    ("DELETE", "/api/v1/feature-flags/admin/{}"),
+    ("POST", "/api/v1/auth/superuser-invitations"),
+    ("POST", "/api/v1/auth/superuser-invitations/{}/revoke"),
+    ("POST", "/api/v1/organisations/admin/api-keys/{}/revoke"),
+    ("POST", "/api/v1/organisations/admin/sites"),
+    ("PATCH", "/api/v1/organisations/admin/sites/{}"),
+    ("POST", "/api/v1/payments/admin/payouts"),
+    ("POST", "/api/v1/payments/admin/connect/accounts/{}/platform-fee"),
+    ("POST", "/api/v1/payments/admin/merchant-accounts/{}/{}/live-approval"),
+    ("POST", "/api/v1/auth/admin/roles"),
+    ("PATCH", "/api/v1/auth/admin/roles/{}"),
+    ("DELETE", "/api/v1/auth/admin/roles/{}"),
+    ("POST", "/api/v1/auth/admin/role-assignments"),
+    ("DELETE", "/api/v1/auth/admin/role-assignments/{}"),
+    ("PUT", "/api/v1/auth/admin/people/{}/roles/{}"),
+    ("DELETE", "/api/v1/auth/admin/people/{}/roles/{}"),
+    ("POST", "/api/v1/auth/roles"),
+    ("PATCH", "/api/v1/auth/roles/{}"),
+    ("DELETE", "/api/v1/auth/roles/{}"),
+    ("PUT", "/api/v1/hr/setup/roles/{}"),
+    ("POST", "/api/v1/auth/role-assignments"),
+    ("PATCH", "/api/v1/auth/role-assignments/{}"),
+    ("DELETE", "/api/v1/auth/role-assignments/{}"),
+]
+
+
+def _gated_routes() -> set[tuple[str, str]]:
+    from src.main import app
+
+    gates = {"get_step_up_superuser", "require_console_step_up"}
+    return {
+        (method, _template(path))
+        for path, route in _api_routes(app.routes, "")
+        if _gate_names(route.dependant) & gates or _gates_inline(route)
+        for method in route.methods or ()
+    }
+
+
+def test_every_route_the_adr_names_uses_the_gate() -> None:
+    gated = _gated_routes()
+    missing = [r for r in ADR_SECTION_3_REQUIRED if r not in gated]
+    assert missing == []
+
+
+def test_every_write_route_under_auth_admin_is_gated() -> None:
+    from src.main import app
+
+    gated = _gated_routes()
+    writes = {
+        (method, _template(path))
+        for path, route in _api_routes(app.routes, "")
+        if path.startswith("/api/v1/auth/admin/")
+        for method in route.methods or ()
+        if method not in {"GET", "HEAD", "OPTIONS"}
+    }
+    assert writes, "no /auth/admin write routes found"
+    assert sorted(writes - gated) == []

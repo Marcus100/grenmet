@@ -8,6 +8,7 @@ export const ACCOUNT_SECTIONS = [
   { href: "/security", label: "Security", section: "security" },
   { href: "/apps", label: "Apps", section: "apps" },
   { href: "/access", label: "Access", section: "access" },
+  { href: "/organisations", label: "Organisations", section: "organisations" },
   { href: "/rewards", label: "Rewards", section: "rewards" },
   { href: "/tickets", label: "Tickets", section: "tickets" },
 ] as const;
