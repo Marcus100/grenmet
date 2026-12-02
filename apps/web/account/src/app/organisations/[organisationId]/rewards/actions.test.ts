@@ -74,8 +74,20 @@ describe("shared behaviour", () => {
     getSession.mockResolvedValue(null);
     expect(
       await redirected(createVenueAction(IDLE, form({ name: "Market" })))
-    ).toBe("/signin?returnTo=%2Forganisations");
+    ).toBe("/signin?returnTo=%2Forganisations%2Forg_1%2Frewards");
     expect(lib.createVenue).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the organisations page when the id is malformed", async () => {
+    getSession.mockResolvedValue(null);
+    expect(
+      await redirected(
+        createVenueAction(
+          IDLE,
+          form({ name: "Market", organisation_id: "org/../x" })
+        )
+      )
+    ).toBe("/signin?returnTo=%2Forganisations");
   });
 
   it("rejects a malformed organisation id", async () => {
@@ -99,7 +111,9 @@ describe("shared behaviour", () => {
     lib.createVenue.mockRejectedValue(apiError(401));
     expect(
       await redirected(createVenueAction(IDLE, form({ name: "Market" })))
-    ).toBe("/signin?sign_in=expired&returnTo=%2Forganisations");
+    ).toBe(
+      "/signin?sign_in=expired&returnTo=%2Forganisations%2Forg_1%2Frewards"
+    );
   });
 
   it("explains a missing entitlement or role on 403", async () => {
