@@ -8,8 +8,9 @@ address, so the change must prove the current sign-in in the same request:
   it with ``email_code``, a six-digit code emailed to the CURRENT address by
   ``POST /auth/users/me/email-change/code`` (the code store and mail of sign-in).
 
-Wrong guesses count against the sign-in lockout (``lockout.login_lockout``, so five
-wrong guesses lock both). Every attempt to change the email counts against
+Wrong guesses count against the sign-in lockout (``lockout.record_sign_in_failure``
+with the ``SIGNED_IN`` address, so ``LOGIN_MAX_FAILED_ATTEMPTS`` wrong guesses lock
+both this and the password proofs of the session). Every attempt to change the email counts against
 ``ATTEMPT_LIMIT`` for the account. Once the change is saved, the old address is told
 through the notifications outbox (``notify_old_address``), in the same transaction.
 """
@@ -30,10 +31,13 @@ from src.auth.exceptions import (
     EmailChangeUsesPasswordError,
 )
 from src.auth.lockout import (
+    SIGNED_IN,
     email_code_cooldown,
     email_code_send_limit,
-    login_lockout,
     normalised_address,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
 )
 from src.auth.models import User
 from src.auth.utils import verify_password_async
@@ -90,7 +94,7 @@ async def require_proof(
 
     The caller changes the email only when this returns. A password proof is checked
     with the password hash; a code proof consumes the code, so the caller must commit."""
-    if await login_lockout.is_locked(user.email):
+    if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
     if not await _within_attempt_limit(user):
         raise EmailChangeRateLimitedError()
@@ -98,7 +102,7 @@ async def require_proof(
         if not current_password:
             raise EmailChangeProofRequiredError(by_code=False)
         if not await verify_password_async(current_password, user.hashed_password):
-            await login_lockout.record_failure(user.email)
+            await record_sign_in_failure(user.email, SIGNED_IN)
             raise CurrentPasswordIncorrectError()
     else:
         if not email_code:
@@ -111,9 +115,9 @@ async def require_proof(
                 code=email_code,
             )
         except AppException:
-            await login_lockout.record_failure(user.email)
+            await record_sign_in_failure(user.email, SIGNED_IN)
             raise
-    await login_lockout.reset(user.email)
+    await reset_sign_in(user.email, SIGNED_IN)
 
 
 async def start_code(*, session: AsyncSession, user: User) -> None:

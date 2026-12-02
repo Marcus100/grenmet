@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import totp
 from src.auth.config import auth_settings
+from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.rate_limit import limiter
@@ -29,6 +30,10 @@ WRONG_PASSWORD = "wrong-password-1"
 @pytest.fixture(autouse=True)
 def limits_on(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(limiter, "enabled", True)
+    # Only the route limits are under test. The wrong-proof lockouts (5 since #2342)
+    # would answer first; tests/auth/test_signed_in_lockout.py covers them.
+    for lock in (login_lockout, login_address_lockout, factor_lockout):
+        monkeypatch.setattr(lock, "_enabled", False)
     monkeypatch.setattr(
         auth_settings,
         "AUTH_TOTP_ENCRYPTION_KEYS",

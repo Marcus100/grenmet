@@ -1,8 +1,8 @@
 # Staging promotion automation
 
-**Status:** Built, off: `PROMOTE_STAGING_ENABLED` is not set (checked 21 Nov 2026), so the daily promotion below does not run. Automatic staging deploys on a green `dev` are being redesigned (owner, 21 Nov 2026)  
+**Status:** Built, off: `PROMOTE_STAGING_ENABLED` is not set and the `PROMOTE_STAGING_TOKEN` secret is missing (checked 2 Dec 2026), so the cuts below do not run yet. The owner chose two staging cuts a day and a nightly production release (2 Dec 2026; `docs/scrum.md` → Daily release train)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-02
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -11,8 +11,8 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs daily at 10:00 UTC (06:00 in Grenada) and on
-   demand. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
+1. `promote-staging.yml` runs every day at 13:00 and 21:00 UTC (09:00 and 17:00
+   in Grenada) and on demand. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
    `PROMOTE_STAGING_HOLD` is not `true`. It then checks that `dev` is ahead of
    `staging`, that CI is green at the `dev` head (workflows `ci-api.yml`,
    `ci-web.yml`, `ci-api-client.yml`), creates or updates the one open

@@ -41,7 +41,7 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
+ * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
  * {@link /api/v1/auth/users/me}
  */

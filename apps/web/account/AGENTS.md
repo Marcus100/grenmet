@@ -53,7 +53,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 ```text
 src/app/
-  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, card groups ("Coming soon" rows for notification preferences and delete my account), then the checklist, photo, Appearance (theme) and details; name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
+  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, card groups (every row links to its page; a row without `href` would show "Coming soon"), then the checklist, photo, Appearance (theme) and details; name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
@@ -67,6 +67,10 @@ src/app/
   organisations/[organisationId]/rewards/page.tsx ← organisation rewards admin (owner/admin; `X-Barrels-Organisation` on every call): stamp cards, redemptions, venues, trails, achievements, challenges (`components/org-rewards/`, `lib/org-rewards*.ts`, `rewards/actions.ts`)
   organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx ← venue check-in code; `venue-code-display.tsx` polls `api/organisations/.../qr-token/route.ts` every 30 s (proxy only, `no-store`; the code is a short-lived secret: never in a URL, log or redirect)
   staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
+  notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
+  delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
+  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
+  auth/reauth/route.ts         ← POST: ends every session, clears the cookie on the 303 and restarts sign-in with `returnTo=/delete-account` (fixed path); used when the API answers `recent_sign_in_required`
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -131,8 +135,8 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- Delete my account and notification preferences (#2272, no screen or API yet; shown as "Coming soon" rows on the home).
-  Everything else on the move list is built and `auth` redirects its old paths.
+- Everything on the #2272 move list is built and `auth` redirects its old paths.
+  Delete my account and notification preferences shipped in slice 4.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
@@ -199,3 +203,23 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 
+
+## Delete my account and notification preferences (#2272 slice 4)
+
+- The API admits this app's token on `DELETE /auth/users/me` and
+  `GET`/`PUT /notifications/preferences` (`OwnAccountUser`, so the
+  privileged-MFA gate applies; `docs/api/app-session-safeguards.md`).
+- Deletion is anonymisation (ADR-0058 section 7): the copy in
+  `lib/delete-account.ts` follows `auth.service.delete_user`; change both together.
+  A 403 (still employed, superuser, staff without their authenticator) shows the
+  API's sentence; 401 asks for a fresh sign-in; anything else is reported as
+  `account-delete`. The API ends every session and sends a last email.
+- The API needs a sign-in from the last 10 minutes (403 `recent_sign_in_required`).
+  `/auth/start` alone cannot satisfy it: a handoff from a live auth.barrels.gd
+  session keeps that session's original sign-in time. So "Sign in again" posts to
+  `/auth/reauth`, which ends every session first.
+- After the API has deleted the account, a failure to clear the cookie is reported
+  (`account-delete-cookie`) and the redirect still happens: never "could not be
+  deleted" for an account that is gone.
+- Preference errors never show the API's wording (`lib/notification-preferences.ts`);
+  only 5xx and network failures are reported (`account-notification-preferences`).

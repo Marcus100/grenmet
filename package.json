@@ -64,6 +64,7 @@
     "agents:queue": "node scripts/agents/pr-queue.mjs",
     "agents:handoff": "node scripts/agents/review-handoff.mjs",
     "agents:codex-review": "node scripts/agents/codex-review.mjs",
+    "agents:review-gate": "node scripts/agents/review-gate.mjs",
     "coverage:check": "node scripts/guardrails/check-coverage.mjs",
     "e2e": "node scripts/verification/e2e-if-up.mjs",
     "e2e:staging": "playwright test -c tests/staging/playwright.config.ts",

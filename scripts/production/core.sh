@@ -138,6 +138,9 @@ finish() {
       docker rm -f "$(<"$pending")" >/dev/null 2>&1
     done
     echo "::error::Core delivery failed in phase '$current_phase' (last completed: $completed_phase) for revision $GITHUB_SHA"
+    # The production pipeline reads this step output to tell a failed external
+    # acceptance (smoke) from any other failure before it rolls back (issue #2338).
+    printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
     if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke ]]; then
       echo "The whole project was stopped to recreate its network, so nothing is serving until a deploy succeeds."
     elif [[ "$current_phase" == databases ]]; then
@@ -281,6 +284,34 @@ require_free_space() {
     exit 1
   fi
 }
+
+# Stale-rollback guard (issue #2338). An automatic rollback names the release it
+# replaces (EXPECTED_CURRENT_SHA, the failed release's commit). It waits for the
+# owner's approval, so production may have moved on meanwhile (a fix deployed by
+# hand); applying it then would put the older release back. Before anything
+# changes, every running api container must still be that commit: its image is
+# tagged <env>-sha-<commit> (render-env.py TAG) and its SENTRY_RELEASE is the
+# commit. Only the image reference and that one variable are read, never the
+# whole environment. A deploy without EXPECTED_CURRENT_SHA skips this.
+if [[ -n "${EXPECTED_CURRENT_SHA:-}" ]]; then
+  phase current-release
+  [[ "$EXPECTED_CURRENT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "EXPECTED_CURRENT_SHA must be a full commit SHA; got '$EXPECTED_CURRENT_SHA'" >&2; exit 2; }
+  current_ok=false
+  current_api=$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter "label=com.docker.compose.service=api") || current_api=""
+  if [[ -n "$current_api" ]]; then
+    current_ok=true
+    for id in $current_api; do
+      current=$(docker inspect --format '{{.Config.Image}}|{{range .Config.Env}}{{if eq (index (split . "=") 0) "SENTRY_RELEASE"}}{{index (split . "=") 1}}{{end}}{{end}}' "$id") || current=""
+      IFS='|' read -r current_image current_release <<<"$current" || true
+      [[ "${current_image:-}" == *"-sha-$EXPECTED_CURRENT_SHA"* || "${current_release:-}" == "$EXPECTED_CURRENT_SHA" ]] || current_ok=false
+    done
+  fi
+  if [[ "$current_ok" != true ]]; then
+    echo "::error::production is no longer on $EXPECTED_CURRENT_SHA (the failed release this rollback replaces); this rollback is stale and was not applied. Nothing was changed."
+    exit 1
+  fi
+  echo "Production still runs $EXPECTED_CURRENT_SHA; the rollback continues."
+fi
 
 # Never act on unfinished-rollout records left by an earlier, killed deploy.
 rm -rf runtime/rollout

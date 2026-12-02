@@ -15,6 +15,8 @@ describe("proxy", () => {
       "/auth/start",
       "/auth/callback",
       "/auth/logout",
+      "/auth/reauth",
+      "/account-deleted",
       "/api/health",
       "/api/v1/profile-images/me",
     ]) {
@@ -38,6 +40,8 @@ describe("proxy", () => {
     expect(isPublicPath("/signinx")).toBe(false);
     expect(isPublicPath("/authority")).toBe(false);
     expect(isPublicPath("/apiary")).toBe(false);
+    expect(isPublicPath("/account-deletedx")).toBe(false);
+    expect(isPublicPath("/delete-account")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
   });
 });

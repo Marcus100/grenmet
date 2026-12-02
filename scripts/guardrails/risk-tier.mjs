@@ -8,7 +8,7 @@
 // code). --expected is the PR's changed_files: a shorter list is high.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Security, data, delivery, enforcement and dependency surfaces. Order is
@@ -155,7 +155,19 @@ function classify(args) {
   return riskTier(result.stdout.split("\n").filter(Boolean));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** True when this file is the entry point, also when run through a symlink. */
+function invokedDirectly() {
+  try {
+    return (
+      realpathSync(process.argv[1] ?? "") ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     const { reasons, tier } = classify(process.argv.slice(2));
     console.log(`risk-tier: ${tier}`);

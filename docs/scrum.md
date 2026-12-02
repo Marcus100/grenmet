@@ -35,8 +35,8 @@ Sprints run Monday to Sunday, and every day is a working day.
 | --- | --- | --- |
 | Monday 09:00 | Sprint planning (30 min) | Agree the sprint goal, pull sized items into the milestone |
 | Every morning | Daily stand-up report | Done since yesterday, next, impediments; posted as a phone alert and in `SESSION_LOG.md` |
-| Wednesday 17:00 | Release cut | `dev → staging` pull request with a recap (see below) |
-| Wednesday from 21:00 | Release | Go or no-go, then production |
+| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below) |
+| Every night from 21:00 | Release | Go or no-go, then production |
 | Thursday | Backlog refinement | Split, size and clarify the next items |
 | Sunday 15:00 | Sprint review | Show what is done against the goal; the owner accepts or rejects it |
 | Sunday 15:30 | Retrospective | One or two changes to how we work, filed as issues |
@@ -44,73 +44,59 @@ Sprints run Monday to Sunday, and every day is a working day.
 The sprint goal is protected. A new request goes to the backlog unless it is
 urgent (production is broken, data is at risk, or the owner says so).
 
-## Weekly release train
+## Daily release train
 
-Releases happen at night, from 21:00 Grenada time, so a production deploy
-lands when traffic is lowest and the owner is at the keyboard (owner, 1
-December 2026, replacing the Tuesday 09:00 cut and Wednesday 08:00 decision of
-29 November). Wednesday always has a release; any other night can have one on
-request (below).
+Production gets a release every night, and staging gets fresh work twice a
+day (owner, 2 December 2026, replacing the weekly Wednesday train of
+1 December). Small daily releases are easier to check and to roll back than
+one large weekly release. The 21:00 start is unchanged: traffic is lowest and
+the owner is at the keyboard.
 
-1. **Wednesday 17:00, cut.** The Scrum Master opens the `dev → staging` pull
-   request with a recap at the cut without a separate request, or when the
-   owner asks for a release on request. Nobody opens it after ordinary merges
-   into `dev` (`docs/operations/release-runbook.md`). 17:00 leaves time for
-   the owner to merge it, for the staging deploy and smoke run, and for the
-   browser checks before 21:00. From the cut until the release, only release
-   fixes are added to that pull request. This is a convention, not a block:
-   work keeps landing on `dev` and waits for the next release. While the
-   repository variable `PROMOTE_STAGING_ENABLED` is `true`,
-   `promote-staging.yml` opens and merges the staging pull request itself, and
-   the Scrum Master only reads its results.
-2. **Wednesday evening, staging check.** The Scrum Master watches the staging
-   pipeline and the `staging-smoke.yml` run (the automatic check of the main
-   pages and API after a staging deploy), then checks the items labelled
-   `staging-check` in a browser. There is no overnight soak, so this check is
-   not skipped.
-3. **Wednesday from 21:00, go or no-go.** The Scrum Master recommends and the
-   owner decides. Go needs a green smoke run and the browser checks done. On
-   go, the owner merges `staging → main`, publishes `vX.Y.0` and approves the
-   production deploy. If the smoke run is red, the recommendation is to skip
-   the week; the fixes go in the next release.
-4. **Thursday morning, watch.** The stand-up report covers the night's
-   production checks. The Scrum Master posts the release notes, the rollback
-   steps and a draft Commit post.
+| Time (Grenada) | Step | Who |
+| --- | --- | --- |
+| 09:00 | **Morning cut:** `dev → staging`. The Scrum Master checks the `staging-check` items in a browser by midday. | `promote-staging.yml` |
+| 17:00 | **Evening cut:** `dev → staging` again, with whatever landed since the morning. | `promote-staging.yml` |
+| 17:00 to 21:00 | **Staging check:** the staging pipeline, the `staging-smoke.yml` run, and browser checks of the evening cut. | Scrum Master |
+| From 21:00 | **Go or no-go**, then production: the owner merges `staging → main`, publishes the release and approves the deploy. | Owner decides, Scrum Master prepares |
+| Next morning | **Watch:** the stand-up report covers last night's production checks. | Scrum Master |
+
+1. **The cuts run themselves** while the repository variable
+   `PROMOTE_STAGING_ENABLED` is `true`: `promote-staging.yml` opens the
+   `dev → staging` pull request and merges it once the required checks pass
+   (`docs/operations/staging-promotion-automation.md`). While it is off, the
+   Scrum Master opens the pull request at each cut and the owner merges it.
+   Nobody opens one after ordinary merges into `dev`.
+2. **Production takes what is on staging at 21:00**, never anything newer.
+   The Scrum Master writes the notes and the exact `gh release create`
+   command, and recommends go or no-go.
+3. **Skip, never force.** No release that night if staging has nothing new,
+   the smoke run is red, or the browser checks found a problem. The fix rides
+   the next cut. A skipped night needs no meeting, only a line in the
+   stand-up report.
+4. **Data-changing migrations** (a contract migration that deletes or renames
+   data, flagged in the promotion pull request) go out only on a night the
+   owner explicitly approves them, after the backup gate passes. Additive
+   migrations go out any night.
+5. **A hotfix** for something broken in production can go out at any time,
+   through the same staging step, compressed into one sitting.
 
 ### Release on request
 
-The owner can call a release on any night (first used on 29 November 2026
-for `v1.15.0`). It follows the same gates, compressed into one sitting, and
-also starts the production step from 21:00:
+The owner can still call an extra release at any time (first used on
+29 November 2026 for `v1.15.0`). It follows the same gates in one sitting:
 
-1. **Land what is ready.** Before the cut, the Scrum Master merges every pull
-   request into `dev` that has green CI and a clean review, including
-   CodeRabbit's comments read (owner, 29 November 2026). Work still being
-   built waits for the next release instead of holding this one.
-2. **Cut.** The Scrum Master opens the `dev → staging` pull request, or
-   reuses the open one, **ready for review, not as a draft**: GitHub hides the
-   merge button on a draft.
-   The owner merges it once every required check is green on the final `dev`
-   head. Each new merge into `dev` restarts those checks.
-3. **Staging check.** The Scrum Master watches the staging pipeline and the
-   smoke run, then checks the changed pages in a browser. There is no
-   overnight soak, so this check replaces it and is not skipped.
-4. **Production.** The owner's decision to continue is the go. The Scrum
-   Master opens the `staging → main` pull request and writes the notes and
-   the exact `gh release create` command. The owner merges, publishes the
-   release and approves the production deploy, as in the weekly train.
+1. **Land what is ready.** The Scrum Master merges every pull request into
+   `dev` that has green CI and a clean review, including CodeRabbit's comments
+   read (owner, 29 November 2026). Work still being built waits.
+2. **Cut.** Run `promote-staging.yml` by hand, or, while it is off, open the
+   `dev → staging` pull request **ready for review, not as a draft** (GitHub
+   hides the merge button on a draft).
+3. **Staging check.** Watch the staging pipeline and the smoke run, then check
+   the changed pages in a browser. This check is not skipped.
+4. **Production.** As in the nightly step above.
 
-While `PROMOTE_STAGING_ENABLED` is `true`, the cut belongs to
-`promote-staging.yml` here too, and the Scrum Master does not open, edit or
-merge the staging pull request.
-
-A release on request does not replace the weekly train. Wednesday's release
-still happens if `dev` has new work; if it has nothing user-visible, that week
-is skipped.
-
-Versions: each release bumps the minor number (`v1.15.0`). A hotfix bumps the
-patch number (`v1.15.1`). Releases are at night on any day the owner chooses;
-a hotfix for something broken can go out at any time.
+Versions: each nightly release bumps the minor number (`v1.18.0`). A hotfix
+bumps the patch number (`v1.18.1`).
 
 ## The board
 
@@ -151,7 +137,7 @@ An item is done only when all of these are true:
 
 **Goal:** production is safe to run. That means monitoring switched on, a
 tested backup restore, the bot check on public forms, the pre-migration backup
-gate enforced and staging smoke green, so the first weekly release (2 December)
+gate enforced and staging smoke green, so the 2 December release
 can go out.
 
 The items are in the `Sprint 1` milestone.

@@ -104,7 +104,7 @@ describe("AccountHomePage", () => {
       "href",
       "#profile-photo"
     );
-    // Home: edit-photo badge, search, shortcut chips and the Coming soon rows.
+    // Home: edit-photo badge, search, shortcut chips and every row a link.
     expect(screen.getByRole("link", { name: "Edit photo" })).toHaveAttribute(
       "href",
       "/#profile-photo"
@@ -123,7 +123,7 @@ describe("AccountHomePage", () => {
         screen.getAllByRole("link", { name: chip }).length
       ).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText("Coming soon")).toHaveLength(2);
+    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
     expect(document.getElementById("profile-photo")).toContainElement(

@@ -504,3 +504,130 @@ test("issues close from the PR body at merge, never a refetched or interpolated 
   assert.equal(source.includes("pull-requests:"), false);
   assert.ok(source.includes("persist-credentials: false"));
 });
+
+/** A GitHub Actions expression as it appears in a workflow file. */
+const expression = (body) => `\${{ ${body} }}`;
+
+test("automatic rollback is opt-in, runs only after a failed deploy and never publishes images", () => {
+  const prod = readWorkflow("pipeline-prod.yml");
+  const rollback = prod.split("\n  rollback:\n")[1]?.split(NEXT_JOB)[0];
+  assert.ok(rollback, "pipeline-prod.yml: missing rollback job");
+  assert.ok(rollback.includes("vars.AUTO_ROLLBACK_ENABLED == 'true'"));
+  assert.ok(rollback.includes("needs.deploy.result == 'failure'"));
+  assert.ok(rollback.includes("runs-on: ubuntu-latest"));
+  assert.ok(rollback.includes("node scripts/ci/rollback-decision.mjs decide"));
+  assert.ok(
+    rollback.includes(
+      `FAILED_PHASE: ${expression("needs.deploy.outputs.failed_phase")}`
+    )
+  );
+  // The rollback goes through Deploy on the previous tag, so the production
+  // environment's reviewer and validate-ref still apply.
+  assert.ok(rollback.includes("gh workflow run deploy.yml"));
+  assert.ok(rollback.includes('--ref "$PREVIOUS_TAG"'));
+  assert.ok(rollback.includes("--label incident"));
+  // The marker that stops a second rollback is written before the dispatch.
+  assert.ok(
+    rollback.indexOf("auto-rollback-dispatched:") <
+      rollback.indexOf("gh workflow run deploy.yml")
+  );
+  assert.doesNotMatch(rollback, REGISTRY_WRITE);
+  assert.ok(!rollback.includes("promote-images.mjs"));
+  assert.ok(!rollback.includes("environment:\n"));
+  // Every failed deploy is reported: no decision skips the incident or report.
+  assert.ok(!rollback.includes("skip"));
+  assert.ok(
+    rollback
+      .split("- name: Report the outcome")[1]
+      ?.includes(`if: ${expression("always()")}`)
+  );
+  // The decision reads which earlier releases production accepted, so the
+  // read-only registry login comes first.
+  assert.ok(
+    rollback.indexOf("Log in to GitHub Container Registry") <
+      rollback.indexOf("- name: Decide")
+  );
+  // Only the Actions bot's marker counts, and the dispatched run is found by the
+  // bot's identity and the previous commit, not just by time.
+  for (const login of [
+    "github-actions",
+    "app/github-actions",
+    "github-actions[bot]",
+  ])
+    assert.ok(rollback.includes(`.author.login == "${login}"`), login);
+  assert.ok(rollback.includes('.actor.login == \\"github-actions[bot]\\"'));
+  assert.ok(rollback.includes("-2 minutes"));
+  // An unfinished rollback run is cancelled whenever the job did not see it pass.
+  const cancel = rollback.split(
+    "- name: Cancel an unfinished rollback deploy"
+  )[1];
+  assert.ok(cancel, "rollback: missing cancel step");
+  assert.ok(cancel.includes("always()"));
+  assert.ok(cancel.includes("steps.watch.outcome != 'success'"));
+  assert.ok(cancel.includes('gh run cancel "$RUN_ID"'));
+  // Only a run still waiting for approval is cancelled; an approved, deploying
+  // run is left alone and reported, and so is a failed cancel.
+  assert.ok(cancel.includes("waiting | queued | requested | pending)"));
+  assert.ok(cancel.includes("rollback_run=still-running"));
+  assert.ok(cancel.includes("rollback_run=cancel-failed"));
+  assert.ok(!cancel.includes("in_progress)"));
+  assert.ok(
+    rollback.indexOf("Cancel an unfinished rollback deploy") <
+      rollback.indexOf("- name: Report the outcome")
+  );
+  // latest and the release tag still move only after a successful deploy.
+  const publish = prod.split("\n  publish-tags:\n")[1].split(NEXT_JOB)[0];
+  assert.ok(publish.includes("needs: [promote, deploy]"));
+  assert.ok(!publish.includes("if:"));
+  // Deploy reports the failed core.sh phase to its caller.
+  const deploy = readWorkflow("deploy.yml");
+  assert.ok(
+    deploy.includes(`value: ${expression("jobs.deploy.outputs.failed_phase")}`)
+  );
+  assert.ok(
+    deploy.includes(
+      `failed_phase: ${expression("steps.core.outputs.failed_phase")}`
+    )
+  );
+});
+
+test("an automatic rollback carries the failed commit and core.sh refuses a stale one before any change", () => {
+  const prod = readWorkflow("pipeline-prod.yml");
+  const rollback = prod.split("\n  rollback:\n")[1]?.split(NEXT_JOB)[0] ?? "";
+  const dispatch = rollback.split("- name: Redeploy the previous release")[1];
+  assert.ok(dispatch, "rollback: missing dispatch step");
+  assert.ok(dispatch.includes(`FAILED_SHA: ${expression("github.sha")}`));
+  assert.ok(dispatch.includes('-f "expected_current_sha=$FAILED_SHA"'));
+  // Deploy declares the input for both triggers and hands it to core.sh; a manual
+  // deploy leaves it empty, which skips the guard.
+  const deploy = readWorkflow("deploy.yml");
+  assert.equal(deploy.split("\n      expected_current_sha:\n").length - 1, 2);
+  for (const block of deploy.split("\n      expected_current_sha:\n").slice(1))
+    assert.ok(
+      block.startsWith("        description:") && block.includes('default: ""')
+    );
+  assert.ok(
+    deploy.includes(
+      `EXPECTED_CURRENT_SHA: ${expression("inputs.expected_current_sha")}`
+    )
+  );
+  // core.sh checks what production runs before it touches anything.
+  const core = readFileSync(
+    new URL("../production/core.sh", import.meta.url),
+    "utf8"
+  );
+  const guard = core.indexOf('EXPECTED_CURRENT_SHA:-}" ]]; then');
+  assert.ok(guard > 0, "core.sh: missing stale-rollback guard");
+  for (const change of [
+    "# Never act on unfinished-rollout records",
+    "phase render-config",
+    "phase auth",
+    "phase disk",
+    "phase migrations",
+  ])
+    assert.ok(guard < core.indexOf(change), change);
+  assert.ok(core.indexOf("trap finish EXIT") < guard);
+  assert.ok(
+    core.slice(guard).includes("this rollback is stale and was not applied")
+  );
+});
