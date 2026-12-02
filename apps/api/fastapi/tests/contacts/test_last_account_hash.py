@@ -191,3 +191,25 @@ async def test_an_account_erase_leaves_a_contact_another_account_linked_since(
     assert contact.user_id == second.id
     assert contact.email is not None
     assert contact.last_account_hash == hash_account_id(first.id)
+
+
+@pytest.mark.asyncio
+async def test_an_account_erase_leaves_a_contact_a_deleted_account_kept(
+    db_async: AsyncSession,
+) -> None:
+    _, first, contact = await _linked(db_async)
+    await contacts_service.unlink_account(db_async, first.id)
+    second = await make_user(db_async)
+    contact.user_id = second.id
+    await db_async.commit()
+    # The second account is deleted and keeps its contacts: a handle stays.
+    await contacts_service.unlink_account(db_async, second.id, account_deleted=True)
+    await db_async.commit()
+    assert contact.former_user_id == second.id
+
+    erased = await contacts_service.erase_account_contacts(db_async, first.id)
+    await db_async.commit()
+
+    assert erased == 0
+    assert contact.erased_at is None
+    assert contact.email is not None

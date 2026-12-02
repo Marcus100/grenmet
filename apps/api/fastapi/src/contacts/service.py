@@ -602,12 +602,13 @@ async def erase_account_contacts(
                     Contact.user_id == user_id,
                     Contact.former_user_id == user_id,
                     # Unlinked by an email change: only the keyed hash remains (#2297).
-                    # Never a contact another account has linked to since: that is
-                    # their record. Linking leaves the hash in place on purpose, so a
+                    # Never a contact another account has linked to since, or left a
+                    # deleted-account handle on: that is their record. Linking leaves the hash in place on purpose, so a
                     # later erasure of the contact still hides this account's orders.
                     and_(
                         Contact.last_account_hash == hash_account_id(user_id),
                         Contact.user_id.is_(None),
+                        Contact.former_user_id.is_(None),
                     ),
                 )
             )
