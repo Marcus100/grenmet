@@ -12,8 +12,8 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
-from sqlalchemy.exc import IntegrityError, InvalidRequestError
+from sqlalchemy import ColumnElement, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -399,10 +399,6 @@ async def unlink_account(
             contact.user_id = None
             if account_deleted:
                 contact.former_user_id = user_id
-            else:
-                # The account lives on, so keep only a keyed hash: a later erasure
-                # uses it to hide the account's unlinked orders (#2297).
-                contact.last_account_hash = hash_account_id(user_id)
             await _record_account_marker(
                 session, contact, "unlink_account", {"account": ("linked", "unlinked")}
             )
@@ -501,38 +497,6 @@ async def merge_contacts(
             "longer need (erasure removes its link) and keep the other contact as it "
             "is. Erased contacts cannot be merged, so do not merge afterwards."
         )
-    # Same rule for the email-change hash (#2297): one column holds one, and a later
-    # erasure keeps only the survivor, so differing values would show one account's
-    # unlinked orders again.
-    if (
-        keep.last_account_hash is not None
-        and drop.last_account_hash is not None
-        and keep.last_account_hash != drop.last_account_hash
-    ):
-        raise ContactMergeError(
-            "Both contacts were unlinked from different accounts after an email "
-            "change, and one contact can keep only one of those links. Erase the "
-            "contact whose details you no longer need and keep the other contact as "
-            "it is. Erased contacts cannot be merged, so do not merge afterwards."
-        )
-    # A hash beside the other contact's live link or deleted-account handle for a
-    # different account: erasure would store only the link's hash and lose this one
-    # (#2297). The same account on both sides is the same person, so it merges.
-    for hashed, other in ((keep, drop), (drop, keep)):
-        if hashed.last_account_hash is None:
-            continue
-        for account in (other.user_id, other.former_user_id):
-            if (
-                account is not None
-                and hash_account_id(account) != hashed.last_account_hash
-            ):
-                raise ContactMergeError(
-                    "One contact was unlinked from an account after an email change "
-                    "and the other is linked to a different account. A contact can "
-                    "keep only one of those links. Erase the contact whose details "
-                    "you no longer need and keep the other contact as it is. Erased "
-                    "contacts cannot be merged, so do not merge afterwards."
-                )
     if handles and (keep.user_id or drop.user_id) is not None:
         raise ContactMergeError(
             "One contact is kept for a deleted account and the other is linked to a "
@@ -554,7 +518,6 @@ async def merge_contacts(
     keep.user_id = keep.user_id or drop.user_id
     # A merge must not lose the handle a deleted account left (#2007).
     keep.former_user_id = keep.former_user_id or drop.former_user_id
-    keep.last_account_hash = keep.last_account_hash or drop.last_account_hash
     if keep.user_id is not None:
         # A live link wins: a stale handle beside it would let deleting the old
         # account (with its opt-in) erase the new owner's record.
@@ -597,21 +560,7 @@ async def erase_account_contacts(
     contacts = (
         await session.scalars(
             select(Contact)
-            .where(
-                or_(
-                    Contact.user_id == user_id,
-                    Contact.former_user_id == user_id,
-                    # Unlinked by an email change: only the keyed hash remains (#2297).
-                    # Never a contact another account has linked to since, or left a
-                    # deleted-account handle on: that is their record. Linking leaves the hash in place on purpose, so a
-                    # later erasure of the contact still hides this account's orders.
-                    and_(
-                        Contact.last_account_hash == hash_account_id(user_id),
-                        Contact.user_id.is_(None),
-                        Contact.former_user_id.is_(None),
-                    ),
-                )
-            )
+            .where(or_(Contact.user_id == user_id, Contact.former_user_id == user_id))
             .order_by(Contact.id)
             .with_for_update()
         )
@@ -638,19 +587,7 @@ async def erase_contact(
     """
     # Lock the row and re-read it: a save in another domain that holds this contact
     # (bookings' private notes, #2071) finishes first, and this erase sees its result.
-    contact_id = contact.id
-    try:
-        await session.refresh(contact, with_for_update=True)
-    except InvalidRequestError as exc:
-        # A merge deleted this contact while the erase waited for its lock (#2296):
-        # refresh raises "Could not refresh instance" for a missing row. Anything
-        # else (the row still exists) is not this race and propagates.
-        still_there = await session.scalar(
-            select(Contact.id).where(Contact.id == contact_id)
-        )
-        if still_there is not None:
-            raise
-        raise ContactNotFoundError from exc
+    await session.refresh(contact, with_for_update=True)
     if contact.erased_at is not None:
         # Erasing again applies today's rules: a domain hook registered after this
         # contact was erased must reach its copies too (#2028). The hooks are
@@ -688,10 +625,6 @@ async def erase_contact(
     linked_account = contact.user_id or contact.former_user_id
     if linked_account is not None:
         contact.erased_account_hash = hash_account_id(linked_account)
-    elif contact.last_account_hash is not None:
-        # No current link: the account changed its email after it was unlinked (#2297).
-        contact.erased_account_hash = contact.last_account_hash
-    contact.last_account_hash = None
     contact.user_id = None
     contact.former_user_id = None
     contact.erased_at = utc_now()

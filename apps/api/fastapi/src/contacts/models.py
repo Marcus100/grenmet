@@ -88,11 +88,6 @@ class Contact(Base):
     #: it was erased, never the raw id. Lets organiser reads still hide an erased buyer
     #: after the account changes its email (#2235). Set only by erasure.
     erased_account_hash: Mapped[str | None] = mapped_column(String(64))
-    #: Keyed hash (``hash_account_id``) of the account this contact was unlinked from
-    #: when that account changed its email (#2297). The account lives on, so no raw
-    #: handle is kept. Erasure moves it into ``erased_account_hash`` when no account is
-    #: linked then. Never exposed or audited.
-    last_account_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 

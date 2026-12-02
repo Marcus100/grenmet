@@ -32,7 +32,6 @@ from src.payments.config import PaymentsConfig, payments_settings
 from src.payments.connect.config import connect_settings
 from src.payments.exceptions import (
     InvalidCallbackError,
-    PaymentsConflictError,
     ProviderRequestError,
     ProviderUnavailableError,
 )
@@ -279,15 +278,6 @@ def normalise_event(event: dict[str, Any]) -> ProviderEvent:
     return ProviderEvent(provider=key, event_id=event_id, kind=EventKind.IGNORED)
 
 
-def _is_idempotency_error(response: httpx.Response) -> bool:
-    try:
-        body = response.json()
-    except ValueError:
-        return False
-    error = body.get("error") if isinstance(body, dict) else None
-    return isinstance(error, dict) and error.get("type") == "idempotency_error"
-
-
 class StripeProvider:
     key = ProviderKey.STRIPE.value
     refund_api = True
@@ -357,12 +347,6 @@ class StripeProvider:
                     "Stripe rejected a request",
                     extra={"path": path, "status_code": response.status_code},
                 )
-                if _is_idempotency_error(response):
-                    # The key was used before with other parameters (#2293).
-                    raise PaymentsConflictError(
-                        "This request was already sent with different details; "
-                        "start again with a new Idempotency-Key"
-                    )
             raise ProviderRequestError()
         try:
             body = response.json()
@@ -482,9 +466,6 @@ class StripeProvider:
             "amount": str(amount_minor),
             "metadata[refund_id]": str(refund_id),
             "metadata[intent_id]": str(intent.id),
-            # Always sent, true or false: the exact request shape release v1.17.0
-            # sends, so a replay of one of its refunds under `refund-<id>` carries
-            # identical parameters (#2293).
             "metadata[requested_full_balance]": (
                 "true" if requested_full_balance else "false"
             ),
