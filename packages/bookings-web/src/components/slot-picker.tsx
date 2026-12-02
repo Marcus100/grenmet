@@ -1,6 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Outcome } from "../lib/booking-errors";
 import {
   addDays,
@@ -93,6 +100,10 @@ export function SlotPicker({
   valueRef.current = value;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
+  // The results block's height once times have arrived. Held while the next
+  // window loads, so the page below does not jump up and back down.
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [heldHeight, setHeldHeight] = useState<number | null>(null);
   const onBusyRef = useRef(onBusyChange);
   onBusyRef.current = onBusyChange;
   useEffect(() => {
@@ -255,6 +266,15 @@ export function SlotPicker({
     }
   }, [loaded, value]);
 
+  // Measured after every committed ready render, before paint. A window with
+  // no times is a short message: it keeps the last height of a window that had
+  // times, so going back from it does not jump the page down.
+  useLayoutEffect(() => {
+    if (loaded.state === "ready" && openDays.length > 0 && resultsRef.current) {
+      setHeldHeight(resultsRef.current.offsetHeight);
+    }
+  });
+
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
     if (windowStart) {
@@ -307,84 +327,97 @@ export function SlotPicker({
         </button>
       </div>
 
-      <p aria-live="polite" className="muted slots-status" role="status">
-        {loaded.state === "loading" && "Loading times…"}
-        {loaded.state === "ready" &&
-          openDays.length === 0 &&
-          "No times are open on these dates. Try later dates."}
-      </p>
+      <div
+        className="slots-results"
+        data-loading={loaded.state === "loading" ? "true" : undefined}
+        ref={resultsRef}
+        style={
+          loaded.state === "loading" && heldHeight !== null
+            ? { minHeight: heldHeight }
+            : undefined
+        }
+      >
+        <p aria-live="polite" className="muted slots-status" role="status">
+          {loaded.state === "loading" && "Loading times…"}
+          {loaded.state === "ready" &&
+            openDays.length === 0 &&
+            "No times are open on these dates. Try later dates."}
+        </p>
 
-      {loaded.state === "error" && (
-        <div className="notice notice-error" role="alert">
-          <p>{loaded.message}</p>
-          <button
-            className="btn btn-small"
-            onClick={() =>
-              setRequest((current) =>
-                current ? { start: current.start } : current
-              )
-            }
-            type="button"
-          >
-            Try again
-          </button>
-        </div>
-      )}
+        {loaded.state === "error" && (
+          <div className="notice notice-error" role="alert">
+            <p>{loaded.message}</p>
+            <button
+              className="btn btn-small"
+              onClick={() =>
+                setRequest((current) =>
+                  current ? { start: current.start } : current
+                )
+              }
+              type="button"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
-      {chipDays.length > 0 && (
-        <>
-          <fieldset className="chips">
-            <legend>Day</legend>
-            {chipDays.map((entry) => (
-              <label className="chip" key={entry.day}>
-                <input
-                  checked={entry.day === activeDay}
-                  name={`${id}-day`}
-                  onChange={() => {
-                    setDay(entry.day);
-                    onDayChangeRef.current?.(entry.day);
-                    onChange(null);
-                  }}
-                  type="radio"
-                  value={entry.day}
-                />
-                <span>{formatDay(entry.day)}</span>
-                {entry.noTimes ? (
-                  // One text node: the accessible name is the visible text
-                  // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
-                  <span className="muted">
-                    {" No times, join the waitlist"}
-                  </span>
-                ) : null}
-              </label>
-            ))}
-          </fieldset>
-          {times.length > 0 && (
+        {chipDays.length > 0 && (
+          <>
             <fieldset className="chips">
-              <legend>Time</legend>
-              {times.map((slot) => (
-                <label className="chip" key={slot.starts_at}>
+              <legend>Day</legend>
+              {chipDays.map((entry) => (
+                <label className="chip" key={entry.day}>
                   <input
-                    checked={slot.starts_at === value}
-                    name={`${id}-time`}
-                    onChange={() => onChange(slot.starts_at)}
+                    checked={entry.day === activeDay}
+                    name={`${id}-day`}
+                    onChange={() => {
+                      setDay(entry.day);
+                      onDayChangeRef.current?.(entry.day);
+                      onChange(null);
+                    }}
                     type="radio"
-                    value={slot.starts_at}
+                    value={entry.day}
                   />
-                  <span>
-                    {formatTime(
-                      slot.starts_at,
-                      loaded.state === "ready" ? loaded.list.timezone : timeZone
-                    )}
-                  </span>
+                  <span>{formatDay(entry.day)}</span>
+                  {entry.noTimes ? (
+                    // One text node: the accessible name is the visible text
+                    // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
+                    <span className="muted">
+                      {" No times, join the waitlist"}
+                    </span>
+                  ) : null}
                 </label>
               ))}
             </fieldset>
-          )}
-        </>
-      )}
+            {times.length > 0 && (
+              <fieldset className="chips">
+                <legend>Time</legend>
+                {times.map((slot) => (
+                  <label className="chip" key={slot.starts_at}>
+                    <input
+                      checked={slot.starts_at === value}
+                      name={`${id}-time`}
+                      onChange={() => onChange(slot.starts_at)}
+                      type="radio"
+                      value={slot.starts_at}
+                    />
+                    <span>
+                      {formatTime(
+                        slot.starts_at,
+                        loaded.state === "ready"
+                          ? loaded.list.timezone
+                          : timeZone
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </>
+        )}
 
-      {noTimesDay && renderNoTimes ? renderNoTimes(noTimesDay) : null}
+        {noTimesDay && renderNoTimes ? renderNoTimes(noTimesDay) : null}
+      </div>
     </div>
   );
 }
