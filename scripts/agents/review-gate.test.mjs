@@ -1508,3 +1508,18 @@ test("a reviewer name with no known family never counts as cross-family", () => 
   assert.equal(reviewerFamily("chatgpt-codex-connector[bot]"), "codex");
   assert.equal(reviewerFamily("notcodex-reviewer"), null);
 });
+
+test("'Fixed in <sha>' cannot settle a finding that names no file", () => {
+  // An architecture finding has no path, so a commit alone proves nothing.
+  const pathless = finding(1, "Major", { path: undefined });
+  const bare = data({
+    reviewComments: [pathless, reply(2, 1, `Fixed in ${FIX}`)],
+  });
+  assert.equal(answer(pathless, bare, ["1"]), null);
+  // Naming the changed file settles it.
+  const named = data({
+    commitFiles: () => new Set([PATH]),
+    reviewComments: [pathless, reply(2, 1, `Fixed in ${FIX} (${PATH})`)],
+  });
+  assert.notEqual(answer(pathless, named, ["1"]), null);
+});

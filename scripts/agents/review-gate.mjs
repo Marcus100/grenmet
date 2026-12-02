@@ -832,10 +832,12 @@ function settles(text, finding, data) {
     if (!(commit && after(date, finding.created_at))) return null;
     // The fix may live in another file (a test, a caller) when the answer
     // names it: "Fixed in <sha> (<path>)".
+    // A finding with no file (an architecture note) cannot be proven fixed by
+    // a commit alone: the answer must name the changed path, or give a
+    // reasoned disposition instead.
     const path = match[2] ?? finding.path;
-    const changed =
-      path === undefined || data.commitFiles(commit.sha)?.has(path);
-    if (!changed) return null;
+    if (path === undefined) return null;
+    if (!data.commitFiles(commit.sha)?.has(path)) return null;
     return match[2]
       ? `fixed in ${short(commit.sha)} (${match[2]})`
       : `fixed in ${short(commit.sha)}`;
