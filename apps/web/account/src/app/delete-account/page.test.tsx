@@ -31,7 +31,7 @@ const UNLESS_ERASED = /unless you ask below/u;
 
 describe("DeleteAccountPage", () => {
   it("explains what is removed and what is kept before the form", async () => {
-    render(await DeleteAccountPage());
+    render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
     expect(
       screen.getByRole("heading", { level: 1, name: "Delete my account" })
     ).toBeInTheDocument();
@@ -47,5 +47,25 @@ describe("DeleteAccountPage", () => {
     expect(
       screen.getByRole("form", { name: "Delete form" })
     ).toBeInTheDocument();
+  });
+
+  it("says the sign-out everywhere failed after a failed fresh sign-in", async () => {
+    render(
+      await DeleteAccountPage({
+        searchParams: Promise.resolve({ notice: "sign-out-failed" }),
+      })
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not sign you out everywhere. Try again."
+    );
+  });
+
+  it("shows nothing for an unknown notice", async () => {
+    render(
+      await DeleteAccountPage({
+        searchParams: Promise.resolve({ notice: "constructor" }),
+      })
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

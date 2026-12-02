@@ -20,6 +20,7 @@ import type {
   WxwatchWeatherImageStatus403,
   WxwatchWeatherImageStatus404,
   WxwatchWeatherImageStatus422,
+  WxwatchWeatherImageStatus429,
 } from "../models/WxwatchWeatherImage.js";
 
 export const wxwatchWeatherImageQueryKey = ({
@@ -46,6 +47,7 @@ export function wxwatchWeatherImageQueryOptions(
       | WxwatchWeatherImageStatus403
       | WxwatchWeatherImageStatus404
       | WxwatchWeatherImageStatus422
+      | WxwatchWeatherImageStatus429
     >,
     WxwatchWeatherImageResponse,
     typeof queryKey
@@ -64,7 +66,8 @@ export function wxwatchWeatherImageQueryOptions(
 
 /**
  * @description Issue a short-lived download redirect scoped to the environment's wxwatch prefix.
- * Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400.
+ * Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400. At most
+ * 600 a minute per account (429 after that).
  * @summary Weather Image
  * {@link /api/v1/wxwatch/images/:storage_path}
  */
@@ -90,6 +93,7 @@ export function useWxwatchWeatherImage<
           | WxwatchWeatherImageStatus403
           | WxwatchWeatherImageStatus404
           | WxwatchWeatherImageStatus422
+          | WxwatchWeatherImageStatus429
         >,
         TData,
         TQueryData,
@@ -122,6 +126,7 @@ export function useWxwatchWeatherImage<
       | WxwatchWeatherImageStatus403
       | WxwatchWeatherImageStatus404
       | WxwatchWeatherImageStatus422
+      | WxwatchWeatherImageStatus429
     >
   > & { queryKey: TQueryKey };
 

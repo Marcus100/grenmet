@@ -268,9 +268,9 @@ the API image and the local source mount contain the same migration assets.
 | `TURNSTILE_ENABLED` | Default `false`. When `true`, contact messages, data requests, subscribe and page feedback require a valid Cloudflare Turnstile token (`turnstile_token`), verified server-side by `src/turnstile.py`: a missing or rejected token is 400 "Verification failed". A Cloudflare outage or timeout (5 s) also fails closed with 400, because every protected form sends email or stores visitor data. Enabled without `TURNSTILE_SECRET_KEY` is 503 and an error log |. Public booking creation and its emailed code always check Turnstile, whatever a site's `turnstile_mode` says, so this switch is also the emergency off for bookings; a Cloudflare outage there is accepted only with a verified emailed-code proof, else 503 "try again"
 | `TURNSTILE_SECRET_KEY` | Turnstile widget secret (free Cloudflare account). Secret: environment secret store only, never a committed file |
 | `AUTH_TURNSTILE_SECRET_KEY` | Turnstile secret for the emailed sign-in code start (`POST /api/v1/auth/email-code/start`, issue #959). Separate from `TURNSTILE_ENABLED`, which never turns it on. Unset (default): no check. Set: a missing or rejected `turnstile_token` is 400 "Verification failed" before any account lookup, the same for every address; the rate limits and resend cooldown still apply, and the retired `POST /api/v1/auth/users/signup` (which cannot carry a token) answers the same 400. Per-app sign-in (`/auth/apps/{app}/email-code/start`, Events) is not checked. Pairs with the auth app's `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`: set the site key first, then this secret, or every code request is refused |
-| `EMAIL_HASH_PEPPER` | Secret key for the HMAC-SHA256 hash of suppressed and unsubscribed email addresses (`src/utils/email_hash.py`). Generate with `openssl rand -base64 32 | tr -d '\n'` and store it without a trailing newline (`gh secret set EMAIL_HASH_PEPPER --env <env> < pepper-file`); the deploy's render-config step rejects a multi-line value. Never reuse `SECRET_KEY`. Unset is allowed only when `ENVIRONMENT=local` (a fixed dev key is used); elsewhere hashing raises `EmailHashPepperMissingError` and the subscribe, suppression and email-dispatch paths fail, so set it in staging and production before this release. Rotating or losing it makes every stored hash unmatchable, so keep a copy with the other backed-up secrets. |
+| `EMAIL_HASH_PEPPER` | Secret key for the HMAC-SHA256 hash of suppressed and unsubscribed email addresses (`src/utils/email_hash.py`). Generate with `openssl rand -base64 32 | tr -d '\n'` and store it without a trailing newline (`gh secret set EMAIL_HASH_PEPPER --env <env> < pepper-file`); the deploy's render-config step rejects a multi-line value. Never reuse `SECRET_KEY`. Unset is allowed only when `ENVIRONMENT=local` (a fixed dev key is used); outside local the API refuses to start without it (see "Startup secret checks" below), and a worker that hashes without it raises `EmailHashPepperMissingError`. Rotating or losing it makes every stored hash unmatchable, so keep a copy with the other backed-up secrets. |
 | `CAP_DELIVERY_FAILURE_RECIPIENTS` | Worker. Comma-separated GMS addresses emailed (through the notifications outbox) when a warning delivery job (email, push, webhooks, PDF and so on) has failed on every attempt. One email per failed job and address, deduplicated by job id; it names the warning headline, channel, attempts and error class only. Every recipient must hold an active Barrels account to receive the alert: an address with no account (a shared mailbox, for example) is skipped, and when every recipient is skipped the worker logs an error that Sentry captures (with the count and job id, no address). Empty (default): no email; the worker still logs an error that Sentry captures. |
-| `TRUSTED_WEB_SECRET` | Shared secret (at least 32 characters, `openssl rand -base64 32`) that Next.js web hosts send with `X-Visitor-IP` and `X-Visitor-Secret` so rate limits (`src/rate_limit.py`) key on the real visitor, not the web server. Empty or shorter than 32 characters (a startup warning is logged, never the value) ignores both headers and keys on the connecting address, as does a wrong or missing secret, a non-ASCII value, and every `/auth` route, so a spoofed header changes nothing. IPv6 visitors key on their /64; IPv4-mapped IPv6 maps to IPv4. Set the same value for the API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (mbia: the contact form; gms: the weather site's email and browser alert sign-ups; without it every visitor shares one bucket of 5 email and 10 push sign-ups a minute); a web-side value under 32 characters fails the bookings, Events, gms and mbia env validation (the auth app also reads it, but the API ignores the pair on every `/auth` route, so deployment does not pass it to `web-auth`). The owner sets it on web-gms. Deploys (`render-env.py`, `deploy.yml`, `docker-compose.deploy.yml`) require it for staging and production, at least 32 characters, different from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`, and pass it to `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings` only. Events forwards the pair on its server-side API calls (`apps/web/events/src/lib/api.ts`) but never on `/auth/email-code/*`, which the API ignores it on anyway. |
+| `TRUSTED_WEB_SECRET` | Shared secret (at least 32 characters, `openssl rand -base64 32`) that Next.js web hosts send with `X-Visitor-IP` and `X-Visitor-Secret` so rate limits (`src/rate_limit.py`) key on the real visitor, not the web server. Empty, or locally a value shorter than 32 characters (a startup warning is logged, never the value), ignores both headers and keys on the connecting address, as does a wrong or missing secret, a non-ASCII value, and every `/auth` route, so a spoofed header changes nothing. IPv6 visitors key on their /64; IPv4-mapped IPv6 maps to IPv4. Set the same value for the API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (mbia: the contact form; gms: the weather site's email and browser alert sign-ups; without it every visitor shares one bucket of 5 email and 10 push sign-ups a minute); a web-side value under 32 characters fails the bookings, Events, gms and mbia env validation (the auth app also reads it, but the API ignores the pair on every `/auth` route, so deployment does not pass it to `web-auth`). The owner sets it on web-gms. Deploys (`render-env.py`, `deploy.yml`, `docker-compose.deploy.yml`) require it for staging and production, at least 32 characters, different from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`, and pass it to `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings` only. Outside local the API refuses to start with a set value shorter than 32 characters (see "Startup secret checks" below); empty stays allowed. Events forwards the pair on its server-side API calls (`apps/web/events/src/lib/api.ts`) but never on `/auth/email-code/*`, which the API ignores it on anyway. |
 | `VISITOR_IP_PROXY_HOPS` | The API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (whole number 1 to 5, anything else fails startup; default 1). Number of reverse proxies in front of the server that append to `x-forwarded-for` (1: the right-most entry, as written by a Traefik that does not trust its peer). Behind Cloudflare and a Traefik that trusts it (`trustedIPs`), 2. The visitor is counted from the right; leading entries are visitor-controlled and ignored, and `x-real-ip` is not used. On the API it sets the address that rate limits fall back to (`src/rate_limit.py` `connecting_address`; at 1 that is uvicorn's address, unchanged). Deploys set it from `CLOUDFLARE_PROXY_ENABLED` (`render-env.py`) for `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings`. Babydoll is a static site with no server and does not read it. The auth app has its own, `AUTH_VISITOR_PROXY_HOPS`. |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | The API (whole number, default 1000; 0 turns it off). Requests a minute per client address, shared across every route that has no `@limiter.limit` of its own (`src/rate_limit.py` `DefaultRateLimitMiddleware`); 1000 leaves room for a venue where many people share one Wi-Fi address. Never counted: the health and readiness probes, the Stripe, Resend and payment-provider webhooks and the CMS hook (matched by route template), a direct call from our own containers on the compose network (no forwarding header), and a trusted web host's call that names no visitor. Unmatched paths and 405s are counted. Redis down: per-process counting, then allowed (fail open). |
 | `DEFAULT_RATE_LIMIT_MODE` | The API (`log`, `enforce` or `off`; default `log`). `log` counts and logs `default rate limit would apply bucket_kind=... route=... suppressed=N` (at most once a minute per route and bucket kind; `N` counts the lines skipped) but never answers 429; `enforce` answers 429; `off` disables it. Read the logs, then switch to `enforce`. |
@@ -309,6 +309,7 @@ the API image and the local source mount contain the same migration assets.
 | `STORAGE_SECRET_ACCESS_KEY` | S3 secret key |
 | `STORAGE_PUBLIC_BASE_URL` | Optional public or CDN base URL for stored objects |
 | `STORAGE_PRESIGN_EXPIRY_SECONDS` | Presigned URL lifetime (default: `3600`) |
+| `STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT` | Bytes one account may reserve through `POST /storage/uploads` per UTC day; `0` turns it off; fails open without Redis (default: `1073741824`, 1 GiB) |
 | `REDIS_URL` | Shared Redis URL for login lockout, rate limiting, and background work; optional locally |
 | `CAP_JOB_BATCH_SIZE` | CAP worker batch size (default: `20`) |
 | `CAP_JOB_MAX_ATTEMPTS` | Maximum CAP job attempts (default: `5`) |
@@ -328,6 +329,33 @@ prototype compose files and are no longer in the FastAPI example. Nothing in
 `apps/api/fastapi` or its local compose reads them. `DOMAIN` and
 `EMAIL`/`USERNAME`/`HASHED_PASSWORD` are still deployment inputs: see "Deploy and
 GitHub settings" below.
+
+### Startup secret checks
+
+Outside `ENVIRONMENT=local` the API process refuses to start (`src/startup_secrets.py`,
+called from `src/main.py`; issue #2369) and names every setting at fault, never a value, when:
+
+- `EMAIL_HASH_PEPPER` is empty;
+- `TRUSTED_WEB_SECRET` is set but shorter than 32 characters, or equals `SECRET_KEY` or a
+  `*_SSO_CLIENT_SECRET`. Empty stays allowed on purpose: rate limits then key on the
+  connecting address, and the deploy does not give the secret to every host that reads it
+  (not to `web-auth`, since the API ignores the pair on `/auth` routes);
+- a single sign-on secret breaks the deploy's own rule (`scripts/production/render-env.py`):
+  `GAA_ADMIN_SSO_CLIENT_SECRET` and `CMS_SSO_CLIENT_SECRET` are required (their staff apps
+  cannot sign in without them), any other `*_SSO_CLIENT_SECRET` may stay empty (that app's
+  single sign-on is off, `src/auth/apps.py`) but, when set, has at least 32 characters, and
+  no two apps share one. `tests/test_startup_secrets.py` fails if the required list here and
+  `REQUIRED_SECRETS` in render-env.py drift apart.
+
+Only the API runs this check. The worker, the NHC worker and prestart build the same settings
+but `docker-compose.deploy.yml` gives them no single sign-on secrets (and the NHC worker no
+pepper), so they start as before. `scripts/agents/api-env.sh` runs in local mode, where the
+check does nothing.
+
+Secret settings are `SecretStr` (`SECRET_KEY`, `GOOGLE_CLIENT_SECRET`, every
+`*_SSO_CLIENT_SECRET`, the `BILLING_STRIPE_*` and `PAYMENTS_STRIPE_*` secret and webhook keys,
+`PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET`, `WEBPUSH_VAPID_PRIVATE_KEY`), so a printed settings
+object shows `**********`; code reads them with `.get_secret_value()` where it uses them.
 
 ### Further FastAPI settings
 
@@ -442,7 +470,7 @@ listed here.
 
 | Site | Registry key | Secret | Cookie (default) |
 |---|---|---|---|
-| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` |
+| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` (unused: docs has no sign-in since 30 Nov 2026, a static Pages site; the registration stays until the owner removes it) |
 | signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` |
 | mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` |
 | gmsdash | `gmsdash` | `GMSDASH_SSO_CLIENT_SECRET` | `gmsdash_session` |
@@ -855,7 +883,7 @@ credentials into staging.
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - Single sign-on (ADR-0017): `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`,
   `BARRELS_ADMIN_SSO_CLIENT_SECRET` (required); `EVENTS_SSO_CLIENT_SECRET`,
-  `CAP_SSO_CLIENT_SECRET`, `DOCS_SSO_CLIENT_SECRET`, `SIGNAL_SSO_CLIENT_SECRET`,
+  `CAP_SSO_CLIENT_SECRET`, `DOCS_SSO_CLIENT_SECRET` (unused by docs since 30 Nov 2026), `SIGNAL_SSO_CLIENT_SECRET`,
   `MBIA_SSO_CLIENT_SECRET`, `GMSDASH_SSO_CLIENT_SECRET`, `BOOKINGS_SSO_CLIENT_SECRET`,
   `ACCOUNT_SSO_CLIENT_SECRET` (optional; each switches on "Sign in" there).
   Elections and the weather site have no sign-in.

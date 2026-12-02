@@ -4,6 +4,7 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { StoredFile } from "./StoredFile.js";
 
 export type StorageCompleteUploadPath = {
@@ -50,6 +51,8 @@ export type StorageCompleteUploadStatus409 = ApiError;
 
 export type StorageCompleteUploadStatus422 = unknown;
 
+export type StorageCompleteUploadStatus429 = ApiError | ErrorMessage;
+
 export type StorageCompleteUploadStatus503 = unknown;
 
 export type StorageCompleteUploadOptions = {
@@ -66,6 +69,7 @@ export type StorageCompleteUploadResponses = {
   "404": StorageCompleteUploadStatus404;
   "409": StorageCompleteUploadStatus409;
   "422": StorageCompleteUploadStatus422;
+  "429": StorageCompleteUploadStatus429;
   "503": StorageCompleteUploadStatus503;
 };
 

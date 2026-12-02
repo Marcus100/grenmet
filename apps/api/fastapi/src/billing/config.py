@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,8 +14,8 @@ class BillingConfig(BaseSettings):
         extra="ignore",
     )
 
-    STRIPE_SECRET_KEY: str | None = None
-    STRIPE_WEBHOOK_SECRET: str | None = None
+    STRIPE_SECRET_KEY: SecretStr | None = None
+    STRIPE_WEBHOOK_SECRET: SecretStr | None = None
     STRIPE_PRICE_ID: str | None = None
     #: App subscription prices (ADR-0065): ``"<plan_key>:<currency>": "<Stripe price id>"``.
     STRIPE_PRICES: dict[str, str] = Field(default_factory=dict)

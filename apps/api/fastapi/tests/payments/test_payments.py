@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -524,7 +525,9 @@ async def test_webhook_refuses_a_misconfigured_secret(
 
     body, headers = signed({"id": "evt_x", "type": "ping", "data": {"object": {}}})
     for secret in (None, "not-a-webhook-secret"):
-        monkeypatch.setattr(payments_settings, "STRIPE_WEBHOOK_SECRET", secret)
+        monkeypatch.setattr(
+            payments_settings, "STRIPE_WEBHOOK_SECRET", SecretStr(secret)
+        )
         response = await async_client.post(
             f"{API}/public/webhooks/stripe", content=body, headers=headers
         )

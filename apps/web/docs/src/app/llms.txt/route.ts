@@ -5,8 +5,8 @@ import { buildLlmsText } from "@/lib/llms-txt";
 // in tsconfig.json), as src/content-pages.test.ts imports it.
 import { allHurricanepages } from "../../../.content-collections/generated";
 
-/** Built from this environment's site address, like the sitemap. */
-export const dynamic = "force-dynamic";
+// The site is a static export: this route is prerendered to out/llms.txt at build time.
+export const dynamic = "force-static";
 
 export function GET(): Response {
   return llmsTxtResponse(

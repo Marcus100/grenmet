@@ -37,6 +37,7 @@ from src.payments import schemas as payment_schemas
 from src.payments import service as payments_service
 from src.payments.config import payments_settings
 from src.payments.models import Intent, LedgerEntry, LedgerKind, ProviderKey
+from src.utils.secret_value import secret_value
 
 from .exceptions import EventsPaymentUnavailable
 from .models import Order, OrderItem, TicketTier
@@ -102,7 +103,7 @@ async def can_collect(session: AsyncSession, organisation_id: str | None) -> boo
 
 
 def _stripe_available() -> bool:
-    key = payments_settings.STRIPE_SECRET_KEY
+    key = secret_value(payments_settings.STRIPE_SECRET_KEY)
     return bool(key and key.startswith(_TEST_KEY_PREFIX))
 
 

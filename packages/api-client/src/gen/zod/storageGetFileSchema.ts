@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { fileAccessSchema } from "./fileAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -36,6 +37,11 @@ export const storageGetFileStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const storageGetFileStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const storageGetFileStatus503Schema = z.unknown();
 
 export const storageGetFileResponseSchema = storageGetFileStatus200Schema;
@@ -45,6 +51,7 @@ export const storageGetFileErrorSchema = z.union([
   storageGetFileStatus403Schema,
   storageGetFileStatus404Schema,
   storageGetFileStatus422Schema,
+  storageGetFileStatus429Schema,
   storageGetFileStatus503Schema,
 ]);
 

@@ -1,5 +1,4 @@
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
-import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
 import { allHurricanepages } from "content-collections";
 import type { Metadata } from "next";
@@ -8,7 +7,6 @@ import { Noto_Sans } from "next/font/google";
 import { Providers } from "@/app/providers";
 import { Layout } from "@/components/Layout";
 import type { Section } from "@/components/SectionProvider";
-import { APP_LABEL, signInEnabled } from "@/lib/auth-config";
 
 import "@/styles/tailwind.css";
 import { env } from "@/lib/env";
@@ -58,16 +56,10 @@ export default function RootLayout({
       <body className="flex min-h-full bg-white antialiased">
         {/* First in the page, so the first Tab stop is the skip link (WCAG 2.4.1). */}
         <SkipLink />
-        <PublicEnvScript />
         <PostHogProvider app="docs">
           <Providers>
             <div className="w-full">
-              <Layout
-                accountLabel={signInEnabled() ? APP_LABEL : undefined}
-                allSections={allSections}
-              >
-                {children}
-              </Layout>
+              <Layout allSections={allSections}>{children}</Layout>
             </div>
           </Providers>
         </PostHogProvider>

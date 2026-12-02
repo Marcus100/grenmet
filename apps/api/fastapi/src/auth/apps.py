@@ -18,7 +18,7 @@ them. Access to an app is the permission ``app.<key>.access``; finer module
 permissions come from the app's roles. See ADR-0016.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Literal
 
@@ -45,7 +45,7 @@ class AppDefinition:
     methods: frozenset[SignInMethod]
     #: Secret the app's web server presents to redeem a single sign-on code
     #: (ADR-0017). Empty means the app does not take part in single sign-on.
-    client_secret: str = ""
+    client_secret: str = field(default="", repr=False)
     #: Path on ``url`` that redeems a handoff code.
     callback_path: str = "/auth/callback"
     scope: Scope = "app"
@@ -102,7 +102,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="events-member",
         google_redirect_uri=auth_settings.EVENTS_GOOGLE_REDIRECT_URI,
         methods=frozenset(methods),
-        client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET.get_secret_value(),
     )
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
@@ -113,7 +113,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="",
         google_redirect_uri="",
         methods=frozenset(),
-        client_secret=auth_settings.GAA_ADMIN_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.GAA_ADMIN_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
     cms = AppDefinition(
@@ -124,7 +124,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="",
         google_redirect_uri="",
         methods=frozenset(),
-        client_secret=auth_settings.CMS_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.CMS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="app",
     )
     # Barrels control plane: staff-scope token (superuser routes keep working),
@@ -137,7 +137,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="",
         google_redirect_uri="",
         methods=frozenset(),
-        client_secret=auth_settings.BARRELS_ADMIN_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.BARRELS_ADMIN_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
         superuser_only=True,
     )
@@ -152,7 +152,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="",
         google_redirect_uri="",
         methods=frozenset(),
-        client_secret=auth_settings.CAP_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.CAP_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
     hr = AppDefinition(
@@ -163,7 +163,7 @@ def _apps() -> dict[str, AppDefinition]:
         default_role="",
         google_redirect_uri="",
         methods=frozenset(),
-        client_secret=auth_settings.HR_SSO_CLIENT_SECRET,
+        client_secret=auth_settings.HR_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
     # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
@@ -200,43 +200,43 @@ def _apps() -> dict[str, AppDefinition]:
                 "weather",
                 "Grenada Meteorological Service",
                 auth_settings.WEATHER_APP_URL,
-                auth_settings.WEATHER_SSO_CLIENT_SECRET,
+                auth_settings.WEATHER_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "mbia",
                 "Grenada Airports Authority",
                 auth_settings.MBIA_APP_URL,
-                auth_settings.MBIA_SSO_CLIENT_SECRET,
+                auth_settings.MBIA_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "signal",
                 "Grenada Signal",
                 auth_settings.SIGNAL_APP_URL,
-                auth_settings.SIGNAL_SSO_CLIENT_SECRET,
+                auth_settings.SIGNAL_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "docs",
                 "GMS Documentation",
                 auth_settings.DOCS_APP_URL,
-                auth_settings.DOCS_SSO_CLIENT_SECRET,
+                auth_settings.DOCS_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "gmsdash",
                 "GMS Dashboard",
                 auth_settings.GMSDASH_APP_URL,
-                auth_settings.GMSDASH_SSO_CLIENT_SECRET,
+                auth_settings.GMSDASH_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "bookings",
                 "Barrels Bookings",
                 auth_settings.BOOKINGS_APP_URL,
-                auth_settings.BOOKINGS_SSO_CLIENT_SECRET,
+                auth_settings.BOOKINGS_SSO_CLIENT_SECRET.get_secret_value(),
             ),
             (
                 "account",
                 "Barrels account",
                 auth_settings.ACCOUNT_APP_URL,
-                auth_settings.ACCOUNT_SSO_CLIENT_SECRET,
+                auth_settings.ACCOUNT_SSO_CLIENT_SECRET.get_secret_value(),
             ),
         )
     ]

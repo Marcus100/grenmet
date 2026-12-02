@@ -11,7 +11,7 @@ import type {
 } from "../models/StorageCreateUpload.js";
 
 /**
- * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`.
+ * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`. At most 30 a minute per account, and the declared sizes count against a daily byte budget per account (429 after either).
  * @summary Start an organisation upload
  * {@link /api/v1/storage/uploads}
  */

@@ -110,8 +110,9 @@ Owner decisions, 21 Nov 2026:
 - Failure budget: if the same check fails twice on the same error, stop. Do not
   push a third attempt. Record the raw error in the run record, set the outcome to
   `blocked`, label the issue `needs-info` and release the claim.
-- Run `node scripts/guardrails/risk-tier.mjs --base origin/dev` and label the PR
-  `risk:low`, `risk:standard` or `risk:high`. A **high** PR (auth, permissions,
+- The Labeler workflow sets exactly one of `risk:low`, `risk:standard` or
+  `risk:high` on every PR push from `scripts/guardrails/risk-tier.mjs`; do not
+  label by hand (run it with `--base origin/dev` to preview). A **high** PR (auth, permissions,
   migrations, CI/CD, infrastructure, containers, dependencies, toolchain, agent
   hooks) also needs a `security-reviewer` pass and a cross-family review; say so
   in the PR body. Every tier

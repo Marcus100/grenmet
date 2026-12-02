@@ -173,6 +173,20 @@ jobs:
             }
           pnpm guardrails --base "$base" --head "${{ github.event.pull_request.head.sha }}"
 
+      # Owner rule: no co-author trailers. Only the commits a PR into dev adds;
+      # promotion PRs carry history that already landed.
+      - name: Check commit trailers
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")" || {
+              echo "Unable to determine the pull request merge base." >&2
+              exit 1
+            }
+          node scripts/guardrails/check-commit-trailers.mjs --base "$base" --head "$HEAD_SHA"
+
       - name: Check push range
         if: github.event_name == 'push'
         run: >-
