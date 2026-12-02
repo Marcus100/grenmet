@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   logoutAll: vi.fn(),
   read: vi.fn(),
   report: vi.fn(),
+  sameOrigin: vi.fn(),
 }));
 
 vi.mock("@barrelsgd/auth/server", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({ sessionCookieName: "account_session" }),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
+vi.mock("@/lib/request-guards", () => ({ isSameOrigin: mocks.sameOrigin }));
 
 import { POST } from "./route";
 
@@ -33,9 +35,18 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.read.mockResolvedValue("session-token");
   mocks.logoutAll.mockResolvedValue(undefined);
+  mocks.sameOrigin.mockReturnValue(true);
 });
 
 describe("POST /auth/reauth", () => {
+  it("refuses a request from another origin and changes nothing", async () => {
+    mocks.sameOrigin.mockReturnValue(false);
+    const response = await POST(request());
+    expect(response.status).toBe(403);
+    expect(mocks.logoutAll).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
   it("ends every session, clears the cookie and restarts sign-in for the delete page", async () => {
     const response = await POST(request());
     expect(response.status).toBe(303);

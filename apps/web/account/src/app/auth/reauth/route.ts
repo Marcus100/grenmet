@@ -6,6 +6,7 @@ import {
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
+import { isSameOrigin } from "@/lib/request-guards";
 
 /** The one page that asks for a fresh sign-in today. A fixed path, never input. */
 const REAUTH_RETURN_TO = "/delete-account";
@@ -19,6 +20,11 @@ const REAUTH_RETURN_TO = "/delete-account";
  * the delete page as the way back.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  // Only this host's own delete page may sign everyone out: another
+  // *.barrels.gd host is the same site and would carry the cookie.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
