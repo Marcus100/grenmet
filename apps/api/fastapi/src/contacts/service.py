@@ -597,7 +597,14 @@ async def erase_account_contacts(
     contacts = (
         await session.scalars(
             select(Contact)
-            .where(or_(Contact.user_id == user_id, Contact.former_user_id == user_id))
+            .where(
+                or_(
+                    Contact.user_id == user_id,
+                    Contact.former_user_id == user_id,
+                    # Unlinked by an email change: only the keyed hash remains (#2297).
+                    Contact.last_account_hash == hash_account_id(user_id),
+                )
+            )
             .order_by(Contact.id)
             .with_for_update()
         )

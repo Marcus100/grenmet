@@ -147,3 +147,27 @@ async def test_merging_a_hash_beside_a_live_link(
             db_async, actor, keep.id, drop.id, organisation_id=org
         )
         assert merged.user_id == live.id
+
+
+@pytest.mark.asyncio
+async def test_an_account_erase_reaches_a_contact_unlinked_by_an_email_change(
+    db_async: AsyncSession,
+) -> None:
+    _, buyer, contact = await _linked(db_async)
+    await contacts_service.unlink_account(db_async, buyer.id)
+    await db_async.commit()
+    other_org, _, other = await _linked(db_async)
+    await contacts_service.unlink_account(
+        db_async, (await make_user(db_async)).id
+    )  # a different account: touches nothing here
+    other.last_account_hash = hash_account_id(uuid.uuid4())
+    await db_async.commit()
+
+    erased = await contacts_service.erase_account_contacts(db_async, buyer.id)
+    await db_async.commit()
+
+    assert erased == 1
+    assert contact.erased_at is not None
+    assert contact.email is None
+    assert contact.erased_account_hash == hash_account_id(buyer.id)
+    assert other.erased_at is None
