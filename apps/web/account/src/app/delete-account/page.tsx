@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
 import { errorBoxClass, textLinkClass } from "@/components/form-styles";
-import { DELETE_PAGE_NOTICES, KEPT, REMOVED } from "@/lib/delete-account";
+import { KEPT, REMOVED } from "@/lib/delete-account";
+import { reauthNotice } from "@/lib/reauth";
 import { requireSession } from "@/lib/session";
 import { DeleteAccountForm } from "./delete-account-form";
 
@@ -40,12 +41,7 @@ export default async function DeleteAccountPage({
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireSession("/delete-account");
-  // Fixed codes only: an unknown notice shows nothing and is never echoed.
-  const noticeParam = (await searchParams).notice;
-  const noticeCode = typeof noticeParam === "string" ? noticeParam : "";
-  const notice = Object.hasOwn(DELETE_PAGE_NOTICES, noticeCode)
-    ? DELETE_PAGE_NOTICES[noticeCode]
-    : undefined;
+  const notice = reauthNotice((await searchParams).notice);
   return (
     <AccountPage
       current="profile"

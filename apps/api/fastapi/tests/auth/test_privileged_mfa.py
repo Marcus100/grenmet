@@ -7,6 +7,7 @@ import jwt
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from pydantic import SecretStr
 
 from src.auth import app_service, mfa_rollout, service, totp
 from src.auth.account_security import new_recovery_codes, verify_factor
@@ -137,7 +138,9 @@ async def test_enrolment_does_not_upgrade_password_session_and_recovery_is_once(
     data = recovered.json()
     assert data["session"]["mfa_verified_at"] is not None
     claims = jwt.decode(
-        data["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        data["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert claims["sid"] == data["session"]["id"]
     assert (
@@ -269,7 +272,7 @@ async def test_handoff_and_exchange_preserve_only_live_source_mfa(
         if app_key == "gaa-admin"
         else "CMS_SSO_CLIENT_SECRET"
     )
-    monkeypatch.setattr(auth_settings, setting, "mfa-test-client-secret")
+    monkeypatch.setattr(auth_settings, setting, SecretStr("mfa-test-client-secret"))
     user = await make_user(db_async, superuser=True)
     legacy = (await login(async_client, user)).json()
     _, codes = await enrol(db_async, user)
@@ -618,7 +621,9 @@ async def test_google_factor_completion_mints_actual_scoped_evidence(
     body = response.json()
     assert body["session"]["mfa_verified_at"] is not None
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert claims["sid"] == body["session"]["id"]
     assert claims.get("app") == app_key

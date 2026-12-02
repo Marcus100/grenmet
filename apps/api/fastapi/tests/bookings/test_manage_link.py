@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth.config import auth_settings
 from src.bookings import email_code, manage_link
@@ -19,7 +20,7 @@ GRACE_DAYS = timedelta(days=7)
 @pytest.fixture(autouse=True)
 def secret(monkeypatch: pytest.MonkeyPatch) -> str:
     value = "k" * 40
-    monkeypatch.setattr(auth_settings, "SECRET_KEY", value)
+    monkeypatch.setattr(auth_settings, "SECRET_KEY", SecretStr(value))
     return value
 
 
@@ -109,7 +110,7 @@ def test_a_link_signed_with_another_secret_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     token = manage_link.mint(BOOKING, ENDS)
-    monkeypatch.setattr(auth_settings, "SECRET_KEY", "j" * 40)
+    monkeypatch.setattr(auth_settings, "SECRET_KEY", SecretStr("j" * 40))
     assert manage_link.verify(token, now=ENDS - timedelta(days=1)) is None
 
 

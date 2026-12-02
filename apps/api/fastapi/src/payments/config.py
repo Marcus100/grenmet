@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _LABEL = re.compile(r"[a-z0-9-]{1,63}")
@@ -35,8 +35,8 @@ class PaymentsConfig(BaseSettings):
         extra="ignore",
     )
 
-    STRIPE_SECRET_KEY: str | None = None
-    STRIPE_WEBHOOK_SECRET: str | None = None
+    STRIPE_SECRET_KEY: SecretStr | None = None
+    STRIPE_WEBHOOK_SECRET: SecretStr | None = None
     #: Where Stripe Checkout sends the customer afterwards (HTTPS pages of ours).
     STRIPE_SUCCESS_URL: str | None = None
     STRIPE_CANCEL_URL: str | None = None

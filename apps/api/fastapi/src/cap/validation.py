@@ -25,6 +25,7 @@ from src.cap.schemas import (
     CapNameValue,
     CapValidationResult,
 )
+from src.utils import safe_url
 from src.utils.datetime import utc_now
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -54,16 +55,13 @@ def validate_import_url(url: str) -> None:
     host = parsed.hostname
     if not host:
         raise CapHostRefusedError("import URL has no host")
-    lowered = host.lower()
-    if lowered == "localhost" or lowered.endswith(
-        (".local", ".internal", ".localhost")
-    ):
+    if safe_url.is_local_name(host):
         raise CapHostRefusedError(f"host '{host}' is not permitted")
     try:
-        ip = ipaddress.ip_address(host)
+        ipaddress.ip_address(host)
     except ValueError:
         return  # a hostname — DNS-resolved addresses are checked in ensure_public_host
-    if not ip.is_global:
+    if not safe_url.is_public_ip(host):
         raise CapHostRefusedError(f"host '{host}' resolves to a non-public address")
 
 
@@ -124,7 +122,7 @@ async def ensure_public_host(host: str) -> str:
             ip = ipaddress.ip_address(addr)
         except ValueError:
             continue
-        if not ip.is_global:
+        if not safe_url.is_public_ip(ip):
             raise CapHostRefusedError(f"host '{host}' resolves to a non-public address")
         addresses.append(addr)
     if not addresses:

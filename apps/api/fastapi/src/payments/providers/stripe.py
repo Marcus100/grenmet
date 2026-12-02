@@ -37,6 +37,7 @@ from src.payments.exceptions import (
     ProviderUnavailableError,
 )
 from src.payments.models import Intent, IntentStatus, ProviderKey
+from src.utils.secret_value import secret_value
 
 from .base import (
     EventKind,
@@ -295,7 +296,9 @@ class StripeProvider:
     def __init__(self, config: PaymentsConfig | None = None) -> None:
         self._config = config or payments_settings
         # Refuses a missing or non-test key before anything can be sent.
-        self._secret_key = require_test_key(self._config.STRIPE_SECRET_KEY)
+        self._secret_key = require_test_key(
+            secret_value(self._config.STRIPE_SECRET_KEY)
+        )
         #: Set inside ``batch()``: one HTTP client for every request in the block.
         self._client: httpx.AsyncClient | None = None
 
@@ -448,7 +451,7 @@ class StripeProvider:
         return PaymentStart(provider_ref=session_id, checkout_url=url)
 
     def verify_callback(self, headers: Mapping[str, str], body: bytes) -> ProviderEvent:
-        secret = self._config.STRIPE_WEBHOOK_SECRET
+        secret = secret_value(self._config.STRIPE_WEBHOOK_SECRET)
         if not secret or not secret.startswith(WHSEC_PREFIX):
             logger.error("Stripe webhook secret is missing or malformed")
             raise ProviderUnavailableError("Stripe webhooks are not configured")

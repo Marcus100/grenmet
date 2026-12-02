@@ -4,9 +4,11 @@ import {
   isStepUpNotice,
   outcomeForStatus,
   parseStepUpCode,
-  STEP_UP_MESSAGES,
+  STEP_UP_CODE_PATTERN,
   STEP_UP_NOTICE,
+  stepUpMessage,
   stepUpRequired,
+  stepUpWindowMinutes,
 } from "./step-up";
 
 function formWith(code: string | undefined): FormData {
@@ -62,10 +64,85 @@ describe("outcomeForStatus", () => {
     expect(outcomeForStatus(422)).toBe("malformed");
     expect(outcomeForStatus(500)).toBe("failed");
   });
+});
 
-  it("gives the success outcome the required wording", () => {
-    expect(STEP_UP_MESSAGES.verified).toBe(
+describe("stepUpMessage", () => {
+  it("names the window the API granted", () => {
+    expect(stepUpMessage({ outcome: "verified", minutes: 10 })).toBe(
       "Verified for 10 minutes. Try again."
+    );
+    expect(stepUpMessage({ outcome: "verified", minutes: 45 })).toBe(
+      "Verified for 45 minutes. Try again."
+    );
+    expect(stepUpMessage({ outcome: "verified", minutes: 1 })).toBe(
+      "Verified for 1 minute. Try again."
+    );
+  });
+
+  it("names no window when the API's answer gave none", () => {
+    expect(stepUpMessage({ outcome: "verified" })).toBe("Verified. Try again.");
+  });
+
+  it("is empty before any result", () => {
+    expect(stepUpMessage({ outcome: "idle" })).toBe("");
+  });
+
+  it("keeps the fixed wording of a refusal", () => {
+    expect(stepUpMessage({ outcome: "locked" })).toBe(
+      "Too many wrong codes. Wait a few minutes before you try again."
+    );
+  });
+});
+
+describe("stepUpWindowMinutes", () => {
+  it("is the whole minutes between the verification and its expiry", () => {
+    expect(
+      stepUpWindowMinutes("2026-12-02T10:00:00Z", "2026-12-02T10:30:00Z")
+    ).toBe(30);
+    expect(
+      stepUpWindowMinutes("2026-12-02T10:00:00.400Z", "2026-12-02T10:10:00Z")
+    ).toBe(10);
+    expect(
+      stepUpWindowMinutes("2026-12-02T10:00:00Z", "2026-12-02T12:00:00Z")
+    ).toBe(120);
+  });
+
+  it("is undefined for an unreadable or empty window", () => {
+    expect(stepUpWindowMinutes("not a date", "2026-12-02T10:30:00Z")).toBe(
+      undefined
+    );
+    expect(
+      stepUpWindowMinutes("2026-12-02T10:00:00Z", "2026-12-02T10:00:00Z")
+    ).toBe(undefined);
+    expect(
+      stepUpWindowMinutes("2026-12-02T10:30:00Z", "2026-12-02T10:00:00Z")
+    ).toBe(undefined);
+  });
+});
+
+describe("STEP_UP_CODE_PATTERN", () => {
+  // The browser checks `pattern` as a whole-value match with the `v` flag.
+  const pattern = new RegExp(`^(?:${STEP_UP_CODE_PATTERN})$`, "v");
+  const samples = [
+    "123456",
+    "123 456",
+    " 12 34 56 ",
+    "1 2 3 4 5 6",
+    "12345",
+    "1234567",
+    "abcdef",
+    "123-456",
+    "",
+  ];
+
+  it("lets a pasted code with spaces through", () => {
+    expect(pattern.test("123 456")).toBe(true);
+    expect(pattern.test("1234567")).toBe(false);
+  });
+
+  it.each(samples)("agrees with the server parse for %j", (value) => {
+    expect(pattern.test(value)).toBe(
+      parseStepUpCode(formWith(value)) !== undefined
     );
   });
 });

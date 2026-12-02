@@ -25,7 +25,7 @@ import {
 // remount would drop its result).
 
 function StepUpSlot({ state }: { state: RoleFormState }) {
-  return state.stepUp ? <StepUpForm /> : null;
+  return state.stepUp ? <StepUpForm attempt={state} /> : null;
 }
 
 function FormMessages({ state }: { state: RoleFormState }) {

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { ReauthNotice } from "@/components/reauth-notice";
 import {
   SettingsRow,
   SettingsSection,
   StatusBadge,
 } from "@/components/settings-rows";
+import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { authPageUrl } from "@/lib/auth-links";
 import { reportError } from "@/lib/report-error";
 import { requireSessionDetails } from "@/lib/session";
@@ -37,10 +39,18 @@ function MfaGuidance({ security }: { readonly security: Security }) {
       {security.privileged_mfa_required &&
       security.totp_enabled &&
       !security.current_session_mfa_verified ? (
-        // A sign-in hand-off, not an account page: auth asks for the code again.
-        <a className={outlineLink} href="/auth/start?returnTo=%2Fsecurity">
-          Sign in again with your code
-        </a>
+        // Every session ends first: a plain /auth/start hand-off would reuse
+        // the auth.barrels.gd session that skipped the check (#2366).
+        <div className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            Signing in again signs you out on every device first, then brings
+            you back here.
+          </p>
+          <SignInAgainForm
+            label="Sign in again with your code"
+            returnTo="/security"
+          />
+        </div>
       ) : null}
       {!security.authenticator_storage_ready && (
         <p className="text-destructive text-sm" role="alert">
@@ -52,8 +62,13 @@ function MfaGuidance({ security }: { readonly security: Security }) {
   );
 }
 
-export default async function SecurityPage() {
+export default async function SecurityPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSessionDetails("/security");
+  const { notice } = await searchParams;
   const security = await loadSecurity().catch((error: unknown) => {
     reportError(error, "account-security");
     return null;
@@ -66,6 +81,7 @@ export default async function SecurityPage() {
       securitySection="security"
       title="Security"
     >
+      <ReauthNotice value={notice} />
       {security ? (
         <div className="space-y-10">
           <SettingsSection title="Two-step verification">

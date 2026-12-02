@@ -2,42 +2,72 @@ name: Close issues on dev
 
 # GitHub only honours closing keywords ("Fixes #12") when a commit reaches the
 # default branch (main). Work lands on dev days before main, so this closes the
-# referenced issues when the commit is pushed to dev, with a link to it. Only
-# same-repository issues that are still open are touched.
+# referenced issues when work lands on dev, with a link to it:
+#   push to dev            the pushed commit messages;
+#   a PR merged into dev   the PR body as it was at merge, read from the event
+#                          payload file (never interpolated, never refetched,
+#                          so a body edited after the merge closes nothing).
+# Only same-repository issues that are still open are touched. A PR from a fork
+# gets a read-only token, so its body cannot close issues; its commit messages
+# still do on the push.
 
 on:
   push:
     branches: [dev]
+  pull_request:
+    types: [closed]
+    branches: [dev]
 
 permissions: {}
 
+# One group per push or PR: a shared group keeps only one pending run and
+# cancels the one before it, and a merge sends a push and a PR event at once.
 concurrency:
-  group: close-issues-on-dev
+  group: close-issues-on-dev-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: false
 
 jobs:
   close:
     name: Close referenced issues
+    if: github.event_name == 'push' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
     steps:
+      # The merged code on dev, never a PR head.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
+          ref: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.merge_commit_sha }}
           sparse-checkout: scripts/ci
+          persist-credentials: false
       - name: Close issues named by closing keywords
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SERVER: ${{ github.server_url }}
         run: |
-          node scripts/ci/closing-issues.mjs "$GITHUB_EVENT_PATH" | while read -r issue sha; do
+          set -euo pipefail
+          list="$RUNNER_TEMP/closing-issues.txt"
+          node scripts/ci/closing-issues.mjs "$GITHUB_EVENT_PATH" > "$list"
+          # Try every issue, then fail if any close failed, so a re-run can
+          # finish the rest (a closed issue is skipped the second time).
+          failed=0
+          while read -r issue sha pr; do
             state=$(gh issue view "$issue" --json state --jq .state 2>/dev/null || echo MISSING)
             if [ "$state" != "OPEN" ]; then
               echo "#$issue: $state, skipped"
               continue
             fi
-            gh issue close "$issue" --comment "Closed by $SERVER/$GH_REPO/commit/$sha on \`dev\`. It reaches staging and main through the normal promotion flow."
-          done
+            if [ -n "$pr" ]; then
+              source="pull request #$pr (merged as $SERVER/$GH_REPO/commit/$sha)"
+            else
+              source="$SERVER/$GH_REPO/commit/$sha"
+            fi
+            if ! gh issue close "$issue" --comment "Closed by $source on \`dev\`. It reaches staging and main through the normal promotion flow."; then
+              echo "::error::Could not close #$issue"
+              failed=1
+            fi
+          done < "$list"
+          exit "$failed"

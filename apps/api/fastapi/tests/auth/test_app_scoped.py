@@ -41,11 +41,13 @@ def test_app_tokens_carry_the_app_claim():
     from datetime import timedelta
 
     token = create_access_token("abc", timedelta(minutes=5), app="events")
-    claims = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+    claims = jwt.decode(
+        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
+    )
     assert claims["app"] == "events"
     legacy = jwt.decode(
         create_access_token("abc", timedelta(minutes=5)),
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithms=[ALGORITHM],
     )
     assert "app" not in legacy
@@ -79,7 +81,9 @@ async def test_email_code_creates_member_with_only_the_events_role(
     body = response.json()
     assert body["session"]["app_name"] == "events"
     claims = jwt.decode(
-        body["access_token"], auth_settings.SECRET_KEY, algorithms=[ALGORITHM]
+        body["access_token"],
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithms=[ALGORITHM],
     )
     assert claims["app"] == "events"
 
@@ -146,7 +150,7 @@ async def test_app_session_exchange_and_refresh_keep_the_app_claim(
     assert exchanged.status_code == 200
     claims = jwt.decode(
         exchanged.json()["access_token"],
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithms=[ALGORITHM],
     )
     assert claims["app"] == "events"

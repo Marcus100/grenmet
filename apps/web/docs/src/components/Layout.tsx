@@ -14,12 +14,9 @@ import { type Section, SectionProvider } from "@/components/SectionProvider";
 export function Layout({
   children,
   allSections,
-  accountLabel,
 }: {
   children: React.ReactNode;
   allSections: Record<string, Section[]>;
-  /** Shows "Sign in" with the Barrels account (ADR-0017) when configured. */
-  accountLabel?: string;
 }) {
   const pathname = usePathname();
   const catalogue = pathname === "/";
@@ -51,7 +48,7 @@ export function Layout({
                 <Logo className="h-7 w-auto" variant="monogram" />
               </Link>
             </div>
-            <Header accountLabel={accountLabel} catalogue={catalogue} />
+            <Header catalogue={catalogue} />
             {!catalogue && <Navigation className="hidden lg:mt-10 lg:block" />}
           </div>
         </motion.header>

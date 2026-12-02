@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -628,7 +629,7 @@ async def _account_app_session(
 
     await seed_permissions_and_roles_async(db)
     secret = "account-test-client-secret"
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", secret)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(secret))
     base = "/api/v1/auth/apps/account"
     session_secret = await _account_session(db, email=email)
     state = _state()

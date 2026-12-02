@@ -10,6 +10,7 @@ from datetime import timedelta
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from pydantic import SecretStr
 
 from src.auth import service, totp
 from src.auth.config import auth_settings
@@ -76,7 +77,7 @@ async def seeded(monkeypatch, db_async):
 
     await seed_permissions_and_roles_async(db_async)
     # Events accepts single sign-on only when its secret is set.
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", "s" * 40)
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr("s" * 40))
 
 
 @pytest.mark.asyncio
@@ -354,7 +355,7 @@ async def test_account_app_is_not_listed_to_itself(
 ):
     _ = seeded
     # With its single sign-on secret set, the account app is a registered app.
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", "a" * 40)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr("a" * 40))
     secret = await _session(db_async, "account", email="listed@example.com")
     listed = await async_client.post(BASE, json={"session_token": secret})
     assert listed.status_code == 200, listed.text

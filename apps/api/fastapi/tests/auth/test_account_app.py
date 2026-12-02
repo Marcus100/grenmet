@@ -1,6 +1,7 @@
 """The Barrels account web app is registered for single sign-on (ADR-0017, ADR-0057)."""
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth import app_service, apps, service
 from src.auth.config import auth_settings
@@ -48,7 +49,7 @@ def test_account_defaults_to_the_local_port(monkeypatch):
 
 
 def test_account_sign_in_is_off_while_the_secret_is_empty(monkeypatch):
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", "")
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(""))
     app = apps.get_app("account")
     assert app is not None
     assert not app.sso
@@ -72,7 +73,7 @@ async def test_account_handoff_round_trip(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     secret = await _account_session(db_async)
     state = _state()
     joined = await _start(async_client, secret, state, join=True, base=BASE)
@@ -93,7 +94,7 @@ async def test_account_handoff_refused_with_empty_secret(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", "")
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(""))
     secret = await _account_session(db_async)
     started = await _start(async_client, secret, _state(), join=True, base=BASE)
     assert started.status_code == 404
@@ -125,7 +126,7 @@ async def test_new_person_reaches_account_without_a_join_prompt(
 ):
     """A signed-in person with no account-app membership goes straight through."""
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "newcomer@example.com"
     secret = await _account_session(db_async, email=email)
     state = _state()
@@ -160,7 +161,7 @@ async def test_other_self_service_apps_still_ask_to_join(
 ):
     """Events keeps its Join prompt: the exception is for the account app only."""
     _ = seeded
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "eventsjoiner@example.com"
     secret = await _account_session(db_async, email=email)
 
@@ -184,7 +185,9 @@ async def test_staff_only_app_still_refuses_a_non_superuser(
 ):
     """superuser_only is unchanged: a plain person is refused by Barrels admin."""
     _ = seeded
-    monkeypatch.setattr(auth_settings, "BARRELS_ADMIN_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(
+        auth_settings, "BARRELS_ADMIN_SSO_CLIENT_SECRET", SecretStr(SECRET)
+    )
     secret = await _account_session(db_async, email="plainperson@example.com")
     refused = await _start(
         async_client,
@@ -242,7 +245,7 @@ async def test_skipped_join_grant_is_audited_once_with_ids_only(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "auditnewcomer@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
@@ -274,7 +277,7 @@ async def test_inactive_person_gets_no_account_role_through_the_skipped_prompt(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "inactive@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
@@ -295,7 +298,7 @@ async def test_pending_password_setup_without_verified_email_gets_no_role(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "pendingsetup@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
@@ -341,7 +344,7 @@ async def test_former_employee_gets_the_account_role_through_the_skipped_prompt(
     ``test_ended_employment_gets_no_account_role_through_the_skipped_prompt``,
     which asserted the old refusal (403, no link)."""
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "formerstaff@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
@@ -385,7 +388,7 @@ async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
     )
 
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "leavingstaff@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
@@ -487,7 +490,7 @@ async def test_account_sign_in_leaves_a_pending_staff_request_untouched(
     from src.utils.datetime import utc_now
 
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "pendingstaff@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)

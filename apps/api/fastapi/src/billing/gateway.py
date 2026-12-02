@@ -7,6 +7,7 @@ import stripe
 from stripe import RequestOptions
 
 from src import provider_health
+from src.utils.secret_value import secret_value
 
 from .config import BillingConfig, billing_settings
 
@@ -325,14 +326,14 @@ class StripeSdkGateway:
 
     def _stripe_key(self) -> str:
         return _require_stripe_key(
-            self._config.STRIPE_SECRET_KEY,
+            secret_value(self._config.STRIPE_SECRET_KEY),
             live_enabled=self._config.STRIPE_LIVE_ENABLED,
         )
 
     def construct_webhook_event(
         self, *, payload: bytes, signature: str
     ) -> WebhookEventResult:
-        webhook_secret = self._config.STRIPE_WEBHOOK_SECRET
+        webhook_secret = secret_value(self._config.STRIPE_WEBHOOK_SECRET)
         if not webhook_secret:
             raise BillingNotConfiguredError()
 

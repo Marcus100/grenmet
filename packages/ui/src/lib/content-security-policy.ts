@@ -91,9 +91,10 @@ interface AppSources {
  * (`funnel-analytics.ts`). Other apps stay without PostHog.
  */
 export const APP_SOURCES: Record<CspApp, AppSources> = {
+  // The static docs site posts its feedback form from the browser to the API.
   docs: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...API_ORIGINS],
     img: GA_IMG,
     frame: [TURNSTILE],
   },

@@ -1,6 +1,7 @@
 """The bookings web app is registered for single sign-on (ADR-0016/0017)."""
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth import app_service, apps
 from src.auth.config import auth_settings
@@ -41,7 +42,7 @@ def test_bookings_resolves_in_the_registry_as_a_self_service_site(monkeypatch):
 
 
 def test_bookings_sign_in_is_off_while_the_secret_is_empty(monkeypatch):
-    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", "")
+    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", SecretStr(""))
     app = apps.get_app("bookings")
     assert app is not None
     assert not app.sso
@@ -57,7 +58,7 @@ async def test_bookings_handoff_round_trip(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", SecretStr(SECRET))
     secret = await _account_session(db_async)
     state = _state()
     joined = await _start(async_client, secret, state, join=True, base=BASE)
@@ -78,7 +79,7 @@ async def test_bookings_handoff_refused_with_empty_secret(
     monkeypatch,
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", "")
+    monkeypatch.setattr(auth_settings, "BOOKINGS_SSO_CLIENT_SECRET", SecretStr(""))
     secret = await _account_session(db_async)
     started = await _start(async_client, secret, _state(), join=True, base=BASE)
     assert started.status_code == 404

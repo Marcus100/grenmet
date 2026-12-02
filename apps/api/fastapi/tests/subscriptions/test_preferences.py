@@ -123,12 +123,12 @@ async def test_bad_and_unknown_tokens_get_the_same_refusal(
     )
     unknown = jwt.encode(
         {"sub": str(uuid.uuid4()), "purpose": UNSUBSCRIBE_PURPOSE},
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithm="HS256",
     )
     confirm_token = jwt.encode(
         {"sub": str(row.id), "purpose": "subscription-confirm"},
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithm="HS256",
     )
 
