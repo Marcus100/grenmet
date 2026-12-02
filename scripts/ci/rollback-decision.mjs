@@ -64,12 +64,14 @@ export function previousRelease(failedTag, releases) {
  * added file holds a revision the failed deploy ran for the first time: a file
  * the previous release already shipped was applied while that release was live,
  * so a later edit to it (v1.17.0 edited 2026-11-29_payments_wipay.py) changes no
- * production schema.
+ * production schema. Rename detection is off, so a renamed file (which may also
+ * have been edited into a new revision) counts as added and is checked too.
  */
 export function contractMigrations(previousTag, failedTag, git) {
   const changed = git([
     "diff",
     "--name-only",
+    "--no-renames",
     "--diff-filter=A",
     `${previousTag}..${failedTag}`,
     "--",
@@ -106,8 +108,9 @@ export function contractMigrations(previousTag, failedTag, git) {
 
 /**
  * Whether to roll back. Returns { decision, reason, previousTag, contracts }:
- * `skip` (not an acceptance failure, leave it to a person), `rollback`, or `stop`
- * (alert a person instead).
+ * `skip` (failed in a known phase before acceptance; core.sh already kept or
+ * reported the previous release), `rollback`, or `stop` (alert a person instead,
+ * including when the failed phase is unknown).
  */
 export function decide({
   failedTag,
@@ -116,10 +119,20 @@ export function decide({
   releases,
   git,
 }) {
+  // Deploy failed but did not say where (core delivery never ran, or the output
+  // did not reach the pipeline): a person must look, so this is not silent.
+  if (!failedPhase)
+    return {
+      decision: "stop",
+      reason:
+        "the deploy failed but its failed phase is unknown, so no automatic rollback was attempted",
+      previousTag: "",
+      contracts: [],
+    };
   if (failedPhase !== ACCEPTANCE_PHASE)
     return {
       decision: "skip",
-      reason: `the deploy failed in phase '${failedPhase || "unknown"}', not at external acceptance`,
+      reason: `the deploy failed in phase '${failedPhase}', not at external acceptance`,
       previousTag: "",
       contracts: [],
     };

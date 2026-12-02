@@ -481,6 +481,23 @@ test("automatic rollback is opt-in, runs only after a failed deploy and never pu
   assert.doesNotMatch(rollback, REGISTRY_WRITE);
   assert.ok(!rollback.includes("promote-images.mjs"));
   assert.ok(!rollback.includes("environment:\n"));
+  // Only the Actions bot's marker counts, and the dispatched run is found by the
+  // bot's identity and the previous commit, not just by time.
+  assert.ok(rollback.includes('.author.login == "github-actions[bot]"'));
+  assert.ok(rollback.includes('.actor.login == \\"github-actions[bot]\\"'));
+  assert.ok(rollback.includes("-2 minutes"));
+  // An unfinished rollback run is cancelled whenever the job did not see it pass.
+  const cancel = rollback.split(
+    "- name: Cancel an unfinished rollback deploy"
+  )[1];
+  assert.ok(cancel, "rollback: missing cancel step");
+  assert.ok(cancel.includes("always()"));
+  assert.ok(cancel.includes("steps.watch.outcome != 'success'"));
+  assert.ok(cancel.includes('gh run cancel "$RUN_ID"'));
+  assert.ok(
+    rollback.indexOf("Cancel an unfinished rollback deploy") <
+      rollback.indexOf("- name: Report the outcome")
+  );
   // latest and the release tag still move only after a successful deploy.
   const publish = prod.split("\n  publish-tags:\n")[1].split(NEXT_JOB)[0];
   assert.ok(publish.includes("needs: [promote, deploy]"));

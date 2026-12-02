@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { imageRepositories } from "./promote-images.mjs";
 import {
@@ -94,6 +98,7 @@ test("contract migrations are the changed migration files with a CONTRACT marker
   assert.deepEqual(calls[0], [
     "diff",
     "--name-only",
+    "--no-renames",
     "--diff-filter=A",
     "v1.16.0..v1.17.0",
     "--",
@@ -188,19 +193,96 @@ test("a release already rolled back once is never rolled back again", () => {
   assert.equal(calls.length, 0, "decided before reading any history");
 });
 
-test("a failure in any other phase is skipped, not rolled back", () => {
-  for (const failedPhase of [
-    "migrations",
-    "start",
-    "pull-verify",
-    "",
-    undefined,
-  ]) {
+test("a failure in any other known phase is skipped, not rolled back", () => {
+  for (const failedPhase of ["migrations", "start", "pull-verify"]) {
     const { git, calls } = fakeGit({ changed: [MAIN] });
     const result = decide({ ...base, failedPhase, git });
-    assert.equal(result.decision, "skip", String(failedPhase));
+    assert.equal(result.decision, "skip", failedPhase);
     assert.equal(calls.length, 0);
   }
+});
+
+test("an unknown failed phase stops with an alert instead of staying silent", () => {
+  for (const failedPhase of ["", undefined]) {
+    const { git, calls } = fakeGit({ changed: [MAIN] });
+    const result = decide({ ...base, failedPhase, git });
+    assert.equal(result.decision, "stop", String(failedPhase));
+    assert.ok(result.reason.includes("phase is unknown"));
+    assert.ok(result.reason.includes("no automatic rollback was attempted"));
+    assert.equal(calls.length, 0);
+  }
+});
+
+/** A throwaway repository with real git history, tagged per release. */
+function realRepository(build) {
+  const root = mkdtempSync(join(tmpdir(), "rollback-decision-"));
+  const git = (args) =>
+    execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "test",
+        GIT_AUTHOR_EMAIL: "test@example.invalid",
+        GIT_COMMITTER_NAME: "test",
+        GIT_COMMITTER_EMAIL: "test@example.invalid",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: root,
+      },
+    });
+  const write = (path, text) => {
+    mkdirSync(join(root, dirname(path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  try {
+    git(["init", "-q", "-b", "main"]);
+    git(["config", "commit.gpgsign", "false"]);
+    git(["config", "tag.gpgsign", "false"]);
+    return build({ git, write });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a migration renamed and edited to add a CONTRACT marker is a contract migration", () => {
+  const OLD = "apps/api/fastapi/alembic/versions/2026-11-30_widen.py";
+  const RENAMED = "apps/api/fastapi/alembic/versions/2026-12-02_widen.py";
+  const body = `revision = "abc"\ndown_revision = "zzz"\n\n\ndef upgrade():\n    pass\n${"# filler line\n".repeat(20)}`;
+  const contracts = realRepository(({ git, write }) => {
+    write(OLD, body);
+    git(["add", "."]);
+    git(["commit", "-q", "-m", "previous"]);
+    git(["tag", "v1.0.0"]);
+    git(["mv", OLD, RENAMED]);
+    write(
+      RENAMED,
+      `CONTRACT = {"expand_revision": "zzz", "contract_after": "2026-12-01"}\n${body}`
+    );
+    git(["add", "."]);
+    git(["commit", "-q", "-m", "failed"]);
+    git(["tag", "v1.1.0"]);
+    // Git itself sees a rename here; the check must not.
+    assert.ok(
+      git(["diff", "--name-status", "-M", "v1.0.0..v1.1.0"]).startsWith("R")
+    );
+    return contractMigrations("v1.0.0", "v1.1.0", git);
+  });
+  assert.deepEqual(contracts, [RENAMED]);
+});
+
+test("an added expand-only migration in a real history is not a contract migration", () => {
+  const contracts = realRepository(({ git, write }) => {
+    write("README", "x\n");
+    git(["add", "."]);
+    git(["commit", "-q", "-m", "previous"]);
+    git(["tag", "v1.0.0"]);
+    write(MAIN, 'revision = "new"\n');
+    git(["add", "."]);
+    git(["commit", "-q", "-m", "failed"]);
+    git(["tag", "v1.1.0"]);
+    return contractMigrations("v1.0.0", "v1.1.0", git);
+  });
+  assert.deepEqual(contracts, []);
 });
 
 test("release digests are the images tagged with the release, and the API is required", () => {

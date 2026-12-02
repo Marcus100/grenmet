@@ -495,9 +495,11 @@ as before.
 How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
 
 1. `deploy.yml` passes the failed `core.sh` phase to the pipeline as its
-   `failed_phase` output. Any phase other than `smoke` is left alone: the rolling
+   `failed_phase` output. Any other known phase is left alone: the rolling
    start already keeps the old container when a new one never becomes healthy,
-   and an earlier failure leaves the previous release serving.
+   and an earlier failure leaves the previous release serving. An unknown phase
+   (the deploy failed but reported none) opens the incident issue, says no
+   automatic rollback was attempted, and fails the run.
 2. The previous release is the highest published `vX.Y.Z` below the failed tag;
    drafts and prereleases are skipped.
 3. If any Alembic migration **added** between the two tags (the main history
@@ -505,10 +507,12 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    code may not run on the contracted schema ("Database" above). Expand-only
    migrations are safe to leave in place. A migration file the previous release
    already shipped was applied while it was live, so a later edit to it does not
-   count.
+   count. Rename detection is off, so a renamed (and possibly edited) migration
+   counts as added and is checked.
 4. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
-   finds the marker stops instead.
+   finds the marker stops instead. Only a marker written by the Actions bot
+   counts.
 
 On `rollback` it reads the digests production accepted for the previous release
 from its release image tags (`<image>:vX.Y.Z`; `publish-tags` sets them only
@@ -525,9 +529,12 @@ What a person still does:
 - **Approve the rollback deploy.** The `production` environment's required
   reviewer applies to the rollback too; the incident issue links the run. The
   pipeline waits up to two hours for it to finish and holds the `prod-pipeline`
-  queue meanwhile, so a newer release waits behind it.
+  queue meanwhile, so a newer release waits behind it. If the wait times out or
+  the job fails or is cancelled first, the job cancels the rollback run, so a
+  stale run can never be approved later on top of a newer release; the incident
+  says so, and the rollback is then done by hand if still needed.
 - **Read the `incident` issue.** It is opened or updated for every acceptance
-  failure, and GitHub notifies the repository's watchers, on the phone through
+  failure (and for a failure in an unknown phase), and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (no previous
   release, a contract migration, or already rolled back once) or failed. A stop
   or a failure fails the pipeline run.
