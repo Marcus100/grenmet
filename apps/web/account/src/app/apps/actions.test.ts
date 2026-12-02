@@ -17,10 +17,12 @@ class FakeAuthApiError extends Error {
 }
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/session", () => ({
+vi.mock("@barrelsgd/auth", () => ({
   isAuthApiError: (error: unknown) => error instanceof FakeAuthApiError,
-  readSessionCookie,
 }));
+vi.mock("@barrelsgd/auth/server", () => ({ readSessionCookie }));
+vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/account-apps", () => ({ joinAccountApp, leaveAccountApp }));
 
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
@@ -76,15 +78,17 @@ describe("apps actions", () => {
     );
   });
 
-  it("sends a signed-out visitor home without calling the API", async () => {
+  it("sends a signed-out visitor to the apps page, which asks for sign-in, without calling the API", async () => {
     readSessionCookie.mockResolvedValue(null);
-    expect(await destination(leaveAppFromAccount(form("events")))).toBe("/");
+    expect(await destination(leaveAppFromAccount(form("events")))).toBe(
+      "/apps"
+    );
     expect(leaveAccountApp).not.toHaveBeenCalled();
   });
 
   it("rejects an app key that is not a plain key", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    expect(await destination(leaveAppFromAccount(form("../x")))).toBe("/");
+    expect(await destination(leaveAppFromAccount(form("../x")))).toBe("/apps");
     expect(leaveAccountApp).not.toHaveBeenCalled();
   });
 
@@ -92,7 +96,7 @@ describe("apps actions", () => {
     readSessionCookie.mockResolvedValue("account-session");
     leaveAccountApp.mockRejectedValue(new FakeAuthApiError(401));
     expect(await destination(leaveAppFromAccount(form("events")))).toBe(
-      "/?session=expired"
+      "/signin?sign_in=expired&returnTo=%2Fapps"
     );
   });
 

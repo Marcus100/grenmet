@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
+import { AccountPage } from "@/components/account-page";
 import {
-  AccountLayout,
   SettingsRow,
   SettingsSection,
   StatusBadge,
-} from "@/components/account-layout";
-import { requireAccount } from "@/lib/account";
+} from "@/components/settings-rows";
+import { env } from "@/env";
 import { listMyTickets } from "@/lib/account-rewards";
-import { getAppHrefs } from "@/lib/app-links";
+import { requireSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Tickets — Barrels account" };
+export const metadata: Metadata = { title: "Tickets — Barrels" };
 export const dynamic = "force-dynamic";
 
 function when(iso: string): string {
@@ -21,13 +21,14 @@ function when(iso: string): string {
 }
 
 export default async function TicketsPage() {
-  const session = await requireAccount();
-  const tickets = await listMyTickets(session.access_token);
-  const eventsHref = getAppHrefs().events;
+  const session = await requireSession("/tickets");
+  const tickets = await listMyTickets(session.accessToken);
+  // The Events link is shown only when the deployment names the Events app.
+  const eventsHref = env.EVENTS_APP_URL ?? null;
 
   return (
-    <AccountLayout
-      current="/tickets"
+    <AccountPage
+      current="tickets"
       description="Your tickets from Barrels Events. Open Events to show a ticket's QR code at the door or to cancel one."
       title="Tickets"
     >
@@ -64,6 +65,6 @@ export default async function TicketsPage() {
           </SettingsRow>
         ))}
       </SettingsSection>
-    </AccountLayout>
+    </AccountPage>
   );
 }

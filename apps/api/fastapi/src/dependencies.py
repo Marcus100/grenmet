@@ -211,15 +211,19 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
-    if app is None:
-        from src.auth.privileged_mfa import require_privileged_mfa
+    from src.auth.privileged_mfa import require_privileged_mfa
 
+    if app is None:
         await require_privileged_mfa(session, user, token=token)
         return user
     from src.auth.eligibility import is_eligible_for_app
 
     if not await is_eligible_for_app(session=session, user=user, app_key=app):
         raise _unauthorized("Sign in to this app to continue")
+    # The same privileged-MFA gate as a full token (#2303): the handoff copies the
+    # sign-in session's MFA time onto the account-app session, so staff who signed
+    # in with their authenticator pass and staff without one are refused, as before.
+    await require_privileged_mfa(session, user, token=token, app_key=app)
     return user
 
 
@@ -352,6 +356,17 @@ async def remember_own_account_limit(
 
 
 RateLimitedOwnAccountUser = Annotated[User, Depends(remember_own_account_limit)]
+
+
+async def remember_own_account_any_limit(
+    request: Request, current_user: OwnAccountAnyUser
+) -> User:
+    """``OwnAccountAnyUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
 
 
 async def get_current_active_superuser(current_user: CurrentUser) -> User:

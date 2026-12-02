@@ -1,9 +1,12 @@
 "use server";
 
+import { isAuthApiError } from "@barrelsgd/auth";
+import { readSessionCookie } from "@barrelsgd/auth/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { joinAccountApp, leaveAccountApp } from "@/lib/account-apps";
-import { isAuthApiError, readSessionCookie } from "@/lib/session";
+import { getAuthConfig } from "@/lib/auth-config";
+import { reportError } from "@/lib/report-error";
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 
@@ -15,14 +18,17 @@ async function change(
   run: (app: string, token: string) => Promise<Notice>
 ): Promise<never> {
   const app = String(formData.get("app") ?? "");
-  const token = await readSessionCookie();
-  if (!(token && APP_KEY.test(app))) redirect("/");
+  const token = await readSessionCookie(getAuthConfig());
+  if (!(token && APP_KEY.test(app))) redirect("/apps");
   let notice: Notice;
   try {
     notice = await run(app, token);
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
-    if (error.status === 401) redirect("/?session=expired");
+    if (error.status === 401) {
+      redirect("/signin?sign_in=expired&returnTo=%2Fapps");
+    }
+    reportError(error, "account-apps");
     notice = "failed";
   }
   revalidatePath("/apps");

@@ -166,3 +166,13 @@ Same paper and ink values as `bookings.md`: ink/paper 17.74, secondary/paper
 
 Inter (`font-sans`, loaded in `src/app/layout.tsx`). Headings use
 `font-semibold`; body is 16 px.
+
+## Moved screens (#2272, ADR-0057)
+
+Apps, Access, Rewards and Tickets are sections of this app with the same blocks
+as Security: `SettingsSection` titles, `SettingsRow` rows, `StatusBadge` words
+and one navy primary action at most. Rewards keeps its check-in form first, then
+the streak, passport, achievements and cards. A section that cannot be read says
+so in one sentence and the rest of the page still works. The home page adds a
+Details block (username, member since) and, for a person who is not staff, the
+Staff tools request under the photo block.

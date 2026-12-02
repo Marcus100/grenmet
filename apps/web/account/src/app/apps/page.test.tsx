@@ -3,19 +3,22 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const listAccountApps = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/account", () => ({ requireAccount: vi.fn() }));
+vi.mock("@/lib/session", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/account-apps", () => ({ listAccountApps }));
-vi.mock("@/lib/session", () => ({
+vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie: vi.fn().mockResolvedValue("account-session"),
 }));
+vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 vi.mock("./actions", () => ({
   joinAppFromAccount: vi.fn(),
   leaveAppFromAccount: vi.fn(),
 }));
-vi.mock("@/components/account-layout", () => ({
-  AccountLayout: ({ children }: { children: React.ReactNode }) => (
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>
   ),
+}));
+vi.mock("@/components/settings-rows", () => ({
   SettingsSection: ({ children }: { children: React.ReactNode }) => (
     <section>{children}</section>
   ),

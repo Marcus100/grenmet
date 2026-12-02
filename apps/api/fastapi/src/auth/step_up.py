@@ -109,11 +109,15 @@ GMS_PORTAL_APP_KEY = "gaa-admin"
 async def require_step_up_on_console(
     session: AsyncSession, user: User, token: str
 ) -> None:
-    """Step-up for role writes, except the GMS portal's own app session (temporary).
+    """Step-up for a superuser's role writes, except the GMS portal's own session.
 
-    Every other caller needs a step-up, including another app's session and a token
-    with no session (``POST /auth/token``). Those cannot step up, so they get 403
-    ``step_up_required``. TODO(#2274, ADR-0070 step 6): delete the GMS exception."""
+    A delegated non-superuser manager (``user.manage``) is never asked: those routes
+    keep their permission checks (ADR-0070 section 6). A superuser on any other
+    session, or with a token that has no session (``POST /auth/token``), cannot step
+    up and gets 403 ``step_up_required``.
+    TODO(#2274, ADR-0070 step 6): delete the GMS portal exception."""
+    if not user.is_superuser:
+        return
     login_session = await _login_session(session, token)
     if (
         login_session is not None

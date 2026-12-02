@@ -3,19 +3,20 @@ import Link from "next/link";
 import { type AccountPagePath, accountPageHref } from "@/lib/account-links";
 
 /**
- * The account tab bar. Password, Security and Sessions moved to the account app
- * (ADR-0057), so those tabs link there; the rest are still served here.
+ * The account tab bar. Profile, Password, Security, Sessions, Apps, Tickets,
+ * Rewards and Access moved to the account app (ADR-0057), so those tabs link
+ * there. Organisations is still served here.
  */
 export const ACCOUNT_TABS = [
-  { href: "/", label: "Profile" },
+  { account: "/", label: "Profile" },
   { account: "/security/password", label: "Password" },
   { account: "/security", label: "Security" },
   { account: "/security/sessions", label: "Sessions" },
-  { href: "/apps", label: "Apps" },
+  { account: "/apps", label: "Apps" },
   { href: "/organisations", label: "Organisations" },
-  { href: "/tickets", label: "Tickets" },
-  { href: "/rewards", label: "Rewards" },
-  { href: "/access", label: "Access" },
+  { account: "/tickets", label: "Tickets" },
+  { account: "/rewards", label: "Rewards" },
+  { account: "/access", label: "Access" },
 ] as const satisfies ReadonlyArray<
   | { readonly href: string; readonly label: string }
   | { readonly account: AccountPagePath; readonly label: string }

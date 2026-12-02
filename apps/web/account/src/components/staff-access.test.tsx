@@ -2,7 +2,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ requestStaffAccessAction: vi.fn() }));
+vi.mock("@/app/staff-access/actions", () => ({
+  requestStaffAccessAction: vi.fn(),
+}));
 
 import { StaffAccess } from "./staff-access";
 

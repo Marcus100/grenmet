@@ -25,8 +25,8 @@ from src.auth import service, step_up, totp
 from src.auth.account_security import new_recovery_codes
 from src.auth.config import auth_settings
 from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.models import Permission, Role, User
 from src.auth.models import Session as LoginSession
-from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
@@ -387,9 +387,21 @@ async def test_gms_portal_session_superuser_keeps_role_writes_without_step_up(
     assert removed.json().get("code") != "step_up_required"
 
 
-@pytest.mark.parametrize("kind", ["bookings", "events", "sid-less"])
+async def _session_headers(
+    db: AsyncSession, kind: str, *, superuser: bool
+) -> dict[str, str]:
+    admin = await make_admin(
+        db, app_name=None if kind == "sid-less" else kind, superuser=superuser
+    )
+    if kind != "sid-less":
+        return admin.headers
+    token = create_access_token(admin.user.id, expires_delta=timedelta(minutes=5))
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("kind", ["bookings", "events", "hr", "sid-less"])
 @pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
-async def test_other_apps_and_sid_less_tokens_need_step_up_on_role_writes(
+async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
     async_client,
     db_async: AsyncSession,
     kind: str,
@@ -397,15 +409,43 @@ async def test_other_apps_and_sid_less_tokens_need_step_up_on_role_writes(
     path: str,
     body: object,
 ) -> None:
-    if kind == "sid-less":
-        admin = await make_admin(db_async)
-        token = create_access_token(admin.user.id, expires_delta=timedelta(minutes=5))
-        headers = {"Authorization": f"Bearer {token}"}
-    else:
-        headers = (await make_admin(db_async, app_name=kind)).headers
+    headers = await _session_headers(db_async, kind, superuser=True)
     response = await async_client.request(method, path, json=body, headers=headers)
     assert response.status_code == 403, response.text
     assert response.json().get("code") == "step_up_required"
+
+
+@pytest.mark.parametrize("kind", ["hr", "sid-less"])
+async def test_delegated_manager_is_never_asked_for_step_up(
+    async_client, db_async: AsyncSession, kind: str
+) -> None:
+    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    admin = await make_admin(
+        db_async, app_name=None if kind == "sid-less" else kind, superuser=False
+    )
+    role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
+    role.permissions.append(
+        Permission(
+            key="user.manage",
+            action="manage",
+            entity="user",
+            access="all",
+            description="Manage user accounts",
+        )
+    )
+    await db_async.refresh(admin.user, attribute_names=["roles"])
+    admin.user.roles.append(role)
+    db_async.add(role)
+    db_async.add(admin.user)
+    await db_async.commit()
+    headers = admin.headers
+    if kind == "sid-less":
+        token = create_access_token(admin.user.id, expires_delta=timedelta(minutes=5))
+        headers = {"Authorization": f"Bearer {token}"}
+    response = await async_client.delete(
+        f"/api/v1/auth/role-assignments/{ID}", headers=headers
+    )
+    assert response.status_code == 404, response.text
 
 
 async def test_gms_portal_non_superuser_is_still_refused_role_writes(
