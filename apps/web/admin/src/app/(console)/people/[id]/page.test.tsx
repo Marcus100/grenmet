@@ -1,0 +1,131 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  listPeople: vi.fn(),
+  listRoleAssignments: vi.fn(),
+  listRoles: vi.fn(),
+}));
+const gate = vi.hoisted(() => ({ requireGate: vi.fn() }));
+
+vi.mock("@/lib/roles-api", () => api);
+vi.mock("@/lib/staff-gate", () => gate);
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@barrelsgd/auth", () => ({
+  isAuthApiError: (error: unknown) =>
+    typeof error === "object" && error !== null && "status" in error,
+}));
+vi.mock("next/navigation", () => ({
+  redirect: () => {
+    throw new Error("NEXT_REDIRECT");
+  },
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+
+const { default: PersonPage } = await import("./page");
+
+const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
+const PATTERN_CONSOLE_STAFF = /console-staff/u;
+
+const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
+const ROW_PATTERN_1 = PATTERN_GRANT_REVOKE;
+
+const ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const ROLE_ID = "3f2b8c1e-9a4d-4e7f-8b2a-1c2d3e4f5a6b";
+const USER = {
+  id: ID,
+  email: "ada@example.org",
+  full_name: "Ada Lovelace",
+  is_active: true,
+  is_superuser: false,
+  registration_pending: false,
+};
+
+function params(id: string) {
+  return { params: Promise.resolve({ id }), searchParams: Promise.resolve({}) };
+}
+
+describe("person page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    gate.requireGate.mockResolvedValue({
+      status: "staff",
+      accessToken: "tok",
+      email: "me@barrels.gd",
+      name: "Me",
+    });
+    api.getUser.mockResolvedValue(USER);
+    api.listRoles.mockResolvedValue({
+      count: 1,
+      page: 1,
+      size: 100,
+      data: [
+        {
+          id: ROLE_ID,
+          name: "console-staff",
+          description: "",
+          permission_keys: [],
+          holder_count: 1,
+        },
+      ],
+    });
+    api.listRoleAssignments.mockResolvedValue({ count: 0, data: [] });
+    api.listPeople.mockResolvedValue({
+      count: 1,
+      page: 1,
+      size: 50,
+      data: [
+        {
+          id: ID,
+          full_name: "Ada Lovelace",
+          email: "ada@example.org",
+          status: "active",
+          is_superuser: false,
+          organisations: [],
+          role_names: ["console-staff"],
+          created_at: "2026-11-01T00:00:00Z",
+          last_login_at: null,
+        },
+      ],
+    });
+  });
+
+  it("shows the held role with a revoke control", async () => {
+    render(await PersonPage(params(ID)));
+    expect(screen.getByRole("heading", { name: "Ada Lovelace" })).toBeTruthy();
+    const row = screen.getByRole("row", { name: ROW_PATTERN_0 });
+    expect(row.textContent).toContain("Held");
+    expect(
+      screen.getByRole("button", { name: "Revoke console-staff" })
+    ).toBeTruthy();
+    expect(screen.getByText("Not a member of any organisation.")).toBeTruthy();
+  });
+
+  it("says the roles are unknown when the person cannot be matched in the list", async () => {
+    api.listPeople.mockResolvedValue({ count: 0, page: 1, size: 50, data: [] });
+    render(await PersonPage(params(ID)));
+    expect(screen.getByText("Unknown")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: ROW_PATTERN_1 })).toBeNull();
+  });
+
+  it("shows a fixed message for a section that fails, and keeps the rest", async () => {
+    api.listRoleAssignments.mockRejectedValue(
+      Object.assign(new Error("api"), { status: 500, detail: "down" })
+    );
+    render(await PersonPage(params(ID)));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "This could not be loaded. Reload the page to try again."
+    );
+    expect(screen.getByRole("row", { name: ROW_PATTERN_0 })).toBeTruthy();
+  });
+
+  it("is not found for an id that is not a UUID, without calling the API", async () => {
+    await expect(PersonPage(params("not-a-uuid"))).rejects.toThrow(
+      "NEXT_NOT_FOUND"
+    );
+    expect(api.getUser).not.toHaveBeenCalled();
+  });
+});

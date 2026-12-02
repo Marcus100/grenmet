@@ -1,0 +1,155 @@
+// Validation and wording for the roles and people screens (ADR-0070 sections 1, 3 and 6).
+// The API owns the rules and repeats them; this only refuses obvious mistakes before a
+// round trip, maps refusals to fixed wording and keeps typed values for the form. Only
+// fixed notice codes travel in URLs; API text is shown from form state, never a URL.
+
+export const ROLE_NAME_MAX = 100;
+export const ROLE_DESCRIPTION_MAX = 500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+export interface RoleFormValues {
+  description: string;
+  name: string;
+}
+
+export type RoleParse =
+  | { ok: true; value: RoleFormValues; values: RoleFormValues }
+  | { message: string; ok: false; values: RoleFormValues };
+
+function read(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+/** Trimmed values as typed, so a refused form can be refilled. */
+export function collectRoleValues(formData: FormData): RoleFormValues {
+  return {
+    description: read(formData, "description").trim(),
+    name: read(formData, "name").trim(),
+  };
+}
+
+export function parseRoleFields(formData: FormData): RoleParse {
+  const values = collectRoleValues(formData);
+  if (values.name.length === 0) {
+    return { message: "Enter a name for the role.", ok: false, values };
+  }
+  if (values.name.length > ROLE_NAME_MAX) {
+    return {
+      message: `The name can be ${ROLE_NAME_MAX} characters at most.`,
+      ok: false,
+      values,
+    };
+  }
+  if (values.description.length > ROLE_DESCRIPTION_MAX) {
+    return {
+      message: `The description can be ${ROLE_DESCRIPTION_MAX} characters at most.`,
+      ok: false,
+      values,
+    };
+  }
+  if (`${values.name}${values.description}`.includes("\u0000")) {
+    return {
+      message: "The fields contain a character that is not allowed.",
+      ok: false,
+      values,
+    };
+  }
+  return { ok: true, value: values, values };
+}
+
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
+
+/** Step-up (ADR-0070 section 3): the API answers 403 with `code="step_up_required"`. */
+// TODO(#2305): AuthApiError only keeps `detail` today, so this matches the detail text.
+// Once #2305 adds `code` to AuthApiError, match on `error.code === "step_up_required"`.
+const STEP_UP = /step_up_required/u;
+const NO_AUTHENTICATOR = /superuser_mfa_required|mfa_enrolment_required/u;
+
+// TODO(#2305): when the admin step-up code form is on dev, replace this wording with a
+// link to that form (it returns to the same page and never retries the action).
+export const STEP_UP_MESSAGE =
+  "This change needs a fresh authenticator code, so nothing was changed. Confirm with your authenticator and try again.";
+export const SET_UP_AUTHENTICATOR_MESSAGE =
+  "Set up your authenticator in account security before you change roles.";
+export const SIGN_IN_AGAIN_MESSAGE =
+  "Only a superuser with a two-step sign-in can change roles. Sign in again with your authenticator and try again.";
+
+/** Wording for a refused write, from the status and the API's one-line detail. */
+export function refusalFor(status: number, detail: string): string {
+  if (status === 403) {
+    if (STEP_UP.test(detail)) return STEP_UP_MESSAGE;
+    if (NO_AUTHENTICATOR.test(detail)) return SET_UP_AUTHENTICATOR_MESSAGE;
+    return SIGN_IN_AGAIN_MESSAGE;
+  }
+  if (status === 400 && detail.trim()) return detail;
+  if (status === 404) return "That role or person no longer exists.";
+  if (status === 422) return "Check the fields and try again.";
+  return "The change was not made. Try again.";
+}
+
+/** The fixed notice code for a refused write that is sent back in a redirect. */
+export function noticeCodeFor(status: number, detail: string): string {
+  if (status === 403) {
+    if (STEP_UP.test(detail)) return "step-up";
+    if (NO_AUTHENTICATOR.test(detail)) return "set-up-authenticator";
+    return "sign-in-again";
+  }
+  if (status === 404) return "not-found";
+  return "failed";
+}
+
+/** Fixed notices for the role and people pages. Nothing typed is reflected. */
+export const ROLE_NOTICES: Record<string, string> = {
+  "role-created": "Role created.",
+  "role-saved": "Role saved.",
+  "role-deleted": "Role deleted.",
+  "role-granted": "Role granted.",
+  "role-revoked": "Role revoked.",
+  "assignment-revoked": "Organisation role revoked.",
+  "person-not-found": "No person has that email address.",
+  "step-up": STEP_UP_MESSAGE,
+  "set-up-authenticator": SET_UP_AUTHENTICATOR_MESSAGE,
+  "sign-in-again": SIGN_IN_AGAIN_MESSAGE,
+  "not-found": "That role or person no longer exists.",
+  failed: "The change was not made. Nothing changed. Try again.",
+};
+
+export function roleNoticeFor(code: string | undefined): string | null {
+  return code && Object.hasOwn(ROLE_NOTICES, code)
+    ? (ROLE_NOTICES[code] ?? null)
+    : null;
+}
+
+/** State of the create, edit and delete forms (useActionState). `attempt` remounts the
+ * fields so they show the values that were sent, including after a refusal. */
+export interface RoleFormState {
+  attempt: number;
+  message: string | null;
+  notice: string | null;
+  values: RoleFormValues;
+}
+
+export const EMPTY_ROLE_VALUES: RoleFormValues = { description: "", name: "" };
+
+export function emptyRoleState(
+  values: RoleFormValues = EMPTY_ROLE_VALUES
+): RoleFormState {
+  return { attempt: 0, message: null, notice: null, values };
+}
+
+/** The next form state after a submit: bump the attempt, keep the sent values. */
+export function nextRoleState(
+  previous: RoleFormState,
+  patch: Partial<Omit<RoleFormState, "attempt">>
+): RoleFormState {
+  return {
+    attempt: previous.attempt + 1,
+    message: null,
+    notice: null,
+    values: previous.values,
+    ...patch,
+  };
+}
