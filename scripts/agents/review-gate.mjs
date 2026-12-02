@@ -102,6 +102,20 @@ const BOLD_LINE = /^\*\*[^<*][^*]*\*\*$/u;
 const PR_NUMBER = /^\d+$/u;
 const QUOTE_PREFIX = /^> ?/gmu;
 const HTML_TAG = /<[^>]*>/gu;
+
+/** Applies `step` until the text stops changing, so a removal cannot leave a
+ * new `<!--` or tag behind (for example `<!<!-- -->-- hidden -->`). */
+const untilStable = (text, step) => {
+  let current = text;
+  while (true) {
+    const next = step(current);
+    if (next === current) return current;
+    current = next;
+  }
+};
+/** Text with every HTML tag replaced by `replacement`, repeated until none is left. */
+const stripTags = (text, replacement) =>
+  untilStable(text, (value) => value.replace(HTML_TAG, replacement));
 const MARKDOWN = /[*_`]/gu;
 // A finding in a CodeRabbit review body (outside-diff or duplicate sections):
 // <summary><strong>…</picture> Major</strong> · Title · <code>file.ts:96-105</code></summary>
@@ -123,7 +137,12 @@ const short = (sha) => (sha ?? "").slice(0, 9);
 const after = (a, b) => String(a ?? "") >= String(b ?? "");
 /** Text without HTML comments, including one left open to the end. */
 export const stripComments = (text) =>
-  (text ?? "").replace(HTML_COMMENT, "").replace(OPEN_COMMENT, "");
+  untilStable(text ?? "", (value) =>
+    untilStable(value, (inner) => inner.replace(HTML_COMMENT, "")).replace(
+      OPEN_COMMENT,
+      ""
+    )
+  );
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
 export function makeApi(exec = execFileSync) {
@@ -613,9 +632,9 @@ export function severity(body) {
   const header = stripComments(body)
     .split("\n")
     .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith("<!--"))
-    ?.replace(HTML_TAG, " ");
-  return SEVERITY.exec(header ?? "")?.[1]?.toLowerCase() ?? "unknown";
+    .find((line) => line.length > 0 && !line.startsWith("<!--"));
+  const text = stripTags(header ?? "", " ");
+  return SEVERITY.exec(text)?.[1]?.toLowerCase() ?? "unknown";
 }
 
 function findingTitle(body) {
@@ -637,7 +656,7 @@ export function parseReviewBody(review) {
       kind: "outside diff",
       level,
       path,
-      title: title.replace(HTML_TAG, ""),
+      title: stripTags(title, ""),
     });
   const files = [...text.matchAll(ADDITIONAL_FILE)];
   const sections = [...text.matchAll(SECTION_COUNT)];

@@ -38,6 +38,7 @@ import {
   render,
   runGate,
   severity,
+  stripComments,
   unparsedBodies,
 } from "./review-gate.mjs";
 
@@ -1448,4 +1449,15 @@ test("'Fixed in <sha> (<path>)' accepts a fix in another file the commit changed
     reviewComments: [finding(1, "Major")],
   });
   assert.equal(checkCodeRabbit(wrongPath).status, "FAIL");
+});
+
+test("comment stripping cannot be fooled by a comment split around another", () => {
+  // One pass of the regex would remove the inner comment and rebuild `<!--`.
+  assert.equal(stripComments("a<!<!-- x -->-- hidden -->b"), "ab");
+  assert.equal(stripComments("a<!-<!-- -->- open to the end"), "a");
+  assert.equal(stripComments("plain"), "plain");
+});
+
+test("severity strips nested tags before reading the label", () => {
+  assert.equal(severity("<<b>b>Major</b> issue"), "major");
 });
