@@ -21,6 +21,8 @@ from src.organisations.models import MembershipRole
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
+pytestmark = pytest.mark.mfa_step_up_gate
+
 BASE = "/api/v1/auth/admin"
 
 
