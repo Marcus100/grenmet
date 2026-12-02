@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({
+    children,
+    title,
+  }: {
+    children: React.ReactNode;
+    title: string;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      {children}
+    </main>
+  ),
+}));
+vi.mock("@/lib/session", () => ({
+  requireSession: vi.fn(async () => ({ accessToken: "token" })),
+}));
+vi.mock("./delete-account-form", () => ({
+  DeleteAccountForm: () => <form aria-label="Delete form" />,
+}));
+
+import DeleteAccountPage from "./page";
+
+const EVERY_SIGN_IN = /Every sign-in on every device/u;
+const ANONYMOUS_RECORD = /anonymous record/u;
+const UNLESS_ERASED = /unless you ask below/u;
+
+describe("DeleteAccountPage", () => {
+  it("explains what is removed and what is kept before the form", async () => {
+    render(await DeleteAccountPage());
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Delete my account" })
+    ).toBeInTheDocument();
+    const removed = screen.getByRole("region", { name: "What is removed" });
+    expect(within(removed).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(within(removed).getByText(EVERY_SIGN_IN)).toBeInTheDocument();
+    const kept = screen.getByRole("region", { name: "What is kept" });
+    expect(within(kept).getByText(ANONYMOUS_RECORD)).toBeInTheDocument();
+    expect(within(kept).getByText(UNLESS_ERASED)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Change your notification preferences" })
+    ).toHaveAttribute("href", "/notifications");
+    expect(
+      screen.getByRole("form", { name: "Delete form" })
+    ).toBeInTheDocument();
+  });
+});

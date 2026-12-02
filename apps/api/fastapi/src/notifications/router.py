@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from src.dependencies import CurrentUser, SessionDep
+from src.dependencies import CurrentUser, OwnAccountUser, SessionDep
 from src.models import ApiError
 from src.pagination import PaginatedResponse, PaginationDep
 
@@ -98,7 +98,7 @@ async def mark_all_notifications_read(
     responses={401: {"model": ApiError, "description": "Not signed in"}},
 )
 async def read_notification_preferences(
-    *, session: SessionDep, current_user: CurrentUser
+    *, session: SessionDep, current_user: OwnAccountUser
 ) -> Any:
     return await service.list_preferences(session=session, user=current_user)
 
@@ -119,7 +119,7 @@ async def read_notification_preferences(
 async def update_notification_preferences(
     *,
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: OwnAccountUser,
     payload: NotificationPreferenceUpdateList,
 ) -> Any:
     return await service.update_preferences(
