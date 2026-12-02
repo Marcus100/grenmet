@@ -22,11 +22,13 @@ import {
   confirmBooking,
   declineBooking,
   findOrganisation,
+  getBooking,
   getBusinessTimezone,
   markCompleted,
   markDepositReceived,
   markNoShow,
   recordManualDeposit,
+  recordWipayRefund,
   rescheduleBooking,
   setCustomerNotes,
   undoDepositReceived,
@@ -85,7 +87,7 @@ type Call = (
   accessToken: string,
   organisationId: string,
   bookingId: string
-) => Promise<BookingStudioDetail>;
+) => Promise<BookingStudioDetail | null>;
 
 /**
  * Session, organisation and role checks, then one API call. Anything the API
@@ -116,7 +118,7 @@ async function run(
   if (!session) {
     redirect(`/signin?${new URLSearchParams({ returnTo })}`);
   }
-  let detail: BookingStudioDetail;
+  let detail: BookingStudioDetail | null;
   try {
     const org = await findOrganisation(session.accessToken, orgSlug);
     if (!org) {
@@ -145,14 +147,17 @@ async function run(
     return fail(failure);
   }
   refresh(orgSlug, bookingId);
-  if (options.warnOnFailedRefund && refundFailed(detail)) {
+  if (options.warnOnFailedRefund && detail && refundFailed(detail)) {
     return {
       status: "success",
       warning: true,
       message: `${done} The deposit refund failed; refund it by hand.`,
     };
   }
-  return { status: "success", message: options.doneFor?.(detail) ?? done };
+  return {
+    status: "success",
+    message: (detail && options.doneFor?.(detail)) || done,
+  };
 }
 
 /**
@@ -627,6 +632,143 @@ export async function markDepositReceivedAction(
           : {}),
       }),
     { failure: depositReceivedFailure }
+  );
+}
+
+const wipayRefundSchema = z.object({
+  amount: z
+    .string()
+    .trim()
+    .regex(
+      /^\d+(\.\d{1,2})?$/u,
+      "Enter the amount in dollars and cents, such as 53.00."
+    ),
+  wipayReference: z
+    .string()
+    .trim()
+    .min(1, "Enter the refund's reference from the WiPay dashboard.")
+    .max(64, "Keep the WiPay reference to 64 characters or fewer.")
+    .regex(
+      /^[A-Za-z0-9._-]+$/u,
+      "The WiPay reference has letters, digits, dots, hyphens and underscores only."
+    ),
+  refundedOn: z.string().refine(isDay, "Choose the day the refund was made."),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Give the reason, at least 3 characters.")
+    .max(500, "Keep the reason to 500 characters or fewer."),
+});
+
+/** Dollars and cents as minor units: "53.5" is 5350, "53" is 5300. */
+function toMinorUnits(amount: string): number {
+  const [whole = "0", cents = ""] = amount.split(".");
+  return Number(whole) * 100 + Number(cents.padEnd(2, "0"));
+}
+
+/**
+ * The API's refusals for a WiPay refund, in the words staff need. The shared mapper says
+ * "This booking has already changed" for every 409, which is wrong here, so each refusal
+ * is told by the API's detail. Anything else falls back to the shared wording.
+ */
+function wipayRefundFailure(error: unknown): StudioFailure | null {
+  if (!ResponseError.is(error)) {
+    return null;
+  }
+  const detail = detailText(error.data);
+  if (error.status === 409) {
+    if (detail.includes("another amount or day")) {
+      return {
+        kind: "conflict",
+        message:
+          "That WiPay reference is already recorded with another amount or day.",
+        nextStep:
+          "Check the amount and the day in the WiPay dashboard, then record it again or leave it.",
+      };
+    }
+    if (detail.includes("already recorded on another payment")) {
+      return {
+        kind: "conflict",
+        message:
+          "That WiPay reference is already recorded on another payment of this business.",
+        nextStep:
+          "Check the reference in the WiPay dashboard; each refund needs its own reference.",
+      };
+    }
+    if (detail.includes("Only a WiPay payment")) {
+      return {
+        kind: "invalid",
+        message: "Only a WiPay payment has its refund recorded here.",
+        nextStep: "Refund this payment through its own refund route.",
+      };
+    }
+    return null;
+  }
+  if (error.status === 422) {
+    if (detail.includes("cannot be in the future")) {
+      return {
+        kind: "invalid",
+        message: "The day the refund was made cannot be in the future.",
+        nextStep: "Choose the day the refund was actually made.",
+      };
+    }
+    if (detail.includes("can still be refunded")) {
+      return {
+        kind: "invalid",
+        message:
+          "That amount is more than what is left to refund on this payment.",
+        nextStep:
+          "Enter a smaller amount. The Studio shows what is still refundable.",
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Records a refund the business made in its WiPay dashboard (WiPay has no refund
+ * API). The amount is typed in dollars and cents and sent in minor units; the API
+ * refuses an amount above what is left of the capture, and a reference that was
+ * already recorded with another amount or day.
+ */
+export async function recordWipayRefundAction(
+  orgSlug: string,
+  bookingId: string,
+  intentId: string,
+  _previous: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const text = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const parsed = wipayRefundSchema.safeParse({
+    amount: text("amount"),
+    wipayReference: text("wipayReference"),
+    refundedOn: text("refundedOn"),
+    reason: text("reason"),
+  });
+  if (!parsed.success) {
+    return invalid(parsed.error.issues[0]?.message ?? "Check the form.");
+  }
+  const amountMinor = toMinorUnits(parsed.data.amount);
+  if (amountMinor <= 0) {
+    return invalid("The amount refunded must be more than zero.");
+  }
+  return await run(
+    orgSlug,
+    bookingId,
+    "WiPay refund recorded.",
+    async (token, org, id) => {
+      await recordWipayRefund(token, org, intentId, {
+        amountMinor,
+        wipayReference: parsed.data.wipayReference,
+        refundedOn: parsed.data.refundedOn,
+        reason: parsed.data.reason,
+      });
+      return await getBooking(token, org, id);
+    },
+    { failure: wipayRefundFailure }
   );
 }
 

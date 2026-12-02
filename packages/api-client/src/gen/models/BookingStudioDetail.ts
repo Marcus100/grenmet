@@ -146,6 +146,10 @@ export type BookingStudioDetail = {
    * @description The payments intent for the deposit, to record a manual payment.
    */
   deposit_intent_id: string | null;
+  /**
+   * @description The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when there is one. Staff record a WiPay dashboard refund only for `wipay`.
+   */
+  deposit_provider?: string | null;
   deposit_captured_minor: number;
   deposit_refunded_minor: number;
   events: BookingStudioEvent[];

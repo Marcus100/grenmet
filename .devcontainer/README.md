@@ -4,6 +4,8 @@ Open the repository in VS Code using **Dev Containers: Reopen in Container**. Ru
 
 Source files are shared. Each dev container has its own named volumes for the root and every workspace `node_modules`, the root Python `.venv`, Next.js `.next` directories and the root Turbo cache. Both `/workspace` and the host-path mirror use those same container-only volumes. Dependency checks remain enabled. A new container installs frozen Node dependencies and the FastAPI Python workspace (including development tools) before VS Code attaches. Python 3.14.7 lives in the image; the virtual environment never references the host interpreter. A new container installs its dependencies once; subsequent installs are needed when dependencies change. The host keeps its own installation and caches.
 
+The container's pnpm store stays in the repository at `/workspace/.pnpm-store`, set by `pnpm_config_store_dir` in `containerEnv` (pnpm 12 ignores `npm_config_store_dir`). The host does not use that directory: `pnpm-workspace.yaml` sets no `storeDir`, so every host checkout and worktree shares pnpm's user store (`~/.local/share/pnpm/store`). The container's `node_modules` volumes sit on other filesystems than any store, so pnpm copies packages into them instead of hard-linking, as it did before.
+
 ## Apply this change
 
 1. Save your files. In VS Code, run **Dev Containers: Rebuild Container** from the Command Palette. Let the post-create install finish. Host application containers and database volumes are independent of this rebuild.

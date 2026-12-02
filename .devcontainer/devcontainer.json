@@ -184,7 +184,11 @@
   // .claude.json next to .credentials.json inside that volume, so logins stick.
   // DISABLE_AUTOUPDATER: Claude Code is pinned in the Dockerfile and the npm
   // prefix is root-owned, so self-update can only fail; bump the pin instead.
+  // pnpm_config_store_dir keeps the container's pnpm store in the repo, where
+  // it was before pnpm-workspace.yaml dropped storeDir so that host worktrees
+  // share the user store. pnpm 12 reads pnpm_config_*, not npm_config_*.
   "containerEnv": {
+    "pnpm_config_store_dir": "/workspace/.pnpm-store",
     "CLAUDE_CONFIG_DIR": "/home/node/.claude",
     "DISABLE_AUTOUPDATER": "1",
     "GRENMET_HOST_WORKSPACE": "${localWorkspaceFolder}"

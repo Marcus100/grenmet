@@ -1,0 +1,317 @@
+"""Admin-zone roles, role grants and people (ADR-0070 steps 1 and 6, issue #2274).
+
+Legacy ``/auth/roles``, ``/auth/role-assignments`` and ``/auth/users`` stay as they
+are. Role definitions and grants need a superuser with an authenticator
+(``MfaAdminUser``); the people list admits ``user.read.all`` holders while the
+``admin-console-roles`` flag is on and superusers only while it is off.
+"""
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Response, status
+
+from src.auth import admin_service, service
+from src.auth.admin_schemas import (
+    AdminPersonPublic,
+    AdminRoleHolderGrant,
+    AdminRolePublic,
+    PersonStatus,
+)
+from src.auth.schemas import (
+    RoleCreate,
+    RoleUpdate,
+    UserRoleAssignmentCreate,
+    UserRoleAssignmentPublic,
+    UserRoleAssignmentsPublic,
+)
+from src.dependencies import AdminUser, CurrentUser, MfaAdminUser, SessionDep
+from src.models import ApiError
+from src.openapi_responses import AUTHENTICATED
+from src.pagination import PaginatedResponse, PaginationDep
+
+router = APIRouter(prefix="/auth/admin", tags=["admin-roles"])
+
+_NOT_SUPERUSER: dict[int | str, dict[str, Any]] = {
+    status.HTTP_403_FORBIDDEN: {
+        "model": ApiError,
+        "description": "Not a superuser, or no authenticator enrolled",
+    }
+}
+
+
+async def _assignments_public(
+    session: SessionDep, assignments: list[Any]
+) -> list[UserRoleAssignmentPublic]:
+    """One query for the live set of every holder, not one per row."""
+    active = await admin_service.active_assignment_ids(
+        session, list({a.user_id for a in assignments})
+    )
+    return [
+        UserRoleAssignmentPublic.model_validate(a, from_attributes=True).model_copy(
+            update={"is_effective": a.id in active}
+        )
+        for a in assignments
+    ]
+
+
+# Roles ----------------------------------------------------------------------
+
+
+@router.get(
+    "/roles",
+    response_model=PaginatedResponse[AdminRolePublic],
+    summary="List role definitions",
+    description="Every role with its permission keys and how many people hold it. Superusers only.",
+    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+)
+async def admin_list_roles(
+    session: SessionDep, _admin: AdminUser, pagination: PaginationDep
+) -> Any:
+    roles, count = await admin_service.list_roles(
+        session, skip=pagination.skip, limit=pagination.limit
+    )
+    return PaginatedResponse(
+        data=roles, count=count, page=pagination.page, size=pagination.size
+    )
+
+
+@router.get(
+    "/roles/{role_id}",
+    response_model=AdminRolePublic,
+    summary="Get a role definition",
+    description="One role with its permission keys and holder count. Superusers only.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
+    },
+)
+async def admin_read_role(
+    session: SessionDep, _admin: AdminUser, role_id: uuid.UUID
+) -> Any:
+    return await admin_service.get_role(session, role_id)
+
+
+# step-up: added with ADR-0070 step 2 (role definition writes below)
+@router.post(
+    "/roles",
+    response_model=AdminRolePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a role definition",
+    description="Superuser with an authenticator only. Audited as role_create.",
+    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+)
+async def admin_create_role(
+    *, session: SessionDep, admin: MfaAdminUser, role_in: RoleCreate
+) -> Any:
+    role_id = await admin_service.create_role(session, admin, role_in)
+    return await admin_service.get_role(session, role_id)
+
+
+# step-up: added with ADR-0070 step 2
+@router.patch(
+    "/roles/{role_id}",
+    response_model=AdminRolePublic,
+    summary="Update a role definition",
+    description="Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
+    },
+)
+async def admin_update_role(
+    *,
+    session: SessionDep,
+    admin: MfaAdminUser,
+    role_id: uuid.UUID,
+    role_in: RoleUpdate,
+) -> Any:
+    await admin_service.update_role(session, admin, role_id, role_in)
+    return await admin_service.get_role(session, role_id)
+
+
+# step-up: added with ADR-0070 step 2
+@router.delete(
+    "/roles/{role_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a role definition",
+    description="Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Role is still held",
+        },
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
+    },
+)
+async def admin_delete_role(
+    *, session: SessionDep, admin: MfaAdminUser, role_id: uuid.UUID
+) -> Response:
+    await admin_service.delete_role(session, admin, role_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# Role grants ------------------------------------------------------------------
+
+
+@router.get(
+    "/role-assignments",
+    response_model=UserRoleAssignmentsPublic,
+    summary="List role assignments of a person",
+    description="Organisation role assignments held by one person, in every organisation. Superusers only.",
+    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+)
+async def admin_list_role_assignments(
+    session: SessionDep, _admin: AdminUser, user_id: uuid.UUID
+) -> Any:
+    assignments = await service.get_user_role_assignments(
+        session=session, user_id=user_id
+    )
+    return UserRoleAssignmentsPublic(
+        data=await _assignments_public(session, assignments),
+        count=len(assignments),
+    )
+
+
+# step-up: added with ADR-0070 step 2
+@router.post(
+    "/role-assignments",
+    response_model=UserRoleAssignmentPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Grant an organisation role assignment",
+    description="Grant a role in any organisation. Superuser with an authenticator only. Audited as role_grant.",
+    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+)
+async def admin_grant_role_assignment(
+    *,
+    session: SessionDep,
+    admin: MfaAdminUser,
+    assignment_in: UserRoleAssignmentCreate,
+) -> Any:
+    assignment = await admin_service.grant_assignment(session, admin, assignment_in)
+    return (await _assignments_public(session, [assignment]))[0]
+
+
+# step-up: added with ADR-0070 step 2
+@router.delete(
+    "/role-assignments/{assignment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke an organisation role assignment",
+    description="Revoke any assignment. Superuser with an authenticator only. Audited as role_revoke.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Role assignment not found",
+        },
+    },
+)
+async def admin_revoke_role_assignment(
+    *, session: SessionDep, admin: MfaAdminUser, assignment_id: uuid.UUID
+) -> Response:
+    await admin_service.revoke_assignment(session, admin, assignment_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# step-up: added with ADR-0070 step 2
+@router.put(
+    "/people/{user_id}/roles/{role_id}",
+    response_model=AdminRoleHolderGrant,
+    summary="Grant a role to a person without an organisation",
+    description="Plain role link, the way console roles are granted (ADR-0070 section 1). Idempotent. Superuser with an authenticator only. Audited as role_grant.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Person or role not found",
+        },
+    },
+)
+async def admin_grant_role_link(
+    *,
+    session: SessionDep,
+    admin: MfaAdminUser,
+    user_id: uuid.UUID,
+    role_id: uuid.UUID,
+) -> Any:
+    await admin_service.grant_role_link(
+        session, admin, user_id=user_id, role_id=role_id
+    )
+    return AdminRoleHolderGrant(user_id=user_id, role_id=role_id, granted=True)
+
+
+# step-up: added with ADR-0070 step 2
+@router.delete(
+    "/people/{user_id}/roles/{role_id}",
+    response_model=AdminRoleHolderGrant,
+    summary="Revoke a plain role link from a person",
+    description="Idempotent. Superuser with an authenticator only. Audited as role_revoke.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Person or role not found",
+        },
+    },
+)
+async def admin_revoke_role_link(
+    *,
+    session: SessionDep,
+    admin: MfaAdminUser,
+    user_id: uuid.UUID,
+    role_id: uuid.UUID,
+) -> Any:
+    await admin_service.revoke_role_link(
+        session, admin, user_id=user_id, role_id=role_id
+    )
+    return AdminRoleHolderGrant(user_id=user_id, role_id=role_id, granted=False)
+
+
+# People ---------------------------------------------------------------------
+
+
+@router.get(
+    "/people",
+    response_model=PaginatedResponse[AdminPersonPublic],
+    summary="List people across organisations",
+    description=(
+        "Every account with its organisations, roles and status, newest first. "
+        "Search matches name, email and username; filter by status. Needs "
+        "user.read.all while the admin-console-roles flag is on, a superuser while "
+        "it is off. Returns no secrets. Every read is audited as people_read."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+        },
+    },
+)
+async def admin_list_people(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    search: Annotated[str | None, Query(max_length=100)] = None,
+    person_status: Annotated[PersonStatus | None, Query(alias="status")] = None,
+) -> Any:
+    await admin_service.require_people_reader(session, current_user)
+    people, count = await admin_service.list_people(
+        session,
+        current_user,
+        search=search,
+        status=person_status,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return PaginatedResponse(
+        data=people, count=count, page=pagination.page, size=pagination.size
+    )

@@ -22,7 +22,12 @@ from src.auth.email_verification import is_email_verified
 from src.auth.models import User
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
-from src.utils.email_hash import hash_email, hash_email_variant, normalise_email
+from src.utils.email_hash import (
+    hash_account_id,
+    hash_email,
+    hash_email_variant,
+    normalise_email,
+)
 from src.webhooks_out import service as webhook_service
 
 from . import references
@@ -461,8 +466,45 @@ async def merge_contacts(
         raise ContactMergeError("A contact cannot be merged into itself")
     keep = await get_contact(session, organisation_id, keep_id)
     drop = await get_contact(session, organisation_id, drop_id)
+    # Lock both contacts in id order before any customer row is touched. A notes save
+    # and an erase take the contact first, so a merge that took customers first could
+    # deadlock with them (#2236). populate_existing re-reads both, so the erased check
+    # sees what an erase committed while this merge waited.
+    (
+        await session.scalars(
+            select(Contact)
+            .where(Contact.id.in_([keep.id, drop.id]))
+            .order_by(Contact.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).all()
     if keep.erased_at is not None or drop.erased_at is not None:
         raise ContactErasedError
+    # One column holds one deleted-account handle, and an erasure request for that
+    # account reaches a contact only through it. A merge that would drop a handle
+    # (two different handles, or a handle beside a live link) is refused rather than
+    # losing it silently (#2092).
+    handles = {
+        value
+        for value in (keep.former_user_id, drop.former_user_id)
+        if value is not None
+    }
+    if len(handles) > 1:
+        raise ContactMergeError(
+            "Both contacts were kept for different deleted accounts, and one contact "
+            "can keep only one of those links. Erase the contact whose details you no "
+            "longer need (erasure removes its link) and keep the other contact as it "
+            "is. Erased contacts cannot be merged, so do not merge afterwards."
+        )
+    if handles and (keep.user_id or drop.user_id) is not None:
+        raise ContactMergeError(
+            "One contact is kept for a deleted account and the other is linked to a "
+            "live account. Keeping both would let that deleted account's erasure reach "
+            "the live account's record. Erase the contact kept for the deleted account "
+            "(erasure removes its link) and keep the other contact as it is. Erased "
+            "contacts cannot be merged, so do not merge afterwards."
+        )
     audit_service.set_actor(session, actor.id)
     await session.execute(
         update(ContactConsent)
@@ -543,6 +585,9 @@ async def erase_contact(
     transaction (``references.erase_all``), and the mail addressed to the contact
     is deleted (queued) or redacted (sent) by ``address_log.clear_contact_mail``.
     """
+    # Lock the row and re-read it: a save in another domain that holds this contact
+    # (bookings' private notes, #2071) finishes first, and this erase sees its result.
+    await session.refresh(contact, with_for_update=True)
     if contact.erased_at is not None:
         # Erasing again applies today's rules: a domain hook registered after this
         # contact was erased must reach its copies too (#2028). The hooks are
@@ -571,6 +616,15 @@ async def erase_contact(
     contact.email_variant_hash = None
     contact.name = None
     contact.phone = None
+    # Keep only a keyed hash of the linked account (#2235): the orders still point at
+    # the account, and the hash finds them after the account changes its email. The raw
+    # id is cleared with the link.
+    # A re-erasure with no current link keeps the hash it already has: a revived contact
+    # keeps its hash (only erased contacts are matched), so the erased account stays
+    # hidden. A new link replaces it, the most recent account (see docs/security.md).
+    linked_account = contact.user_id or contact.former_user_id
+    if linked_account is not None:
+        contact.erased_account_hash = hash_account_id(linked_account)
     contact.user_id = None
     contact.former_user_id = None
     contact.erased_at = utc_now()

@@ -1472,6 +1472,13 @@ class BookingStudioDetail(BaseModel):
     deposit_intent_id: uuid.UUID | None = Field(
         description="The payments intent for the deposit, to record a manual payment."
     )
+    deposit_provider: str | None = Field(
+        default=None,
+        description=(
+            "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when "
+            "there is one. Staff record a WiPay dashboard refund only for `wipay`."
+        ),
+    )
     deposit_captured_minor: int
     deposit_refunded_minor: int
     events: list[BookingStudioEvent]

@@ -63,11 +63,12 @@ def _holder_name(
     ticket: Ticket,
     view: buyer_contacts.BuyerView,
     names: dict[uuid.UUID, str],
+    erased: set[uuid.UUID],
 ) -> str | None:
-    """The name the door shows for a ticket. An erased buyer shows nothing; a linked
-    order shows its contact; otherwise the ticket holder's account name, else the
-    order's own copy."""
-    if view.erased:
+    """The name the door shows for a ticket. An erased buyer shows nothing, nor does
+    an account whose email is an erased contact (#2103); a linked order shows its
+    contact; otherwise the ticket holder's account name, else the order's own copy."""
+    if view.erased or ticket.user_id in erased:
         return None
     if view.linked and view.name is not None:
         return view.name
@@ -125,15 +126,22 @@ async def admit_ticket(
     assert tier is not None
     assert order is not None
     organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
+    erased_buyers = await buyer_contacts.erased_accounts(
+        db, organisation_id, [ticket.user_id, order.user_id]
+    )
     view = buyer_contacts.buyer_view(
         order,
         await buyer_contacts.load_buyer_contacts(db, organisation_id, [order]),
+        erased_buyers,
     )
     existing = await db.scalar(
         select(Admission).where(Admission.ticket_id == ticket.id)
     )
     if existing is not None:
         names = await _names(db, {ticket.user_id, existing.admitted_by})
+        erased = await buyer_contacts.erased_accounts(
+            db, organisation_id, [ticket.user_id]
+        )
         if (
             body.idempotency_key is not None
             and existing.idempotency_key == body.idempotency_key
@@ -143,7 +151,7 @@ async def admit_ticket(
                 tier.name,
                 existing,
                 names,
-                holder=_holder_name(ticket, view, names),
+                holder=_holder_name(ticket, view, names, erased),
                 repeat=True,
             )
         who = names.get(existing.admitted_by, "door staff")
@@ -184,12 +192,13 @@ async def admit_ticket(
     )
     await db.commit()
     names = await _names(db, {ticket.user_id, user.id})
+    erased = await buyer_contacts.erased_accounts(db, organisation_id, [ticket.user_id])
     return _result(
         ticket,
         tier.name,
         admission,
         names,
-        holder=_holder_name(ticket, view, names),
+        holder=_holder_name(ticket, view, names, erased),
         repeat=False,
     )
 
@@ -238,13 +247,21 @@ async def manifest(
     contacts = await buyer_contacts.load_buyer_contacts(
         db, organisation_id, [row[3] for row in rows]
     )
+    erased = await buyer_contacts.erased_accounts(
+        db,
+        organisation_id,
+        [row[0].user_id for row in rows] + [row[3].user_id for row in rows],
+    )
     entries = sorted(
         (
             schemas.ManifestRow(
                 ticket_id=row[0].id,
                 code=tickets.display_code(row[0].code),
                 holder_name=_holder_name(
-                    row[0], buyer_contacts.buyer_view(row[3], contacts), names
+                    row[0],
+                    buyer_contacts.buyer_view(row[3], contacts, erased),
+                    names,
+                    erased,
                 ),
                 tier_name=row[1],
                 admitted_at=row[2],

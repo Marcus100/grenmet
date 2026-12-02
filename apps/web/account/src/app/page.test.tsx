@@ -13,6 +13,11 @@ import {
 import { reportError } from "@/lib/report-error";
 import AccountHomePage from "./page";
 
+// The security read feeds only the "confirm your email" line; stubbed here.
+vi.mock("./security/actions", () => ({
+  loadSecurity: vi.fn(async () => ({ email_verified: true })),
+}));
+
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
@@ -45,9 +50,22 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+const USER = {
+  created_at: "2026-10-07T08:00:00Z",
+  email: "kezia@example.com",
+  first_name: "kezia",
+  full_name: "kezia",
+  id: "11111111-1111-4111-8111-111111111111",
+  last_name: "",
+  registration_pending: false,
+  updated_at: "2026-10-07T08:00:00Z",
+  username: "kezia",
+};
+
 function serve(profile: Response, photo: Response): void {
   server.use(
     http.get(`${API}/auth/users/me/profile`, () => profile),
+    http.get(`${API}/auth/users/me`, () => HttpResponse.json(USER)),
     http.get(`${API}/profile-images/me`, () => photo)
   );
 }
@@ -67,7 +85,11 @@ describe("AccountHomePage", () => {
     const headings = screen
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(["Finish your profile", "Profile photo"]);
+    expect(headings).toEqual([
+      "Finish your profile",
+      "Profile photo",
+      "Details",
+    ]);
     expect(screen.getByText("1 of 4 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a photo" })).toHaveAttribute(
       "href",

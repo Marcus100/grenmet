@@ -280,8 +280,8 @@ test("a bootstrap over budget is stopped and the session still starts", () => {
 });
 
 // The real bootstrap's store step, run alone in a throwaway checkout.
-function seedFixture() {
-  const dir = mkdtempSync(join(tmpdir(), "cloud-seed-test-"));
+function seedFixture(prefix = "cloud-seed-test-") {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
   const root = join(dir, "repo");
   mkdirSync(join(root, "scripts", "agents"), { recursive: true });
   writeFileSync(
@@ -335,6 +335,65 @@ test("a checkout that already has a store is not reseeded", () => {
     const result = run();
     assert.equal(result.status, 0);
     assert.match(result.stdout, ALREADY_SEEDED);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// pnpm-workspace.yaml sets no storeDir, so host worktrees share pnpm's user
+// store; a cloud session pins its in-repo store with an environment variable.
+const NO_STORE_DIR = /^storeDir:/mu;
+const hasPnpm =
+  spawnSync("pnpm", ["--version"], { encoding: "utf8" }).status === 0;
+
+test("the workspace leaves the store to pnpm's user default", () => {
+  const workspace = readFileSync(`${ROOT}pnpm-workspace.yaml`, "utf8");
+  assert.doesNotMatch(workspace, NO_STORE_DIR);
+});
+
+test("the session environment pins the checkout's own store", () => {
+  // A space and a quote in the path: the env line must stay one shell word.
+  const { dir, root } = seedFixture("cloud env 'test' ");
+  try {
+    const envFile = join(dir, "claude-env");
+    const result = spawnSync(
+      "bash",
+      [join(root, "scripts", "agents", "cloud-bootstrap.sh")],
+      {
+        encoding: "utf8",
+        env: cleanEnv({
+          BOOTSTRAP_CACHE_DIR: join(dir, "cache"),
+          BOOTSTRAP_ONLY: "write_env",
+          CLAUDE_ENV_FILE: envFile,
+        }),
+      }
+    );
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const sourced = spawnSync(
+      "bash",
+      ["-c", 'source "$1" && printf %s "$pnpm_config_store_dir"', "_", envFile],
+      { encoding: "utf8", env: cleanEnv() }
+    );
+    assert.equal(sourced.status, 0, sourced.stderr);
+    assert.equal(sourced.stdout, `${root}/.pnpm-store`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// pnpm 12 ignores npm_config_store_dir; the pin only works under this name.
+test("pnpm reads the store pin's variable name", {
+  skip: hasPnpm ? false : "pnpm is not installed",
+}, () => {
+  const dir = mkdtempSync(join(tmpdir(), "cloud-store-pin-"));
+  try {
+    const result = spawnSync("pnpm", ["config", "get", "store-dir"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: { ...process.env, pnpm_config_store_dir: dir },
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.stdout.trim(), dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

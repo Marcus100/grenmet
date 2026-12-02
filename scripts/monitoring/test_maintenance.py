@@ -385,13 +385,17 @@ class ProviderTests(unittest.TestCase):
             )
         adopted = [r for r in active if "id" in r]
         pending = [r for r in active if "id" not in r]
-        # Only these are waiting to be created (owner swap, 21 Nov 2026), so an
-        # adopted monitor that lost its ID fails here. Empty once IDs are adopted.
-        # Bookings took its slot as the adopted storefront monitor 5279837.
-        self.assertLessEqual(
-            {r["settings"]["pronounceable_name"] for r in pending},
-            {"Production · CMS health", "Production · Events health"},
-        )
+        # Every production resource is adopted (live account, 1 Dec 2026), so a
+        # monitor that lost its ID fails here instead of being created again.
+        self.assertEqual(pending, [])
+        for resource in production:
+            # Secret request headers (the freshness probe bearer) are set by hand
+            # in Better Stack; declaring them would put a credential in the repo
+            # and let the plan overwrite the live value.
+            self.assertNotIn("request_headers", resource["settings"])
+            # Email only (owner decision, 1 Dec 2026): push needs a paid plan.
+            self.assertIs(resource["settings"]["email"], True)
+            self.assertIs(resource["settings"]["push"], False)
         ids = [r["id"] for r in adopted]
         self.assertEqual(len(ids), len(set(ids)))
 

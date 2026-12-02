@@ -35,6 +35,8 @@ from .exceptions import (
     AppSubscriptionPriceNotConfiguredError,
     AppSubscriptionPriceNotFoundError,
     AppSubscriptionStateError,
+    BillingNotConfiguredError,
+    BillingPortalNoCustomerError,
 )
 from .gateway import (
     LIVE_KEY_PREFIX,
@@ -205,6 +207,15 @@ async def _resume_pending(
     return None
 
 
+def studio_plan_url(organisation_slug: str | None) -> str | None:
+    """The organisation's studio plan page at the bookings app address, built from
+    server settings only. None when there is no slug or the address is unset."""
+    base = bookings_settings.APP_URL.rstrip("/")
+    if not organisation_slug or not base:
+        return None
+    return f"{base}/studio/{quote(organisation_slug, safe='')}/plan"
+
+
 def checkout_return_urls(organisation_slug: str | None) -> tuple[str, str]:
     """``(success_url, cancel_url)`` for one organisation's app checkout (ADR-0065).
 
@@ -212,14 +223,44 @@ def checkout_return_urls(organisation_slug: str | None) -> tuple[str, str]:
     (``BOOKINGS_APP_URL``), with ``checkout=success`` or ``checkout=cancelled``. The
     global Checkout settings are the fallback when the organisation has no slug or the
     address is unset. Built here from server settings only: a request cannot set them."""
-    base = bookings_settings.APP_URL.rstrip("/")
-    if not organisation_slug or not base:
+    plan_page = studio_plan_url(organisation_slug)
+    if plan_page is None:
         return (
             str(billing_settings.CHECKOUT_SUCCESS_URL),
             str(billing_settings.CHECKOUT_CANCEL_URL),
         )
-    plan_page = f"{base}/studio/{quote(organisation_slug, safe='')}/plan"
     return f"{plan_page}?checkout=success", f"{plan_page}?checkout=cancelled"
+
+
+async def create_billing_portal_session(
+    session: AsyncSession,
+    *,
+    gateway: StripeGateway,
+    organisation_id: str,
+    organisation_slug: str | None,
+) -> str:
+    """The Stripe Customer Portal URL for this organisation's own Stripe customer
+    (cancel, update card, invoices). The return URL is the studio plan page, built from
+    server settings. Read-only: nothing is written. The provider call runs in a thread
+    pool, as checkout does."""
+    customer = await session.scalar(
+        select(Customer).where(Customer.organisation_id == organisation_id)
+    )
+    if customer is None or not customer.stripe_customer_id:
+        raise BillingPortalNoCustomerError()
+    return_url = studio_plan_url(organisation_slug)
+    if return_url is None:
+        raise BillingNotConfiguredError()
+    url: str = await run_in_threadpool(
+        gateway.create_billing_portal_session,
+        customer_id=customer.stripe_customer_id,
+        return_url=return_url,
+    )
+    logger.info(
+        "Billing portal session created",
+        extra={"organisation_id": organisation_id},
+    )
+    return url
 
 
 async def grant_trial(

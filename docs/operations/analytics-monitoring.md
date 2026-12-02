@@ -223,30 +223,34 @@ It does not pretend that an empty production error query proves working delivery
 ## Production monitoring as code (2026-10-20)
 
 All resources live in [`scripts/monitoring/betterstack.json`](../../scripts/monitoring/betterstack.json).
-Production monitors and all three production heartbeats (probe runner, backup,
-worker poll) are declared on (`paused: false`); the deferred monitors stay paused.
-The owner unpauses the worker-poll heartbeat in Better Stack (22 Nov 2026).
+It matches the live account as checked in the dashboard on 1 Dec 2026: ten
+production monitors and all three production heartbeats (probe runner, backup,
+worker poll), every one adopted by ID and running (`paused: false`).
 The catalogue records each adopted ID in `availability.monitorId` and
 `operations.production.*.heartbeatId`; `test_monitoring.py` fails if they drift.
 
 | Kind | Name (`Production · …`) | Target | Check |
 | --- | --- | --- | --- |
 | Monitor | GAA API readiness | `https://api.barrels.gd/api/v1/utils/ready/` | keyword `"status":"ready"` |
-| Monitor | Barrels ID (auth), GAA staff portal, GMS weather, CAP alert hub, GMS dashboard, MBIA health | `https://{auth,gms,weather,cap,gmsdash,mbia}.barrels.gd/api/health` | HTTP 2xx |
+| Monitor | Barrels ID (auth), GAA staff portal, GMS weather, CAP alert hub, CMS, Events, Account health | `https://{auth,gms,weather,cap,cms,events,account}.barrels.gd/api/health` | HTTP 2xx |
 | Monitor | Bookings (5279837) | `https://bookings.barrels.gd/babydoll-beauty-bar` (the storefront) | HTTP 2xx |
-| Monitor (to create) | CMS readiness, Events health | `cms…/api/ready`, `events…/api/health` | created paused, then unpaused (see Swap below) |
-| Monitor (deferred) | GMS docs, Signal, Elections health, Barrels homepage | `docs…/api/health`, `signal…/api/health`, `https://elections.barrels.gd/` (static on Cloudflare Pages), `https://barrels.gd/` | covered by the probe runner until quota allows |
+| Monitor | Data freshness (5326258) | `https://api.barrels.gd/api/v1/monitoring/admin/freshness/probe` | HTTP 2xx; `Authorization: Bearer` header set by hand (below) |
 | Heartbeat | probe runner | `PROBE_HEARTBEAT_URL` | 5 min + 10 min grace |
 | Heartbeat | verified core backup | `BACKUP_HEARTBEAT_URL` | 24 h + 2 h grace |
 | Heartbeat | worker poll completion | `WORKER_HEARTBEAT_URL` (rendered as `TELEMETRY_WORKER_HEARTBEAT_URL`) | 1 min + 2 min grace |
 
 Every monitor checks every 3 minutes, verifies TLS and alerts 14 days before
-certificate expiry (`ssl_expiration`); email and phone push (the owner's channel,
-9 Nov 2026). Ten active monitors fill the free allowance (Free plan confirmed
+certificate expiry (`ssl_expiration`); email only (owner decision, 1 Dec 2026:
+phone push needs a paid plan, so `push` is false everywhere). Ten active monitors
+fill the free allowance (Free plan confirmed
 9 Nov 2026): the staging pilot monitor 5014248 and the old Google test were
 deleted that day, so staging availability is covered by the probe runner and its
 heartbeat only, and `limitsVerified` is true. `deferred: true`
-resources are validated but never created; remove the flag when a slot frees up.
+resources are validated but never created; none are declared now.
+The data-freshness monitor's `Authorization: Bearer` header carries the
+`MONITORING_PROBE_TOKEN` secret, so it is managed by hand in Better Stack: the
+file never declares `request_headers` (a test enforces it), and the plan only
+changes the settings it declares, so it never sends or overwrites the header.
 `apps/web/admin` (Barrels control plane, `admin.barrels.gd`) has no Better Stack
 monitor (the staff-portal monitor probes `gms.barrels.gd`); it is covered by the
 probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rendered
@@ -254,23 +258,28 @@ from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
 (`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
 
-**Apply:** after checking the Better Stack plan, set `"limitsVerified": true`,
-then dispatch **Monitoring provider configuration** from a production release tag
-with `environment=production`, `operation=preview`; review the planned `POST`s,
-then rerun with `operation=apply`. Record each returned ID in `betterstack.json`
-(adopting it, like staging) and the catalogue `availability.monitorId`, then
-unpause in Better Stack and set `"paused": false` in the file.
+**Adding a monitor (nothing is waiting to be created; done 1 Dec 2026):** all
+ten free-plan slots are in use, and paused monitors count too. First free a
+slot by deleting a monitor in Better Stack and removing it from
+`betterstack.json` (the plan refuses a create that would exceed the limit).
+Then declare the new monitor without an ID and with `"paused": true`, dispatch
+**Monitoring provider configuration** from a production release tag with
+`environment=production`, `operation=preview`, review the planned paused
+`POST`, and rerun with `operation=apply`. Record the returned ID in
+`betterstack.json` and the catalogue `availability.monitorId`, then unpause in
+Better Stack and set `"paused": false` in the file.
 
-**Swap (owner decision, 21 Nov 2026):** the free plan stays; GMS docs, Signal
-and Elections give their slots to CMS, Events and Bookings, which are
-server-hosted and transactional. Paused monitors still count against the plan,
-so first delete the three old monitors in Better Stack (IDs 5237467 GMS docs,
-5237469 Signal, 5237470 Elections; the plan refuses the creates until they are
-gone), then run the preview and apply above and adopt the new IDs. Bookings was
-adopted as the storefront monitor 5279837 (created in Better Stack, 22 Nov 2026),
-so only CMS and Events remain to create. Until
-then, and for the three retired sites afterwards, the probe runner is their only
-uptime check. Unpause the new monitors as the Apply paragraph says.
+**Swap (owner decision, 21 Nov 2026; done 1 Dec 2026):** GMS docs, Signal and
+Elections (IDs 5237467, 5237469, 5237470) were deleted in Better Stack and gave
+their slots to Bookings (storefront monitor 5279837, 22 Nov 2026), CMS (5326064)
+and Events (5326073), which are created, adopted and running. The three retired
+sites are covered by the probe runner only.
+
+**1 Dec 2026 (owner decision):** the GMS dashboard (5237466) and MBIA (5237468)
+monitors were removed to make room for Account health (5326212) and Data
+freshness (5326258). The probe runner still checks both sites every 5 minutes.
+The Barrels homepage monitor was declared deferred but never existed in the
+account, so it is no longer declared.
 
 **Secrets (production GitHub environment):** `BETTERSTACK_API_TOKEN`,
 `PROBE_HEARTBEAT_URL`, `WORKER_HEARTBEAT_URL` (copy the

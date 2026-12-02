@@ -11,6 +11,8 @@ export type {
   EmailLayoutProps,
 } from "./components/layout";
 export { EmailLayout, safeUrl } from "./components/layout";
+export type { LetterEmailProps } from "./letter";
+export { LetterEmail } from "./letter";
 export type { NewsletterEmailProps } from "./newsletter";
 export { NewsletterEmail } from "./newsletter";
 export type { NotificationEmailProps } from "./notification";

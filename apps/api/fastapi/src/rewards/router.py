@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
-from src.dependencies import AccountUser, SessionDep
+from src.dependencies import AccountUser, OwnAccountAnyUser, SessionDep
 from src.events import schemas as events_schemas
 from src.events import service as events_service
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -82,7 +82,7 @@ def _redemption(entry: Any, program: Any) -> RedemptionPublic:
     operation_id="rewardsListMine",
     responses={**AUTHENTICATED},
 )
-async def list_my_cards(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def list_my_cards(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
     return await service.cards(session, current_user.id)
 
 
@@ -121,7 +121,7 @@ async def list_my_entries(
     responses={**WRITE_ERRORS},
 )
 async def request_redemption(
-    *, session: SessionDep, current_user: AccountUser, payload: RedemptionRequest
+    *, session: SessionDep, current_user: OwnAccountAnyUser, payload: RedemptionRequest
 ) -> Any:
     entry, program = await service.request_redemption(
         session, account=current_user, program_id=payload.program_id
@@ -160,7 +160,9 @@ async def cancel_redemption(
     operation_id="rewardsListMyBadges",
     responses={**AUTHENTICATED},
 )
-async def list_my_badges(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def list_my_badges(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> Any:
     return await badges.badges_for(session, current_user.id)
 
 
@@ -175,7 +177,9 @@ async def list_my_badges(*, session: SessionDep, current_user: AccountUser) -> A
     operation_id="rewardsListMyTickets",
     responses={**AUTHENTICATED},
 )
-async def list_my_tickets(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def list_my_tickets(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> Any:
     return await events_service.my_tickets(session, current_user)
 
 

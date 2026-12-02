@@ -155,9 +155,11 @@ def send_failures(
     role = env.get("MONITORING_DB_ROLE") or "grenmet_monitor"
     if not ROLE.fullmatch(role):
         raise Unavailable("database role name invalid")
-    database = deploy_config(environment).get("EREGISTER_DB_NAME", "")
+    # `eregister_send` is created by the main API migrations, so it lives in the
+    # app database (POSTGRES_DB), not the separate eRegister database.
+    database = deploy_config(environment).get("POSTGRES_DB", "")
     if not ROLE.fullmatch(database):
-        raise Unavailable("eRegister database name unavailable")
+        raise Unavailable("app database name unavailable")
     container = compose_container(environment, "db", env, runner)
     # The local socket inside the container authenticates the read-only role;
     # the role has no password, so it cannot log in over the network.

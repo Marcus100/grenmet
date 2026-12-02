@@ -1,8 +1,10 @@
 # account (`@barrelsgd/web-account`) — agent context
 
 Port **3018**. A person's Barrels account at `account.barrels.gd` (ADR-0057): the
-profile (name, email, profile photo) today; security, sessions, organisations
-and apps move here in later PRs. Sign-in stays on `auth.barrels.gd`
+profile (name, email, profile photo, account details, staff request), security
+(two-step sign-in, recovery codes, sign-in methods, email, password), sessions,
+my apps, my access (roles and permissions), rewards, and tickets. My
+organisations and the organisation rewards admin move here in a later slice. Sign-in stays on `auth.barrels.gd`
 (`apps/web/auth`): this app never shows a password or code form.
 
 ## Auth pattern
@@ -53,6 +55,14 @@ and apps move here in later PRs. Sign-in stays on `auth.barrels.gd`
 src/app/
   page.tsx                     ← profile: name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
+  security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
+  security/password/page.tsx   ← change password (asks for the current one; every session ends)
+  security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
+  apps/page.tsx                ← my apps: join or leave an app (`apps/actions.ts`, `lib/account-apps.ts`); the API's session is this app's cookie
+  access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
+  rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
+  tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
+  staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -103,8 +113,9 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- Security, sessions, my organisations and my apps pages, with redirects from
-  `auth` (ADR-0057 migration steps 2 and 3).
+- My organisations and the organisation rewards admin (ADR-0057 step 3).
+  Security, password, sessions, apps, access, rewards and tickets are built
+  (#2272) and `auth` redirects its old paths to them.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
@@ -128,3 +139,42 @@ src/app/
 `pnpm --filter @barrelsgd/web-account test` (vitest, jsdom, MSW). The upload
 panel tests assert what is sent (method, URL, Content-Type) rather than re-parsing
 jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
+
+## Security pages (#2272, ADR-0057 step 2)
+
+- Moved from `auth` unchanged in behaviour: the same API calls and checks
+  (`/auth/users/me/security`, two-step set-up and activation, recovery codes,
+  disable, session revoke, password change, email change with proof). The
+  account app's own cookie (`account_session`) is read and cleared; no auth
+  cookie is touched.
+- Every sign-in step (verify email, Google connect) is a link built with
+  `authPageUrl()` (`src/lib/auth-links.ts`), never a relative path, because
+  those pages live on `auth.barrels.gd`. The "Sign in again with your code" step-up
+  starts single sign-on again (`/auth/start?returnTo=/security`).
+- Redirects after a change are fixed paths: a password change or email change
+  clears this app's cookie and sends the person to `/signin` (or
+  `/signin?returnTo=/security`); sign out everywhere ends every app through the
+  auth signed-out page. None of them takes a path from user input.
+- The shared components (`settings-rows.tsx`, `password-field.tsx`,
+  `code-field.tsx`, `form-styles.ts`) are copies from `auth`; a copy is the
+  pattern here until a shared UI package takes them.
+
+## Moved from auth (#2272, ADR-0057 slice 2)
+
+- Apps, access, rewards and tickets moved with the same behaviour and API calls.
+  Each `auth` path answers 308 to the account path (`apps/web/auth/src/app/<path>/route.ts`).
+- The signed-in home at `auth` `/` is now this app's `/`: the profile, the
+  "Confirm your email" line (`/verify-email` on auth, through `authPageUrl`), the
+  account details (username, member since), and the staff request. The name
+  prompt that `auth` showed after sign-in was dropped: the "Your name" row of the
+  checklist does the same job.
+- Pages read the session with `requireSession(returnTo)` (`src/lib/session.ts`)
+  and call the API with the session's own token. Server actions use
+  `getSession()`; an expired session (401) goes to `/signin?sign_in=expired`.
+- Apps: a person can leave any app shown here except this one. The API refuses
+  `account` (403) and lists it with `can_leave` false, so leaving never ends the
+  session that asks. The account app's own session may list, join and leave the
+  other apps (ADR-0057; `apps/api/fastapi/src/auth/AGENTS.md`).
+- Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
+  (`Object.hasOwn` lookup, never a plain object key).
+

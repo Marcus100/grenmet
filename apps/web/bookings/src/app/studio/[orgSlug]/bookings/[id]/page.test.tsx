@@ -769,3 +769,61 @@ describe("request paid after acceptance", () => {
     expect(screen.getByText("Awaiting deposit")).toBeVisible();
   });
 });
+
+describe("record a WiPay refund", () => {
+  const WIPAY_HEADING = "Record a WiPay refund";
+  const WIPAY_INTENT = "44444444-4444-4444-8444-444444444444";
+  function asAdmin() {
+    vi.mocked(findOrganisation).mockResolvedValue({
+      id: ORG_ID,
+      name: "Sea Salt Spa",
+      slug: "sea-salt",
+      role: "admin",
+    });
+  }
+
+  it("offers it for a WiPay deposit with money left to refund", async () => {
+    asAdmin();
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({
+        deposit_captured_minor: 5300,
+        deposit_intent_id: WIPAY_INTENT,
+        deposit_provider: "wipay",
+        deposit_refunded_minor: 1000,
+      })
+    );
+    render(await StudioBookingPage(props()));
+    expect(screen.getByRole("heading", { name: WIPAY_HEADING })).toBeVisible();
+  });
+
+  it("is not offered for a Stripe or a manually recorded deposit", async () => {
+    asAdmin();
+    for (const provider of ["stripe", "manual", null]) {
+      vi.mocked(getBookingByAddress).mockResolvedValue(
+        detail({
+          deposit_captured_minor: 5300,
+          deposit_intent_id: WIPAY_INTENT,
+          deposit_provider: provider,
+          deposit_refunded_minor: 0,
+        })
+      );
+      const { unmount } = render(await StudioBookingPage(props()));
+      expect(screen.queryByRole("heading", { name: WIPAY_HEADING })).toBeNull();
+      unmount();
+    }
+  });
+
+  it("is not offered once the whole deposit is refunded", async () => {
+    asAdmin();
+    vi.mocked(getBookingByAddress).mockResolvedValue(
+      detail({
+        deposit_captured_minor: 5300,
+        deposit_intent_id: WIPAY_INTENT,
+        deposit_provider: "wipay",
+        deposit_refunded_minor: 5300,
+      })
+    );
+    render(await StudioBookingPage(props()));
+    expect(screen.queryByRole("heading", { name: WIPAY_HEADING })).toBeNull();
+  });
+});

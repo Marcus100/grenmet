@@ -51,12 +51,16 @@ from .exceptions import (
 )
 from .models import (
     WAITLIST_CLOSED,
+    AvailabilityException,
+    BookingExceptionKind,
     BookingProfile,
+    BusinessClosure,
     Provider,
     ProviderService,
     Service,
     WaitlistEntry,
     WaitlistStatus,
+    WorkingHours,
 )
 from .schemas import BookingWaitlistWindow
 from .waitlist_hooks import SLOT_OPENED_TOPIC
@@ -159,6 +163,72 @@ async def _active_service(
     return svc
 
 
+async def _require_working_day(
+    session: AsyncSession,
+    profile: BookingProfile,
+    svc: Service,
+    *,
+    provider_id: uuid.UUID | None,
+    wanted_on: date,
+) -> None:
+    """Refuse a day with no working hours for the service (or a whole-business closure).
+    No time can open on such a day, so an entry there would never be told anything
+    (#2209). Working hours are the weekly plan plus ``extra_hours`` exceptions that
+    overlap the local day, as availability counts them; a closure still wins, because
+    availability subtracts closures after adding extra hours. A fully booked working
+    day is still accepted."""
+    closed = await session.scalar(
+        select(BusinessClosure.id)
+        .where(
+            BusinessClosure.organisation_id == profile.organisation_id,
+            BusinessClosure.starts_on <= wanted_on,
+            BusinessClosure.ends_on >= wanted_on,
+        )
+        .limit(1)
+    )
+    hours = (
+        select(WorkingHours.id)
+        .join(Provider, Provider.id == WorkingHours.provider_id)
+        .join(ProviderService, ProviderService.provider_id == Provider.id)
+        .where(
+            Provider.organisation_id == profile.organisation_id,
+            Provider.active.is_(True),
+            ProviderService.service_id == svc.id,
+            WorkingHours.weekday == wanted_on.weekday(),
+        )
+        .limit(1)
+    )
+    tz = zone(profile.timezone)
+    day_start = local_to_utc(wanted_on, time(0), tz)
+    day_end = local_to_utc(wanted_on + timedelta(days=1), time(0), tz)
+    extra = (
+        select(AvailabilityException.id)
+        .join(Provider, Provider.id == AvailabilityException.provider_id)
+        .join(ProviderService, ProviderService.provider_id == Provider.id)
+        .where(
+            Provider.organisation_id == profile.organisation_id,
+            Provider.active.is_(True),
+            ProviderService.service_id == svc.id,
+            AvailabilityException.kind == BookingExceptionKind.EXTRA_HOURS.value,
+            AvailabilityException.starts_at < day_end,
+            AvailabilityException.ends_at > day_start,
+        )
+        .limit(1)
+    )
+    if provider_id is not None:
+        hours = hours.where(Provider.id == provider_id)
+        extra = extra.where(Provider.id == provider_id)
+    has_hours = (
+        await session.scalar(hours) is not None
+        or await session.scalar(extra) is not None
+    )
+    if closed is not None or not has_hours:
+        raise _refuse(
+            "WAITLIST_DAY_CLOSED",
+            "The business has no working hours on this day, so no time can open.",
+        )
+
+
 def _require_open(profile: BookingProfile) -> None:
     if not profile.waitlist_enabled:
         raise _refuse(
@@ -184,6 +254,9 @@ async def request_code(
     _require_open(profile)
     svc = await _active_service(session, profile, service_id)
     _check_date(profile, wanted_on, moment)
+    await _require_working_day(
+        session, profile, svc, provider_id=None, wanted_on=wanted_on
+    )
     if await email_code.is_exempt(session, payer, email):
         return 0
     sender = await business_identity(
@@ -263,6 +336,9 @@ async def join(
         )
         if offers is None:
             raise BookingNotFoundError("Provider")
+    await _require_working_day(
+        session, profile, svc, provider_id=provider_id, wanted_on=wanted_on
+    )
     # Cloudflare unreachable (``email_only``): the emailed proof is the only check,
     # so a signed-in payer's own verification does not stand in for it (as booking).
     use = await email_code.require_proof(
@@ -524,7 +600,9 @@ async def notify_opened(
     horizon_cap = local_to_utc(
         today + timedelta(days=profile.horizon_days + 1), time(0), tz
     )
-    starts_at = max(starts_at, moment - timedelta(days=2))
+    # Time that has passed, or is inside the business's minimum notice, cannot be
+    # booked, so nobody is told it opened (#2203).
+    starts_at = max(starts_at, moment + timedelta(minutes=profile.lead_time_min))
     ends_at = min(ends_at, horizon_cap)
     if starts_at >= ends_at:
         return 0

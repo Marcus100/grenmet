@@ -16,6 +16,20 @@ agent instructions. Nothing here relaxes a root rule.
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, and web
   type-checks need `pnpm turbo run build --filter=@barrelsgd/api-client`.
+- Every host worktree installs from pnpm's one user store
+  (`~/.local/share/pnpm/store`) and hard-links its
+  own `node_modules` into it, so a new worktree's install adds little disk.
+  "Respect the package-store setting" means exactly this: no `storeDir`,
+  pnpm's user store. The shared store is safe across different lockfiles
+  (files are addressed by content and integrity-checked), but `node_modules`
+  files are hard links into it, so editing one in place changes it in every
+  worktree. Never edit files under `node_modules`: use pnpm's patch command and
+  `patchedDependencies`. Do not prune the store casually (another worktree may
+  still need a package). Never share one `node_modules` between worktrees.
+  A worktree installed before 1 Dec 2026 still has its own `.pnpm-store`; its
+  next `pnpm install` relinks `node_modules` to the shared store with no
+  prompt, after which the old `.pnpm-store` is unused and the worktree cleanup
+  (`docs/agents/worktree-cleanup.md`) may remove it.
 - A worktree has no gitignored API `.env.local` (only the main checkout does), so API
   tests fail at import with a `Settings` validation error. Prefix API commands with
   `scripts/agents/api-env.sh` (local-development placeholders; values already in
@@ -88,7 +102,7 @@ agent instructions. Nothing here relaxes a root rule.
 - With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
 - Promotion to staging: the Scrum Master opens the `dev → staging` PR at the
-  Tuesday 09:00 cut, or when the owner asks for a release on request (owner,
+  weekly release cut, or when the owner asks for a release on request (owner,
   29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and do not
   open the promotion PR on their own after ordinary merges. At the cut, or
   when the owner asks, create or update the `dev → staging` PR with a recap,

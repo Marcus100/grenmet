@@ -238,6 +238,11 @@ class Session(Base):
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_used_at: Mapped[datetime] = mapped_column(default=utc_now)
     revoked_at: Mapped[datetime | None]
+    # The session rotation created from this one (#2193). Kept after revocation so a
+    # replay of this secret can find the chain's live end; SET NULL if that row goes.
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("session.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 

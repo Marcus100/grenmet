@@ -48,6 +48,55 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "user.manage",
         "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
     ),
+    # Admin console (ADR-0070). Held through the console-* roles; superusers pass
+    # everywhere. The new admin-zone people route honours user.read.all only while
+    # the admin-console-roles flag is on. The existing keys the console roles also
+    # carry (feature_flags.manage, audit.entries.read, billing.manage) are honoured
+    # by their legacy routes whatever the flag says.
+    PermissionDef(
+        "app.barrels-admin.access",
+        "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",
+    ),
+    PermissionDef(
+        "platform.health.read",
+        "Read platform health in the admin console: service status and queue depth",
+    ),
+    PermissionDef(
+        "platform.logs.read",
+        "Read platform logs in the admin console",
+    ),
+    PermissionDef(
+        "organisations.api_keys.read",
+        "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)",
+    ),
+    PermissionDef(
+        "organisations.api_keys.revoke",
+        "Revoke an organisation's API key in the admin console; needs two-step sign-in",
+    ),
+    PermissionDef(
+        "organisations.platform.manage",
+        "Manage organisations across the platform in the admin console: status, apps and verification",
+    ),
+    PermissionDef(
+        "moderation.organisers.read",
+        "Read organiser moderation requests in the admin console",
+    ),
+    PermissionDef(
+        "moderation.organisers.decide",
+        "Approve, reject or unverify organisers in the admin console",
+    ),
+    PermissionDef(
+        "user.read.all",
+        "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)",
+    ),
+    PermissionDef(
+        "user.support.manage",
+        "Resend invitations and issue sign-in setup links in the admin console, within the existing privilege ceiling; never impersonation",
+    ),
+    PermissionDef(
+        "billing.invoice.read",
+        "Read Barrels invoices and receivables in the admin console",
+    ),
     # HR — employment & profile
     PermissionDef("hr.employment.manage", "Manage employment records"),
     # HR setup (baseline routes). Held by an organisation's HR admins, and used for
@@ -212,6 +261,13 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef(
         "payments.write",
         "API key: change Barrels Payments data",
+        binding="organisation",
+    ),
+    # A refund made in WiPay's dashboard, recorded against the WiPay payment (WiPay has
+    # no refund API; #1671 item 9). Owners and admins hold it through the role rule.
+    PermissionDef(
+        "payments.refund",
+        "Record a refund made in the WiPay dashboard against a WiPay payment",
         binding="organisation",
     ),
     # Stripe Connect (ADR-0027, New Zealand, test mode): the business's own card
@@ -648,6 +704,40 @@ ORGANISATION_BOUND_KEYS: frozenset[str] = frozenset(
 # (``User.is_superuser``) bypass all checks and need no role.
 
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
+    # Admin console roles (ADR-0070). Granted to nobody on seeding; a superuser
+    # grants them as plain role links.
+    "console-developer": (
+        "Barrels admin console: platform health, logs, API key reads and feature flags",
+        (
+            "app.barrels-admin.access",
+            "platform.health.read",
+            "platform.logs.read",
+            "organisations.api_keys.read",
+            "feature_flags.manage",
+        ),
+    ),
+    "console-staff": (
+        "Barrels admin console: organiser moderation, people lookup, support and invoice reads",
+        (
+            "app.barrels-admin.access",
+            "moderation.organisers.read",
+            "moderation.organisers.decide",
+            "user.read.all",
+            "user.support.manage",
+            "billing.invoice.read",
+        ),
+    ),
+    "console-admin": (
+        "Barrels admin console: organisations, API keys, audit log and billing",
+        (
+            "app.barrels-admin.access",
+            "organisations.platform.manage",
+            "organisations.api_keys.read",
+            "organisations.api_keys.revoke",
+            "audit.entries.read",
+            "billing.manage",
+        ),
+    ),
     "hr-recorder": (
         "Record approved HR requests; no approval authority unless separately configured",
         ("workflow.instance.view", "workflow.instance.action"),
