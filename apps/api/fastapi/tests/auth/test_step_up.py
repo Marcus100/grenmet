@@ -308,6 +308,11 @@ ROUTES = [
         {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
     ),
     ("PATCH", f"/api/v1/organisations/admin/sites/{ID}", {"turnstile_secret": "s"}),
+    (
+        "POST",
+        "/api/v1/auth/permissions",
+        {"action": "read", "entity": "thing", "access": "own"},
+    ),
     ("POST", "/api/v1/auth/roles", {"name": "r"}),
     ("PATCH", f"/api/v1/auth/roles/{ID}", {}),
     ("DELETE", f"/api/v1/auth/roles/{ID}", None),
@@ -551,6 +556,7 @@ ADR_SECTION_3_REQUIRED = [
     ("DELETE", "/api/v1/auth/admin/role-assignments/{}"),
     ("PUT", "/api/v1/auth/admin/people/{}/roles/{}"),
     ("DELETE", "/api/v1/auth/admin/people/{}/roles/{}"),
+    ("POST", "/api/v1/auth/permissions"),
     ("POST", "/api/v1/auth/roles"),
     ("PATCH", "/api/v1/auth/roles/{}"),
     ("DELETE", "/api/v1/auth/roles/{}"),
@@ -592,3 +598,36 @@ def test_every_write_route_under_auth_admin_is_gated() -> None:
     }
     assert writes, "no /auth/admin write routes found"
     assert sorted(writes - gated) == []
+
+
+async def test_permission_create_needs_the_admin_console_step_up_on_every_session(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Defining a permission key is a role definition (ADR-0070 section 3) with no
+    caller outside the admin console, so unlike ``/auth/roles`` the GMS portal's
+    own session is not exempt."""
+    body = {"action": "read", "entity": "thing", "access": "own"}
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    refused = await async_client.post(
+        "/api/v1/auth/permissions", json=body, headers=portal.headers
+    )
+    # Refused before any step-up could help: it is not an admin console session.
+    assert refused.status_code == 403, refused.text
+    console = await make_admin(db_async, stepped_up=True)
+    created = await async_client.post(
+        "/api/v1/auth/permissions", json=body, headers=console.headers
+    )
+    assert created.status_code == 201, created.text
+
+
+async def test_permission_create_still_refuses_a_non_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    member = await make_admin(db_async, superuser=False, stepped_up=True)
+    response = await async_client.post(
+        "/api/v1/auth/permissions",
+        json={"action": "read", "entity": "thing", "access": "own"},
+        headers=member.headers,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json().get("code") != "step_up_required"
