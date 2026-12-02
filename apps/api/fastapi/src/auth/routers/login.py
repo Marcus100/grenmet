@@ -418,6 +418,22 @@ async def refresh_session(
     scoped_app = (
         db_session.app_name if apps.is_app_scoped(db_session.app_name) else None
     )
+    # A staff app with its own admission rule (barrels-admin) checks it again on
+    # refresh, as the access-token exchange does: a person who lost the access (a
+    # demoted superuser, a removed console role, the flag switched off) cannot
+    # rotate the session into a fresh one (ADR-0070 step 5).
+    gated_app = apps.find_app(db_session.app_name)
+    if (
+        user is not None
+        and gated_app is not None
+        and gated_app.scope == "staff"
+        and gated_app.superuser_only
+        and not await gated_app.admits(session=session, user=user)
+    ):
+        await service.revoke_session(session=session, db_session=db_session)
+        raise AuthenticationError(
+            ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
+        )
     if (
         not user
         or not user.is_active
