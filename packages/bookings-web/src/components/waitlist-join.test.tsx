@@ -20,6 +20,7 @@ const TZ = "America/Grenada";
 const DAY = addDays(localDay(new Date(), TZ), 2);
 const SERVICE_ID = "5d6c0a52-7c12-4c53-9e0f-9d8f2b2f6c10";
 const CLOSED_NOTE = /not taking waitlist requests/u;
+const DAY_CLOSED_NOTE = /not open on this day/u;
 
 const services = [
   {
@@ -194,6 +195,54 @@ describe("WaitlistJoin", () => {
 
     expect(await screen.findByText(CLOSED_NOTE)).toBeInTheDocument();
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+  });
+
+  it("says the day is closed in plain words and drops the join form", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      requestCode: vi.fn().mockResolvedValue(waitlistFailure("day_closed")),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    );
+
+    expect(await screen.findByText(DAY_CLOSED_NOTE)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("replaces the form with the closed-day message when the join is refused for that reason", async () => {
+    const user = userEvent.setup();
+    const actions = actionsWith({
+      join: vi.fn().mockResolvedValue(waitlistFailure("day_closed")),
+      requestCode: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { required: false, expiresInSeconds: 0 },
+      }),
+    });
+    renderJoin(actions);
+    await fillDetails(user);
+    await user.click(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Join the waitlist" })
+    );
+
+    expect(await screen.findByText(DAY_CLOSED_NOTE)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+  });
+
+  it("keeps the join form for a fully booked working day", async () => {
+    const user = userEvent.setup();
+    renderJoin(actionsWith());
+    await fillDetails(user);
+    expect(
+      screen.getByRole("button", { name: "Email me a code to join" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(DAY_CLOSED_NOTE)).toBeNull();
   });
 
   it("checks the name and email before any code is requested", async () => {
