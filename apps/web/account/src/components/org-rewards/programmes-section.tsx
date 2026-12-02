@@ -2,7 +2,7 @@ import {
   createProgrammeAction,
   setProgrammeStatusAction,
 } from "@/app/organisations/[organisationId]/rewards/actions";
-import { inputClass } from "@/components/form-styles";
+import { inputClass, selectClass } from "@/components/form-styles";
 import {
   SettingsRow,
   SettingsSection,
@@ -10,7 +10,7 @@ import {
 } from "@/components/settings-rows";
 import { listProgrammes } from "@/lib/org-rewards";
 import { QUALIFYING_SOURCES, sourceLabel } from "@/lib/org-rewards-options";
-import { ActionForm, Field, selectClass } from "./action-form";
+import { ActionForm, Field } from "./action-form";
 import { EmptyNote, FormPanel, SectionFailure } from "./section-frame";
 
 interface SectionProps {

@@ -17,17 +17,12 @@ import {
   IDLE,
 } from "@/app/organisations/[organisationId]/rewards/state";
 import {
+  compactButtonClass,
   errorBoxClass,
-  inputClass,
   labelClass,
   noticeBoxClass,
   primaryButtonClass,
 } from "@/components/form-styles";
-
-export const compactButtonClass =
-  "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted disabled:opacity-60";
-
-export const selectClass = inputClass;
 
 interface ActionFormProps {
   readonly action: FormAction;
