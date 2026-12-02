@@ -33,15 +33,21 @@ describe("verifyStepUpAction", () => {
     vi.clearAllMocks();
   });
 
-  it("verifies a six-digit code and reports success", async () => {
-    api.verifyStepUp.mockResolvedValue({});
-    const state = await verifyStepUpAction(IDLE, code("123456"));
+  it("verifies a six-digit code and reports the window the API granted", async () => {
+    api.verifyStepUp.mockResolvedValue({
+      expires_at: "2026-12-02T10:30:00Z",
+      step_up_verified_at: "2026-12-02T10:00:00Z",
+    });
+    const state = await verifyStepUpAction(IDLE, code("123 456"));
     expect(api.verifyStepUp).toHaveBeenCalledWith("tok", { code: "123456" });
-    expect(state).toEqual({ outcome: "verified" });
+    expect(state).toStrictEqual({ outcome: "verified", minutes: 30 });
   });
 
   it("never runs the action that needed the step-up", async () => {
-    api.verifyStepUp.mockResolvedValue({});
+    api.verifyStepUp.mockResolvedValue({
+      expires_at: "2026-12-02T10:10:00Z",
+      step_up_verified_at: "2026-12-02T10:00:00Z",
+    });
     await verifyStepUpAction(IDLE, code("123456"));
     expect(flags.createFlag).not.toHaveBeenCalled();
     expect(flags.deleteFlag).not.toHaveBeenCalled();
