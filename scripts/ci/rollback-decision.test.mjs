@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { imageRepositories } from "./promote-images.mjs";
+import {
+  ACCEPTANCE_PHASE,
+  contractMigrations,
+  decide,
+  MIGRATION_PATHS,
+  previousRelease,
+  releaseDigests,
+} from "./rollback-decision.mjs";
+
+const MAIN = "apps/api/fastapi/alembic/versions/2026-12-01_add_table.py";
+const CONTRACT = "apps/api/fastapi/alembic/versions/2026-12-02_drop_column.py";
+const DOMAIN = "apps/api/fastapi/src/wxwatch/migrations/versions/0008_drop.py";
+const NOT_A_TAG = /Not a vX\.Y\.Z release tag/u;
+const NO_API_IMAGE = /has no accepted images/u;
+const BAD_REVISION = /bad revision/u;
+const digest = (n) => `sha256:${String(n).repeat(64).slice(0, 64)}`;
+
+const release = (tagName, extra = {}) => ({
+  tagName,
+  isDraft: false,
+  isPrerelease: false,
+  ...extra,
+});
+
+const RELEASES = [
+  release("v1.18.0", { isDraft: true }),
+  release("v1.17.0"),
+  release("v1.16.1", { isPrerelease: true }),
+  release("v1.16.0"),
+  release("v1.9.0"),
+  release("v0.31"),
+];
+
+/** A git stub: `diff` lists changed migrations, `grep` lists marked ones. */
+function fakeGit({ changed = [], marked = [], grepError = null } = {}) {
+  const calls = [];
+  const git = (args) => {
+    calls.push(args);
+    if (args[0] === "diff") return changed.map((path) => `${path}\n`).join("");
+    if (args[0] === "grep") {
+      if (grepError) throw grepError;
+      if (marked.length === 0) {
+        const error = new Error("no match");
+        error.status = 1;
+        throw error;
+      }
+      return marked.map((path) => `${args[4]}:${path}\n`).join("");
+    }
+    throw new Error(`unexpected git ${args.join(" ")}`);
+  };
+  return { git, calls };
+}
+
+test("the previous release skips drafts, prereleases, the failed tag and newer tags", () => {
+  assert.equal(previousRelease("v1.17.0", RELEASES), "v1.16.0");
+  assert.equal(previousRelease("v1.18.0", RELEASES), "v1.17.0");
+  assert.equal(
+    previousRelease("v1.17.0", [...RELEASES, release("v1.17.0")]),
+    "v1.16.0"
+  );
+});
+
+test("the previous release orders by version, not by list order or string order", () => {
+  const shuffled = [release("v1.9.0"), release("v1.10.0"), release("v1.2.0")];
+  assert.equal(previousRelease("v1.11.0", shuffled), "v1.10.0");
+  assert.equal(previousRelease("v1.10.0", shuffled), "v1.9.0");
+});
+
+test("there is no previous release before the first vX.Y.Z", () => {
+  assert.equal(
+    previousRelease("v1.0.0", [release("v0.31"), release("v1.0.0")]),
+    null
+  );
+  assert.equal(previousRelease("v1.0.0", []), null);
+});
+
+test("a failed tag that is not vX.Y.Z is refused", () => {
+  assert.throws(() => previousRelease("v1.17", RELEASES), NOT_A_TAG);
+  assert.throws(() => previousRelease("latest", RELEASES), NOT_A_TAG);
+});
+
+test("contract migrations are the changed migration files with a CONTRACT marker", () => {
+  const { git, calls } = fakeGit({
+    changed: [MAIN, CONTRACT, DOMAIN],
+    marked: [DOMAIN, CONTRACT],
+  });
+  assert.deepEqual(contractMigrations("v1.16.0", "v1.17.0", git), [
+    CONTRACT,
+    DOMAIN,
+  ]);
+  assert.deepEqual(calls[0], [
+    "diff",
+    "--name-only",
+    "--diff-filter=A",
+    "v1.16.0..v1.17.0",
+    "--",
+    ...MIGRATION_PATHS,
+  ]);
+  // The marker is read from the failed release, only in the changed files.
+  assert.deepEqual(calls[1], [
+    "grep",
+    "-l",
+    "-E",
+    "^CONTRACT = ",
+    "v1.17.0",
+    "--",
+    MAIN,
+    CONTRACT,
+    DOMAIN,
+  ]);
+});
+
+test("both the main and the domain Alembic histories are searched", () => {
+  assert.ok(MIGRATION_PATHS.includes("apps/api/fastapi/alembic/versions/*.py"));
+  assert.ok(
+    MIGRATION_PATHS.includes("apps/api/fastapi/src/*/migrations/versions/*.py")
+  );
+});
+
+test("expand-only migrations and no migrations are not contract migrations", () => {
+  assert.deepEqual(
+    contractMigrations("v1.16.0", "v1.17.0", fakeGit({ changed: [MAIN] }).git),
+    []
+  );
+  const none = fakeGit();
+  assert.deepEqual(contractMigrations("v1.16.0", "v1.17.0", none.git), []);
+  assert.equal(none.calls.length, 1, "no grep without changed files");
+});
+
+test("a git grep failure other than no match is not taken as safe", () => {
+  const broken = new Error("fatal: bad revision");
+  broken.status = 128;
+  assert.throws(
+    () =>
+      contractMigrations(
+        "v1.16.0",
+        "v1.17.0",
+        fakeGit({ changed: [MAIN], grepError: broken }).git
+      ),
+    BAD_REVISION
+  );
+});
+
+const base = {
+  failedTag: "v1.17.0",
+  failedPhase: ACCEPTANCE_PHASE,
+  alreadyRolledBack: false,
+  releases: RELEASES,
+};
+
+test("an acceptance failure with expand-only migrations rolls back to the previous release", () => {
+  const result = decide({ ...base, git: fakeGit({ changed: [MAIN] }).git });
+  assert.equal(result.decision, "rollback");
+  assert.equal(result.previousTag, "v1.16.0");
+  assert.deepEqual(result.contracts, []);
+});
+
+test("a contract migration in range stops the rollback and names the file", () => {
+  const result = decide({
+    ...base,
+    git: fakeGit({ changed: [MAIN, CONTRACT], marked: [CONTRACT] }).git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.previousTag, "v1.16.0");
+  assert.ok(result.reason.includes("contract migration"));
+  assert.ok(result.reason.includes(CONTRACT));
+});
+
+test("no previous release stops the rollback", () => {
+  const result = decide({
+    ...base,
+    failedTag: "v1.0.0",
+    releases: [release("v1.0.0")],
+    git: fakeGit().git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.ok(result.reason.includes("no published release precedes v1.0.0"));
+});
+
+test("a release already rolled back once is never rolled back again", () => {
+  const { git, calls } = fakeGit({ changed: [MAIN] });
+  const result = decide({ ...base, alreadyRolledBack: true, git });
+  assert.equal(result.decision, "stop");
+  assert.ok(result.reason.includes("already rolled back once"));
+  assert.equal(calls.length, 0, "decided before reading any history");
+});
+
+test("a failure in any other phase is skipped, not rolled back", () => {
+  for (const failedPhase of [
+    "migrations",
+    "start",
+    "pull-verify",
+    "",
+    undefined,
+  ]) {
+    const { git, calls } = fakeGit({ changed: [MAIN] });
+    const result = decide({ ...base, failedPhase, git });
+    assert.equal(result.decision, "skip", String(failedPhase));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("release digests are the images tagged with the release, and the API is required", () => {
+  const repos = imageRepositories("Marcus100", "Marcus100/grenmet");
+  const [api, firstWeb, secondWeb] = repos;
+  const tagged = new Map([
+    [`${api.repo}:v1.16.0`, digest(1)],
+    [`${firstWeb.repo}:v1.16.0`, digest(2)],
+  ]);
+  const docker = (args) => {
+    const found = tagged.get(args[3]);
+    if (!found) throw new Error("not found");
+    return `${found}\n`;
+  };
+  const context = {
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    docker,
+  };
+  const digests = releaseDigests("v1.16.0", context);
+  assert.equal(
+    digests,
+    `${api.repo}@${digest(1)} ${firstWeb.repo}@${digest(2)}`
+  );
+  assert.ok(!digests.includes(secondWeb.repo));
+  assert.throws(() => releaseDigests("v1.15.0", context), NO_API_IMAGE);
+  assert.throws(() => releaseDigests("staging", context), NOT_A_TAG);
+});

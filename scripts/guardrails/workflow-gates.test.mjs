@@ -451,3 +451,48 @@ test("a dev push never cancels an earlier dev CI run (#1227)", () => {
     assert.equal(block.includes("refs/heads/dev"), false, name);
   }
 });
+
+/** A GitHub Actions expression as it appears in a workflow file. */
+const expression = (body) => `\${{ ${body} }}`;
+
+test("automatic rollback is opt-in, runs only after a failed deploy and never publishes images", () => {
+  const prod = readWorkflow("pipeline-prod.yml");
+  const rollback = prod.split("\n  rollback:\n")[1]?.split(NEXT_JOB)[0];
+  assert.ok(rollback, "pipeline-prod.yml: missing rollback job");
+  assert.ok(rollback.includes("vars.AUTO_ROLLBACK_ENABLED == 'true'"));
+  assert.ok(rollback.includes("needs.deploy.result == 'failure'"));
+  assert.ok(rollback.includes("runs-on: ubuntu-latest"));
+  assert.ok(rollback.includes("node scripts/ci/rollback-decision.mjs decide"));
+  assert.ok(
+    rollback.includes(
+      `FAILED_PHASE: ${expression("needs.deploy.outputs.failed_phase")}`
+    )
+  );
+  // The rollback goes through Deploy on the previous tag, so the production
+  // environment's reviewer and validate-ref still apply.
+  assert.ok(rollback.includes("gh workflow run deploy.yml"));
+  assert.ok(rollback.includes('--ref "$PREVIOUS_TAG"'));
+  assert.ok(rollback.includes("--label incident"));
+  // The marker that stops a second rollback is written before the dispatch.
+  assert.ok(
+    rollback.indexOf("auto-rollback-dispatched:") <
+      rollback.indexOf("gh workflow run deploy.yml")
+  );
+  assert.doesNotMatch(rollback, REGISTRY_WRITE);
+  assert.ok(!rollback.includes("promote-images.mjs"));
+  assert.ok(!rollback.includes("environment:\n"));
+  // latest and the release tag still move only after a successful deploy.
+  const publish = prod.split("\n  publish-tags:\n")[1].split(NEXT_JOB)[0];
+  assert.ok(publish.includes("needs: [promote, deploy]"));
+  assert.ok(!publish.includes("if:"));
+  // Deploy reports the failed core.sh phase to its caller.
+  const deploy = readWorkflow("deploy.yml");
+  assert.ok(
+    deploy.includes(`value: ${expression("jobs.deploy.outputs.failed_phase")}`)
+  );
+  assert.ok(
+    deploy.includes(
+      `failed_phase: ${expression("steps.core.outputs.failed_phase")}`
+    )
+  );
+});

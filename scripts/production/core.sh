@@ -138,6 +138,9 @@ finish() {
       docker rm -f "$(<"$pending")" >/dev/null 2>&1
     done
     echo "::error::Core delivery failed in phase '$current_phase' (last completed: $completed_phase) for revision $GITHUB_SHA"
+    # The production pipeline reads this step output to tell a failed external
+    # acceptance (smoke) from any other failure before it rolls back (issue #2338).
+    printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
     if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke ]]; then
       echo "The whole project was stopped to recreate its network, so nothing is serving until a deploy succeeds."
     elif [[ "$current_phase" == databases ]]; then

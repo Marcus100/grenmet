@@ -21,6 +21,10 @@ on:
         required: false
         default: ""
         type: string
+    outputs:
+      failed_phase:
+        description: "core.sh phase that failed (smoke = the release runs but failed external acceptance); empty when core delivery passed or never ran"
+        value: ${{ jobs.deploy.outputs.failed_phase }}
   workflow_dispatch:
     inputs:
       environment:
@@ -86,6 +90,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      failed_phase: ${{ steps.core.outputs.failed_phase }}
     defaults:
       run:
         working-directory: infra/docker
@@ -99,6 +105,7 @@ jobs:
           ref: ${{ github.sha }}
           clean: false
       - name: Run serialized core delivery
+        id: core
         env:
           SENTRY_DSN_STAGING: ${{ secrets.SENTRY_DSN_STAGING }}
           SENTRY_DSN_PRODUCTION: ${{ secrets.SENTRY_DSN_PRODUCTION }}

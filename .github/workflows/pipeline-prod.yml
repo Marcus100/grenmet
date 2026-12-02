@@ -98,3 +98,159 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           DEPLOY_IMAGE_DIGESTS: ${{ needs.promote.outputs.digests }}
         run: node scripts/ci/promote-images.mjs publish-release
+
+  # Automatic rollback (issue #2338; release runbook, "Automatic rollback"). Off
+  # unless the repository variable AUTO_ROLLBACK_ENABLED is true. When the deploy
+  # failed at external acceptance (core.sh phase `smoke`), it redeploys the previous
+  # published release by dispatching Deploy on that release's tag with the digests
+  # production accepted for it, at most once per failed release and only when no
+  # contract migration was added in between. Anything else opens an `incident`
+  # issue and fails. It never moves `latest` or a release image tag: publish-tags
+  # still needs a successful deploy, and this job only reads the registry.
+  rollback:
+    name: Roll back a release that failed acceptance
+    needs: [promote, deploy]
+    if: ${{ always() && vars.AUTO_ROLLBACK_ENABLED == 'true' && needs.deploy.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FAILED_TAG: ${{ github.event.release.tag_name }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          fetch-depth: 0
+      - name: Find an earlier rollback of this release
+        id: history
+        run: |
+          set -euo pipefail
+          [[ "$FAILED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a vX.Y.Z release: $FAILED_TAG"; exit 1; }
+          title="incident: production release $FAILED_TAG failed acceptance"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --label incident --search "\"$title\" in:title" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          already=false
+          if [[ -n "$number" ]] &&
+            [[ "$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body,comments --jq "[.body, .comments[].body] | map(select(contains(\"auto-rollback-dispatched:$FAILED_TAG\"))) | length")" != 0 ]]; then
+            already=true
+          fi
+          { echo "title=$title"; echo "number=$number"; echo "already=$already"; } >> "$GITHUB_OUTPUT"
+      - name: Decide
+        id: decide
+        env:
+          FAILED_PHASE: ${{ needs.deploy.outputs.failed_phase }}
+          ALREADY_ROLLED_BACK: ${{ steps.history.outputs.already }}
+        run: node scripts/ci/rollback-decision.mjs decide
+      # Recorded before the rollback starts, so a re-run of this job never starts a second one.
+      - name: Open the incident and record the rollback
+        id: incident
+        if: steps.decide.outputs.decision != 'skip'
+        env:
+          TITLE: ${{ steps.history.outputs.title }}
+          NUMBER: ${{ steps.history.outputs.number }}
+          DECISION: ${{ steps.decide.outputs.decision }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          PREVIOUS_TAG: ${{ steps.decide.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
+            --description "Production incident: a release failed or was rolled back" 2>/dev/null || true
+          if [[ "$DECISION" == rollback ]]; then
+            note="Automatic rollback to $PREVIOUS_TAG is starting: $REASON. <!-- auto-rollback-dispatched:$FAILED_TAG -->"
+          else
+            note="No automatic rollback: $REASON."
+          fi
+          body="Release $FAILED_TAG passed container health but failed external acceptance in production, so it is not a good release. \`latest\` and the release image tags were not moved to it.
+
+          Pipeline run: $RUN_URL
+
+          $note
+
+          Recovery steps: docs/operations/release-runbook.md, \"Automatic rollback\" and \"Rollback / redeploy\"."
+          number="$NUMBER"
+          if [[ -n "$number" ]]; then
+            gh issue reopen "$number" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Run $RUN_URL: $note"
+          else
+            url="$(gh issue create --repo "$GITHUB_REPOSITORY" --label incident --title "$TITLE" --body "$body")"
+            number="${url##*/}"
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - name: Log in to GitHub Container Registry
+        if: steps.decide.outputs.decision == 'rollback'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve the digests production accepted for the previous release
+        id: digests
+        if: steps.decide.outputs.decision == 'rollback'
+        env:
+          PREVIOUS_TAG: ${{ steps.decide.outputs.previous_tag }}
+        run: node scripts/ci/rollback-decision.mjs digests
+      # Deploy checks that the image commit is the workflow commit, so the previous
+      # release is deployed by dispatching Deploy on its own tag (the manual rollback
+      # in the runbook), not by calling it from this run, whose commit is the failed one.
+      - name: Redeploy the previous release
+        id: dispatch
+        if: steps.decide.outputs.decision == 'rollback'
+        env:
+          PREVIOUS_TAG: ${{ steps.decide.outputs.previous_tag }}
+          PREVIOUS_SHA: ${{ steps.decide.outputs.previous_sha }}
+          DIGESTS: ${{ steps.digests.outputs.digests }}
+          INCIDENT: ${{ steps.incident.outputs.number }}
+        run: |
+          set -euo pipefail
+          [[ -n "${DIGESTS//[[:space:]]/}" ]] || { echo "::error::No digests for $PREVIOUS_TAG"; exit 1; }
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref "$PREVIOUS_TAG" \
+            -f environment=production -f "image_tag=sha-$PREVIOUS_SHA" -f "image_digests=$DIGESTS"
+          run_id=""
+          for _ in $(seq 1 18); do
+            sleep 10
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --event workflow_dispatch \
+              --branch "$PREVIOUS_TAG" --limit 10 --json databaseId,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | .[0].databaseId // empty")"
+            [[ -z "$run_id" ]] || break
+          done
+          [[ -n "$run_id" ]] || { echo "::error::The rollback deploy of $PREVIOUS_TAG did not start"; exit 1; }
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          gh issue comment "$INCIDENT" --repo "$GITHUB_REPOSITORY" --body "Rollback deploy of $PREVIOUS_TAG started: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id. Production deploys need the owner's approval on that run (Review deployments)."
+      - name: Wait for the rollback deploy
+        if: steps.decide.outputs.decision == 'rollback'
+        env:
+          RUN_ID: ${{ steps.dispatch.outputs.run_id }}
+        run: timeout 120m gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status --interval 60
+      - name: Report the outcome
+        if: ${{ always() && steps.decide.outputs.decision != 'skip' }}
+        env:
+          TITLE: ${{ steps.history.outputs.title }}
+          INCIDENT: ${{ steps.incident.outputs.number || steps.history.outputs.number }}
+          DECISION: ${{ steps.decide.outputs.decision }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          PREVIOUS_TAG: ${{ steps.decide.outputs.previous_tag }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          if [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]]; then
+            message="Rolled back: $PREVIOUS_TAG passed acceptance again and is serving production. $FAILED_TAG is not live. Fix forward in a new release."
+          elif [[ "$JOB_STATUS" == success && "$DECISION" == stop ]]; then
+            message="Stopped without an automatic rollback: $REASON. $FAILED_TAG may still be serving. A person must decide: roll forward, or roll back by hand (release runbook)."
+          else
+            message="The automatic rollback did not finish ($JOB_STATUS; decision '${DECISION:-none}'). Production may be serving $FAILED_TAG or a partial rollback. Check $RUN_URL and the release runbook."
+          fi
+          if [[ -z "$INCIDENT" ]]; then
+            gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
+              --description "Production incident: a release failed or was rolled back" 2>/dev/null || true
+            gh issue create --repo "$GITHUB_REPOSITORY" --label incident \
+              --title "${TITLE:-incident: production release $FAILED_TAG failed acceptance}" --body "$message Pipeline run: $RUN_URL"
+          else
+            gh issue comment "$INCIDENT" --repo "$GITHUB_REPOSITORY" --body "$message"
+          fi
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]] || exit 1

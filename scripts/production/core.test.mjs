@@ -204,6 +204,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
       join(root, "bin/node"),
       `#!/bin/bash
 [[ "$*" != *smoke.mjs* ]] || echo smoke >> "$TEST_LOG"
+[[ -z "$TEST_SMOKE_FAIL" || "$*" != *smoke.mjs* ]] || exit 1
 [[ -z "$TEST_NO_MIGRATIONS" || "$*" != *"--print migration"* ]] || exit 0
 [[ "$*" != *--print* ]] || exec "${process.execPath}" "$@"
 `,
@@ -254,6 +255,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           TEST_CANCEL_SERVICE: "",
           TEST_EXTRA_IMAGE: "",
           TEST_ROOT: root,
+          TEST_SMOKE_FAIL: "",
           TEST_PINNED_SUBNET: "",
           TEST_LIVE_SUBNET: "",
           ROLLOUT_SETTLE_SECONDS: "0",
@@ -530,6 +532,38 @@ test("a failed migration names the migrations phase", () => {
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, FAILED_MIGRATIONS);
+});
+
+// The production pipeline rolls back only a release that failed external
+// acceptance, and reads which phase failed from this step output (issue #2338).
+function failedPhaseOutput(extraEnv) {
+  const dir = mkdtempSync(join(tmpdir(), "core-output-"));
+  try {
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const { result } = runDeploy({
+      environment: "production",
+      extraEnv: { ...extraEnv, GITHUB_OUTPUT: output },
+    });
+    return { result, output: readFileSync(output, "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a failed external acceptance reports the smoke phase as a step output", () => {
+  const { result, output } = failedPhaseOutput({ TEST_SMOKE_FAIL: "1" });
+  assert.notEqual(result.status, 0);
+  assert.ok(output.includes("failed_phase=smoke\n"), output);
+});
+
+test("a failure before acceptance reports its own phase, and success reports none", () => {
+  const failed = failedPhaseOutput({ TEST_FAILURE: "migration" });
+  assert.notEqual(failed.result.status, 0);
+  assert.ok(failed.output.includes("failed_phase=migrations\n"), failed.output);
+  const passed = failedPhaseOutput({});
+  assert.equal(passed.result.status, 0, passed.result.stderr);
+  assert.equal(passed.output.includes("failed_phase="), false);
 });
 
 // A lock timeout rolls the whole Alembic upgrade back, so re-running the service is
