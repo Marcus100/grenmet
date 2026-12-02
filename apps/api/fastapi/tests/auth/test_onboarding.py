@@ -5,6 +5,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from src.audit.models import AuditEntry
@@ -234,7 +235,9 @@ async def test_public_unverified_cms_grantee_can_sign_in(
 ):
     from src.auth.config import auth_settings
 
-    monkeypatch.setattr(auth_settings, "CMS_SSO_CLIENT_SECRET", "cms-test-secret")
+    monkeypatch.setattr(
+        auth_settings, "CMS_SSO_CLIENT_SECRET", SecretStr("cms-test-secret")
+    )
     user = User(
         email="public@example.com",
         username="public",

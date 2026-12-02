@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from src.exceptions import AppException
 from src.payments import return_urls
@@ -85,7 +86,9 @@ async def test_a_live_key_never_sends_a_request(
         return httpx.Response(200, json={})
 
     monkeypatch.setattr(stripe_module, "_transport", httpx.MockTransport(handler))
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_live_realmoney")
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_live_realmoney")
+    )
     with pytest.raises(AppException) as raised:
         registry.get_provider("stripe")
     assert raised.value.status_code == 503

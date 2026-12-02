@@ -32,7 +32,7 @@ router = APIRouter(tags=["browser-auth"])
 
 def csrf_token(secret: str) -> str:
     return hmac.new(
-        auth_settings.SECRET_KEY.encode(),
+        auth_settings.SECRET_KEY.get_secret_value().encode(),
         ("browser-csrf:" + secret).encode(),
         hashlib.sha256,
     ).hexdigest()

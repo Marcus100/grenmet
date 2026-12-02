@@ -1,4 +1,5 @@
 import pytest
+from pydantic import SecretStr
 
 from src.auth import modern_service as modern
 from src.auth.modern_models import AuthChallenge
@@ -30,7 +31,7 @@ async def test_google_start_never_exposes_verifier(async_client, db_async, monke
         modern.auth_settings, "GOOGLE_CLIENT_ID", "test.apps.googleusercontent.com"
     )
     monkeypatch.setattr(
-        modern.auth_settings, "GOOGLE_CLIENT_SECRET", "private-client-secret"
+        modern.auth_settings, "GOOGLE_CLIENT_SECRET", SecretStr("private-client-secret")
     )
     monkeypatch.setattr(
         modern.auth_settings,

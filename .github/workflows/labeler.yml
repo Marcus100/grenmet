@@ -1,12 +1,22 @@
 name: Labeler
 
+# pull_request_target runs this file from the base branch with a write token,
+# so no job here may check out or run the pull request's code. The labeler
+# action reads only its base-branch configuration. The risk job checks out the
+# BASE commit's scripts/guardrails and gives risk-tier.mjs the PR's file list
+# from the REST API: the PR's content never reaches the runner.
+
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    # edited: a changed base branch changes the diff, so the tier is redone.
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
 
 jobs:
   label:
     name: Apply labels
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -21,3 +31,62 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           configuration-path: .github/labeler.yml
           sync-labels: true
+
+  risk:
+    name: Apply risk tier
+    # Title and body edits do not change the files; a base change does.
+    if: github.event.action != 'edited' || github.event.changes.base
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: risk-label-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Check out the base commit's risk rules (never the PR head)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/guardrails
+
+      - name: Set exactly one risk label from risk-tier.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/pr-files.json"
+          # Raw JSON pages, parsed in node: file names are data, never shell
+          # lines, so a name with a newline cannot fake an extra file. The
+          # script reads new and old names (a rename out of a high-risk path
+          # stays high), labels any name with a control character high, and
+          # labels a list shorter than changed_files high (the API stops at
+          # 3,000 files).
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" > "$files"
+          report=$(node scripts/guardrails/risk-tier.mjs --pr-files "$files" --expected "${CHANGED_FILES:-0}")
+          echo "$report"
+          tier=$(printf '%s\n' "$report" | sed -n '1s/^risk-tier: \(low\|standard\|high\)$/\1/p')
+          if [ -z "$tier" ]; then
+            echo "::error::risk-tier.mjs printed no tier" >&2
+            exit 1
+          fi
+          want="risk:$tier"
+          current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')
+          for label in risk:low risk:standard risk:high; do
+            if [ "$label" != "$want" ] && printf '%s\n' "$current" | grep -qxF "$label"; then
+              gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/${label/:/%3A}" > /dev/null
+              echo "Removed $label"
+            fi
+          done
+          if ! printf '%s\n' "$current" | grep -qxF "$want"; then
+            gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$want" > /dev/null
+            echo "Added $want"
+          fi
+          echo "Risk tier: \`$want\`" >> "$GITHUB_STEP_SUMMARY"

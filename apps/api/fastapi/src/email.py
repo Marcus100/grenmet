@@ -541,7 +541,7 @@ def generate_password_reset_token(email: str) -> str:
     expires = now + delta
     return jwt.encode(
         {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithm="HS256",
     )
 
@@ -550,7 +550,7 @@ def verify_password_reset_token(token: str) -> str | None:
     """Verify a password-reset JWT and return the email subject, or None if invalid."""
     try:
         decoded_token = jwt.decode(
-            token, auth_settings.SECRET_KEY, algorithms=["HS256"]
+            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
         )
         return str(decoded_token["sub"])
     except InvalidTokenError:

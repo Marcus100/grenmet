@@ -181,7 +181,9 @@ async def test_each_mail_carries_its_own_unsubscribe_link(
     for row in (first, second):
         mail = by_address[row.email or ""]
         token = mail.props["unsubscribeLink"].split("token=")[1]
-        claims = jwt.decode(token, auth_settings.SECRET_KEY, algorithms=["HS256"])
+        claims = jwt.decode(
+            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
+        )
         assert claims["purpose"] == "subscription-unsubscribe"
         assert claims["sub"] == str(row.id)
 

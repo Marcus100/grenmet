@@ -30,6 +30,7 @@ from src.payments.providers.stripe import (
     normalise_event,
     verify_signature,
 )
+from src.utils.secret_value import secret_value
 
 from . import accounts, disputes
 from .config import connect_settings
@@ -43,11 +44,11 @@ DISPUTE_EVENT = "charge.dispute.created"
 
 
 def _verify(headers: Mapping[str, str], body: bytes) -> dict[str, Any]:
-    secret = connect_settings.STRIPE_CONNECT_WEBHOOK_SECRET
+    secret = secret_value(connect_settings.STRIPE_CONNECT_WEBHOOK_SECRET)
     if not secret or not secret.startswith(WHSEC_PREFIX):
         logger.error("Stripe Connect webhook secret is missing or malformed")
         raise ProviderUnavailableError("Stripe Connect webhooks are not configured")
-    if secret == payments_settings.STRIPE_WEBHOOK_SECRET:
+    if secret == secret_value(payments_settings.STRIPE_WEBHOOK_SECRET):
         # One key for both endpoints would let either endpoint's events pass as the other's.
         logger.error("Stripe Connect webhook secret equals the platform secret")
         raise ProviderUnavailableError("Stripe Connect webhooks are not configured")

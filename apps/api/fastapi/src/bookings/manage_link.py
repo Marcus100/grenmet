@@ -64,7 +64,7 @@ def hkdf_sha256(ikm: bytes, *, salt: bytes | None, info: bytes, length: int) -> 
 def signing_key(version: str = CURRENT_VERSION) -> bytes:
     """The HMAC key for one key version, derived from ``SECRET_KEY``."""
     return hkdf_sha256(
-        auth_settings.SECRET_KEY.encode(),
+        auth_settings.SECRET_KEY.get_secret_value().encode(),
         salt=None,
         info=_KEY_INFO[version],
         length=32,

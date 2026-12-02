@@ -1,7 +1,7 @@
 import { absoluteUrl } from "@barrelsgd/ui/lib/seo";
 
-/** Sign-in callbacks, the feedback endpoint and runtime config: never indexed. */
-export const PRIVATE_DISALLOW = ["/api/", "/auth/", "/runtime-env.js"] as const;
+/** Every page is public: the export has no sign-in, API or runtime endpoints. */
+export const PRIVATE_DISALLOW: readonly string[] = [];
 
 /** The public URL path of a content page; `index` is the home page. */
 export function pagePath(contentPath: string): string {

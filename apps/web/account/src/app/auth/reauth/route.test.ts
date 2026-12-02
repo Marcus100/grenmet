@@ -23,13 +23,21 @@ vi.mock("@/lib/request-guards", () => ({ isSameOrigin: mocks.sameOrigin }));
 
 import { POST } from "./route";
 
-function request(): Request {
+function request(returnTo?: string): Request {
+  const body = new URLSearchParams();
+  if (returnTo !== undefined) body.set("returnTo", returnTo);
   return new Request(
     "https://account.barrels.test/auth/reauth?returnTo=/evil",
     {
+      body,
       method: "POST",
     }
   );
+}
+
+function returnPathOf(response: Response): string | null {
+  const location = new URL(response.headers.get("location") ?? "");
+  return location.searchParams.get("returnTo");
 }
 
 beforeEach(() => {
@@ -77,24 +85,70 @@ describe("POST /auth/reauth", () => {
     expect(mocks.clear).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["/notifications", "/security", "/delete-account"])(
+    "comes back to %s, a page that may ask for a fresh sign-in",
+    async (path) => {
+      // Staff whose session lacks the authenticator check (#2366): every
+      // session ends, so the next sign-in asks for the authenticator again.
+      const response = await POST(request(path));
+      expect(response.status).toBe(303);
+      expect(returnPathOf(response)).toBe(path);
+      expect(mocks.logoutAll).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it.each([
-    ["a server error", new AuthApiError(503, "Service unavailable")],
-    ["a network failure", new TypeError("fetch failed")],
+    "/evil",
+    "https://evil.test/notifications",
+    "//evil.test",
+    "/notifications/../security?x=1",
+    "",
+  ])("ignores %j and goes back to the delete page", async (path) => {
+    const response = await POST(request(path));
+    expect(returnPathOf(response)).toBe("/delete-account");
+  });
+
+  it.each([
+    ["/delete-account", "a server error", new AuthApiError(503, "Unavailable")],
+    ["/delete-account", "a network failure", new TypeError("fetch failed")],
+    ["/notifications", "a server error", new AuthApiError(503, "Unavailable")],
+    ["/security", "a network failure", new TypeError("fetch failed")],
   ])(
-    "keeps the session and goes back to the delete page after %s",
-    async (_label, error) => {
+    "keeps the session and goes back to %s with the notice after %s",
+    async (path, _label, error) => {
       // Restarting sign-in here would hand the same old auth.barrels.gd sign-in
       // back and loop (#2365): stay signed in and say what happened.
       mocks.logoutAll.mockRejectedValue(error);
-      const response = await POST(request());
+      const response = await POST(request(path));
       expect(response.status).toBe(303);
       const location = new URL(response.headers.get("location") ?? "");
-      expect(location.pathname).toBe("/delete-account");
+      expect(location.pathname).toBe(path);
       expect(location.searchParams.get("notice")).toBe("sign-out-failed");
       expect(mocks.clear).not.toHaveBeenCalled();
       expect(mocks.report).toHaveBeenCalledWith(error, "account-reauth");
     }
   );
+
+  it("restarts sign-in for the posted page when the session has already ended", async () => {
+    mocks.logoutAll.mockRejectedValue(new AuthApiError(401, "Invalid session"));
+    const response = await POST(request("/notifications"));
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/auth/start");
+    expect(location.searchParams.get("returnTo")).toBe("/notifications");
+    expect(mocks.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the delete page for a body that is not a form", async () => {
+    const response = await POST(
+      new Request("https://account.barrels.test/auth/reauth", {
+        body: "{not a form",
+        headers: { "content-type": "multipart/form-data; boundary=x" },
+        method: "POST",
+      })
+    );
+    expect(response.status).toBe(303);
+    expect(returnPathOf(response)).toBe("/delete-account");
+  });
 
   it("skips the API when there is no cookie", async () => {
     mocks.read.mockResolvedValue(null);

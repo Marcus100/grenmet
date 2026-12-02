@@ -47,6 +47,7 @@ from src.payments.config import payments_settings
 from src.payments.exceptions import PaymentsValidationError, RefundFailedAtProvider
 from src.payments.merchant_accounts import TEST_SOURCE_TYPE
 from src.payments.models import Intent, IntentStatus, ProviderKey
+from src.utils.secret_value import secret_value
 
 from .config import bookings_settings
 from .exceptions import BookingConflictError
@@ -253,7 +254,7 @@ async def effective_deposit(
 
 def stripe_available() -> bool:
     """True while the card rail is on: a Stripe TEST secret key is configured."""
-    key = payments_settings.STRIPE_SECRET_KEY
+    key = secret_value(payments_settings.STRIPE_SECRET_KEY)
     return bool(key and key.startswith(_TEST_KEY_PREFIX))
 
 
