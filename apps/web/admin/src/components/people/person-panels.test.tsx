@@ -18,6 +18,8 @@ const ROLES = [
     name: "console-staff",
     description: "",
     permission_keys: [],
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z",
     holder_count: 1,
   },
   {
@@ -25,6 +27,8 @@ const ROLES = [
     name: "console-admin",
     description: "",
     permission_keys: [],
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z",
     holder_count: 0,
   },
 ];
@@ -117,13 +121,21 @@ describe("PersonAssignments", () => {
           {
             id: "a1",
             role_id: STAFF_ID,
+            user_id: USER_ID,
             organisation_id: "org-1",
+            effective_from: "2026-11-01T00:00:00Z",
+            created_at: "2026-11-01T00:00:00Z",
+            updated_at: "2026-11-01T00:00:00Z",
             is_effective: true,
           },
           {
             id: "a2",
             role_id: ADMIN_ID,
+            user_id: USER_ID,
             organisation_id: "org-2",
+            effective_from: "2026-11-01T00:00:00Z",
+            created_at: "2026-11-01T00:00:00Z",
+            updated_at: "2026-11-01T00:00:00Z",
             is_effective: false,
           },
         ]}
