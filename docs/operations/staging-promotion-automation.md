@@ -44,9 +44,14 @@ or dispatch it from the Actions tab) and runs the smoke script by hand:
 `node scripts/ops/staging-smoke.mjs`. The promote job also refuses to run from
 any other branch.
 
-If any included `risk:high` PR has no Security review section in its body, the
-PR is created or updated but auto-merge is **not** armed; the body and job
-summary say so and the owner decides. After arming, the script re-checks `dev`;
+If any included `risk:high` PR has no Security review line in its body (the
+line `Security review: no open findings (<reviewer>, <40-character head sha>)`
+as a whole line, naming that PR's own head sha; a `## Security review` heading
+alone no longer counts), the PR is created or updated but auto-merge is **not** armed; the body and job
+summary say so and the owner decides. This recap only reports what the body
+says; the real gate is the merge hook's `REVIEW_LINES` check
+(`.claude/hooks/block-dangerous-git.mjs`), which also matches the sha against
+the PR head before an agent may merge. After arming, the script re-checks `dev`;
 if `dev` moved, it refreshes the body and re-checks the CI gate, and if the gate
 fails it runs `gh pr merge --disable-auto`. The CI gate needs the latest run of
 `ci-api.yml`, `ci-web.yml` and `ci-api-client.yml` for the exact `dev` head to
