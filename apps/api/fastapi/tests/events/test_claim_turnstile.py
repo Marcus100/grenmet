@@ -1,10 +1,11 @@
 """Bot protection on the ticket purchase start (issue #2349).
 
-``POST /events/listings/{slug}/orders`` follows the global Turnstile switch
-(``src.turnstile``): no check while ``TURNSTILE_ENABLED`` is off, a verified
-token required while it is on. A replay of an order the member already started
-with the same ``Idempotency-Key`` skips the check, because a token is single-use
-and the replay creates nothing new.
+``POST /events/listings/{slug}/orders`` has its own switch,
+``EVENTS_TURNSTILE_ENABLED`` (``src.turnstile``): no check while it is off, even
+when the global ``TURNSTILE_ENABLED`` of the other public forms is on; a token
+verified with the platform ``TURNSTILE_SECRET_KEY`` required while it is on. A
+replay of an order the member already started with the same ``Idempotency-Key``
+skips the check, because a token is single-use and the replay creates nothing new.
 """
 
 from collections.abc import Callable
@@ -24,7 +25,9 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 
 def _enable(monkeypatch: pytest.MonkeyPatch, secret: str | None = "s3cret") -> None:
-    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "EVENTS_TURNSTILE_ENABLED", True)
+    # The global switch of the other public forms does not matter here.
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", False)
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", secret)
 
 
@@ -67,12 +70,37 @@ async def _orders(factory: SessionFactory) -> int:
 async def test_switch_off_allows_a_claim_without_a_token(
     events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "EVENTS_TURNSTILE_ENABLED", False)
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", False)
     calls = _cloudflare(monkeypatch, passed=False)
     event = await _event(events_db, slug="ts-off")
     resp = await _post(make_user("Buyer"), event["slug"], event["tier"])
     assert resp.status_code == 201, resp.text
     assert calls == []
+
+
+async def test_global_switch_alone_does_not_check_claims(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Staging and production run with TURNSTILE_ENABLED on for the contact and
+    # newsletter forms; the Events site may have no widget yet, so its claims
+    # stay unchecked until EVENTS_TURNSTILE_ENABLED is set.
+    monkeypatch.setattr(turnstile.turnstile_settings, "EVENTS_TURNSTILE_ENABLED", False)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", "s3cret")
+    calls = _cloudflare(monkeypatch, passed=False)
+    event = await _event(events_db, slug="ts-global-only")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"])
+    assert resp.status_code == 201, resp.text
+    assert calls == []
+    assert await _orders(events_db) == 1
+
+
+def test_events_switch_defaults_to_off() -> None:
+    assert (
+        turnstile.TurnstileSettings.model_fields["EVENTS_TURNSTILE_ENABLED"].default
+        is False
+    )
 
 
 async def test_switch_on_refuses_a_claim_without_a_token(

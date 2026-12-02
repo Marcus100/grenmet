@@ -187,9 +187,10 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: [],
   },
   // GA4 in production (service-catalogue `events`); no consent-gated PostHog. The
-  // Turnstile widget guards the ticket purchase start (#2349). Event images and avatars are same-origin /files/<id>
-  // links that redirect to the object store (UPLOADED_IMAGES); organiser
-  // uploads are presigned PUTs to OBJECT_STORE.
+  // Turnstile widget guards the ticket purchase start (#2349) once a site key is
+  // set. Event images and avatars are same-origin /files/<id> links that
+  // redirect to the object store (UPLOADED_IMAGES); organiser uploads are
+  // presigned PUTs to OBJECT_STORE.
   // Cookieless funnel events to PostHog (connect only; no script loads).
   events: {
     script: [...GA_SCRIPT, TURNSTILE],

@@ -19,6 +19,7 @@ const SELF_SIGNUP_FROM_VARS =
   /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
 const BILLING_LIVE_FROM_VARS =
   /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{\{ vars\.BILLING_STRIPE_LIVE_ENABLED \|\| 'false' \}\}$/mu;
+const WIPAY_FROM_SECRETS = /secrets\.PAYMENTS_WIPAY_/u;
 const BILLING_LIVE_IN_COMPOSE =
   /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{BILLING_STRIPE_LIVE_ENABLED:-false\}$/gmu;
 
@@ -210,6 +211,7 @@ test("staging and production pass integrations to the intended services", () => 
         SENTRY_CRONS_ENABLED: "true",
         NEWSLETTER_DIGEST_ENABLED: "true",
         BOOKINGS_SELF_SIGNUP_ENABLED: "true",
+        EVENTS_TURNSTILE_ENABLED: "true",
         AUTH_PRIVILEGED_MFA_MODE: "enforce",
         AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([
           `${Buffer.alloc(32, 3).toString("base64url")}=`,
@@ -418,6 +420,24 @@ test("staging and production pass integrations to the intended services", () => 
             name
           );
       }
+      // The Events claim bot check is an API route: only the api service reads it,
+      // and the events site gets the public site key its widget needs.
+      assert.equal(
+        model.services.api.environment.EVENTS_TURNSTILE_ENABLED,
+        "true"
+      );
+      for (const [name, service] of Object.entries(model.services)) {
+        if (name !== "api")
+          assert.equal(
+            service.environment?.EVENTS_TURNSTILE_ENABLED,
+            undefined,
+            name
+          );
+      }
+      assert.ok(
+        "NEXT_PUBLIC_TURNSTILE_SITE_KEY" in
+          model.services["web-events"].environment
+      );
       // Business self sign-up is an API route: only the api service reads it.
       assert.equal(
         model.services.api.environment.BOOKINGS_SELF_SIGNUP_ENABLED,
@@ -945,7 +965,9 @@ test("the live switch refuses anything but true or false", () => {
     });
     assert.notEqual(result.status, 0, value);
     assert.ok(
-      result.stderr.includes("BILLING_STRIPE_LIVE_ENABLED must be true or false"),
+      result.stderr.includes(
+        "BILLING_STRIPE_LIVE_ENABLED must be true or false"
+      ),
       result.stderr
     );
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
@@ -1502,6 +1524,31 @@ test("the business self sign-up switch refuses anything but true or false", () =
   }
 });
 
+test("the Events Turnstile switch renders true only for true, false when unset or empty", () => {
+  for (const [value, expected] of [
+    [undefined, "false"],
+    ["", "false"],
+    ["false", "false"],
+    ["true", "true"],
+  ]) {
+    const { result, output } = render({ EVENTS_TURNSTILE_ENABLED: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "EVENTS_TURNSTILE_ENABLED"),
+      `EVENTS_TURNSTILE_ENABLED="${expected}"`,
+      String(value)
+    );
+  }
+});
+
+test("the Events Turnstile switch refuses anything but true or false", () => {
+  for (const value of ["yes", "1", "TRUE", "on", " true"]) {
+    const { result } = render({ EVENTS_TURNSTILE_ENABLED: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("EVENTS_TURNSTILE_ENABLED"));
+  }
+});
+
 test("deploy.yml passes the business self sign-up switch from the GitHub environment", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   assert.match(workflow, SELF_SIGNUP_FROM_VARS);
@@ -1946,7 +1993,7 @@ test("deploy.yml passes the WiPay settings from GitHub variables, never from sec
       `${name} is not passed from vars`
     );
   }
-  assert.doesNotMatch(workflow, /secrets\.PAYMENTS_WIPAY_/u);
+  assert.doesNotMatch(workflow, WIPAY_FROM_SECRETS);
 });
 
 const CAP_DESK_CUTOVER_FROM_VARS =

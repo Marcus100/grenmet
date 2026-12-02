@@ -15,7 +15,7 @@ from src.dependencies import MfaAdminUser
 from src.models import ApiError, Message
 from src.openapi_responses import UNAUTHENTICATED, RateLimitedBody
 from src.rate_limit import limiter
-from src.turnstile import require_turnstile
+from src.turnstile import events_turnstile_policy, require_turnstile
 
 from . import schemas, service
 from .dependencies import (
@@ -1097,7 +1097,7 @@ _CLAIM: dict[int | str, dict[str, Any]] = {
     response_model=schemas.OrderPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Claim or order tickets",
-    description='Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409). While the API has TURNSTILE_ENABLED, a missing or rejected Cloudflare Turnstile token (`turnstile_token`) is 400 "Verification failed" before anything is held; a replay of an order already started with the same `Idempotency-Key` is not checked again.',
+    description='Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409). While the API has EVENTS_TURNSTILE_ENABLED (separate from the TURNSTILE_ENABLED switch of the other public forms), a missing or rejected Cloudflare Turnstile token (`turnstile_token`) is 400 "Verification failed" before anything is held; a replay of an order already started with the same `Idempotency-Key` is not checked again.',
     responses=_CLAIM,
 )
 @limiter.limit("20/minute")
@@ -1110,10 +1110,12 @@ async def claim_tickets(
     body: schemas.OrderCreate,
     idempotency_key: idempotency.OptionalIdempotencyKey,
 ) -> schemas.OrderPublic:
-    if idempotency_key is None or not await service.has_order_for_key(
-        session, user, slug, idempotency_key
+    policy = events_turnstile_policy()
+    if policy.mode != "off" and (
+        idempotency_key is None
+        or not await service.has_order_for_key(session, user, slug, idempotency_key)
     ):
-        await require_turnstile(request, body.turnstile_token)
+        await require_turnstile(request, body.turnstile_token, policy)
     return await service.claim_tickets(
         session, user, slug, body, idempotency_key=idempotency_key
     )

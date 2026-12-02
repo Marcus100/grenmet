@@ -997,9 +997,11 @@ tickets. 409 when a tier is sold out, the claim exceeds the tier's `per_account_
 tickets and unpaid holds), a paid tier cannot be collected online (the organiser has
 no platform organisation or no `payments` entitlement) or the event ended.
 Bot protection (#2349): the body takes an optional `turnstile_token`. While the API
-has `TURNSTILE_ENABLED` (the platform secret, the same setting as the contact and
-newsletter forms), a missing or rejected token is 400 "Verification failed" before
-any stock is held, and the switch on without `TURNSTILE_SECRET_KEY` is 503. A replay
+has `EVENTS_TURNSTILE_ENABLED` (its own switch, default off; the global
+`TURNSTILE_ENABLED` of the contact and newsletter forms never turns it on), a
+missing or rejected token is 400 "Verification failed" before any stock is held,
+verified with the platform `TURNSTILE_SECRET_KEY`; the switch on without that
+secret is 503. A replay
 of an order the member already started for this event with the same
 `Idempotency-Key` is not checked again (tokens are single-use; the replay creates
 nothing). With the switch off there is no check. Events has no waitlist; the only

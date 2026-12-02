@@ -365,6 +365,13 @@ def render(config, environment, notices=None):
     if self_signup_enabled not in {"", "true", "false"}:
         raise ValueError("BOOKINGS_SELF_SIGNUP_ENABLED must be true or false")
     values["BOOKINGS_SELF_SIGNUP_ENABLED"] = "true" if self_signup_enabled == "true" else "false"
+    # Events ticket claim bot check (#2349). Off unless the GitHub environment
+    # variable says true; the owner turns it on only once the Cloudflare site key
+    # allows the events hostname, else every claim is refused.
+    events_turnstile_enabled = environment.get("EVENTS_TURNSTILE_ENABLED", "")
+    if events_turnstile_enabled not in {"", "true", "false"}:
+        raise ValueError("EVENTS_TURNSTILE_ENABLED must be true or false")
+    values["EVENTS_TURNSTILE_ENABLED"] = "true" if events_turnstile_enabled == "true" else "false"
     values.update(wipay_settings(environment))
     values.update(cloudflare_edge(environment, values))
     values["TELEMETRY_WORKER_HEARTBEAT_URL"] = environment.get("TELEMETRY_WORKER_HEARTBEAT_URL", "")

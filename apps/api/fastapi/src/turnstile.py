@@ -21,6 +21,12 @@ The emailed sign-in code start (``POST /auth/email-code/start``, issue #959)
 has its own switch: ``AUTH_TURNSTILE_SECRET_KEY`` set means enforce with that
 secret, unset means no check. ``TURNSTILE_ENABLED`` never turns it on, so the
 public forms and sign-in can be enabled separately.
+
+The Events ticket claim (``POST /events/listings/{slug}/orders``, issue #2349)
+has its own switch too: ``EVENTS_TURNSTILE_ENABLED`` true means enforce with the
+platform ``TURNSTILE_SECRET_KEY`` (503 while unset), false (default) means no
+check. ``TURNSTILE_ENABLED`` never turns it on, so the Events site can wait until
+its Cloudflare widget lists the events hostname.
 """
 
 import logging
@@ -54,6 +60,9 @@ class TurnstileSettings(BaseSettings):
     # Sign-in code start only; pairs with the auth app's
     # NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY. Unset: no check.
     AUTH_TURNSTILE_SECRET_KEY: str | None = None
+    # Events ticket claim only (#2349); verifies with TURNSTILE_SECRET_KEY and
+    # pairs with the events app's NEXT_PUBLIC_TURNSTILE_SITE_KEY. False: no check.
+    EVENTS_TURNSTILE_ENABLED: bool = False
 
 
 turnstile_settings = TurnstileSettings()
@@ -107,6 +116,15 @@ def auth_turnstile_policy() -> FixedPolicy:
     """The sign-in code start's policy: enforce with its secret, or off."""
     secret = turnstile_settings.AUTH_TURNSTILE_SECRET_KEY
     return FixedPolicy("enforce", secret) if secret else FixedPolicy("off")
+
+
+def events_turnstile_policy() -> FixedPolicy:
+    """The Events ticket claim's policy: enforce with the platform secret, or off.
+
+    Enforce without ``TURNSTILE_SECRET_KEY`` fails closed with 503."""
+    if not turnstile_settings.EVENTS_TURNSTILE_ENABLED:
+        return FixedPolicy("off")
+    return FixedPolicy("enforce", turnstile_settings.TURNSTILE_SECRET_KEY)
 
 
 class TurnstileOutcome(Enum):

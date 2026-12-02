@@ -29,7 +29,8 @@ export const env = createEnv({
       .optional()
       .default("http://localhost:3009"),
     // Cloudflare Turnstile site key for the ticket purchase start (#2349),
-    // paired with the API's TURNSTILE_SECRET_KEY. Unset: no widget.
+    // paired with the API's EVENTS_TURNSTILE_ENABLED. Unset: no widget, and the
+    // claim is sent without a token (fine while that switch is off).
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional().default(""),
   },
   runtimeEnv: {
