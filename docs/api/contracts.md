@@ -779,7 +779,7 @@ Implemented examples:
 | Any other database integrity error, or a Pydantic error raised in server code | Server error: `{"detail":"Internal Server Error"}` (500), logged and reported to Sentry |
 | FastAPI `HTTPException` | `{"detail": ...}` |
 | Rate limit exceeded (SlowAPI) | `{"error": "Rate limit exceeded: ..."}` (429); routes without their own limit share a default of `DEFAULT_RATE_LIMIT_PER_MINUTE` (1000) a minute per client address (answered only when `DEFAULT_RATE_LIMIT_MODE` is `enforce`; `log` by default), never applied to probes, webhooks or internal hooks |
-| Account lockout after failed sign-ins | `{"detail": ...}` (429) |
+| Account lockout after failed sign-ins (5 from one client address, or 10 from anywhere, within 15 minutes; unknown emails alike; expires after 15 minutes) | `{"detail": ...}` (429) |
 | Public weather product feed (`/wxproducts/public/*`) | `{"error": "..."}` (400, 404, 503) |
 
 An `AppException` body may also carry an optional `code` next to `detail`: a stable
@@ -2151,7 +2151,7 @@ An administrator saves department/grade membership and issues the permanent staf
 
 Password recovery uses a hashed, expiring, single-use challenge. Resetting or changing a password invalidates outstanding challenges and saved sessions. Old JWT-based reset links must be replaced by requesting a new link. New and changed passwords require 12–128 characters.
 
-`POST /api/v1/auth/users/me/security/recovery-codes` requires the current password and an authenticator or existing recovery code. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` requires both password and a factor code, and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
+`POST /api/v1/auth/users/me/security/recovery-codes` requires the current password and an authenticator or existing recovery code. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` requires both password and a factor code, and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me` (delete your own account, anonymised per ADR-0058) needs a recent sign-in: the token's session must belong to the caller and its original sign-in (`signed_in_at`, else `created_at`; refreshes and app handoffs keep it) must be no more than 10 minutes old. Otherwise it answers 403 with `code: recent_sign_in_required` in the body next to `detail`; a token with no session id (`POST /auth/token`) is refused the same way. The superuser (403) and live-employment (403) refusals come first. The account app (account.barrels.gd) asks for a fresh sign-in by ending every session and starting sign-in again (`POST /auth/reauth`). `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
 
 Apply Alembic migrations through `c3d5e7f9a1b2` before deploying these account controls. Configure the email provider and Google OAuth callback for the target environment before advertising those flows; application code alone does not configure providers.
 
@@ -3766,3 +3766,18 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   written).
 - API keys: the `safety.read` and `safety.write` scopes exist, but the case routes take
   a signed-in session only, so a key is refused (401/403).
+
+## Admin console reads (`/auth/admin`, ADR-0070, #2311)
+
+- `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
+  organisation assignments inside their effective window, in one SQL union with
+  paging. A plain link has no recorded date, so `since` is null for it.
+- `GET /auth/admin/people/{user_id}`: same admission as the people list
+  (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
+  `role_links` and live `assignments` to the list fields; unknown id is 404.
+- `GET /auth/admin/organisations?search=`: superuser only; `id` and `name` of
+  organisations that have an HR employer row (the only ones an assignment can
+  name), for the grant picker.
+- The holder and person reads write a `people_read` audit row (ids and counts,
+  never search text). The organisation picker reads no personal data and is not
+  audited.

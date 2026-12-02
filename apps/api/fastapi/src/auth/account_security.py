@@ -3,16 +3,24 @@
 import hashlib
 import secrets
 import uuid
+from datetime import timedelta
 
+import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import totp
 from src.auth.config import auth_settings
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import (
+    SIGNED_IN,
+    factor_lockout,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
+)
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
-from src.auth.utils import verify_password_async
+from src.auth.utils import decode_access_token, verify_password_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
@@ -86,6 +94,45 @@ async def verify_factor(session: AsyncSession, user: User, code: str) -> bool:
     return False
 
 
+#: How recent the sign-in behind a request must be for an act that cannot be undone
+#: (deleting your own account, #2272). The session's original sign-in counts
+#: (``signed_in_at``, ADR-0061), so refreshes and app handoffs never renew it.
+RECENT_SIGN_IN_WINDOW = timedelta(minutes=10)
+#: Stable code in the 403 body's ``code`` field; the sentence is for people.
+RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required"
+RECENT_SIGN_IN_MESSAGE = (
+    "For your safety, sign in again before deleting your account. Deleting needs "
+    "a sign-in from the last 10 minutes."
+)
+
+
+def recent_sign_in_required_error() -> AppException:
+    error = AppException(RECENT_SIGN_IN_MESSAGE, 403)
+    error.extra = {"code": RECENT_SIGN_IN_REQUIRED_CODE}
+    return error
+
+
+async def require_recent_sign_in(session: AsyncSession, user: User, token: str) -> None:
+    """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
+    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago.
+
+    A token with no session id (``POST /auth/token``) cannot prove when the person
+    signed in, so it is refused too."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        session_id = uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        session_id = None
+    if session_id is None:
+        raise recent_sign_in_required_error()
+    login_session = await session.get(LoginSession, session_id)
+    if login_session is None or login_session.user_id != user.id:
+        raise recent_sign_in_required_error()
+    signed_in = login_session.signed_in_at or login_session.created_at
+    if utc_now() - signed_in > RECENT_SIGN_IN_WINDOW:
+        raise recent_sign_in_required_error()
+
+
 def has_usable_password(user: User) -> bool:
     """True when the account has a password it can sign in with.
 
@@ -105,7 +152,7 @@ async def new_recovery_codes(
     password is required only when the account has one; an email-code account has
     nothing to check, so a value sent for it is ignored.
     """
-    if await login_lockout.is_locked(user.email) or await factor_lockout.is_locked(
+    if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         # A stolen email-code session must not get unlimited guesses at the code.
@@ -117,12 +164,12 @@ async def new_recovery_codes(
     if has_usable_password(user) and (
         not password or not await verify_password_async(password, user.hashed_password)
     ):
-        await login_lockout.record_failure(user.email)
+        await record_sign_in_failure(user.email, SIGNED_IN)
         raise AppException("Confirm your password and authenticator code", 400)
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
-    await login_lockout.reset(user.email)
+    await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
     codes = [secrets.token_hex(12).upper() for _ in range(8)]
     user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]

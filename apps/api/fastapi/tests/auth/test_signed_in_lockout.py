@@ -20,7 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import totp
 from src.auth.config import auth_settings
-from src.auth.lockout import LoginLockout, factor_lockout, login_lockout
+from src.auth.lockout import (
+    LoginLockout,
+    factor_lockout,
+    login_address_lockout,
+    login_lockout,
+)
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.rate_limit import limiter
@@ -42,7 +47,7 @@ def in_memory_lockouts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
     )
-    for lock in (login_lockout, factor_lockout):
+    for lock in (login_lockout, login_address_lockout, factor_lockout):
         monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
         monkeypatch.setattr(lock, "_enabled", True)
 
@@ -242,10 +247,12 @@ async def test_wrong_disable_codes_spend_the_code_budget_not_the_password_counte
     assert _is_locked(sign_in)
 
 
-async def test_wrong_passwords_on_disable_lock_password_sign_in(
+async def test_wrong_passwords_on_disable_lock_the_session_not_the_owner(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
-    """The password key is the sign-in key: a stolen session cannot guess freely."""
+    """A stolen session cannot guess freely: its password proofs lock after the
+    per-address threshold (#2342). The guesses count toward the account-wide lock, but
+    on their own they do not lock the owner's password sign-in from elsewhere."""
     user, secret = await _with_authenticator(db_async)
     for _ in range(attempts):
         await async_client.post(
@@ -253,6 +260,15 @@ async def test_wrong_passwords_on_disable_lock_password_sign_in(
             headers=_headers(user),
             json={"password": WRONG, "code": _wrong_code(secret)},
         )
+    again = await async_client.post(
+        f"{TWOFA}/disable",
+        headers=_headers(user),
+        json={"password": CURRENT, "code": pyotp.TOTP(secret).now()},
+    )
+    assert _is_locked(again)
+    assert int(
+        await login_lockout._client.get(login_lockout._fail_key(user.email))
+    ) == (attempts)
     sign_in = await async_client.post(
         SESSIONS,
         json={
@@ -261,7 +277,7 @@ async def test_wrong_passwords_on_disable_lock_password_sign_in(
             "totp_code": pyotp.TOTP(secret).now(),
         },
     )
-    assert _is_locked(sign_in)
+    assert sign_in.status_code == 200
 
 
 async def test_a_right_proof_before_the_limit_clears_the_count_on_disable(
@@ -339,10 +355,11 @@ async def test_wrong_passwords_lock_password_change_even_with_the_right_one(
     assert user.hashed_password == before
 
 
-async def test_wrong_passwords_lock_password_sign_in_too(
+async def test_wrong_passwords_count_toward_the_account_lock(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
-    """A wrong current password counts on the same key password sign-in uses."""
+    """A wrong current password counts on the account-wide key password sign-in uses
+    (#2342), so session guesses and sign-in guesses together reach the account lock."""
     user = await make_user(db_async)
     for _ in range(attempts):
         await async_client.patch(
@@ -350,6 +367,8 @@ async def test_wrong_passwords_lock_password_sign_in_too(
             headers=_headers(user),
             json={"current_password": WRONG, "new_password": NEW},
         )
+    for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT - attempts):
+        await login_lockout.record_failure(user.email)
     sign_in = await async_client.post(
         SESSIONS, json={"email": user.email, "password": CURRENT}
     )

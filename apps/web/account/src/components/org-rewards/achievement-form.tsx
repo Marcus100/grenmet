@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { createAchievementAction } from "@/app/organisations/[organisationId]/rewards/actions";
-import { inputClass } from "@/components/form-styles";
+import { inputClass, selectClass } from "@/components/form-styles";
 import { ACHIEVEMENT_RULES, checkAchievement } from "@/lib/org-rewards-options";
-import { ActionForm, Field, selectClass } from "./action-form";
+import { ActionForm, Field } from "./action-form";
 
 interface TrailChoice {
   readonly id: string;

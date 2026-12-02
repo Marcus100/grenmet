@@ -57,6 +57,9 @@ from src.auth.lockout import (
     factor_lockout,
     login_lockout,
     normalised_address,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
 )
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
@@ -75,7 +78,7 @@ from src.email import run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.models import Message
-from src.rate_limit import request_ip
+from src.rate_limit import request_ip, sign_in_address
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -579,7 +582,8 @@ async def password_login(
 ) -> SessionLoginResponse:
     require_method(app, "password")
     email = str(body.email).lower()
-    if await login_lockout.is_locked(email):
+    address = sign_in_address(request)
+    if await sign_in_locked(email, address):
         raise AppException(
             "Account temporarily locked due to repeated failed logins", 429
         )
@@ -587,11 +591,11 @@ async def password_login(
         session=session, email=email, password=body.password
     )
     if user is None or user.password_setup_pending:
-        await login_lockout.record_failure(email)
+        await record_sign_in_failure(email, address)
         raise AppException("Incorrect email or password", 400)
     await _require_totp(session, user, body.totp_code)
     _require_app_authenticator(app, user)
-    await login_lockout.reset(email)
+    await reset_sign_in(email, address)
     await ensure_member(session, user, app)
     return await _session_response(
         request,

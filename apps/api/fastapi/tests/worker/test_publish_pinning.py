@@ -575,3 +575,37 @@ async def test_a_healthy_hook_after_30_slow_ones_is_reached(
 
     assert isinstance(job.result, dict)
     assert healthy_id in job.result["delivered"]
+
+
+async def test_an_unexpected_error_after_some_rounds_keeps_the_round_count(
+    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saving progress keeps ``progress_rounds``, so an unexpected error later in the
+    run does not reset the 40-round ceiling (#2295)."""
+    for name in ("one", "two"):
+        await _add_hook(db_async, name, f"https://{name}.example.test/hook")
+    job = CapJobEvent(
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+        result={"progress_rounds": 5},
+    )
+    db_async.add(job)
+    await db_async.commit()
+
+    real_save = publishers._save_progress
+    saves: list[int] = []
+
+    async def save_then_break(*args: object, **kwargs: object) -> None:
+        await real_save(*args, **kwargs)
+        saves.append(1)
+        if len(saves) == 2:
+            raise RuntimeError("database went away")
+
+    monkeypatch.setattr(publishers, "_save_progress", save_then_break)
+
+    await dispatch_job(session=db_async, job=job, http_client=httpx.AsyncClient())
+
+    await db_async.refresh(job)
+    assert job.status == CapJobStatus.FAILED
+    assert job.result["error_class"] == "RuntimeError"
+    assert job.result["progress_rounds"] == 5

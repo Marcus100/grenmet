@@ -209,8 +209,9 @@ the API image and the local source mount contain the same migration assets.
 | `HR_APP_URL` / `HR_SSO_CLIENT_SECRET` | Barrels HR (registry key `hr`, staff scope). Default URL `http://localhost:3016`. Set the deployed origin to `https://hr.${BASE_DOMAIN}` and configure the matching secret on the API and HR web server. An empty secret disables handoff and redeem with HTTP 503 |
 | `BARRELS_ADMIN_APP_URL` / `BARRELS_ADMIN_SSO_CLIENT_SECRET` | Barrels control plane (`apps/web/admin`, registry key `barrels-admin`, superusers only). Default URL `http://localhost:3012`. Empty secret (the default) leaves the app out of single sign-on; deployment sets the URL to `https://admin.${BASE_DOMAIN}` and passes the GitHub environment secret `BARRELS_ADMIN_SSO_CLIENT_SECRET` (docs/deployment.md, "Admin host move") |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` / `CMS_SSO_CLIENT_SECRET` | Secrets the staff apps present to redeem single sign-on codes; at least 32 characters (`openssl rand -base64 32`). Required GitHub environment secrets in staging and production, set to the same value in the matching web app. Empty locally switches single sign-on off for that app |
-| `LOGIN_MAX_FAILED_ATTEMPTS` | Failed attempts allowed before lockout (default: `10`) |
-| `LOGIN_LOCKOUT_SECONDS` | Account lockout duration (default: `900`) |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | Failed password sign-ins to one account from one client address before that address is locked out of it; also the limit for password proofs inside a signed-in session (default: `5`) |
+| `LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT` | Failed sign-ins to one account from any address before the account is locked everywhere; must be at least `LOGIN_MAX_FAILED_ATTEMPTS` (default: `10`, the old account-wide value) |
+| `LOGIN_LOCKOUT_SECONDS` | Lockout duration; the lock expires on its own (default: `900`) |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | Window used to count failed logins (default: `900`) |
 | `FIRST_SUPERUSER` | Bootstrap admin email |
 | `FIRST_SUPERUSER_PASSWORD` | Bootstrap admin password |

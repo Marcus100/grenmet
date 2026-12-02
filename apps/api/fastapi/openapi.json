@@ -879,7 +879,7 @@
           "users"
         ],
         "summary": "Delete current user",
-        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
+        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
         "operationId": "authDeleteUserMe",
         "requestBody": {
           "content": {
@@ -915,7 +915,7 @@
             }
           },
           "403": {
-            "description": "Superuser cannot delete own account, or the person is still employed (contact HR first)",
+            "description": "Superuser cannot delete own account, the person is still employed (contact HR first), or the sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3175,6 +3175,113 @@
         }
       }
     },
+    "/api/v1/auth/admin/roles/{role_id}/holders": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "List the holders of a role",
+        "description": "Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.",
+        "operationId": "authAdminListRoleHolders",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminRoleHolder_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, or no authenticator enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/admin/role-assignments": {
       "get": {
         "tags": [
@@ -3595,7 +3702,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/AdminPersonPublicPropertiesStatusEnum"
+                  "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
                 },
                 {
                   "type": "null"
@@ -3666,6 +3773,189 @@
           },
           "403": {
             "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/people/{user_id}": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Get one person",
+        "description": "The people-list fields plus plain role links and live assignments. Same admission as the list. Returns no secrets. Every read is audited as people_read.",
+        "operationId": "authAdminReadPerson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPersonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Person not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/organisations": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "List organisations for the grant picker",
+        "description": "Id and name only, name search, for granting an organisation role. Superusers only.",
+        "operationId": "authAdminListOrganisations",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminOrganisationOption_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, or no authenticator enrolled",
             "content": {
               "application/json": {
                 "schema": {
@@ -89032,6 +89322,153 @@
         "title": "AdminActivation",
         "description": "The operator vouches for the exact address they saw on the account."
       },
+      "AdminOrganisationOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AdminOrganisationOption",
+        "description": "Id and name only, for the organisation picker."
+      },
+      "AdminPersonAssignment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Name"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role_id",
+          "role_name",
+          "organisation_id",
+          "since"
+        ],
+        "title": "AdminPersonAssignment",
+        "description": "A live organisation role assignment held by one person."
+      },
+      "AdminPersonDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
+          },
+          "is_superuser": {
+            "type": "boolean",
+            "title": "Is Superuser"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonOrganisation"
+            },
+            "type": "array",
+            "title": "Organisations"
+          },
+          "role_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Role Names"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "role_links": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonRoleLink"
+            },
+            "type": "array",
+            "title": "Role Links"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonAssignment"
+            },
+            "type": "array",
+            "title": "Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "status",
+          "is_superuser",
+          "created_at"
+        ],
+        "title": "AdminPersonDetail",
+        "description": "One person with the plain role links and live assignments behind role_names."
+      },
       "AdminPersonOrganisation": {
         "properties": {
           "organisation_id": {
@@ -89076,7 +89513,7 @@
             "title": "Email"
           },
           "status": {
-            "$ref": "#/components/schemas/AdminPersonPublicPropertiesStatusEnum"
+            "$ref": "#/components/schemas/AdminPersonDetailPropertiesStatusEnum"
           },
           "is_superuser": {
             "type": "boolean",
@@ -89125,6 +89562,97 @@
         ],
         "title": "AdminPersonPublic",
         "description": "One person row for the admin people screen. Contains no secrets, password\nhashes, phone numbers or authenticator data."
+      },
+      "AdminPersonRoleLink": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id",
+          "role_name"
+        ],
+        "title": "AdminPersonRoleLink",
+        "description": "A plain role link (no organisation) held by one person."
+      },
+      "AdminRoleHolder": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Name"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "full_name",
+          "email"
+        ],
+        "title": "AdminRoleHolder",
+        "description": "One holder of a role. ``assignment_id`` and the organisation are set for\norganisation assignments; a plain link has neither and no recorded date."
       },
       "AdminRoleHolderGrant": {
         "properties": {
@@ -124466,6 +124994,42 @@
         ],
         "title": "PageFeedbackCreate"
       },
+      "PaginatedResponse_AdminOrganisationOption_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOrganisationOption"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[AdminOrganisationOption]"
+      },
       "PaginatedResponse_AdminPersonPublic_": {
         "properties": {
           "data": {
@@ -124501,6 +125065,42 @@
           "count"
         ],
         "title": "PaginatedResponse[AdminPersonPublic]"
+      },
+      "PaginatedResponse_AdminRoleHolder_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRoleHolder"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[AdminRoleHolder]"
       },
       "PaginatedResponse_AdminRolePublic_": {
         "properties": {
@@ -152410,7 +153010,7 @@
         ],
         "default": "member"
       },
-      "AdminPersonPublicPropertiesStatusEnum": {
+      "AdminPersonDetailPropertiesStatusEnum": {
         "type": "string",
         "enum": [
           "active",

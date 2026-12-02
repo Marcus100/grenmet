@@ -24,3 +24,10 @@ export const errorBoxClass =
 
 export const noticeBoxClass =
   "rounded-lg border border-border bg-muted px-4 py-3 text-foreground text-sm";
+
+// Selects share the text input look. Kept here, not in the client action form,
+// so server components can import it as a plain string.
+export const selectClass = inputClass;
+
+export const compactButtonClass =
+  "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted disabled:opacity-60";

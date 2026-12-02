@@ -93,7 +93,13 @@ class AuthConfig(BaseSettings):
     # forwards it to the cookie-authenticated routes (src/auth/browser.py).
     BROWSER_SESSION_COOKIE_NAME: str = "admin_session"
     # Account lockout (Redis-backed; disabled when REDIS_URL is unset — fail-open).
-    LOGIN_MAX_FAILED_ATTEMPTS: int = 10
+    # Failed password sign-ins from one client address to one account lock that pair
+    # (#2342). Signed-in password and code proofs use the same threshold.
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    # Failed sign-ins to one account from any address lock the account everywhere.
+    # The old account-wide threshold, so spreading guesses over many addresses buys
+    # no more than before; the per-address lock above only tightens.
+    LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT: int = 10
     LOGIN_LOCKOUT_SECONDS: int = 900
     LOGIN_FAILURE_WINDOW_SECONDS: int = 900
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
@@ -139,6 +145,23 @@ class AuthConfig(BaseSettings):
         weak_passwords = ["password", "123456", "admin", "test", "secret"]
         if value.lower() in weak_passwords:
             raise ValueError(f"{var_name} uses a common weak password")
+
+    @model_validator(mode="after")
+    def _check_lockout_policy(self) -> Self:
+        for name in (
+            "LOGIN_MAX_FAILED_ATTEMPTS",
+            "LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT",
+            "LOGIN_LOCKOUT_SECONDS",
+            "LOGIN_FAILURE_WINDOW_SECONDS",
+        ):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{name} must be at least 1")
+        if self.LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT < self.LOGIN_MAX_FAILED_ATTEMPTS:
+            raise ValueError(
+                "LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT must be at least "
+                "LOGIN_MAX_FAILED_ATTEMPTS: the account-wide lock is the looser one"
+            )
+        return self
 
     @model_validator(mode="after")
     def _enforce_auth_secrets(self) -> Self:
