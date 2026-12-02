@@ -291,6 +291,8 @@ async def test_a_new_sign_in_starts_without_a_step_up(db_async: AsyncSession) ->
 # --- the protected routes --------------------------------------------------
 
 ID = uuid.UUID(int=1)
+ORG = "org_00000000000000000000000000000001"
+REASON = "Checked with the business"
 ROUTES = [
     ("POST", "/api/v1/feature-flags/admin", {"key": "x"}),
     ("PATCH", f"/api/v1/feature-flags/admin/{ID}", {}),
@@ -325,6 +327,39 @@ ROUTES = [
     ("POST", "/api/v1/auth/role-assignments", {}),
     ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
     ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
+    # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
+    # verification, members and Printix access.
+    ("PUT", f"/api/v1/organisations/{ORG}/apps/bookings", {"enabled": True}),
+    ("PATCH", f"/api/v1/organisations/{ORG}", {"status": "suspended"}),
+    ("POST", f"/api/v1/organisations/{ORG}/verify", {"reason": REASON}),
+    ("POST", f"/api/v1/organisations/{ORG}/unverify", {"reason": REASON}),
+    (
+        "POST",
+        f"/api/v1/organisations/{ORG}/admin/members",
+        {"email": "a@b.co", "role": "member", "reason": REASON},
+    ),
+    (
+        "PATCH",
+        f"/api/v1/organisations/{ORG}/admin/members/{ID}",
+        {"role": "member", "reason": REASON},
+    ),
+    (
+        "DELETE",
+        f"/api/v1/organisations/{ORG}/admin/members/{ID}",
+        {"reason": REASON},
+    ),
+    (
+        "PUT",
+        f"/api/v1/printix/admin/organisations/{ORG}/members/{ID}/access",
+        {"access": "gate_lead", "reason": REASON},
+    ),
+    (
+        "POST",
+        f"/api/v1/printix/admin/organisations/{ORG}/members",
+        {"email": "a@b.co", "access": "gate_lead", "reason": REASON},
+    ),
+    ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
+    ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
 ]
 
 
@@ -361,6 +396,77 @@ async def test_site_update_without_a_secret_needs_no_step_up(
         headers=admin.headers,
     )
     assert response.json().get("code") != "step_up_required"
+
+
+async def test_organisation_edit_without_a_status_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Names, slugs and kinds are plain edits (ADR-0070 section 3, access rule)."""
+    admin = await make_admin(db_async)
+    response = await async_client.patch(
+        f"/api/v1/organisations/{ORG}",
+        json={"name": "Renamed"},
+        headers=admin.headers,
+    )
+    assert response.json().get("code") != "step_up_required"
+    assert response.status_code == 404, response.text
+
+
+async def test_organisation_create_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/organisations",
+        json={"name": "Plain Edits Ltd", "kind": "business"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_moderation_reject_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """A rejection keeps an organiser unverified: it grants nothing."""
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        f"/api/v1/admin/moderation/organisers/{ORG}/reject",
+        json={"reason": REASON},
+        headers=admin.headers,
+    )
+    assert response.json().get("code") != "step_up_required"
+
+
+async def test_a_step_up_lets_an_entitlement_change_through(
+    async_client, db_async: AsyncSession
+) -> None:
+    from tests.organisations.support import make_org
+
+    admin = await make_admin(db_async, stepped_up=True)
+    organisation = await make_org(db_async, "Entitled Ltd")
+    organisation_id = organisation.id
+    response = await async_client.put(
+        f"/api/v1/organisations/{organisation_id}/apps/bookings",
+        json={"enabled": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_a_stale_step_up_refuses_an_entitlement_change(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    monkeypatch.setattr(auth_settings, "AUTH_STEP_UP_MAX_AGE_MINUTES", 1)
+    later = utc_now() + timedelta(minutes=2)
+    monkeypatch.setattr(step_up, "utc_now", lambda: later)
+    response = await async_client.put(
+        f"/api/v1/organisations/{ORG}/apps/bookings",
+        json={"enabled": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json().get("code") == "step_up_required"
 
 
 # Console routes (/auth/admin) use the full gate; this list is the shared role routes.
@@ -558,6 +664,17 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/auth/role-assignments"),
     ("PATCH", "/api/v1/auth/role-assignments/{}"),
     ("DELETE", "/api/v1/auth/role-assignments/{}"),
+    ("PUT", "/api/v1/organisations/{}/apps/{}"),
+    ("PATCH", "/api/v1/organisations/{}"),
+    ("POST", "/api/v1/organisations/{}/verify"),
+    ("POST", "/api/v1/organisations/{}/unverify"),
+    ("POST", "/api/v1/organisations/{}/admin/members"),
+    ("PATCH", "/api/v1/organisations/{}/admin/members/{}"),
+    ("DELETE", "/api/v1/organisations/{}/admin/members/{}"),
+    ("PUT", "/api/v1/printix/admin/organisations/{}/members/{}/access"),
+    ("POST", "/api/v1/printix/admin/organisations/{}/members"),
+    ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
+    ("PATCH", "/api/v1/events/moderation/organisers/{}"),
 ]
 
 

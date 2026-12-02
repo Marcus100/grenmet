@@ -30,6 +30,10 @@ from tests.events.support import (
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 
+# Approval needs a step-up (ADR-0070, covered in tests/auth/test_step_up.py); these
+# tests keep the authenticator check and skip only the step-up stamp.
+pytestmark = pytest.mark.mfa_step_up_gate
+
 ADMIN = "/api/v1/admin/moderation/organisers"
 
 

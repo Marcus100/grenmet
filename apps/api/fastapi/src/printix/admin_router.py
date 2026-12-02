@@ -1,6 +1,7 @@
 """Printix administration: events, ticket import, tickets, pairings (ADR-0060).
 
-Every route needs a superuser with two-step sign-in (``PrintixAdmin``). Responses
+Every route needs a superuser with two-step sign-in (``PrintixAdmin``); the two
+member-access writes also need a fresh step-up (``PrintixGrantAdmin``, ADR-0070). Responses
 never include a barcode value or a pairing secret, except the one creation
 response that carries the secret. Each write records the acting administrator in
 the audit log.
@@ -23,7 +24,7 @@ from src.rate_limit import limiter
 
 from . import constants, onboarding, service
 from .constants import PrintixTicketStatus
-from .dependencies import PrintixAdmin
+from .dependencies import PrintixAdmin, PrintixGrantAdmin
 from .schemas import (
     PrintixEventCreate,
     PrintixEventOrganisationUpdate,
@@ -419,7 +420,8 @@ async def list_member_access_endpoint(
         "access, and their Printix sessions end with it. Owners and admins hold every "
         "Printix permission already: any value but none only gives them the sign-in "
         "role, and none is refused. The organisation needs Printix turned on. A reason "
-        "is required and recorded with the actor and target."
+        "is required and recorded with the actor and target. Needs a fresh "
+        "step-up (403 `step_up_required`)."
     ),
     responses=_FIND_OR_CONFLICT,
 )
@@ -429,7 +431,7 @@ async def set_member_access_endpoint(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     organisation_id: str,
     membership_id: str,
     body: PrintixMemberAccessUpdate,
@@ -465,7 +467,8 @@ async def set_member_access_endpoint(
         "member and gives them gate_lead or organiser access plus the printix-member "
         "sign-in role, in one step. An email with no account is refused with 404: the "
         "person creates a Barrels account first. 409 when already a member (use the "
-        "access route) or when the organisation does not have Printix turned on."
+        "access route) or when the organisation does not have Printix turned on. "
+        "Needs a fresh step-up (403 `step_up_required`)."
     ),
     responses=_FIND_OR_CONFLICT,
 )
@@ -475,7 +478,7 @@ async def add_member_endpoint(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     organisation_id: str,
     body: PrintixMemberAdd,
 ) -> Any:

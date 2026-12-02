@@ -10,7 +10,6 @@ from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     AdminUser,
-    MfaAdminUser,
     OwnAccountAnyUser,
     SessionDep,
     StepUpAdminUser,
@@ -728,7 +727,9 @@ async def create_one(
     description=(
         "Superuser only. Changes name, slug, kind or status (active or "
         "suspended). A suspended organisation is refused by every "
-        "organisation-scoped route. 409 when the slug is taken."
+        "organisation-scoped route. Sending `status` needs a fresh step-up "
+        "(403 `step_up_required`); a name, slug or kind change does not. "
+        "409 when the slug is taken."
     ),
     responses=WRITE_ERRORS,
 )
@@ -736,9 +737,14 @@ async def update_one(
     *,
     session: SessionDep,
     admin: AdminUser,
+    token: TokenDep,
     organisation_id: str,
     payload: PlatformOrganisationUpdate,
 ) -> Any:
+    if "status" in payload.model_fields_set:
+        # ADR-0070: suspending or reactivating decides who can sign in to the
+        # organisation, so it needs a fresh step-up. Name, slug and kind do not.
+        await step_up.require_step_up(session, admin, token)
     await service.admin_update_organisation(
         session,
         admin,
@@ -759,14 +765,15 @@ async def update_one(
     description=(
         "Superuser only. Sets verified_at and records the reason in the "
         "organisation's history. Events shows its organiser as verified and "
-        "notifies its owners. MFA superuser. 409 when already verified or suspended."
+        "notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). "
+        "409 when already verified or suspended."
     ),
     responses=WRITE_ERRORS,
 )
 async def verify_one(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     payload: VerificationDecision,
 ) -> Any:
@@ -788,15 +795,16 @@ async def verify_one(
     response_model=OrganisationAdminDetail,
     summary="Remove an organisation's verification",
     description=(
-        "Superuser only. Clears verified_at and records the reason. 409 when "
-        "the organisation is not verified."
+        "Superuser only. Clears verified_at and records the reason. Needs a "
+        "fresh step-up (403 `step_up_required`). 409 when the organisation is "
+        "not verified."
     ),
     responses=WRITE_ERRORS,
 )
 async def unverify_one(
     *,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     payload: VerificationDecision,
 ) -> Any:
@@ -819,14 +827,15 @@ async def unverify_one(
     summary="Enable or disable an app for an organisation",
     description=(
         "Superuser only. Sets the organisation's entitlement to a registered "
-        "app. 422 when the app key is not in the app registry."
+        "app. Needs a fresh step-up (403 `step_up_required`). 422 when the app "
+        "key is not in the app registry."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def set_app(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     app_key: str,
     payload: AppEntitlementUpdate,
@@ -889,7 +898,8 @@ MFA_ERRORS = {
         "business's data: there is no organisation bypass, so adding yourself "
         "works the same way. A reason is required and recorded with the actor "
         "and target. Owner and admin roles need a verified or "
-        "administrator-activated target. 409 when already a member."
+        "administrator-activated target. Needs a fresh step-up (403 "
+        "`step_up_required`). 409 when already a member."
     ),
     responses=MFA_ERRORS,
 )
@@ -899,7 +909,7 @@ async def add_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     payload: PlatformMemberAdd,
 ) -> Any:
@@ -924,8 +934,8 @@ async def add_member_admin(
     summary="Change any member's role (audited)",
     description=(
         "Superuser with an enrolled authenticator changes a member's role. "
-        "A reason is required. 409 when it would leave the organisation "
-        "without an owner."
+        "A reason is required. Needs a fresh step-up (403 `step_up_required`). "
+        "409 when it would leave the organisation without an owner."
     ),
     responses=MFA_ERRORS,
 )
@@ -935,7 +945,7 @@ async def update_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     membership_id: str,
     payload: PlatformMemberRoleUpdate,
@@ -960,8 +970,8 @@ async def update_member_admin(
     summary="Remove any member (audited)",
     description=(
         "Superuser with an enrolled authenticator ends a membership. A reason "
-        "is required in the body. 409 when it would leave the organisation "
-        "without an owner."
+        "is required in the body. Needs a fresh step-up (403 `step_up_required`). "
+        "409 when it would leave the organisation without an owner."
     ),
     responses=MFA_ERRORS,
 )
@@ -971,7 +981,7 @@ async def delete_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organisation_id: str,
     membership_id: str,
     payload: PlatformMemberRemove,

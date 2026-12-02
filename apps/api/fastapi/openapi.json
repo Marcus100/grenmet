@@ -42236,7 +42236,7 @@
           "organisations"
         ],
         "summary": "Edit an organisation",
-        "description": "Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. 409 when the slug is taken.",
+        "description": "Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.",
         "operationId": "organisationsUpdateOne",
         "security": [
           {
@@ -42334,7 +42334,7 @@
           "organisations"
         ],
         "summary": "Verify an organisation",
-        "description": "Superuser only. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser. 409 when already verified or suspended.",
+        "description": "Superuser only. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.",
         "operationId": "organisationsVerifyOne",
         "security": [
           {
@@ -42432,7 +42432,7 @@
           "organisations"
         ],
         "summary": "Remove an organisation's verification",
-        "description": "Superuser only. Clears verified_at and records the reason. 409 when the organisation is not verified.",
+        "description": "Superuser only. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.",
         "operationId": "organisationsUnverifyOne",
         "security": [
           {
@@ -42530,7 +42530,7 @@
           "organisations"
         ],
         "summary": "Enable or disable an app for an organisation",
-        "description": "Superuser only. Sets the organisation's entitlement to a registered app. 422 when the app key is not in the app registry.",
+        "description": "Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.",
         "operationId": "organisationsSetApp",
         "security": [
           {
@@ -42731,7 +42731,7 @@
           "organisations"
         ],
         "summary": "Add a member to any organisation (audited)",
-        "description": "Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. 409 when already a member.",
+        "description": "Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. Needs a fresh step-up (403 `step_up_required`). 409 when already a member.",
         "operationId": "organisationsAddMemberAdmin",
         "security": [
           {
@@ -42829,7 +42829,7 @@
           "organisations"
         ],
         "summary": "Change any member's role (audited)",
-        "description": "Superuser with an enrolled authenticator changes a member's role. A reason is required. 409 when it would leave the organisation without an owner.",
+        "description": "Superuser with an enrolled authenticator changes a member's role. A reason is required. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.",
         "operationId": "organisationsUpdateMemberAdmin",
         "security": [
           {
@@ -42934,7 +42934,7 @@
           "organisations"
         ],
         "summary": "Remove any member (audited)",
-        "description": "Superuser with an enrolled authenticator ends a membership. A reason is required in the body. 409 when it would leave the organisation without an owner.",
+        "description": "Superuser with an enrolled authenticator ends a membership. A reason is required in the body. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.",
         "operationId": "organisationsDeleteMemberAdmin",
         "security": [
           {
@@ -69318,7 +69318,7 @@
           "events"
         ],
         "summary": "Verify an organiser",
-        "description": "MFA superuser only (a staff session, not an Events token). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.",
+        "description": "MFA superuser only (a staff session, not an Events token) with a fresh step-up (403 `step_up_required`). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.",
         "operationId": "eventsReviewOrganiser",
         "security": [
           {
@@ -69616,7 +69616,7 @@
           "events-moderation"
         ],
         "summary": "Approve an organiser",
-        "description": "MFA superuser only. Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
+        "description": "MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
         "operationId": "eventsApproveOrganiser",
         "security": [
           {
@@ -77808,7 +77808,7 @@
           "printix-admin"
         ],
         "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on.",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "printixAddMember",
         "security": [
           {
@@ -77906,7 +77906,7 @@
           "printix-admin"
         ],
         "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target.",
+        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "printixSetMemberAccess",
         "security": [
           {

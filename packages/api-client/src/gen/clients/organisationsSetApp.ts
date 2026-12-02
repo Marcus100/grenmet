@@ -11,7 +11,7 @@ import type {
 } from "../models/OrganisationsSetApp.js";
 
 /**
- * @description Superuser only. Sets the organisation's entitlement to a registered app. 422 when the app key is not in the app registry.
+ * @description Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
  * @summary Enable or disable an app for an organisation
  * {@link /api/v1/organisations/:organisation_id/apps/:app_key}
  */

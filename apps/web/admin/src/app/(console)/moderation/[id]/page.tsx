@@ -14,6 +14,7 @@ import {
   stamp,
 } from "@/components/moderation-panels";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import { getVerificationCase } from "@/lib/moderation-api";
 import { moderationNoticeFor } from "@/lib/moderation-form";
 import { parseOrganisationId } from "@/lib/organisation-form";
@@ -82,6 +83,7 @@ export default async function ModerationCasePage({
           {notice.text}
         </p>
       ) : null}
+      <StepUpPrompt code={noticeCode} />
 
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Organiser</dt>

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted 22 Nov 2026 (owner decisions, issue #1655); not built. Amends ADR-0039
+Accepted 22 Nov 2026 (owner decisions, issue #1655); not built. Amended 2 Dec 2026:
+the access rule in section 3 (#2331, #2368). Amends ADR-0039
 decision 7 ("Barrels admin ... superusers only") and ADR-0059 (who can reach the
 admin app; the superuser invitation now needs a recent step-up). The open
 questions at the end are the owner's to settle before the matching build step.
@@ -128,7 +129,42 @@ where step-up applies.
   action automatically.
 - **Required on:** feature flag create, change and delete; superuser invite and revoke;
   API-key revoke; role grants and revokes; secret writes; payouts, fee cap and live
-  approval (each approver steps up separately).
+  approval (each approver steps up separately); and the grant writes in the access rule
+  below.
+
+#### The access rule (owner decision, 2 Dec 2026, #2331 and #2368)
+
+A superuser write needs step-up when it **grants or removes access, changes who can
+sign in, moves money or changes secrets**. A plain edit (a name, a description, a slug
+or a kind) does not. One rule, applied to every route, so nobody has to guess.
+Gated by the rule (each answers 403 `step_up_required` without a fresh code):
+
+| Route | Why |
+| --- | --- |
+| `PUT /organisations/{id}/apps/{key}` | An app entitlement decides which apps the organisation's people can use (owner: yes). |
+| `PATCH /organisations/{id}` that sends `status` | Suspending or reactivating decides who can sign in to the organisation. A name, slug or kind edit stays ungated. |
+| `POST /organisations/{id}/verify` and `/unverify` | Verification gives an organiser publishing rights and tells its owners. |
+| `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
+| `POST`, `PATCH`, `DELETE /organisations/{id}/admin/members...` | Adding, re-roling or removing a member grants or removes access to the business's data. |
+| `PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members` | Printix access gives a person the gate and organiser tools. |
+
+Left ungated, with the reason:
+
+- `POST /organisations` (create): a new organisation has no members and no apps yet.
+- `PATCH /organisations/{id}` with only name, slug or kind: a plain edit.
+- Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
+  organiser unverified, so it grants nothing.
+- `POST /auth/permissions` (#2368 item 1): it adds a catalogue key and grants it to
+  nobody. A superuser already holds every global key, and any grant of the key goes
+  through the gated role routes. It stays superuser-only.
+- Printix event, ticket, import and gate-pairing writes: event-day operations with no
+  console screen, bounded to one event, and a pairing is revoked in an emergency, when
+  a code prompt must not slow the response. Revisit if a console screen is added.
+- `POST /auth/onboarding/{user_id}/admin-activate` (changes who can sign in): its only
+  caller is the GMS portal's own session, which cannot step up. It follows the same
+  temporary exemption as role writes and is gated when the GMS portal exemption ends
+  (step 6, #2274).
+- Sending a verification email again (`resend-verification`): it sends mail only.
 
 ### 4. Second approver
 
