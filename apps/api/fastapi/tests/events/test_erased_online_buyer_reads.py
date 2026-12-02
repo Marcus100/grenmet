@@ -183,6 +183,7 @@ async def _erased_unlinked_order(
     *,
     stored_name: str | None = None,
     stored_phone: str | None = None,
+    email_change_first: bool = False,
 ) -> tuple[Any, str, str, uuid.UUID, Any, str, str]:
     """An online order that holds the account link but no contact, and an erased
     contact linked to that account at erasure (as a real claim links it). Returns
@@ -219,6 +220,15 @@ async def _erased_unlinked_order(
     )
     contact.user_id = buyer.id
     await db_async.commit()
+    if email_change_first:
+        # What auth does on an email change (ADR-0058): unlink, then the new email.
+        await contacts_service.unlink_account(db_async, buyer.id)
+        await db_async.execute(
+            update(User)
+            .where(User.id == buyer.id)
+            .values(email=f"changed-{uuid.uuid4().hex[:8]}@example.com")
+        )
+        await db_async.commit()
     await contacts_service.erase_contact(db_async, contact)
     await db_async.commit()
     return staff, listing, org_id, uuid.UUID(order_id), buyer, name, qr_token(code)
@@ -304,3 +314,40 @@ async def test_the_stored_name_and_phone_of_an_unlinked_order_are_hidden(
     assert "Stored Ben" not in text
     assert "473-555-0199" not in text
     assert name not in text
+
+
+@pytest.mark.asyncio
+async def test_erasure_after_an_email_change_hides_the_unlinked_orders(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """The account changed its email first, so ADR-0058 unlinked the contact and kept
+    no handle. Erasing the contact still hides the account's unlinked order (#2297),
+    and the hash never reaches a response or the audit trail."""
+    from src.audit.models import AuditEntry
+    from src.utils.email_hash import hash_account_id
+
+    staff, listing, org_id, order_id, buyer, name, code = await _erased_unlinked_order(
+        db_async,
+        events_db,
+        stored_name="Stored Ben",
+        stored_phone="473-555-0199",
+        email_change_first=True,
+    )
+
+    text, rows = await _read_everything(staff, listing, org_id, order_id, code)
+
+    assert rows["detail"]["buyer_name"] is None
+    assert rows["detail"]["buyer_phone"] is None
+    assert rows["listed"]["buyer_name"] is None
+    assert {r["holder_name"] for r in rows["attendees"]} == {None}
+    assert {r["holder_name"] for r in rows["manifest"]} == {None}
+    assert "Stored Ben" not in text
+    assert "473-555-0199" not in text
+    assert name not in text
+    digest = hash_account_id(buyer.id)
+    assert digest not in text
+    entries = (
+        await db_async.scalars(select(AuditEntry).where(AuditEntry.entity_id == org_id))
+    ).all()
+    assert entries
+    assert digest not in str([entry.changes for entry in entries])

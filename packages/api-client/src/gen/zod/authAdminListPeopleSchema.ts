@@ -4,7 +4,7 @@
  */
 
 import * as z from "zod";
-import { adminPersonPublicPropertiesStatusEnumSchema } from "./adminPersonPublicPropertiesStatusEnumSchema.js";
+import { adminPersonDetailPropertiesStatusEnumSchema } from "./adminPersonDetailPropertiesStatusEnumSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminPersonPublicSchema } from "./paginatedResponseAdminPersonPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -14,7 +14,7 @@ export const authAdminListPeopleQuerySearchSchema = z
   .optional();
 
 export const authAdminListPeopleQueryStatusSchema = z
-  .union([adminPersonPublicPropertiesStatusEnumSchema, z.null()])
+  .union([adminPersonDetailPropertiesStatusEnumSchema, z.null()])
   .optional();
 
 export const authAdminListPeopleQueryPageSchema = z
@@ -61,7 +61,7 @@ export const authAdminListPeopleErrorSchema = z.union([
 export const authAdminListPeopleQuerySchema = z.object({
   search: z.union([z.string().max(100), z.null()]).optional(),
   status: z
-    .union([adminPersonPublicPropertiesStatusEnumSchema, z.null()])
+    .union([adminPersonDetailPropertiesStatusEnumSchema, z.null()])
     .optional(),
   page: z
     .int()

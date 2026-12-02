@@ -13,7 +13,10 @@ from fastapi import APIRouter, Query, Response, status
 
 from src.auth import admin_service, service
 from src.auth.admin_schemas import (
+    AdminOrganisationOption,
+    AdminPersonDetail,
     AdminPersonPublic,
+    AdminRoleHolder,
     AdminRoleHolderGrant,
     AdminRolePublic,
     PersonStatus,
@@ -93,6 +96,32 @@ async def admin_read_role(
     return await admin_service.get_role(session, role_id)
 
 
+@router.get(
+    "/roles/{role_id}/holders",
+    response_model=PaginatedResponse[AdminRoleHolder],
+    summary="List the holders of a role",
+    description=(
+        "Plain links and live organisation assignments, name order. Superusers "
+        "only. Every read is audited as people_read."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
+    },
+)
+async def admin_list_role_holders(
+    session: SessionDep, admin: AdminUser, role_id: uuid.UUID, pagination: PaginationDep
+) -> Any:
+    holders, count = await admin_service.list_role_holders(
+        session, admin, role_id, skip=pagination.skip, limit=pagination.limit
+    )
+    return PaginatedResponse(
+        data=holders, count=count, page=pagination.page, size=pagination.size
+    )
+
+
+# step-up: added with ADR-0070 step 2 (role definition writes below)
 @router.post(
     "/roles",
     response_model=AdminRolePublic,
@@ -307,4 +336,56 @@ async def admin_list_people(
     )
     return PaginatedResponse(
         data=people, count=count, page=pagination.page, size=pagination.size
+    )
+
+
+@router.get(
+    "/people/{user_id}",
+    response_model=AdminPersonDetail,
+    summary="Get one person",
+    description=(
+        "The people-list fields plus plain role links and live assignments. Same "
+        "admission as the list. Returns no secrets. Every read is audited as people_read."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Not a superuser (flag off) or missing user.read.all (flag on)",
+        },
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Person not found",
+        },
+    },
+)
+async def admin_read_person(
+    *, session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+) -> Any:
+    await admin_service.require_people_reader(session, current_user)
+    return await admin_service.get_person(session, current_user, user_id)
+
+
+# Organisations ----------------------------------------------------------------
+
+
+@router.get(
+    "/organisations",
+    response_model=PaginatedResponse[AdminOrganisationOption],
+    summary="List organisations for the grant picker",
+    description="Id and name only, name search, for granting an organisation role. Superusers only.",
+    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+)
+async def admin_list_organisations(
+    *,
+    session: SessionDep,
+    _admin: AdminUser,
+    pagination: PaginationDep,
+    search: Annotated[str | None, Query(max_length=100)] = None,
+) -> Any:
+    options, count = await admin_service.list_organisation_options(
+        session, search=search, skip=pagination.skip, limit=pagination.limit
+    )
+    return PaginatedResponse(
+        data=options, count=count, page=pagination.page, size=pagination.size
     )

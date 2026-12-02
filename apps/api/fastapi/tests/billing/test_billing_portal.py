@@ -19,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.config import BillingConfig
 from src.billing.exceptions import (
     BillingLiveModeRefusedError,
-    BillingPortalNotConfiguredError,
     BillingProviderError,
 )
 from src.billing import gateway as gateway_module
@@ -211,22 +210,6 @@ async def test_stripe_error_is_a_502_with_a_plain_message(
     assert response.json()["detail"] == "Stripe billing portal request failed"
 
 
-@pytest.mark.usefixtures("studio_address")
-async def test_unconfigured_portal_is_a_503_with_a_plain_message(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    fake_gateway: FakeAppGateway,
-) -> None:
-    user, org = await _org(db_async, MembershipRole.ADMIN)
-    await _customer(db_async, org.id, "cus_own_org")
-    fake_gateway.portal_error = BillingPortalNotConfiguredError()
-
-    response = await async_client.post(PORTAL, headers=headers_for(user, org.id))
-
-    assert response.status_code == 503
-    assert "not available yet" in response.json()["detail"]
-
-
 async def test_no_studio_address_is_a_503_and_no_portal_is_made(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -257,26 +240,42 @@ def _portal_client(
     error: Exception | None = None,
     existing: list[SimpleNamespace] | None = None,
     config_error: Exception | None = None,
+    session_errors: list[Exception] | None = None,
+    pages: list[list[SimpleNamespace]] | None = None,
 ) -> SimpleNamespace:
     """A fake Stripe client. ``calls`` are session requests, ``created`` the
     configurations created, ``lists`` the number of list calls."""
-    state = SimpleNamespace(calls=[], created=[], lists=0)
+    state = SimpleNamespace(calls=[], created=[], lists=0, list_params=[])
+    queued = list(session_errors or [])
 
     class Sessions:
         def create(
             self, params: dict[str, Any], options: dict[str, Any] | None = None
         ) -> SimpleNamespace:
             state.calls.append(params)
+            if queued:
+                raise queued.pop(0)
             if error is not None:
                 raise error
             return SimpleNamespace(url=PORTAL_URL)
 
     class Configurations:
-        def list(self, _params: dict[str, Any]) -> SimpleNamespace:
+        def list(self, params: dict[str, Any]) -> SimpleNamespace:
             state.lists += 1
+            state.list_params.append(params)
             if config_error is not None:
                 raise config_error
-            return SimpleNamespace(auto_paging_iter=lambda: iter(existing or []))
+
+            def every_item() -> Any:
+                # Like Stripe's auto-paging iterator: every page, in order, and only
+                # the configurations the ``active`` filter allows.
+                for page in pages if pages is not None else [existing or []]:
+                    for item in page:
+                        if params.get("active") and not getattr(item, "active", True):
+                            continue
+                        yield item
+
+            return SimpleNamespace(auto_paging_iter=every_item)
 
         def create(self, params: dict[str, Any]) -> SimpleNamespace:
             state.created.append(params)
@@ -395,26 +394,102 @@ def test_adapter_refuses_a_live_key_before_any_request(
         )
 
 
-def test_adapter_maps_an_unset_portal_configuration_to_503(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _portal_client(
-        monkeypatch,
-        error=stripe.InvalidRequestError(
-            "No configuration provided and your default configuration has not been "
-            "created. Create one in the Customer Portal settings.",
-            param=None,
-        ),
-    )
-    gateway = StripeSdkGateway(
-        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
+def _marked(config_id: str, created: int, *, active: bool = True) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=config_id,
+        metadata={"barrels_portal": "v1"},
+        created=created,
+        active=active,
     )
 
-    with pytest.raises(BillingPortalNotConfiguredError) as caught:
-        gateway.create_billing_portal_session(
-            customer_id="cus_x", return_url=f"{BOOKINGS_BASE}/studio/a/plan"
-        )
-    assert caught.value.status_code == 503
+
+def _gone() -> stripe.InvalidRequestError:
+    return stripe.InvalidRequestError(
+        "No such configuration: 'bpc_old'", param="configuration"
+    )
+
+
+def test_a_deleted_configuration_is_re_resolved_and_retried_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(
+        monkeypatch, existing=[_marked("bpc_old", 1)], session_errors=[]
+    )
+    gateway = _gateway()
+    assert _open_portal(gateway) == PORTAL_URL
+
+    # The dashboard now has no such configuration: the next session is refused once,
+    # the cache entry is dropped, a new one is created and the retry succeeds.
+    state2 = _portal_client(monkeypatch, session_errors=[_gone()])
+    assert _open_portal(gateway) == PORTAL_URL
+    assert [c["configuration"] for c in state2.calls] == ["bpc_old", "bpc_new"]
+    assert state2.lists == 1
+    assert len(state2.created) == 1
+    assert state.calls[0]["configuration"] == "bpc_old"
+
+
+def test_a_configuration_that_stays_gone_is_a_502_after_one_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(monkeypatch, error=_gone())
+
+    with pytest.raises(BillingProviderError) as caught:
+        _open_portal(_gateway())
+    assert caught.value.status_code == 502
+    assert len(state.calls) == 2
+
+
+def test_another_invalid_request_does_not_drop_the_cache_or_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(
+        monkeypatch,
+        error=stripe.InvalidRequestError("No such customer: 'cus_x'", param="customer"),
+    )
+
+    with pytest.raises(BillingProviderError):
+        _open_portal(_gateway())
+    assert len(state.calls) == 1
+    assert gateway_module._portal_config_ids == {"test": "bpc_new"}
+
+
+def test_a_marked_configuration_on_a_later_page_is_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = [SimpleNamespace(id=f"bpc_{n}", metadata={}, created=n) for n in range(100)]
+    state = _portal_client(monkeypatch, pages=[first, [_marked("bpc_page2", 500)]])
+
+    _open_portal(_gateway())
+
+    assert state.created == []
+    assert state.calls[0]["configuration"] == "bpc_page2"
+    assert state.list_params == [{"active": True, "limit": 100}]
+
+
+def test_an_inactive_marked_configuration_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(
+        monkeypatch,
+        existing=[_marked("bpc_off", 1, active=False), _marked("bpc_on", 9)],
+    )
+
+    _open_portal(_gateway())
+
+    assert state.calls[0]["configuration"] == "bpc_on"
+
+
+def test_only_inactive_marked_configurations_make_a_new_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = _portal_client(
+        monkeypatch, existing=[_marked("bpc_off", 1, active=False)]
+    )
+
+    _open_portal(_gateway())
+
+    assert len(state.created) == 1
+    assert state.calls[0]["configuration"] == "bpc_new"
 
 
 def test_adapter_maps_other_stripe_refusals_to_502(

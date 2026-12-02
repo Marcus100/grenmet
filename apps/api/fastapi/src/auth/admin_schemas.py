@@ -46,3 +46,48 @@ class AdminPersonPublic(BaseModel):
     role_names: list[str] = Field(default_factory=list)
     created_at: UtcDateTime
     last_login_at: UtcDateTime | None = None
+
+
+class AdminPersonRoleLink(BaseModel):
+    """A plain role link (no organisation) held by one person."""
+
+    role_id: uuid.UUID
+    role_name: str
+
+
+class AdminPersonAssignment(BaseModel):
+    """A live organisation role assignment held by one person."""
+
+    id: uuid.UUID
+    role_id: uuid.UUID
+    role_name: str
+    organisation_id: str
+    organisation_name: str | None = None
+    since: UtcDateTime
+
+
+class AdminPersonDetail(AdminPersonPublic):
+    """One person with the plain role links and live assignments behind role_names."""
+
+    role_links: list[AdminPersonRoleLink] = Field(default_factory=list)
+    assignments: list[AdminPersonAssignment] = Field(default_factory=list)
+
+
+class AdminRoleHolder(BaseModel):
+    """One holder of a role. ``assignment_id`` and the organisation are set for
+    organisation assignments; a plain link has neither and no recorded date."""
+
+    user_id: uuid.UUID
+    full_name: str
+    email: str
+    organisation_id: str | None = None
+    organisation_name: str | None = None
+    assignment_id: uuid.UUID | None = None
+    since: UtcDateTime | None = None
+
+
+class AdminOrganisationOption(BaseModel):
+    """Id and name only, for the organisation picker."""
+
+    id: str
+    name: str

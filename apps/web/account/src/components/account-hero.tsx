@@ -5,7 +5,7 @@ import {
 } from "@barrelsgd/ui/components/ui/avatar";
 import { Camera } from "@barrelsgd/ui/lib/icons";
 import Link from "next/link";
-import { initialsFor } from "@/components/profile-photo/profile-photo-panel";
+import { initialsFor } from "@/lib/initials";
 import { PROFILE_PHOTO_ANCHOR } from "@/lib/profile-checklist";
 
 interface AccountHeroProps {
