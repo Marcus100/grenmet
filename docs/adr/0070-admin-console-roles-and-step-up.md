@@ -106,6 +106,13 @@ where step-up applies.
 - `barrels-admin` sets `access_key="app.barrels-admin.access"`,
   `require_authenticator=True` and `privileged_members=True`. Every console role is
   privileged and must have an authenticator.
+- **As built (step 5):** `barrels-admin` does not set `require_authenticator=True`. That
+  field applies to everyone, so it would also refuse a superuser with no authenticator
+  while privileged MFA is `disabled` (a flag-off change). The code uses
+  `AppDefinition.authenticator_required_of(user)` instead: `require_authenticator`, or any
+  non-superuser admitted through `access_key`. Console role holders are also privileged
+  for every token (`app.barrels-admin.access` is in `PRIVILEGED_PERMISSION_KEYS`), not only
+  their `barrels-admin` sessions. See `docs/api/app-session-safeguards.md`.
 - `superuser_only` stays in the code as the flag-off path, so the change can be undone.
   The refusal text "Barrels staff only" is unchanged.
 - ADR-0059 rule 5 (skip `registration_pending`) extends to people invited as Barrels

@@ -592,3 +592,107 @@ def test_every_write_route_under_auth_admin_is_gated() -> None:
     }
     assert writes, "no /auth/admin write routes found"
     assert sorted(writes - gated) == []
+
+
+async def _console_role(db: AsyncSession) -> Role:
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    await seed_permissions_and_roles_async(db)
+    role = await db.scalar(select(Role).where(Role.name == "console-staff"))
+    assert role is not None
+    return role
+
+
+def _needs_step_up(response: Any) -> bool:
+    return response.status_code == 403 and response.json().get("code") == (
+        "step_up_required"
+    )
+
+
+async def test_gms_portal_session_gets_no_exemption_for_console_roles(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The portal's own session skips step-up on the legacy role routes (#2274), but
+    not when the write names a console-* role or sets ``app.barrels-admin.access``."""
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    console = await _console_role(db_async)
+    ordinary = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(ordinary)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=console.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db_async.add(held)
+    await db_async.commit()
+    h = admin.headers
+
+    refused = [
+        await async_client.post(
+            "/api/v1/auth/role-assignments",
+            json={"user_id": str(target.id), "role_id": str(console.id)},
+            headers=h,
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/role-assignments/{held.id}",
+            json={"scope": "SELF"},
+            headers=h,
+        ),
+        await async_client.delete(
+            f"/api/v1/auth/role-assignments/{held.id}", headers=h
+        ),
+        await async_client.post(
+            "/api/v1/auth/roles", json={"name": "console-extra"}, headers=h
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/roles/{console.id}", json={"description": "x"}, headers=h
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/roles/{ordinary.id}",
+            json={"name": "console-sneaky"},
+            headers=h,
+        ),
+        await async_client.delete(f"/api/v1/auth/roles/{console.id}", headers=h),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{console.id}",
+            json={"permission_keys": []},
+            headers=h,
+        ),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{ordinary.id}",
+            json={"permission_keys": ["app.barrels-admin.access"]},
+            headers=h,
+        ),
+    ]
+    assert [r.status_code for r in refused] == [403] * len(refused)
+    assert all(_needs_step_up(r) for r in refused), [r.text for r in refused]
+
+    # The same session still edits an ordinary role without step-up.
+    allowed = [
+        await async_client.patch(
+            f"/api/v1/auth/roles/{ordinary.id}", json={"description": "ok"}, headers=h
+        ),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{ordinary.id}",
+            json={"permission_keys": []},
+            headers=h,
+        ),
+    ]
+    assert not any(_needs_step_up(r) for r in allowed), [r.text for r in allowed]
+
+
+async def test_a_stepped_up_console_session_may_change_console_roles(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, stepped_up=True)
+    response = await async_client.patch(
+        f"/api/v1/auth/roles/{console.id}",
+        json={"description": "Console staff"},
+        headers=admin.headers,
+    )
+    assert not _needs_step_up(response), response.text

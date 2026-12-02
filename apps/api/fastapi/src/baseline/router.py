@@ -286,7 +286,17 @@ async def update_role_configuration(
     _step_up: ConsoleStepUp,
     role_id: uuid.UUID,
     body: RolePermissionsInput,
+    token: TokenDep,
 ) -> RoleConfiguration:
+    from src.auth import step_up
+
+    await step_up.require_step_up_for_console_roles(
+        session,
+        current_user,
+        token,
+        role_ids=[role_id],
+        permission_keys=body.permission_keys,
+    )
     return await service.update_role_configuration(
         session=session, current_user=current_user, role_id=role_id, body=body
     )

@@ -26,7 +26,7 @@ from src.auth.eligibility import is_eligible_for_app
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.permissions import seed_permissions_and_roles_async
-from src.auth.utils import ALGORITHM
+from src.auth.utils import ALGORITHM, create_access_token
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 from src.feature_flags.models import FeatureFlag
@@ -296,8 +296,8 @@ async def test_flag_on_still_needs_staff_approval_for_a_holder(
     db_async.add(holder)
     await db_async.commit()
     refused = await sign_in(async_client, await account_session(db_async, holder))
-    assert refused.status_code in (403, 409)  # the usual staff approval prompt
-    assert "access" in refused.text.lower()
+    assert refused.status_code == 409, refused.text  # the staff approval prompt
+    assert "Request access to Barrels admin" in refused.text
     assert (
         await db_async.scalar(
             select(LoginSession.id).where(LoginSession.app_name == "barrels-admin")
@@ -316,8 +316,7 @@ async def test_flag_on_refuses_a_disabled_account(
     db_async.add(holder)
     await db_async.commit()
     refused = await sign_in(async_client, secret)
-    assert refused.status_code in (401, 403)
-    assert refused.status_code != 200
+    assert refused.status_code == 401, refused.text
 
 
 async def test_flag_on_refuses_a_holder_without_an_authenticator(
@@ -403,21 +402,97 @@ async def test_privileged_mfa_applies_to_every_console_request_in_enforce_mode(
     assert passed.json()["email"] == holder.email
 
 
-async def test_a_plain_staff_request_costs_no_console_rule(
+async def _bearer(
+    db: AsyncSession, user: User, *, kind: str, mfa: bool = False
+) -> dict[str, str]:
+    """A token of ``user`` as the three kinds of sign-in make one: an account session,
+    a barrels-admin session, or no session at all (``POST /auth/token``)."""
+    if kind == "sid-less":
+        token = create_access_token(user.id, expires_delta=timedelta(minutes=5))
+        return {"Authorization": f"Bearer {token}"}
+    row, _ = await service.create_session(
+        session=db,
+        user=user,
+        client_type="web",
+        app_name=None if kind == "account" else kind,
+        enforce_approval=False,
+        mfa_verified_at=utc_now() if mfa else None,
+    )
+    token, _ = service.issue_access_token_for_user(
+        user=user, expires_delta=timedelta(minutes=5), db_session=row
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("role", CONSOLE_ROLES)
+@pytest.mark.parametrize("kind", ["account", "sid-less"])
+@pytest.mark.parametrize("flag", ["off", "on"])
+async def test_every_token_of_a_holder_is_mfa_checked_in_enforce_mode(
+    async_client: Any,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+    kind: str,
+    flag: str,
+) -> None:
+    """Holding the console key makes a person privileged for every token, not only
+    their barrels-admin sessions: an account-session token or one with no session at
+    all reaches routes that check only a key (``billing.manage``, ``user.read.all``,
+    ``audit.entries.read``), so it must have passed the second factor."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    if flag == "on":
+        await flag_on(db_async)
+    holder = await person(db_async, role=role, authenticator=False)
+    no_authenticator = await async_client.get(
+        "/api/v1/auth/staff/me", headers=await _bearer(db_async, holder, kind=kind)
+    )
+    assert no_authenticator.status_code == 403, no_authenticator.text
+    assert "Set up two-step verification" in no_authenticator.text
+
+    enrolled = await person(db_async, role=role)
+    headers = await _bearer(db_async, enrolled, kind=kind)
+    skipped = await async_client.get("/api/v1/auth/staff/me", headers=headers)
+    assert skipped.status_code == 403, skipped.text
+    assert "authenticator" in skipped.text
+
+
+async def test_an_account_session_token_with_the_second_factor_passes_for_a_holder(
     async_client: Any, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A person with no console session and no privileged key is not asked for MFA."""
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
-    await flag_on(db_async)
-    plain = await person(db_async, authenticator=False)
-    row, _ = await service.create_session(session=db_async, user=plain, app_name=None)
-    token, _ = service.issue_access_token_for_user(
-        user=plain, db_session=row, expires_delta=timedelta(minutes=5)
-    )
+    holder = await person(db_async, role="console-staff")
     response = await async_client.get(
-        "/api/v1/auth/staff/me", headers={"Authorization": f"Bearer {token}"}
+        "/api/v1/auth/staff/me",
+        headers=await _bearer(db_async, holder, kind="account", mfa=True),
     )
     assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("kind", ["account", "sid-less"])
+@pytest.mark.parametrize("role", [None, "staff"])
+async def test_a_person_without_the_console_key_is_not_asked_for_mfa(
+    async_client: Any,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    role: str | None,
+) -> None:
+    """Putting the key in the privileged list changes no one else's rules: no
+    authenticator and no second factor still pass for a person without the key, with
+    no role or with the plain ``staff`` role, whatever kind of token they hold."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    await flag_on(db_async)
+    plain = await person(db_async, role=role, authenticator=False)
+    response = await async_client.get(
+        "/api/v1/auth/staff/me", headers=await _bearer(db_async, plain, kind=kind)
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_the_console_key_is_in_the_privileged_list() -> None:
+    from src.auth.privileged_mfa import PRIVILEGED_PERMISSION_KEYS
+
+    assert apps.get_app("barrels-admin").access_key in PRIVILEGED_PERMISSION_KEYS
 
 
 # --- the access can be taken away --------------------------------------------
@@ -577,3 +652,54 @@ async def test_a_console_holder_gets_no_other_app(
     for key in ("events", "cms", "printix"):
         if key in listed:
             assert listed[key]["joined"] is False, key
+
+
+async def test_a_holder_who_removes_the_authenticator_loses_the_session_on_refresh(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    await flag_on(db_async)
+    holder, session_token = await _signed_in(async_client, db_async, "console-admin")
+    holder.totp_enabled = False
+    db_async.add(holder)
+    await db_async.commit()
+    refreshed = await async_client.post(
+        "/api/v1/auth/sessions/refresh", json={"session_token": session_token}
+    )
+    assert refreshed.status_code == 401
+    live = await db_async.scalar(
+        select(LoginSession.id).where(
+            LoginSession.app_name == "barrels-admin", LoginSession.revoked_at.is_(None)
+        )
+    )
+    assert live is None
+
+
+async def test_admission_reads_roles_through_user_role_assignment(
+    db_async: AsyncSession,
+) -> None:
+    """``effective_roles`` is the lookup: a live organisation assignment of a console
+    role admits, an ended one does not, and neither needs a plain role link."""
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    await flag_on(db_async)
+    admin = apps.get_app("barrels-admin")
+    role_id = await db_async.scalar(select(Role.id).where(Role.name == "console-staff"))
+    assert role_id is not None
+    live = await person(db_async)
+    ended = await person(db_async)
+    for user, effective_to in (
+        (live, None),
+        (ended, utc_now() - timedelta(days=1)),
+    ):
+        db_async.add(
+            UserRoleAssignment(
+                organisation_id="gaa",
+                user_id=user.id,
+                role_id=role_id,
+                scope=RoleAssignmentScope.SELF,
+                effective_to=effective_to,
+            )
+        )
+    await db_async.commit()
+    assert await admin.admits(session=db_async, user=live)
+    assert not await admin.admits(session=db_async, user=ended)

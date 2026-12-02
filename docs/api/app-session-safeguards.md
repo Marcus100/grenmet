@@ -78,15 +78,32 @@ staff app also admit holders of one permission key while a feature flag is on. O
   `authenticator_required`. `barrels-admin` does not set `require_authenticator=True` (the ADR's
   wording) because that would also refuse superusers with no authenticator while privileged MFA
   is `disabled`, a flag-off change.
-- **Privileged MFA.** `privileged_mfa.require_privileged_mfa` treats a session of an app with
-  `access_key`, or a handoff to one (`target_app`), as privileged for every person, because a
-  console role is not in `PRIVILEGED_PERMISSION_KEYS`. It follows `AUTH_PRIVILEGED_MFA_MODE`
-  (enforce outside local). A request of a person with no console session costs no extra query
-  beyond reading the session row. `privileged_members=True` on `barrels-admin` makes console
-  role holders privileged for authenticator enrolment (emailed code, other sessions ended).
+- **Privileged MFA.** `app.barrels-admin.access` is in
+  `privileged_mfa.PRIVILEGED_PERMISSION_KEYS`, so a holder is privileged for every token:
+  an account-session token, an app session token and a token with no session
+  (`POST /auth/token`) are all MFA-checked (a session that passed the factor check is
+  needed; a token with no session is refused), because those tokens reach routes that check
+  only a key (`billing.manage`, `audit.entries.read`, `user.read.all`). It follows
+  `AUTH_PRIVILEGED_MFA_MODE` (enforce outside local) and applies whatever the flag says, so
+  granting a console role ahead of the flip already makes the person privileged. A session of
+  an app with an `access_key`, or a handoff to one (`target_app`), is also treated as
+  privileged, which covers a person who has just lost the key. `is_privileged` reads the
+  person's roles once for all keys. `privileged_members=True` on `barrels-admin` makes
+  holders privileged for authenticator enrolment (emailed code, other sessions ended).
+- **Step-up on role writes.** The GMS portal's own session skips step-up on the legacy role
+  and role-assignment routes (temporary, #2274). That exemption does not apply when the
+  write names a `console-*` role, a role that carries `app.barrels-admin.access`, or sets
+  that key on a role (`step_up.require_step_up_for_console_roles`, called from the legacy
+  `/auth/roles`, `/auth/role-assignments` and `/hr/setup/roles/{id}` handlers).
 - **Flag cache.** Flag reads use the 30-second definition cache, so a flip takes up to 30
   seconds per API process. Existing access tokens stay valid until they expire; the next
   exchange or refresh refuses the session.
+- **Turning the flag off.** It stops admission to `barrels-admin` (sign-in, exchange,
+  refresh, Join) and ends console sessions. It does not remove key-based API access that
+  holders already have on legacy routes: a holder keeps whatever their own keys open
+  (`feature_flags.manage`, `audit.entries.read`, `billing.manage`) with any valid token that
+  passes the MFA rule above, until the role link or assignment is removed. To take access
+  away, remove the role, not only the flag.
 - **Not changed.** `_can_join` (the console is never joinable), `superuser_only` as the flag-off
   path, the refusal text "Barrels staff only", and per-request staff checks (every console route
   still checks its own key or superuser, and step-up gates the writes).
