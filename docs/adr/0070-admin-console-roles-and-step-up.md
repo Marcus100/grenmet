@@ -157,16 +157,26 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
 | `POST`, `PATCH`, `DELETE /organisations/{id}/admin/members...` | Adding, re-roling or removing a member grants or removes access to the business's data. |
 | `PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members` | Printix access gives a person the gate and organiser tools. |
+| `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
+| `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
+| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`); demotion has no GMS portal exemption. |
 
 Left ungated, with the reason:
 
 - `POST /organisations` (create): a new organisation has no members and no apps yet.
-- `PATCH /organisations/{id}` with only name, slug or kind: a plain edit.
+- `PATCH /organisations/{id}` with only name, slug or kind: a plain edit. `kind` drives no authorisation today; if it ever does, move it under the gate.
+- `PUT /organisations/{id}/apps/{key}` and every other gated route now need an enrolled authenticator and a two-step session too (`StepUpAdminUser`, not `AdminUser`): an intended consequence, so a superuser without an authenticator cannot change entitlements.
+- Bookings listing approve and withdraw (`/bookings/admin/businesses/{id}/listing/...`): a moderation decision on a public listing, reversible, grants no access to data.
+- Webhook endpoint disable (`/webhooks-out/admin/endpoints/{id}/disable`): it only switches delivery off, which is the safe direction.
+- Rewards admin adjustments and flag resolution: points ledger entries with their own audit trail, not money or sign-in.
+- Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing.
+- Organisation site update (`PATCH /organisations/admin/sites/{id}`): already gated when it sets a Turnstile secret; other fields are plain edits.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
   organiser unverified, so it grants nothing.
-- Printix event, ticket, import and gate-pairing writes: event-day operations with no
-  console screen, bounded to one event, and a pairing is revoked in an emergency, when
-  a code prompt must not slow the response. Revisit if a console screen is added.
+- Printix event create and close, ticket import, void and unvoid, and pairing revoke:
+  event-day operations with no console screen, bounded to one event; a pairing is revoked
+  in an emergency, when a code prompt must not slow the response. Revisit if a console
+  screen is added.
 - `POST /auth/onboarding/{user_id}/admin-activate` (changes who can sign in): its only
   caller is the GMS portal's own session, which cannot step up. It follows the same
   temporary exemption as role writes and is gated when the GMS portal exemption ends

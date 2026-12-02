@@ -365,6 +365,15 @@ ROUTES = [
     ),
     ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
     ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
+    ("POST", f"/api/v1/printix/admin/events/{ID}/pairings", {"gate": "A"}),
+    (
+        "POST",
+        f"/api/v1/printix/admin/events/{ID}/organisation",
+        {"organisation_id": None},
+    ),
+    ("PATCH", f"/api/v1/auth/users/{ID}", {"is_active": False}),
+    ("PATCH", f"/api/v1/auth/users/{ID}", {"cms_access": "writer"}),
+    ("DELETE", f"/api/v1/auth/users/{ID}", None),
 ]
 
 
@@ -612,7 +621,10 @@ def _gates_inline(route: Any) -> bool:
         source = inspect.getsource(route.endpoint)
     except OSError, TypeError:
         return False
-    return "step_up.require_step_up(" in source
+    return (
+        "step_up.require_step_up(" in source
+        or "step_up.require_step_up_on_console(" in source
+    )
 
 
 def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None:
@@ -681,6 +693,10 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/printix/admin/organisations/{}/members"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
     ("PATCH", "/api/v1/events/moderation/organisers/{}"),
+    ("POST", "/api/v1/printix/admin/events/{}/pairings"),
+    ("POST", "/api/v1/printix/admin/events/{}/organisation"),
+    ("PATCH", "/api/v1/auth/users/{}"),
+    ("DELETE", "/api/v1/auth/users/{}"),
 ]
 
 
@@ -852,3 +868,190 @@ async def test_permission_create_still_refuses_a_non_superuser(
     )
     assert response.status_code == 403, response.text
     assert response.json().get("code") != "step_up_required"
+
+
+async def test_organisation_status_null_and_name_with_status_are_gated(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Sending ``status`` at all (even null) or beside a name edit needs step-up."""
+    admin = await make_admin(db_async)
+    for body in ({"status": None}, {"name": "Renamed", "status": "suspended"}):
+        response = await async_client.patch(
+            f"/api/v1/organisations/{ORG}", json=body, headers=admin.headers
+        )
+        assert _needs_step_up(response), (body, response.text)
+
+
+async def test_superuser_name_edit_of_a_user_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"first_name": "Renamed"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"is_active": False},
+        {"cms_access": "writer"},
+        {"email": "moved@example.com"},
+        {"is_superuser": False},
+        {"first_name": "Renamed", "is_active": False},
+    ],
+)
+async def test_superuser_privilege_edit_of_a_user_needs_step_up(
+    async_client, db_async: AsyncSession, body: dict[str, Any]
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}", json=body, headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
+async def test_stepped_up_superuser_can_deactivate_and_delete_a_user(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    patched = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": False},
+        headers=admin.headers,
+    )
+    assert patched.status_code == 200, patched.text
+    deleted = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert deleted.status_code == 200, deleted.text
+
+
+async def test_unstepped_superuser_delete_of_a_user_is_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
+async def test_delegated_user_manager_is_never_asked_on_user_writes(
+    async_client, db_async: AsyncSession
+) -> None:
+    """A ``user.manage`` holder who is not a superuser keeps today's behaviour: the
+    name edit works and anything more is the usual 403, never ``step_up_required``."""
+    manager = await make_admin(db_async, app_name="hr", superuser=False)
+    role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
+    role.permissions.append(
+        Permission(
+            key="user.manage",
+            action="manage",
+            entity="user",
+            access="all",
+            description="Manage user accounts",
+        )
+    )
+    await db_async.refresh(manager.user, attribute_names=["roles"])
+    manager.user.roles.append(role)
+    db_async.add(role)
+    db_async.add(manager.user)
+    await db_async.commit()
+    target = await make_user(db_async)
+    url = f"/api/v1/auth/users/{target.id}"
+    renamed = await async_client.patch(
+        url, json={"first_name": "Renamed"}, headers=manager.headers
+    )
+    assert not _needs_step_up(renamed), renamed.text
+    deactivated = await async_client.patch(
+        url, json={"is_active": False}, headers=manager.headers
+    )
+    assert deactivated.status_code == 403
+    assert not _needs_step_up(deactivated), deactivated.text
+    deleted = await async_client.delete(url, headers=manager.headers)
+    assert deleted.status_code == 403
+    assert not _needs_step_up(deleted), deleted.text
+
+
+async def test_pairing_revoke_stays_open_without_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Revoking a gate pairing is an emergency action (ADR-0070 section 3)."""
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        f"/api/v1/printix/admin/pairings/{ID}/revoke", headers=admin.headers
+    )
+    assert not _needs_step_up(response), response.text
+
+
+#: Superuser write routes the access rule leaves ungated, mirroring the "left
+#: ungated" list in ADR-0070 section 3. Each needs a reason there.
+UNGATED_SUPERUSER_WRITES = {
+    ("POST", "/api/v1/organisations"),
+    ("POST", "/api/v1/admin/moderation/organisers/{}/reject"),
+    ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
+    ("POST", "/api/v1/auth/onboarding/{}/resend-verification"),
+    ("POST", "/api/v1/auth/password/recovery/preview"),
+    ("POST", "/api/v1/printix/admin/events"),
+    ("POST", "/api/v1/printix/admin/events/{}/close"),
+    ("POST", "/api/v1/printix/admin/events/{}/tickets/import"),
+    ("POST", "/api/v1/printix/admin/pairings/{}/revoke"),
+    ("POST", "/api/v1/printix/admin/tickets/{}/unvoid"),
+    ("POST", "/api/v1/printix/admin/tickets/{}/void"),
+    ("POST", "/api/v1/bookings/admin/businesses/{}/listing/approve"),
+    ("POST", "/api/v1/bookings/admin/businesses/{}/listing/withdraw"),
+    ("POST", "/api/v1/rewards/admin/adjustments"),
+    ("POST", "/api/v1/rewards/admin/flags/{}/resolve"),
+    ("POST", "/api/v1/webhooks-out/admin/endpoints/{}/disable"),
+}
+
+_GUARDED_MODULES = {
+    "organisations",
+    "printix",
+    "events",
+    "bookings",
+    "auth",
+    "webhooks_out",
+    "rewards",
+}
+_SUPERUSER_DEPENDENCIES = {
+    "get_current_active_superuser",
+    "get_current_mfa_superuser",
+    "get_step_up_superuser",
+    "require_printix_admin",
+    "require_printix_grant_admin",
+}
+
+
+def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
+    """A new superuser write in these modules must use the step-up gate or be added to
+    ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) with a reason."""
+    from src.main import app
+
+    gated = _gated_routes()
+    found: set[tuple[str, str]] = set()
+    for path, route in _api_routes(app.routes, ""):
+        module = route.endpoint.__module__.split(".")[1:2]
+        if not module or module[0] not in _GUARDED_MODULES:
+            continue
+        superuser = bool(_gate_names(route.dependant) & _SUPERUSER_DEPENDENCIES)
+        if not (superuser or "/admin" in path):
+            continue
+        found |= {
+            (method, _template(path))
+            for method in route.methods or ()
+            if method not in {"GET", "HEAD", "OPTIONS"}
+        }
+    assert found, "no superuser write routes found"
+    assert sorted(found - gated - UNGATED_SUPERUSER_WRITES) == []
+    # An allowlist entry that is gone or now gated is stale: keep it honest.
+    assert sorted(UNGATED_SUPERUSER_WRITES - found) == []
+    assert sorted(UNGATED_SUPERUSER_WRITES & gated) == []

@@ -252,6 +252,8 @@ async def test_resend_verification_reports_failed_delivery_and_audits(
 # ── MFA and role gates (every new route) ─────────────────────────────────────
 
 
+# The member routes need a step-up (ADR-0070); keep the authenticator check, skip the stamp.
+@pytest.mark.mfa_step_up_gate
 async def test_routes_need_superuser_with_authenticator(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

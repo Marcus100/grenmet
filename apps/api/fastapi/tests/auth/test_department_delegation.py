@@ -220,7 +220,7 @@ async def test_users_counts_and_id_mutations_are_scoped(
                 token="",
             )
         with pytest.raises(AppException):
-            await users.delete_user(db_async, actor, other.id)
+            await users.delete_user(db_async, actor, other.id, token="")
 
 
 async def test_delegated_grant_is_bounded_audited_and_loses_revoked_authority(

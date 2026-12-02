@@ -1,8 +1,9 @@
 """Printix administration: events, ticket import, tickets, pairings (ADR-0060).
 
-Every route needs a superuser with two-step sign-in (``PrintixAdmin``); the two
-member-access writes also need a fresh step-up (``PrintixGrantAdmin``, ADR-0070). Responses
-never include a barcode value or a pairing secret, except the one creation
+Every route needs a superuser with two-step sign-in (``PrintixAdmin``). The writes
+that grant access also need a fresh step-up (``PrintixGrantAdmin``, ADR-0070): the
+two member-access writes, setting an event's organisation and creating a pairing.
+Responses never include a barcode value or a pairing secret, except the one creation
 response that carries the secret. Each write records the acting administrator in
 the audit log.
 """
@@ -100,14 +101,15 @@ async def list_events_endpoint(
     summary="Set the organisation that owns a Printix event",
     description=(
         "Sets or clears (null) the organisation that owns the event. Organisers of that "
-        "organisation see the event at once; events with none are visible only here."
+        "organisation see the event at once; events with none are visible only here. "
+        "Needs a fresh step-up (403 `step_up_required`)."
     ),
     responses=_FIND,
 )
 async def set_event_organisation_endpoint(
     *,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     event_id: uuid.UUID,
     body: PrintixEventOrganisationUpdate,
 ) -> Any:
@@ -284,14 +286,15 @@ async def unvoid_ticket_endpoint(
         "Creates a pairing for one gate of one event. The response carries the secret "
         "once; it is not stored and never returned again. Expiry defaults to six hours "
         "after the event closes and may be at most a day after close. Typed printed "
-        "numbers are off unless allow_typed_numbers is set."
+        "numbers are off unless allow_typed_numbers is set. Needs a fresh step-up "
+        "(403 `step_up_required`); revoking a pairing does not."
     ),
     responses=_FIND_OR_CONFLICT,
 )
 async def create_pairing_endpoint(
     *,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     event_id: uuid.UUID,
     body: PrintixPairingCreate,
     response: Response,
