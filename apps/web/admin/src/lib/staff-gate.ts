@@ -22,8 +22,7 @@ import {
  * Barrels staff only: an active superuser, or (while the `admin-console-roles` flag
  * is on, which is when FastAPI hands them a token at all) an active holder of the
  * console access key. Each page then shows only the sections whose key the person
- * holds. Middleware
- * (`proxy.ts`) only checks that a cookie exists; this is the real check, and
+ * holds. Middleware (`proxy.ts`) only checks that a cookie exists; this is the real check, and
  * FastAPI re-checks it on every call, so a stale page never grants anything.
  */
 export type StaffGate =

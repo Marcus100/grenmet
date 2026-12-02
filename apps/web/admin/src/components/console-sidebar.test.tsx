@@ -94,11 +94,11 @@ describe("key-aware navigation", () => {
         isSuperuser: false,
         keys: [
           "app.barrels-admin.access",
+          "billing.manage",
           "moderation.organisers.read",
-          "billing.invoice.read",
         ],
       })
-    ).toEqual(["/", "/moderation", "/invoices", "/receivables", "/customers"]);
+    ).toEqual(["/", "/invoices", "/receivables", "/customers"]);
   });
 
   it("never shows superuser-only sections to a holder", () => {

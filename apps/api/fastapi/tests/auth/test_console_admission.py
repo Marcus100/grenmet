@@ -741,7 +741,7 @@ async def test_staff_me_gives_a_superuser_every_console_key(
     assert response.json()["console_keys"] == sorted(CONSOLE_KEYS)
 
 
-async def test_staff_me_has_no_console_keys_for_a_person_without_one(
+async def test_staff_me_has_no_console_keys_for_a_plain_staff_account(
     async_client: Any, db_async: AsyncSession
 ) -> None:
     """Non-console role keys are not console keys; the list never leaks them."""
@@ -750,20 +750,41 @@ async def test_staff_me_has_no_console_keys_for_a_person_without_one(
 
     response = await async_client.get(STAFF_ME, headers=headers)
 
-    if response.status_code == 200:
-        assert response.json()["console_keys"] == []
-    else:
-        assert response.status_code in (401, 403)
+    assert response.status_code == 200, response.text
+    assert response.json()["console_keys"] == []
 
 
-async def test_staff_me_keys_are_unchanged_by_the_flag(
-    async_client: Any, db_async: AsyncSession
+@pytest.mark.parametrize("flag", ["off", "on"])
+async def test_staff_me_keys_describe_the_person_not_the_flag(
+    async_client: Any, db_async: AsyncSession, flag: str
 ) -> None:
-    """The key list describes the person, not admission: flag off, a superuser still
-    gets every key and a holder still gets theirs."""
-    from src.auth.console_keys import CONSOLE_KEYS
+    """Flag off or on, a holder gets exactly their role's keys, never another's."""
+    await flag_on(db_async)
+    await flag_set(db_async, enabled=flag == "on")
+    holder = await person(db_async, role="console-staff")
+    headers = await _bearer(db_async, holder, kind="account", mfa=True)
 
-    superuser = await person(db_async, superuser=True)
-    headers = await _bearer(db_async, superuser, kind="barrels-admin", mfa=True)
     response = await async_client.get(STAFF_ME, headers=headers)
-    assert response.json()["console_keys"] == sorted(CONSOLE_KEYS)
+
+    assert response.status_code == 200, response.text
+    keys = response.json()["console_keys"]
+    assert "billing.invoice.read" in keys
+    assert "billing.manage" not in keys
+
+
+def test_every_admin_section_key_is_a_real_permission() -> None:
+    """The admin app's section map (console-access.ts) must name real keys, so a
+    misspelled or invented key fails here instead of hiding a section forever."""
+    import re
+    from pathlib import Path
+
+    from src.auth.permissions import PERMISSIONS
+
+    source = (
+        Path(__file__).resolve().parents[5] / "apps/web/admin/src/lib/console-access.ts"
+    ).read_text()
+    keys = set(re.findall(r'\["/[^"]*", "([^"]+)"\]', source))
+    keys.add(re.search(r'CONSOLE_ACCESS_KEY = "([^"]+)"', source).group(1))
+    keys -= {"any", "superuser"}
+    assert keys, "no section keys found: the pattern no longer matches the file"
+    assert keys <= {permission.key for permission in PERMISSIONS}

@@ -19,18 +19,23 @@ export function canOpen(holder: ConsoleHolder, access: SectionAccess): boolean {
   return holder.keys.includes(access);
 }
 
+/**
+ * Organisations, moderation and payments stay superuser-only until their API routes
+ * take a key (they are `AdminUser` or `MfaAdminUser` today). Bookings listings use
+ * the right key, but no console role carries it yet. See apps/web/admin/AGENTS.md.
+ */
 /** Longest section prefix first, so `/bookings/listings` never falls back to a shorter one. */
 const SECTION_ACCESS: readonly (readonly [string, SectionAccess])[] = [
-  ["/organisations", "organisations.platform.manage"],
-  ["/moderation", "moderation.organisers.read"],
+  ["/organisations", "superuser"],
+  ["/moderation", "superuser"],
   ["/bookings/listings", "bookings.listing.approve"],
   ["/audit", "audit.entries.read"],
   ["/people", "user.read.all"],
   ["/roles", "superuser"],
-  ["/invoices", "billing.invoice.read"],
-  ["/receivables", "billing.invoice.read"],
-  ["/customers", "billing.invoice.read"],
-  ["/payments", "billing.manage"],
+  ["/invoices", "billing.manage"],
+  ["/receivables", "billing.manage"],
+  ["/customers", "billing.manage"],
+  ["/payments", "superuser"],
   ["/flags", "feature_flags.manage"],
   ["/superusers", "superuser"],
 ];

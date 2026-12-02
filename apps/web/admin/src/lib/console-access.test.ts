@@ -6,7 +6,7 @@ const holder = (...keys: string[]) => ({ isSuperuser: false, keys });
 describe("accessForPath", () => {
   it("maps sections and their sub-pages to one key", () => {
     expect(accessForPath("/audit")).toBe("audit.entries.read");
-    expect(accessForPath("/invoices/42")).toBe("billing.invoice.read");
+    expect(accessForPath("/invoices/42")).toBe("billing.manage");
     expect(accessForPath("/bookings/listings")).toBe(
       "bookings.listing.approve"
     );
