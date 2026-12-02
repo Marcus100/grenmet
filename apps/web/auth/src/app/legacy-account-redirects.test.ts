@@ -5,13 +5,18 @@ const base = vi.hoisted(() => ({
   url: "https://account.barrels.gd" as string | null,
 }));
 
-vi.mock("@/lib/account-links", () => ({
+vi.mock("@/lib/account-links", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/account-links")>()),
   accountPageUrl: (path: string) =>
     base.url === null ? null : new URL(path, base.url).toString(),
 }));
 
 import { GET as accessGET } from "./access/route";
 import { GET as appsGET } from "./apps/route";
+import { GET as organisationRewardsGET } from "./organisations/[organisationId]/rewards/route";
+import { GET as venueCodeGET } from "./organisations/[organisationId]/rewards/venues/[venueId]/code/route";
+import { GET as acceptGET } from "./organisations/accept/route";
+import { GET as organisationsGET } from "./organisations/route";
 import { GET as passwordGET } from "./password/route";
 import { GET as rewardsGET } from "./rewards/route";
 import { GET as securityGET } from "./security/route";
@@ -40,6 +45,58 @@ describe("legacy account paths on auth", () => {
     expect(response.headers.get("location")).toBe(target);
   });
 
+  it.each([
+    ["/organisations", () => organisationsGET(request), "/organisations"],
+    [
+      "/organisations/accept?token=abc_DEF-123456",
+      () =>
+        acceptGET(
+          new NextRequest(
+            "https://auth.barrels.gd/organisations/accept?token=abc_DEF-123456"
+          )
+        ),
+      "/organisations/accept?token=abc_DEF-123456",
+    ],
+    [
+      "/organisations/org_1/rewards",
+      () =>
+        organisationRewardsGET(request, {
+          params: Promise.resolve({ organisationId: "org_1" }),
+        }),
+      "/organisations/org_1/rewards",
+    ],
+    [
+      "the venue code page",
+      () =>
+        venueCodeGET(request, {
+          params: Promise.resolve({ organisationId: "org_1", venueId: "v-1" }),
+        }),
+      "/organisations/org_1/rewards/venues/v-1/code",
+    ],
+  ])("%s answers 308 to the account app", async (_, call, path) => {
+    const response = await call();
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(
+      `https://account.barrels.gd${path}`
+    );
+  });
+
+  it("refuses an organisation or venue id that could change the target path", async () => {
+    const bad = ["..", "a/b", "a%2Fb", "a.b", "x".repeat(65), ""];
+    for (const id of bad) {
+      const rewards = await organisationRewardsGET(request, {
+        params: Promise.resolve({ organisationId: id }),
+      });
+      const code = await venueCodeGET(request, {
+        params: Promise.resolve({ organisationId: "org_1", venueId: id }),
+      });
+      expect(rewards.status).toBe(404);
+      expect(code.status).toBe(404);
+      expect(rewards.headers.get("location")).toBeNull();
+      expect(code.headers.get("location")).toBeNull();
+    }
+  });
+
   it("carries the query string over and keeps the host and path fixed", () => {
     const response = passwordGET(
       new NextRequest(
@@ -63,11 +120,22 @@ describe("when the account host is not configured", () => {
     ["/apps", appsGET],
     ["/rewards", rewardsGET],
     ["/tickets", ticketsGET],
+    ["/organisations", organisationsGET],
+    ["/organisations/accept", acceptGET],
   ])("%s answers 503 with no redirect and no caching", (_, handler) => {
     base.url = null;
     const response = handler(request);
     expect(response.status).toBe(503);
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers 503 for an organisation page too", async () => {
+    base.url = null;
+    const response = await organisationRewardsGET(request, {
+      params: Promise.resolve({ organisationId: "org_1" }),
+    });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
   });
 });
