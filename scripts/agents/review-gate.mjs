@@ -573,9 +573,20 @@ export function authorFamily(pull) {
   return CODEX_BRANCH.test(pull.head?.ref ?? "") ? "codex" : null;
 }
 
-/** The family a reviewer name belongs to. */
+// Claude reviewers are the role briefs in .claude/agents that review, plus
+// "claude" itself. Any other name has no known family and never counts as a
+// cross-family review.
+const CLAUDE_REVIEWERS = new Set([
+  "claude",
+  "code-reviewer",
+  "security-reviewer",
+]);
+
+/** "claude" | "codex" | null: the family a reviewer name belongs to. */
 export function reviewerFamily(reviewer) {
-  return CODEX_APP.test(reviewer ?? "") ? "codex" : "claude";
+  const name = (reviewer ?? "").toLowerCase();
+  if (CODEX_APP.test(name)) return "codex";
+  return CLAUDE_REVIEWERS.has(name) ? "claude" : null;
 }
 
 const SECURITY_REVIEW_LINE =
@@ -609,9 +620,10 @@ export function checkHighRisk(data) {
     securityReviewerMissing(body, data.head);
   const author = authorFamily(data.pull);
   const records = [...latestPerReviewer(data, "cross"), ...appRecords(data)];
-  const crossFamily = records.filter(
-    (record) => author !== null && reviewerFamily(record.reviewer) !== author
-  );
+  const crossFamily = records.filter((record) => {
+    const family = reviewerFamily(record.reviewer);
+    return author !== null && family !== null && family !== author;
+  });
   const cross =
     author === null
       ? result(

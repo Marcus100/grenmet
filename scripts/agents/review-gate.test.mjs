@@ -36,6 +36,7 @@ import {
   parseRecord,
   parseReviewBody,
   render,
+  reviewerFamily,
   runGate,
   securityReviewerMissing,
   severity,
@@ -1497,4 +1498,11 @@ test("a cross-family record without its own Reviewer: line does not count", () =
     `**Cross-family review: codex**\nHead: ${"a".repeat(40)}\nVerdict: clean`
   );
   assert.equal(record?.reviewer ?? null, null);
+});
+
+test("a reviewer name with no known family never counts as cross-family", () => {
+  assert.equal(reviewerFamily("arbitrary-reviewer"), null);
+  assert.equal(reviewerFamily("code-reviewer"), "claude");
+  assert.equal(reviewerFamily("Security-Reviewer"), "claude");
+  assert.equal(reviewerFamily("codex"), "codex");
 });
