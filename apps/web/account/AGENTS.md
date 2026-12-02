@@ -68,7 +68,9 @@ src/app/
   organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx ← venue check-in code; `venue-code-display.tsx` polls `api/organisations/.../qr-token/route.ts` every 30 s (proxy only, `no-store`; the code is a short-lived secret: never in a URL, log or redirect)
   staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
   notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
-  delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`); `DELETE /auth/users/me` with the account token, then this app's cookie is cleared and the page says the account is gone
+  delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
+  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
+  auth/reauth/route.ts         ← POST: ends every session, clears the cookie on the 303 and restarts sign-in with `returnTo=/delete-account` (fixed path); used when the API answers `recent_sign_in_required`
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -212,5 +214,12 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   A 403 (still employed, superuser, staff without their authenticator) shows the
   API's sentence; 401 asks for a fresh sign-in; anything else is reported as
   `account-delete`. The API ends every session and sends a last email.
+- The API needs a sign-in from the last 10 minutes (403 `recent_sign_in_required`).
+  `/auth/start` alone cannot satisfy it: a handoff from a live auth.barrels.gd
+  session keeps that session's original sign-in time. So "Sign in again" posts to
+  `/auth/reauth`, which ends every session first.
+- After the API has deleted the account, a failure to clear the cookie is reported
+  (`account-delete-cookie`) and the redirect still happens: never "could not be
+  deleted" for an account that is gone.
 - Preference errors never show the API's wording (`lib/notification-preferences.ts`);
   only 5xx and network failures are reported (`account-notification-preferences`).

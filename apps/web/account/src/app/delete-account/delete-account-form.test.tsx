@@ -11,7 +11,6 @@ const { deleteMyAccountAction } = vi.hoisted(() => ({
   deleteMyAccountAction: vi.fn(),
 }));
 vi.mock("./actions", () => ({ deleteMyAccountAction }));
-vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 
 import { DeleteAccountForm } from "./delete-account-form";
@@ -33,9 +32,14 @@ function type(value: string): void {
   });
 }
 
+function sentForm(): FormData {
+  const [, data] = deleteMyAccountAction.mock.calls[0] as [unknown, FormData];
+  return data;
+}
+
 describe("DeleteAccountForm", () => {
   it("keeps the button off until DELETE is typed exactly", () => {
-    render(<DeleteAccountForm homeHref="https://barrels.gd" />);
+    render(<DeleteAccountForm />);
     expect(button()).toBeDisabled();
     type("delete");
     expect(button()).toBeDisabled();
@@ -43,36 +47,24 @@ describe("DeleteAccountForm", () => {
     expect(button()).toBeEnabled();
   });
 
-  it("sends the opt-in erase and then says the account is gone", async () => {
-    deleteMyAccountAction.mockResolvedValue({ status: "deleted" });
-    render(<DeleteAccountForm homeHref="https://barrels.gd" />);
+  it("sends the typed word and the opt-in erase", async () => {
+    deleteMyAccountAction.mockResolvedValue({ status: "idle" });
+    render(<DeleteAccountForm />);
     fireEvent.click(screen.getByLabelText(ERASE_LABEL));
     type("DELETE");
     fireEvent.click(button());
-    expect(
-      await screen.findByText("Your account is deleted")
-    ).toBeInTheDocument();
-    expect(deleteMyAccountAction).toHaveBeenCalledWith({
-      confirmation: "DELETE",
-      eraseBusinessContacts: true,
-    });
-    expect(screen.getByRole("link", { name: "Go to Barrels" })).toHaveAttribute(
-      "href",
-      "https://barrels.gd"
-    );
+    await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalled());
+    expect(sentForm().get("confirmation")).toBe("DELETE");
+    expect(sentForm().get("erase_business_contacts")).toBe("on");
   });
 
-  it("does not erase business contacts unless asked", async () => {
-    deleteMyAccountAction.mockResolvedValue({ status: "deleted" });
-    render(<DeleteAccountForm homeHref="https://barrels.gd" />);
+  it("leaves the erase out unless ticked", async () => {
+    deleteMyAccountAction.mockResolvedValue({ status: "idle" });
+    render(<DeleteAccountForm />);
     type("DELETE");
     fireEvent.click(button());
-    await waitFor(() =>
-      expect(deleteMyAccountAction).toHaveBeenCalledWith({
-        confirmation: "DELETE",
-        eraseBusinessContacts: false,
-      })
-    );
+    await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalled());
+    expect(sentForm().get("erase_business_contacts")).toBeNull();
   });
 
   it("shows a refusal and keeps the form", async () => {
@@ -81,12 +73,29 @@ describe("DeleteAccountForm", () => {
       message:
         "You are still employed. Contact HR before deleting your account.",
     });
-    render(<DeleteAccountForm homeHref="https://barrels.gd" />);
+    render(<DeleteAccountForm />);
     type("DELETE");
     fireEvent.click(button());
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You are still employed."
     );
     expect(button()).toBeInTheDocument();
+  });
+
+  it("offers a fresh sign-in that posts to the reauth route", async () => {
+    deleteMyAccountAction.mockResolvedValue({
+      status: "reauth",
+      message: "For your safety, sign in again before deleting your account.",
+    });
+    render(<DeleteAccountForm />);
+    type("DELETE");
+    fireEvent.click(button());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "For your safety, sign in again"
+    );
+    const again = screen.getByRole("button", { name: "Sign in again" });
+    const form = again.closest("form");
+    expect(form).toHaveAttribute("action", "/auth/reauth");
+    expect(form).toHaveAttribute("method", "post");
   });
 });

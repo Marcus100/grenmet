@@ -9,9 +9,6 @@ import { DeleteAccountForm } from "./delete-account-form";
 export const metadata: Metadata = { title: "Delete my account" };
 export const dynamic = "force-dynamic";
 
-/** The Barrels company site: where the person goes once the account is gone. */
-const BARRELS_HOME = "https://barrels.gd";
-
 function Facts({
   heading,
   items,
@@ -34,15 +31,15 @@ function Facts({
 /**
  * Delete my account (#2272): what goes, what stays, then the typed
  * confirmation. The API anonymises the account (ADR-0058 section 7) and
- * refuses while the person is still employed or is a superuser; its reason is
- * shown as it is written.
+ * refuses while the person is still employed or is a superuser (its reason is
+ * shown as written), and asks for a sign-in from the last 10 minutes.
  */
 export default async function DeleteAccountPage() {
   await requireSession("/delete-account");
   return (
     <AccountPage
       current="profile"
-      description="Deleting your account closes it for good and signs you out everywhere."
+      description="Deleting your account closes it for good and signs you out everywhere. For your safety, it needs a sign-in from the last 10 minutes."
       title="Delete my account"
     >
       <Facts heading="What is removed" items={REMOVED} />
@@ -56,7 +53,7 @@ export default async function DeleteAccountPage() {
         </Link>{" "}
         instead.
       </p>
-      <DeleteAccountForm homeHref={BARRELS_HOME} />
+      <DeleteAccountForm />
     </AccountPage>
   );
 }
