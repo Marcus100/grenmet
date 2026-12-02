@@ -801,7 +801,9 @@ async def test_a_deferral_after_the_chain_rotated_again_is_not_swallowed(
     rows = await queued_chain_ends(db_async)
     assert len({row.dedupe_key for row in rows}) == 2
 
-    await outbox_handlers.end_session_chain(db_async, chain_end_message(rows[-1]))
+    second_id = (await stored(db_async, second)).id
+    (newest,) = [row for row in rows if row.dedupe_key.endswith(str(second_id))]
+    await outbox_handlers.end_session_chain(db_async, chain_end_message(newest))
     await db_async.commit()
     assert (await stored(db_async, second)).revoked_at is not None
     assert len(await reuse_rows(db_async, user.id)) == 1
@@ -847,3 +849,33 @@ async def test_a_dead_row_does_not_block_a_new_deferral(
     await outbox_handlers.end_session_chain(db_async, chain_end_message(live[0]))
     await db_async.commit()
     assert (await stored(db_async, successor)).revoked_at is not None
+
+
+async def test_a_purged_base_row_does_not_swallow_the_next_deferral(
+    async_client, db_async, clock
+):
+    """Retention purged the bare-key row while ``:1`` is still dead: the next suffix
+    comes from the highest one in use, not from a count."""
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    await refresh(async_client, old)
+    advance(clock, seconds=60)
+    replayed = await stored(db_async, old)
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    (base_row,) = await queued_chain_ends(db_async)
+    base_key = base_row.dedupe_key
+    base_row.status = "dead"
+    await db_async.commit()
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    one = next(r for r in await queued_chain_ends(db_async) if r.dedupe_key != base_key)
+    one.status = "dead"
+    await db_async.delete(base_row)
+    await db_async.commit()
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+
+    pending = [
+        r for r in await queued_chain_ends(db_async) if r.status == "pending"
+    ]
+    assert [r.dedupe_key for r in pending] == [f"{base_key}:2"]

@@ -383,7 +383,7 @@ Privileged access has a separately activated MFA gate with encrypted authenticat
 
 ## Session lookup commits inside a read
 
-`get_active_session_by_secret` looks like a read, but when the secret belongs to a rotated session it ends the chain and commits (replay check, #2193). Callers must not hold uncommitted work in the same session when they call it. If the check hits a lock conflict twice, it queues an `auth.session_chain_end` outbox row instead. That row's dedupe key holds the replayed id and the chain's live end, plus an attempt counter once an earlier row for the key is dead, so a later replay is never swallowed (#2294).
+`get_active_session_by_secret` looks like a read, but when the secret belongs to a rotated session it ends the chain and commits (replay check, #2193). Callers must not hold uncommitted work in the same session when they call it. If the check hits a lock conflict twice, it queues an `auth.session_chain_end` outbox row instead. That row's dedupe key holds the replayed id and the chain's live end, plus the next free suffix when earlier rows for that key are all done or dead (not a count, so retention purging or an operator re-arm cannot cause a collision), so a later replay is never swallowed (#2294).
 
 ## Data retention (public forms and mailing lists)
 

@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import literal, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -625,20 +625,34 @@ async def _defer_chain_end(*, session: AsyncSession, replayed_id: uuid.UUID) -> 
         else None
     )
     base = f"{replayed_id}:{end.id if end is not None else 'none'}"
-    dead = await session.scalar(
-        select(func.count())
-        .select_from(Outbox)
-        .where(
-            Outbox.topic == REPLAY_CHAIN_END_TOPIC,
-            Outbox.status == OutboxStatus.DEAD.value,
-            Outbox.dedupe_key.like(f"{base}%"),
+    existing = (
+        await session.execute(
+            select(Outbox.dedupe_key, Outbox.status).where(
+                Outbox.topic == REPLAY_CHAIN_END_TOPIC,
+                Outbox.dedupe_key.like(f"{base}%"),
+            )
         )
-    )
+    ).all()
+    if any(status == OutboxStatus.PENDING.value for _key, status in existing):
+        # Already queued for this live end: the same-live-end dedupe.
+        key = base
+    elif not existing:
+        key = base
+    else:
+        # Only finished or dead rows remain (retention may have purged some, an
+        # operator re-arm may have moved one): take the next free suffix, where
+        # the bare base counts as 0.
+        used = [
+            int(k.removeprefix(f"{base}:")) if k != base else 0
+            for k, _status in existing
+            if k == base or k.removeprefix(f"{base}:").isdigit()
+        ]
+        key = f"{base}:{max(used, default=0) + 1}"
     await outbox.enqueue(
         session,
         topic=REPLAY_CHAIN_END_TOPIC,
         payload={"replayed_session_id": str(replayed_id)},
-        dedupe_key=f"{base}:{dead}" if dead else base,
+        dedupe_key=key,
     )
     await session.commit()
     logger.warning("Session reuse check deferred to the worker")
