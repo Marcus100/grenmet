@@ -12,6 +12,7 @@
 - **Organisation routes** (`/bookings/org/*`, the business's staff; a client site may call its UI "studio") use `OrgContext`: `OrgMember` reads, `OrgAdmin` writes. Another organisation's ids answer 404. **Public routes** (`/bookings/public/{slug}`, `/availability`) need no sign-in, are rate limited, and answer the same 404 for unknown and disabled profiles; availability spans at most 14 days.
 - Schema and enum names are prefixed `Booking*` so OpenAPI never renames a clashing name (Events already owns `ProfilePublic`).
 - Routers commit; services flush.
+- **Row-level security pilot (ADR-0071, #2194):** `customer` and `customer_note_version` have policies (`bookingsrls20261202`), not switched on anywhere. Organisation aliases are wrapped in `tenancy.with_tenant`; public create sets the slug's tenant; `load_by_token` and the reminder jobs use `rls.bypass`. A new path to these tables needs a tenant or a reviewed bypass (`tests/bookings/test_row_level_security.py`).
 
 - Organisation routes (`/bookings/org/*`) require the `bookings` entitlement (`require_org_app`, PF1); the B4 tenant seed must grant it. Tests use `make_org(..., apps=("bookings",))`.
 

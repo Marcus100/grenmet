@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from src import email_layout as layout
+from src import rls
 from src.config import settings
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
@@ -73,6 +74,20 @@ REBOOK_DEDUPE_PREFIX = "booking-rebook:"
 
 
 async def enqueue_due_reminders(
+    session: AsyncSession,
+    *,
+    now: datetime | None = None,
+    organisation_id: str | None = None,
+) -> int:
+    """The hourly job sweeps every business, so it runs under the audited
+    row-level security bypass (ADR-0071). See ``_enqueue_due_reminders``."""
+    async with rls.bypass(session, rls.BypassReason.WORKER):
+        return await _enqueue_due_reminders(
+            session, now=now, organisation_id=organisation_id
+        )
+
+
+async def _enqueue_due_reminders(
     session: AsyncSession,
     *,
     now: datetime | None = None,
@@ -170,6 +185,20 @@ def rebook_due_at(ends_at: datetime, days: int, timezone: str) -> datetime:
 
 
 async def enqueue_due_rebook_reminders(
+    session: AsyncSession,
+    *,
+    now: datetime | None = None,
+    organisation_id: str | None = None,
+) -> int:
+    """The hourly job sweeps every business, so it runs under the audited
+    row-level security bypass (ADR-0071). See ``_enqueue_due_rebook_reminders``."""
+    async with rls.bypass(session, rls.BypassReason.WORKER):
+        return await _enqueue_due_rebook_reminders(
+            session, now=now, organisation_id=organisation_id
+        )
+
+
+async def _enqueue_due_rebook_reminders(
     session: AsyncSession,
     *,
     now: datetime | None = None,

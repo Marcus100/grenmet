@@ -147,6 +147,7 @@ from .schemas import (
     ExternalCalendarFeedUpdate,
 )
 from .templates import STARTER_TEMPLATES
+from .tenancy import with_tenant
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -396,17 +397,27 @@ async def list_my_bookings(
 
 
 # Organisation routes require the "bookings" entitlement (org.organisation_app).
+# Each organisation alias also makes the organisation the transaction tenant for
+# row-level security (``tenancy.with_tenant``, ADR-0071; off unless enabled).
 BookingsOrgMember = Annotated[
-    OrgContext, Depends(require_org_app("bookings", session_app="bookings"))
+    OrgContext,
+    Depends(with_tenant(require_org_app("bookings", session_app="bookings"))),
 ]
 BookingsOrgAdmin = Annotated[
     OrgContext,
-    Depends(require_org_app("bookings", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_app("bookings", MembershipRole.ADMIN, session_app="bookings")
+        )
+    ),
 ]
 # Organisation reads also accept an API key with `bookings.read` (PF5, ADR-0029),
 # e.g. a kiosk or partner site; the user path behaves as BookingsOrgMember.
 BookingsOrgRead = Annotated[
-    OrgAccess, Depends(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    OrgAccess,
+    Depends(
+        with_tenant(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    ),
 ]
 
 # Studio actions also accept an API key with `bookings.write` (PF5); the member
@@ -414,11 +425,13 @@ BookingsOrgRead = Annotated[
 BookingsOrgWrite = Annotated[
     OrgAccess,
     Depends(
-        org_or_key(
-            "bookings",
-            "bookings.write",
-            MembershipRole.ADMIN,
-            session_app="bookings",
+        with_tenant(
+            org_or_key(
+                "bookings",
+                "bookings.write",
+                MembershipRole.ADMIN,
+                session_app="bookings",
+            )
         )
     ),
 ]
@@ -426,7 +439,11 @@ BookingsOrgWrite = Annotated[
 # Money routes also need the organisation's `payments` entitlement.
 PaymentsEntitled = Annotated[
     OrgContext,
-    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")
+        )
+    ),
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -437,7 +454,11 @@ WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 # hold it; a plain member needs a grant). Session only, no API key.
 OrgDepositManager = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.deposits.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.deposits.manage", session_app="bookings")
+        )
+    ),
 ]
 DEPOSIT_RECEIVED_ERRORS = {
     **WRITE_ERRORS,
@@ -2402,15 +2423,27 @@ WaitlistLeaveToken = Annotated[
 #: permission, and switch it on or off with the settings permission (permissions.py).
 WaitlistRead = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.agenda.read", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.agenda.read", session_app="bookings")
+        )
+    ),
 ]
 WaitlistManage = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.bookings.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.bookings.manage", session_app="bookings")
+        )
+    ),
 ]
 WaitlistSettingsManage = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.settings.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.settings.manage", session_app="bookings")
+        )
+    ),
 ]
 
 

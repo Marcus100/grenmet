@@ -79,6 +79,10 @@ class Settings(BaseSettings):
     # statement running before Postgres ends it. A request holds its transaction only
     # while it runs, so this mainly ends leaked sessions. 0 disables.
     DB_IDLE_IN_TRANSACTION_TIMEOUT: int = 300
+    # Row-level security pilot (ADR-0071, #2194): set the tenant of each Bookings
+    # transaction (``src/rls.py``). The policies exist but are not switched on in any
+    # environment, so turning this on alone changes no result. Owner decision.
+    DB_RLS_BOOKINGS_ENABLED: bool = False
 
     @field_validator("MIGRATION_LOCK_TIMEOUT")
     @classmethod
