@@ -3764,3 +3764,18 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   written).
 - API keys: the `safety.read` and `safety.write` scopes exist, but the case routes take
   a signed-in session only, so a key is refused (401/403).
+
+## Admin console reads (`/auth/admin`, ADR-0070, #2311)
+
+- `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
+  organisation assignments inside their effective window, in one SQL union with
+  paging. A plain link has no recorded date, so `since` is null for it.
+- `GET /auth/admin/people/{user_id}`: same admission as the people list
+  (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
+  `role_links` and live `assignments` to the list fields; unknown id is 404.
+- `GET /auth/admin/organisations?search=`: superuser only; `id` and `name` of
+  organisations that have an HR employer row (the only ones an assignment can
+  name), for the grant picker.
+- The holder and person reads write a `people_read` audit row (ids and counts,
+  never search text). The organisation picker reads no personal data and is not
+  audited.

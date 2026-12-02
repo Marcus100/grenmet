@@ -30,10 +30,15 @@ export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
 export type { AdminActivation } from "./AdminActivation.js";
+export type { AdminOrganisationOption } from "./AdminOrganisationOption.js";
+export type { AdminPersonAssignment } from "./AdminPersonAssignment.js";
+export type { AdminPersonDetail } from "./AdminPersonDetail.js";
+export type { AdminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
+export { adminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
 export type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
 export type { AdminPersonPublic } from "./AdminPersonPublic.js";
-export type { AdminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
-export { adminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
+export type { AdminPersonRoleLink } from "./AdminPersonRoleLink.js";
+export type { AdminRoleHolder } from "./AdminRoleHolder.js";
 export type { AdminRoleHolderGrant } from "./AdminRoleHolderGrant.js";
 export type { AdminRolePublic } from "./AdminRolePublic.js";
 export type { AdmissionCreate } from "./AdmissionCreate.js";
@@ -230,6 +235,16 @@ export type {
   AuthAdminGrantRoleLinkStatus422,
 } from "./AuthAdminGrantRoleLink.js";
 export type {
+  AuthAdminListOrganisationsOptions,
+  AuthAdminListOrganisationsQuery,
+  AuthAdminListOrganisationsResponse,
+  AuthAdminListOrganisationsResponses,
+  AuthAdminListOrganisationsStatus200,
+  AuthAdminListOrganisationsStatus401,
+  AuthAdminListOrganisationsStatus403,
+  AuthAdminListOrganisationsStatus422,
+} from "./AuthAdminListOrganisations.js";
+export type {
   AuthAdminListPeopleOptions,
   AuthAdminListPeopleQuery,
   AuthAdminListPeopleResponse,
@@ -250,6 +265,18 @@ export type {
   AuthAdminListRoleAssignmentsStatus422,
 } from "./AuthAdminListRoleAssignments.js";
 export type {
+  AuthAdminListRoleHoldersOptions,
+  AuthAdminListRoleHoldersPath,
+  AuthAdminListRoleHoldersQuery,
+  AuthAdminListRoleHoldersResponse,
+  AuthAdminListRoleHoldersResponses,
+  AuthAdminListRoleHoldersStatus200,
+  AuthAdminListRoleHoldersStatus401,
+  AuthAdminListRoleHoldersStatus403,
+  AuthAdminListRoleHoldersStatus404,
+  AuthAdminListRoleHoldersStatus422,
+} from "./AuthAdminListRoleHolders.js";
+export type {
   AuthAdminListRolesOptions,
   AuthAdminListRolesQuery,
   AuthAdminListRolesResponse,
@@ -259,6 +286,17 @@ export type {
   AuthAdminListRolesStatus403,
   AuthAdminListRolesStatus422,
 } from "./AuthAdminListRoles.js";
+export type {
+  AuthAdminReadPersonOptions,
+  AuthAdminReadPersonPath,
+  AuthAdminReadPersonResponse,
+  AuthAdminReadPersonResponses,
+  AuthAdminReadPersonStatus200,
+  AuthAdminReadPersonStatus401,
+  AuthAdminReadPersonStatus403,
+  AuthAdminReadPersonStatus404,
+  AuthAdminReadPersonStatus422,
+} from "./AuthAdminReadPerson.js";
 export type {
   AuthAdminReadRoleOptions,
   AuthAdminReadRolePath,
@@ -9495,7 +9533,9 @@ export type { OutlookValuesDraft } from "./OutlookValuesDraft.js";
 export type { OvertimeBandPublic } from "./OvertimeBandPublic.js";
 export type { PageFeedbackAccepted } from "./PageFeedbackAccepted.js";
 export type { PageFeedbackCreate } from "./PageFeedbackCreate.js";
+export type { PaginatedResponseAdminOrganisationOption } from "./PaginatedResponseAdminOrganisationOption.js";
 export type { PaginatedResponseAdminPersonPublic } from "./PaginatedResponseAdminPersonPublic.js";
+export type { PaginatedResponseAdminRoleHolder } from "./PaginatedResponseAdminRoleHolder.js";
 export type { PaginatedResponseAdminRolePublic } from "./PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNotificationPublic.js";
