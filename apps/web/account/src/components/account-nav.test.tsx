@@ -47,6 +47,7 @@ describe("AccountNav", () => {
       ["Security", "/security"],
       ["Apps", "/apps"],
       ["Access", "/access"],
+      ["Organisations", "/organisations"],
       ["Rewards", "/rewards"],
       ["Tickets", "/tickets"],
     ]);

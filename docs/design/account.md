@@ -176,3 +176,8 @@ the streak, passport, achievements and cards. A section that cannot be read says
 so in one sentence and the rest of the page still works. The home page adds a
 Details block (username, member since) and, for a person who is not staff, the
 Staff tools request under the photo block.
+
+Organisations (memberships, the invitation page, the organisation rewards admin
+and the venue code) use the same blocks. The venue code page keeps its large QR
+and code for reading across a counter; the rewards admin keeps one section per
+job with its own empty and error state.
