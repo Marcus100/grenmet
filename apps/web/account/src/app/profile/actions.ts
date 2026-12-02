@@ -27,7 +27,7 @@ const HAS_DIGIT = /\d/u;
 function nameProblem(value: string, which: "first" | "last"): string | null {
   if (!value && which === "first") return "Enter your first name.";
   if (value.length > NAME_LIMIT) {
-    return "Use  characters or fewer.";
+    return `Use ${NAME_LIMIT} characters or fewer.`;
   }
   return null;
 }

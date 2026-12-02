@@ -98,7 +98,7 @@ from src.organisations.dependencies import ORGANISATION_HEADER
 from src.organisations.router import router as organisations_router
 from src.payments.router import router as payments_router
 from src.push.router import router as push_router
-from src.rate_limit import DefaultRateLimitMiddleware, limiter
+from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
     REQUEST_ID_HEADER,
     bind_request_id,
@@ -401,9 +401,8 @@ async def drain_background_mail(wait_seconds: float = MAIL_DRAIN_SECONDS) -> int
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown (preferred over on_event)."""
     # Startup
-    store_warning = rate_limit_store_warning()
-    if store_warning:
-        logging.getLogger(__name__).warning(store_warning)
+    # No store outside local work: every limit fails open. Error log and Sentry (#2342).
+    report_missing_store(rate_limit_store_warning())
     # The IWXXM schema loads in the background (about 8 s), so the first accept does not wait.
     preload_schema_in_background()
     try:

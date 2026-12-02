@@ -18,7 +18,7 @@ from src.auth import account_security, totp
 from src.auth import modern_service as modern
 from src.auth.app_service import _require_totp
 from src.auth.config import auth_settings
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.exceptions import AppException
@@ -35,7 +35,7 @@ def in_memory_lockouts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
     )
-    for lock in (login_lockout, factor_lockout):
+    for lock in (login_lockout, login_address_lockout, factor_lockout):
         monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
         monkeypatch.setattr(lock, "_enabled", True)
 

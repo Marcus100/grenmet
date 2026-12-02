@@ -879,7 +879,7 @@
           "users"
         ],
         "summary": "Delete current user",
-        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
+        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
         "operationId": "authDeleteUserMe",
         "requestBody": {
           "content": {
@@ -915,7 +915,7 @@
             }
           },
           "403": {
-            "description": "Superuser cannot delete own account, or the person is still employed (contact HR first)",
+            "description": "Superuser cannot delete own account, the person is still employed (contact HR first), or the sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
             "content": {
               "application/json": {
                 "schema": {

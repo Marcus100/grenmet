@@ -121,7 +121,6 @@ async def admin_list_role_holders(
     )
 
 
-# step-up: added with ADR-0070 step 2 (role definition writes below)
 @router.post(
     "/roles",
     response_model=AdminRolePublic,

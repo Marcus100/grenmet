@@ -1032,6 +1032,18 @@ async def test_an_email_change_unlinks_without_a_handle(
     assert contact.former_user_id is None
 
 
+async def _fresh_sign_in_headers(db: AsyncSession, user: User) -> dict[str, str]:
+    """A token tied to a session signed in just now. Deleting your own account needs
+    a sign-in from the last 10 minutes, which a session-less token cannot show."""
+    from src.auth.utils import create_access_token
+
+    row, _ = await auth_service.create_session(session=db, user=user, app_name="auth")
+    token = create_access_token(
+        str(user.id), expires_delta=timedelta(minutes=5), session_id=str(row.id)
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
 async def test_deleting_with_the_opt_in_erases_every_business_contact(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
@@ -1048,7 +1060,7 @@ async def test_deleting_with_the_opt_in_erases_every_business_contact(
     deleted = await async_client.request(
         "DELETE",
         "/api/v1/auth/users/me",
-        headers=headers_for(ada),
+        headers=await _fresh_sign_in_headers(db_async, ada),
         json={"erase_business_contacts": True},
     )
     assert deleted.status_code == 200, deleted.text
@@ -1069,7 +1081,7 @@ async def test_deleting_without_a_body_keeps_the_business_records(
     ada_email = ada.email
     await _book_in(async_client, studio, ada, slot=0)
     deleted = await async_client.delete(
-        "/api/v1/auth/users/me", headers=headers_for(ada)
+        "/api/v1/auth/users/me", headers=await _fresh_sign_in_headers(db_async, ada)
     )
     assert deleted.status_code == 200, deleted.text
     db_async.expire_all()

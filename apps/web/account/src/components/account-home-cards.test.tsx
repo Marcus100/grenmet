@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { accountGroups } from "@/lib/account-sections";
 import { AccountCards } from "./account-home-cards";
 
+const NOTIFICATIONS_ROW = /Notification preferences/u;
+const DELETE_ROW = /Delete my account/u;
+
 describe("AccountCards", () => {
   it("renders the five groups with a title and summary per row", () => {
     render(<AccountCards groups={accountGroups(null)} />);
@@ -42,14 +45,15 @@ describe("AccountCards", () => {
     expect(screen.getByText("On")).toBeInTheDocument();
   });
 
-  it("keeps unbuilt pages as Coming soon rows, not links", () => {
+  it("links notification preferences and delete my account to their pages", () => {
     render(<AccountCards groups={accountGroups(null)} />);
-    expect(screen.getAllByText("Coming soon")).toHaveLength(2);
-    for (const title of ["Notification preferences", "Delete my account"]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: new RegExp(title, "u") })
-      ).toBeNull();
-    }
+    expect(screen.queryByText("Coming soon")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: NOTIFICATIONS_ROW })
+    ).toHaveAttribute("href", "/notifications");
+    expect(screen.getByRole("link", { name: DELETE_ROW })).toHaveAttribute(
+      "href",
+      "/delete-account"
+    );
   });
 });
