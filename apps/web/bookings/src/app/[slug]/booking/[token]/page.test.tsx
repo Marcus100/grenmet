@@ -81,7 +81,7 @@ describe("/[slug]/booking/[token]", () => {
     vi.mocked(getBooking).mockResolvedValue(booking);
     render(await ManageBookingPage(params("sea-salt-spa", "tok-123")));
 
-    expect(getBooking).toHaveBeenCalledWith("tok-123");
+    expect(getBooking).toHaveBeenCalledWith("tok-123", "sea-salt-spa");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Your booking"
     );
