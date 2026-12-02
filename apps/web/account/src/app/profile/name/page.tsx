@@ -21,7 +21,6 @@ export default async function ProfileNamePage() {
     <AccountPage
       current="profile"
       description="Businesses you book with see this name."
-      identity={{ email: session.email, name: session.name }}
       title="Your name"
     >
       <NameForm

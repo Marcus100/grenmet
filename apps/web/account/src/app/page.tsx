@@ -28,7 +28,7 @@ import { authPageUrl } from "@/lib/auth-links";
 import { formatDate } from "@/lib/format-date";
 import { fullName, PROFILE_PHOTO_ANCHOR } from "@/lib/profile-checklist";
 import { SAVED_NOTICES } from "@/lib/profile-form";
-import { getMyProfilePhoto } from "@/lib/profile-photo-api";
+import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -75,7 +75,7 @@ async function readHome(accessToken: string): Promise<HomeReads> {
   const [profileRead, photoRead, userRead, securityRead] =
     await Promise.allSettled([
       getMyProfile(accessToken),
-      getMyProfilePhoto(accessToken),
+      getMyProfilePhotoOnce(accessToken),
       getMyUser(accessToken),
       loadSecurity(),
     ]);

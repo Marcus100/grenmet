@@ -19,7 +19,6 @@ export default async function ProfilePhonePage() {
     <AccountPage
       current="profile"
       description="A business can use it to reach you about a booking."
-      identity={{ email: session.email, name: session.name }}
       title="Phone number"
     >
       <PhoneForm phone={profile.phone ?? ""} />

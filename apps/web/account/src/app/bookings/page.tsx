@@ -121,11 +121,7 @@ export default async function MyBookingsPage({
   const bookingsBaseUrl = env.BOOKINGS_APP_URL;
 
   return (
-    <AccountPage
-      current="bookings"
-      identity={{ email: session.email, name: session.name }}
-      title="My bookings"
-    >
+    <AccountPage current="bookings" title="My bookings">
       <BookingTabs current={tab.key} />
 
       <section aria-labelledby="list-heading" className="min-w-0 space-y-4">

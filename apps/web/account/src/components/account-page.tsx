@@ -3,7 +3,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AccountShell } from "@/components/account-shell";
 import type { AccountSection } from "@/lib/account-sections";
-import { getSession } from "@/lib/session";
+import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
+import { profilePhotoSrc } from "@/lib/profile-photo-src";
+import { reportError } from "@/lib/report-error";
+import { requireSession } from "@/lib/session";
 
 export type SecuritySection = "security" | "password" | "sessions";
 
@@ -41,8 +44,6 @@ interface AccountPageProps {
   readonly children: ReactNode;
   readonly current: AccountSection;
   readonly description?: string;
-  /** The signed-in person, when the page already has the session. */
-  readonly identity?: { readonly email: string; readonly name: string | null };
   /** Set on the security pages to show the secondary security links. */
   readonly securitySection?: SecuritySection;
   readonly title: string;
@@ -57,16 +58,25 @@ export async function AccountPage({
   children,
   current,
   description,
-  identity,
   securitySection,
   title,
 }: AccountPageProps) {
-  const who = identity ?? (await getSession());
+  // `proxy.ts` only checks that a cookie exists; an expired or revoked session
+  // still reaches here, so send it to sign-in rather than show an empty header.
+  const session = await requireSession();
+  let photoSrc: string | null = null;
+  try {
+    const photo = await getMyProfilePhotoOnce(session.accessToken);
+    photoSrc = photo ? profilePhotoSrc(photo.version) : null;
+  } catch (error) {
+    reportError(error, "account-header-photo");
+  }
   return (
     <AccountShell
       current={current}
-      email={who?.email ?? ""}
-      name={who?.name ?? null}
+      email={session.email}
+      name={session.name}
+      photoSrc={photoSrc}
     >
       <main
         className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-4"
