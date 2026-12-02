@@ -3,8 +3,8 @@
 Port **3018**. A person's Barrels account at `account.barrels.gd` (ADR-0057): the
 profile (name, email, profile photo, account details, staff request), security
 (two-step sign-in, recovery codes, sign-in methods, email, password), sessions,
-my apps, my access (roles and permissions), rewards, and tickets. My
-organisations and the organisation rewards admin move here in a later slice. Sign-in stays on `auth.barrels.gd`
+my apps, my access (roles and permissions), rewards, tickets, my organisations
+and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 (`apps/web/auth`): this app never shows a password or code form.
 
 ## Auth pattern
@@ -62,6 +62,10 @@ src/app/
   access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
   rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
   tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
+  organisations/page.tsx       ← my memberships (`GET /organisations/mine`); "Manage rewards" only where `canManageRewards` does not get a 403
+  organisations/accept/page.tsx ← emailed invitation link (`?token=`, no-referrer); a form posts the token in the body (`organisations/actions.ts`, ADR-0022)
+  organisations/[organisationId]/rewards/page.tsx ← organisation rewards admin (owner/admin; `X-Barrels-Organisation` on every call): stamp cards, redemptions, venues, trails, achievements, challenges (`components/org-rewards/`, `lib/org-rewards*.ts`, `rewards/actions.ts`)
+  organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx ← venue check-in code; `venue-code-display.tsx` polls `api/organisations/.../qr-token/route.ts` every 30 s (proxy only, `no-store`; the code is a short-lived secret: never in a URL, log or redirect)
   staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
@@ -113,9 +117,8 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- My organisations and the organisation rewards admin (ADR-0057 step 3).
-  Security, password, sessions, apps, access, rewards and tickets are built
-  (#2272) and `auth` redirects its old paths to them.
+- Delete my account and notification preferences (#2272, no screen or API yet).
+  Everything else on the move list is built and `auth` redirects its old paths.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
@@ -175,6 +178,10 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   `account` (403) and lists it with `can_leave` false, so leaving never ends the
   session that asks. The account app's own session may list, join and leave the
   other apps (ADR-0057; `apps/api/fastapi/src/auth/AGENTS.md`).
+- Organisations (#2272 slice 3) moved with the same behaviour; the organisation
+  rewards calls send this app's token with `X-Barrels-Organisation`, which the
+  API admits through `session_app="account"` (`docs/api/app-session-safeguards.md`).
+  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo`.
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 
