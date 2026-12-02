@@ -4,6 +4,7 @@
 // Usage: node scripts/guardrails/risk-tier.mjs --staged | --base <ref> [--head <ref>]
 
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Security, data, delivery and dependency surfaces. Order is irrelevant.
@@ -22,7 +23,8 @@ const HIGH = [
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
   [
-    /^(?:apps\/[^/]+\/[^/]+\/)?(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
+    // Any manifest anywhere: root, apps/*/*, packages/*, tooling folders.
+    /(?:^|\/)(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
     "dependencies",
   ],
   [
@@ -71,7 +73,19 @@ function changedFiles(args) {
   return result.stdout.split("\n").filter(Boolean);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** True when this file is the entry point, also when run through a symlink. */
+function invokedDirectly() {
+  try {
+    return (
+      realpathSync(process.argv[1] ?? "") ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     const { reasons, tier } = riskTier(changedFiles(process.argv.slice(2)));
     console.log(`risk-tier: ${tier}`);
