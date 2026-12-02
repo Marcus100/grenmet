@@ -3,17 +3,19 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const listMyTickets = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/account", () => ({
-  requireAccount: vi.fn().mockResolvedValue({ access_token: "access" }),
+vi.mock("@/lib/session", () => ({
+  requireSession: vi.fn().mockResolvedValue({ accessToken: "access" }),
 }));
 vi.mock("@/lib/account-rewards", () => ({ listMyTickets }));
-vi.mock("@/lib/app-links", () => ({
-  getAppHrefs: () => ({ events: "https://events.example" }),
+vi.mock("@/env", () => ({
+  env: { EVENTS_APP_URL: "https://events.example" },
 }));
-vi.mock("@/components/account-layout", () => ({
-  AccountLayout: ({ children }: { children: React.ReactNode }) => (
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>
   ),
+}));
+vi.mock("@/components/settings-rows", () => ({
   SettingsSection: ({ children }: { children: React.ReactNode }) => (
     <section>{children}</section>
   ),

@@ -1,6 +1,6 @@
-import { requestStaffAccessAction } from "@/app/actions";
-import { SettingsRow, SettingsSection } from "@/components/account-layout";
-import { formatDate } from "@/lib/profile";
+import { requestStaffAccessAction } from "@/app/staff-access/actions";
+import { SettingsRow, SettingsSection } from "@/components/settings-rows";
+import { formatDate } from "@/lib/format-date";
 
 /**
  * Public accounts ask for GAA/GMS staff access here (ADR-0017); only accounts

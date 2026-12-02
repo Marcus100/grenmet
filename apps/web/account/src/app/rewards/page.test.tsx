@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const listMyRewardCards = vi.hoisted(() => vi.fn());
 const listMyBadges = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/account", () => ({
-  requireAccount: vi.fn().mockResolvedValue({ access_token: "access" }),
+vi.mock("@/lib/session", () => ({
+  requireSession: vi.fn().mockResolvedValue({ accessToken: "access" }),
 }));
 const getMyPassport = vi.hoisted(() => vi.fn());
 const listMyAchievements = vi.hoisted(() => vi.fn());
@@ -20,10 +20,12 @@ vi.mock("@/lib/account-rewards", () => ({
 }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("./actions", () => ({ checkIn: vi.fn(), redeemCard: vi.fn() }));
-vi.mock("@/components/account-layout", () => ({
-  AccountLayout: ({ children }: { children: React.ReactNode }) => (
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>
   ),
+}));
+vi.mock("@/components/settings-rows", () => ({
   SettingsSection: ({ children }: { children: React.ReactNode }) => (
     <section>{children}</section>
   ),

@@ -1,20 +1,20 @@
+import { readSessionCookie } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
+import { AccountPage } from "@/components/account-page";
 import {
-  AccountLayout,
   SettingsRow,
   SettingsSection,
   StatusBadge,
-} from "@/components/account-layout";
-import { requireAccount } from "@/lib/account";
+} from "@/components/settings-rows";
 import { listAccountApps } from "@/lib/account-apps";
-import { readQueryParam } from "@/lib/return-to";
-import { readSessionCookie } from "@/lib/session";
+import { getAuthConfig } from "@/lib/auth-config";
+import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
-export const metadata: Metadata = { title: "Apps — Barrels account" };
+export const metadata: Metadata = { title: "Apps — Barrels" };
 export const dynamic = "force-dynamic";
 
-const NOTICES: Record<string, string> = {
+const NOTICES: Readonly<Record<string, string>> = {
   failed: "That didn't work. Try again, or ask the team if it keeps happening.",
   joined: "You joined the app.",
   requested: "Request sent. You can sign in once an administrator approves it.",
@@ -54,14 +54,19 @@ interface PageProps {
 }
 
 export default async function AppsPage({ searchParams }: PageProps) {
-  await requireAccount();
-  const token = await readSessionCookie();
+  await requireSession("/apps");
+  const token = await readSessionCookie(getAuthConfig());
   const apps = token ? await listAccountApps(token) : [];
-  const notice = NOTICES[readQueryParam((await searchParams).notice) ?? ""];
+  // Fixed codes only: an unknown notice shows nothing and is never echoed.
+  const noticeParam = (await searchParams).notice;
+  const noticeCode = typeof noticeParam === "string" ? noticeParam : "";
+  const notice = Object.hasOwn(NOTICES, noticeCode)
+    ? NOTICES[noticeCode]
+    : undefined;
 
   return (
-    <AccountLayout
-      current="/apps"
+    <AccountPage
+      current="apps"
       description="Join an app to use it, or leave one you no longer need. Each app keeps its own sign-in."
       title="Apps"
     >
@@ -99,6 +104,6 @@ export default async function AppsPage({ searchParams }: PageProps) {
           );
         })}
       </SettingsSection>
-    </AccountLayout>
+    </AccountPage>
   );
 }

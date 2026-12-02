@@ -21,6 +21,10 @@ export const env = createEnv({
       .url()
       .optional()
       .default("http://localhost:3015"),
+    // Public URLs of the sibling apps, for links from the account pages. Unset
+    // means no link is shown (docs/env.md).
+    EVENTS_APP_URL: z.string().url().optional(),
+    ADMIN_APP_URL: z.string().url().optional(),
     // Deployment passes "" when the secret isn't set: treat that as off.
     ACCOUNT_SSO_CLIENT_SECRET: z.preprocess(
       (value) => value || undefined,
@@ -41,6 +45,8 @@ export const env = createEnv({
     AUTH_APP_URL: process.env.AUTH_APP_URL,
     ACCOUNT_SESSION_COOKIE_NAME: process.env.ACCOUNT_SESSION_COOKIE_NAME,
     BOOKINGS_APP_URL: process.env.BOOKINGS_APP_URL,
+    EVENTS_APP_URL: process.env.EVENTS_APP_URL,
+    ADMIN_APP_URL: process.env.ADMIN_APP_URL,
     ACCOUNT_SSO_CLIENT_SECRET: process.env.ACCOUNT_SSO_CLIENT_SECRET,
     NEXT_PUBLIC_SENTRY_DSN: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
     NEXT_PUBLIC_SENTRY_ENVIRONMENT: readPublicEnv(

@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => vi.fn().mockResolvedValue("password-session"));
+const exchange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({
   readSessionCookie: session,
-  exchangeSessionForAccessToken: vi.fn(),
+  exchangeSessionForAccessToken: exchange,
   isAuthApiError: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ unstable_noStore: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn(() => {
-    throw new Error("Unexpected auto-redirect");
-  }),
-}));
+const redirect = vi.hoisted(() =>
+  vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  })
+);
+vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/components/SignInForm", () => ({
   SignInForm: ({
     appName,
@@ -53,12 +55,6 @@ vi.mock("@/lib/handoff", () => ({
     return app && state.length >= 16 ? { app, state } : null;
   },
 }));
-vi.mock("@/components/account-layout", () => ({
-  AccountLayout: vi.fn(),
-  SettingsRow: vi.fn(),
-  SettingsSection: vi.fn(),
-  StatusBadge: vi.fn(),
-}));
 vi.mock("@/components/app-directory", () => ({
   getAppDisplayName: directoryName,
 }));
@@ -68,9 +64,10 @@ vi.mock("@/components/auth-shell", () => ({
   ),
   AuthHeading: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
-vi.mock("@/components/staff-access", () => ({ StaffAccess: vi.fn() }));
-vi.mock("@/lib/app-links", () => ({ getAppHrefs: vi.fn() }));
-vi.mock("@/lib/auth-config", () => ({ getAuthConfig: vi.fn() }));
+const accountUrl = vi.hoisted(() =>
+  vi.fn((path: string): string | null => `https://account.barrels.gd${path}`)
+);
+vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import Home, { generateMetadata } from "./page";
@@ -298,5 +295,58 @@ describe("sign-in page title", () => {
     await expect(
       generateMetadata({ searchParams: Promise.resolve({ reauth: "1" }) })
     ).resolves.toEqual({ title: "Sign in to GAA Admin" });
+  });
+});
+
+describe("signed-in visitors", () => {
+  const user = {
+    email: "p@example.com",
+    full_name: "P Person",
+    id: "00000000-0000-0000-0000-000000000001",
+    is_active: true,
+    is_superuser: false,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.mockResolvedValue("password-session");
+    exchange.mockResolvedValue({ access_token: "token", user });
+    accountUrl.mockImplementation(
+      (path: string): string | null => `https://account.barrels.gd${path}`
+    );
+  });
+
+  async function attempt(params: Record<string, string>): Promise<string> {
+    try {
+      await Home({ searchParams: Promise.resolve(params) });
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return "rendered";
+  }
+
+  it("are sent to the account home, not shown a profile here", async () => {
+    expect(await attempt({})).toBe("REDIRECT:https://account.barrels.gd/");
+  });
+
+  it("still go to the return target when one is given", async () => {
+    const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
+    expect(await attempt({ returnTo })).toBe(`REDIRECT:${returnTo}`);
+  });
+
+  it("see the sign-in form on a MFA reauthentication step", async () => {
+    expect(await attempt({ reauth: "1" })).toBe("rendered");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("see the sign-in form when no account host is known", async () => {
+    accountUrl.mockReturnValue(null);
+    expect(await attempt({})).toBe("rendered");
+  });
+
+  it("see the sign-in form when the saved session is refused", async () => {
+    exchange.mockRejectedValueOnce(new Error("refused"));
+    expect(await attempt({})).toBe("rendered");
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

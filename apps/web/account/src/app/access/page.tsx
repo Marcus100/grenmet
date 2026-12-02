@@ -1,23 +1,28 @@
+import { getEffectiveAccess } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
-import {
-  AccountLayout,
-  SettingsSection,
-  StatusBadge,
-} from "@/components/account-layout";
-import { requireAccount } from "@/lib/account";
+import { AccountPage } from "@/components/account-page";
+import { SettingsSection, StatusBadge } from "@/components/settings-rows";
+import { getAuthConfig } from "@/lib/auth-config";
 import { groupPermissions } from "@/lib/permissions";
-import { loadAccess } from "../security/actions";
+import { reportError } from "@/lib/report-error";
+import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Access — Barrels" };
 export const dynamic = "force-dynamic";
 
 export default async function AccessPage() {
-  await requireAccount();
-  const access = await loadAccess().catch(() => null);
+  const session = await requireSession("/access");
+  const access = await getEffectiveAccess(
+    getAuthConfig(),
+    session.accessToken
+  ).catch((error: unknown) => {
+    reportError(error, "account-access");
+    return null;
+  });
 
   return (
-    <AccountLayout
-      current="/access"
+    <AccountPage
+      current="access"
       description="What your roles let you do. Ask an administrator to change them."
       title="Access"
     >
@@ -73,6 +78,6 @@ export default async function AccessPage() {
           Access details could not be loaded. Refresh to try again.
         </p>
       )}
-    </AccountLayout>
+    </AccountPage>
   );
 }

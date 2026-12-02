@@ -1082,6 +1082,9 @@ services:
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
       # "My bookings" links each business to its page on the bookings site.
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
+      # Tickets and the GAA Admin link on the account pages (docs/env.md).
+      EVENTS_APP_URL: https://events.${BASE_DOMAIN}
+      ADMIN_APP_URL: https://gms.${BASE_DOMAIN}
       # Optional: empty keeps sign-in off (single sign-on, ADR-0017).
       ACCOUNT_SSO_CLIENT_SECRET: ${ACCOUNT_SSO_CLIENT_SECRET:-}
       NEXT_PUBLIC_SENTRY_DSN: ${SENTRY_DSN_ACCOUNT:-}
