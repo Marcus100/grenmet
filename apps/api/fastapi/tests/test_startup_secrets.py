@@ -165,6 +165,11 @@ def test_required_sso_secrets_match_render_env() -> None:
     assert deployed == set(REQUIRED_SSO_CLIENT_SECRETS)
 
 
+def test_render_env_requires_the_pepper_too() -> None:
+    """The deploy stops at render time on an empty pepper, as the API does at start."""
+    assert "EMAIL_HASH_PEPPER" in _render_env_list(r"REQUIRED_SECRETS = \[(.*?)\]")
+
+
 def test_every_deployed_sso_secret_is_checked() -> None:
     lengths = _render_env_list(r"for key in \[(\"GAA_ADMIN_SSO_CLIENT_SECRET\".*?)\]:")
     assert lengths <= set(SSO_CLIENT_SECRET_FIELDS.values())
