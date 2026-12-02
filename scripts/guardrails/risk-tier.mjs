@@ -23,7 +23,8 @@ const HIGH = [
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
   [
-    /^(?:apps\/[^/]+\/[^/]+\/)?(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
+    // Any manifest anywhere: root, apps/*/*, packages/*, tooling folders.
+    /(?:^|\/)(?:package\.json|pyproject\.toml)$|^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|uv\.lock)$/u,
     "dependencies",
   ],
   [
