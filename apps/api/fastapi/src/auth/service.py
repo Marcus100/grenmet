@@ -29,7 +29,13 @@ from src.auth.eligibility import (
     require_approved_account,
 )
 from src.auth.exceptions import AccountLockedError
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import (
+    SIGNED_IN,
+    factor_lockout,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
+)
 from src.auth.models import Session as AuthSession
 from src.auth.models import (
     User,
@@ -335,10 +341,10 @@ async def update_password(
     holder who knows the password could otherwise reset it between guesses. Only a
     completed sign-in clears it.
     """
-    if await login_lockout.is_locked(user.email):
+    if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
     if not await verify_password_async(current_password, user.hashed_password):
-        await login_lockout.record_failure(user.email)
+        await record_sign_in_failure(user.email, SIGNED_IN)
         raise AppException("Incorrect password", 400)
     if current_password == new_password:
         raise AppException("New password must be different from current password", 400)
@@ -356,17 +362,17 @@ async def verify_disable_proof(
     owner's password sign-in by guessing codes (#1533). Both keys are checked before
     any hash or code check, so a locked account cannot tell whether its proof was right.
     """
-    if await login_lockout.is_locked(user.email) or await factor_lockout.is_locked(
+    if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         raise AccountLockedError()
     if not await authenticate(session=session, email=user.email, password=password):
-        await login_lockout.record_failure(user.email)
+        await record_sign_in_failure(user.email, SIGNED_IN)
         raise AppException("Incorrect password", 400)
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
-    await login_lockout.reset(user.email)
+    await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
 
 
