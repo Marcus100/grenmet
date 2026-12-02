@@ -37,6 +37,7 @@ import {
   parseReviewBody,
   render,
   runGate,
+  securityReviewerMissing,
   severity,
   stripComments,
   unparsedBodies,
@@ -1467,4 +1468,33 @@ test("comment stripping cannot be fooled by a comment split around another", () 
 
 test("severity strips nested tags before reading the label", () => {
   assert.equal(severity("<<b>b>Major</b> issue"), "major");
+});
+
+const NAMES_SECURITY_REVIEWER = /security-reviewer/u;
+
+test("risk:high needs the security reviewer named, not any reviewer", () => {
+  const head = "a".repeat(40);
+  const line = (who) => `Security review: no open findings (${who}, ${head})`;
+  assert.equal(
+    securityReviewerMissing(line("security-reviewer"), head),
+    undefined
+  );
+  assert.match(
+    securityReviewerMissing(line("code-reviewer"), head),
+    NAMES_SECURITY_REVIEWER
+  );
+  assert.match(
+    securityReviewerMissing(
+      line("security-reviewer").replace(head, "b".repeat(40)),
+      head
+    ),
+    NAMES_SECURITY_REVIEWER
+  );
+});
+
+test("a cross-family record without its own Reviewer: line does not count", () => {
+  const record = parseRecord(
+    `**Cross-family review: codex**\nHead: ${"a".repeat(40)}\nVerdict: clean`
+  );
+  assert.equal(record?.reviewer ?? null, null);
 });

@@ -438,7 +438,9 @@ export function parseRecord(body) {
   const cross = CROSS_HEADING.exec(text);
   if (!(cross || FRESH_HEADING.test(text))) return null;
   const kind = cross ? "cross" : "fresh";
-  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? cross?.[1] ?? null;
+  // The format requires its own Reviewer: line; the heading's name alone is
+  // not enough for a record to count.
+  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? null;
   return {
     head: HEAD_LINE.exec(text)?.[1]?.toLowerCase() ?? null,
     kind,
@@ -576,13 +578,35 @@ export function reviewerFamily(reviewer) {
   return CODEX_APP.test(reviewer ?? "") ? "codex" : "claude";
 }
 
+const SECURITY_REVIEW_LINE =
+  /^Security review: no open findings \(([^,()\n]+),\s*([0-9a-f]{40})\)\s*$/gimu;
+
+/**
+ * The hook's line check proves the format and head; risk:high also needs the
+ * named reviewer to be the security reviewer (AGENTS.md), not any reviewer.
+ * Returns the missing line, or undefined when one names security-reviewer.
+ */
+export function securityReviewerMissing(body, head) {
+  const wanted = (head ?? "").toLowerCase();
+  for (const [, reviewer, sha] of (body ?? "").matchAll(SECURITY_REVIEW_LINE))
+    if (
+      sha.toLowerCase() === wanted &&
+      reviewer.trim().toLowerCase() === "security-reviewer"
+    )
+      return;
+  return `Security review: no open findings (security-reviewer, ${head})`;
+}
+
 // 5. risk:high: Security line in the body and a clean review by the family
 // that did not write the PR.
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
-  const missing = missingReviewLines(stripComments(data.pull.body), data.head);
-  const security = missing.find((line) => line.startsWith("Security review"));
+  const body = stripComments(data.pull.body);
+  const missing = missingReviewLines(body, data.head);
+  const security =
+    missing.find((line) => line.startsWith("Security review")) ??
+    securityReviewerMissing(body, data.head);
   const author = authorFamily(data.pull);
   const records = [...latestPerReviewer(data, "cross"), ...appRecords(data)];
   const crossFamily = records.filter(
