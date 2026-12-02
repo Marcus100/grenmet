@@ -75,3 +75,46 @@ def test_the_audit_trail_excludes_the_hash() -> None:
     tracked = registry.tracked(Contact)
     assert tracked is not None
     assert "last_account_hash" in tracked.exclude
+
+
+async def _two(db_async: AsyncSession, first: str | None, second: str | None):
+    org = (await make_org(db_async, f"Merge {uuid.uuid4().hex[:6]}")).id
+    actor = await make_user(db_async)
+    keep = await contacts_service.upsert_contact(
+        db_async, org, email=f"k-{uuid.uuid4().hex[:8]}@example.com", source="x"
+    )
+    drop = await contacts_service.upsert_contact(
+        db_async, org, email=f"d-{uuid.uuid4().hex[:8]}@example.com", source="x"
+    )
+    keep.last_account_hash, drop.last_account_hash = first, second
+    await db_async.commit()
+    return org, actor, keep, drop
+
+
+@pytest.mark.asyncio
+async def test_merging_different_account_hashes_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    from src.contacts.exceptions import ContactMergeError
+
+    org, actor, keep, drop = await _two(db_async, "a" * 64, "b" * 64)
+    with pytest.raises(ContactMergeError):
+        await contacts_service.merge_contacts(
+            db_async, actor, keep.id, drop.id, organisation_id=org
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(None, "b" * 64), ("a" * 64, None), ("c" * 64, "c" * 64)],
+)
+async def test_merging_one_or_equal_account_hashes_keeps_it(
+    db_async: AsyncSession, first: str | None, second: str | None
+) -> None:
+    org, actor, keep, drop = await _two(db_async, first, second)
+    merged = await contacts_service.merge_contacts(
+        db_async, actor, keep.id, drop.id, organisation_id=org
+    )
+    await db_async.commit()
+    assert merged.last_account_hash == (first or second)

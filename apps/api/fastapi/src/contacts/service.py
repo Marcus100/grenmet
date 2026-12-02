@@ -501,6 +501,20 @@ async def merge_contacts(
             "longer need (erasure removes its link) and keep the other contact as it "
             "is. Erased contacts cannot be merged, so do not merge afterwards."
         )
+    # Same rule for the email-change hash (#2297): one column holds one, and a later
+    # erasure keeps only the survivor, so differing values would show one account's
+    # unlinked orders again.
+    if (
+        keep.last_account_hash is not None
+        and drop.last_account_hash is not None
+        and keep.last_account_hash != drop.last_account_hash
+    ):
+        raise ContactMergeError(
+            "Both contacts were unlinked from different accounts after an email "
+            "change, and one contact can keep only one of those links. Erase the "
+            "contact whose details you no longer need and keep the other contact as "
+            "it is. Erased contacts cannot be merged, so do not merge afterwards."
+        )
     if handles and (keep.user_id or drop.user_id) is not None:
         raise ContactMergeError(
             "One contact is kept for a deleted account and the other is linked to a "
@@ -592,11 +606,18 @@ async def erase_contact(
     """
     # Lock the row and re-read it: a save in another domain that holds this contact
     # (bookings' private notes, #2071) finishes first, and this erase sees its result.
+    contact_id = contact.id
     try:
         await session.refresh(contact, with_for_update=True)
     except InvalidRequestError as exc:
-        # A merge deleted this contact while the erase waited for its lock (#2296).
-        # SQLAlchemy raises ObjectDeletedError, an InvalidRequestError, on the refresh.
+        # A merge deleted this contact while the erase waited for its lock (#2296):
+        # refresh raises "Could not refresh instance" for a missing row. Anything
+        # else (the row still exists) is not this race and propagates.
+        still_there = await session.scalar(
+            select(Contact.id).where(Contact.id == contact_id)
+        )
+        if still_there is not None:
+            raise
         raise ContactNotFoundError from exc
     if contact.erased_at is not None:
         # Erasing again applies today's rules: a domain hook registered after this
