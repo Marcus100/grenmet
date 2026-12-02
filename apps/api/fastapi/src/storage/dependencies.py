@@ -11,10 +11,11 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 
 from src.audit import service as audit_service
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
+from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.dependencies import (
     SessionDep,
@@ -27,6 +28,7 @@ from src.organisations.dependencies import (
     decode_bearer,
     resolve_org_context,
 )
+from src.rate_limit import remember_account
 from src.request_context import bind_organisation_id, reset_organisation_id
 
 
@@ -83,3 +85,24 @@ async def get_upload_context(
 
 
 UploadMember = Annotated[UploadContext, Depends(get_upload_context)]
+
+
+async def remember_upload_account(
+    request: Request, context: UploadMember
+) -> UploadContext:
+    """``UploadMember`` that also keys the route's rate limit on the signed-in account
+    (``rate_limit.account_address``), not the web host's shared address (#2346)."""
+    remember_account(request, context.user.id)
+    return context
+
+
+RateLimitedUploadMember = Annotated[UploadContext, Depends(remember_upload_account)]
+
+
+async def remember_image_viewer(request: Request, user: BrowserUser) -> User:
+    """``BrowserUser`` that also keys the weather-image link limit on the account."""
+    remember_account(request, user.id)
+    return user
+
+
+ImageViewer = Annotated[User, Depends(remember_image_viewer)]

@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { storedFileSchema } from "./storedFileSchema.js";
 
 export const storageCompleteUploadPathUploadIdSchema = z.uuid();
@@ -34,6 +35,11 @@ export const storageCompleteUploadStatus409Schema = apiErrorSchema.describe(
 
 export const storageCompleteUploadStatus422Schema = z.unknown();
 
+export const storageCompleteUploadStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const storageCompleteUploadStatus503Schema = z.unknown();
 
 export const storageCompleteUploadResponseSchema =
@@ -45,6 +51,7 @@ export const storageCompleteUploadErrorSchema = z.union([
   storageCompleteUploadStatus404Schema,
   storageCompleteUploadStatus409Schema,
   storageCompleteUploadStatus422Schema,
+  storageCompleteUploadStatus429Schema,
   storageCompleteUploadStatus503Schema,
 ]);
 

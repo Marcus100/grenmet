@@ -19,6 +19,7 @@ import type {
   StorageCompleteUploadStatus404,
   StorageCompleteUploadStatus409,
   StorageCompleteUploadStatus422,
+  StorageCompleteUploadStatus429,
   StorageCompleteUploadStatus503,
 } from "../models/StorageCompleteUpload.js";
 
@@ -39,6 +40,7 @@ export function storageCompleteUploadMutationOptions<TContext = unknown>(
       | StorageCompleteUploadStatus404
       | StorageCompleteUploadStatus409
       | StorageCompleteUploadStatus422
+      | StorageCompleteUploadStatus429
       | StorageCompleteUploadStatus503
     >,
     StorageCompleteUploadOptions,
@@ -57,7 +59,7 @@ export function storageCompleteUploadMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Checks the object exists with the declared type and size, then marks it complete.
+ * @description Checks the object exists with the declared type and size, then marks it complete. At most 30 a minute per account (429 after that).
  * @summary Confirm an organisation upload
  * {@link /api/v1/storage/uploads/:upload_id/complete}
  */
@@ -71,6 +73,7 @@ export function useStorageCompleteUpload<TContext>(
         | StorageCompleteUploadStatus404
         | StorageCompleteUploadStatus409
         | StorageCompleteUploadStatus422
+        | StorageCompleteUploadStatus429
         | StorageCompleteUploadStatus503
       >,
       StorageCompleteUploadOptions,
@@ -96,6 +99,7 @@ export function useStorageCompleteUpload<TContext>(
       | StorageCompleteUploadStatus404
       | StorageCompleteUploadStatus409
       | StorageCompleteUploadStatus422
+      | StorageCompleteUploadStatus429
       | StorageCompleteUploadStatus503
     >,
     StorageCompleteUploadOptions,
@@ -110,6 +114,7 @@ export function useStorageCompleteUpload<TContext>(
       | StorageCompleteUploadStatus404
       | StorageCompleteUploadStatus409
       | StorageCompleteUploadStatus422
+      | StorageCompleteUploadStatus429
       | StorageCompleteUploadStatus503
     >,
     StorageCompleteUploadOptions,
@@ -129,6 +134,7 @@ export function useStorageCompleteUpload<TContext>(
       | StorageCompleteUploadStatus404
       | StorageCompleteUploadStatus409
       | StorageCompleteUploadStatus422
+      | StorageCompleteUploadStatus429
       | StorageCompleteUploadStatus503
     >,
     StorageCompleteUploadOptions,

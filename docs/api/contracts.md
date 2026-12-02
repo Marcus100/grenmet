@@ -793,6 +793,7 @@ machine-readable reason that clients match on instead of the wording of `detail`
 | `CARD_PAYMENT_UNAVAILABLE` | 503 | `POST /events/listings/{slug}/orders` (card checkout could not start) |
 | `EVENTS_NOT_ENABLED` | 403 | the Events organiser gate, for example `GET /events/manage` (the organiser's organisation has Events switched off) |
 | `ORGANISATION_NOT_REJECTED` | 409 | `POST /events/manage/organiser/resubmit` |
+| `UPLOAD_DAILY_LIMIT` | 429 | `POST /storage/uploads` (the account's daily upload bytes are used up, #2346) |
 | `UPLOADS_NOT_CONFIGURED` | 503 | `POST /storage/uploads` and `POST /storage/uploads/{upload_id}/complete` |
 
 The generated FastAPI `ValidationError` schema includes optional `input` and
@@ -2165,7 +2166,7 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 
 ### Private weather images
 
-`GET /api/v1/wxwatch/images/{storage_path}` accepts an active browser session or bearer identity. It returns private/no-store local image bytes when `WXWATCH_LOCAL_IMAGES_DIR` is configured, or a 60-second signed object-storage redirect otherwise. Raster paths are validated (PNG, JPEG, GIF and WebP names only, checked in linear time); local paths and symlinks must remain inside the configured root. Missing files return 404, invalid paths 400, and missing storage configuration 503. Gaa-admin uses a same-origin `/_backend/wxwatch/` rewrite and disables image optimization so browser credentials reach FastAPI.
+`GET /api/v1/wxwatch/images/{storage_path}` accepts an active browser session or bearer identity. It returns private/no-store local image bytes when `WXWATCH_LOCAL_IMAGES_DIR` is configured, or a 60-second signed object-storage redirect otherwise. Raster paths are validated (PNG, JPEG, GIF and WebP names only, checked in linear time); local paths and symlinks must remain inside the configured root. Missing files return 404, invalid paths 400, and missing storage configuration 503. At most 600 links a minute per account (429). Gaa-admin uses a same-origin `/_backend/wxwatch/` rewrite and disables image optimization so browser credentials reach FastAPI.
 
 ### Authored product grade policies
 
@@ -3435,6 +3436,16 @@ account token or an app-scoped token for the same app.
 | `POST /storage/uploads/{id}/complete` | Checks the object (HEAD) matches the declared type and size, then marks it complete. 409 until the object exists or after the link expires; 422 (object deleted) on a mismatch; repeatable |
 | `GET /storage/files/{id}` | `{url, expires_in}`: a 5-minute presigned GET for a completed file of the caller's organisation. Other organisations, pending files and unknown ids are all 404. A purpose a platform product owns carries a read key (`Purpose.read_key`: `opslog-photo` needs `opslog.entries.read`, `incident-photo` needs `incidents.incidents.read`), and a member without it gets the same 404, so a member who lost the key cannot fetch a photo whose id they saw earlier. Events and Bookings purposes have no read key and behave as before |
 | `GET /storage/public/{id}` | No sign-in. 307 to a 5-minute presigned GET with `Cache-Control: public, max-age=120`, only for completed files of public purposes (logo, listing image); 404 otherwise |
+
+Limits per signed-in account, not per address (#2346; web hosts call the API
+server-side, so their visitors share one address): starting an upload 30 a minute,
+completing one 30 a minute, `GET /storage/files/{id}` 120 a minute, and
+`GET /wxwatch/images/{path}` 600 a minute (each over all ids or paths), 429 with the
+limiter's `{"error"}` body after that. Each upload's declared `size_bytes` also counts
+against a daily byte budget per account (`STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT`,
+default 1 GiB per UTC day): an upload that would pass it answers 429 with
+`code: "UPLOAD_DAILY_LIMIT"` and is not counted. Bytes reserved by an upload that is
+never sent still count. The budget and the limits fail open when Redis is down.
 
 Events stores the resulting file ids: `ListingUpsert.image_file_id`,
 `PUT /events/manage/organiser/logo` (`{file_id}`, null clears), returned as

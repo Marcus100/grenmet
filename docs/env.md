@@ -309,6 +309,7 @@ the API image and the local source mount contain the same migration assets.
 | `STORAGE_SECRET_ACCESS_KEY` | S3 secret key |
 | `STORAGE_PUBLIC_BASE_URL` | Optional public or CDN base URL for stored objects |
 | `STORAGE_PRESIGN_EXPIRY_SECONDS` | Presigned URL lifetime (default: `3600`) |
+| `STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT` | Bytes one account may reserve through `POST /storage/uploads` per UTC day; `0` turns it off; fails open without Redis (default: `1073741824`, 1 GiB) |
 | `REDIS_URL` | Shared Redis URL for login lockout, rate limiting, and background work; optional locally |
 | `CAP_JOB_BATCH_SIZE` | CAP worker batch size (default: `20`) |
 | `CAP_JOB_MAX_ATTEMPTS` | Maximum CAP job attempts (default: `5`) |

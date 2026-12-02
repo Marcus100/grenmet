@@ -11413,6 +11413,7 @@ export {
   storageCompleteUploadStatus404Schema,
   storageCompleteUploadStatus409Schema,
   storageCompleteUploadStatus422Schema,
+  storageCompleteUploadStatus429Schema,
   storageCompleteUploadStatus503Schema,
 } from "./storageCompleteUploadSchema.js";
 export {
@@ -11426,6 +11427,7 @@ export {
   storageCreateUploadStatus403Schema,
   storageCreateUploadStatus404Schema,
   storageCreateUploadStatus422Schema,
+  storageCreateUploadStatus429Schema,
   storageCreateUploadStatus503Schema,
 } from "./storageCreateUploadSchema.js";
 export {
@@ -11440,6 +11442,7 @@ export {
   storageGetFileStatus403Schema,
   storageGetFileStatus404Schema,
   storageGetFileStatus422Schema,
+  storageGetFileStatus429Schema,
   storageGetFileStatus503Schema,
 } from "./storageGetFileSchema.js";
 export {
@@ -12828,6 +12831,7 @@ export {
   wxwatchWeatherImageStatus403Schema,
   wxwatchWeatherImageStatus404Schema,
   wxwatchWeatherImageStatus422Schema,
+  wxwatchWeatherImageStatus429Schema,
 } from "./wxwatchWeatherImageSchema.js";
 export { zoneCreateSchema } from "./zoneCreateSchema.js";
 export { zoneUpdateSchema } from "./zoneUpdateSchema.js";

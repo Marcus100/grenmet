@@ -49547,7 +49547,7 @@
           "weather-images"
         ],
         "summary": "Weather Image",
-        "description": "Issue a short-lived download redirect scoped to the environment's wxwatch prefix.\n\nOnly PNG, JPEG, GIF and WebP names are accepted; anything else is a 400.",
+        "description": "Issue a short-lived download redirect scoped to the environment's wxwatch prefix.\n\nOnly PNG, JPEG, GIF and WebP names are accepted; anything else is a 400. At most\n600 a minute per account (429 after that).",
         "operationId": "wxwatchWeatherImage",
         "security": [
           {
@@ -49618,6 +49618,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many image links for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Wxwatchweatherimage"
                 }
               }
             }
@@ -49696,7 +49714,7 @@
           "storage"
         ],
         "summary": "Start an organisation upload",
-        "description": "Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`.",
+        "description": "Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`. At most 30 a minute per account, and the declared sizes count against a daily byte budget per account (429 after either).",
         "operationId": "storageCreateUpload",
         "security": [
           {
@@ -49779,6 +49797,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account, or its daily upload bytes are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagecreateupload"
+                }
+              }
+            }
           }
         }
       }
@@ -49789,7 +49825,7 @@
           "storage"
         ],
         "summary": "Confirm an organisation upload",
-        "description": "Checks the object exists with the declared type and size, then marks it complete.",
+        "description": "Checks the object exists with the declared type and size, then marks it complete. At most 30 a minute per account (429 after that).",
         "operationId": "storageCompleteUpload",
         "security": [
           {
@@ -49882,6 +49918,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagecompleteupload"
+                }
+              }
+            }
           }
         }
       }
@@ -49892,7 +49946,7 @@
           "storage"
         ],
         "summary": "Get a short-lived link to a file",
-        "description": "Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist.",
+        "description": "Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist. At most 120 a minute per account (429 after that).",
         "operationId": "storageGetFile",
         "security": [
           {
@@ -49982,6 +50036,24 @@
           },
           "503": {
             "description": "Uploads are not configured"
+          },
+          "429": {
+            "description": "Too many requests from this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Storagegetfile"
+                }
+              }
+            }
           }
         }
       }

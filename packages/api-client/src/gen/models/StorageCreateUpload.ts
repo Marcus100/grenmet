@@ -4,6 +4,7 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { UploadRequest } from "./UploadRequest.js";
 import type { UploadTicket } from "./UploadTicket.js";
 
@@ -40,6 +41,8 @@ export type StorageCreateUploadStatus404 = ApiError;
 
 export type StorageCreateUploadStatus422 = unknown;
 
+export type StorageCreateUploadStatus429 = ApiError | ErrorMessage;
+
 export type StorageCreateUploadStatus503 = unknown;
 
 export type StorageCreateUploadBody = UploadRequest;
@@ -57,6 +60,7 @@ export type StorageCreateUploadResponses = {
   "403": StorageCreateUploadStatus403;
   "404": StorageCreateUploadStatus404;
   "422": StorageCreateUploadStatus422;
+  "429": StorageCreateUploadStatus429;
   "503": StorageCreateUploadStatus503;
 };
 
