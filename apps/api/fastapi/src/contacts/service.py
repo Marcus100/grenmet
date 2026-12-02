@@ -515,6 +515,24 @@ async def merge_contacts(
             "contact whose details you no longer need and keep the other contact as "
             "it is. Erased contacts cannot be merged, so do not merge afterwards."
         )
+    # A hash beside the other contact's live link or deleted-account handle for a
+    # different account: erasure would store only the link's hash and lose this one
+    # (#2297). The same account on both sides is the same person, so it merges.
+    for hashed, other in ((keep, drop), (drop, keep)):
+        if hashed.last_account_hash is None:
+            continue
+        for account in (other.user_id, other.former_user_id):
+            if (
+                account is not None
+                and hash_account_id(account) != hashed.last_account_hash
+            ):
+                raise ContactMergeError(
+                    "One contact was unlinked from an account after an email change "
+                    "and the other is linked to a different account. A contact can "
+                    "keep only one of those links. Erase the contact whose details "
+                    "you no longer need and keep the other contact as it is. Erased "
+                    "contacts cannot be merged, so do not merge afterwards."
+                )
     if handles and (keep.user_id or drop.user_id) is not None:
         raise ContactMergeError(
             "One contact is kept for a deleted account and the other is linked to a "

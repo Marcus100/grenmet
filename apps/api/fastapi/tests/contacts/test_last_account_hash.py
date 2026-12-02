@@ -118,3 +118,32 @@ async def test_merging_one_or_equal_account_hashes_keeps_it(
     )
     await db_async.commit()
     assert merged.last_account_hash == (first or second)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("hash_of", "refused"), [("other", True), ("same", False), (None, False)]
+)
+async def test_merging_a_hash_beside_a_live_link(
+    db_async: AsyncSession, hash_of: str | None, refused: bool
+) -> None:
+    from src.contacts.exceptions import ContactMergeError
+
+    org, actor, keep, drop = await _two(db_async, None, None)
+    live = await make_user(db_async)
+    drop.user_id = live.id
+    if hash_of == "other":
+        keep.last_account_hash = hash_account_id(uuid.uuid4())
+    elif hash_of == "same":
+        keep.last_account_hash = hash_account_id(live.id)
+    await db_async.commit()
+    if refused:
+        with pytest.raises(ContactMergeError):
+            await contacts_service.merge_contacts(
+                db_async, actor, keep.id, drop.id, organisation_id=org
+            )
+    else:
+        merged = await contacts_service.merge_contacts(
+            db_async, actor, keep.id, drop.id, organisation_id=org
+        )
+        assert merged.user_id == live.id
