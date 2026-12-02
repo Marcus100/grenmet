@@ -18,6 +18,9 @@ vi.mock("./security/actions", () => ({
   loadSecurity: vi.fn(async () => ({ email_verified: true })),
 }));
 
+vi.mock("@/components/account-launcher", () => ({
+  AccountLauncher: () => null,
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
@@ -86,8 +89,14 @@ describe("AccountHomePage", () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
     expect(headings).toEqual([
+      "Personal info",
+      "Security & sign-in",
+      "Bookings & tickets",
+      "Organisations & roles",
+      "Data & privacy",
       "Finish your profile",
       "Profile photo",
+      "Appearance",
       "Details",
     ]);
     expect(screen.getByText("1 of 4 done")).toBeInTheDocument();
@@ -95,6 +104,28 @@ describe("AccountHomePage", () => {
       "href",
       "#profile-photo"
     );
+    // Home: edit-photo badge, search, shortcut chips and the Coming soon rows.
+    expect(screen.getByRole("link", { name: "Edit photo" })).toHaveAttribute(
+      "href",
+      "/#profile-photo"
+    );
+    expect(
+      screen.getAllByRole("searchbox", { name: "Search your Barrels account" })
+    ).toHaveLength(1);
+    for (const chip of [
+      "Password",
+      "Sessions",
+      "Two-step sign-in",
+      "Bookings",
+      "Rewards",
+    ]) {
+      expect(
+        screen.getAllByRole("link", { name: chip }).length
+      ).toBeGreaterThan(0);
+    }
+    expect(screen.getAllByText("Coming soon")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
     expect(document.getElementById("profile-photo")).toContainElement(
       screen.getByRole("heading", { level: 2, name: "Profile photo" })
     );

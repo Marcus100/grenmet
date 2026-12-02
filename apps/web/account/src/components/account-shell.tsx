@@ -1,0 +1,85 @@
+import { ChevronLeft } from "@barrelsgd/ui/lib/icons";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { AccountLauncher } from "@/components/account-launcher";
+import { AccountNav } from "@/components/account-nav";
+import { AvatarMenu } from "@/components/avatar-menu";
+import { type AccountSection, FOOTER_LINKS } from "@/lib/account-sections";
+
+function FooterLinks({ className }: { readonly className?: string }) {
+  return (
+    <nav aria-label="Privacy, terms and help" className={className}>
+      <ul className="text-muted-foreground flex flex-wrap gap-x-5 text-sm">
+        {FOOTER_LINKS.map((link) => (
+          <li key={link.label}>
+            <a
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              href={link.href}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+interface AccountShellProps {
+  readonly children: ReactNode;
+  readonly current: AccountSection;
+  readonly email: string;
+  readonly name: string | null;
+  readonly photoSrc?: string | null;
+}
+
+/**
+ * The frame of every signed-in account page, after the Google Account
+ * pattern in Barrels' own look. Header: the "Barrels account" mark, the app
+ * launcher and the avatar menu (theme, sign out). From `lg` a left navigation
+ * with an icon tile per section and the footer links; on a phone there is no
+ * sidebar, only a way back to the account home.
+ */
+export function AccountShell({
+  children,
+  current,
+  email,
+  name,
+  photoSrc = null,
+}: AccountShellProps) {
+  return (
+    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
+      <header className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
+        <Link
+          className="focus-visible:ring-ring inline-flex min-h-11 items-center text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
+          href="/"
+        >
+          Barrels account
+        </Link>
+        <div className="flex items-center gap-1">
+          <AccountLauncher />
+          <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+        </div>
+      </header>
+      <div className="flex flex-1 gap-6 px-4 pb-8 lg:px-6">
+        <aside className="hidden w-64 shrink-0 lg:flex lg:flex-col lg:justify-between lg:pb-4">
+          <AccountNav current={current} />
+          <FooterLinks className="px-4" />
+        </aside>
+        <div className="min-w-0 flex-1">
+          {current === "profile" ? null : (
+            <Link
+              className="text-muted-foreground hover:text-foreground mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium lg:hidden"
+              href="/"
+            >
+              <ChevronLeft aria-hidden="true" className="size-4" />
+              Account home
+            </Link>
+          )}
+          {children}
+          <FooterLinks className="mt-8 lg:hidden" />
+        </div>
+      </div>
+    </div>
+  );
+}

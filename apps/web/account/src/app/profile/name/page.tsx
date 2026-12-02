@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountNav } from "@/components/account-nav";
+import { AccountPage } from "@/components/account-page";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { requireSession } from "@/lib/session";
@@ -18,21 +18,15 @@ export default async function ProfileNamePage() {
   const known = !profile.name_is_placeholder;
 
   return (
-    <main
-      className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6"
-      id="main-content"
+    <AccountPage
+      current="profile"
+      description="Businesses you book with see this name."
+      title="Your name"
     >
-      <AccountNav current="profile" />
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Your name</h1>
-        <p className="text-muted-foreground">
-          Businesses you book with see this name.
-        </p>
-      </header>
       <NameForm
         firstName={known ? profile.first_name : ""}
         lastName={known ? profile.last_name : ""}
       />
-    </main>
+    </AccountPage>
   );
 }
