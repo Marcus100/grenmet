@@ -4,11 +4,11 @@
  */
 
 import * as z from "zod";
+import { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 import { titleSchema } from "./titleSchema.js";
-import { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesCmsAccessEnumSchema.js";
 
 export const userUpdateSchema = z.object({
-  cms_access: userPublicPropertiesCmsAccessEnumSchema
+  cms_access: staffMePublicPropertiesCmsAccessEnumSchema
     .optional()
     .default("none"),
   email: z.union([z.email(), z.null()]).optional(),

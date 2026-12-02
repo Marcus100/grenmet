@@ -14,8 +14,15 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import {
+  accessForPath,
+  type ConsoleHolder,
+  canOpen,
+  type SectionAccess,
+} from "@/lib/console-access";
 
 export interface ConsoleNavItem {
+  readonly access: SectionAccess;
   readonly href: string;
   readonly icon: LucideIcon;
   readonly title: string;
@@ -31,29 +38,94 @@ export const CONSOLE_NAV: readonly ConsoleNavGroup[] = [
   {
     label: "Platform",
     items: [
-      { href: "/", icon: LayoutDashboard, title: "Overview" },
-      { href: "/organisations", icon: Building2, title: "Organisations" },
-      { href: "/moderation", icon: BadgeCheck, title: "Moderation" },
-      { href: "/bookings/listings", icon: Store, title: "Bookings listings" },
-      { href: "/audit", icon: ScrollText, title: "Audit" },
-      { href: "/people", icon: UserRound, title: "People" },
-      { href: "/roles", icon: KeyRound, title: "Roles" },
+      {
+        access: accessForPath("/"),
+        href: "/",
+        icon: LayoutDashboard,
+        title: "Overview",
+      },
+      {
+        access: accessForPath("/organisations"),
+        href: "/organisations",
+        icon: Building2,
+        title: "Organisations",
+      },
+      {
+        access: accessForPath("/moderation"),
+        href: "/moderation",
+        icon: BadgeCheck,
+        title: "Moderation",
+      },
+      {
+        access: accessForPath("/bookings/listings"),
+        href: "/bookings/listings",
+        icon: Store,
+        title: "Bookings listings",
+      },
+      {
+        access: accessForPath("/audit"),
+        href: "/audit",
+        icon: ScrollText,
+        title: "Audit",
+      },
+      {
+        access: accessForPath("/people"),
+        href: "/people",
+        icon: UserRound,
+        title: "People",
+      },
+      {
+        access: accessForPath("/roles"),
+        href: "/roles",
+        icon: KeyRound,
+        title: "Roles",
+      },
     ],
   },
   {
     label: "Billing",
     items: [
-      { href: "/invoices", icon: FileText, title: "Invoices" },
-      { href: "/receivables", icon: Clock, title: "Receivables" },
-      { href: "/customers", icon: Users, title: "Customers" },
-      { href: "/payments", icon: CreditCard, title: "Payments" },
+      {
+        access: accessForPath("/invoices"),
+        href: "/invoices",
+        icon: FileText,
+        title: "Invoices",
+      },
+      {
+        access: accessForPath("/receivables"),
+        href: "/receivables",
+        icon: Clock,
+        title: "Receivables",
+      },
+      {
+        access: accessForPath("/customers"),
+        href: "/customers",
+        icon: Users,
+        title: "Customers",
+      },
+      {
+        access: accessForPath("/payments"),
+        href: "/payments",
+        icon: CreditCard,
+        title: "Payments",
+      },
     ],
   },
   {
     label: "Settings",
     items: [
-      { href: "/flags", icon: Flag, title: "Feature flags" },
-      { href: "/superusers", icon: ShieldCheck, title: "Superusers" },
+      {
+        access: accessForPath("/flags"),
+        href: "/flags",
+        icon: Flag,
+        title: "Feature flags",
+      },
+      {
+        access: accessForPath("/superusers"),
+        href: "/superusers",
+        icon: ShieldCheck,
+        title: "Superusers",
+      },
     ],
   },
 ];
@@ -62,4 +134,12 @@ export const CONSOLE_NAV: readonly ConsoleNavGroup[] = [
 export function isNavItemActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The navigation a person may see: only sections whose key they hold, no empty groups. */
+export function visibleNav(holder: ConsoleHolder): readonly ConsoleNavGroup[] {
+  return CONSOLE_NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canOpen(holder, item.access)),
+  })).filter((group) => group.items.length > 0);
 }

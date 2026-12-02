@@ -1,7 +1,7 @@
 import { SidebarProvider } from "@barrelsgd/ui/components/ui/sidebar";
 import { render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { CONSOLE_NAV, isNavItemActive } from "./console-nav";
+import { CONSOLE_NAV, isNavItemActive, visibleNav } from "./console-nav";
 import { ConsoleSidebar } from "./console-sidebar";
 
 const pathname = vi.hoisted(() => ({ current: "/" }));
@@ -19,11 +19,22 @@ beforeAll(() => {
   );
 });
 
-function renderSidebar(path: string) {
+function renderSidebar(
+  path: string,
+  holder: { isSuperuser: boolean; keys: string[] } = {
+    isSuperuser: true,
+    keys: [],
+  }
+) {
   pathname.current = path;
   return render(
     <SidebarProvider>
-      <ConsoleSidebar email="staff@barrels.gd" name="Staff Person" />
+      <ConsoleSidebar
+        email="staff@barrels.gd"
+        isSuperuser={holder.isSuperuser}
+        keys={holder.keys}
+        name="Staff Person"
+      />
     </SidebarProvider>
   );
 }
@@ -64,5 +75,53 @@ describe("ConsoleSidebar", () => {
     renderSidebar("/");
     expect(screen.getByText("staff@barrels.gd")).toBeInTheDocument();
     expect(screen.getByText("Staff Person")).toBeInTheDocument();
+  });
+});
+
+describe("key-aware navigation", () => {
+  const hrefsOf = (holder: { isSuperuser: boolean; keys: string[] }) =>
+    visibleNav(holder).flatMap((group) => group.items.map((i) => i.href));
+
+  it("shows a superuser every section", () => {
+    expect(hrefsOf({ isSuperuser: true, keys: [] })).toEqual(
+      CONSOLE_NAV.flatMap((group) => group.items.map((item) => item.href))
+    );
+  });
+
+  it("shows a holder only the sections whose key they hold", () => {
+    expect(
+      hrefsOf({
+        isSuperuser: false,
+        keys: [
+          "app.barrels-admin.access",
+          "moderation.organisers.read",
+          "billing.invoice.read",
+        ],
+      })
+    ).toEqual(["/", "/moderation", "/invoices", "/receivables", "/customers"]);
+  });
+
+  it("never shows superuser-only sections to a holder", () => {
+    const hrefs = hrefsOf({
+      isSuperuser: false,
+      keys: ["app.barrels-admin.access", "user.read.all"],
+    });
+    expect(hrefs).toContain("/people");
+    expect(hrefs).not.toContain("/roles");
+    expect(hrefs).not.toContain("/superusers");
+  });
+
+  it("renders only the permitted links and drops empty groups", () => {
+    renderSidebar("/", {
+      isSuperuser: false,
+      keys: ["app.barrels-admin.access", "feature_flags.manage"],
+    });
+    const nav = screen.getByRole("navigation", { name: "Console" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+    ).toEqual(["/", "/flags"]);
+    expect(screen.queryByText("Billing")).not.toBeInTheDocument();
   });
 });

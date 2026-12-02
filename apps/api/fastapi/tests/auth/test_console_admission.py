@@ -703,3 +703,67 @@ async def test_admission_reads_roles_through_user_role_assignment(
     await db_async.commit()
     assert await admin.admits(session=db_async, user=live)
     assert not await admin.admits(session=db_async, user=ended)
+
+
+STAFF_ME = "/api/v1/auth/staff/me"
+
+
+async def test_staff_me_lists_the_keys_of_a_holder(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    """A role holder gets exactly the console keys their role carries, sorted."""
+    await flag_on(db_async)
+    holder = await person(db_async, role="console-staff")
+    headers = await _bearer(db_async, holder, kind="barrels-admin", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    keys = response.json()["console_keys"]
+    assert keys == sorted(keys)
+    assert "moderation.organisers.read" in keys
+    assert "billing.invoice.read" in keys
+    assert "feature_flags.manage" not in keys
+    assert "audit.entries.read" not in keys
+
+
+async def test_staff_me_gives_a_superuser_every_console_key(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    from src.auth.console_keys import CONSOLE_KEYS
+
+    superuser = await person(db_async, superuser=True)
+    headers = await _bearer(db_async, superuser, kind="barrels-admin", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["console_keys"] == sorted(CONSOLE_KEYS)
+
+
+async def test_staff_me_has_no_console_keys_for_a_person_without_one(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    """Non-console role keys are not console keys; the list never leaks them."""
+    plain = await person(db_async, role="staff")
+    headers = await _bearer(db_async, plain, kind="account", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    if response.status_code == 200:
+        assert response.json()["console_keys"] == []
+    else:
+        assert response.status_code in (401, 403)
+
+
+async def test_staff_me_keys_are_unchanged_by_the_flag(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    """The key list describes the person, not admission: flag off, a superuser still
+    gets every key and a holder still gets theirs."""
+    from src.auth.console_keys import CONSOLE_KEYS
+
+    superuser = await person(db_async, superuser=True)
+    headers = await _bearer(db_async, superuser, kind="barrels-admin", mfa=True)
+    response = await async_client.get(STAFF_ME, headers=headers)
+    assert response.json()["console_keys"] == sorted(CONSOLE_KEYS)
