@@ -145,10 +145,12 @@ Every PR, in this order:
    `true`, stop and report it under step 5 rather than retrying.
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
-   a PR comment that names the reviewer. A `risk:high` PR also has a clean
-   `security-reviewer` pass, named in the PR body, and a cross-family review
-   with no blocking finding (below).
-3. Merge, pinned to the reviewed head:
+   a PR comment in the record format under [Review layers](#review-layers)
+   (`Reviewer:`, `Head:` and `Verdict:` lines). A `risk:high` PR also has a
+   clean `security-reviewer` pass, named in the PR body, and a cross-family
+   review with a clean verdict (below).
+3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
+   and continue only on exit 0. Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -162,6 +164,100 @@ Every PR, in this order:
    routine PRs went green within minutes on 27 November and sat open and
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
+
+### Review layers
+
+Each layer checks something the others miss, and every result lives on GitHub,
+pinned to the PR head:
+
+- **CI:** the facts. Required checks, `CI Success` and `Build Web Apps` green.
+- **CodeRabbit:** line-level coverage on every push. It must have reviewed the
+  head: its review of that commit, or its `CodeRabbit` check finished with
+  success. After about five reviews it pauses and marks new heads "Review
+  paused" (skipped). The gate then fails, and so it does when nothing from
+  CodeRabbit is on the head once `CI Success` has finished: comment
+  `@coderabbitai review` on the PR, wait about a minute, and run the gate
+  again (if CodeRabbit is unavailable, the owner can set it off; see below).
+  Every
+  Major or Critical finding, inline or in a review body (outside-diff,
+  additional comments, architecture findings), is answered before the merge.
+  Minor and Trivial findings are advisory.
+- **Claude `code-reviewer`:** intent, scope and tests.
+- **Claude `security-reviewer`:** abuse; required for `risk:high`, as the
+  `Security review:` body line for the head.
+- **Cross-family reviewer:** the family that did **not** write the PR: Codex
+  for a Claude-authored PR, Claude for a Codex-authored one; a second opinion
+  at high reasoning effort that reads every changed file in full. Required for
+  `risk:high`, with a clean verdict. Every PR body should say who wrote it,
+  alone on its line: `Author: claude` or `Author: codex` (a `codex/` branch
+  also counts as Codex); the gate requires it for `risk:high`. A review on the head by the Codex GitHub app
+  (`chatgpt-codex-connector[bot]`, not connected yet: #2119) counts when it is APPROVED
+  or ends with a clean `Verdict:`; one that requests changes always blocks.
+
+A reviewer's claim that something is blocking is verified against the code
+before acting on it. The review records are attestations written from the
+author's own GitHub account (agents share one account), not independent proof:
+the independent signals are CI, CodeRabbit and the owner.
+
+**Review record format.** One PR comment per reviewer, posted by a repository
+member (author association OWNER, MEMBER or COLLABORATOR; anyone else's
+comments are ignored), each line on its own:
+
+```text
+**Fresh-context review**            (or **Cross-family review: <reviewer>**)
+Reviewer: code-reviewer             (a *-reviewer role, codex or claude)
+Head: <full 40-character head sha>
+...findings...
+Verdict: no blocking findings
+```
+
+A clean verdict is exactly one of no blocking findings, no open findings,
+clean, approve(d), pass or LGTM, optionally followed by `(head <40-hex>)` or
+`(<40-hex>)` naming the reviewed head; anything added ("no blocking findings,
+but ...") or another head's sha blocks. The gate
+ignores HTML comments, takes the latest record per reviewer for the head and
+its last `Verdict:` line, so a later record from one reviewer never overrides
+another's blocking verdict. A member's GitHub review that still requests
+changes also blocks. A new push changes the head: post new records.
+
+**Answering CodeRabbit.** The safety hook refuses agent writes to
+`pulls/<num>/comments/<id>/replies`, so agents answer in a PR comment
+(`gh pr comment <num> --body-file <file>`), one line per finding, keyed by the
+inline comment id (also for a finding CodeRabbit posted as a reply in a
+thread), a body finding's `path:lines`, or the `architecture:<review id>:<n>`
+key the gate prints:
+
+```text
+CodeRabbit 4734888930: Fixed in <sha>
+CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
+CodeRabbit architecture:6116421233:1: Won't fix: <reason>
+```
+
+`Fixed in <sha>` counts only for a PR commit dated at or after the finding that
+changed the finding's file. When the fix is in another file (a test, a caller),
+name it: `Fixed in <sha> (<path>)`, and the commit must have changed that file. A member's reply in the finding's own thread counts
+the same way, for that root finding only. A finding that escalates (Minor, then
+Major at the same place) needs a new answer. Being outdated answers nothing.
+A CodeRabbit review body whose section counts or Major/Critical labels do not
+match what the gate read fails as `unparsed CodeRabbit body`: read every finding
+in it, then answer the whole body with `CodeRabbit review <review id>: ...`
+(same three answer forms), and file the new format as friction.
+
+**The gate.** Before any merge, run `node scripts/agents/review-gate.mjs <num>`
+(`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it
+prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
+FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
+exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
+and hand the PR to the owner; exit 2 means bad arguments or a gate that could
+not tell how it was run. Text inside HTML comments never counts, in the PR body
+(`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
+`risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
+resolves the base branch to one sha and reads both policy files there: the
+required check names from `infra/github/rulesets.json`, matched by name, not by
+the app that reported them, and `scripts/agents/review-gate.json`. When the CodeRabbit trial
+ends, the owner sets `"coderabbit": "off"` in `scripts/agents/review-gate.json`
+on `dev`; the gate then prints SKIP for the head review but still requires
+answers to any findings already posted.
 
 ### Cross-family review for risk:high
 
@@ -245,8 +341,9 @@ agent merge its own rule change).
 - **Codex author, Claude reviewer.** A fresh-context Claude session or
   subagent given `.claude/agents/code-reviewer.md` and the diff, with the same
   untrusted-data instruction.
-- Post a PR comment that names the reviewer, its family, the model and
-  reasoning effort, the full head sha, the findings and the verdict, written by the author agent after reading the
+- Post a PR comment in the record format under [Review layers](#review-layers)
+  (`**Cross-family review: <reviewer>**` naming the family that reviewed, `Reviewer:`, `Head:`, findings, then
+  `Verdict:`), and name the model and reasoning effort among the findings. The author agent writes it after reading the
   output. Never paste the raw output: the repository is public. A new push
   changes the head, so review it again.
 - A session without the other family's tool (cloud sessions and routines have

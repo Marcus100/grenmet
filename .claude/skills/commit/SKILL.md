@@ -44,7 +44,8 @@ Claude Code fills these in; in Codex, run the commands.
    updating the PR. Unattended scheduled runs (`docs/agents/routines.md`) do the
    same from their `agent/<n>-<slug>` branch. Then, one command per call, with
    long text written to a file first (no heredocs, no long inline `--body`):
-   1. Write the step 7 recap to a file and open the PR into `dev`:
+   1. Write the step 7 recap to a file, with `Author: claude` (or
+      `Author: codex`) alone on a line, and open the PR into `dev`:
       `gh pr create --base dev --title "<title>" --body-file <file>`. Then run
       exactly: `gh pr ready <num>`. A repository or account default can open the
       PR as a draft, and a draft can never be merged; `gh pr create` has no
@@ -55,12 +56,19 @@ Claude Code fills these in; in Codex, run the commands.
       treat `true` as merge-blocked under step 6.
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
-   3. Get the fresh-context review of that head, write it to a file and post it,
-      naming the reviewer: `gh pr comment <num> --body-file <file>`. Fix or
-      answer each finding. A `risk:high` PR also needs a clean
-      `security-reviewer` pass, named in the PR body, and a cross-family review
-      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review,
-      post the block from `pnpm agents:handoff` as a PR comment the same way.
+   3. Get the fresh-context review of that head, write it to a file and post it:
+      `gh pr comment <num> --body-file <file>`. One comment per reviewer, each
+      on its own line: `**Fresh-context review**`, `Reviewer: code-reviewer`,
+      `Head: <full head sha>`, the findings, then `Verdict: no blocking
+      findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
+      finding, including every CodeRabbit Major or Critical, as lines in a
+      PR comment: `CodeRabbit <comment id>: Fixed in <sha>`,
+      `CodeRabbit <comment id>: Not applicable: <reason>` or
+      `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
+      needs a clean `security-reviewer` pass, named in the PR body, and a
+      cross-family review (`docs/agents/workflow.md` → Cross-family review for
+      risk:high). For a cross-tool review, post the block from
+      `pnpm agents:handoff` as a PR comment the same way.
    4. Both owner-merge groups stop after CI and review. The hook refuses an
       agent merge of an enforcement file outright; for an agent-rules file it
       only checks for review lines you write yourself, so owner-merge there is
@@ -75,8 +83,16 @@ Claude Code fills these in; in Codex, run the commands.
       `Security review: no open findings (<reviewer>, <sha>)`. A new push means
       a new review and a new line. Then stop and leave the merge to the owner,
       who is the second reviewer (`docs/agents/workflow.md` → Merging into dev).
-   5. Otherwise, once CI is green on the head and the review has no open
-      blocking finding, merge it yourself, alone in its command:
+   5. Otherwise run the merge gate, alone in its command:
+      `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
+      label, the review records, that every CodeRabbit Major or Critical is
+      answered, and the commit trailers, all for the current head
+      (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
+      each FAIL and run it again; a WAIT line means CI or CodeRabbit is still
+      running, so wait, do not fix. When it asks for `@coderabbitai review`,
+      post that comment and wait about a minute. Exit 3: owner-merge, stop as
+      in step 4. Exit 2: bad arguments. Only on exit 0, merge it yourself,
+      alone in its command:
       `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could

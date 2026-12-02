@@ -1,0 +1,1233 @@
+#!/usr/bin/env node
+// One merge gate for a PR into dev. CI, CodeRabbit, the Claude reviewers and
+// Codex each leave their result on GitHub; this reads all of them for the PR's
+// current head and says, one line per check, whether an agent may merge.
+//
+//   node scripts/agents/review-gate.mjs <pr-number> [--sha <full head sha>]
+//
+// Exit 0: every check passed, merge with --match-head-commit <head>.
+// Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
+// Exit 3: OWNER-MERGE, the PR touches enforcement or agent-rules files; stop.
+//         It wins over exit 1; any FAIL lines are still printed for the owner.
+// Exit 2: bad arguments.
+//
+// Read-only: REST endpoints through `gh api` only (no GraphQL, which the
+// safety hook blocks for agents, and no writes of any kind). Review records
+// count only from repository members (author_association OWNER, MEMBER or
+// COLLABORATOR); the formats it parses are in docs/agents/workflow.md →
+// Review layers.
+
+import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import {
+  findBlockedPattern,
+  missingReviewLines,
+} from "../../.claude/hooks/block-dangerous-git.mjs";
+import { riskTier } from "../guardrails/risk-tier.mjs";
+import { requiredContextsFrom } from "./pr-queue.mjs";
+
+export const REPO = "Marcus100/grenmet";
+export const EXIT_FAIL = 1;
+export const EXIT_OWNER_MERGE = 3;
+const FULL_SHA = /^[0-9a-f]{40}$/iu;
+const GATE_CHECKS = ["CI Success", "Build Web Apps"];
+const RISK_RANK = { low: 0, standard: 1, high: 2 };
+const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const CODERABBIT = "coderabbitai[bot]";
+const BLOCKING_SEVERITIES = new Set(["critical", "major"]);
+const SEVERITY =
+  /(?<![A-Za-z])(Critical|Major|Minor|Trivial|Nitpick)(?![A-Za-z])/iu;
+// "Fixed in <sha>" or "Fixed in <sha> (<path>)" when the fix is in another file.
+const FIXED_IN =
+  /^\W*Fixed in\W*([0-9a-f]{7,40})\b(?:[`\s]*\(\s*`?([^\s()`]+)`?\s*\))?/iu;
+const DECLINED = /^\W*(?:Not applicable|Won['’]t fix):\s*\S.{2,}/iu;
+const FRESH_HEADING =
+  /^\W*(?:fresh-context review|review record|delta review)\b/imu;
+const CROSS_HEADING = /^\W*Cross-family review:\W*([A-Za-z][\w.-]*)/imu;
+const REVIEWER_LINE = /^\W*Reviewer:\W*([A-Za-z][\w.-]*)/imu;
+const ROLE_NAME = /^(?:[a-z][\w.-]*-reviewer|codex|claude)$/iu;
+const HEAD_LINE = /^\W*Head:\W*([0-9a-f]{40})\b/imu;
+const VERDICT_LINE = /^\W*Verdict:\W*(.*)$/gimu;
+// The whole verdict is clean: an optional trailing "(head <40-hex>)" or
+// "(<40-hex>)" is the only
+// addition allowed, so "no blocking findings, but one major remains" blocks.
+const CLEAN_VERDICT =
+  /^(?:no blocking findings?|no open findings?|clean|approved?|pass(?:ed|es)?|lgtm)\.?(?:\s*\((?:head\s+)?[0-9a-f]{40}\))?\.?$/iu;
+const SEVERITY_RANK = {
+  critical: 4,
+  major: 3,
+  minor: 2,
+  nitpick: 0,
+  trivial: 1,
+};
+// The Codex GitHub app is not connected yet (#2119); this path stays optional.
+const CODEX_APP_LOGIN = "chatgpt-codex-connector[bot]";
+// The family must end the line: "Author: codex (default)" is not a declaration.
+const AUTHOR_LINE = /^\W*Author:\W*(claude|codex)\W*$/imu;
+const CODEX_BRANCH = /^codex\//u;
+// The label line of a CodeRabbit finding: its severity icon, or the older
+// "_⚠️ Potential issue_ | _🟠 Major_" style.
+const FINDING_MARKER =
+  /review-comment-icons-v1\/[\w-]+-16\.svg|Potential issue|Refactor suggestion|Nitpick/iu;
+const CODERABBIT_CHECK = "CodeRabbit";
+const CODERABBIT_APP = "coderabbitai";
+// Major or Critical labels in a CodeRabbit review body, counted against what
+// the parser read: an outside-diff finding shows its icon twice (summary and
+// header), an additional comment once, an architecture finding as bold text.
+const BLOCKING_ICON = /(?:major|critical)-16\.svg/giu;
+const BLOCKING_BOLD = /\*\*(?:Major|Critical)\*\*/gu;
+const OUTSIDE_COUNT = /Outside diff range comments \((\d+)\)/u;
+// Per-file comment sections ("Nitpick comments: 1", "Additional comments: 2").
+const SECTION_COUNT =
+  /<\/picture> ([A-Z][a-z]+(?: [a-z]+)* comments): (\d+)<\/summary>/gu;
+const ARCHITECTURE_COUNT = /Architecture findings \((\d+)\)/u;
+const SHA_IN_VERDICT = /\b([0-9a-f]{40})\b/iu;
+// Per-file comments (nitpick, additional, ...): <summary>path: 2</summary> (older:
+// <summary>path-512-512: 1</summary>), then `512-512`: **<picture>…</picture> Major**
+const ADDITIONAL_FILE = /<summary>([^<\s]+?)(?:-\d+-\d+)?: (\d+)<\/summary>/gu;
+const ADDITIONAL_ITEM =
+  /`(\d+(?:-\d+)?)`: \*\*<picture>(?:(?!<\/picture>)[\s\S])*<\/picture> (Critical|Major|Minor|Trivial|Nitpick)\*\*/gu;
+// "Architecture findings": - **Major** — text
+const ARCHITECTURE_ITEM =
+  /^- \*\*(Critical|Major|Minor|Trivial|Nitpick)\*\* \u2014 (.*)$/gmu;
+const CO_AUTHOR = /^Co-Authored-By:/imu;
+const OWNER_ONLY_MESSAGE = /an enforcement file/u;
+const AGENT_RULES_MESSAGE = /without both review lines/u;
+const BOT_LOGIN = /\[bot\]$/u;
+const RISK_LABEL = /^risk:(low|standard|high)$/u;
+const BOLD_LINE = /^\*\*[^<*][^*]*\*\*$/u;
+const PR_NUMBER = /^\d+$/u;
+const QUOTE_PREFIX = /^> ?/gmu;
+const HTML_TAG = /<[^>]*>/gu;
+
+/** Applies `step` until the text stops changing, so a removal cannot leave a
+ * new `<!--` or tag behind (for example `<!<!-- -->-- hidden -->`). */
+const untilStable = (text, step) => {
+  let current = text;
+  while (true) {
+    const next = step(current);
+    if (next === current) return current;
+    current = next;
+  }
+};
+/** Text with every HTML tag replaced by `replacement`, repeated until none is left. */
+const stripTags = (text, replacement) =>
+  untilStable(text, (value) => value.replace(HTML_TAG, replacement));
+const MARKDOWN = /[*_`]/gu;
+// A finding in a CodeRabbit review body (outside-diff or duplicate sections):
+// <summary><strong>…</picture> Major</strong> · Title · <code>file.ts:96-105</code></summary>
+const BODY_FINDING =
+  /<summary><strong>(?:(?!<\/strong>).)*?\b(Critical|Major|Minor|Trivial|Nitpick)<\/strong>\s*·\s*(.*?)\s*·\s*<code>[^<]*<\/code><\/summary>[\s\S]*?`([^`\s]+):(\d+(?:-\d+)?)`/gu;
+// An answer line in a PR comment, keyed by inline comment id or path:lines:
+//   CodeRabbit 4734888930: Fixed in <sha>
+//   CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
+const ANSWER_LINE =
+  /^\W*CodeRabbit\s+(review\s+\d+|\d+|\S+:\d+(?:-\d+)?)\W*?:\s*(.+)$/gimu;
+const SPACES = /\s+/gu;
+const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
+
+const isBot = (user) =>
+  user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
+const trusted = (record) =>
+  TRUSTED.has(record?.author_association) && !isBot(record?.user);
+const short = (sha) => (sha ?? "").slice(0, 9);
+const after = (a, b) => String(a ?? "") >= String(b ?? "");
+/** Text without HTML comments, including one left open to the end. */
+// A plain scan, not a regex replace: each pass removes the first "<!--" and
+// everything to its "-->" (or to the end when unclosed), so pieces left on
+// both sides of a removed comment cannot rebuild one that survives.
+export function stripComments(text) {
+  let rest = text ?? "";
+  while (true) {
+    const start = rest.indexOf("<!--");
+    if (start === -1) return rest;
+    const end = rest.indexOf("-->", start + 4);
+    if (end === -1) return rest.slice(0, start);
+    rest = rest.slice(0, start) + rest.slice(end + 3);
+  }
+}
+
+/** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
+export function makeApi(exec = execFileSync) {
+  return (path, { paginate = false } = {}) => {
+    const args = ["api", path, ...(paginate ? ["--paginate", "--slurp"] : [])];
+    const text = exec("gh", args, {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const data = JSON.parse(text);
+    if (!paginate) return data;
+    return data.flatMap((page) =>
+      Array.isArray(page) ? page : (page.check_runs ?? [page])
+    );
+  };
+}
+
+/** The base branch's current sha, read once so every policy file comes from it. */
+function resolveBase(api, base, ref) {
+  try {
+    const sha = api(`${base}/branches/${encodeURIComponent(ref)}`)?.commit?.sha;
+    return FULL_SHA.test(sha ?? "") ? sha : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Required check names from the rulesets snapshot at the base sha. */
+function readRequired(api, base, ref) {
+  if (ref === null) return null;
+  try {
+    const file = api(
+      `${base}/contents/infra/github/rulesets.json?ref=${encodeURIComponent(ref)}`
+    );
+    const text = Buffer.from(file.content ?? "", "base64").toString("utf8");
+    return requiredContextsFrom(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The gate's settings on the PR's base branch (scripts/agents/review-gate.json),
+ * so a PR cannot relax them for itself. Missing or unreadable: CodeRabbit is
+ * required.
+ */
+function readConfig(api, base, ref) {
+  if (ref === null) return { coderabbit: "required" };
+  try {
+    const file = api(
+      `${base}/contents/scripts/agents/review-gate.json?ref=${encodeURIComponent(ref)}`
+    );
+    const config = JSON.parse(
+      Buffer.from(file.content ?? "", "base64").toString("utf8")
+    );
+    return { coderabbit: config?.coderabbit === "off" ? "off" : "required" };
+  } catch {
+    return { coderabbit: "required" };
+  }
+}
+
+/** Everything the checks need, read once for one PR. */
+export function loadPull(number, api) {
+  const base = `repos/${REPO}`;
+  const pull = api(`${base}/pulls/${number}`);
+  const head = pull.head.sha;
+  const baseSha = resolveBase(api, base, pull.base.ref);
+  const list = (path) =>
+    api(`${base}/${path}?per_page=100`, { paginate: true });
+  const touched = new Map();
+  return {
+    checkRuns: list(`commits/${head}/check-runs`),
+    commits: list(`pulls/${number}/commits`),
+    baseSha,
+    config: readConfig(api, base, baseSha),
+    /** Paths a commit changed, or null when GitHub can't say. */
+    commitFiles(sha) {
+      if (!touched.has(sha)) {
+        try {
+          const commit = api(`${base}/commits/${sha}`);
+          touched.set(
+            sha,
+            new Set(
+              (commit.files ?? []).flatMap((file) =>
+                [file.filename, file.previous_filename].filter(Boolean)
+              )
+            )
+          );
+        } catch {
+          touched.set(sha, null);
+        }
+      }
+      return touched.get(sha);
+    },
+    files: list(`pulls/${number}/files`),
+    head,
+    issueComments: list(`issues/${number}/comments`),
+    number,
+    pull,
+    required: readRequired(api, base, baseSha),
+    reviewComments: list(`pulls/${number}/comments`),
+    reviews: list(`pulls/${number}/reviews`),
+    statuses: api(`${base}/commits/${head}/status?per_page=100`).statuses ?? [],
+  };
+}
+
+export function filePaths(files) {
+  return [
+    ...new Set(
+      files.flatMap((file) =>
+        [file.filename, file.previous_filename].filter(
+          (path) => typeof path === "string" && path.length > 0
+        )
+      )
+    ),
+  ];
+}
+
+const result = (name, status, summary, details = []) => ({
+  details,
+  name,
+  status,
+  summary,
+});
+
+// 1. Head: everything below is pinned to this sha.
+export function checkHead(data, expectedSha) {
+  const { pull, head } = data;
+  const where = `${head} (${pull.state}, base ${pull.base.ref})`;
+  const problems = [];
+  if (pull.base.ref !== "dev") problems.push("agents merge into dev only");
+  if (pull.merged_at) problems.push("already merged");
+  else if (pull.state !== "open") problems.push("closed without a merge");
+  if (pull.draft) problems.push("PR is a draft");
+  const headRepo = pull.head.repo?.full_name;
+  if (headRepo !== (pull.base.repo?.full_name ?? REPO))
+    problems.push(
+      `head is in ${headRepo ?? "an unknown repository"} (fork PR)`
+    );
+  if (expectedSha && expectedSha.toLowerCase() !== head.toLowerCase())
+    problems.push(
+      `you asked about ${expectedSha}; review and pin the current head`
+    );
+  if (
+    typeof pull.changed_files === "number" &&
+    data.files.length !== pull.changed_files
+  )
+    problems.push(
+      `file list incomplete (${data.files.length} of ${pull.changed_files})`
+    );
+  if (typeof pull.commits === "number" && data.commits.length !== pull.commits)
+    problems.push(
+      `commit list incomplete (${data.commits.length} of ${pull.commits})`
+    );
+  if (problems.length > 0) return result("head", "FAIL", where, problems);
+  return result("head", "PASS", where);
+}
+
+function latestRun(runs) {
+  return runs.reduce((latest, run) => (run.id > latest.id ? run : latest));
+}
+
+/** "pass" | "fail" | "pending" | "missing" for one required check name. */
+export function checkOutcome(name, checkRuns, statuses) {
+  const runs = checkRuns.filter((run) => run.name === name);
+  if (runs.length > 0) {
+    const run = latestRun(runs);
+    if (run.status !== "completed") return "pending";
+    return PASSING_CONCLUSIONS.has(run.conclusion) ? "pass" : "fail";
+  }
+  const status = statuses.find((entry) => entry.context === name);
+  if (!status) return "missing";
+  if (status.state === "success") return "pass";
+  return status.state === "pending" ? "pending" : "fail";
+}
+
+// 2. CI: the base branch's required checks plus the two gate jobs, on the head.
+// Names are matched without the reporting app's identity.
+export function checkCi(data, required = data.required) {
+  const names = [...new Set([...(required ?? []), ...GATE_CHECKS])].sort();
+  const outcomes = names.map((name) => [
+    name,
+    checkOutcome(name, data.checkRuns, data.statuses),
+  ]);
+  const running = data.checkRuns.some((run) => run.status !== "completed");
+  const waiting = (outcome) =>
+    outcome === "pending" || (outcome === "missing" && running);
+  const problems = outcomes
+    .filter(([, outcome]) => outcome !== "pass")
+    .map(([name, outcome]) => `${name}: ${outcome}`);
+  const details = [];
+  if (required === null)
+    details.push(
+      "required checks unknown (infra/github/rulesets.json on the base branch unreadable)"
+    );
+  const otherFailures = data.checkRuns
+    .filter((run) => !names.includes(run.name))
+    .filter((run) => run.status === "completed")
+    .filter((run) => !PASSING_CONCLUSIONS.has(run.conclusion))
+    .map((run) => run.name);
+  if (otherFailures.length > 0)
+    details.push(
+      `INFO non-required checks not green: ${[...new Set(otherFailures)].join(", ")}`
+    );
+  const notGreen = outcomes.filter(([, outcome]) => outcome !== "pass");
+  if (
+    required !== null &&
+    notGreen.length > 0 &&
+    notGreen.every(([, outcome]) => waiting(outcome))
+  )
+    return result(
+      "ci",
+      "WAIT",
+      `${notGreen.length} required checks still running on ${short(data.head)}; wait, do not fix`,
+      [...problems, ...details]
+    );
+  if (problems.length > 0 || required === null)
+    return result(
+      "ci",
+      "FAIL",
+      `${problems.length} of ${names.length} required checks not green on ${short(data.head)}`,
+      [...problems, ...details]
+    );
+  return result(
+    "ci",
+    "PASS",
+    `${names.length} required checks green on ${short(data.head)}`,
+    details
+  );
+}
+
+export function riskLabel(labels) {
+  const tiers = labels
+    .map((label) => RISK_LABEL.exec(label.name)?.[1])
+    .filter(Boolean);
+  if (tiers.length === 0) return null;
+  return tiers.reduce((top, tier) =>
+    RISK_RANK[tier] > RISK_RANK[top] ? tier : top
+  );
+}
+
+// 3. Risk tier: the label is at least what the paths say.
+export function checkRiskTier(data) {
+  const computed = riskTier(filePaths(data.files));
+  const label = riskLabel(data.pull.labels ?? []);
+  const reasons = computed.reasons.slice(0, 5);
+  if (label === null)
+    return result(
+      "risk-tier",
+      "FAIL",
+      `no risk:* label; the paths say risk:${computed.tier}`,
+      reasons
+    );
+  if (RISK_RANK[label] < RISK_RANK[computed.tier])
+    return result(
+      "risk-tier",
+      "FAIL",
+      `label risk:${label} is below the computed risk:${computed.tier}`,
+      reasons
+    );
+  return result(
+    "risk-tier",
+    "PASS",
+    `label risk:${label}, paths say risk:${computed.tier}`
+  );
+}
+
+/** The last "Verdict:" line of a record, or null. */
+export function lastVerdict(body) {
+  const text = stripComments(body);
+  const verdicts = [...text.matchAll(VERDICT_LINE)].map((match) =>
+    match[1].replace(MARKDOWN, "").trim()
+  );
+  return verdicts.at(-1) ?? null;
+}
+
+/** A clean verdict; one that names a sha must name the reviewed head. */
+export function cleanVerdict(verdict, head) {
+  if (!(typeof verdict === "string" && CLEAN_VERDICT.test(verdict)))
+    return false;
+  const named = SHA_IN_VERDICT.exec(verdict)?.[1]?.toLowerCase();
+  return named === undefined || named === (head ?? "").toLowerCase();
+}
+
+/**
+ * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
+ * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
+ */
+export function parseRecord(body) {
+  const text = stripComments(body);
+  const cross = CROSS_HEADING.exec(text);
+  if (!(cross || FRESH_HEADING.test(text))) return null;
+  const kind = cross ? "cross" : "fresh";
+  // The format requires its own Reviewer: line; the heading's name alone is
+  // not enough for a record to count.
+  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? null;
+  return {
+    head: HEAD_LINE.exec(text)?.[1]?.toLowerCase() ?? null,
+    kind,
+    reviewer:
+      reviewer && ROLE_NAME.test(reviewer) ? reviewer.toLowerCase() : null,
+    verdict: lastVerdict(text),
+  };
+}
+
+/** Member-written comments and review bodies, oldest first. */
+function memberRecords(data) {
+  return [
+    ...data.issueComments.map((comment) => ({
+      ...comment,
+      at: comment.created_at,
+    })),
+    ...data.reviews.map((review) => ({ ...review, at: review.submitted_at })),
+  ]
+    .filter(trusted)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+
+/** The latest record of `kind` for the head, one per reviewer. */
+function latestPerReviewer(data, kind) {
+  const latest = new Map();
+  for (const record of memberRecords(data)) {
+    const parsed = parseRecord(record.body);
+    if (
+      parsed?.kind === kind &&
+      parsed.reviewer &&
+      parsed.head === data.head.toLowerCase()
+    )
+      latest.set(parsed.reviewer, { ...parsed, url: record.html_url });
+  }
+  return [...latest.values()];
+}
+
+function judge(name, records, missing) {
+  if (records.length === 0) return result(name, "FAIL", missing);
+  const blocking = records.filter(
+    (record) => !cleanVerdict(record.verdict, record.head)
+  );
+  const lines = records.map((record) =>
+    `${record.reviewer}: Verdict: ${record.verdict ?? "(none)"} ${record.url ?? ""}`.trim()
+  );
+  if (blocking.length > 0)
+    return result(
+      name,
+      "FAIL",
+      `${blocking.length} reviewer(s) without a clean verdict for the head`,
+      lines
+    );
+  return result(
+    name,
+    "PASS",
+    `clean: ${records.map((record) => record.reviewer).join(", ")}`,
+    lines
+  );
+}
+
+const DECISIONS = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
+
+/** Members whose latest GitHub review decision still requests changes. */
+export function changesRequested(data) {
+  const latest = new Map();
+  for (const review of [...data.reviews]
+    .filter((entry) => trusted(entry) && DECISIONS.has(entry.state))
+    .sort((a, b) =>
+      String(a.submitted_at).localeCompare(String(b.submitted_at))
+    ))
+    latest.set(review.user.login, review);
+  return [...latest.values()]
+    .filter((review) => review.state === "CHANGES_REQUESTED")
+    .map((review) => review.user.login);
+}
+
+// 4. Fresh-context review: the latest record per reviewer for the head is
+// clean, and no member's GitHub review still requests changes.
+export function checkFreshReview(data) {
+  const verdict = judge(
+    "fresh-review",
+    latestPerReviewer(data, "fresh"),
+    `no member's review record has "Reviewer:", "Head: ${data.head}" and "Verdict:" lines`
+  );
+  const requesting = changesRequested(data);
+  if (requesting.length === 0) return verdict;
+  return result(
+    "fresh-review",
+    "FAIL",
+    `changes requested by ${requesting.join(", ")}`,
+    [
+      ...(verdict.status === "FAIL" ? [verdict.summary] : []),
+      ...verdict.details,
+    ]
+  );
+}
+
+/** Codex app reviews on the head, as records (APPROVED counts as clean). */
+function appRecords(data) {
+  return data.reviews
+    .filter(
+      (review) =>
+        review.user?.type === "Bot" &&
+        review.user.login === CODEX_APP_LOGIN &&
+        review.commit_id === data.head
+    )
+    .sort((a, b) =>
+      String(a.submitted_at).localeCompare(String(b.submitted_at))
+    )
+    .map((review) => ({
+      head: review.commit_id,
+      reviewer: review.user.login,
+      url: review.html_url,
+      verdict: appVerdict(review),
+    }))
+    .slice(-1);
+}
+
+/** A requested change always blocks, whatever the review body says. */
+function appVerdict(review) {
+  if (review.state === "CHANGES_REQUESTED") return "changes requested";
+  if (review.state === "APPROVED") return "approved";
+  return lastVerdict(review.body);
+}
+
+/** "claude" | "codex" | null: the model family that wrote the PR. */
+export function authorFamily(pull) {
+  const line = AUTHOR_LINE.exec(stripComments(pull.body));
+  if (line) return line[1].toLowerCase();
+  return CODEX_BRANCH.test(pull.head?.ref ?? "") ? "codex" : null;
+}
+
+// Claude reviewers are the role briefs in .claude/agents that review, plus
+// "claude" itself. Any other name has no known family and never counts as a
+// cross-family review.
+const CLAUDE_REVIEWERS = new Set([
+  "claude",
+  "code-reviewer",
+  "security-reviewer",
+]);
+
+/** "claude" | "codex" | null: the family a reviewer name belongs to. */
+export function reviewerFamily(reviewer) {
+  const name = (reviewer ?? "").toLowerCase();
+  if (name === "codex" || name === CODEX_APP_LOGIN) return "codex";
+  return CLAUDE_REVIEWERS.has(name) ? "claude" : null;
+}
+
+const SECURITY_REVIEW_LINE =
+  /^Security review: no open findings \(([^,()\n]+),\s*([0-9a-f]{40})\)\s*$/gimu;
+
+/**
+ * The hook's line check proves the format and head; risk:high also needs the
+ * named reviewer to be the security reviewer (AGENTS.md), not any reviewer.
+ * Returns the missing line, or undefined when one names security-reviewer.
+ */
+export function securityReviewerMissing(body, head) {
+  const wanted = (head ?? "").toLowerCase();
+  for (const [, reviewer, sha] of (body ?? "").matchAll(SECURITY_REVIEW_LINE))
+    if (
+      sha.toLowerCase() === wanted &&
+      reviewer.trim().toLowerCase() === "security-reviewer"
+    )
+      return;
+  return `Security review: no open findings (security-reviewer, ${head})`;
+}
+
+// 5. risk:high: Security line in the body and a clean review by the family
+// that did not write the PR.
+export function checkHighRisk(data) {
+  if (riskLabel(data.pull.labels ?? []) !== "high")
+    return result("high-risk", "SKIP", "not risk:high");
+  const body = stripComments(data.pull.body);
+  const missing = missingReviewLines(body, data.head);
+  const security =
+    missing.find((line) => line.startsWith("Security review")) ??
+    securityReviewerMissing(body, data.head);
+  const author = authorFamily(data.pull);
+  const records = [...latestPerReviewer(data, "cross"), ...appRecords(data)];
+  const crossFamily = records.filter((record) => {
+    const family = reviewerFamily(record.reviewer);
+    return author !== null && family !== null && family !== author;
+  });
+  const cross =
+    author === null
+      ? result(
+          "high-risk",
+          "FAIL",
+          'the author family is unknown: add "Author: claude" or "Author: codex" to the PR body (or use a codex/ branch)'
+        )
+      : judge(
+          "high-risk",
+          crossFamily,
+          `no clean ${author === "claude" ? "Codex" : "Claude"} "Cross-family review: <reviewer>" record (or Codex app review) for ${data.head}; author family ${author}`
+        );
+  const details = [...cross.details];
+  if (cross.status === "FAIL") details.unshift(cross.summary);
+  const sameFamily = records.length - crossFamily.length;
+  if (author !== null && sameFamily > 0)
+    details.push(
+      `INFO ${sameFamily} record(s) from the author's own family (${author}) do not count`
+    );
+  if (security)
+    details.unshift(`PR body lacks, alone on its line: ${security}`);
+  if (security || cross.status === "FAIL")
+    return result("high-risk", "FAIL", "risk:high reviews incomplete", details);
+  return result(
+    "high-risk",
+    "PASS",
+    `Security review line names the head; cross-family ${cross.summary}`,
+    details
+  );
+}
+
+/** Does the comment's label line carry a CodeRabbit finding marker? */
+export function hasFindingMarker(body) {
+  const label = stripComments(body)
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  return FINDING_MARKER.test(label ?? "");
+}
+
+/** "critical" | "major" | "minor" | "trivial" | "nitpick" | "unknown". */
+export function severity(body) {
+  const header = stripComments(body)
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith("<!--"));
+  const text = stripTags(header ?? "", " ");
+  return SEVERITY.exec(text)?.[1]?.toLowerCase() ?? "unknown";
+}
+
+function findingTitle(body) {
+  const bold = (body ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => BOLD_LINE.test(line))
+    .at(0);
+  return (bold ?? "").replace(MARKDOWN, "").slice(0, 90);
+}
+
+/** The findings one CodeRabbit review body lists, in every known format. */
+export function parseReviewBody(review) {
+  const text = (review.body ?? "").replace(QUOTE_PREFIX, "");
+  const found = [];
+  for (const [, level, title, path, lines] of text.matchAll(BODY_FINDING))
+    found.push({
+      key: `${path}:${lines}`,
+      kind: "outside diff",
+      level,
+      path,
+      title: stripTags(title, ""),
+    });
+  const files = [...text.matchAll(ADDITIONAL_FILE)];
+  const sections = [...text.matchAll(SECTION_COUNT)];
+  files.forEach((file, index) => {
+    const section_ =
+      sections.filter((entry) => entry.index < file.index).at(-1)?.[1] ??
+      "file comments";
+    const end = files[index + 1]?.index ?? text.length;
+    const section = text.slice(file.index, end);
+    for (const item of section.matchAll(ADDITIONAL_ITEM)) {
+      const rest = section.slice(item.index + item[0].length);
+      found.push({
+        file: file.index,
+        key: `${file[1]}:${item[1]}`,
+        kind: "file",
+        section: section_.toLowerCase(),
+        level: item[2],
+        path: file[1],
+        title: findingTitle(rest),
+      });
+    }
+  });
+  [...text.matchAll(ARCHITECTURE_ITEM)].forEach((item, index) => {
+    found.push({
+      key: `architecture:${review.id}:${index + 1}`,
+      kind: "architecture",
+      level: item[1],
+      path: undefined,
+      title: item[2],
+    });
+  });
+  return found.map((entry) => ({
+    ...entry,
+    created_at: review.submitted_at,
+    level: entry.level.toLowerCase(),
+    review: review.id,
+    title: entry.title.slice(0, 90),
+  }));
+}
+
+/**
+ * Why a CodeRabbit review body may hold findings the parser missed: each
+ * section's own count, and every Major or Critical label, must match what was
+ * read. Empty when the whole body was read.
+ */
+export function bodyMismatches(review) {
+  const text = (review.body ?? "").replace(QUOTE_PREFIX, "");
+  const parsed = parseReviewBody(review);
+  const of = (kind) => parsed.filter((entry) => entry.kind === kind);
+  const blocking = (kind) =>
+    of(kind).filter((entry) => BLOCKING_SEVERITIES.has(entry.level)).length;
+  const problems = [];
+  const expect = (what, listed, read) => {
+    if (listed !== read)
+      problems.push(`${what}: ${listed} listed, ${read} read`);
+  };
+  const sectionTotal = [...text.matchAll(SECTION_COUNT)].reduce(
+    (sum, entry) => sum + Number(entry[2]),
+    0
+  );
+  expect("per-file comments", sectionTotal, of("file").length);
+  for (const [what, pattern, kind] of [
+    ["outside-diff comments", OUTSIDE_COUNT, "outside diff"],
+    ["architecture findings", ARCHITECTURE_COUNT, "architecture"],
+  ]) {
+    const listed = pattern.exec(text)?.[1];
+    if (listed !== undefined) expect(what, Number(listed), of(kind).length);
+    else if (kind === "outside diff" && text.includes("Outside diff range"))
+      expect(what, "some", of(kind).length);
+  }
+  for (const file of text.matchAll(ADDITIONAL_FILE))
+    expect(
+      `comments in ${file[1]}`,
+      Number(file[2]),
+      of("file").filter((entry) => entry.file === file.index).length
+    );
+  expect(
+    "Major/Critical icons",
+    (text.match(BLOCKING_ICON) ?? []).length,
+    2 * blocking("outside diff") + blocking("file")
+  );
+  expect(
+    "Major/Critical bold labels",
+    (text.match(BLOCKING_BOLD) ?? []).length,
+    blocking("architecture")
+  );
+  return problems;
+}
+
+/** CodeRabbit reviews whose body holds findings the parser missed. */
+export function unparsedBodies(reviews) {
+  return reviews
+    .filter((review) => review.user?.login === CODERABBIT)
+    .map((review) => ({ problems: bodyMismatches(review), review }))
+    .filter(({ problems }) => problems.length > 0);
+}
+
+/** Findings listed in CodeRabbit review bodies, one per key, at their latest report. */
+export function bodyFindings(reviews) {
+  const findings = new Map();
+  const ordered = [...reviews]
+    .filter((review) => review.user?.login === CODERABBIT)
+    .sort((a, b) =>
+      String(a.submitted_at).localeCompare(String(b.submitted_at))
+    );
+  for (const finding of ordered.flatMap(parseReviewBody)) {
+    const known = findings.get(finding.key);
+    // A finding CodeRabbit reports again is still open on that later head,
+    // so it counts from its latest report: an answer given before the repeat
+    // does not settle it. A repeat never lowers the severity.
+    if (!known || SEVERITY_RANK[finding.level] >= SEVERITY_RANK[known.level])
+      findings.set(finding.key, finding);
+    else
+      findings.set(finding.key, { ...known, created_at: finding.created_at });
+  }
+  return [...findings.values()];
+}
+
+/** Answer lines in members' PR comments: [{ key, text, at }]. */
+function answerLines(data) {
+  return data.issueComments.filter(trusted).flatMap((comment) =>
+    [...stripComments(comment.body).matchAll(ANSWER_LINE)].map((match) => ({
+      at: comment.created_at,
+      key: match[1].replace(SPACES, " ").toLowerCase(),
+      text: match[2].trim(),
+    }))
+  );
+}
+
+/** How one answer text settles a finding, or null when it does not. */
+function settles(text, finding, data) {
+  const match = FIXED_IN.exec(text);
+  const fixed = match?.[1]?.toLowerCase();
+  if (fixed) {
+    const commit = data.commits.find((entry) =>
+      entry.sha.toLowerCase().startsWith(fixed)
+    );
+    const date =
+      commit?.commit?.committer?.date ?? commit?.commit?.author?.date;
+    if (!(commit && after(date, finding.created_at))) return null;
+    // The fix may live in another file (a test, a caller) when the answer
+    // names it: "Fixed in <sha> (<path>)".
+    // A finding with no file (an architecture note) cannot be proven fixed by
+    // a commit alone: the answer must name the changed path, or give a
+    // reasoned disposition instead.
+    const path = match[2] ?? finding.path;
+    if (path === undefined) return null;
+    if (!data.commitFiles(commit.sha)?.has(path)) return null;
+    return match[2]
+      ? `fixed in ${short(commit.sha)} (${match[2]})`
+      : `fixed in ${short(commit.sha)}`;
+  }
+  return DECLINED.test(text) ? text.slice(0, 80) : null;
+}
+
+/** How a CodeRabbit finding was answered, or null when it was not. */
+export function answer(finding, data, keys) {
+  // Thread replies answer the thread's root finding only; a finding CodeRabbit
+  // posted as a reply needs an answer line that names its own id.
+  const thread = finding.in_reply_to_id ? undefined : finding.id;
+  const replies = data.reviewComments
+    .filter(
+      (reply) =>
+        thread !== undefined &&
+        reply.in_reply_to_id === thread &&
+        reply.id !== finding.id &&
+        trusted(reply) &&
+        after(reply.created_at, finding.created_at)
+    )
+    .map((reply) => stripComments(reply.body));
+  const lines = answerLines(data)
+    .filter(
+      (line) =>
+        keys.map((key) => key.toLowerCase()).includes(line.key) &&
+        after(line.at, finding.created_at)
+    )
+    .map((line) => line.text);
+  for (const text of [...replies, ...lines]) {
+    const how = settles(text, finding, data);
+    if (how) return how;
+  }
+  return null;
+}
+
+/** Every CodeRabbit finding as { level, line, how } (how is null when unanswered). */
+function coderabbitFindings(data) {
+  const inline = data.reviewComments
+    .filter(
+      (comment) =>
+        comment.user?.login === CODERABBIT &&
+        (!comment.in_reply_to_id || hasFindingMarker(comment.body))
+    )
+    .map((finding) => {
+      // Unreadable severity fails closed only on a finding's label line; any
+      // other CodeRabbit comment is a note.
+      const level = hasFindingMarker(finding.body)
+        ? severity(finding.body)
+        : "note";
+      const where = `${finding.path}:${finding.line ?? finding.original_line ?? "?"} (comment ${finding.id})`;
+      return {
+        how: answer(finding, data, [String(finding.id)]),
+        level,
+        line: `${level} ${where} ${findingTitle(finding.body)}`.trim(),
+      };
+    });
+  const outside = bodyFindings(data.reviews).map((finding) => ({
+    how: answer(finding, data, [finding.key]),
+    level: finding.level,
+    line: `${finding.level} ${finding.key} (review ${finding.review}, ${finding.section ?? finding.kind}) ${finding.title}`,
+  }));
+  return [...inline, ...outside];
+}
+
+/**
+ * Has CodeRabbit reviewed the head? { state, title }, state one of:
+ * "done" (its review of the head, or its check finished with success),
+ * "running", "none" (nothing reported yet), "skipped" (its check finished
+ * without a review: paused, cancelled, skipped or neutral) or "failed".
+ * Live data, 1 Dec 2026: after about five reviews CodeRabbit pauses and marks
+ * each new head "skipped / Review paused" until someone asks for a review.
+ */
+export function coderabbitState(data) {
+  if (
+    data.reviews.some(
+      (review) =>
+        review.user?.login === CODERABBIT && review.commit_id === data.head
+    )
+  )
+    return { state: "done" };
+  const runs = data.checkRuns.filter(
+    (run) => run.name === CODERABBIT_CHECK && run.app?.slug === CODERABBIT_APP
+  );
+  if (runs.length === 0) return { state: "none" };
+  const run = latestRun(runs);
+  const title = run.output?.title ?? run.conclusion ?? "";
+  if (run.status !== "completed") return { state: "running", title };
+  if (run.conclusion === "success") return { state: "done", title };
+  if (run.conclusion === "failure" || run.conclusion === "timed_out")
+    return { state: "failed", title };
+  return { state: "skipped", title };
+}
+
+/** Has the head's "CI Success" job finished (whatever its result)? */
+function ciFinished(data) {
+  const runs = data.checkRuns.filter((run) => run.name === "CI Success");
+  return runs.length > 0 && latestRun(runs).status === "completed";
+}
+
+// 6. CodeRabbit: it reviewed the head, and every Major, Critical or unreadable
+// finding is answered.
+/** Sort findings into blocking failures and INFO lines, with a summary. */
+function sortFindings(findings) {
+  const failures = [];
+  const info = [];
+  const counts = {};
+  for (const { how, level, line } of findings) {
+    counts[level] = (counts[level] ?? 0) + 1;
+    const blocking = BLOCKING_SEVERITIES.has(level) || level === "unknown";
+    if (!blocking && how === null) info.push(`INFO ${line}`);
+    else if (blocking && how !== null)
+      info.push(`INFO answered: ${line} -> ${how}`);
+    else if (level === "unknown")
+      failures.push(`${line}: severity unreadable, read it and answer it`);
+    else if (blocking) failures.push(line);
+  }
+  const counted = Object.entries(counts)
+    .map(([level, count]) => `${count} ${level}`)
+    .join(", ");
+  const summary = `${findings.length} findings${counted ? ` (${counted})` : ""}`;
+  return { failures, info, summary };
+}
+
+export function checkCodeRabbit(data) {
+  const sorted = sortFindings(coderabbitFindings(data));
+  const { info, summary } = sorted;
+  const failures = [...sorted.failures];
+  for (const { problems, review } of unparsedBodies(data.reviews)) {
+    const how = answer(
+      { created_at: review.submitted_at, path: undefined },
+      data,
+      [`review ${review.id}`]
+    );
+    if (how)
+      info.push(
+        `INFO unparsed CodeRabbit body (review ${review.id}) answered -> ${how}`
+      );
+    else
+      failures.unshift(
+        `unparsed CodeRabbit body (review ${review.id}; ${problems.join("; ")}): read every finding in it, then answer "CodeRabbit review ${review.id}: Fixed in <sha>", "Not applicable: <reason>" or "Won't fix: <reason>"`
+      );
+  }
+  const config = data.config?.coderabbit ?? "required";
+  const { state, title } = coderabbitState(data);
+  const ask = `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
+  if (config !== "off" && (state === "failed" || state === "skipped"))
+    failures.unshift(
+      `CodeRabbit did not review ${short(data.head)} (${state}: ${title}); ${ask}`
+    );
+  if (config !== "off" && state === "none" && ciFinished(data))
+    failures.unshift(
+      `CodeRabbit has not reviewed ${short(data.head)} and CI has finished; ${ask}`
+    );
+  if (failures.length > 0)
+    return result(
+      "coderabbit",
+      "FAIL",
+      `${failures.length} Major/Critical/unreadable unanswered or unparsed; ${summary}`,
+      [...failures, ...info]
+    );
+  if (config === "off")
+    return result(
+      "coderabbit",
+      "SKIP",
+      `CodeRabbit is off in scripts/agents/review-gate.json on ${data.pull.base.ref}; ${summary}`,
+      info
+    );
+  if (state !== "done")
+    return result(
+      "coderabbit",
+      "WAIT",
+      `CodeRabbit has not finished reviewing ${short(data.head)} (${state}); wait, do not fix`,
+      info
+    );
+  return result("coderabbit", "PASS", summary, info);
+}
+
+function firstLine(body) {
+  return (
+    (body ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !line.startsWith("<!--")) ?? ""
+  ).slice(0, 140);
+}
+
+// 7. Commits: no co-author trailers (owner rule).
+export function checkCommits(data) {
+  const offenders = data.commits
+    .filter((commit) => CO_AUTHOR.test(commit.commit?.message ?? ""))
+    .map(
+      (commit) => `${short(commit.sha)} ${firstLine(commit.commit.message)}`
+    );
+  if (offenders.length > 0)
+    return result(
+      "commits",
+      "FAIL",
+      `${offenders.length} commit(s) carry a Co-Authored-By trailer`,
+      offenders
+    );
+  return result(
+    "commits",
+    "PASS",
+    `${data.commits.length} commits, no co-author trailer`
+  );
+}
+
+/**
+ * Ask the safety hook itself how it would treat a merge of one path, so the
+ * gate and the hook can never disagree about the owner-merge lists.
+ * "owner" | "agent-rules" | "ordinary", or the hook's own message.
+ */
+export function classifyPath(path, head, find = findBlockedPattern) {
+  const message = find(
+    `gh pr merge 1 --repo ${REPO} --merge --match-head-commit ${head}`,
+    {
+      lookupBase: () => "dev",
+      lookupBody: () => "",
+      lookupFiles: () => [path],
+      lookupHead: () => head,
+    }
+  );
+  if (message === undefined) return "ordinary";
+  if (OWNER_ONLY_MESSAGE.test(String(message))) return "owner";
+  if (AGENT_RULES_MESSAGE.test(String(message))) return "agent-rules";
+  return String(message);
+}
+
+// 8. Enforcement and agent-rules paths: the owner merges.
+export function checkOwnerPaths(data, find = findBlockedPattern) {
+  const groups = { "agent-rules": [], other: [], owner: [] };
+  for (const path of filePaths(data.files)) {
+    const kind = classifyPath(path, data.head, find);
+    if (kind === "ordinary") continue;
+    if (kind in groups) groups[kind].push(path);
+    else groups.other.push(`${path}: ${kind}`);
+  }
+  if (groups.other.length > 0)
+    return result(
+      "owner-paths",
+      "FAIL",
+      "the safety hook refused paths for an unexpected reason",
+      groups.other
+    );
+  const details = [
+    ...groups.owner.map((path) => `enforcement: ${path}`),
+    ...groups["agent-rules"].map((path) => `agent-rules: ${path}`),
+  ];
+  if (groups["agent-rules"].length > 0) {
+    const missing = missingReviewLines(
+      stripComments(data.pull.body),
+      data.head
+    );
+    for (const line of missing) details.push(`INFO body lacks: ${line}`);
+  }
+  if (details.length > 0)
+    return result(
+      "owner-paths",
+      "OWNER-MERGE",
+      "enforcement or agent-rules files changed; agents stop, the owner merges",
+      details.slice(0, 30)
+    );
+  return result("owner-paths", "PASS", "no enforcement or agent-rules files");
+}
+
+function exitCodeFor(results) {
+  if (results.some((entry) => entry.status === "OWNER-MERGE"))
+    return EXIT_OWNER_MERGE;
+  return results.some((entry) => ["FAIL", "WAIT"].includes(entry.status))
+    ? EXIT_FAIL
+    : 0;
+}
+
+export function runGate(number, { api, expectedSha, required, find } = {}) {
+  let data;
+  try {
+    data = loadPull(number, api ?? makeApi());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const report = [
+      result(
+        "load",
+        "FAIL",
+        `could not read PR #${number}: ${message.split("\n")[0]}`
+      ),
+    ];
+    return { exitCode: EXIT_FAIL, results: report };
+  }
+  const checks = [
+    () => checkHead(data, expectedSha),
+    () => checkCi(data, required === undefined ? data.required : required),
+    () => checkRiskTier(data),
+    () => checkFreshReview(data),
+    () => checkHighRisk(data),
+    () => checkCodeRabbit(data),
+    () => checkCommits(data),
+    () => checkOwnerPaths(data, find),
+  ];
+  const results = checks.map((check, index) => {
+    try {
+      return check();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return result(
+        `check-${index + 1}`,
+        "FAIL",
+        `could not check: ${message}`
+      );
+    }
+  });
+  return { exitCode: exitCodeFor(results), head: data.head, results };
+}
+
+function verdictLine(number, { exitCode, head, results }) {
+  if (exitCode === 0)
+    return `MERGE OK: gh pr merge ${number} --repo ${REPO} --merge --match-head-commit ${head}`;
+  if (exitCode === EXIT_OWNER_MERGE)
+    return "OWNER-MERGE: do not merge; tell the owner";
+  if (results.every((entry) => entry.status !== "FAIL"))
+    return "WAIT: CI or CodeRabbit is still running; wait and run the gate again, do not fix";
+  return "BLOCKED: fix or answer every FAIL, then run the gate again";
+}
+
+export function render(number, outcome) {
+  const { head, results } = outcome;
+  const lines = [`review-gate PR #${number}${head ? ` head ${head}` : ""}`];
+  for (const entry of results) {
+    lines.push(
+      `${entry.status.padEnd(11)} ${entry.name.padEnd(13)} ${entry.summary}`
+    );
+    for (const detail of entry.details)
+      lines.push(`${" ".repeat(14)}- ${detail}`);
+  }
+  lines.push(verdictLine(number, outcome));
+  return lines.join("\n");
+}
+
+export function parseArgs(argv) {
+  const [number, flag, sha] = argv;
+  if (!PR_NUMBER.test(number ?? ""))
+    throw new Error(
+      "Usage: review-gate.mjs <pr-number> [--sha <full head sha>]"
+    );
+  if (flag !== undefined && !(flag === "--sha" && FULL_SHA.test(sha ?? "")))
+    throw new Error("--sha takes the full 40-character head sha");
+  return { expectedSha: sha, number: Number(number) };
+}
+
+/**
+ * True when this file is the entry point, also when run through a symlink.
+ * When that cannot be decided the process exits 2, never a silent 0.
+ */
+function invokedDirectly() {
+  if (process.argv[1] === undefined) {
+    console.error(
+      "review-gate: no script path in argv; cannot tell how it was run"
+    );
+    process.exitCode = 2;
+    return false;
+  }
+  try {
+    return (
+      realpathSync(process.argv[1]) ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch (error) {
+    console.error(
+      `review-gate: cannot resolve ${process.argv[1]}: ${error instanceof Error ? error.message : error}`
+    );
+    process.exitCode = 2;
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
+  try {
+    const { number, expectedSha } = parseArgs(process.argv.slice(2));
+    const outcome = runGate(number, { expectedSha });
+    console.log(render(number, outcome));
+    process.exitCode = outcome.exitCode;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 2;
+  }
+}
