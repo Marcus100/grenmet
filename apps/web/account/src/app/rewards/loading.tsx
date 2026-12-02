@@ -1,10 +1,17 @@
+import {
+  AccountPageSkeleton,
+  SkeletonSection,
+} from "@/components/account-page-skeleton";
+
 export default function Loading() {
   return (
-    <output aria-live="polite" className="block space-y-4 py-6">
-      <span className="sr-only">Loading your rewards…</span>
-      <div className="bg-muted h-6 w-1/3 animate-pulse rounded" />
-      <div className="bg-muted h-24 animate-pulse rounded" />
-      <div className="bg-muted h-24 animate-pulse rounded" />
-    </output>
+    <AccountPageSkeleton
+      current="rewards"
+      description="Stamps you earn by going to real events, shops and venues. They have no cash value and can't be transferred."
+      label="your rewards"
+      title="Rewards"
+    >
+      <SkeletonSection rows={2} title="Your cards" />
+    </AccountPageSkeleton>
   );
 }
