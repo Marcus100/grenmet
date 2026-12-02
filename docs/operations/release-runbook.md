@@ -9,10 +9,11 @@ local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR has one rule
 (owner, 29 Nov 2026, replacing the 14 Nov "only when the owner asks" rule): the
 Scrum Master (the coordinating agent session) opens it, with a recap, at the
-Wednesday 17:00 release cut, or when the owner asks for a release on request
-(`docs/scrum.md` → Weekly release train). Agents keep landing work on `dev` and
-do not open the promotion PR after ordinary merges. Staging is checked the same
-evening and the owner makes the go or no-go call from 21:00 (owner, 1 Dec 2026). The
+09:00 and 17:00 cuts while `promote-staging.yml` is off, or when the owner asks
+for a release on request (`docs/scrum.md` → Daily release train; owner, 2 Dec
+2026). Agents keep landing work on `dev` and do not open the promotion PR after
+ordinary merges. Staging is checked the same evening and the owner makes the go
+or no-go call from 21:00 every night (owner, 1 and 2 Dec 2026). The
 owner merges into `staging` (agents do not arm auto-merge). Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
@@ -132,13 +133,13 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every day at 06:00 Grenada time
-  and arms auto-merge on it (staging only). Agents then do not open, edit or
+  creates or updates the `dev` to `staging` PR every day at 09:00 and 17:00
+  Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply when
   the automation is off.
-- The Scrum Master opens the promotion PR at the Wednesday 17:00 cut, or when
+- The Scrum Master opens the promotion PR at the 09:00 and 17:00 cuts, or when
   the owner asks for a release on request (`docs/scrum.md`), and creates or
   updates it with a recap. Agents do not open it on their own after ordinary
   merges into `dev`. Reuse an open PR.

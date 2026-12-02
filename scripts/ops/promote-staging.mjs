@@ -119,7 +119,7 @@ export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
     groups.set(pr.area, [...(groups.get(pr.area) ?? []), pr]);
   }
   const lines = [
-    `Automated daily promotion of \`dev\` into \`staging\` (${date}). Head: \`${sha.slice(0, 9)}\`.`,
+    `Automated promotion of \`dev\` into \`staging\` (${date}). Head: \`${sha.slice(0, 9)}\`.`,
     "",
     `## What this promotes (${described.length} PRs)`,
   ];
