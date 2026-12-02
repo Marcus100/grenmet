@@ -4,6 +4,7 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { FileAccess } from "./FileAccess.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
@@ -53,6 +54,8 @@ export type StorageGetFileStatus404 = ApiError;
  */
 export type StorageGetFileStatus422 = ValidationErrorResponse;
 
+export type StorageGetFileStatus429 = ApiError | ErrorMessage;
+
 export type StorageGetFileStatus503 = unknown;
 
 export type StorageGetFileOptions = {
@@ -68,6 +71,7 @@ export type StorageGetFileResponses = {
   "403": StorageGetFileStatus403;
   "404": StorageGetFileStatus404;
   "422": StorageGetFileStatus422;
+  "429": StorageGetFileStatus429;
   "503": StorageGetFileStatus503;
 };
 

@@ -19,6 +19,7 @@ import type {
   StorageGetFileStatus403,
   StorageGetFileStatus404,
   StorageGetFileStatus422,
+  StorageGetFileStatus429,
   StorageGetFileStatus503,
 } from "../models/StorageGetFile.js";
 
@@ -43,6 +44,7 @@ export function storageGetFileQueryOptions(
       | StorageGetFileStatus403
       | StorageGetFileStatus404
       | StorageGetFileStatus422
+      | StorageGetFileStatus429
       | StorageGetFileStatus503
     >,
     StorageGetFileStatus200,
@@ -62,7 +64,7 @@ export function storageGetFileQueryOptions(
 }
 
 /**
- * @description Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist.
+ * @description Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist. At most 120 a minute per account (429 after that).
  * @summary Get a short-lived link to a file
  * {@link /api/v1/storage/files/:file_id}
  */
@@ -89,6 +91,7 @@ export function useStorageGetFile<
           | StorageGetFileStatus403
           | StorageGetFileStatus404
           | StorageGetFileStatus422
+          | StorageGetFileStatus429
           | StorageGetFileStatus503
         >,
         TData,
@@ -124,6 +127,7 @@ export function useStorageGetFile<
       | StorageGetFileStatus403
       | StorageGetFileStatus404
       | StorageGetFileStatus422
+      | StorageGetFileStatus429
       | StorageGetFileStatus503
     >
   > & { queryKey: TQueryKey };

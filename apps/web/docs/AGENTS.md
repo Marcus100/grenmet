@@ -2,24 +2,27 @@
 
 Port **3002**. Hurricane preparedness plan — a static MDX documentation site for airport meteorological operations.
 
+## Static export (Cloudflare Pages)
+
+`output: "export"` writes `out/`. Cloudflare Pages builds it (`docs/deployment.md`, "Docs (static export)"). No sign-in, no cookies, no route handlers except the prerendered `llms.txt`, no server actions. Headers live in `public/_headers`; `scripts/pages-headers.mjs` adds the Sentry report endpoint after the build, and `scripts/verify-static-export.mjs` fails the build if `out/` is incomplete.
+
+- Build-time values: `NEXT_PUBLIC_*` is read when the site is built. The API origin is chosen in `scripts/static-export.mjs` (`CF_PAGES_BRANCH=main` → production API, every other build → staging API, `NEXT_PUBLIC_API_URL` overrides).
+- Feedback posts from the browser straight to FastAPI `/api/v1/feedback` (`src/lib/page-feedback.ts`); the API checks Turnstile.
+- `/search` reads `?q=` in the browser (`SearchResults.tsx`, inside Suspense).
+- Sign-in was removed for now (owner decision, 30 Nov 2026). Do not add a session or `/auth/*` routes; the `docs` client registration in the auth service is kept but unused here.
+
 ## Turbopack
 
-Runs Turbopack. Config file is `next.config.ts`. Do not add `--webpack`.
+`pnpm dev` runs Turbopack (`next.config.ts`). Do not add `--webpack`.
 
 ```bash
 pnpm dev    # runs: node scripts/generate-sections.mjs && next dev --turbopack --port 3002
-pnpm build  # runs: node scripts/generate-sections.mjs && next build --turbopack
+pnpm build  # generate sections, next build (static export), _headers, out/ check
 ```
-
-## Auth pattern
-
-"Sign in" with the Barrels account (ADR-0017): `AccountButton` in the header,
-routes `src/app/auth/{start,callback,me,logout}`, config `src/lib/auth-config.ts`
-(registry key `docs`). Off until `DOCS_SSO_CLIENT_SECRET` is set.
 
 ## Page feedback
 
-`Feedback.tsx` ("Was this page helpful?") posts `{ pagePath, helpful }` to `src/app/api/feedback/route.ts`, which validates (`src/lib/feedback.ts`) and proxies to FastAPI `POST /api/v1/feedback` with site key `docs`. Anonymous: no personal data is sent or stored. Tests: `pnpm --filter @barrelsgd/web-docs test`.
+`Feedback.tsx` ("Was this page helpful?") posts `{ pagePath, helpful, turnstileToken }` through `submitPageFeedback` to FastAPI `POST /api/v1/feedback` with site key `docs`. Anonymous: no personal data is sent or stored. Tests: `pnpm --filter @barrelsgd/web-docs test`.
 
 ## MDX pipeline — Content Collections
 

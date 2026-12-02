@@ -2,14 +2,21 @@
 
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from fastapi.responses import RedirectResponse
 
 from src.dependencies import SessionDep
-from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND, ResponseMap
+from src.openapi_responses import (
+    AUTHENTICATED,
+    CONFLICT,
+    NOT_FOUND,
+    RateLimitedBody,
+    ResponseMap,
+)
+from src.rate_limit import account_address, limiter
 from src.storage import service as storage
 from src.storage import uploads
-from src.storage.dependencies import UploadMember
+from src.storage.dependencies import RateLimitedUploadMember
 from src.storage.models import OrgUpload
 from src.storage.schemas import FileAccess, StoredFile, UploadRequest, UploadTicket
 
@@ -17,6 +24,28 @@ router = APIRouter(prefix="/storage", tags=["storage"])
 
 _UNAVAILABLE: ResponseMap = {503: {"description": "Uploads are not configured"}}
 _REJECTED: ResponseMap = {422: {"description": "Type, size or purpose not allowed"}}
+
+# Per signed-in account, not per address (#2346): web hosts call the API server-side,
+# so every visitor of a host shares its address. Starting an upload signs a PUT and
+# reserves bytes (``budget.py``), completing one copies the object, and a file link
+# signs a GET. Each names a fixed scope: slowapi otherwise counts per request path,
+# so every file id would get a bucket of its own.
+UPLOAD_START_LIMIT = "30/minute"
+UPLOAD_COMPLETE_LIMIT = "30/minute"
+FILE_LINK_LIMIT = "120/minute"
+_LIMITED: ResponseMap = {
+    429: {
+        "model": RateLimitedBody,
+        "description": "Too many requests from this account, or its daily upload "
+        "bytes are used up",
+    }
+}
+_LINKS_LIMITED: ResponseMap = {
+    429: {
+        "model": RateLimitedBody,
+        "description": "Too many requests from this account",
+    }
+}
 
 
 def _stored(row: OrgUpload) -> StoredFile:
@@ -42,13 +71,22 @@ def _stored(row: OrgUpload) -> StoredFile:
     description=(
         "Returns a short-lived presigned PUT for "
         "`org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the "
-        "content type and exact size. Send the bytes, then call `complete`."
+        "content type and exact size. Send the bytes, then call `complete`. At most "
+        "30 a minute per account, and the declared sizes count against a daily byte "
+        "budget per account (429 after either)."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND, **_REJECTED, **_UNAVAILABLE},
+    responses={**AUTHENTICATED, **NOT_FOUND, **_REJECTED, **_UNAVAILABLE, **_LIMITED},
+)
+@limiter.limit(
+    UPLOAD_START_LIMIT, key_func=account_address, scope="storage-upload-start"
 )
 async def create_upload(
-    session: SessionDep, context: UploadMember, body: UploadRequest
+    request: Request,
+    session: SessionDep,
+    context: RateLimitedUploadMember,
+    body: UploadRequest,
 ) -> UploadTicket:
+    _ = request
     row, url = await uploads.create_upload(session, context, body)
     await session.commit()
     return UploadTicket(
@@ -64,18 +102,29 @@ async def create_upload(
     "/uploads/{upload_id}/complete",
     response_model=StoredFile,
     summary="Confirm an organisation upload",
-    description="Checks the object exists with the declared type and size, then marks it complete.",
+    description=(
+        "Checks the object exists with the declared type and size, then marks it "
+        "complete. At most 30 a minute per account (429 after that)."
+    ),
     responses={
         **AUTHENTICATED,
         **NOT_FOUND,
         **CONFLICT,
         **_REJECTED,
         **_UNAVAILABLE,
+        **_LINKS_LIMITED,
     },
 )
+@limiter.limit(
+    UPLOAD_COMPLETE_LIMIT, key_func=account_address, scope="storage-upload-complete"
+)
 async def complete_upload(
-    session: SessionDep, context: UploadMember, upload_id: uuid.UUID
+    request: Request,
+    session: SessionDep,
+    context: RateLimitedUploadMember,
+    upload_id: uuid.UUID,
 ) -> StoredFile:
+    _ = request
     try:
         row, superseded_key = await uploads.complete_upload(session, context, upload_id)
     except uploads.UploadRejectedError:
@@ -97,13 +146,19 @@ async def complete_upload(
         "Presigned GET for a completed file of the caller's organisation. A file a "
         "platform product owns (operations and incident photos) also needs that "
         "product's read key, `opslog.entries.read` or `incidents.incidents.read`; "
-        "without it the answer is the same 404 as for a file that does not exist."
+        "without it the answer is the same 404 as for a file that does not exist. "
+        "At most 120 a minute per account (429 after that)."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND, **_UNAVAILABLE},
+    responses={**AUTHENTICATED, **NOT_FOUND, **_UNAVAILABLE, **_LINKS_LIMITED},
 )
+@limiter.limit(FILE_LINK_LIMIT, key_func=account_address, scope="storage-file-link")
 async def get_file(
-    session: SessionDep, context: UploadMember, file_id: uuid.UUID
+    request: Request,
+    session: SessionDep,
+    context: RateLimitedUploadMember,
+    file_id: uuid.UUID,
 ) -> FileAccess:
+    _ = request
     row = await uploads.private_read_url(session, context, file_id)
     if not storage.storage_service.is_configured:
         raise uploads.UploadsNotConfiguredError()

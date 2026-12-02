@@ -3,6 +3,7 @@
 import secrets
 
 import pytest
+from pydantic import SecretStr
 
 from src.auth import app_service, service
 from src.auth.config import auth_settings
@@ -21,8 +22,8 @@ async def seeded(monkeypatch, db_async):
     from src.auth.permissions import seed_permissions_and_roles_async
 
     await seed_permissions_and_roles_async(db_async)
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SECRET)
-    monkeypatch.setattr(auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
+    monkeypatch.setattr(auth_settings, "GAA_ADMIN_SSO_CLIENT_SECRET", SecretStr(SECRET))
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
 
 
@@ -205,7 +206,7 @@ async def test_information_sites_ask_to_join_then_join_instantly(
     async_client, db_async, seeded, monkeypatch
 ):
     _ = seeded
-    monkeypatch.setattr(auth_settings, "WEATHER_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "WEATHER_SSO_CLIENT_SECRET", SecretStr(SECRET))
     user = await _public_account(db_async)
     account = (await _sign_in(async_client))["session_token"]
     asked = await async_client.post(

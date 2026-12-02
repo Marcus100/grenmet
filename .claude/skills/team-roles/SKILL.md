@@ -1,6 +1,6 @@
 ---
 name: team-roles
-description: Runs multi-role engineering work with the repo's role briefs (planner, architect, api-engineer, web-engineer, qa-engineer, code-reviewer, security-reviewer) in Claude Code or Codex. Use when a task spans planning, API, web and tests, when the user says "use the planner", "get a review" or "split this by role", or when a change needs a fresh-context review before commit.
+description: Runs multi-role engineering work with the repo's role briefs (planner, architect, builder, api-engineer, web-engineer, qa-engineer, code-reviewer, security-reviewer) in Claude Code or Codex. Use when a task spans planning, API, web and tests, when the user says "use the planner", "get a review" or "split this by role", or when a change needs a fresh-context review before commit.
 ---
 
 # Team roles
@@ -18,6 +18,7 @@ The role briefs are plain Markdown in `.claude/agents/<role>.md`, identical for 
 | Tests from acceptance criteria, or a regression test | `qa-engineer` |
 | Review of a finished diff | `code-reviewer` |
 | Auth, permissions, public routes, CI or dependency changes | `security-reviewer` |
+| One whole task built end to end in its own worktree, stopping at an open PR | `builder` |
 
 Use only the roles the task needs. A small fix needs one role or none.
 

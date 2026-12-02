@@ -25,6 +25,7 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.bookings import paused
 from src.bookings.config import bookings_settings
+from src.utils.secret_value import secret_value
 
 from .app_subscription_transitions import move_app_subscription
 from .config import billing_settings
@@ -103,7 +104,7 @@ def purchasable_prices() -> list[str]:
     matches the live switch (``sk_live_`` when on, ``sk_test_`` when off) and the
     plan has a price id. Mirrors the gateway's key check, so a listed plan is
     never refused for its key."""
-    key = billing_settings.STRIPE_SECRET_KEY or ""
+    key = secret_value(billing_settings.STRIPE_SECRET_KEY)
     prefix = (
         LIVE_KEY_PREFIX if billing_settings.STRIPE_LIVE_ENABLED else TEST_KEY_PREFIX
     )

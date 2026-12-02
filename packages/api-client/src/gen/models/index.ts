@@ -30,10 +30,15 @@ export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
 export type { AdminActivation } from "./AdminActivation.js";
+export type { AdminOrganisationOption } from "./AdminOrganisationOption.js";
+export type { AdminPersonAssignment } from "./AdminPersonAssignment.js";
+export type { AdminPersonDetail } from "./AdminPersonDetail.js";
+export type { AdminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
+export { adminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
 export type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
 export type { AdminPersonPublic } from "./AdminPersonPublic.js";
-export type { AdminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
-export { adminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
+export type { AdminPersonRoleLink } from "./AdminPersonRoleLink.js";
+export type { AdminRoleHolder } from "./AdminRoleHolder.js";
 export type { AdminRoleHolderGrant } from "./AdminRoleHolderGrant.js";
 export type { AdminRolePublic } from "./AdminRolePublic.js";
 export type { AdmissionCreate } from "./AdmissionCreate.js";
@@ -230,6 +235,16 @@ export type {
   AuthAdminGrantRoleLinkStatus422,
 } from "./AuthAdminGrantRoleLink.js";
 export type {
+  AuthAdminListOrganisationsOptions,
+  AuthAdminListOrganisationsQuery,
+  AuthAdminListOrganisationsResponse,
+  AuthAdminListOrganisationsResponses,
+  AuthAdminListOrganisationsStatus200,
+  AuthAdminListOrganisationsStatus401,
+  AuthAdminListOrganisationsStatus403,
+  AuthAdminListOrganisationsStatus422,
+} from "./AuthAdminListOrganisations.js";
+export type {
   AuthAdminListPeopleOptions,
   AuthAdminListPeopleQuery,
   AuthAdminListPeopleResponse,
@@ -250,6 +265,18 @@ export type {
   AuthAdminListRoleAssignmentsStatus422,
 } from "./AuthAdminListRoleAssignments.js";
 export type {
+  AuthAdminListRoleHoldersOptions,
+  AuthAdminListRoleHoldersPath,
+  AuthAdminListRoleHoldersQuery,
+  AuthAdminListRoleHoldersResponse,
+  AuthAdminListRoleHoldersResponses,
+  AuthAdminListRoleHoldersStatus200,
+  AuthAdminListRoleHoldersStatus401,
+  AuthAdminListRoleHoldersStatus403,
+  AuthAdminListRoleHoldersStatus404,
+  AuthAdminListRoleHoldersStatus422,
+} from "./AuthAdminListRoleHolders.js";
+export type {
   AuthAdminListRolesOptions,
   AuthAdminListRolesQuery,
   AuthAdminListRolesResponse,
@@ -259,6 +286,17 @@ export type {
   AuthAdminListRolesStatus403,
   AuthAdminListRolesStatus422,
 } from "./AuthAdminListRoles.js";
+export type {
+  AuthAdminReadPersonOptions,
+  AuthAdminReadPersonPath,
+  AuthAdminReadPersonResponse,
+  AuthAdminReadPersonResponses,
+  AuthAdminReadPersonStatus200,
+  AuthAdminReadPersonStatus401,
+  AuthAdminReadPersonStatus403,
+  AuthAdminReadPersonStatus404,
+  AuthAdminReadPersonStatus422,
+} from "./AuthAdminReadPerson.js";
 export type {
   AuthAdminReadRoleOptions,
   AuthAdminReadRolePath,
@@ -1057,6 +1095,18 @@ export type {
   AuthSendEmailChangeCodeStatus422,
   AuthSendEmailChangeCodeStatus429,
 } from "./AuthSendEmailChangeCode.js";
+export type {
+  AuthStepUpSessionBody,
+  AuthStepUpSessionOptions,
+  AuthStepUpSessionResponse,
+  AuthStepUpSessionResponses,
+  AuthStepUpSessionStatus200,
+  AuthStepUpSessionStatus400,
+  AuthStepUpSessionStatus401,
+  AuthStepUpSessionStatus403,
+  AuthStepUpSessionStatus422,
+  AuthStepUpSessionStatus429,
+} from "./AuthStepUpSession.js";
 export type {
   AuthSuperuserInvitationCodeBody,
   AuthSuperuserInvitationCodeOptions,
@@ -9495,7 +9545,9 @@ export type { OutlookValuesDraft } from "./OutlookValuesDraft.js";
 export type { OvertimeBandPublic } from "./OvertimeBandPublic.js";
 export type { PageFeedbackAccepted } from "./PageFeedbackAccepted.js";
 export type { PageFeedbackCreate } from "./PageFeedbackCreate.js";
+export type { PaginatedResponseAdminOrganisationOption } from "./PaginatedResponseAdminOrganisationOption.js";
 export type { PaginatedResponseAdminPersonPublic } from "./PaginatedResponseAdminPersonPublic.js";
+export type { PaginatedResponseAdminRoleHolder } from "./PaginatedResponseAdminRoleHolder.js";
 export type { PaginatedResponseAdminRolePublic } from "./PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNotificationPublic.js";
@@ -11294,6 +11346,8 @@ export type { StatusReportSubmit } from "./StatusReportSubmit.js";
 export type { StatusStaffingEntry } from "./StatusStaffingEntry.js";
 export type { StatusStaffingPublic } from "./StatusStaffingPublic.js";
 export type { StatutoryTablesPublic } from "./StatutoryTablesPublic.js";
+export type { StepUpPublic } from "./StepUpPublic.js";
+export type { StepUpRequest } from "./StepUpRequest.js";
 export type { StockLevelListPublic } from "./StockLevelListPublic.js";
 export type { StockLevelPublic } from "./StockLevelPublic.js";
 export type { StockMovementCreate } from "./StockMovementCreate.js";
@@ -11312,6 +11366,7 @@ export type {
   StorageCompleteUploadStatus404,
   StorageCompleteUploadStatus409,
   StorageCompleteUploadStatus422,
+  StorageCompleteUploadStatus429,
   StorageCompleteUploadStatus503,
 } from "./StorageCompleteUpload.js";
 export type {
@@ -11325,6 +11380,7 @@ export type {
   StorageCreateUploadStatus403,
   StorageCreateUploadStatus404,
   StorageCreateUploadStatus422,
+  StorageCreateUploadStatus429,
   StorageCreateUploadStatus503,
 } from "./StorageCreateUpload.js";
 export type {
@@ -11338,6 +11394,7 @@ export type {
   StorageGetFileStatus403,
   StorageGetFileStatus404,
   StorageGetFileStatus422,
+  StorageGetFileStatus429,
   StorageGetFileStatus503,
 } from "./StorageGetFile.js";
 export type {
@@ -12740,6 +12797,7 @@ export type {
   WxwatchWeatherImageStatus403,
   WxwatchWeatherImageStatus404,
   WxwatchWeatherImageStatus422,
+  WxwatchWeatherImageStatus429,
 } from "./WxwatchWeatherImage.js";
 export type { ZoneCreate } from "./ZoneCreate.js";
 export type { ZoneUpdate } from "./ZoneUpdate.js";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import { InviteSuperuserForm } from "@/components/superuser-invitation-panels";
 import { SuperuserInvitationsSection } from "@/components/superuser-invitations-section";
 import { requireGate } from "@/lib/staff-gate";
@@ -36,6 +37,7 @@ export default async function SuperusersPage({
           {notice}
         </p>
       ) : null}
+      <StepUpPrompt code={code} />
       <section aria-labelledby="invite-heading" className="space-y-3">
         <h2 className="text-lg font-semibold" id="invite-heading">
           Invite superuser

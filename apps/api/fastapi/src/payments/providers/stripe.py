@@ -32,10 +32,12 @@ from src.payments.config import PaymentsConfig, payments_settings
 from src.payments.connect.config import connect_settings
 from src.payments.exceptions import (
     InvalidCallbackError,
+    PaymentsConflictError,
     ProviderRequestError,
     ProviderUnavailableError,
 )
 from src.payments.models import Intent, IntentStatus, ProviderKey
+from src.utils.secret_value import secret_value
 
 from .base import (
     EventKind,
@@ -278,6 +280,15 @@ def normalise_event(event: dict[str, Any]) -> ProviderEvent:
     return ProviderEvent(provider=key, event_id=event_id, kind=EventKind.IGNORED)
 
 
+def _is_idempotency_error(response: httpx.Response) -> bool:
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    return isinstance(error, dict) and error.get("type") == "idempotency_error"
+
+
 class StripeProvider:
     key = ProviderKey.STRIPE.value
     refund_api = True
@@ -285,7 +296,9 @@ class StripeProvider:
     def __init__(self, config: PaymentsConfig | None = None) -> None:
         self._config = config or payments_settings
         # Refuses a missing or non-test key before anything can be sent.
-        self._secret_key = require_test_key(self._config.STRIPE_SECRET_KEY)
+        self._secret_key = require_test_key(
+            secret_value(self._config.STRIPE_SECRET_KEY)
+        )
         #: Set inside ``batch()``: one HTTP client for every request in the block.
         self._client: httpx.AsyncClient | None = None
 
@@ -347,6 +360,12 @@ class StripeProvider:
                     "Stripe rejected a request",
                     extra={"path": path, "status_code": response.status_code},
                 )
+                if _is_idempotency_error(response):
+                    # The key was used before with other parameters (#2293).
+                    raise PaymentsConflictError(
+                        "This request was already sent with different details; "
+                        "start again with a new Idempotency-Key"
+                    )
             raise ProviderRequestError()
         try:
             body = response.json()
@@ -432,7 +451,7 @@ class StripeProvider:
         return PaymentStart(provider_ref=session_id, checkout_url=url)
 
     def verify_callback(self, headers: Mapping[str, str], body: bytes) -> ProviderEvent:
-        secret = self._config.STRIPE_WEBHOOK_SECRET
+        secret = secret_value(self._config.STRIPE_WEBHOOK_SECRET)
         if not secret or not secret.startswith(WHSEC_PREFIX):
             logger.error("Stripe webhook secret is missing or malformed")
             raise ProviderUnavailableError("Stripe webhooks are not configured")
@@ -466,6 +485,9 @@ class StripeProvider:
             "amount": str(amount_minor),
             "metadata[refund_id]": str(refund_id),
             "metadata[intent_id]": str(intent.id),
+            # Always sent, true or false: the exact request shape release v1.17.0
+            # sends, so a replay of one of its refunds under `refund-<id>` carries
+            # identical parameters (#2293).
             "metadata[requested_full_balance]": (
                 "true" if requested_full_balance else "false"
             ),

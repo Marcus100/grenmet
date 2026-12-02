@@ -8,6 +8,8 @@ export const ACCOUNT_PAGE_PATHS = [
   "/",
   "/access",
   "/apps",
+  "/organisations",
+  "/organisations/accept",
   "/rewards",
   "/security",
   "/security/password",
@@ -17,6 +19,20 @@ export const ACCOUNT_PAGE_PATHS = [
 
 export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];
 
+/**
+ * An organisation's own pages (rewards, venue code). The caller must have
+ * checked every id with `isOrganisationPathId`, so only `[A-Za-z0-9_-]` reaches
+ * the path and the host and the leading segments stay fixed.
+ */
+export type AccountOrganisationPath = `/organisations/${string}`;
+
+/** Organisation and venue ids are `org_<hex>`, slugs or UUIDs: letters, digits, `_` and `-`. */
+const PATH_ID = /^[A-Za-z0-9_-]{1,64}$/u;
+
+export function isOrganisationPathId(value: string): boolean {
+  return PATH_ID.test(value);
+}
+
 /** The account app's dev port (docs/ports.md); used only in development. */
 const DEV_ACCOUNT_URL = "http://localhost:3018";
 
@@ -25,7 +41,9 @@ const DEV_ACCOUNT_URL = "http://localhost:3018";
  * Production must set ACCOUNT_APP_URL: a redirect built from a guess would be
  * cached by browsers, so callers answer an error instead of redirecting.
  */
-export function accountPageUrl(path: AccountPagePath): string | null {
+export function accountPageUrl(
+  path: AccountPagePath | AccountOrganisationPath
+): string | null {
   const base =
     env.ACCOUNT_APP_URL ??
     (env.NODE_ENV === "development" ? DEV_ACCOUNT_URL : undefined);

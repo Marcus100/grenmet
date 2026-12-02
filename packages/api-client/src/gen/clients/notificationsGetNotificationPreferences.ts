@@ -11,7 +11,7 @@ import type {
 } from "../models/NotificationsGetNotificationPreferences.js";
 
 /**
- * @description Per notification: whether the signed-in person gets it in the bell and by email. Urgent notifications always appear in the bell.
+ * @description Per notification the signed-in person can receive: whether they get it in the bell and by email. Only notifications their employment, roles or organisation memberships make them a recipient of are listed (a member of the public sees only their own, such as tickets). Urgent notifications always appear in the bell.
  * @summary Read my bell and email preferences
  * {@link /api/v1/notifications/preferences}
  */

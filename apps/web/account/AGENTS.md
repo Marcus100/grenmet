@@ -3,8 +3,8 @@
 Port **3018**. A person's Barrels account at `account.barrels.gd` (ADR-0057): the
 profile (name, email, profile photo, account details, staff request), security
 (two-step sign-in, recovery codes, sign-in methods, email, password), sessions,
-my apps, my access (roles and permissions), rewards, and tickets. My
-organisations and the organisation rewards admin move here in a later slice. Sign-in stays on `auth.barrels.gd`
+my apps, my access (roles and permissions), rewards, tickets, my organisations
+and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 (`apps/web/auth`): this app never shows a password or code form.
 
 ## Auth pattern
@@ -12,11 +12,12 @@ organisations and the organisation rewards admin move here in a later slice. Sig
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
   `/auth/logout` ends this app's session only. Registry key `account`
-  (`apps/api/fastapi/src/auth/apps.py`). The callback returns 503 while the
-  secret is empty, so nobody can complete sign-in. That is the state on
-  production (14 Nov 2026): the secret is not set there, so sign-in is off. On
-  staging sign-in works; the account app asks no "Join" question, since its
-  default role is granted on first sign-in (#1335).
+  (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
+  2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
+  Whether `ACCOUNT_SSO_CLIENT_SECRET` is set on each host is unconfirmed: agents
+  cannot read it, so ask the owner. The callback returns 503 while the secret is
+  empty. The account app asks no "Join" question: its default role is granted on
+  first sign-in (#1335).
 - The session is a host-only `ACCOUNT_SESSION_COOKIE_NAME` cookie
   (`account_session`). `src/lib/session.ts` exchanges it for an app-scoped
   access token on the server; FastAPI checks the token on every call.
@@ -53,7 +54,7 @@ organisations and the organisation rewards admin move here in a later slice. Sig
 
 ```text
 src/app/
-  page.tsx                     ← profile: name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
+  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, card groups (every row links to its page; a row without `href` would show "Coming soon"), then the checklist, photo, Appearance (theme) and details; name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
@@ -62,7 +63,15 @@ src/app/
   access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
   rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
   tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
+  organisations/page.tsx       ← my memberships (`GET /organisations/mine`); "Manage rewards" only where `canManageRewards` does not get a 403
+  organisations/accept/page.tsx ← emailed invitation link (`?token=`, no-referrer); a form posts the token in the body (`organisations/actions.ts`, ADR-0022)
+  organisations/[organisationId]/rewards/page.tsx ← organisation rewards admin (owner/admin; `X-Barrels-Organisation` on every call): stamp cards, redemptions, venues, trails, achievements, challenges (`components/org-rewards/`, `lib/org-rewards*.ts`, `rewards/actions.ts`)
+  organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx ← venue check-in code; `venue-code-display.tsx` polls `api/organisations/.../qr-token/route.ts` every 30 s (proxy only, `no-store`; the code is a short-lived secret: never in a URL, log or redirect)
   staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
+  notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
+  delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
+  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
+  auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. If ending the sessions fails (anything but a 401), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -101,7 +110,21 @@ src/app/
   401 that arrives with that marker shows the section's inline message and does
   not redirect again (no sign-in loop). Other 4xx show the inline message without
   a report; anything else is reported with `reportError(error, "account-my-bookings")`.
-- `AccountNav` (Profile, My bookings) sits at the top of both pages.
+- `AccountPage` (title) inside `AccountShell` frames every inner page.
+
+## Shell and theme (#2313)
+
+- `AccountShell` (`components/account-shell.tsx`): header (mark, app launcher,
+  `AvatarMenu` with Theme and sign-out), left `AccountNav` from `lg` (icon tile
+  per section, filled active pill, Privacy/Terms/Help at the bottom), and an
+  "Account home" link instead of a sidebar on phones. Sections live in
+  `lib/account-sections.ts` (nav, phone card groups, search index).
+- Home search is client-side over `SEARCH_INDEX` (`lib/account-search.ts`).
+- Theme: `ThemeProvider` in `layout.tsx` and `ThemeChoice`/`ThemeMenuItems`
+  from `@barrelsgd/ui` (next-themes, localStorage `theme`, default System).
+- Icons come from `@barrelsgd/ui/lib/icons` (this app has no lucide dependency).
+- `AccountPage` is async (reads the session unless `identity` is passed), so
+  page tests mock `@/components/account-page`.
 
 ## Errors and telemetry
 
@@ -113,25 +136,23 @@ src/app/
 
 ## Not built yet (follow-ups)
 
-- My organisations and the organisation rewards admin (ADR-0057 step 3).
-  Security, password, sessions, apps, access, rewards and tickets are built
-  (#2272) and `auth` redirects its old paths to them.
+- Everything on the #2272 move list is built and `auth` redirects its old paths.
+  Delete my account and notification preferences shipped in slice 4.
 - Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
   origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
   `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
   Report-Only until a clean report window. Before enforcing, confirm that the
   deployed `STORAGE_ENDPOINT_URL` is `https://nyc3.digitaloceanspaces.com`
   (owner: the secret is not readable by agents).
-- Production go-live owner steps (#1335, ADR-0057 step 5): `render-env.py` and
-  `deploy.yml` already carry `ACCOUNT_SSO_CLIENT_SECRET` (PR #1360), but the
-  secret value is not set on production yet (owner). The Cloudflare origin-secret
-  rule must be re-applied for production (`scripts/production/cloudflare-origin-header.py
-  --environment production --apply`; the host list already includes `account`, done for
-  staging on 14 Nov 2026; `docs/operations/cloudflare-proxy.md`, step 3). The
-  Better Stack monitor for `account.barrels.gd/api/health` is not in
+- Go-live leftovers (#1335, ADR-0057 step 5): sign-in was reported live on
+  production (2 Dec 2026 audit, not re-verified). The audit did not confirm these,
+  so check before relying on them: the Cloudflare origin-secret rule for the
+  `account` host (`scripts/production/cloudflare-origin-header.py --environment
+  production --apply`, `docs/operations/cloudflare-proxy.md` step 3), and the Better
+  Stack monitor for `account.barrels.gd/api/health`, which is not in
   `scripts/monitoring/betterstack.json` (owner-only path; the file records a limit
-  of 10 monitors and already lists 14 URLs, so adding one is an owner plan
-  decision first), and DNS is a production step.
+  of 10 monitors and already lists 14 URLs, so adding one is an owner plan decision
+  first).
 - No "Join" prompt for this app: `join_prompt=False` in the API registry (#1335).
 
 ## Tests
@@ -150,7 +171,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Every sign-in step (verify email, Google connect) is a link built with
   `authPageUrl()` (`src/lib/auth-links.ts`), never a relative path, because
   those pages live on `auth.barrels.gd`. The "Sign in again with your code" step-up
-  starts single sign-on again (`/auth/start?returnTo=/security`).
+  posts to `/auth/reauth` (`returnTo=/security`): a plain `/auth/start` would reuse
+  the auth.barrels.gd session that skipped the authenticator check and loop (#2366).
 - Redirects after a change are fixed paths: a password change or email change
   clears this app's cookie and sends the person to `/signin` (or
   `/signin?returnTo=/security`); sign out everywhere ends every app through the
@@ -175,6 +197,33 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   `account` (403) and lists it with `can_leave` false, so leaving never ends the
   session that asks. The account app's own session may list, join and leave the
   other apps (ADR-0057; `apps/api/fastapi/src/auth/AGENTS.md`).
+- Organisations (#2272 slice 3) moved with the same behaviour; the organisation
+  rewards calls send this app's token with `X-Barrels-Organisation`, which the
+  API admits through `session_app="account"` (`docs/api/app-session-safeguards.md`).
+  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo` (`lib/sign-in-path.ts`, through the shared return-path allowlist): the invitation action returns to `/organisations/accept?token=…`, the rewards actions to `/organisations/<id>/rewards` (#2320).
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 
+
+## Delete my account and notification preferences (#2272 slice 4)
+
+- The API admits this app's token on `DELETE /auth/users/me` and
+  `GET`/`PUT /notifications/preferences` (`OwnAccountUser`, so the
+  privileged-MFA gate applies; `docs/api/app-session-safeguards.md`).
+- Deletion is anonymisation (ADR-0058 section 7): the copy in
+  `lib/delete-account.ts` follows `auth.service.delete_user`; change both together.
+  A 403 (still employed, superuser, staff without their authenticator) shows the
+  API's sentence; 401 asks for a fresh sign-in; anything else is reported as
+  `account-delete`. The API ends every session and sends a last email.
+- The API needs a sign-in from the last 10 minutes (403 `recent_sign_in_required`).
+  `/auth/start` alone cannot satisfy it: a handoff from a live auth.barrels.gd
+  session keeps that session's original sign-in time. So "Sign in again" posts to
+  `/auth/reauth`, which ends every session first.
+- After the API has deleted the account, a failure to clear the cookie is reported
+  (`account-delete-cookie`) and the redirect still happens: never "could not be
+  deleted" for an account that is gone.
+- A 403 on the preferences read is the privileged-MFA gate: `mfa_enrolment_required`
+  links to Security; any other 403 posts to `/auth/reauth` (every session ends, so the
+  next sign-in asks for the authenticator; #2366). Other 4xx keep `/auth/start`.
+- Preference errors never show the API's wording (`lib/notification-preferences.ts`);
+  only 5xx and network failures are reported (`account-notification-preferences`).

@@ -167,7 +167,7 @@ async def test_bad_tokens_get_a_plain_refusal_and_change_nothing(
     # A confirmation token cannot unsubscribe.
     confirm_token = jwt.encode(
         {"sub": str(reader.id), "purpose": "subscription-confirm"},
-        auth_settings.SECRET_KEY,
+        auth_settings.SECRET_KEY.get_secret_value(),
         algorithm="HS256",
     )
     post = await async_client.post(

@@ -1,19 +1,56 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { riskTier } from "./risk-tier.mjs";
+import { fileURLToPath } from "node:url";
+import {
+  HIGH_API_DOMAINS,
+  prFiles,
+  printable,
+  prRiskTier,
+  riskTier,
+  STANDARD_API_DOMAINS,
+} from "./risk-tier.mjs";
+
+const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
+const PR_FILES_USAGE = /--pr-files <json>/u;
+const INCOMPLETE = /only 1 of 3001/u;
 
 const tier = (...files) => riskTier(files).tier;
+// One page of the pulls/{n}/files API, as `gh api --paginate --slurp` wraps it.
+const page = (...names) => names.map((filename) => ({ filename }));
 
-test("docs, skills and tests only are low risk", () => {
-  assert.equal(tier("docs/agents/routines.md"), "low");
-  assert.equal(tier(".claude/skills/commit/SKILL.md", "README.md"), "low");
+test("docs and tests only are low risk", () => {
+  assert.equal(tier("docs/operations/release-runbook.md"), "low");
+  assert.equal(tier("README.md", "docs/x.md"), "low");
   assert.equal(tier("apps/api/fastapi/tests/hr/test_leave.py"), "low");
   assert.equal(tier("apps/web/gms/src/lib/cms.test.ts"), "low");
 });
 
+test("agent-rules files are high (owner-merge with review lines)", () => {
+  for (const file of [
+    "AGENTS.md",
+    "apps/web/gms/AGENTS.md",
+    "apps/api/fastapi/src/wxwatch/AGENTS.md",
+    ".claude/agents/security-reviewer.md",
+    ".claude/skills/commit/SKILL.md",
+    ".claude/commands/x.md",
+    ".agents/skills/x/SKILL.md",
+    ".codex/rules/default.rules",
+    "docs/agents/workflow.md",
+    "scripts/guardrails/skill-lint.test.mjs",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Controls: other docs and a file merely named like the rules stay low.
+  assert.equal(tier("docs/agents-history.md"), "low");
+  assert.equal(tier("docs/web/AGENTS-notes.md"), "low");
+});
+
 test("ordinary source changes are standard", () => {
   assert.equal(tier("apps/web/gms/src/app/page.tsx"), "standard");
-  assert.equal(tier("apps/api/fastapi/src/hr/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
   assert.equal(tier("docs/x.md", "packages/ui/src/lib/utils.ts"), "standard");
 });
 
@@ -32,12 +69,116 @@ test("security, data, delivery and dependency surfaces are high", () => {
     ".codex/config.toml",
     "package.json",
     "apps/web/gms/package.json",
+    "packages/ui/package.json",
+    "apps/pwa/printix/package.json",
+    "geonetcast/pyproject.toml",
     "uv.lock",
     "turbo.json",
     "scripts/guardrails/suppression-baseline.json",
     "scripts/guardrails/coverage-baseline.json",
   ])
     assert.equal(tier(file), "high", file);
+});
+
+test("enforcement files and scripts are high, tests among them included", () => {
+  for (const file of [
+    "scripts/ops/promote-staging.mjs",
+    "scripts/ci/closing-issues.mjs",
+    "scripts/ci/closing-issues.test.mjs",
+    "scripts/guardrails/risk-tier.mjs",
+    "scripts/guardrails/risk-tier.test.mjs",
+    "scripts/agents/review-worker.mjs",
+    "scripts/production/render-env.py",
+    "scripts/monitoring/install.sh",
+    "scripts/verification/changed.mjs",
+    ".husky/pre-commit",
+    ".devcontainer/devcontainer.json",
+    ".gitleaks.toml",
+    ".npmrc",
+    ".mcp.json",
+    "skills-lock.json",
+    "CODEOWNERS",
+    "docs/CODEOWNERS",
+  ])
+    assert.equal(tier(file), "high", file);
+  assert.equal(tier("scripts/docs/check-markdown.mjs"), "standard");
+});
+
+test("money, access and delivery domains of the API are high", () => {
+  for (const file of [
+    "apps/api/fastapi/src/bookings/service.py",
+    "apps/api/fastapi/src/commerce/service.py",
+    "apps/api/fastapi/src/rewards/service.py",
+    "apps/api/fastapi/src/contact/router.py",
+    "apps/api/fastapi/src/contacts/service.py",
+    "apps/api/fastapi/src/feedback/router.py",
+    "apps/api/fastapi/src/printix/service.py",
+    "apps/api/fastapi/src/profile_images/router.py",
+    "apps/api/fastapi/src/audit/service.py",
+    "apps/api/fastapi/src/feature_flags/service.py",
+    "apps/api/fastapi/src/hr/service.py",
+    "apps/api/fastapi/src/cases/service.py",
+    "apps/api/fastapi/src/main.py",
+    "apps/api/fastapi/src/config.py",
+    "apps/api/fastapi/src/request_context.py",
+    "apps/api/fastapi/src/exceptions.py",
+    "apps/api/fastapi/src/database.py",
+    "apps/api/fastapi/src/outbox.py",
+    "apps/api/fastapi/src/email.py",
+    "apps/api/fastapi/src/auth/sessions.py",
+    "apps/api/fastapi/src/payments/router.py",
+    "apps/api/fastapi/src/payments/providers/stripe.py",
+    "apps/api/fastapi/src/billing/service.py",
+    "apps/api/fastapi/src/subscriptions/service.py",
+    "apps/api/fastapi/src/organisations/api_keys.py",
+    "apps/api/fastapi/src/organisations/permissions.py",
+    "apps/api/fastapi/src/webhooks/router.py",
+    "apps/api/fastapi/src/webhooks_out/delivery.py",
+    "apps/api/fastapi/src/push/service.py",
+    "apps/api/fastapi/src/storage/uploads.py",
+    "apps/api/fastapi/src/dependencies.py",
+    "apps/api/fastapi/src/turnstile.py",
+    "apps/api/fastapi/src/rate_limit.py",
+    "apps/api/fastapi/src/idempotency.py",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Controls: other domains stay standard, and their tests stay low.
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/almanac/router.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/payments_report.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/tests/payments/test_router.py"), "low");
+});
+
+test("web request gates are high; ordinary web code stays standard", () => {
+  for (const file of [
+    "apps/web/bookings/src/proxy.ts",
+    "apps/web/gms/src/middleware.ts",
+    "apps/web/account/src/app/auth/callback/route.ts",
+    "apps/web/cap/src/lib/feed-proxy.ts",
+  ])
+    assert.equal(tier(file), "high", file);
+  assert.equal(
+    tier("apps/web/bookings/src/components/booking-form.tsx"),
+    "standard"
+  );
+  assert.equal(tier("apps/web/gms/src/lib/proxy-helpers.ts"), "standard");
+  assert.equal(tier("apps/web/cap/src/lib/feed.ts"), "standard");
+  // API-only domains: a web app folder of the same name is not covered.
+  assert.equal(tier("apps/web/bookings/src/app/page.tsx"), "standard");
+});
+
+test("every package.json and pyproject.toml is a dependency change", () => {
+  for (const file of [
+    "packages/auth/package.json",
+    "packages/pwa-kit/package.json",
+    "apps/pwa/printix/package.json",
+    "geonetcast/pyproject.toml",
+    "notebooks/pyproject.toml",
+  ])
+    assert.equal(tier(file), "high", file);
+  // Control: a file that only looks like a manifest stays standard.
+  assert.equal(tier("packages/ui/src/package-json.ts"), "standard");
+  assert.equal(tier("geonetcast/pyproject.toml.example"), "standard");
 });
 
 test("one high-risk file makes the whole change high and names it", () => {
@@ -48,4 +189,126 @@ test("one high-risk file makes the whole change high and names it", () => {
 
 test("an empty change is standard, never low", () => {
   assert.equal(tier(), "standard");
+});
+
+test("API pages give every new and old name and the file count", () => {
+  const pages = [
+    page("docs/a.md"),
+    [{ filename: "docs/b.md", previous_filename: ".github/old.yml" }],
+  ];
+  assert.deepEqual(prFiles(pages), {
+    count: 2,
+    names: ["docs/a.md", "docs/b.md", ".github/old.yml"],
+  });
+  // A rename out of a high-risk path stays high.
+  assert.equal(prRiskTier(pages, 2).tier, "high");
+  assert.deepEqual(prFiles(null), { count: 0, names: [] });
+});
+
+test("a list shorter than changed_files is high, whatever it holds", () => {
+  const result = prRiskTier([page("docs/a.md")], 3001);
+  assert.equal(result.tier, "high");
+  assert.match(result.reasons[0], INCOMPLETE);
+  assert.equal(prRiskTier([page("docs/a.md")], 1).tier, "low");
+});
+
+test("a file name with a control character is high and cannot pad the count", () => {
+  // Raw `--jq` output would split this name into two lines, one of them
+  // looking like an extra listed file. The JSON keeps it one entry.
+  const forged = "docs/a.md\nN\tdocs/b.md";
+  assert.equal(prFiles([page(forged)]).count, 1);
+  assert.equal(prRiskTier([page(forged)], 1).tier, "high");
+  assert.equal(prRiskTier([page("docs/tab\there.md")], 1).tier, "high");
+  assert.equal(prRiskTier([page("docs/del\u007f.md")], 1).tier, "high");
+});
+
+test("printed reasons escape control characters so each stays one log line", () => {
+  assert.equal(printable("x: docs/a.md"), "x: docs/a.md");
+  assert.equal(printable("x: a\n::error::b"), '"x: a\\n::error::b"');
+});
+
+test("--pr-files classifies the API JSON without git, as the Labeler runs it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-"));
+  try {
+    const run = (pages, expected) => {
+      const file = join(dir, "files.json");
+      writeFileSync(file, JSON.stringify(pages));
+      const args = [SCRIPT, "--pr-files", file];
+      if (expected !== undefined) args.push("--expected", String(expected));
+      const result = spawnSync(process.execPath, args, {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.split("\n");
+    };
+    assert.equal(
+      run([page("docs/x.md", "apps/web/gms/src/x.test.ts")], 2)[0],
+      "risk-tier: low"
+    );
+    assert.equal(
+      run([page("apps/web/gms/src/app/page.tsx")])[0],
+      "risk-tier: standard"
+    );
+    assert.equal(run([[]], 0)[0], "risk-tier: standard");
+    const forged = run([page(".github/x\n::error::y")], 1);
+    assert.equal(forged[0], "risk-tier: high");
+    assert.equal(forged.length, 3);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("--pr-files usage errors exit 2", () => {
+  const run = (...args) =>
+    spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+  for (const args of [
+    ["--pr-files"],
+    ["--pr-files", "x.json", "--expected", "many"],
+  ]) {
+    const result = run(...args);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, PR_FILES_USAGE);
+  }
+});
+
+const API_SRC = fileURLToPath(
+  new URL("../../apps/api/fastapi/src/", import.meta.url)
+);
+
+test("every API domain package is classed high or standard, once", () => {
+  const domains = readdirSync(API_SRC, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
+    .map((entry) => entry.name)
+    .filter((name) => name !== "auth");
+  const classed = [...HIGH_API_DOMAINS, ...STANDARD_API_DOMAINS];
+  assert.equal(
+    new Set(classed).size,
+    classed.length,
+    "a domain is in both lists"
+  );
+  for (const domain of domains)
+    assert.ok(classed.includes(domain), `unclassed API domain: ${domain}`);
+  assert.ok(domains.length > 20, "the API source folder was not read");
+  for (const domain of classed)
+    assert.ok(domains.includes(domain), `stale API domain entry: ${domain}`);
+});
+
+test("warning, publishing and machine-secret domains are high risk", () => {
+  for (const file of [
+    "apps/api/fastapi/src/cap/public_router.py",
+    "apps/api/fastapi/src/content_distribution/service.py",
+    "apps/api/fastapi/src/wxwatch/router.py",
+    "apps/api/fastapi/src/events/router.py",
+    "apps/api/fastapi/src/monitoring/router.py",
+    "apps/api/fastapi/src/baseline/balance_import.py",
+    "apps/api/fastapi/src/janitorial/models.py",
+    "apps/api/fastapi/src/utils/signing.py",
+    "apps/api/fastapi/src/wxproducts/router.py",
+  ])
+    assert.equal(riskTier([file]).tier, "high", file);
+  assert.notEqual(
+    riskTier(["apps/api/fastapi/src/almanac/service.py"]).tier,
+    "high"
+  );
 });

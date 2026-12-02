@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthCreateRole.js";
 
 /**
- * @description Create a role (superuser only).
+ * @description Create a role (superuser only; the admin console also needs a recent step-up).
  * @summary Create role
  * {@link /api/v1/auth/roles}
  */

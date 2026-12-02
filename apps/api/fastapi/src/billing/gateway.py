@@ -7,6 +7,7 @@ import stripe
 from stripe import RequestOptions
 
 from src import provider_health
+from src.utils.secret_value import secret_value
 
 from .config import BillingConfig, billing_settings
 
@@ -15,7 +16,6 @@ if TYPE_CHECKING:
 from .exceptions import (
     BillingLiveModeRefusedError,
     BillingNotConfiguredError,
-    BillingPortalNotConfiguredError,
     BillingProviderError,
     InvalidStripeWebhookError,
 )
@@ -254,29 +254,49 @@ class StripeSdkGateway:
                 "billing-portal",
                 errors=(stripe.APIConnectionError, stripe.APIError),
             ):
-                configuration_id = self._portal_configuration_id(client, secret_key)
-                session = client.v1.billing_portal.sessions.create(
-                    {
-                        "configuration": configuration_id,
-                        "customer": customer_id,
-                        "return_url": return_url,
-                    }
-                )
-        except stripe.InvalidRequestError as exc:
-            if "default configuration" in str(exc).lower():
-                logger.error("Stripe Customer Portal is not configured")
-                raise BillingPortalNotConfiguredError() from exc
-            raise BillingProviderError("Stripe billing portal request failed") from exc
+                try:
+                    session = self._create_portal_session(
+                        client, secret_key, customer_id, return_url
+                    )
+                except stripe.InvalidRequestError as exc:
+                    if not _portal_configuration_gone(exc):
+                        raise
+                    # The pinned configuration was deleted or deactivated in the
+                    # dashboard: forget it, find or create it again, retry once.
+                    logger.warning("Stripe portal configuration is gone; re-resolving")
+                    self._forget_portal_configuration(secret_key)
+                    session = self._create_portal_session(
+                        client, secret_key, customer_id, return_url
+                    )
         except stripe.StripeError as exc:
             raise BillingProviderError("Stripe billing portal request failed") from exc
         if not session.url:
             raise BillingProviderError("Stripe did not return a billing portal URL")
         return str(session.url)
 
+    def _create_portal_session(
+        self, client: Any, secret_key: str, customer_id: str, return_url: str
+    ) -> Any:
+        return client.v1.billing_portal.sessions.create(
+            {
+                "configuration": self._portal_configuration_id(client, secret_key),
+                "customer": customer_id,
+                "return_url": return_url,
+            }
+        )
+
+    @staticmethod
+    def _portal_mode(secret_key: str) -> str:
+        return "live" if secret_key.startswith(LIVE_KEY_PREFIX) else "test"
+
+    def _forget_portal_configuration(self, secret_key: str) -> None:
+        with _portal_config_lock:
+            _portal_config_ids.pop(self._portal_mode(secret_key), None)
+
     def _portal_configuration_id(self, client: Any, secret_key: str) -> str:
         """The pinned portal configuration: found by its metadata marker, created once
         when missing, and cached per Stripe mode for the life of the process."""
-        mode = "live" if secret_key.startswith(LIVE_KEY_PREFIX) else "test"
+        mode = self._portal_mode(secret_key)
         with _portal_config_lock:
             cached = _portal_config_ids.get(mode)
             if cached:
@@ -306,14 +326,14 @@ class StripeSdkGateway:
 
     def _stripe_key(self) -> str:
         return _require_stripe_key(
-            self._config.STRIPE_SECRET_KEY,
+            secret_value(self._config.STRIPE_SECRET_KEY),
             live_enabled=self._config.STRIPE_LIVE_ENABLED,
         )
 
     def construct_webhook_event(
         self, *, payload: bytes, signature: str
     ) -> WebhookEventResult:
-        webhook_secret = self._config.STRIPE_WEBHOOK_SECRET
+        webhook_secret = secret_value(self._config.STRIPE_WEBHOOK_SECRET)
         if not webhook_secret:
             raise BillingNotConfiguredError()
 
@@ -357,6 +377,17 @@ class StripeSdkGateway:
             data_object=data_object if isinstance(data_object, dict) else {},
             livemode=livemode if isinstance(livemode, bool) else None,
         )
+
+
+def _portal_configuration_gone(exc: stripe.InvalidRequestError) -> bool:
+    """Whether Stripe refused a portal session because the pinned configuration no
+    longer exists or is inactive (as opposed to, say, an unknown customer)."""
+    if getattr(exc, "param", None) == "configuration":
+        return True
+    message = str(exc).lower()
+    return "configuration" in message and (
+        "no such" in message or "inactive" in message or "not active" in message
+    )
 
 
 def _require_stripe_key(secret_key: str | None, *, live_enabled: bool) -> str:

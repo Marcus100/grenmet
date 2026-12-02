@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import account_security
+from src.auth import lockout as lockout_module
 from src.auth.models import User
 from src.auth.utils import create_access_token, get_password_hash_async
 from src.exceptions import AppException
@@ -289,7 +290,8 @@ async def test_wrong_password_counts_as_a_failure_too(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lockout = CountingLockout(max_attempts=2)
-    monkeypatch.setattr(account_security, "login_lockout", lockout)
+    # A signed-in password proof counts on the per-address key (#2342).
+    monkeypatch.setattr(lockout_module, "login_address_lockout", lockout)
     user, secret = await make_password_user(db_async)
     for _ in range(2):
         with pytest.raises(AppException):

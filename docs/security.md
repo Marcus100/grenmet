@@ -19,9 +19,11 @@ This guide records the current Barrels Grenada security posture and the rules th
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
 | Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
 | Authorization | FastAPI has superuser checks plus role, permission, and scoped role-assignment checks. CAP uses explicit permission keys such as `cap.alert.publish`. |
-| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. |
+| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. Password recovery is also capped at 5 mails per mailbox and 20 requests per client address an hour. |
+| Sign-in lockout | See "Sign-in lockout and recovery caps" below. |
 | Webhooks | The Resend webhook verifies Svix signatures when `RESEND_WEBHOOK_SECRET` is set. If unset, it logs a warning and accepts events. |
 | CAP feed and import fetches | Registered CAP feeds must be `https` on port 443, with no credentials and no literal private host (checked when the URL is saved). Every fetch re-checks the host resolves to a public address, connects to that checked address, follows no redirects, has a fixed timeout and reads at most 5 MB (`apps/api/fastapi/src/cap/safe_fetch.py`). A feed registered on plain `http` before the rule keeps working for 14 days from the day it was first flagged, then is skipped with the error "plain http no longer allowed" until its URL is changed to `https`. See `apps/api/fastapi/src/cap/AGENTS.md`. |
+| Outbound request forgery (OWASP A10) | Every outbound request to a URL a user or customer chose (outbound webhooks, CAP webhooks, CAP import and feeds, external booking calendars) resolves the host and refuses it unless every address is public by one shared rule, `apps/api/fastapi/src/utils/safe_url.py`: loopback, private, link-local (169.254.169.254 metadata), CGNAT (100.100.100.200), unspecified, broadcast, multicast, reserved, IPv6 unique local and site-local, 6to4, IPv4-compatible, and IPv4-mapped or NAT64 forms of any of these; `localhost`, `.local`, `.internal` and `.localdomain` names are refused before any lookup. The request then connects to the address it checked and never follows a redirect. Browser push goes only to listed push services. `tests/test_outbound_http_inventory.py` fails on any new outbound HTTP module until it is reviewed and listed; `tests/test_outbound_ssrf.py` tests each fetcher (#2353). |
 | Vulnerability scanning | Image verification blocks fixable high/critical findings before publishing; JSON/SARIF evidence is retained. The initial enforcement candidate still requires remediation and staging acceptance. |
 | Base image supply | Third-party base and service images are pinned by digest and copied by digest from Docker Hub to `ghcr.io/marcus100/base/` by the `Mirror base images` workflow; builds and CI service containers pull the mirror. The workflow's write token never runs repository code. See `docs/operations/ci-base-images.md`. |
 | Error tracking | FastAPI initializes Sentry outside local environments when `SENTRY_DSN` is set. Next.js apps include Sentry instrumentation files and build-time Sentry configuration. |
@@ -38,6 +40,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 - Keep public endpoints documented in `docs/api/contracts.md`.
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.
+- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`utils.pinned_post`, `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
 
 ## Authorization Model
 
@@ -365,6 +368,34 @@ Perl condition and missing archive module from current applicability, without
 scanner exclusions. SQLite and the other Perl findings remain under review.
 
 
+## Sign-in lockout and recovery caps
+
+Issue #2342; code in `apps/api/fastapi/src/auth/lockout.py`. All of it is Redis-backed
+and fails open without Redis; an outage is logged at error level and sent to Sentry once
+per outage.
+
+- **Two sign-in keys.** Wrong passwords count on (email, client address), locking at
+  `LOGIN_MAX_FAILED_ATTEMPTS` (5), and on the email alone, locking the account everywhere
+  at `LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT` (10, the old account-wide value). Both
+  count within `LOGIN_FAILURE_WINDOW_SECONDS` and lock for `LOGIN_LOCKOUT_SECONDS` (900
+  each). Unknown emails count like known ones. The client address is the connecting
+  address (`rate_limit.sign_in_address`), never a claimed `X-Visitor-IP`; it depends
+  on `VISITOR_IP_PROXY_HOPS` being right for the edge (2 behind Cloudflare). A wrong
+  value puts every visitor on one address, and five wrong passwords then lock that
+  email for everyone.
+- **Signed-in proofs.** Changing the password, turning off two-step verification,
+  replacing recovery codes and changing the email count on the fixed address
+  `SIGNED_IN`, so a stolen session gets five guesses. A later successful sign-in clears
+  the account count and its own address's count but **not** the `SIGNED_IN` lock, which
+  expires after `LOGIN_LOCKOUT_SECONDS`.
+- **Authenticator codes.** The authenticator-code lock (`factor_lockout`, per account
+  id) shares `LOGIN_MAX_FAILED_ATTEMPTS`, so since #2342 it trips after 5 wrong codes
+  instead of 10.
+- **Residual risk: recovery cap.** `POST /auth/password/recovery` sends at most 5 mails
+  per mailbox an hour. Anyone can use up a victim's 5 and silently block their password
+  recovery for up to an hour (the reply never changes, by design). Code sign-in still
+  works, and the same is true of the emailed-code cap.
+
 ## Account activation without email
 
 Superusers may approve identity in person and deliver a single-use activation link directly. This establishes a password without claiming ownership of a mailbox. See [staff onboarding](operations/staff-onboarding.md) and [modular access decision](adr/0018-modular-access-and-onboarding.md). Links are hashed in storage, expire after 30 minutes, bind to the current account credentials/email and issuing administrator, and are revocable. Redemption revokes existing sessions and retains MFA. Existing approved staff exempt from email verification may enter CMS with explicit access; public accounts retain the verified-email gate.
@@ -380,6 +411,10 @@ Owner decision, 26 Nov 2026: the subject of the emailed sign-in code starts with
 ## Privileged two-step verification
 
 Privileged access has a separately activated MFA gate with encrypted authenticator storage, live session evidence, saved recovery codes and an operator readiness command. The API's own default is `enforce` outside local development: a superuser or privileged-permission holder with no enrolled authenticator is refused with 403 `mfa_enrolment_required` and sent to account security to enrol (issue #501). The deployment renderer still passes `disabled` unless the environment variable is set, so production enforcement is switched on operationally. Known residual: a stolen password alone still lets an attacker enrol their own authenticator on an unenrolled account. Enrolment emails the account owner (detection only), and the first authenticator of a privileged account also needs a code emailed to the account (#625). That emailed code is skipped only when the setup's own session was opened by an emailed code less than 10 minutes earlier (ADR-0059 rule 2); the setup then also marks that session two-step verified once the authenticator code is checked (rule 4). Password, Google and older sessions keep the emailed code and are never upgraded. Residual risk: a session token stolen within that 10-minute window can enrol an authenticator without a second emailed code. See [rollout and recovery](operations/privileged-mfa.md).
+
+## Session lookup commits inside a read
+
+`get_active_session_by_secret` looks like a read, but when the secret belongs to a rotated session it ends the chain and commits (replay check, #2193). Callers must not hold uncommitted work in the same session when they call it. If the check hits a lock conflict twice, it queues an `auth.session_chain_end` outbox row instead. That row's dedupe key holds the replayed id and the chain's live end, plus the next free suffix when earlier rows for that key are all done or dead (not a count, so retention purging or an operator re-arm cannot cause a collision), so a later replay is never swallowed (#2294).
 
 ## Data retention (public forms and mailing lists)
 
@@ -421,3 +456,19 @@ retention decision.
 
 Privacy notices: `/privacy` on gms, mbia, signal and events, and the privacy
 partial on barrels.gd. Copy is marked for owner review.
+
+## Account deletion (anonymisation)
+
+**Account deletion is anonymisation (ADR-0058 section 7, #1375):** `service.delete_user` (used by `DELETE /auth/users/me` and `DELETE /auth/users/{id}`) never removes the `user` row, since 90+ foreign keys reference it with no cascade. It deactivates the account, replaces the personal fields (`_anonymise_fields`: placeholder email and username on `example.com`, a non-matching password hash, no phone, no authenticator, no recovery codes), and revokes sessions, Google sign-ins, remembered devices and API keys (`app_service.revoke_access_material`). It removes role links, ends live role assignments, marks memberships `removed` and revokes their grants, deletes challenges, the photo row, notifications and notification preferences, revokes the staff credential and cancels open redemption codes (`rewards.service.cancel_open_redemptions`). It unlinks business contacts (ADR-0058). HR records, the ledger and audit keep their rows and point at the anonymous id. HR personal details follow the owner's per-field rule: emergency contact, phone, gender and nationality are always cleared; date of birth and the address are kept for a person who has or had an employment record (6 years after employment ends, provisional pending GAA; clean-up tracked separately) and deleted otherwise. It writes an `account_deletion` audit row with no personal value, naming the actor (the superuser on the admin route, the account itself on self-deletion, also after the redemption reversal). A replay on an already-anonymised account (`is_anonymised`, strict: inactive, the fixed `ANONYMISED_PASSWORD_MARKER` in `hashed_password` and the placeholder email and username; a person cannot set any of them; `verify_password` answers False for it without raising) returns without a second pass or audit row; an account someone else deactivated with a placeholder email still gets the full deletion. The placeholder form (`src/auth/placeholders.py`: `deleted-<token>@example.com`, username `deleted-…`) is refused on every write that sets an email or username (sign-up, `update_user_me`, `update_user`, `create_user`, activation `create_account`). `rewards.confirm_redemption` refuses a code whose account is inactive. Self-deletion is refused with 403 while any employment record has not ended (`require_no_live_employment`: end date null or today or later, whatever the status, so an INACTIVE record with no end date blocks; owner decision 14 Nov 2026); the superuser route is unchanged. A former employee can still do it: the account app's role (`account-member`, `policy.ACCOUNT_APP_ROLE`) is not a staff role, so ending employment never ends it, as an assignment of any scope or as a plain link (`access.effective_roles`, `eligibility.eligible_user_ids_for_app`, `assignments.end_assignments_for_employment`), and the skipped Join grant on the account app ignores employment (#2361). Every other role still ends with employment. Tests: `tests/auth/test_account_app.py`. Not scrubbed, by design or pending: the business's own contact record (email, phone, name), events social tables with a plain `user_id` (no foreign key). Tests: `tests/auth/test_account_anonymisation.py`, `tests/auth/test_account_lifecycle.py::test_account_with_rewards_history_can_be_deleted`.
+
+## Step-up for admin actions
+
+ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in (`mfa_verified_at`). Recovery codes are refused. A wrong code counts on the sign-in factor lockout (`lockout.factor_lockout`, 429 when locked). Success sets `session.step_up_verified_at`; success and failure write `step_up` and `step_up_failed` `account_security` audit rows. `rotate_session` carries the stamp.
+
+`StepUpAdminUser` (`src/dependencies.py`) is the superuser MFA session plus `step_up.require_step_up`: 403 with body `code="step_up_required"` when the stamp is missing or older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10). Every write route under `/auth/admin` (roles, role assignments, plain role links) uses it too. Gated routes are listed in `tests/auth/test_step_up.py` (`ROUTES`, `ADR_SECTION_3_REQUIRED`); a test fails if a route uses a gate and is not listed.
+
+`POST /auth/permissions` (permission create, a role definition write with no caller outside the admin console, #2368) uses `StepUpAdminUser` as well.
+
+Role definition writes (`/auth/roles`, `PUT /hr/setup/roles/{id}`) and role assignment writes use `require_console_step_up`: it asks only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt; this is temporary and ends at ADR-0070 step 6 (#2274). A superuser on any other app's session, or with a token that has no session, gets 403 `step_up_required` and cannot step up.
+
+Known limit: a TOTP code can be replayed inside its validity window, as at sign-in. Not changed here.

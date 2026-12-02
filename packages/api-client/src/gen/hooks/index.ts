@@ -59,6 +59,11 @@ export {
   useAuthAdminGrantRoleLink,
 } from "./useAuthAdminGrantRoleLink.js";
 export {
+  authAdminListOrganisationsQueryKey,
+  authAdminListOrganisationsQueryOptions,
+  useAuthAdminListOrganisations,
+} from "./useAuthAdminListOrganisations.js";
+export {
   authAdminListPeopleQueryKey,
   authAdminListPeopleQueryOptions,
   useAuthAdminListPeople,
@@ -69,10 +74,20 @@ export {
   useAuthAdminListRoleAssignments,
 } from "./useAuthAdminListRoleAssignments.js";
 export {
+  authAdminListRoleHoldersQueryKey,
+  authAdminListRoleHoldersQueryOptions,
+  useAuthAdminListRoleHolders,
+} from "./useAuthAdminListRoleHolders.js";
+export {
   authAdminListRolesQueryKey,
   authAdminListRolesQueryOptions,
   useAuthAdminListRoles,
 } from "./useAuthAdminListRoles.js";
+export {
+  authAdminReadPersonQueryKey,
+  authAdminReadPersonQueryOptions,
+  useAuthAdminReadPerson,
+} from "./useAuthAdminReadPerson.js";
 export {
   authAdminReadRoleQueryKey,
   authAdminReadRoleQueryOptions,
@@ -448,6 +463,11 @@ export {
   authSendEmailChangeCodeMutationOptions,
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
+export {
+  authStepUpSessionMutationKey,
+  authStepUpSessionMutationOptions,
+  useAuthStepUpSession,
+} from "./useAuthStepUpSession.js";
 export {
   authSuperuserInvitationCodeMutationKey,
   authSuperuserInvitationCodeMutationOptions,

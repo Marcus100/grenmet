@@ -44,17 +44,25 @@ export class AuthApiError extends Error {
    * them. Empty when the API sent none, so callers must not assume one.
    */
   errors: ValidationErrorItem[];
+  /**
+   * The API's machine-readable reason, when the error body has one (for
+   * example `step_up_required` on a 403). Undefined otherwise; never parse
+   * `detail` to find it.
+   */
+  code: string | undefined;
 
   constructor(
     status: number,
     detail: string,
-    errors: ValidationErrorItem[] = []
+    errors: ValidationErrorItem[] = [],
+    code?: string
   ) {
     super(detail);
     this.name = "AuthApiError";
     this.status = status;
     this.detail = detail;
     this.errors = errors;
+    this.code = code;
   }
 }
 

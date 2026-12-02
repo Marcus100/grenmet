@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -255,7 +256,9 @@ async def test_more_pages_without_a_cursor_is_an_error_not_a_loop(
 async def test_a_live_key_lists_nothing(
     fake_stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", "sk_live_nope")
+    monkeypatch.setattr(
+        payments_settings, "STRIPE_SECRET_KEY", SecretStr("sk_live_nope")
+    )
     with pytest.raises(ProviderUnavailableError):
         registry.get_provider("stripe")
     assert fake_stripe.requests == []

@@ -5,10 +5,16 @@ import { env } from "@/env";
 /**
  * Every page is for a signed-in person, so the account app is closed by
  * default. These paths answer without a session: sign-in and the single
- * sign-on hand-off (ADR-0017), health, and the same-origin API proxy, which
- * checks its own session and answers 401 JSON rather than a redirect.
+ * sign-on hand-off (ADR-0017), health, the same-origin API proxy, which
+ * checks its own session and answers 401 JSON rather than a redirect, and the
+ * page shown after an account is deleted (no session is left by then).
  */
-const PUBLIC_PREFIXES = ["/signin", "/auth/", "/api/"] as const;
+const PUBLIC_PREFIXES = [
+  "/signin",
+  "/account-deleted",
+  "/auth/",
+  "/api/",
+] as const;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) =>

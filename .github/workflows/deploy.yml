@@ -21,6 +21,15 @@ on:
         required: false
         default: ""
         type: string
+      expected_current_sha:
+        description: "Automatic rollback only: the commit production must still run; core.sh stops untouched if it runs anything else (stale rollback)"
+        required: false
+        default: ""
+        type: string
+    outputs:
+      failed_phase:
+        description: "core.sh phase that failed (smoke = the release runs but failed external acceptance); empty when core delivery passed or never ran"
+        value: ${{ jobs.deploy.outputs.failed_phase }}
   workflow_dispatch:
     inputs:
       environment:
@@ -43,6 +52,11 @@ on:
         type: boolean
       backup_gate_override:
         description: "Emergency only: reason to proceed past an enforced backup gate (DEPLOY_BACKUP_GATE=enforce); recorded in the run summary"
+        required: false
+        default: ""
+        type: string
+      expected_current_sha:
+        description: "Automatic rollback only: the commit production must still run (the failed release); leave empty for a manual deploy"
         required: false
         default: ""
         type: string
@@ -86,6 +100,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      failed_phase: ${{ steps.core.outputs.failed_phase }}
     defaults:
       run:
         working-directory: infra/docker
@@ -99,6 +115,7 @@ jobs:
           ref: ${{ github.sha }}
           clean: false
       - name: Run serialized core delivery
+        id: core
         env:
           SENTRY_DSN_STAGING: ${{ secrets.SENTRY_DSN_STAGING }}
           SENTRY_DSN_PRODUCTION: ${{ secrets.SENTRY_DSN_PRODUCTION }}
@@ -268,6 +285,8 @@ jobs:
           ROLLING_DEPLOY: ${{ vars.ROLLING_DEPLOY }}
           # Exact digests the promotion verified; core.sh refuses any other image.
           DEPLOY_IMAGE_DIGESTS: ${{ inputs.image_digests }}
+          # Stale-rollback guard (issue #2338): empty on every manual deploy.
+          EXPECTED_CURRENT_SHA: ${{ inputs.expected_current_sha }}
           # Only an explicit manual redeploy may run without the digest list.
           ALLOW_UNPROMOTED_DEPLOY: ${{ inputs.manual_redeploy && 'true' || '' }}
           # Optional tuning; unset uses core.sh's defaults (4 each, 1 = serial).

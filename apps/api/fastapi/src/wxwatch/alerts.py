@@ -12,9 +12,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.notifications import events
 from src.notifications import service as notification_service
-from src.notifications.events import EventDef
+from src.notifications.events import Audience, EventDef
 
 from .config import wxwatch_settings
 
@@ -27,6 +28,10 @@ LOOKBACK = timedelta(minutes=15)
 SUPPRESS = timedelta(hours=1)
 
 FEED_STALE = "wxwatch.feed_stale"
+# Holders of the default roles, and GMS staff (who may be given the alert's roles).
+ALERT_RECEIVERS = Audience(
+    roles=("cap-admin", "management"), departments=GMS_DEPARTMENT_IDS
+)
 # A source with no run at all in this window is retired, not stale: a collector
 # switched off on purpose stops being reported after two weeks.
 FEED_GIVE_UP = timedelta(days=14)
@@ -47,6 +52,7 @@ def register() -> None:
             title="NHC {{ kind }} request failed",
             body="An NHC {{ kind }} request failed. Check source status in the NHC workspace and retry.",
             variables=("kind",),
+            receivers=ALERT_RECEIVERS,
             default_roles=("cap-admin", "management"),
         )
     )
@@ -59,6 +65,7 @@ def register() -> None:
             title="Weather images from {{ source }} have stopped updating",
             body="{{ detail }} Imagery from this source may be out of date until its collector runs again.",
             variables=("source", "detail"),
+            receivers=ALERT_RECEIVERS,
             default_roles=("cap-admin", "management"),
         )
     )

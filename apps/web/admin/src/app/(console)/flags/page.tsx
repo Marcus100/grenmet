@@ -8,6 +8,7 @@ import {
 import { FlagsSection } from "@/components/flags-section";
 import { NoticeBanner } from "@/components/invoice-panels";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
 import { flagNoticeFor } from "@/lib/flag-form";
 import { requireGate } from "@/lib/staff-gate";
 
@@ -34,6 +35,7 @@ export default async function FlagsPage({
         </p>
       </div>
       <NoticeBanner notice={flagNoticeFor(code)} />
+      <StepUpPrompt code={code} />
       <PropagationWarning />
       <NewFlag />
       <Suspense fallback={<FlagsLoading />}>

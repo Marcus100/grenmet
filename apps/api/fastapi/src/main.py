@@ -30,6 +30,7 @@ from src.auth import app_service, devices, modern_service
 from src.auth.app_router import account_router as account_apps_router
 from src.auth.app_router import router as app_auth_router
 from src.auth.browser import router as browser_auth_router
+from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.modern import router as modern_auth_router
 from src.auth.onboarding_router import router as onboarding_router
@@ -98,7 +99,7 @@ from src.organisations.dependencies import ORGANISATION_HEADER
 from src.organisations.router import router as organisations_router
 from src.payments.router import router as payments_router
 from src.push.router import router as push_router
-from src.rate_limit import DefaultRateLimitMiddleware, limiter
+from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
     REQUEST_ID_HEADER,
     bind_request_id,
@@ -106,6 +107,7 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.rewards.router import router as rewards_router
+from src.startup_secrets import check_api_secrets
 from src.storage.router import router as weather_images_router
 from src.storage.uploads_router import router as uploads_router
 from src.stores.router import router as stores_router
@@ -124,6 +126,8 @@ from src.wxwatch.public_router import router as wxwatch_public_router
 from src.wxwatch.router import router as wxwatch_router
 
 configure_logging()
+# Outside local, refuse to start with a missing or weak secret (#2369).
+check_api_secrets(settings, auth_settings)
 
 
 def _camel_case(value: str) -> str:
@@ -401,9 +405,8 @@ async def drain_background_mail(wait_seconds: float = MAIL_DRAIN_SECONDS) -> int
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown (preferred over on_event)."""
     # Startup
-    store_warning = rate_limit_store_warning()
-    if store_warning:
-        logging.getLogger(__name__).warning(store_warning)
+    # No store outside local work: every limit fails open. Error log and Sentry (#2342).
+    report_missing_store(rate_limit_store_warning())
     # The IWXXM schema loads in the background (about 8 s), so the first accept does not wait.
     preload_schema_in_background()
     try:

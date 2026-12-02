@@ -26,7 +26,9 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 `GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
 
-`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+
+**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
 
@@ -777,7 +779,7 @@ Implemented examples:
 | Any other database integrity error, or a Pydantic error raised in server code | Server error: `{"detail":"Internal Server Error"}` (500), logged and reported to Sentry |
 | FastAPI `HTTPException` | `{"detail": ...}` |
 | Rate limit exceeded (SlowAPI) | `{"error": "Rate limit exceeded: ..."}` (429); routes without their own limit share a default of `DEFAULT_RATE_LIMIT_PER_MINUTE` (1000) a minute per client address (answered only when `DEFAULT_RATE_LIMIT_MODE` is `enforce`; `log` by default), never applied to probes, webhooks or internal hooks |
-| Account lockout after failed sign-ins | `{"detail": ...}` (429) |
+| Account lockout after failed sign-ins (5 from one client address, or 10 from anywhere, within 15 minutes; unknown emails alike; expires after 15 minutes) | `{"detail": ...}` (429) |
 | Public weather product feed (`/wxproducts/public/*`) | `{"error": "..."}` (400, 404, 503) |
 
 An `AppException` body may also carry an optional `code` next to `detail`: a stable
@@ -791,6 +793,7 @@ machine-readable reason that clients match on instead of the wording of `detail`
 | `CARD_PAYMENT_UNAVAILABLE` | 503 | `POST /events/listings/{slug}/orders` (card checkout could not start) |
 | `EVENTS_NOT_ENABLED` | 403 | the Events organiser gate, for example `GET /events/manage` (the organiser's organisation has Events switched off) |
 | `ORGANISATION_NOT_REJECTED` | 409 | `POST /events/manage/organiser/resubmit` |
+| `UPLOAD_DAILY_LIMIT` | 429 | `POST /storage/uploads` (the account's daily upload bytes are used up, #2346) |
 | `UPLOADS_NOT_CONFIGURED` | 503 | `POST /storage/uploads` and `POST /storage/uploads/{upload_id}/complete` |
 
 The generated FastAPI `ValidationError` schema includes optional `input` and
@@ -1199,7 +1202,11 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   a `qualifying_source_type` from the catalogue in `src/rewards/sources.py`.
   Organisation routes under `/rewards/org/...` manage venues, trails, stops,
   achievements, programme pause and resume, entries and redemptions;
-  `GET /rewards/org/venues/{id}/qr-token` issues the rotating venue code. Account
+  `GET /rewards/org/venues/{id}/qr-token` issues the rotating venue code. These
+  organisation routes, `/rewards/programs` and `/rewards/redemptions/confirm` accept a
+  full account token or the account app's own session (account.barrels.gd, ADR-0057,
+  #2272 slice 3) for an active member; other apps' tokens get 401, and membership, role,
+  suspension and the `rewards` entitlement are checked as before. Account
   routes: `POST /rewards/me/check-ins` (one per venue per Grenada day, real-world
   only), `GET /rewards/me/passport`, `/me/achievements` and `/me/streak`.
 - **Rewards social layer** (PF10, ADR-0030): every route answers 404 until its flag
@@ -1659,7 +1666,7 @@ worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 | `GET /api/v1/notifications/unread-count` | `{count}` for the header badge |
 | `POST /api/v1/notifications/{id}/read` | Mark own notification read; another person's → 404 |
 | `POST /api/v1/notifications/read-all` | Mark all own notifications read |
-| `GET/PUT /api/v1/notifications/preferences` | Own bell and email choice per event (leave a channel out to keep it); approval events (`email_mutable: false`) cannot be muted by email and urgent events (`urgent: true`, `bell_mutable: false`) cannot leave the bell → 400. Items carry `repeat_count` (grouped events fold into one unread notification) and `urgent`; a notification with the bell off is kept only for its email and never listed or counted |
+| `GET/PUT /api/v1/notifications/preferences` | Own bell and email choice per event (leave a channel out to keep it). Lists only the events the caller can receive (#2362): each event's `receivers` in `src/notifications/events.py` names the sender's rule (anyone; live employment; live employment in a GMS department; a live role carrying a sender permission or with a configured role name; active organisation membership), plus holders of the event's default or organisation-chosen recipient roles and any event the caller already has a saved choice for; superusers see every event, so a member of the public sees only public events such as tickets. PUT of an event outside the caller's list → 400 like an unknown key, and nothing is saved; approval events (`email_mutable: false`) cannot be muted by email and urgent events (`urgent: true`, `bell_mutable: false`) cannot leave the bell → 400. Items carry `repeat_count` (grouped events fold into one unread notification) and `urgent`; a notification with the bell off is kept only for its email and never listed or counted |
 | `GET /api/v1/notifications/settings?organisation_id=` | `notifications.manage` in the organisation: every event with effective settings, plus staff whose email domain is outside `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` |
 | `PUT /api/v1/notifications/settings/{event_key}?organisation_id=` | `notifications.manage`: on/off, email on/off, extra recipient roles, title/body Jinja templates (validated), timings (`remind_after_days`, `escalate_after_days`, `expiry_days_before`) |
 | `GET/POST /api/v1/notifications/snoozes?organisation_id=` | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until`; unknown event → 404 |
@@ -2145,7 +2152,7 @@ An administrator saves department/grade membership and issues the permanent staf
 
 Password recovery uses a hashed, expiring, single-use challenge. Resetting or changing a password invalidates outstanding challenges and saved sessions. Old JWT-based reset links must be replaced by requesting a new link. New and changed passwords require 12–128 characters.
 
-`POST /api/v1/auth/users/me/security/recovery-codes` requires the current password and an authenticator or existing recovery code. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` requires both password and a factor code, and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
+`POST /api/v1/auth/users/me/security/recovery-codes` requires the current password and an authenticator or existing recovery code. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` requires both password and a factor code, and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me` (delete your own account, anonymised per ADR-0058) needs a recent sign-in: the token's session must belong to the caller and its original sign-in (`signed_in_at`, else `created_at`; refreshes and app handoffs keep it) must be no more than 10 minutes old. Otherwise it answers 403 with `code: recent_sign_in_required` in the body next to `detail`; a token with no session id (`POST /auth/token`) is refused the same way. The superuser (403) and live-employment (403) refusals come first. The account app (account.barrels.gd) asks for a fresh sign-in by ending every session and starting sign-in again (`POST /auth/reauth`). `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
 
 Apply Alembic migrations through `c3d5e7f9a1b2` before deploying these account controls. Configure the email provider and Google OAuth callback for the target environment before advertising those flows; application code alone does not configure providers.
 
@@ -2159,7 +2166,7 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 
 ### Private weather images
 
-`GET /api/v1/wxwatch/images/{storage_path}` accepts an active browser session or bearer identity. It returns private/no-store local image bytes when `WXWATCH_LOCAL_IMAGES_DIR` is configured, or a 60-second signed object-storage redirect otherwise. Raster paths are validated (PNG, JPEG, GIF and WebP names only, checked in linear time); local paths and symlinks must remain inside the configured root. Missing files return 404, invalid paths 400, and missing storage configuration 503. Gaa-admin uses a same-origin `/_backend/wxwatch/` rewrite and disables image optimization so browser credentials reach FastAPI.
+`GET /api/v1/wxwatch/images/{storage_path}` accepts an active browser session or bearer identity. It returns private/no-store local image bytes when `WXWATCH_LOCAL_IMAGES_DIR` is configured, or a 60-second signed object-storage redirect otherwise. Raster paths are validated (PNG, JPEG, GIF and WebP names only, checked in linear time); local paths and symlinks must remain inside the configured root. Missing files return 404, invalid paths 400, and missing storage configuration 503. At most 600 links a minute per account (429). Gaa-admin uses a same-origin `/_backend/wxwatch/` rewrite and disables image optimization so browser credentials reach FastAPI.
 
 ### Authored product grade policies
 
@@ -3430,6 +3437,16 @@ account token or an app-scoped token for the same app.
 | `GET /storage/files/{id}` | `{url, expires_in}`: a 5-minute presigned GET for a completed file of the caller's organisation. Other organisations, pending files and unknown ids are all 404. A purpose a platform product owns carries a read key (`Purpose.read_key`: `opslog-photo` needs `opslog.entries.read`, `incident-photo` needs `incidents.incidents.read`), and a member without it gets the same 404, so a member who lost the key cannot fetch a photo whose id they saw earlier. Events and Bookings purposes have no read key and behave as before |
 | `GET /storage/public/{id}` | No sign-in. 307 to a 5-minute presigned GET with `Cache-Control: public, max-age=120`, only for completed files of public purposes (logo, listing image); 404 otherwise |
 
+Limits per signed-in account, not per address (#2346; web hosts call the API
+server-side, so their visitors share one address): starting an upload 30 a minute,
+completing one 30 a minute, `GET /storage/files/{id}` 120 a minute, and
+`GET /wxwatch/images/{path}` 600 a minute (each over all ids or paths), 429 with the
+limiter's `{"error"}` body after that. Each upload's declared `size_bytes` also counts
+against a daily byte budget per account (`STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT`,
+default 1 GiB per UTC day): an upload that would pass it answers 429 with
+`code: "UPLOAD_DAILY_LIMIT"` and is not counted. Bytes reserved by an upload that is
+never sent still count. The budget and the limits fail open when Redis is down.
+
 Events stores the resulting file ids: `ListingUpsert.image_file_id`,
 `PUT /events/manage/organiser/logo` (`{file_id}`, null clears), returned as
 `ListingCard.image_file_id` and `OrganiserPublic.logo_file_id`. A new id must be a
@@ -3441,7 +3458,7 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 ## Own profile (account app checklist)
 
-`GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` is unchanged and still refuses app sessions.
+`GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` also accepts the account app's session since #2300, with the privileged-MFA gate applied to it.
 
 `DELETE /api/v1/auth/users/me` anonymises the account (the row stays). Business contact records are the businesses' own (#2007, owner decision 29 Nov 2026): they are unlinked and keep a pseudonymous `former_user_id`, so a later erasure request still reaches them. An optional body `UserDeleteMe` (a named schema; `requestBody` is not required, default `{erase_business_contacts: false}`) with `erase_business_contacts: true` erases every business contact of the person now as well. Without a body nothing changes from before.
 
@@ -3760,3 +3777,18 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   written).
 - API keys: the `safety.read` and `safety.write` scopes exist, but the case routes take
   a signed-in session only, so a key is refused (401/403).
+
+## Admin console reads (`/auth/admin`, ADR-0070, #2311)
+
+- `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
+  organisation assignments inside their effective window, in one SQL union with
+  paging. A plain link has no recorded date, so `since` is null for it.
+- `GET /auth/admin/people/{user_id}`: same admission as the people list
+  (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
+  `role_links` and live `assignments` to the list fields; unknown id is 404.
+- `GET /auth/admin/organisations?search=`: superuser only; `id` and `name` of
+  organisations that have an HR employer row (the only ones an assignment can
+  name), for the grant picker.
+- The holder and person reads write a `people_read` audit row (ids and counts,
+  never search text). The organisation picker reads no personal data and is not
+  audited.

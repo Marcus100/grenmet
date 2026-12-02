@@ -4,15 +4,15 @@
  */
 
 import * as z from "zod";
+import { adminPersonDetailPropertiesStatusEnumSchema } from "./adminPersonDetailPropertiesStatusEnumSchema.js";
 import { adminPersonOrganisationSchema } from "./adminPersonOrganisationSchema.js";
-import { adminPersonPublicPropertiesStatusEnumSchema } from "./adminPersonPublicPropertiesStatusEnumSchema.js";
 
 export const adminPersonPublicSchema = z
   .object({
     id: z.uuid(),
     full_name: z.string(),
     email: z.string(),
-    status: adminPersonPublicPropertiesStatusEnumSchema,
+    status: adminPersonDetailPropertiesStatusEnumSchema,
     is_superuser: z.boolean(),
     organisations: z.array(adminPersonOrganisationSchema).optional(),
     role_names: z.array(z.string()).optional(),

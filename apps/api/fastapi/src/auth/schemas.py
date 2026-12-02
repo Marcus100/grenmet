@@ -247,8 +247,20 @@ class SessionBase(BaseModel):
     revoked_at: UtcDateTime | None = None
 
 
+class StepUpRequest(BaseModel):
+    """An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."""
+
+    code: str = Field(min_length=6, max_length=10)
+
+
+class StepUpPublic(BaseModel):
+    step_up_verified_at: UtcDateTime
+    expires_at: UtcDateTime
+
+
 class SessionCreate(BaseModel):
     mfa_verified_at: UtcDateTime | None = None
+    step_up_verified_at: UtcDateTime | None = None
     email_code_verified_at: UtcDateTime | None = None
     signed_in_at: UtcDateTime | None = None
     user_id: uuid.UUID

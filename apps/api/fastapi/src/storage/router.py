@@ -3,14 +3,21 @@
 import re
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
 from src.auth.browser import BrowserUser
 from src.exceptions import NotFoundError
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    NOT_FOUND,
+    RateLimitedBody,
+)
+from src.rate_limit import account_address, limiter
 from src.storage import service
+from src.storage.dependencies import ImageViewer
 from src.storage.exceptions import (
     InvalidImagePathError,
     ObjectStorageNotConfiguredError,
@@ -22,6 +29,11 @@ from src.wxwatch.dependencies import ImageSession
 router = APIRouter(prefix="/wxwatch", tags=["weather-images"])
 _SAFE_CHARS = re.compile(r"[A-Za-z0-9_./() +%-]+")
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+#: Signed image links per signed-in account (#2346). Gallery pages and loops load
+#: many frames at once, so the limit is generous; it stops one account signing
+#: links without end, which the shared per-address default limit cannot. The fixed
+#: scope counts every image path in one bucket (slowapi counts per path otherwise).
+IMAGE_LINK_LIMIT = "600/minute"
 
 
 def _is_safe_image_path(path: str) -> bool:
@@ -39,13 +51,26 @@ def _is_safe_image_path(path: str) -> bool:
     "/images/{storage_path:path}",
     response_class=RedirectResponse,
     status_code=307,
-    responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
+    responses={
+        **AUTHENTICATED,
+        **BAD_REQUEST,
+        **NOT_FOUND,
+        429: {
+            "model": RateLimitedBody,
+            "description": "Too many image links for this account",
+        },
+    },
 )
-async def weather_image(storage_path: str, _current_user: BrowserUser) -> Response:
+@limiter.limit(IMAGE_LINK_LIMIT, key_func=account_address, scope="weather-image-link")
+async def weather_image(
+    request: Request, storage_path: str, _current_user: ImageViewer
+) -> Response:
     """Issue a short-lived download redirect scoped to the environment's wxwatch prefix.
 
-    Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400.
+    Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400. At most
+    600 a minute per account (429 after that).
     """
+    _ = request
     if not _is_safe_image_path(storage_path) or any(
         part in {"", ".", ".."} for part in storage_path.split("/")
     ):

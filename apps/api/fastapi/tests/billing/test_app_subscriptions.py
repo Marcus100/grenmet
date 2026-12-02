@@ -22,6 +22,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
+from pydantic import SecretStr
 from sqlalchemy import event, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -670,7 +671,7 @@ async def test_listing_says_which_plans_can_be_bought_now(
     user, org = await _org(db_async, MembershipRole.ADMIN)
     headers = headers_for(user, org.id)
 
-    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", TEST_KEY)
+    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", SecretStr(TEST_KEY))
     monkeypatch.setattr(billing_settings, "STRIPE_PRICES", {f"{PLAN}:XCD": PRICE_ID})
     ready = (await async_client.get(API, headers=headers)).json()
     assert ready["purchasable"] == [f"{PLAN}:XCD"]
@@ -685,7 +686,7 @@ async def test_listing_says_which_plans_can_be_bought_now(
     assert no_key["purchasable"] == []
 
     # A key that does not match the live switch is not purchasable either.
-    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", TEST_KEY)
+    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", SecretStr(TEST_KEY))
     monkeypatch.setattr(billing_settings, "STRIPE_LIVE_ENABLED", True)
     wrong_mode = (await async_client.get(API, headers=headers)).json()
     assert wrong_mode["purchasable"] == []

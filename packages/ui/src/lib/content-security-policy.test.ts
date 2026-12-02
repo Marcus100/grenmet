@@ -15,14 +15,14 @@ const REPORT =
 const GA_CONNECT =
   "https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.google.com";
 
-function expected(sentry: boolean): string {
+function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self'",
-    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${sentry ? " https://o1.ingest.sentry.io" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : ""}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -70,7 +70,7 @@ describe("buildContentSecurityPolicy", () => {
     (app) => {
       expect(
         buildContentSecurityPolicy({ app, dsn: DSN, environment: "production" })
-      ).toBe(expected(true));
+      ).toBe(expected(true, app));
     }
   );
 

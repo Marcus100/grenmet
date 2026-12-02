@@ -21,7 +21,14 @@ export const REQUIRED_WORKFLOWS = [
 const MERGE_SUBJECT = /^Merge pull request #(\d+) from /u;
 const ALEMBIC_REVISION = /alembic\/versions\/[^/]+\.py$/u;
 const PY_EXTENSION = /\.py$/u;
-const SECURITY_SECTION = /^#{1,6}\s*security review/imu;
+// The body line agents write after a clean security-reviewer pass (AGENTS.md,
+// docs/agents/workflow.md):
+// "Security review: no open findings (<reviewer>, <40-hex head sha>)", the
+// whole line, naming the PR's own head; a line for an older head is missing.
+// A heading with no sha no longer counts. This only reports; the merge
+// hook's REVIEW_LINES check is the real gate.
+const SECURITY_LINE =
+  /^security review:\s*no open findings\s*\([^(),\n]+,\s*([0-9a-f]{40})\)[ \t]*\r?$/gimu;
 
 export function assertStagingOnly(base = BASE, head = HEAD) {
   if (base !== "staging" || head !== "dev") {
@@ -98,6 +105,18 @@ export function migrationsFromDiff(nameStatusLines) {
 
 const labelNames = (pr) => (pr.labels ?? []).map((label) => label.name);
 
+/** The Security review line naming this PR's head sha. */
+export function hasSecurityReview(body, headSha) {
+  const text = String(body ?? "");
+  const head = String(headSha ?? "").toLowerCase();
+  return (
+    head.length === 40 &&
+    [...text.matchAll(SECURITY_LINE)].some(
+      (match) => match[1].toLowerCase() === head
+    )
+  );
+}
+
 export function describePull(pr) {
   const labels = labelNames(pr);
   const area = labels.find((name) => name.startsWith("area:")) ?? "other";
@@ -107,7 +126,7 @@ export function describePull(pr) {
     title: pr.title,
     area,
     risk,
-    securitySection: SECURITY_SECTION.test(pr.body ?? ""),
+    securitySection: hasSecurityReview(pr.body, pr.headRefOid),
   };
 }
 
@@ -119,7 +138,7 @@ export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
     groups.set(pr.area, [...(groups.get(pr.area) ?? []), pr]);
   }
   const lines = [
-    `Automated daily promotion of \`dev\` into \`staging\` (${date}). Head: \`${sha.slice(0, 9)}\`.`,
+    `Automated promotion of \`dev\` into \`staging\` (${date}). Head: \`${sha.slice(0, 9)}\`.`,
     "",
     `## What this promotes (${described.length} PRs)`,
   ];
@@ -239,7 +258,13 @@ function plan() {
     lines(git(["log", "--merges", "--format=%s", range]))
   ).map((number) =>
     JSON.parse(
-      gh(["pr", "view", String(number), "--json", "number,title,labels,body"])
+      gh([
+        "pr",
+        "view",
+        String(number),
+        "--json",
+        "number,title,labels,body,headRefOid",
+      ])
     )
   );
   const migrations = migrationsFromDiff(

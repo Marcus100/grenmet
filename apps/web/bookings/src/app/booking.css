@@ -386,6 +386,17 @@
   justify-content: space-between;
   font-size: 0.875rem;
 }
+.slots-results {
+  display: grid;
+  gap: 0.875rem;
+}
+/* First load, nothing to hold yet: room for the status line, one row of days
+   and one row of times, so the form below is not pushed down when they arrive.
+   Later loads hold the previous height (inline style from the picker). */
+.slots-results[data-loading="true"] {
+  align-content: start;
+  min-height: 20rem;
+}
 .slots-status {
   min-height: 1.5em;
 }
@@ -393,7 +404,7 @@
 .slots-status:empty {
   height: 0;
   min-height: 0;
-  margin-block: -0.875rem;
+  margin-block: 0 -0.875rem;
 }
 .slots-nav-arrow {
   display: none;

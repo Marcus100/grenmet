@@ -14,6 +14,7 @@ import {
   siteNoticeForStatus,
 } from "@/lib/site-form";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // Like organisations/actions.ts: validate, proxy to FastAPI (which re-checks
 // superuser and owns the rules) and redirect with a fixed notice code. The
@@ -43,17 +44,25 @@ async function perform(
   success: SiteNoticeCode,
   run: () => Promise<unknown>
 ): Promise<never> {
-  let notice: SiteNoticeCode = success;
+  let notice: SiteNoticeCode | typeof STEP_UP_NOTICE = success;
   try {
     await run();
   } catch (error) {
-    if (!isAuthApiError(error)) throw error;
-    if (error.status === 401) redirect("/signin?sign_in=expired");
-    // 503 is an operator-facing condition (no secret storage); report it too.
-    if (error.status >= SERVER_ERROR) reportError(error, "admin-sites");
-    notice = siteNoticeForStatus(error.status);
+    if (stepUpRequired(error)) {
+      notice = STEP_UP_NOTICE;
+    } else {
+      if (!isAuthApiError(error)) throw error;
+      if (error.status === 401) redirect("/signin?sign_in=expired");
+      // 503 is an operator-facing condition (no secret storage); report it too.
+      if (error.status >= SERVER_ERROR) reportError(error, "admin-sites");
+      notice = siteNoticeForStatus(error.status);
+    }
   }
   revalidatePath(detailPath(id));
+  // A step-up lands at the top of the page, where its form is; no anchor.
+  if (notice === STEP_UP_NOTICE) {
+    redirect(`${detailPath(id)}?notice=${STEP_UP_NOTICE}`);
+  }
   redirect(`${detailPath(id)}?notice=${notice}#sites-heading`);
 }
 

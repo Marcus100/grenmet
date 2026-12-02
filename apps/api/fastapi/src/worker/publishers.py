@@ -171,7 +171,14 @@ async def _save_progress(
     """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
     or timed out before it ends keeps them, so its retry does not POST to those hooks
     again, and starts at ``next_hook`` (#2207)."""
-    job.result = {"delivered": list(delivered), "next_hook": next_hook}
+    saved: dict[str, object] = {"delivered": list(delivered), "next_hook": next_hook}
+    # Keep the count of resumed runs: dropping it would reset the 40-round ceiling
+    # when a later unexpected error reloads this saved result (#2295).
+    previous = job.result
+    rounds = previous.get("progress_rounds") if isinstance(previous, dict) else None
+    if isinstance(rounds, int) and rounds:
+        saved["progress_rounds"] = rounds
+    job.result = saved
     session.add(job)
     await session.commit()
 

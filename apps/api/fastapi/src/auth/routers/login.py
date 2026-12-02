@@ -8,7 +8,7 @@ This router handles all authentication-related operations including:
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, overload
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
@@ -17,8 +17,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from starlette.requests import Request
 
-from src.auth import apps, modern_service, service
+from src.auth import apps, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth.config import auth_settings
 from src.auth.constants import (
     ERROR_INACTIVE_USER,
     ERROR_INCORRECT_CREDENTIALS,
@@ -34,7 +35,15 @@ from src.auth.constants import (
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.exceptions import AccountLockedError, PasswordSetupPendingError
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import (
+    factor_lockout,
+    normalised_address,
+    password_recovery_ip_limit,
+    password_recovery_send_limit,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
+)
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
 from src.auth.modern_schemas import EmailRequest
@@ -46,9 +55,11 @@ from src.auth.schemas import (
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
+    StepUpPublic,
+    StepUpRequest,
     UserPublic,
 )
-from src.dependencies import CurrentUser, SessionDep
+from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
     generate_password_reset_token,
     generate_reset_password_email,
@@ -64,7 +75,7 @@ from src.openapi_responses import (
     RateLimitedBody,
     as_json,
 )
-from src.rate_limit import limiter, request_ip
+from src.rate_limit import limiter, mail_limit_address, request_ip, sign_in_address
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -158,13 +169,14 @@ async def login_access_token(
     Accounts with 2FA enabled must use /auth/sessions (which carries the TOTP code);
     this legacy OAuth2 endpoint rejects them rather than bypassing 2FA.
     """
-    if await login_lockout.is_locked(form_data.username):
+    address = sign_in_address(request)
+    if await sign_in_locked(form_data.username, address):
         raise AccountLockedError()
     user = await service.authenticate(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        await login_lockout.record_failure(form_data.username)
+        await record_sign_in_failure(form_data.username, address)
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     elif not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -176,7 +188,7 @@ async def login_access_token(
             "This account uses two-factor authentication; sign in via /auth/sessions",
             400,
         )
-    await login_lockout.reset(form_data.username)
+    await reset_sign_in(form_data.username, address)
     # Tie the token to a persisted session (#2184): logout-all, a password change
     # and session revocation end it like every other access token. The session's
     # secret is never returned, so it cannot be refreshed; it lives as long as the
@@ -223,7 +235,8 @@ async def login_session(
     body: SessionLoginRequest,
 ) -> SessionLoginResponse:
     """Create a long-lived session plus a short-lived access token for web clients."""
-    if await login_lockout.is_locked(body.email):
+    address = sign_in_address(request)
+    if await sign_in_locked(body.email, address):
         raise AccountLockedError()
     user = await service.authenticate(
         session=session,
@@ -231,7 +244,7 @@ async def login_session(
         password=body.password,
     )
     if not user:
-        await login_lockout.record_failure(body.email)
+        await record_sign_in_failure(body.email, address)
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -249,7 +262,7 @@ async def login_session(
                 "Two-factor authentication code required or invalid", 400
             )
         await factor_lockout.reset(str(user.id))
-    await login_lockout.reset(body.email)
+    await reset_sign_in(body.email, address)
 
     user_agent, ip_address = _request_metadata(request)
     new_device = remember_device(user, user_agent)
@@ -317,6 +330,45 @@ async def exchange_session_for_access_token(
         session_token=None,
         db_session=db_session,
         user=user,
+    )
+
+
+@router.post(
+    "/sessions/me/step-up",
+    response_model=StepUpPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Step up this admin session",
+    description=(
+        "Verify a current authenticator code on a barrels-admin session that already "
+        "passed two-step sign-in. Recovery codes are refused. On success the session "
+        "may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). "
+        "A wrong code counts on the sign-in factor lockout (429 when locked). Every "
+        "success and failure is audited."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Invalid or expired authenticator code",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": ApiError,
+            "description": "Account temporarily locked after repeated wrong codes",
+        },
+    },
+)
+async def step_up_session(
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    body: StepUpRequest,
+) -> StepUpPublic:
+    await step_up.verify_step_up(session, current_user, token, body.code)
+    stamp = await step_up.current_stamp(session, token)
+    return StepUpPublic(
+        step_up_verified_at=stamp,
+        expires_at=stamp
+        + timedelta(minutes=auth_settings.AUTH_STEP_UP_MAX_AGE_MINUTES),
     )
 
 
@@ -475,8 +527,15 @@ async def recover_password(
     """
     Password Recovery.
     """
-    _ = request
+    # The same reply for every address: known, unknown, inactive and capped. Each
+    # mailbox gets at most five recovery mails an hour and each client address twenty
+    # (#2342), as for emailed codes; past a cap nothing is sent and the reply is the same.
     email = body.email
+    within_limits = await password_recovery_ip_limit.allow(
+        mail_limit_address(request)
+    ) and await password_recovery_send_limit.allow(normalised_address(str(email)))
+    if not within_limits:
+        return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
     user = await service.get_user_by_email(session=session, email=email)
     if user and user.is_active:
         await session.execute(

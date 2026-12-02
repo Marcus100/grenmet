@@ -1,6 +1,9 @@
 """Permission management endpoints.
 
-All endpoints require superuser privileges.
+All endpoints require superuser privileges. Creating a permission defines a key that
+roles can carry, so it is a role definition write (ADR-0070 section 3): it also needs
+the admin console's recent step-up (``StepUpAdminUser``). No other client creates
+permissions, so the GMS portal exemption of ``/auth/roles`` does not apply.
 """
 
 import uuid
@@ -12,7 +15,7 @@ from src.auth import service
 from src.auth.constants import ERROR_PERMISSION_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.schemas import PermissionCreate, PermissionPublic
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, StepUpAdminUser
 from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
@@ -80,13 +83,19 @@ async def read_permission(session: SessionDep, permission_id: uuid.UUID) -> Any:
     response_model=PermissionPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create permission",
-    description="Create a permission (superuser only).",
+    description=(
+        "Create a permission (superuser only, on an admin console session that "
+        "stepped up in the last few minutes; otherwise 403 `step_up_required`)."
+    ),
     responses={
         **AUTHENTICATED,
         status.HTTP_201_CREATED: {"description": "Permission created"},
     },
 )
 async def create_permission(
-    *, session: SessionDep, permission_in: PermissionCreate
+    *,
+    session: SessionDep,
+    _admin: StepUpAdminUser,
+    permission_in: PermissionCreate,
 ) -> Any:
     return await service.create_permission(session=session, permission_in=permission_in)

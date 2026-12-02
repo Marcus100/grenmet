@@ -11,6 +11,7 @@ import {
   WAITLIST_WINDOW_LABELS,
   WAITLIST_WINDOWS,
   type WaitlistActions,
+  type WaitlistFailureCode,
   type WaitlistWindow,
   waitlistMessage,
 } from "../lib/waitlist";
@@ -91,21 +92,27 @@ export function WaitlistJoin({
   const [formError, setFormError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [joinedDay, setJoinedDay] = useState<string | null>(null);
-  // The business has the waitlist switched off: the form is replaced, once.
-  const [closed, setClosed] = useState(false);
+  // The business has the waitlist switched off, or the day is not open at all:
+  // the form is replaced by that plain message, once.
+  const [replaced, setReplaced] = useState<WaitlistFailureCode | null>(null);
+  const replaceOn = (code: WaitlistFailureCode | null) => {
+    if (code === "closed" || code === "day_closed") {
+      setReplaced(code);
+    }
+  };
   const calls: WaitlistActions = {
     confirmCode: actions.confirmCode,
     join: async (input) => {
       const outcome = await actions.join(input);
-      if (!outcome.ok && outcome.code === "closed") {
-        setClosed(true);
+      if (!outcome.ok) {
+        replaceOn(outcome.code);
       }
       return outcome;
     },
     requestCode: async (input) => {
       const outcome = await actions.requestCode(input);
-      if (!outcome.ok && outcome.code === "closed") {
-        setClosed(true);
+      if (!outcome.ok) {
+        replaceOn(outcome.code);
       }
       return outcome;
     },
@@ -182,7 +189,7 @@ export function WaitlistJoin({
     }
   };
 
-  if (closed) {
+  if (replaced) {
     return (
       <section
         aria-labelledby={`${id}-title`}
@@ -191,7 +198,7 @@ export function WaitlistJoin({
       >
         <h3 id={`${id}-title`}>Join the waitlist</h3>
         <p className="notice" role="status">
-          {waitlistMessage("closed")}
+          {waitlistMessage(replaced)}
         </p>
       </section>
     );

@@ -5,7 +5,13 @@ import functools
 import os
 import smtplib
 import sys
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Generator,
+    Iterator,
+)
 from datetime import timedelta
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 from uuid import uuid4
@@ -433,6 +439,48 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
         await init_db_async(session)
         yield session
         await session.rollback()
+
+
+@pytest.fixture(autouse=True)
+def _open_step_up_gate(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Let tests of step-up-protected routes (ADR-0070) reach the route's own logic.
+
+    Those routes also need a ``barrels-admin`` session that stepped up, which each
+    test would otherwise have to build. Here the gate only checks for a superuser. A
+    test that exercises the gate itself carries ``@pytest.mark.real_step_up`` (see
+    ``tests/auth/test_step_up.py``)."""
+    if request.node.get_closest_marker("real_step_up"):
+        yield
+        return
+    from src.auth import step_up
+    from src.dependencies import (
+        get_current_active_superuser,
+        get_current_mfa_superuser,
+        get_step_up_superuser,
+        require_console_step_up,
+    )
+
+    async def no_step_up(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def open_console_gate() -> None:
+        return None
+
+    monkeypatch.setattr(step_up, "require_step_up", no_step_up)
+    # ``mfa_step_up_gate`` keeps the MFA-session check and skips only the step-up stamp.
+    app.dependency_overrides[get_step_up_superuser] = (
+        get_current_mfa_superuser
+        if request.node.get_closest_marker("mfa_step_up_gate")
+        else get_current_active_superuser
+    )
+    app.dependency_overrides[require_console_step_up] = open_console_gate
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_step_up_superuser, None)
+        app.dependency_overrides.pop(require_console_step_up, None)
 
 
 @pytest.fixture
