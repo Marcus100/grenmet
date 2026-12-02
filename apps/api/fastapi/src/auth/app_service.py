@@ -242,33 +242,17 @@ async def _record_auto_grant(
     )
 
 
-async def _may_self_grant(session: AsyncSession, user: User) -> bool:
+def _may_self_grant(user: User) -> bool:
     """Whether a skipped Join prompt may grant the default role at all.
 
-    The same gates as ``is_eligible_for_app``, plus ended employment: once every
-    employment record has ended, effective roles ignore plain role links, so a
-    grant would be an ineffective link. A refused person gets the usual 403 with no
-    link and no audit row.
+    The same account gates as ``is_eligible_for_app``. Ended employment does not
+    refuse it: the account app's role outlives employment (ADR-0057, #2361), so the
+    grant is effective for a former employee too. A refused person gets the usual
+    403 with no link and no audit row.
     """
-    if not user.is_active or (
+    return user.is_active and not (
         user.password_setup_pending and user.email_verified_at is None
-    ):
-        return False
-    from src.hr.models import EmploymentRecord, live_employment_clause
-    from src.utils.timezones import local_today
-
-    has_record = await session.scalar(
-        select(EmploymentRecord.id).where(EmploymentRecord.user_id == user.id)
     )
-    if has_record is None:
-        return True
-    has_active = await session.scalar(
-        select(EmploymentRecord.id).where(
-            EmploymentRecord.user_id == user.id,
-            live_employment_clause(local_today()),
-        )
-    )
-    return has_active is not None
 
 
 async def _session_response(
@@ -905,7 +889,7 @@ async def handoff_start(
             raise AppException("Ask the team to give you access to this app.", 403)
         if not body.join and app.join_prompt:
             raise AppException(f"Join {app.label} to continue.", 409)
-        if not app.join_prompt and not await _may_self_grant(session, user):
+        if not app.join_prompt and not _may_self_grant(user):
             raise AppException("This account can't sign in to this app.", 403)
         await ensure_member(session, user, app, auto_grant=not app.join_prompt)
         if not await service.is_eligible_for_app(

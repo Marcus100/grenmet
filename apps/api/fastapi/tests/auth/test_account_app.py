@@ -313,47 +313,167 @@ async def test_pending_password_setup_without_verified_email_gets_no_role(
     )
 
 
+async def _former_employee(db_async, user, *, department_id: str):
+    """An employment record that has ended: TERMINATED, last day yesterday."""
+    from datetime import timedelta
+
+    from src.hr.models import EmploymentStatus
+    from src.utils.timezones import local_today
+    from tests.factories import make_department, make_employee
+
+    await make_department(db_async, department_id)
+    record = await make_employee(db_async, user=user, department_id=department_id)
+    record.status = EmploymentStatus.TERMINATED
+    record.end_date = local_today() - timedelta(days=1)
+    await db_async.commit()
+    return record
+
+
 @pytest.mark.asyncio
-async def test_ended_employment_gets_no_account_role_through_the_skipped_prompt(
+async def test_former_employee_gets_the_account_role_through_the_skipped_prompt(
     async_client,
     db_async,
     seeded,
     monkeypatch,
 ):
-    from src.hr.models import Department, EmploymentRecord, EmploymentStatus
-
+    """#2361 (ADR-0057): the account app is every person's own account, so ended
+    employment no longer blocks the skipped-Join grant. This test replaces
+    ``test_ended_employment_gets_no_account_role_through_the_skipped_prompt``,
+    which asserted the old refusal (403, no link)."""
     _ = seeded
     monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
     email = "formerstaff@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
-    if not await db_async.get(Department, "dept_account_test"):
-        db_async.add(
-            Department(
-                organisation_id="gaa",
-                code="dept_account_test",
-                id="dept_account_test",
-                name="Dept Account Test",
-            )
-        )
-    db_async.add(
-        EmploymentRecord(
-            organisation_id="gaa",
-            user_id=user.id,
-            department_id="dept_account_test",
-            employee_number="FORMER-ACCOUNT-1",
-            position="Former officer",
-            status=EmploymentStatus.TERMINATED,
-        )
+    await _former_employee(db_async, user, department_id="dept_account_test")
+
+    started, state = await _account_handoff(async_client, secret)
+    assert started.status_code == 200, started.text
+    redeemed = await _redeem(
+        async_client, started.json()["code"], state, base=BASE, secret=SECRET
     )
+    assert redeemed.status_code == 200, redeemed.text
+    assert await _role_links(db_async, user) == 1
+    assert len(await _auto_grant_rows(db_async, user)) == 1
+    assert await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="account"
+    )
+
+
+@pytest.mark.asyncio
+async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
+    async_client,
+    db_async,
+    seeded,
+    monkeypatch,
+):
+    """#2361: ending employment removes staff roles only. The former employee
+    still signs in to the account app and may delete their account there."""
+    from datetime import timedelta
+
+    from src.auth.access import effective_roles
+    from src.auth.eligibility import eligible_user_ids_for_app
+    from src.auth.models import RoleAssignmentScope
+    from src.hr import employment_status
+    from src.hr.models import EmploymentStatus
+    from src.utils.timezones import local_today
+    from tests.factories import (
+        assign_role,
+        make_department,
+        make_employee,
+        make_role_with_permission,
+    )
+
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    email = "leavingstaff@example.com"
+    secret = await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    await make_department(db_async, "dept_account_leaver")
+    record = await make_employee(
+        db_async, user=user, department_id="dept_account_leaver"
+    )
+    staff_role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    await assign_role(
+        db_async,
+        user=user,
+        role=staff_role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="dept_account_leaver",
+    )
+
+    # Signed in to the account app while employed: the default role is granted.
+    first, _ = await _account_handoff(async_client, secret)
+    assert first.status_code == 200, first.text
+
+    # HR ends the employment; the last day was yesterday.
+    await employment_status.set_employment_status(
+        session=db_async,
+        employment=record,
+        status=EmploymentStatus.TERMINATED,
+        organisation_wide=True,
+    )
+    record.end_date = local_today() - timedelta(days=1)
     await db_async.commit()
 
-    started, _ = await _account_handoff(async_client, secret)
-    assert started.status_code == 403
-    assert await _role_links(db_async, user) == 0
-    assert await _auto_grant_rows(db_async, user) == []
-    assert not await service.is_eligible_for_app(
+    role_names = {role.name for role in await effective_roles(db_async, user)}
+    assert "account-member" in role_names
+    assert staff_role.name not in role_names
+    assert await service.is_eligible_for_app(
         session=db_async, user=user, app_key="account"
+    )
+    assert user.id in await eligible_user_ids_for_app(
+        session=db_async, users=[user], app_key="account"
+    )
+
+    started, state = await _account_handoff(async_client, secret)
+    assert started.status_code == 200, started.text
+    redeemed = await _redeem(
+        async_client, started.json()["code"], state, base=BASE, secret=SECRET
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    headers = {"Authorization": f"Bearer {redeemed.json()['access_token']}"}
+
+    me = await async_client.get("/api/v1/auth/users/me/profile", headers=headers)
+    assert me.status_code == 200, me.text
+    deleted = await async_client.request(
+        "DELETE", "/api/v1/auth/users/me", headers=headers, json={}
+    )
+    assert deleted.status_code == 200, deleted.text
+    await db_async.refresh(user)
+    assert user.is_active is False
+
+
+@pytest.mark.asyncio
+async def test_ended_employment_still_blocks_other_plain_role_links(
+    db_async,
+    seeded,
+):
+    """Only the account app's role is exempt: other old plain links still end."""
+    from src.auth.access import effective_roles
+    from tests.factories import make_role_with_permission
+
+    _ = seeded
+    from src.auth.models import UserRoleLink
+
+    email = "formerlinked@example.com"
+    await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    from sqlalchemy import select
+
+    from src.auth.models import Role
+
+    legacy, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    bookings = await db_async.scalar(select(Role).where(Role.name == "bookings-member"))
+    db_async.add(UserRoleLink(user_id=user.id, role_id=legacy.id))
+    db_async.add(UserRoleLink(user_id=user.id, role_id=bookings.id))
+    await db_async.commit()
+    await _former_employee(db_async, user, department_id="dept_account_legacy")
+
+    names = {role.name for role in await effective_roles(db_async, user)}
+    assert legacy.name not in names
+    assert not await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="bookings"
     )
 
 
@@ -383,3 +503,95 @@ async def test_account_sign_in_leaves_a_pending_staff_request_untouched(
     assert user.staff_access_requested_at.replace(microsecond=0) == requested_at
     # Still not staff: the request is waiting, and the account app does not decide it.
     assert not service.is_staff_eligible(user)
+
+
+def test_account_member_carries_only_the_account_app_permission():
+    """#2361 guard: ``account-member`` outlives ended employment, so it must never
+    carry a staff permission that would then survive offboarding."""
+    from src.auth.permissions import DEFAULT_ROLES
+
+    assert set(DEFAULT_ROLES["account-member"][1]) == {"app.account.access"}
+
+
+async def _account_member_assignment(db_async, user, *, department_id: str):
+    from sqlalchemy import select
+
+    from src.auth.models import Role, RoleAssignmentScope, UserRoleAssignment
+    from tests.factories import make_department
+
+    await make_department(db_async, department_id)
+    role = await db_async.scalar(select(Role).where(Role.name == "account-member"))
+    assignment = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=user.id,
+        role_id=role.id,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department_id,
+    )
+    db_async.add(assignment)
+    await db_async.commit()
+    return assignment
+
+
+@pytest.mark.asyncio
+async def test_department_scoped_account_member_survives_ended_employment(
+    db_async,
+    seeded,
+):
+    from src.auth.access import effective_roles
+    from src.auth.policy import active_assignments_of
+    from src.hr import employment_status
+    from src.hr.models import EmploymentStatus
+
+    _ = seeded
+    email = "scopedaccount@example.com"
+    await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    from tests.factories import make_department, make_employee
+
+    await make_department(db_async, "dept_account_scoped")
+    record = await make_employee(
+        db_async, user=user, department_id="dept_account_scoped"
+    )
+    assignment = await _account_member_assignment(
+        db_async, user, department_id="dept_account_scoped"
+    )
+
+    await employment_status.set_employment_status(
+        session=db_async,
+        employment=record,
+        status=EmploymentStatus.TERMINATED,
+        organisation_wide=True,
+    )
+    await db_async.commit()
+
+    await db_async.refresh(assignment)
+    assert assignment.effective_to is None
+    live = await active_assignments_of(session=db_async, user_ids=[user.id])
+    assert assignment.id in {row.id for row in live}
+    assert "account-member" in {r.name for r in await effective_roles(db_async, user)}
+
+
+@pytest.mark.asyncio
+async def test_deactivated_account_has_no_live_account_member_assignment(
+    db_async,
+    seeded,
+):
+    from src.auth.access import effective_roles
+    from src.auth.policy import active_assignments_of
+
+    _ = seeded
+    email = "deactivatedaccount@example.com"
+    await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    assignment = await _account_member_assignment(
+        db_async, user, department_id="dept_account_deactivated"
+    )
+    user.is_active = False
+    await db_async.commit()
+
+    live = await active_assignments_of(session=db_async, user_ids=[user.id])
+    assert assignment.id not in {row.id for row in live}
+    assert "account-member" not in {
+        r.name for r in await effective_roles(db_async, user)
+    }

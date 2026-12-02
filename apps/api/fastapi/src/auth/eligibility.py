@@ -91,7 +91,8 @@ async def eligible_user_ids_for_app(
 
     Same rules as the one-account form: the account gate, superusers, CMS access, then
     ``app.<key>.access`` through live assignments plus plain role links (skipped once
-    the person has employment records and none is live)."""
+    the person has employment records and none is live, except the account app's
+    role, #2361)."""
     from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
     from src.auth.models import (
         Permission,
@@ -100,7 +101,7 @@ async def eligible_user_ids_for_app(
         UserRoleAssignment,
         UserRoleLink,
     )
-    from src.auth.policy import active_assignments_of
+    from src.auth.policy import ACCOUNT_APP_ROLE, active_assignments_of
     from src.hr.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
@@ -137,27 +138,28 @@ async def eligible_user_ids_for_app(
     pending = [uid for uid in rest_ids if uid not in eligible]
     if not pending:
         return eligible
-    linked = set(
-        (
-            await session.scalars(
-                select(UserRoleLink.user_id)
-                .join(Role, Role.id == UserRoleLink.role_id)
-                .where(
-                    UserRoleLink.user_id.in_(pending),
-                    UserRoleLink.role_id.in_(carrying),
-                    Role.name.not_in(DEPARTMENT_AUTHORITY_ROLES),
-                    ~exists(
-                        select(UserRoleAssignment.id).where(
-                            UserRoleAssignment.user_id == UserRoleLink.user_id,
-                            UserRoleAssignment.role_id == UserRoleLink.role_id,
-                        )
-                    ),
-                )
+    linked_rows = (
+        await session.execute(
+            select(UserRoleLink.user_id, Role.name)
+            .join(Role, Role.id == UserRoleLink.role_id)
+            .where(
+                UserRoleLink.user_id.in_(pending),
+                UserRoleLink.role_id.in_(carrying),
+                Role.name.not_in(DEPARTMENT_AUTHORITY_ROLES),
+                ~exists(
+                    select(UserRoleAssignment.id).where(
+                        UserRoleAssignment.user_id == UserRoleLink.user_id,
+                        UserRoleAssignment.role_id == UserRoleLink.role_id,
+                    )
+                ),
             )
-        ).all()
-    )
+        )
+    ).all()
+    linked = {uid for uid, _ in linked_rows}
     if not linked:
         return eligible
+    # The account app's role outlives employment (#2361), as in ``effective_roles``.
+    kept = {uid for uid, name in linked_rows if name == ACCOUNT_APP_ROLE}
     has_record = set(
         (
             await session.scalars(
@@ -178,7 +180,9 @@ async def eligible_user_ids_for_app(
         ).all()
     )
     return eligible | {
-        uid for uid in linked if not (uid in has_record and uid not in has_live)
+        uid
+        for uid in linked
+        if uid in kept or not (uid in has_record and uid not in has_live)
     }
 
 
