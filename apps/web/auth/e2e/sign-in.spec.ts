@@ -68,24 +68,27 @@ test.describe("Sign-in page", () => {
   test("returnTo — redirects to the requested path after sign-in", async ({
     page,
   }) => {
-    // Organisations moved to the account app (#2272 slice 3): auth's
-    // /organisations answers 308 there. The account host is a stub.
-    await page.route("http://account.e2e.test/**", (route) =>
+    // A plain allowed return host (AUTH_ALLOWED_RETURN_HOSTS in
+    // playwright.config.ts), stubbed here. auth's own signed-in pages moved to
+    // the account app, so the hop is always to another host.
+    await page.route("https://return.e2e.test/**", (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: "<h1>Organisations</h1>",
+        body: "<h1>Back where you started</h1>",
       })
     );
-    await page.goto("/?method=password&returnTo=/organisations");
+    await page.goto(
+      "/?method=password&returnTo=https%3A%2F%2Freturn.e2e.test%2Fdone"
+    );
     await page.getByLabel("Email address").fill(EMAIL);
     await password(page).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    // The exact address: the sign-in address carries "/organisations" as a
+    // The exact address: the sign-in address carries the target as a
     // parameter too, so a pattern match would pass without any redirect.
-    await expect(page).toHaveURL("http://account.e2e.test/organisations");
+    await expect(page).toHaveURL("https://return.e2e.test/done");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Organisations" })
+      page.getByRole("heading", { level: 1, name: "Back where you started" })
     ).toBeVisible();
   });
 });
