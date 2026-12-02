@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 // Every web app deployed from a Docker image serves its own /runtime-env.js
-// (issue #1019). Elections (Vercel) is intentionally not wired: it is not built
-// into a shared image and keeps build-time settings.
+// (issue #1019). Elections (Vercel) and docs (static export for Cloudflare Pages,
+// build-time settings only, 30 Nov 2026) are intentionally not wired: they are not
+// built into a shared runtime-config image and keep build-time settings.
 const APPS = [
   "account",
   "admin",
@@ -12,7 +13,6 @@ const APPS = [
   "bookings",
   "cap",
   "cms",
-  "docs",
   "events",
   "gaa-admin",
   "gms",
@@ -20,7 +20,7 @@ const APPS = [
   "mbia",
   "signal",
 ];
-const EXCEPTIONS = ["elections"];
+const EXCEPTIONS = ["elections", "docs"];
 // Apps whose proxy guards (almost) every path must let the script through.
 const GUARDING_PROXIES = [
   "account",

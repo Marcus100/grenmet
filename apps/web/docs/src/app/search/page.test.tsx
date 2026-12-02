@@ -8,51 +8,23 @@ vi.mock("content-collections", () => ({
       description: "What to do before a storm",
       title: "Hurricane plan",
     },
-    {
-      _meta: { path: "appendix/mbia-vehicles" },
-      description: "Vehicles that cross the airside",
-      title: "Vehicles at MBIA",
-    },
   ],
 }));
 
-const { default: SearchPage } = await import("./page");
+// The static prerender has no router: the browser reads the query (SearchResults).
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(""),
+}));
 
-async function renderSearch(q: string | string[] | undefined): Promise<string> {
-  const element = await SearchPage({ searchParams: Promise.resolve({ q }) });
-  return renderToStaticMarkup(element);
-}
+const { default: SearchPage, metadata } = await import("./page");
 
-describe("docs /search", () => {
-  it("asks for a word when there is no query", async () => {
-    const html = await renderSearch(undefined);
-    expect(html).toContain("Type a word, such as “hurricane”");
-    expect(html).not.toContain("No pages match");
-  });
-
-  it("links each matching page to its public path", async () => {
-    const html = await renderSearch("hurricane");
-    expect(html).toContain('href="/hurricane-plan"');
-    expect(html).toContain("Hurricane plan");
-    expect(html).not.toContain("Vehicles at MBIA");
-  });
-
-  it("says plainly when no page matches, and links the documentation home", async () => {
-    const html = await renderSearch("zzqxnothing");
-    expect(html).toContain('role="status"');
-    expect(html).toContain("No pages match “zzqxnothing”.");
-    expect(html).toContain('href="/"');
-  });
-
-  it("keeps the query in the search box", async () => {
-    const html = await renderSearch("vehicles");
-    expect(html).toContain('value="vehicles"');
-  });
-
-  it("limits the search box and the query it accepts to 200 characters", async () => {
-    const html = await renderSearch("a".repeat(300));
-    expect(html.toLowerCase()).toContain('maxlength="200"');
-    expect(html).toContain(`value="${"a".repeat(200)}"`);
-    expect(html).not.toContain("a".repeat(201));
+describe("docs /search (static)", () => {
+  it("is noindex and prerenders a heading and a search form with no query", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    // No searchParams prop: the query is read in the browser (SearchResults).
+    expect(SearchPage.length).toBe(0);
+    const html = renderToStaticMarkup(<SearchPage />);
+    expect(html).toContain("Search the documentation");
+    expect(html).toContain('name="q"');
   });
 });
