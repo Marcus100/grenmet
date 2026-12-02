@@ -4,6 +4,17 @@ export const DELETE_CONFIRMATION = "DELETE";
 /** The API's stable code for "sign in again first" (a sign-in older than 10 minutes). */
 export const RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required";
 
+/**
+ * `/auth/reauth` could not end every session (#2365), so it sent the person
+ * back to the delete page, still signed in, with this fixed notice code.
+ */
+export const SIGN_OUT_FAILED_NOTICE = "sign-out-failed";
+
+/** The delete page's `?notice=` sentences. Unknown codes show nothing. */
+export const DELETE_PAGE_NOTICES: Readonly<Record<string, string>> = {
+  [SIGN_OUT_FAILED_NOTICE]: "We could not sign you out everywhere. Try again.",
+};
+
 /** Form field names, shared by the form and the server action. */
 export const CONFIRM_FIELD = "confirmation";
 export const ERASE_FIELD = "erase_business_contacts";

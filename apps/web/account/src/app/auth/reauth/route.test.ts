@@ -1,3 +1,4 @@
+import { AuthApiError } from "@barrelsgd/auth";
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,16 +65,36 @@ describe("POST /auth/reauth", () => {
     );
   });
 
-  it("still restarts sign-in when ending the sessions fails", async () => {
-    mocks.logoutAll.mockRejectedValue(new Error("already revoked"));
+  it("still restarts sign-in when the session has already ended", async () => {
+    mocks.logoutAll.mockRejectedValue(
+      new AuthApiError(401, "Invalid or expired session")
+    );
     const response = await POST(request());
     expect(response.status).toBe(303);
-    expect(mocks.report).toHaveBeenCalledWith(
-      expect.any(Error),
-      "account-reauth"
-    );
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/auth/start");
+    expect(mocks.report).not.toHaveBeenCalled();
     expect(mocks.clear).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["a server error", new AuthApiError(503, "Service unavailable")],
+    ["a network failure", new TypeError("fetch failed")],
+  ])(
+    "keeps the session and goes back to the delete page after %s",
+    async (_label, error) => {
+      // Restarting sign-in here would hand the same old auth.barrels.gd sign-in
+      // back and loop (#2365): stay signed in and say what happened.
+      mocks.logoutAll.mockRejectedValue(error);
+      const response = await POST(request());
+      expect(response.status).toBe(303);
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.pathname).toBe("/delete-account");
+      expect(location.searchParams.get("notice")).toBe("sign-out-failed");
+      expect(mocks.clear).not.toHaveBeenCalled();
+      expect(mocks.report).toHaveBeenCalledWith(error, "account-reauth");
+    }
+  );
 
   it("skips the API when there is no cookie", async () => {
     mocks.read.mockResolvedValue(null);
