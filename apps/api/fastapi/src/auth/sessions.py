@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import literal, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -610,14 +610,35 @@ async def end_reused_session_chain_with_retry(
 
 
 async def _defer_chain_end(*, session: AsyncSession, replayed_id: uuid.UUID) -> None:
-    """Queue the chain end for the worker and commit the queued row alone."""
-    from src import outbox
+    """Queue the chain end for the worker and commit the queued row alone.
 
+    The dedupe key holds the replayed id and the chain's live end, so a deferral after
+    the chain rotated again is not swallowed by an older row. A dead row for the same
+    key does not block either: each dead row adds an attempt counter to the key."""
+    from src import outbox
+    from src.outbox import Outbox, OutboxStatus
+
+    replayed = await session.get(AuthSession, replayed_id)
+    end = (
+        await _chain_live_end(session=session, db_session=replayed)
+        if replayed is not None
+        else None
+    )
+    base = f"{replayed_id}:{end.id if end is not None else 'none'}"
+    dead = await session.scalar(
+        select(func.count())
+        .select_from(Outbox)
+        .where(
+            Outbox.topic == REPLAY_CHAIN_END_TOPIC,
+            Outbox.status == OutboxStatus.DEAD.value,
+            Outbox.dedupe_key.like(f"{base}%"),
+        )
+    )
     await outbox.enqueue(
         session,
         topic=REPLAY_CHAIN_END_TOPIC,
         payload={"replayed_session_id": str(replayed_id)},
-        dedupe_key=str(replayed_id),
+        dedupe_key=f"{base}:{dead}" if dead else base,
     )
     await session.commit()
     logger.warning("Session reuse check deferred to the worker")

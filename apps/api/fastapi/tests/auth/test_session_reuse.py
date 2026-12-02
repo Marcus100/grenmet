@@ -758,3 +758,92 @@ async def test_a_replay_of_an_ended_chain_takes_no_lock_and_writes_nothing(
 @pytest.fixture
 async def roles(db_async):
     await seed_permissions_and_roles_async(db_async)
+
+
+async def queued_chain_ends(db: AsyncSession) -> list[Outbox]:
+    return list(
+        (
+            await db.execute(
+                select(Outbox)
+                .where(Outbox.topic == sessions.REPLAY_CHAIN_END_TOPIC)
+                .order_by(Outbox.created_at, Outbox.dedupe_key)
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+def chain_end_message(row: Outbox) -> OutboxMessage:
+    return OutboxMessage(
+        id=row.id,
+        organisation_id=None,
+        topic=row.topic,
+        payload=row.payload,
+        dedupe_key=row.dedupe_key,
+        attempts=0,
+    )
+
+
+async def test_a_deferral_after_the_chain_rotated_again_is_not_swallowed(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    first = (await refresh(async_client, old)).json()["session_token"]
+    advance(clock, seconds=60)
+    replayed = await stored(db_async, old)
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    second = (await refresh(async_client, first)).json()["session_token"]
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+
+    rows = await queued_chain_ends(db_async)
+    assert len({row.dedupe_key for row in rows}) == 2
+
+    await outbox_handlers.end_session_chain(db_async, chain_end_message(rows[-1]))
+    await db_async.commit()
+    assert (await stored(db_async, second)).revoked_at is not None
+    assert len(await reuse_rows(db_async, user.id)) == 1
+
+
+async def test_a_repeated_deferral_for_the_same_live_end_is_still_deduped(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    await refresh(async_client, old)
+    advance(clock, seconds=60)
+    replayed = await stored(db_async, old)
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+
+    assert len(await queued_chain_ends(db_async)) == 1
+
+
+async def test_a_dead_row_does_not_block_a_new_deferral(
+    async_client, db_async, clock
+):
+    user = await make_user(db_async)
+    old = await start_session(db_async, user)
+    successor = (await refresh(async_client, old)).json()["session_token"]
+    advance(clock, seconds=60)
+    replayed = await stored(db_async, old)
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    (row,) = await queued_chain_ends(db_async)
+    row.status = "dead"
+    await db_async.commit()
+
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+    await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
+
+    rows = await queued_chain_ends(db_async)
+    live = [r for r in rows if r.status == "pending"]
+    assert len(rows) == 2
+    assert len(live) == 1
+
+    await outbox_handlers.end_session_chain(db_async, chain_end_message(live[0]))
+    await db_async.commit()
+    assert (await stored(db_async, successor)).revoked_at is not None
