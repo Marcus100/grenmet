@@ -11,6 +11,57 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+// Every API domain package is classed here, high or standard, and a test
+// fails when a new one appears in neither list, so nobody adds a domain
+// that silently skips the high-risk reviews.
+// High: moves money, grants access, holds personal or staff records, sends
+// to outside endpoints, publishes official warnings, or holds a machine secret.
+export const HIGH_API_DOMAINS = [
+  "audit",
+  "billing",
+  "bookings",
+  "cap",
+  "cases",
+  "commerce",
+  "contact",
+  "contacts",
+  "content_distribution",
+  "eregister",
+  "events",
+  "feature_flags",
+  "feedback",
+  "hr",
+  "incidents",
+  "monitoring",
+  "notifications",
+  "organisations",
+  "payments",
+  "printix",
+  "profile_images",
+  "push",
+  "rewards",
+  "storage",
+  "subscriptions",
+  "webhooks",
+  "webhooks_out",
+  "worker",
+  "wxwatch",
+];
+// Standard: read models, internal tools and reference data.
+export const STANDARD_API_DOMAINS = [
+  "almanac",
+  "baseline",
+  "environmental",
+  "flights",
+  "janitorial",
+  "models_guidance",
+  "opslog",
+  "stores",
+  "transport",
+  "utils",
+  "wxproducts",
+];
+
 // Security, data, delivery, enforcement and dependency surfaces. Order is
 // irrelevant. Keep in step with the enforcement group in
 // docs/agents/workflow.md (Merging into dev).
@@ -23,7 +74,7 @@ const HIGH = [
   // webhooks_out and push deliver outside; storage and profile_images take
   // uploads; the rest hold customer, staff or audit records.
   [
-    /^apps\/api\/fastapi\/src\/(?:payments|billing|subscriptions|commerce|organisations|webhooks|webhooks_out|push|storage|profile_images|bookings|rewards|contact|contacts|feedback|printix|audit|feature_flags|hr|cases)\//u,
+    new RegExp(`^apps/api/fastapi/src/(?:${HIGH_API_DOMAINS.join("|")})/`, "u"),
     "money, access, personal-data or delivery domain",
   ],
   // App-wide API modules: request pipeline, settings, errors, database,

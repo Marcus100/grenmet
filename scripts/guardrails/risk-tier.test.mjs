@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { prFiles, printable, prRiskTier, riskTier } from "./risk-tier.mjs";
+import {
+  HIGH_API_DOMAINS,
+  prFiles,
+  printable,
+  prRiskTier,
+  riskTier,
+  STANDARD_API_DOMAINS,
+} from "./risk-tier.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
 const PR_FILES_USAGE = /--pr-files <json>/u;
@@ -43,7 +50,7 @@ test("agent-rules files are high (owner-merge with review lines)", () => {
 
 test("ordinary source changes are standard", () => {
   assert.equal(tier("apps/web/gms/src/app/page.tsx"), "standard");
-  assert.equal(tier("apps/api/fastapi/src/wxwatch/service.py"), "standard");
+  assert.equal(tier("apps/api/fastapi/src/wxproducts/service.py"), "standard");
   assert.equal(tier("docs/x.md", "packages/ui/src/lib/utils.ts"), "standard");
 });
 
@@ -263,4 +270,38 @@ test("--pr-files usage errors exit 2", () => {
     assert.equal(result.status, 2);
     assert.match(result.stderr, PR_FILES_USAGE);
   }
+});
+
+const API_SRC = fileURLToPath(
+  new URL("../../apps/api/fastapi/src/", import.meta.url)
+);
+
+test("every API domain package is classed high or standard, once", () => {
+  const domains = readdirSync(API_SRC, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
+    .map((entry) => entry.name)
+    .filter((name) => name !== "auth");
+  const classed = [...HIGH_API_DOMAINS, ...STANDARD_API_DOMAINS];
+  assert.equal(
+    new Set(classed).size,
+    classed.length,
+    "a domain is in both lists"
+  );
+  for (const domain of domains)
+    assert.ok(classed.includes(domain), `unclassed API domain: ${domain}`);
+});
+
+test("warning, publishing and machine-secret domains are high risk", () => {
+  for (const file of [
+    "apps/api/fastapi/src/cap/public_router.py",
+    "apps/api/fastapi/src/content_distribution/service.py",
+    "apps/api/fastapi/src/wxwatch/router.py",
+    "apps/api/fastapi/src/events/router.py",
+    "apps/api/fastapi/src/monitoring/router.py",
+  ])
+    assert.equal(riskTier([file]).tier, "high", file);
+  assert.notEqual(
+    riskTier(["apps/api/fastapi/src/almanac/service.py"]).tier,
+    "high"
+  );
 });
