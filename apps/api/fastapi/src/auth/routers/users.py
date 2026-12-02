@@ -18,6 +18,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
 from src.auth import app_service, email_change, service
 from src.auth import superuser_invitation as invitations
+from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -364,6 +365,8 @@ async def request_staff_access(
     description=(
         "Delete currently authenticated user account. The account is anonymised, not "
         "removed. Refused with 403 while the person is still employed: contact HR first. "
+        "Needs a recent sign-in: the session must have been signed in to in the last "
+        "10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. "
         "Businesses keep their own contact records of the person, unlinked; send "
         "`erase_business_contacts: true` to ask that every one be erased now as well."
     ),
@@ -372,8 +375,9 @@ async def request_staff_access(
         status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
             "description": (
-                "Superuser cannot delete own account, or the person is still employed "
-                "(contact HR first)"
+                "Superuser cannot delete own account, the person is still employed "
+                "(contact HR first), or the sign-in is more than 10 minutes old "
+                "(`code: recent_sign_in_required`: sign in again)"
             ),
         },
     },
@@ -381,11 +385,13 @@ async def request_staff_access(
 async def delete_user_me(
     session: SessionDep,
     current_user: OwnAccountUser,
+    token: TokenDep,
     payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
 ) -> Any:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
     await service.require_no_live_employment(session, current_user)
+    await require_recent_sign_in(session, current_user, token)
     await service.delete_user(
         session=session,
         user=current_user,

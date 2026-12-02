@@ -69,7 +69,7 @@ app. Own-account routes admit it; every other app's token gets 401.
 - `OwnAccountUser` / `RateLimitedOwnAccountUser`: profile and photo routes,
   `PATCH /auth/users/me`, `POST /auth/users/me/email-change/code`,
   `DELETE /auth/users/me` (delete my account; still refused for a superuser and while
-  employed) and `GET`/`PUT /notifications/preferences` (#2272 slice 4). For full tokens these
+  employed, and it needs a sign-in from the last 10 minutes: `recent_sign_in_required`) and `GET`/`PUT /notifications/preferences` (#2272 slice 4). For full tokens these
   keep every `CurrentUser` check (active, staff-approved, privileged MFA).
 - `OwnAccountAnyUser` / `RateLimitedOwnAccountAnyUser`: `/auth/users/me` GET, the staff
   request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,

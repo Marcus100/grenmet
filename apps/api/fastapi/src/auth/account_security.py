@@ -3,7 +3,9 @@
 import hashlib
 import secrets
 import uuid
+from datetime import timedelta
 
+import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +14,7 @@ from src.auth.config import auth_settings
 from src.auth.lockout import factor_lockout, login_lockout
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
-from src.auth.utils import verify_password_async
+from src.auth.utils import decode_access_token, verify_password_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
@@ -84,6 +86,45 @@ async def verify_factor(session: AsyncSession, user: User, code: str) -> bool:
             await session.flush()
         return True
     return False
+
+
+#: How recent the sign-in behind a request must be for an act that cannot be undone
+#: (deleting your own account, #2272). The session's original sign-in counts
+#: (``signed_in_at``, ADR-0061), so refreshes and app handoffs never renew it.
+RECENT_SIGN_IN_WINDOW = timedelta(minutes=10)
+#: Stable code in the 403 body's ``code`` field; the sentence is for people.
+RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required"
+RECENT_SIGN_IN_MESSAGE = (
+    "For your safety, sign in again before deleting your account. Deleting needs "
+    "a sign-in from the last 10 minutes."
+)
+
+
+def recent_sign_in_required_error() -> AppException:
+    error = AppException(RECENT_SIGN_IN_MESSAGE, 403)
+    error.extra = {"code": RECENT_SIGN_IN_REQUIRED_CODE}
+    return error
+
+
+async def require_recent_sign_in(session: AsyncSession, user: User, token: str) -> None:
+    """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
+    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago.
+
+    A token with no session id (``POST /auth/token``) cannot prove when the person
+    signed in, so it is refused too."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        session_id = uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        session_id = None
+    if session_id is None:
+        raise recent_sign_in_required_error()
+    login_session = await session.get(LoginSession, session_id)
+    if login_session is None or login_session.user_id != user.id:
+        raise recent_sign_in_required_error()
+    signed_in = login_session.signed_in_at or login_session.created_at
+    if utc_now() - signed_in > RECENT_SIGN_IN_WINDOW:
+        raise recent_sign_in_required_error()
 
 
 def has_usable_password(user: User) -> bool:

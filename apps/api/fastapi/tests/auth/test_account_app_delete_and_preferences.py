@@ -9,9 +9,12 @@ rules: anonymised, refused while employed.
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
 
 from src.auth import service
+from src.auth.account_security import RECENT_SIGN_IN_REQUIRED_CODE
 from src.auth.config import auth_settings
+from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.user_queries import get_user_by_email
 from src.auth.utils import create_access_token, get_password_hash
@@ -100,8 +103,7 @@ async def test_account_app_cannot_mute_an_urgent_bell(async_client, db_async, se
     headers = await _account_headers(async_client, db_async, "urgent@example.com")
     listed = (await async_client.get(PREFERENCES, headers=headers)).json()
     urgent = [row for row in listed if not row["bell_mutable"]]
-    if not urgent:
-        pytest.skip("no urgent notification is registered")
+    assert urgent, "the catalogue registers at least one urgent notification"
     response = await async_client.put(
         PREFERENCES,
         headers=headers,
@@ -167,10 +169,10 @@ async def test_account_app_delete_is_refused_while_employed(
     await db_async.commit()
 
     response = await async_client.delete(ME, headers=headers)
-    # Live employment refuses the deletion (403), or, if the live record ends the
-    # person's account-app role first, the session is refused (401). Either way
-    # the account is not anonymised.
-    assert response.status_code in {401, 403}, response.text
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == (
+        "You are still employed. Contact HR before deleting your account."
+    )
     assert await get_user_by_email(session=db_async, email=email) is not None
 
 
@@ -229,3 +231,64 @@ async def test_superuser_cannot_delete_own_account_from_the_account_app(
     response = await async_client.delete(ME, headers=headers)
     assert response.status_code == 403, response.text
     assert await get_user_by_email(session=db_async, email=email) is not None
+
+
+async def _age_sessions(db_async, email: str, *, minutes: int, column: str) -> None:
+    """Move the person's sessions' original sign-in back by ``minutes``."""
+    user = await get_user_by_email(session=db_async, email=email)
+    assert user is not None
+    values = {column: utc_now() - timedelta(minutes=minutes)}
+    if column == "created_at":
+        values["signed_in_at"] = None
+    await db_async.execute(
+        update(LoginSession).where(LoginSession.user_id == user.id).values(**values)
+    )
+    await db_async.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("column", ["signed_in_at", "created_at"])
+async def test_delete_needs_a_sign_in_from_the_last_ten_minutes(
+    async_client, db_async, seeded, column
+):
+    _ = seeded
+    email = f"stale-{column}@example.com"
+    headers = await _account_headers(async_client, db_async, email)
+    await _age_sessions(db_async, email, minutes=11, column=column)
+
+    response = await async_client.delete(ME, headers=headers)
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == RECENT_SIGN_IN_REQUIRED_CODE
+    assert "sign in again" in response.json()["detail"]
+    assert await get_user_by_email(session=db_async, email=email) is not None
+
+
+@pytest.mark.asyncio
+async def test_delete_within_ten_minutes_of_sign_in_succeeds(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    email = "recent@example.com"
+    headers = await _account_headers(async_client, db_async, email)
+    await _age_sessions(db_async, email, minutes=9, column="signed_in_at")
+
+    response = await async_client.delete(ME, headers=headers)
+    assert response.status_code == 200, response.text
+    assert await get_user_by_email(session=db_async, email=email) is None
+
+
+@pytest.mark.asyncio
+async def test_delete_with_a_token_tied_to_no_session_is_refused(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    email = "sessionless@example.com"
+    await _session(db_async, "auth", email=email)
+    user = await get_user_by_email(session=db_async, email=email)
+    assert user is not None
+    token = create_access_token(str(user.id), expires_delta=timedelta(minutes=5))
+    response = await async_client.delete(
+        ME, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == RECENT_SIGN_IN_REQUIRED_CODE
