@@ -14,11 +14,13 @@ import { eventsClaimTickets } from "../clients/eventsClaimTickets.js";
 import type {
   EventsClaimTicketsOptions,
   EventsClaimTicketsStatus201,
+  EventsClaimTicketsStatus400,
   EventsClaimTicketsStatus401,
   EventsClaimTicketsStatus404,
   EventsClaimTicketsStatus409,
   EventsClaimTicketsStatus422,
   EventsClaimTicketsStatus429,
+  EventsClaimTicketsStatus503,
 } from "../models/EventsClaimTickets.js";
 
 export const eventsClaimTicketsMutationKey = () =>
@@ -33,11 +35,13 @@ export function eventsClaimTicketsMutationOptions<TContext = unknown>(
   return mutationOptions<
     EventsClaimTicketsStatus201,
     ResponseErrorConfig<
+      | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
       | EventsClaimTicketsStatus429
+      | EventsClaimTicketsStatus503
     >,
     EventsClaimTicketsOptions,
     TContext
@@ -56,7 +60,7 @@ export function eventsClaimTicketsMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409).
+ * @description Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409). While the API has TURNSTILE_ENABLED, a missing or rejected Cloudflare Turnstile token (`turnstile_token`) is 400 "Verification failed" before anything is held; a replay of an order already started with the same `Idempotency-Key` is not checked again.
  * @summary Claim or order tickets
  * {@link /api/v1/events/listings/:slug/orders}
  */
@@ -65,11 +69,13 @@ export function useEventsClaimTickets<TContext>(
     mutation?: UseMutationOptions<
       EventsClaimTicketsStatus201,
       ResponseErrorConfig<
+        | EventsClaimTicketsStatus400
         | EventsClaimTicketsStatus401
         | EventsClaimTicketsStatus404
         | EventsClaimTicketsStatus409
         | EventsClaimTicketsStatus422
         | EventsClaimTicketsStatus429
+        | EventsClaimTicketsStatus503
       >,
       EventsClaimTicketsOptions,
       TContext
@@ -89,11 +95,13 @@ export function useEventsClaimTickets<TContext>(
   ) as UseMutationOptions<
     EventsClaimTicketsStatus201,
     ResponseErrorConfig<
+      | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
       | EventsClaimTicketsStatus429
+      | EventsClaimTicketsStatus503
     >,
     EventsClaimTicketsOptions,
     TContext
@@ -102,11 +110,13 @@ export function useEventsClaimTickets<TContext>(
   return useMutation<
     EventsClaimTicketsStatus201,
     ResponseErrorConfig<
+      | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
       | EventsClaimTicketsStatus429
+      | EventsClaimTicketsStatus503
     >,
     EventsClaimTicketsOptions,
     TContext
@@ -120,11 +130,13 @@ export function useEventsClaimTickets<TContext>(
   ) as UseMutationResult<
     EventsClaimTicketsStatus201,
     ResponseErrorConfig<
+      | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
       | EventsClaimTicketsStatus429
+      | EventsClaimTicketsStatus503
     >,
     EventsClaimTicketsOptions,
     TContext

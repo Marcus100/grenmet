@@ -28,9 +28,15 @@ export const env = createEnv({
       .url()
       .optional()
       .default("http://localhost:3009"),
+    // Cloudflare Turnstile site key for the ticket purchase start (#2349),
+    // paired with the API's TURNSTILE_SECRET_KEY. Unset: no widget.
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional().default(""),
   },
   runtimeEnv: {
     NEXT_PUBLIC_SITE_URL: readPublicEnv("NEXT_PUBLIC_SITE_URL"),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: readPublicEnv(
+      "NEXT_PUBLIC_TURNSTILE_SITE_KEY"
+    ),
     AUTH_API_URL: process.env.AUTH_API_URL,
     AUTH_API_V1_STR: process.env.AUTH_API_V1_STR,
     AUTH_APP_URL: process.env.AUTH_APP_URL,

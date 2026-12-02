@@ -7,4 +7,5 @@ import type { OrderItemInput } from "./OrderItemInput.js";
 
 export type OrderCreate = {
   items: OrderItemInput[];
+  turnstile_token?: string | null;
 };

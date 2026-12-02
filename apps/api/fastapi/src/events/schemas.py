@@ -601,6 +601,10 @@ class OrderItemInput(BaseModel):
 
 class OrderCreate(BaseModel):
     items: list[OrderItemInput] = Field(min_length=1, max_length=10)
+    #: Cloudflare Turnstile response token. Required while the API has
+    #: TURNSTILE_ENABLED, except on a replay of an order already started with the
+    #: same Idempotency-Key; see src.turnstile.
+    turnstile_token: str | None = Field(default=None, max_length=2048)
 
 
 class TicketSummary(BaseModel):

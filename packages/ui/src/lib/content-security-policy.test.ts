@@ -345,10 +345,10 @@ const NEW_APP_EXTRAS: Record<
   cap: NO_EXTRAS,
   cms: NO_EXTRAS,
   events: {
-    script: GA_SCRIPT,
-    connect: `${GA_CONNECT} ${POSTHOG_HOSTS} ${OBJECT_STORE}`,
+    script: `${GA_SCRIPT} ${TURNSTILE}`,
+    connect: `${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS} ${OBJECT_STORE}`,
     img: `${GA_IMG} ${UPLOADED_IMAGES}`,
-    frame: "",
+    frame: TURNSTILE,
   },
   "gaa-admin": { ...NO_EXTRAS, img: OBJECT_STORE, frame: "'self' blob:" },
   gms: {

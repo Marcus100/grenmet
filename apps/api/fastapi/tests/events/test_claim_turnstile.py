@@ -1,0 +1,161 @@
+"""Bot protection on the ticket purchase start (issue #2349).
+
+``POST /events/listings/{slug}/orders`` follows the global Turnstile switch
+(``src.turnstile``): no check while ``TURNSTILE_ENABLED`` is off, a verified
+token required while it is on. A replay of an order the member already started
+with the same ``Idempotency-Key`` skips the check, because a token is single-use
+and the replay creates nothing new.
+"""
+
+from collections.abc import Callable
+from uuid import UUID
+
+import httpx
+import pytest
+from sqlalchemy import func, select
+
+from src import turnstile
+from src.auth.models import User
+from src.events.models import Order
+from tests.events.support import BASE, SessionFactory, client_as, make_user
+from tests.events.test_tickets import _event
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _enable(monkeypatch: pytest.MonkeyPatch, secret: str | None = "s3cret") -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", secret)
+
+
+def _cloudflare(
+    monkeypatch: pytest.MonkeyPatch, *, passed: bool
+) -> list[httpx.Request]:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"success": passed})
+
+    monkeypatch.setattr(turnstile, "_transport", httpx.MockTransport(handler))
+    return calls
+
+
+async def _post(
+    user: User,
+    slug: str,
+    tier: UUID,
+    *,
+    token: str | None = None,
+    key: str | None = None,
+) -> httpx.Response:
+    body: dict[str, object] = {"items": [{"tier_id": str(tier), "quantity": 1}]}
+    if token is not None:
+        body["turnstile_token"] = token
+    headers = {"Idempotency-Key": key} if key else {}
+    async with client_as(user) as client:
+        return await client.post(
+            f"{BASE}/listings/{slug}/orders", json=body, headers=headers
+        )
+
+
+async def _orders(factory: SessionFactory) -> int:
+    async with factory() as db:
+        return int(await db.scalar(select(func.count()).select_from(Order)) or 0)
+
+
+async def test_switch_off_allows_a_claim_without_a_token(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", False)
+    calls = _cloudflare(monkeypatch, passed=False)
+    event = await _event(events_db, slug="ts-off")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"])
+    assert resp.status_code == 201, resp.text
+    assert calls == []
+
+
+async def test_switch_on_refuses_a_claim_without_a_token(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    calls = _cloudflare(monkeypatch, passed=True)
+    event = await _event(events_db, slug="ts-missing")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"])
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Verification failed"
+    assert calls == []  # a missing token never reaches Cloudflare
+    assert await _orders(events_db) == 0
+
+
+async def test_switch_on_refuses_a_rejected_token(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    calls = _cloudflare(monkeypatch, passed=False)
+    event = await _event(events_db, slug="ts-rejected")
+    resp = await _post(
+        make_user("Buyer"), event["slug"], event["tier"], token="bad-token"
+    )
+    assert resp.status_code == 400
+    assert len(calls) == 1
+    assert await _orders(events_db) == 0
+
+
+async def test_switch_on_accepts_a_verified_token(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    calls = _cloudflare(monkeypatch, passed=True)
+    event = await _event(events_db, slug="ts-passed")
+    resp = await _post(
+        make_user("Buyer"), event["slug"], event["tier"], token="good-token"
+    )
+    assert resp.status_code == 201, resp.text
+    assert len(calls) == 1
+    assert b"response=good-token" in calls[0].content
+    assert await _orders(events_db) == 1
+
+
+async def test_switch_on_without_a_secret_fails_closed(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch, secret=None)
+    event = await _event(events_db, slug="ts-nosecret")
+    resp = await _post(
+        make_user("Buyer"), event["slug"], event["tier"], token="any-token"
+    )
+    assert resp.status_code == 503
+    assert await _orders(events_db) == 0
+
+
+async def test_a_replayed_key_skips_the_check_and_returns_the_same_order(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    calls = _cloudflare(monkeypatch, passed=True)
+    event = await _event(events_db, slug="ts-replay")
+    user = make_user("Buyer")
+    first = await _post(
+        user, event["slug"], event["tier"], token="good-token", key="ts-replay-key-1"
+    )
+    assert first.status_code == 201, first.text
+    # The token was spent; the retry after a lost response sends none.
+    again = await _post(user, event["slug"], event["tier"], key="ts-replay-key-1")
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]
+    assert len(calls) == 1
+    assert await _orders(events_db) == 1
+
+
+async def test_a_new_key_still_needs_a_token(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    _cloudflare(monkeypatch, passed=True)
+    event = await _event(events_db, slug="ts-newkey")
+    resp = await _post(
+        make_user("Buyer"), event["slug"], event["tier"], key="ts-fresh-key-1"
+    )
+    assert resp.status_code == 400
+    assert await _orders(events_db) == 0

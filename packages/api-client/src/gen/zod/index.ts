@@ -4446,11 +4446,13 @@ export {
   eventsClaimTicketsPathSlugSchema,
   eventsClaimTicketsResponseSchema,
   eventsClaimTicketsStatus201Schema,
+  eventsClaimTicketsStatus400Schema,
   eventsClaimTicketsStatus401Schema,
   eventsClaimTicketsStatus404Schema,
   eventsClaimTicketsStatus409Schema,
   eventsClaimTicketsStatus422Schema,
   eventsClaimTicketsStatus429Schema,
+  eventsClaimTicketsStatus503Schema,
 } from "./eventsClaimTicketsSchema.js";
 export {
   eventsCloseTillBodySchema,
