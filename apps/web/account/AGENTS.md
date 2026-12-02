@@ -200,7 +200,7 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Organisations (#2272 slice 3) moved with the same behaviour; the organisation
   rewards calls send this app's token with `X-Barrels-Organisation`, which the
   API admits through `session_app="account"` (`docs/api/app-session-safeguards.md`).
-  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo`.
+  An expired session goes to `/signin?sign_in=expired` with the page as `returnTo` (`lib/sign-in-path.ts`, through the shared return-path allowlist): the invitation action returns to `/organisations/accept?token=…`, the rewards actions to `/organisations/<id>/rewards` (#2320).
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 
