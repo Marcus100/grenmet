@@ -68,6 +68,14 @@ test.describe("Sign-in page", () => {
   test("returnTo — redirects to the requested path after sign-in", async ({
     page,
   }) => {
+    // Organisations moved to the account app (#2272 slice 3): auth's
+    // /organisations answers 308 there. The account host is a stub.
+    await page.route("http://account.e2e.test/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Organisations</h1>",
+      })
+    );
     await page.goto("/?method=password&returnTo=/organisations");
     await page.getByLabel("Email address").fill(EMAIL);
     await password(page).fill(PASSWORD);
@@ -75,7 +83,7 @@ test.describe("Sign-in page", () => {
 
     // The exact address: the sign-in address carries "/organisations" as a
     // parameter too, so a pattern match would pass without any redirect.
-    await expect(page).toHaveURL("/organisations");
+    await expect(page).toHaveURL("http://account.e2e.test/organisations");
     await expect(
       page.getByRole("heading", { level: 1, name: "Organisations" })
     ).toBeVisible();
