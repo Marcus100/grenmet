@@ -186,7 +186,9 @@ def set_store(store: CodeStore) -> CodeStore:
 
 def _secret() -> bytes:
     return hmac.new(
-        auth_settings.SECRET_KEY.encode(), b"bookings.email-code.v1", hashlib.sha256
+        auth_settings.SECRET_KEY.get_secret_value().encode(),
+        b"bookings.email-code.v1",
+        hashlib.sha256,
     ).digest()
 
 

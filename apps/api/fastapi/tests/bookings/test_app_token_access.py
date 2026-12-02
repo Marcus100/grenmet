@@ -371,7 +371,7 @@ async def test_forged_tokens_are_401(
     async_client: httpx.AsyncClient, db_async: AsyncSession, kind: str
 ) -> None:
     user, org = await _studio(db_async, MembershipRole.ADMIN)
-    key = auth_settings.SECRET_KEY
+    key = auth_settings.SECRET_KEY.get_secret_value()
     claims = _forged(user)
     if kind == "wrong-key":
         token = jwt.encode(claims, "not-the-secret-key-not-the-secret-key", "HS256")

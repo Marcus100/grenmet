@@ -39,14 +39,14 @@ def test_secret_key_explicit_passes_in_production() -> None:
         AUTH_PRIVILEGED_MFA_MODE="disabled",
         _env_file=None,
     )
-    assert config.SECRET_KEY == STRONG_SECRET
+    assert config.SECRET_KEY.get_secret_value() == STRONG_SECRET
 
 
 def test_secret_key_default_allowed_locally(monkeypatch: pytest.MonkeyPatch) -> None:
     """Local development may use the generated default."""
     monkeypatch.delenv("SECRET_KEY", raising=False)
     config = AuthConfig(ENVIRONMENT="local", _env_file=None)
-    assert config.SECRET_KEY
+    assert config.SECRET_KEY.get_secret_value()
 
 
 def test_lowered_bcrypt_rounds_rejected_in_production() -> None:

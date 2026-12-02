@@ -33,11 +33,15 @@ DECODERS = {"auth/utils.py", "email.py", "subscriptions/service.py"}
 
 
 def _claims(token: str) -> dict[str, object]:
-    return jwt.decode(token, auth_settings.SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
+    )
 
 
 def _sign(claims: dict[str, object]) -> str:
-    return jwt.encode(claims, auth_settings.SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(
+        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
+    )
 
 
 def _reshaped(token: str, **changes: object) -> str:

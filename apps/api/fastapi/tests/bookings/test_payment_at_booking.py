@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import deposit_payments, deposits
@@ -534,7 +535,9 @@ async def test_the_ledger_labels_a_booking_charge_and_leaves_others_empty(
 def test_only_a_stripe_test_key_turns_the_card_rail_on(
     monkeypatch: pytest.MonkeyPatch, key: str | None, expected: bool
 ) -> None:
-    monkeypatch.setattr(deposit_payments.payments_settings, "STRIPE_SECRET_KEY", key)
+    monkeypatch.setattr(
+        deposit_payments.payments_settings, "STRIPE_SECRET_KEY", SecretStr(key)
+    )
     assert deposit_payments.stripe_available() is expected
 
 

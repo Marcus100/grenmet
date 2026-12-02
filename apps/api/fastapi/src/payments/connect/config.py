@@ -8,10 +8,11 @@ weaken the platform's security are refused when the settings load.
 
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.payments.config import PaymentsConfig
+from src.utils.secret_value import secret_value
 
 
 def is_https_url(value: str) -> bool:
@@ -30,7 +31,7 @@ class ConnectConfig(BaseSettings):
 
     #: Signing secret of the Connect webhook endpoint (``connect: true``, events
     #: from connected accounts). Must differ from ``PAYMENTS_STRIPE_WEBHOOK_SECRET``.
-    STRIPE_CONNECT_WEBHOOK_SECRET: str | None = None
+    STRIPE_CONNECT_WEBHOOK_SECRET: SecretStr | None = None
     #: HTTPS page the business returns to after onboarding, and where Stripe sends
     #: it when a link has expired (one address for both).
     CONNECT_RETURN_URL: str | None = None
@@ -44,12 +45,9 @@ class ConnectConfig(BaseSettings):
     def _refuse_unsafe_settings(self) -> ConnectConfig:
         if self.CONNECT_RETURN_URL and not is_https_url(self.CONNECT_RETURN_URL):
             raise ValueError("PAYMENTS_CONNECT_RETURN_URL must be an https:// address")
-        platform_secret = PaymentsConfig().STRIPE_WEBHOOK_SECRET
-        if (
-            self.STRIPE_CONNECT_WEBHOOK_SECRET
-            and platform_secret
-            and self.STRIPE_CONNECT_WEBHOOK_SECRET == platform_secret
-        ):
+        platform_secret = secret_value(PaymentsConfig().STRIPE_WEBHOOK_SECRET)
+        connect_secret = secret_value(self.STRIPE_CONNECT_WEBHOOK_SECRET)
+        if connect_secret and platform_secret and connect_secret == platform_secret:
             raise ValueError(
                 "PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET must differ from PAYMENTS_STRIPE_WEBHOOK_SECRET"
             )
