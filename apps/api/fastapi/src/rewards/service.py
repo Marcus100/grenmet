@@ -79,10 +79,16 @@ async def create_program(
 async def get_program(
     session: AsyncSession, program_id: uuid.UUID, *, organisation_id: str | None = None
 ) -> Program:
-    program = await session.get(Program, program_id)
-    if program is None or (
-        organisation_id is not None and program.organisation_id != organisation_id
-    ):
+    """One programme by id. Organisation routes pass ``organisation_id`` so the
+    filter runs in SQL and another organisation's programme answers 404 (#2347).
+    Without it (the customer's own redemption, ``rewards.manage`` adjustments, or a
+    programme read back from an entry already scoped to the caller) any programme
+    is returned."""
+    stmt = select(Program).where(Program.id == program_id)
+    if organisation_id is not None:
+        stmt = stmt.where(Program.organisation_id == organisation_id)
+    program = await session.scalar(stmt)
+    if program is None:
         raise ProgramNotFoundError()
     return program
 
