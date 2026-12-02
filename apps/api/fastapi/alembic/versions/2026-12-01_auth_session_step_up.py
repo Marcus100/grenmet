@@ -15,13 +15,13 @@ The downgrade drops the column. Protected routes then no longer exist in the old
 so nothing else changes.
 
 Revision ID: authsessionstepup20261201
-Revises: paymentsrefundon20261201
+Revises: contactlastaccount20261202
 """
 
 from alembic import op
 
 revision = "authsessionstepup20261201"
-down_revision = "paymentsrefundon20261201"
+down_revision = "contactlastaccount20261202"
 branch_labels = None
 depends_on = None
 

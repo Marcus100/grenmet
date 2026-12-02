@@ -23,7 +23,7 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "authsessionstepup20261201"
-PARENT = "paymentsrefundon20261201"
+PARENT = "contactlastaccount20261202"
 COLUMN = "step_up_verified_at"
 
 
