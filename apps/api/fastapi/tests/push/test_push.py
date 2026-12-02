@@ -19,6 +19,7 @@ from src.push import service
 from src.push.cli import generate_vapid
 from src.push.config import push_settings
 from src.push.models import PushSubscription
+from src.push.schemas import endpoint_is_allowed
 
 _URL = "/api/v1/push/subscriptions"
 _GOOD_ENDPOINT = "https://fcm.googleapis.com/fcm/send/"
@@ -250,3 +251,86 @@ def test_no_redirect_session_returns_the_redirect_instead_of_following_it() -> N
     response = session.post(f"{_GOOD_ENDPOINT}abc", data=b"x", allow_redirects=True)
     assert response.status_code == 307
     assert seen == [f"{_GOOD_ENDPOINT}abc"]
+
+
+#: Endpoints whose host urlsplit and urllib3 (pywebpush's transport) read differently,
+#: or that hide another host in credentials, a port or an odd host form (#2389).
+_PARSER_TRICKS = [
+    "https://evil.com\\@fcm.googleapis.com/x",  # urllib3 connects to evil.com
+    "https://EVIL.COM\\@FCM.GOOGLEAPIS.COM/x",
+    "https://evil.com\\\\@fcm.googleapis.com/x",
+    "https://evil.com%5C@fcm.googleapis.com/x",
+    "https://evil.com%5c@fcm.googleapis.com/x",
+    "https://fcm.googleapis.com@evil.com/",
+    "https://fcm.googleapis.com:@fcm.googleapis.com/x",
+    "https://user:pass@fcm.googleapis.com/x",
+    "https://@fcm.googleapis.com/x",
+    "https://evil.com\t@fcm.googleapis.com/x",
+    "https://evil.com @fcm.googleapis.com/x",
+    "https://fcm.googleapis.com/x\\y",
+    " https://fcm.googleapis.com/x",
+    "https://fcm.googleapis.com/x\n",
+    "https://fcm.googleapis.com\x00.evil.com/x",
+    "https://fcm.googleapis.com./x",
+    "https://a.fcm.googleapis.com./x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://fcm.googleapis.com:80/x",
+    "https://fcm.googleapis.com:99999/x",
+    "https://evil.com%2f.fcm.googleapis.com/x",
+    "https://[::1]/fcm.googleapis.com",
+    "HTTP://fcm.googleapis.com/x",
+    "wss://fcm.googleapis.com/x",
+]
+
+
+@pytest.mark.parametrize("endpoint", _PARSER_TRICKS)
+def test_endpoint_parser_tricks_are_refused(endpoint: str) -> None:
+    assert not endpoint_is_allowed(endpoint)
+
+
+def test_the_backslash_trick_really_splits_the_parsers() -> None:
+    """Keeps the reason for the rule visible: urlsplit and urllib3 disagree."""
+    from urllib.parse import urlsplit
+
+    from urllib3.util import parse_url
+
+    trick = "https://evil.com\\@fcm.googleapis.com/x"
+    assert urlsplit(trick).hostname == "fcm.googleapis.com"
+    assert parse_url(trick).host == "evil.com"
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://fcm.googleapis.com/fcm/send/abc:APA91b-x_y",
+        "https://FCM.googleapis.com/fcm/send/abc",
+        "https://fcm.googleapis.com:443/fcm/send/abc",
+        "https://updates.push.services.mozilla.com/wpush/v2/gAAAAAB",
+        "https://web.push.apple.com/QGv2-abc",
+        "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB%2bx%3d",
+        "https://fcm.googleapis.com/fcm/send/a@b",
+    ],
+)
+def test_real_push_service_endpoints_are_allowed(endpoint: str) -> None:
+    assert endpoint_is_allowed(endpoint)
+
+
+@pytest.mark.parametrize("endpoint", _PARSER_TRICKS[:6])
+@pytest.mark.usefixtures("push_on")
+async def test_subscribe_refuses_parser_tricks(
+    async_client: httpx.AsyncClient, endpoint: str
+) -> None:
+    resp = await async_client.post(_URL, json=_body(endpoint))
+    assert resp.status_code == 422
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_stored_parser_trick_is_never_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(service, "webpush", lambda **kw: calls.append(kw))
+    row = _subscription()
+    row.endpoint = "https://evil.com\\@fcm.googleapis.com/x"
+    outcome = await service.send(row, {})
+    assert calls == [] and outcome.gone

@@ -1,20 +1,58 @@
+import re
 from typing import Annotated
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, Field, StringConstraints
+from urllib3.exceptions import LocationParseError
+from urllib3.util import parse_url
 
 from src.models import BaseModel
 
 from .constants import ALLOWED_ENDPOINT_SUFFIXES, PUSH_LIST_KEYS
 
+#: Backslash, whitespace and control characters: parsers disagree on them.
+_UNSAFE_CHARACTERS = re.compile(r"[\\\s\x00-\x1f\x7f]")
+#: A push service host is a plain DNS name: no percent-encoding, no IP literal.
+_PLAIN_HOST = re.compile(r"[a-z0-9.-]+")
 
-def endpoint_is_allowed(endpoint: str) -> bool:
-    parts = urlsplit(endpoint)
-    host = (parts.hostname or "").lower()
-    return parts.scheme == "https" and any(
+
+def _host_is_listed(host: str) -> bool:
+    return any(
         host == suffix or host.endswith(f".{suffix}")
         for suffix in ALLOWED_ENDPOINT_SUFFIXES
     )
+
+
+def endpoint_is_allowed(endpoint: str) -> bool:
+    """True when ``endpoint`` is https on a listed push service, read the same way by
+    every parser on the way to the socket.
+
+    pywebpush sends with requests and urllib3, which read a URL differently from
+    ``urllib.parse``: for ``https://evil.example\\@fcm.googleapis.com/x`` urlsplit
+    sees the host ``fcm.googleapis.com`` but urllib3 treats the backslash as the end
+    of the authority and connects to ``evil.example`` (#2389). So a backslash,
+    whitespace or a control character anywhere, any ``@`` in the authority
+    (credentials), a port other than 443 and any other scheme are refused, the host
+    must be a plain DNS name (letters, digits, dots and hyphens), and urllib3's host
+    must equal urlsplit's host and be on the list."""
+    if _UNSAFE_CHARACTERS.search(endpoint):
+        return False
+    try:
+        parts = urlsplit(endpoint)
+        port = parts.port
+        connect_host = parse_url(endpoint).host
+    except ValueError, LocationParseError:
+        return False
+    if parts.scheme != "https" or "@" in parts.netloc:
+        return False
+    if parts.username is not None or parts.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    host = (parts.hostname or "").lower()
+    if not _PLAIN_HOST.fullmatch(host) or (connect_host or "").lower() != host:
+        return False
+    return _host_is_listed(host)
 
 
 def _check_endpoint(value: str) -> str:

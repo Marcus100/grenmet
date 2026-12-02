@@ -7,7 +7,7 @@
 
 ## Flow
 - `GET /api/v1/push/vapid-public-key` returns `enabled` and the key. `POST /api/v1/push/subscriptions` (10/min per IP) upserts a browser; `DELETE` removes it by endpoint. Both answer 503 / no-op safely when keys are unset.
-- The endpoint must be https on a known push service (`constants.ALLOWED_ENDPOINT_SUFFIXES`): the worker POSTs to it, so never widen this to arbitrary hosts (SSRF). `service.send` checks it again before every send (a row off the list is removed, never sent) and never follows a redirect (`NoRedirectSession`, #2389).
+- The endpoint must be https on a known push service (`constants.ALLOWED_ENDPOINT_SUFFIXES`): the worker POSTs to it, so never widen this to arbitrary hosts (SSRF). `service.send` checks it again before every send (a row off the list is removed, never sent) and never follows a redirect (`NoRedirectSession`, #2389). `endpoint_is_allowed` also refuses backslashes, whitespace, credentials or any `@` in the authority, ports other than 443 and non-plain hosts, and needs urllib3's host to equal urlsplit's: they disagree on `https://evil\@fcm.googleapis.com`.
 - On CAP publish the worker job `publish.push` (`src/worker/cap_push.py`) sends `{title, body, url, tag}` to every `gms-alerts` browser. A 404/410 deletes the subscription; other failures count in `failure_count` (dropped at `WEBPUSH_MAX_FAILURES`) and fail the job so the dispatcher retries only browsers not yet in `job.result["delivered"]`.
 - Settings: `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` (secret), `WEBPUSH_CONTACT`. Generate a pair with `python -m src.push.cli generate-vapid` (prints only; never write `.env`).
 
