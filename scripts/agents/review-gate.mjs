@@ -66,8 +66,6 @@ const CODEX_APP_LOGIN = "chatgpt-codex-connector[bot]";
 // The family must end the line: "Author: codex (default)" is not a declaration.
 const AUTHOR_LINE = /^\W*Author:\W*(claude|codex)\W*$/imu;
 const CODEX_BRANCH = /^codex\//u;
-const HTML_COMMENT = /<!--[\s\S]*?-->/gu;
-const OPEN_COMMENT = /<!--[\s\S]*$/u;
 // The label line of a CodeRabbit finding: its severity icon, or the older
 // "_⚠️ Potential issue_ | _🟠 Major_" style.
 const FINDING_MARKER =
@@ -136,13 +134,19 @@ const trusted = (record) =>
 const short = (sha) => (sha ?? "").slice(0, 9);
 const after = (a, b) => String(a ?? "") >= String(b ?? "");
 /** Text without HTML comments, including one left open to the end. */
-export const stripComments = (text) =>
-  untilStable(text ?? "", (value) =>
-    untilStable(value, (inner) => inner.replace(HTML_COMMENT, "")).replace(
-      OPEN_COMMENT,
-      ""
-    )
-  );
+// A plain scan, not a regex replace: each pass removes the first "<!--" and
+// everything to its "-->" (or to the end when unclosed), so pieces left on
+// both sides of a removed comment cannot rebuild one that survives.
+export function stripComments(text) {
+  let rest = text ?? "";
+  while (true) {
+    const start = rest.indexOf("<!--");
+    if (start === -1) return rest;
+    const end = rest.indexOf("-->", start + 4);
+    if (end === -1) return rest.slice(0, start);
+    rest = rest.slice(0, start) + rest.slice(end + 3);
+  }
+}
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
 export function makeApi(exec = execFileSync) {
