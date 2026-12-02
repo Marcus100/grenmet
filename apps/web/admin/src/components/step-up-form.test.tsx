@@ -1,17 +1,28 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STEP_UP_CODE_PATTERN } from "@/lib/step-up";
 import { StepUpForm } from "./step-up-form";
 
 const action = vi.hoisted(() => ({ verifyStepUpAction: vi.fn() }));
 
 vi.mock("@/app/(console)/step-up-actions", () => action);
 
+const HEADING = "Confirm with your authenticator";
+const OPENED = { stepUp: true };
+
+function codeInput(): HTMLInputElement {
+  return screen.getByLabelText("Authenticator code");
+}
+
 function submit(value: string) {
-  const input = screen.getByLabelText("Authenticator code");
-  fireEvent.change(input, { target: { value } });
+  fireEvent.change(codeInput(), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("StepUpForm", () => {
   it("submits the six-digit code to the step-up action", async () => {
@@ -27,24 +38,163 @@ describe("StepUpForm", () => {
     expect(formData.get("code")).toBe("123456");
   });
 
-  it("shows the success wording after a verified code", async () => {
-    action.verifyStepUpAction.mockResolvedValue({ outcome: "verified" });
+  it("accepts a pasted code with a space, as the server parse does", () => {
+    render(<StepUpForm />);
+    const input = codeInput();
+
+    expect(input).not.toHaveAttribute("maxLength");
+    expect(input).toHaveAttribute("minLength", "6");
+    expect(input).toHaveAttribute("pattern", STEP_UP_CODE_PATTERN);
+    expect(input).toHaveAttribute("inputMode", "numeric");
+    expect(input).toHaveAttribute("autoComplete", "one-time-code");
+    expect(input).toBeRequired();
+
+    fireEvent.change(input, { target: { value: "123 456" } });
+    expect(input.value).toBe("123 456");
+    expect(input.checkValidity()).toBe(true);
+  });
+
+  it("moves focus to the code input when it opens", () => {
+    render(<StepUpForm />);
+    expect(codeInput()).toHaveFocus();
+  });
+
+  it("keeps both live regions on the page before any result", () => {
+    render(<StepUpForm />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  it("announces the window the API granted in the status region", async () => {
+    action.verifyStepUpAction.mockResolvedValue({
+      outcome: "verified",
+      minutes: 30,
+    });
     render(<StepUpForm />);
 
     submit("123456");
 
-    expect(
-      await screen.findByText("Verified for 10 minutes. Try again.")
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Verified for 30 minutes. Try again."
+      )
+    );
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 
-  it("shows a wrong code as an alert", async () => {
+  it("shows a wrong code in the alert region", async () => {
     action.verifyStepUpAction.mockResolvedValue({ outcome: "wrong-code" });
     render(<StepUpForm />);
 
     submit("654321");
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("That code is not right or has expired");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Problem: That code is not right or has expired"
+      )
+    );
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("Cancel dismisses the form without verifying anything", () => {
+    render(<StepUpForm />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.queryByRole("heading", { name: HEADING })
+    ).not.toBeInTheDocument();
+    expect(action.verifyStepUpAction).not.toHaveBeenCalled();
+  });
+
+  it("Cancel calls onCancel when the host owns the dismissal", () => {
+    const onCancel = vi.fn();
+    render(<StepUpForm onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens again, focused, for the next refused attempt after a Cancel", () => {
+    const first = { stepUp: true };
+    const { rerender } = render(<StepUpForm attempt={first} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    rerender(<StepUpForm attempt={first} />);
+    expect(
+      screen.queryByRole("heading", { name: HEADING })
+    ).not.toBeInTheDocument();
+
+    rerender(<StepUpForm attempt={{ stepUp: true }} />);
+    expect(screen.getByRole("heading", { name: HEADING })).toBeInTheDocument();
+    expect(codeInput()).toHaveFocus();
+  });
+
+  it("Cancel returns focus to the element that opened the form", () => {
+    function Host({ open }: { open: boolean }) {
+      return (
+        <main>
+          <h1>Flags</h1>
+          <button type="button">Create flag</button>
+          {open ? <StepUpForm attempt={OPENED} /> : null}
+        </main>
+      );
+    }
+    const { rerender } = render(<Host open={false} />);
+    const opener = screen.getByRole("button", { name: "Create flag" });
+    opener.focus();
+
+    rerender(<Host open />);
+    expect(codeInput()).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(opener).toHaveFocus();
+  });
+
+  it("Cancel falls back to the page heading when nothing opened the form", () => {
+    render(
+      <main>
+        <h1>Payments</h1>
+        <StepUpForm />
+      </main>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("re-opens after a Cancel with no earlier result", async () => {
+    action.verifyStepUpAction.mockResolvedValue({
+      outcome: "verified",
+      minutes: 10,
+    });
+    const { rerender } = render(<StepUpForm attempt={{ stepUp: true }} />);
+    submit("123456");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Verified")
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    rerender(<StepUpForm attempt={{ stepUp: true }} />);
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  it("starts afresh, focused, when a second refusal arrives while it is open", async () => {
+    action.verifyStepUpAction.mockResolvedValue({ outcome: "wrong-code" });
+    const { rerender } = render(<StepUpForm attempt={{ stepUp: true }} />);
+    submit("000000");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Problem:")
+    );
+    screen.getByRole("button", { name: "Verify code" }).focus();
+
+    rerender(<StepUpForm attempt={{ stepUp: true }} />);
+
+    expect(codeInput()).toHaveFocus();
+    expect(codeInput().value).toBe("");
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 });

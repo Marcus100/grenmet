@@ -106,7 +106,7 @@ export function InviteSuperuserForm() {
           pending={pending}
         />
       </form>
-      {state.stepUp ? <StepUpForm /> : null}
+      {state.stepUp ? <StepUpForm attempt={state} /> : null}
     </div>
   );
 }
