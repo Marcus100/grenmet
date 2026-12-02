@@ -111,6 +111,34 @@ async def require_mfa_session(
         )
 
 
+async def _is_console_session(
+    session: AsyncSession,
+    *,
+    login_session: LoginSession | None,
+    token: str | None,
+    target_app: str | None,
+) -> bool:
+    """Whether the sign-in is for an app admitted by access key (the admin console).
+
+    Every console role holder is privileged (ADR-0070): admission to such an app is
+    only ever given to a superuser or a holder of its access key, so a session of the
+    app, or a handoff to it, stands for that. Looks at nothing else, so a plain
+    request of a non-console person costs no extra query.
+    """
+    app_key = target_app
+    if app_key is None and login_session is None and token is not None:
+        try:
+            session_id = session_id_from_token(token)
+        except SignInAgainError:
+            return False
+        if session_id is not None:
+            login_session = await session.get(LoginSession, session_id)
+    if app_key is None and login_session is not None:
+        app_key = login_session.app_name
+    app = apps.find_app(app_key)
+    return app is not None and app.access_key is not None
+
+
 async def require_privileged_mfa(
     session: AsyncSession,
     user: User,
@@ -118,10 +146,18 @@ async def require_privileged_mfa(
     token: str | None = None,
     login_session: LoginSession | None = None,
     app_key: str | None = None,
+    target_app: str | None = None,
 ) -> None:
+    """Refuse a privileged person whose session did not pass the authenticator.
+
+    ``target_app`` is the app a handoff is for, when ``login_session`` is the account
+    session that starts it. A session of an app admitted by access key (the admin
+    console), or a handoff to one, counts as privileged for every holder."""
     if auth_settings.AUTH_PRIVILEGED_MFA_MODE != "enforce":
         return
-    if not await is_privileged(session, user):
+    if not await is_privileged(session, user) and not await _is_console_session(
+        session, login_session=login_session, token=token, target_app=target_app
+    ):
         return
     await require_mfa_session(
         session, user, token=token, login_session=login_session, app_key=app_key

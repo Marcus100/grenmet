@@ -51,6 +51,48 @@ and `tests/auth/test_app_handoff.py`.
   `mfa_rollout` and the sign-in-setup ceiling keep `is_privileged`, so a holder who is
   not privileged does not need an authenticator to use other apps.
 
+## Role-based admission: `access_key` and `admits` (ADR-0070 step 5, #1655)
+
+`AppDefinition.access_key` and `access_flag` (both default None) let a `superuser_only`
+staff app also admit holders of one permission key while a feature flag is on. Only
+`barrels-admin` sets them (`app.barrels-admin.access`, flag `admin-console-roles`).
+`allows()` is gone; `await app.admits(session=, user=)` replaces it.
+
+- **Rule.** A superuser is always admitted. Flag off, or no row: only superusers, the old
+  rule, and no flag or role query runs for a superuser. Flag on: an active holder of the key
+  through `access.effective_roles` (live assignments and plain links, so ended employment
+  ends it) is admitted. `is_staff_eligible` (active, staff approval) is a separate check, run
+  first, and still applies to a holder: a holder still awaiting staff approval
+  (`registration_pending`) is refused with the usual staff approval message until approved
+  (ADR-0059 rule 5 stays superuser-only).
+- **Callers moved to `admits`:** `app_service._session_response` (every sign-in method and
+  handoff redeem), `handoff_start`, `_uses_app` (the account app list), `join_account_app`,
+  `sessions.exchange_session_for_access_token` and, new, `routers/login.py` refresh for staff
+  apps that are `superuser_only` (a demoted superuser or a removed console role cannot rotate
+  into a new session; the session is revoked).
+- **Authenticator.** `AppDefinition.authenticator_required_of(user)` is `require_authenticator`
+  or, for an app with `access_key`, any non-superuser. It replaces the plain field in
+  `_require_app_authenticator` (sign-in backstop and early in `handoff_start`), the handoff
+  redeem check on the account session's `mfa_verified_at` and `sessions.app_refuses`. This is
+  mode-independent, so a holder with no authenticator is always refused with
+  `authenticator_required`. `barrels-admin` does not set `require_authenticator=True` (the ADR's
+  wording) because that would also refuse superusers with no authenticator while privileged MFA
+  is `disabled`, a flag-off change.
+- **Privileged MFA.** `privileged_mfa.require_privileged_mfa` treats a session of an app with
+  `access_key`, or a handoff to one (`target_app`), as privileged for every person, because a
+  console role is not in `PRIVILEGED_PERMISSION_KEYS`. It follows `AUTH_PRIVILEGED_MFA_MODE`
+  (enforce outside local). A request of a person with no console session costs no extra query
+  beyond reading the session row. `privileged_members=True` on `barrels-admin` makes console
+  role holders privileged for authenticator enrolment (emailed code, other sessions ended).
+- **Flag cache.** Flag reads use the 30-second definition cache, so a flip takes up to 30
+  seconds per API process. Existing access tokens stay valid until they expire; the next
+  exchange or refresh refuses the session.
+- **Not changed.** `_can_join` (the console is never joinable), `superuser_only` as the flag-off
+  path, the refusal text "Barrels staff only", and per-request staff checks (every console route
+  still checks its own key or superuser, and step-up gates the writes).
+
+Tests: `tests/auth/test_console_admission.py`.
+
 Printix is switched on in `src/auth/apps.py` with `max_session_hours=12,
 require_authenticator=True, privileged_members=True` (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the

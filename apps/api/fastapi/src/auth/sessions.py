@@ -312,7 +312,11 @@ def app_refuses(db_session: AuthSession, user: User | None) -> bool:
         started = db_session.signed_in_at or db_session.created_at
         if utc_now() >= started + timedelta(hours=app.max_session_hours):
             return True
-    return app.require_authenticator and user is not None and not user.totp_enabled
+    return (
+        user is not None
+        and app.authenticator_required_of(user)
+        and not user.totp_enabled
+    )
 
 
 async def end_refused_session(
@@ -354,7 +358,7 @@ async def exchange_session_for_access_token(
         eligible = (
             user is not None
             and is_staff_eligible(user, superuser_only=staff_app.superuser_only)
-            and staff_app.allows(user)
+            and await staff_app.admits(session=session, user=user)
         )
     else:
         # Account session from auth.barrels.gd: any active account. Its
