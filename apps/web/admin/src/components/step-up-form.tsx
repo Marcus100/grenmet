@@ -16,7 +16,8 @@ const BUTTON = "rounded-md border px-3 py-1.5 text-sm hover:bg-muted";
 interface StepUpFormProps {
   /**
    * The host's action state that asked for the step-up (a new object per
-   * refusal). After a Cancel, a new `attempt` opens the form again.
+   * refusal). Each new `attempt` opens a fresh form: no earlier result, focus
+   * in the code input, and open again after a Cancel.
    */
   readonly attempt?: unknown;
   /** Called on Cancel after the form hides, for a host that owns the dismissal. */
@@ -24,37 +25,46 @@ interface StepUpFormProps {
 }
 
 /**
- * A six-digit authenticator code for a step-up. It verifies the code and stays on
- * the page. It never repeats the action that needed the step-up: the user submits
- * that form again once the result says "Verified for N minutes" (the window the
- * API granted). Focus moves to the code input when it opens. The status and
- * alert regions are always on the page and only filled after a result, so
- * screen readers announce it. Cancel hides the form.
+ * Where focus goes after Cancel: the element that had it when the form opened
+ * (the host's submit button), else the page heading. The form itself is gone.
  */
-export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
+function restoreFocus(opener: Element | null) {
+  if (
+    opener instanceof HTMLElement &&
+    opener.isConnected &&
+    opener !== document.body
+  ) {
+    opener.focus();
+    return;
+  }
+  const heading = document.querySelector<HTMLElement>("main h1, h1");
+  if (!heading) return;
+  if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+  heading.focus();
+}
+
+/** One attempt's form. Remounted per attempt, so its result starts empty. */
+function StepUpCodeForm({ onDismiss }: { readonly onDismiss: () => void }) {
   const [state, action, pending] = useActionState<StepUpFormState, FormData>(
     verifyStepUpAction,
     STEP_UP_IDLE
   );
-  // The attempt that was cancelled, boxed so an `attempt` of undefined counts.
-  const [dismissed, setDismissed] = useState<{ attempt: unknown } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const opener = useRef<Element | null>(null);
   const headingId = useId();
   const hintId = useId();
-  const open = dismissed === null || dismissed.attempt !== attempt;
 
   useEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
-
-  if (!open) return null;
+    opener.current = document.activeElement;
+    input.current?.focus();
+  }, []);
 
   const message = stepUpMessage(state);
   const verified = state.outcome === "verified";
 
   function cancel() {
-    setDismissed({ attempt });
-    onCancel?.();
+    onDismiss();
+    restoreFocus(opener.current);
   }
 
   return (
@@ -100,4 +110,37 @@ export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
       </div>
     </section>
   );
+}
+
+/**
+ * A six-digit authenticator code for a step-up. It verifies the code and stays on
+ * the page. It never repeats the action that needed the step-up: the user submits
+ * that form again once the result says "Verified for N minutes" (the window the
+ * API granted). Focus moves to the code input when it opens and on every new
+ * refusal. The status and alert regions are always on the page and only filled
+ * after a result, so screen readers announce it. Cancel hides the form and
+ * returns focus to where it was.
+ */
+export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
+  // A new attempt remounts the code form (`key`) and undoes a Cancel.
+  const [current, setCurrent] = useState({
+    attempt,
+    dismissed: false,
+    generation: 0,
+  });
+  if (current.attempt !== attempt) {
+    setCurrent({
+      attempt,
+      dismissed: false,
+      generation: current.generation + 1,
+    });
+  }
+  if (current.dismissed) return null;
+
+  function dismiss() {
+    setCurrent((previous) => ({ ...previous, dismissed: true }));
+    onCancel?.();
+  }
+
+  return <StepUpCodeForm key={current.generation} onDismiss={dismiss} />;
 }
