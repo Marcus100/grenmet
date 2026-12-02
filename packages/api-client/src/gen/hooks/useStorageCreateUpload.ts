@@ -18,6 +18,7 @@ import type {
   StorageCreateUploadStatus403,
   StorageCreateUploadStatus404,
   StorageCreateUploadStatus422,
+  StorageCreateUploadStatus429,
   StorageCreateUploadStatus503,
 } from "../models/StorageCreateUpload.js";
 
@@ -37,6 +38,7 @@ export function storageCreateUploadMutationOptions<TContext = unknown>(
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
       | StorageCreateUploadStatus422
+      | StorageCreateUploadStatus429
       | StorageCreateUploadStatus503
     >,
     StorageCreateUploadOptions,
@@ -55,7 +57,7 @@ export function storageCreateUploadMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`.
+ * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`. At most 30 a minute per account, and the declared sizes count against a daily byte budget per account (429 after either).
  * @summary Start an organisation upload
  * {@link /api/v1/storage/uploads}
  */
@@ -68,6 +70,7 @@ export function useStorageCreateUpload<TContext>(
         | StorageCreateUploadStatus403
         | StorageCreateUploadStatus404
         | StorageCreateUploadStatus422
+        | StorageCreateUploadStatus429
         | StorageCreateUploadStatus503
       >,
       StorageCreateUploadOptions,
@@ -92,6 +95,7 @@ export function useStorageCreateUpload<TContext>(
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
       | StorageCreateUploadStatus422
+      | StorageCreateUploadStatus429
       | StorageCreateUploadStatus503
     >,
     StorageCreateUploadOptions,
@@ -105,6 +109,7 @@ export function useStorageCreateUpload<TContext>(
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
       | StorageCreateUploadStatus422
+      | StorageCreateUploadStatus429
       | StorageCreateUploadStatus503
     >,
     StorageCreateUploadOptions,
@@ -123,6 +128,7 @@ export function useStorageCreateUpload<TContext>(
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
       | StorageCreateUploadStatus422
+      | StorageCreateUploadStatus429
       | StorageCreateUploadStatus503
     >,
     StorageCreateUploadOptions,

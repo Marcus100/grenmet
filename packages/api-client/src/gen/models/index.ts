@@ -11366,6 +11366,7 @@ export type {
   StorageCompleteUploadStatus404,
   StorageCompleteUploadStatus409,
   StorageCompleteUploadStatus422,
+  StorageCompleteUploadStatus429,
   StorageCompleteUploadStatus503,
 } from "./StorageCompleteUpload.js";
 export type {
@@ -11379,6 +11380,7 @@ export type {
   StorageCreateUploadStatus403,
   StorageCreateUploadStatus404,
   StorageCreateUploadStatus422,
+  StorageCreateUploadStatus429,
   StorageCreateUploadStatus503,
 } from "./StorageCreateUpload.js";
 export type {
@@ -11392,6 +11394,7 @@ export type {
   StorageGetFileStatus403,
   StorageGetFileStatus404,
   StorageGetFileStatus422,
+  StorageGetFileStatus429,
   StorageGetFileStatus503,
 } from "./StorageGetFile.js";
 export type {
@@ -12794,6 +12797,7 @@ export type {
   WxwatchWeatherImageStatus403,
   WxwatchWeatherImageStatus404,
   WxwatchWeatherImageStatus422,
+  WxwatchWeatherImageStatus429,
 } from "./WxwatchWeatherImage.js";
 export type { ZoneCreate } from "./ZoneCreate.js";
 export type { ZoneUpdate } from "./ZoneUpdate.js";

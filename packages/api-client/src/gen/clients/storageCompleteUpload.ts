@@ -11,7 +11,7 @@ import type {
 } from "../models/StorageCompleteUpload.js";
 
 /**
- * @description Checks the object exists with the declared type and size, then marks it complete.
+ * @description Checks the object exists with the declared type and size, then marks it complete. At most 30 a minute per account (429 after that).
  * @summary Confirm an organisation upload
  * {@link /api/v1/storage/uploads/:upload_id/complete}
  */
