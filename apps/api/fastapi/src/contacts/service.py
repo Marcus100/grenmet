@@ -12,7 +12,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -602,7 +602,13 @@ async def erase_account_contacts(
                     Contact.user_id == user_id,
                     Contact.former_user_id == user_id,
                     # Unlinked by an email change: only the keyed hash remains (#2297).
-                    Contact.last_account_hash == hash_account_id(user_id),
+                    # Never a contact another account has linked to since: that is
+                    # their record. Linking leaves the hash in place on purpose, so a
+                    # later erasure of the contact still hides this account's orders.
+                    and_(
+                        Contact.last_account_hash == hash_account_id(user_id),
+                        Contact.user_id.is_(None),
+                    ),
                 )
             )
             .order_by(Contact.id)

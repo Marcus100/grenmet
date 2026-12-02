@@ -171,3 +171,23 @@ async def test_an_account_erase_reaches_a_contact_unlinked_by_an_email_change(
     assert contact.email is None
     assert contact.erased_account_hash == hash_account_id(buyer.id)
     assert other.erased_at is None
+
+
+@pytest.mark.asyncio
+async def test_an_account_erase_leaves_a_contact_another_account_linked_since(
+    db_async: AsyncSession,
+) -> None:
+    _, first, contact = await _linked(db_async)
+    await contacts_service.unlink_account(db_async, first.id)
+    second = await make_user(db_async)
+    contact.user_id = second.id
+    await db_async.commit()
+
+    erased = await contacts_service.erase_account_contacts(db_async, first.id)
+    await db_async.commit()
+
+    assert erased == 0
+    assert contact.erased_at is None
+    assert contact.user_id == second.id
+    assert contact.email is not None
+    assert contact.last_account_hash == hash_account_id(first.id)
