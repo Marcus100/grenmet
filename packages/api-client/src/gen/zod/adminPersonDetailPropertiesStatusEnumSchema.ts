@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 
-export const adminPersonPublicPropertiesStatusEnumSchema = z.enum([
+export const adminPersonDetailPropertiesStatusEnumSchema = z.enum([
   "active",
   "inactive",
   "pending",

@@ -7,15 +7,30 @@ writes keep ``require_superuser_mfa`` in the router dependency.
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import (
+    DateTime,
+    Select,
+    String,
+    Uuid,
+    func,
+    literal,
+    or_,
+    select,
+    union_all,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
 from src.auth import assignments
 from src.auth.admin_schemas import (
+    AdminOrganisationOption,
+    AdminPersonAssignment,
+    AdminPersonDetail,
     AdminPersonOrganisation,
     AdminPersonPublic,
+    AdminPersonRoleLink,
+    AdminRoleHolder,
     AdminRolePublic,
     PersonStatus,
 )
@@ -387,24 +402,10 @@ def _status(user: User) -> PersonStatus:
     return "pending" if user.registration_pending else "active"
 
 
-async def list_people(
-    session: AsyncSession,
-    actor: User,
-    *,
-    search: str | None,
-    status: PersonStatus | None,
-    skip: int,
-    limit: int,
-) -> tuple[list[AdminPersonPublic], int]:
-    """People across every organisation. Search, count and paging run in SQL; the
-    organisations and roles of the page are fetched in two batched queries."""
-    base = _people_statement(search, status)
-    total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
-    users = (
-        await session.scalars(
-            base.order_by(User.created_at.desc(), User.id).offset(skip).limit(limit)
-        )
-    ).all()
+async def _person_rows(
+    session: AsyncSession, users: Sequence[User]
+) -> list[AdminPersonPublic]:
+    """Public rows for these users; organisations and roles come from batched queries."""
     ids = [user.id for user in users]
     organisations: dict[uuid.UUID, list[AdminPersonOrganisation]] = {}
     role_names: dict[uuid.UUID, set[str]] = {}
@@ -452,7 +453,7 @@ async def list_people(
             role_names.setdefault(assignment.user_id, set()).add(
                 live_names[assignment.role_id]
             )
-    people = [
+    return [
         AdminPersonPublic(
             id=user.id,
             full_name=user.full_name,
@@ -466,6 +467,27 @@ async def list_people(
         )
         for user in users
     ]
+
+
+async def list_people(
+    session: AsyncSession,
+    actor: User,
+    *,
+    search: str | None,
+    status: PersonStatus | None,
+    skip: int,
+    limit: int,
+) -> tuple[list[AdminPersonPublic], int]:
+    """People across every organisation. Search, count and paging run in SQL; the
+    organisations and roles of the page are fetched in two batched queries."""
+    base = _people_statement(search, status)
+    total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
+    users = (
+        await session.scalars(
+            base.order_by(User.created_at.desc(), User.id).offset(skip).limit(limit)
+        )
+    ).all()
+    people = await _person_rows(session, users)
     # One entry per read: ids and counts only, never the search text or any person.
     await _audit(
         session,
@@ -480,3 +502,177 @@ async def list_people(
     )
     await session.commit()
     return people, total
+
+
+async def get_person(
+    session: AsyncSession, actor: User, user_id: uuid.UUID
+) -> AdminPersonDetail:
+    """One person: the list fields plus plain role links and live assignments.
+    Audited as people_read with the person id (ids only)."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFoundError(ERROR_USER_NOT_FOUND)
+    (row,) = await _person_rows(session, [user])
+    links = (
+        await session.execute(
+            select(Role.id, Role.name)
+            .join(UserRoleLink, UserRoleLink.role_id == Role.id)
+            .where(UserRoleLink.user_id == user_id)
+            .order_by(Role.name)
+        )
+    ).all()
+    live = await active_assignments_of(session=session, user_ids=[user_id])
+    role_names: dict[uuid.UUID, str] = {}
+    org_names: dict[str, str] = {}
+    if live:
+        role_names = dict(
+            (
+                await session.execute(
+                    select(Role.id, Role.name).where(
+                        Role.id.in_({a.role_id for a in live})
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+        org_names = dict(
+            (
+                await session.execute(
+                    select(PlatformOrganisation.id, PlatformOrganisation.name).where(
+                        PlatformOrganisation.id.in_({a.organisation_id for a in live})
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+    detail = AdminPersonDetail(
+        **row.model_dump(),
+        role_links=[AdminPersonRoleLink(role_id=i, role_name=n) for i, n in links],
+        assignments=[
+            AdminPersonAssignment(
+                id=a.id,
+                role_id=a.role_id,
+                role_name=role_names[a.role_id],
+                organisation_id=a.organisation_id,
+                organisation_name=org_names.get(a.organisation_id),
+                since=a.effective_from,
+            )
+            for a in sorted(live, key=lambda a: a.effective_from)
+        ],
+    )
+    await _audit(
+        session,
+        actor,
+        action="people_read",
+        entity_id=str(user_id),
+        acting_as=acting_role(actor, PEOPLE_READ_PERMISSION),
+        changes={"returned": (None, 1)},
+    )
+    await session.commit()
+    return detail
+
+
+async def list_role_holders(
+    session: AsyncSession,
+    actor: User,
+    role_id: uuid.UUID,
+    *,
+    skip: int,
+    limit: int,
+) -> tuple[list[AdminRoleHolder], int]:
+    """Holders of a role: plain links plus assignments in their effective window.
+    Union, count and paging run in SQL; the organisation name is one join."""
+    if await session.scalar(select(Role.id).where(Role.id == role_id)) is None:
+        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
+    now = utc_now()
+    links = select(
+        UserRoleLink.user_id.label("user_id"),
+        literal(None, type_=String).label("organisation_id"),
+        literal(None, type_=Uuid).label("assignment_id"),
+        literal(None, type_=DateTime).label("since"),
+    ).where(UserRoleLink.role_id == role_id)
+    assigned = select(
+        UserRoleAssignment.user_id,
+        UserRoleAssignment.organisation_id,
+        UserRoleAssignment.id,
+        UserRoleAssignment.effective_from,
+    ).where(
+        UserRoleAssignment.role_id == role_id,
+        UserRoleAssignment.effective_from <= now,
+        UserRoleAssignment.effective_to.is_(None)
+        | (UserRoleAssignment.effective_to > now),
+    )
+    held = union_all(links, assigned).subquery()
+    total = await session.scalar(select(func.count()).select_from(held)) or 0
+    rows = (
+        await session.execute(
+            select(
+                User.id,
+                User.first_name,
+                User.last_name,
+                User.email,
+                held.c.organisation_id,
+                PlatformOrganisation.name,
+                held.c.assignment_id,
+                held.c.since,
+            )
+            .select_from(held)
+            .join(User, User.id == held.c.user_id)
+            .outerjoin(
+                PlatformOrganisation, PlatformOrganisation.id == held.c.organisation_id
+            )
+            .order_by(User.last_name, User.first_name, User.id, held.c.since)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
+    holders = [
+        AdminRoleHolder(
+            user_id=uid,
+            full_name=" ".join(p for p in (first, last) if p),
+            email=email,
+            organisation_id=org_id,
+            organisation_name=org_name,
+            assignment_id=aid,
+            since=since,
+        )
+        for uid, first, last, email, org_id, org_name, aid, since in rows
+    ]
+    await _audit(
+        session,
+        actor,
+        action="people_read",
+        entity_id=str(role_id),
+        acting_as=acting_role(actor),
+        changes={"returned": (None, len(holders)), "role_holders": (None, True)},
+    )
+    await session.commit()
+    return holders, total
+
+
+async def list_organisation_options(
+    session: AsyncSession, *, search: str | None, skip: int, limit: int
+) -> tuple[list[AdminOrganisationOption], int]:
+    """Organisation id and name for the grant picker, filtered and paged in SQL.
+    Only organisations that have an HR employer row can take an assignment."""
+    from src.hr.models import Organisation as HrOrganisation
+
+    statement = select(PlatformOrganisation.id, PlatformOrganisation.name).where(
+        PlatformOrganisation.id.in_(select(HrOrganisation.id))
+    )
+    if search:
+        pattern = f"%{_escape_like(search.strip().lower())}%"
+        statement = statement.where(
+            func.lower(PlatformOrganisation.name).like(pattern, escape="\\")
+        )
+    total = await session.scalar(select(func.count()).select_from(statement.subquery()))
+    rows = (
+        await session.execute(
+            statement.order_by(PlatformOrganisation.name, PlatformOrganisation.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
+    return [AdminOrganisationOption(id=i, name=n) for i, n in rows], total or 0
