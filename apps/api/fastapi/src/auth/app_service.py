@@ -270,7 +270,7 @@ async def _session_response(
     staff = app.scope == "staff"
     eligible = (
         service.is_staff_eligible(user, superuser_only=app.superuser_only)
-        and app.allows(user)
+        and await app.admits(session=session, user=user)
         if staff
         else await service.is_eligible_for_app(
             session=session, user=user, app_key=app.key
@@ -354,7 +354,7 @@ def _require_app_authenticator(app: AppDefinition, user: User) -> None:
     any role is granted or session is created. The refusal is the same for every
     method, so it reveals nothing the proof has not already shown.
     """
-    if app.require_authenticator and not user.totp_enabled:
+    if app.authenticator_required_of(user) and not user.totp_enabled:
         raise authenticator_required_error(app)
 
 
@@ -878,10 +878,11 @@ async def handoff_start(
     _require_sso(app)
     account, user = await _account_session_user(session, body.session_token)
     if app.scope == "staff":
-        if not app.allows(user):
+        if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
         if not service.is_staff_eligible(user, superuser_only=app.superuser_only):
             await _staff_app_request(session, user, app, join=body.join)
+        _require_app_authenticator(app, user)
     elif not await service.is_eligible_for_app(
         session=session, user=user, app_key=app.key
     ):
@@ -899,7 +900,9 @@ async def handoff_start(
     if app.scope == "staff" or app.key == "cms":
         from src.auth.privileged_mfa import require_privileged_mfa
 
-        await require_privileged_mfa(session, user, login_session=account)
+        await require_privileged_mfa(
+            session, user, login_session=account, target_app=app.key
+        )
     code = await modern_service.issue(
         session,
         HANDOFF_PURPOSE,
@@ -958,7 +961,7 @@ async def handoff_redeem(
     # The app session counts from the account session's original sign-in, so a
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at
-    if app.require_authenticator and source.mfa_verified_at is None:
+    if app.authenticator_required_of(user) and source.mfa_verified_at is None:
         raise authenticator_required_error(app, verify_again=True)
     cap = session_cap(app.key)
     if cap is not None and utc_now() >= original_sign_in + cap:
@@ -1082,7 +1085,7 @@ async def _uses_app(session: AsyncSession, user: User, app: AppDefinition) -> bo
     if app.scope == "staff":
         return service.is_staff_eligible(
             user, superuser_only=app.superuser_only
-        ) and app.allows(user)
+        ) and await app.admits(session=session, user=user)
     return await service.is_eligible_for_app(
         session=session, user=user, app_key=app.key
     )
@@ -1129,7 +1132,7 @@ async def join_account_app(
         session, session_token, allow_account_app=True
     )
     if app.scope == "staff":
-        if not app.allows(user):
+        if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
         if service.is_staff_eligible(user):
             return AppJoinResult(joined=True)

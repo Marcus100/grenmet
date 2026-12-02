@@ -138,7 +138,7 @@ export async function ReconciliationSection({
   }
 }
 
-/** The payout form, or the confirmation step once a valid proposal is in the URL. */
+/** The payout form, or the confirmation step for the payout draft under review. */
 export async function PayoutSection({
   accessToken,
   proposal,

@@ -107,6 +107,13 @@ where step-up applies.
 - `barrels-admin` sets `access_key="app.barrels-admin.access"`,
   `require_authenticator=True` and `privileged_members=True`. Every console role is
   privileged and must have an authenticator.
+- **As built (step 5):** `barrels-admin` does not set `require_authenticator=True`. That
+  field applies to everyone, so it would also refuse a superuser with no authenticator
+  while privileged MFA is `disabled` (a flag-off change). The code uses
+  `AppDefinition.authenticator_required_of(user)` instead: `require_authenticator`, or any
+  non-superuser admitted through `access_key`. Console role holders are also privileged
+  for every token (`app.barrels-admin.access` is in `PRIVILEGED_PERMISSION_KEYS`), not only
+  their `barrels-admin` sessions. See `docs/api/app-session-safeguards.md`.
 - `superuser_only` stays in the code as the flag-off path, so the change can be undone.
   The refusal text "Barrels staff only" is unchanged.
 - ADR-0059 rule 5 (skip `registration_pending`) extends to people invited as Barrels
@@ -129,8 +136,11 @@ where step-up applies.
   action automatically.
 - **Required on:** feature flag create, change and delete; superuser invite and revoke;
   API-key revoke; role grants and revokes; secret writes; payouts, fee cap and live
-  approval (each approver steps up separately); and the grant writes in the access rule
-  below.
+  approval (each approver steps up separately); the grant writes in the access rule
+  below; and, added 2 Dec 2026 (#2368), permission create (`POST /auth/permissions`),
+  which defines a key roles can carry and so is a role definition write. It uses the
+  full admin console gate (`StepUpAdminUser`); the GMS portal exemption of `/auth/roles`
+  does not apply because no other client creates permissions.
 
 #### The access rule (owner decision, 2 Dec 2026, #2331 and #2368)
 
@@ -154,9 +164,6 @@ Left ungated, with the reason:
 - `PATCH /organisations/{id}` with only name, slug or kind: a plain edit.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
   organiser unverified, so it grants nothing.
-- `POST /auth/permissions` (#2368 item 1): it adds a catalogue key and grants it to
-  nobody. A superuser already holds every global key, and any grant of the key goes
-  through the gated role routes. It stays superuser-only.
 - Printix event, ticket, import and gate-pairing writes: event-day operations with no
   console screen, bounded to one event, and a pairing is revoked in an emergency, when
   a code prompt must not slow the response. Revisit if a console screen is added.

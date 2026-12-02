@@ -9,6 +9,7 @@ import {
 import { errorStatus } from "@/lib/org-rewards-errors";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
+import { signInPath } from "@/lib/sign-in-path";
 
 /** An emailed token is URL-safe base64: keep anything else out of the request. */
 const TOKEN = /^[A-Za-z0-9_-]{10,200}$/u;
@@ -20,8 +21,13 @@ const TOKEN = /^[A-Za-z0-9_-]{10,200}$/u;
  */
 export async function acceptInvitation(formData: FormData): Promise<never> {
   const token = String(formData.get("token") ?? "");
+  // After signing in again, come back to this very invitation. A token that
+  // fails the shape check never goes into a URL.
+  const here = TOKEN.test(token)
+    ? `/organisations/accept?${new URLSearchParams({ token })}`
+    : "/organisations";
   const session = await getSession();
-  if (!session) redirect("/signin?returnTo=%2Forganisations");
+  if (!session) redirect(signInPath(here));
   if (!TOKEN.test(token)) redirect("/organisations/accept?notice=invalid");
 
   let destination: "joined" | "invalid" | "wrong-email" | "failed";
@@ -30,7 +36,7 @@ export async function acceptInvitation(formData: FormData): Promise<never> {
     destination = "joined";
   } catch (error) {
     if (errorStatus(error) === 401) {
-      redirect("/signin?sign_in=expired&returnTo=%2Forganisations");
+      redirect(signInPath(here, { expired: true }));
     }
     destination = describeAcceptFailure(error);
     if (destination === "failed") {

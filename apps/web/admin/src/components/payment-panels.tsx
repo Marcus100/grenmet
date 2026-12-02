@@ -22,7 +22,11 @@ import {
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
 import Link from "next/link";
-import { recordPayoutAction } from "@/app/(console)/payments/actions";
+import {
+  cancelPayoutAction,
+  proposePayoutAction,
+  recordPayoutAction,
+} from "@/app/(console)/payments/actions";
 import { ConsolePager } from "@/components/console-pager";
 import {
   formatXcd,
@@ -405,13 +409,13 @@ export function PayoutForm() {
         console. It reduces the balance owed, cannot exceed it, and the ledger
         cannot be edited afterwards. You will confirm on the next step.
       </p>
-      <form action="/payments" className="grid max-w-md gap-3" method="get">
+      <form action={proposePayoutAction} className="grid max-w-md gap-3">
         <label className="grid gap-1 text-sm">
           Organisation id
           <Input
             className="font-mono"
             maxLength={100}
-            name="payout_organisation_id"
+            name="organisation_id"
             required
           />
         </label>
@@ -419,18 +423,18 @@ export function PayoutForm() {
           Amount (XCD, for example 1250.50)
           <Input
             inputMode="decimal"
-            name="payout_amount"
+            name="amount"
             pattern="\d{1,12}(\.\d{1,2})?"
             required
           />
         </label>
         <label className="grid gap-1 text-sm">
           Reference (bank transfer or cheque number)
-          <Input maxLength={200} name="payout_reference" required />
+          <Input maxLength={200} name="reference" required />
         </label>
         <label className="grid gap-1 text-sm">
           Note (optional)
-          <Input maxLength={500} name="payout_note" />
+          <Input maxLength={500} name="note" />
         </label>
         <div>
           <Button type="submit" variant="outline">
@@ -503,9 +507,11 @@ export function PayoutConfirm({
             Confirm and record payout
           </Button>
         </form>
-        <Link className="text-sm underline" href="/payments">
-          Cancel
-        </Link>
+        <form action={cancelPayoutAction}>
+          <button className="text-sm underline" type="submit">
+            Cancel
+          </button>
+        </form>
       </div>
     </section>
   );
