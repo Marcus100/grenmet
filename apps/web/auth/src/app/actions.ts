@@ -1,17 +1,12 @@
 "use server";
 
-import { userPublicSchema } from "@barrelsgd/api-client";
-import { authApiFetch } from "@barrelsgd/auth/server";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
 import type { SessionLoginResponse } from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
-  exchangeSessionForAccessToken,
   isAuthApiError,
   logoutAllSessions,
   logoutSession,
@@ -22,7 +17,6 @@ import {
 } from "@/lib/session";
 import type {
   ForgotPasswordState,
-  NamePromptState,
   ResetPasswordState,
   SignInState,
 } from "./actions-types";
@@ -204,58 +198,4 @@ export async function resetPasswordAction(
       success: false,
     };
   }
-}
-
-/** "I work at GAA or GMS": put this account in the staff approval queue. */
-export async function requestStaffAccessAction(): Promise<void> {
-  const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect("/");
-  const { access_token: accessToken } =
-    await exchangeSessionForAccessToken(sessionToken);
-  await authApiFetch(
-    getAuthConfig(),
-    "/auth/users/me/staff-access-request",
-    userPublicSchema,
-    { accessToken, method: "POST" }
-  );
-  revalidatePath("/");
-}
-
-/** Optional, after sign-in: add the name that sign-up no longer asks for. */
-export async function saveNameAction(
-  _previousState: NamePromptState,
-  formData: FormData
-): Promise<NamePromptState> {
-  const firstName = readString(formData, "first_name");
-  const lastName = readString(formData, "last_name");
-  if (!(firstName && lastName)) {
-    return {
-      error: "Enter your first and last name, or skip this.",
-      saved: false,
-    };
-  }
-  if (firstName.length > 100 || lastName.length > 100) {
-    return { error: "Names can be up to 100 characters.", saved: false };
-  }
-  const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect("/");
-  try {
-    const { access_token: accessToken } =
-      await exchangeSessionForAccessToken(sessionToken);
-    await authApiFetch(getAuthConfig(), "/auth/users/me", userPublicSchema, {
-      accessToken,
-      body: { first_name: firstName, last_name: lastName },
-      method: "PATCH",
-    });
-  } catch (error) {
-    reportError(error, "auth-save-name");
-    return {
-      error: isAuthApiError(error)
-        ? error.detail
-        : "Unable to save your name. Try again.",
-      saved: false,
-    };
-  }
-  revalidatePath("/");
-  return { error: null, saved: true };
 }

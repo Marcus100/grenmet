@@ -30,6 +30,12 @@ export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
 export type { AdminActivation } from "./AdminActivation.js";
+export type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
+export type { AdminPersonPublic } from "./AdminPersonPublic.js";
+export type { AdminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
+export { adminPersonPublicPropertiesStatusEnum } from "./AdminPersonPublicPropertiesStatusEnum.js";
+export type { AdminRoleHolderGrant } from "./AdminRoleHolderGrant.js";
+export type { AdminRolePublic } from "./AdminRolePublic.js";
 export type { AdmissionCreate } from "./AdmissionCreate.js";
 export type { AdmissionPublic } from "./AdmissionPublic.js";
 export type { AgeingBucket } from "./AgeingBucket.js";
@@ -181,6 +187,90 @@ export type {
   AuthAdminActivateAccountStatus422,
 } from "./AuthAdminActivateAccount.js";
 export type {
+  AuthAdminCreateRoleBody,
+  AuthAdminCreateRoleOptions,
+  AuthAdminCreateRoleResponse,
+  AuthAdminCreateRoleResponses,
+  AuthAdminCreateRoleStatus201,
+  AuthAdminCreateRoleStatus401,
+  AuthAdminCreateRoleStatus403,
+  AuthAdminCreateRoleStatus422,
+} from "./AuthAdminCreateRole.js";
+export type {
+  AuthAdminDeleteRoleOptions,
+  AuthAdminDeleteRolePath,
+  AuthAdminDeleteRoleResponse,
+  AuthAdminDeleteRoleResponses,
+  AuthAdminDeleteRoleStatus204,
+  AuthAdminDeleteRoleStatus400,
+  AuthAdminDeleteRoleStatus401,
+  AuthAdminDeleteRoleStatus403,
+  AuthAdminDeleteRoleStatus404,
+  AuthAdminDeleteRoleStatus422,
+} from "./AuthAdminDeleteRole.js";
+export type {
+  AuthAdminGrantRoleAssignmentBody,
+  AuthAdminGrantRoleAssignmentOptions,
+  AuthAdminGrantRoleAssignmentResponse,
+  AuthAdminGrantRoleAssignmentResponses,
+  AuthAdminGrantRoleAssignmentStatus201,
+  AuthAdminGrantRoleAssignmentStatus401,
+  AuthAdminGrantRoleAssignmentStatus403,
+  AuthAdminGrantRoleAssignmentStatus422,
+} from "./AuthAdminGrantRoleAssignment.js";
+export type {
+  AuthAdminGrantRoleLinkOptions,
+  AuthAdminGrantRoleLinkPath,
+  AuthAdminGrantRoleLinkResponse,
+  AuthAdminGrantRoleLinkResponses,
+  AuthAdminGrantRoleLinkStatus200,
+  AuthAdminGrantRoleLinkStatus401,
+  AuthAdminGrantRoleLinkStatus403,
+  AuthAdminGrantRoleLinkStatus404,
+  AuthAdminGrantRoleLinkStatus422,
+} from "./AuthAdminGrantRoleLink.js";
+export type {
+  AuthAdminListPeopleOptions,
+  AuthAdminListPeopleQuery,
+  AuthAdminListPeopleResponse,
+  AuthAdminListPeopleResponses,
+  AuthAdminListPeopleStatus200,
+  AuthAdminListPeopleStatus401,
+  AuthAdminListPeopleStatus403,
+  AuthAdminListPeopleStatus422,
+} from "./AuthAdminListPeople.js";
+export type {
+  AuthAdminListRoleAssignmentsOptions,
+  AuthAdminListRoleAssignmentsQuery,
+  AuthAdminListRoleAssignmentsResponse,
+  AuthAdminListRoleAssignmentsResponses,
+  AuthAdminListRoleAssignmentsStatus200,
+  AuthAdminListRoleAssignmentsStatus401,
+  AuthAdminListRoleAssignmentsStatus403,
+  AuthAdminListRoleAssignmentsStatus422,
+} from "./AuthAdminListRoleAssignments.js";
+export type {
+  AuthAdminListRolesOptions,
+  AuthAdminListRolesQuery,
+  AuthAdminListRolesResponse,
+  AuthAdminListRolesResponses,
+  AuthAdminListRolesStatus200,
+  AuthAdminListRolesStatus401,
+  AuthAdminListRolesStatus403,
+  AuthAdminListRolesStatus422,
+} from "./AuthAdminListRoles.js";
+export type {
+  AuthAdminReadRoleOptions,
+  AuthAdminReadRolePath,
+  AuthAdminReadRoleResponse,
+  AuthAdminReadRoleResponses,
+  AuthAdminReadRoleStatus200,
+  AuthAdminReadRoleStatus401,
+  AuthAdminReadRoleStatus403,
+  AuthAdminReadRoleStatus404,
+  AuthAdminReadRoleStatus422,
+} from "./AuthAdminReadRole.js";
+export type {
   AuthAdminResendVerificationBody,
   AuthAdminResendVerificationOptions,
   AuthAdminResendVerificationPath,
@@ -192,6 +282,40 @@ export type {
   AuthAdminResendVerificationStatus409,
   AuthAdminResendVerificationStatus422,
 } from "./AuthAdminResendVerification.js";
+export type {
+  AuthAdminRevokeRoleAssignmentOptions,
+  AuthAdminRevokeRoleAssignmentPath,
+  AuthAdminRevokeRoleAssignmentResponse,
+  AuthAdminRevokeRoleAssignmentResponses,
+  AuthAdminRevokeRoleAssignmentStatus204,
+  AuthAdminRevokeRoleAssignmentStatus401,
+  AuthAdminRevokeRoleAssignmentStatus403,
+  AuthAdminRevokeRoleAssignmentStatus404,
+  AuthAdminRevokeRoleAssignmentStatus422,
+} from "./AuthAdminRevokeRoleAssignment.js";
+export type {
+  AuthAdminRevokeRoleLinkOptions,
+  AuthAdminRevokeRoleLinkPath,
+  AuthAdminRevokeRoleLinkResponse,
+  AuthAdminRevokeRoleLinkResponses,
+  AuthAdminRevokeRoleLinkStatus200,
+  AuthAdminRevokeRoleLinkStatus401,
+  AuthAdminRevokeRoleLinkStatus403,
+  AuthAdminRevokeRoleLinkStatus404,
+  AuthAdminRevokeRoleLinkStatus422,
+} from "./AuthAdminRevokeRoleLink.js";
+export type {
+  AuthAdminUpdateRoleBody,
+  AuthAdminUpdateRoleOptions,
+  AuthAdminUpdateRolePath,
+  AuthAdminUpdateRoleResponse,
+  AuthAdminUpdateRoleResponses,
+  AuthAdminUpdateRoleStatus200,
+  AuthAdminUpdateRoleStatus401,
+  AuthAdminUpdateRoleStatus403,
+  AuthAdminUpdateRoleStatus404,
+  AuthAdminUpdateRoleStatus422,
+} from "./AuthAdminUpdateRole.js";
 export type {
   AuthAppEmailCodeStartBody,
   AuthAppEmailCodeStartOptions,
@@ -9383,6 +9507,8 @@ export type { OutlookValuesDraft } from "./OutlookValuesDraft.js";
 export type { OvertimeBandPublic } from "./OvertimeBandPublic.js";
 export type { PageFeedbackAccepted } from "./PageFeedbackAccepted.js";
 export type { PageFeedbackCreate } from "./PageFeedbackCreate.js";
+export type { PaginatedResponseAdminPersonPublic } from "./PaginatedResponseAdminPersonPublic.js";
+export type { PaginatedResponseAdminRolePublic } from "./PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNotificationPublic.js";
 export type { PaginatedResponseOrgAttendee } from "./PaginatedResponseOrgAttendee.js";

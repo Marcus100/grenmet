@@ -27,7 +27,13 @@ from src.auth.superuser_invitation_schemas import (
     SuperuserInvitationCreate,
     SuperuserInvitationPublic,
 )
-from src.dependencies import AccountUser, RateLimitedAccountUser, SessionDep, TokenDep
+from src.dependencies import (
+    AccountUser,
+    OwnAccountAnyUser,
+    RateLimitedOwnAccountAnyUser,
+    SessionDep,
+    TokenDep,
+)
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
 from src.rate_limit import account_address, limiter, mail_limit_address
@@ -138,7 +144,7 @@ async def google_finish(
     },
 )
 async def read_account_security(
-    *, session: SessionDep, current_user: AccountUser
+    *, session: SessionDep, current_user: OwnAccountAnyUser
 ) -> AccountSecurityPublic:
     return await service.account_security(session=session, user=current_user)
 
@@ -163,7 +169,7 @@ async def replace_recovery_codes(
     *,
     request: Request,
     session: SessionDep,
-    current_user: RateLimitedAccountUser,
+    current_user: RateLimitedOwnAccountAnyUser,
     body: SecurityProof,
 ) -> RecoveryCodesPublic:
     _ = request
@@ -181,7 +187,7 @@ async def replace_recovery_codes(
     responses={404: {"model": ApiError, "description": "Session not found"}},
 )
 async def revoke_security_session(
-    *, session: SessionDep, current_user: AccountUser, session_id: uuid.UUID
+    *, session: SessionDep, current_user: OwnAccountAnyUser, session_id: uuid.UUID
 ) -> Message:
     await revoke_owned_session(session, current_user, session_id)
     return Message(message="Session revoked")

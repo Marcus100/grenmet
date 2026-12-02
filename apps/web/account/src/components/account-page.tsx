@@ -2,7 +2,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AccountNav } from "@/components/account-nav";
+import { AccountNav, type AccountSection } from "@/components/account-nav";
 
 export type SecuritySection = "security" | "password" | "sessions";
 
@@ -38,7 +38,7 @@ function SecurityNav({ current }: { current: SecuritySection }) {
 
 interface AccountPageProps {
   readonly children: ReactNode;
-  readonly current: "profile" | "bookings" | "security";
+  readonly current: AccountSection;
   readonly description?: string;
   /** Set on the security pages to show the secondary security links. */
   readonly securitySection?: SecuritySection;

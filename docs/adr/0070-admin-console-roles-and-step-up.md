@@ -185,6 +185,8 @@ where step-up applies.
 
 ### 8. Rollout (additive, behind flag `admin.console_roles`, default off)
 
+The flag key as built is `admin-console-roles`: flag keys are kebab-case (`KEY_PATTERN` in `src/feature_flags/schemas.py`), so the dotted name cannot be used.
+
 1. Keys and roles seeded with no holders. Superuser-only route checks become
    `require_permission(key)` for the role-owned actions. Superusers still pass, so no
    behaviour changes.

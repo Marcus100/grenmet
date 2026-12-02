@@ -455,17 +455,26 @@ def _open_step_up_gate(
         yield
         return
     from src.auth import step_up
-    from src.dependencies import get_current_active_superuser, get_step_up_superuser
+    from src.dependencies import (
+        get_current_active_superuser,
+        get_step_up_superuser,
+        require_console_step_up,
+    )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
         return None
 
+    async def open_console_gate() -> None:
+        return None
+
     monkeypatch.setattr(step_up, "require_step_up", no_step_up)
     app.dependency_overrides[get_step_up_superuser] = get_current_active_superuser
+    app.dependency_overrides[require_console_step_up] = open_console_gate
     try:
         yield
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
+        app.dependency_overrides.pop(require_console_step_up, None)
 
 
 @pytest.fixture

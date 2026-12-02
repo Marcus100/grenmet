@@ -23,6 +23,7 @@ from src.auth.lockout import factor_lockout
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
+from src.auth.sessions import is_session_active
 from src.auth.superuser_mfa import has_authenticator
 from src.exceptions import AppException, AuthorizationError
 from src.utils.datetime import utc_now
@@ -99,17 +100,35 @@ async def require_step_up(
     return login_session
 
 
+#: TEMPORARY (ADR-0070 section 6, removed at rollout step 6, #2274): the GMS portal
+#: (`gaa-admin`) keeps its roles page and permission sets until they move to the admin
+#: console. Its own app sessions skip step-up on role writes. Nothing else does.
+GMS_PORTAL_APP_KEY = "gaa-admin"
+
+
 async def require_step_up_on_console(
     session: AsyncSession, user: User, token: str
 ) -> None:
-    """Step-up only when the call comes from a ``barrels-admin`` session.
+    """Step-up for a superuser's role writes, except the GMS portal's own session.
 
-    For delegated routes that other apps also call (role assignments: the GMS portal
-    keeps ``user.manage`` self-service, ADR-0070 section 6). Those sessions are not
-    asked, so the portal keeps working; the admin console is."""
+    A delegated non-superuser manager (``user.manage``) is never asked: those routes
+    keep their permission checks (ADR-0070 section 6). A superuser on any other
+    session, or with a token that has no session (``POST /auth/token``), cannot step
+    up and gets 403 ``step_up_required``.
+    TODO(#2274, ADR-0070 step 6): delete the GMS portal exception."""
+    if not user.is_superuser:
+        return
     login_session = await _login_session(session, token)
-    if login_session is not None and login_session.app_name == STEP_UP_APP_KEY:
-        await require_step_up(session, user, token)
+    if (
+        login_session is not None
+        and login_session.app_name == GMS_PORTAL_APP_KEY
+        and login_session.user_id == user.id
+        and is_session_active(login_session)
+    ):
+        return
+    if login_session is None or login_session.app_name != STEP_UP_APP_KEY:
+        raise StepUpRequiredError()
+    await require_step_up(session, user, token)
 
 
 async def verify_step_up(

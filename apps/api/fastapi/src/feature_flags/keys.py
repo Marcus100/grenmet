@@ -12,3 +12,8 @@ feature ships.
 #: Stripe Connect for New Zealand businesses (ADR-0027): onboarding, status, disputes,
 #: the platform fee and the direct charge in ``src.payments.connect``.
 PAYMENTS_STRIPE_CONNECT = "payments-stripe-connect"
+
+#: Admin console roles (ADR-0070): while off, the admin-zone auth routes admit only
+#: superusers; while on, they admit holders of the matching permission key. The ADR
+#: calls it ``admin.console_roles``, but flag keys are kebab-case (``KEY_PATTERN``).
+ADMIN_CONSOLE_ROLES = "admin-console-roles"

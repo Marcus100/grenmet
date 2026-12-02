@@ -7,8 +7,11 @@ or stale stamp with 403 ``code="step_up_required"``. Lockouts use fakeredis, so 
 is needed.
 """
 
+import inspect
+import re
 import uuid
 from datetime import UTC, timedelta
+from typing import Any
 
 import pyotp
 import pytest
@@ -22,8 +25,9 @@ from src.auth import service, step_up, totp
 from src.auth.account_security import new_recovery_codes
 from src.auth.config import auth_settings
 from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.models import Permission, Role, User
 from src.auth.models import Session as LoginSession
-from src.auth.models import User
+from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -352,12 +356,162 @@ async def test_site_update_without_a_secret_needs_no_step_up(
     assert response.json().get("code") != "step_up_required"
 
 
-async def test_role_assignments_from_another_app_are_not_asked(
+ROLE_WRITES = [r for r in ROUTES if "/roles" in r[1] or "role-assignments" in r[1]]
+
+
+async def test_gms_portal_session_superuser_keeps_role_writes_without_step_up(
     async_client, db_async: AsyncSession
 ) -> None:
-    # The GMS portal keeps delegated role assignment (ADR-0070 section 6).
-    admin = await make_admin(db_async, app_name=None)
-    response = await async_client.delete(
+    # TEMPORARY, ADR-0070 section 6: the GMS portal roles page and permission sets
+    # work until rollout step 6 (#2274). Only the portal's own app session is exempt.
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    deleted = await async_client.delete(
+        f"/api/v1/auth/roles/{ID}", headers=admin.headers
+    )
+    assert deleted.status_code == 404
+    created = await async_client.post(
+        "/api/v1/auth/roles",
+        json={"name": f"r-{uuid.uuid4().hex[:8]}"},
+        headers=admin.headers,
+    )
+    assert created.status_code == 201, created.text
+    permissions = await async_client.put(
+        f"/api/v1/hr/setup/roles/{ID}",
+        json={"permission_keys": []},
+        headers=admin.headers,
+    )
+    assert permissions.status_code != 403, permissions.text
+    removed = await async_client.delete(
         f"/api/v1/auth/role-assignments/{ID}", headers=admin.headers
     )
+    assert removed.json().get("code") != "step_up_required"
+
+
+async def _session_headers(
+    db: AsyncSession, kind: str, *, superuser: bool
+) -> dict[str, str]:
+    admin = await make_admin(
+        db, app_name=None if kind == "sid-less" else kind, superuser=superuser
+    )
+    if kind != "sid-less":
+        return admin.headers
+    token = create_access_token(admin.user.id, expires_delta=timedelta(minutes=5))
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("kind", ["bookings", "events", "hr", "sid-less"])
+@pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
+async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
+    async_client,
+    db_async: AsyncSession,
+    kind: str,
+    method: str,
+    path: str,
+    body: object,
+) -> None:
+    headers = await _session_headers(db_async, kind, superuser=True)
+    response = await async_client.request(method, path, json=body, headers=headers)
+    assert response.status_code == 403, response.text
+    assert response.json().get("code") == "step_up_required"
+
+
+@pytest.mark.parametrize("kind", ["hr", "sid-less"])
+async def test_delegated_manager_is_never_asked_for_step_up(
+    async_client, db_async: AsyncSession, kind: str
+) -> None:
+    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    admin = await make_admin(
+        db_async, app_name=None if kind == "sid-less" else kind, superuser=False
+    )
+    role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
+    role.permissions.append(
+        Permission(
+            key="user.manage",
+            action="manage",
+            entity="user",
+            access="all",
+            description="Manage user accounts",
+        )
+    )
+    await db_async.refresh(admin.user, attribute_names=["roles"])
+    admin.user.roles.append(role)
+    db_async.add(role)
+    db_async.add(admin.user)
+    await db_async.commit()
+    headers = admin.headers
+    if kind == "sid-less":
+        token = create_access_token(admin.user.id, expires_delta=timedelta(minutes=5))
+        headers = {"Authorization": f"Bearer {token}"}
+    response = await async_client.delete(
+        f"/api/v1/auth/role-assignments/{ID}", headers=headers
+    )
+    assert response.status_code == 404, response.text
+
+
+async def test_gms_portal_non_superuser_is_still_refused_role_writes(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin", superuser=False)
+    response = await async_client.delete(
+        f"/api/v1/auth/roles/{ID}", headers=admin.headers
+    )
+    assert response.status_code == 403
     assert response.json().get("code") != "step_up_required"
+
+
+def _template(path: str) -> str:
+    return re.sub(r"\{[^}]*\}", "{}", path)
+
+
+def _api_routes(routes: Any, prefix: str):
+    """Every APIRoute with its full path, through ``include_router`` wrappers."""
+    for route in routes:
+        inner = getattr(route, "original_router", None)
+        if inner is not None:
+            yield from _api_routes(inner.routes, prefix + route.include_context.prefix)
+        elif hasattr(route, "dependant"):
+            yield prefix + route.path, route
+
+
+def _gate_names(dependant: object) -> set[str]:
+    found: set[str] = set()
+    call = getattr(dependant, "call", None)
+    if call is not None:
+        found.add(getattr(call, "__name__", ""))
+    for sub in getattr(dependant, "dependencies", []):
+        found |= _gate_names(sub)
+    return found
+
+
+def _gates_inline(route: Any) -> bool:
+    """True when the endpoint itself calls ``step_up.require_step_up``."""
+    try:
+        source = inspect.getsource(route.endpoint)
+    except OSError, TypeError:
+        return False
+    return "step_up.require_step_up(" in source
+
+
+def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None:
+    """A new route that uses the gate must be added to ROUTES, which the tests above
+    check against the real gate (the conftest fixture otherwise opens it)."""
+    from src.main import app
+
+    gates = {"get_step_up_superuser", "require_console_step_up"}
+    listed = [(m, p) for m, p, _ in ROUTES]
+    gated = {
+        (method, path)
+        for path, route in _api_routes(app.routes, "")
+        if _gate_names(route.dependant) & gates or _gates_inline(route)
+        for method in route.methods or ()
+    }
+    assert gated, "no gated routes found"
+    missing = [
+        (method, path)
+        for method, path in sorted(gated)
+        if not any(
+            method == m and re.fullmatch(re.sub(r"\{[^}]*\}", "[^/]+", path), p)
+            for m, p in listed
+        )
+    ]
+    assert missing == []

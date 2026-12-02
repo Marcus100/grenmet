@@ -25,7 +25,7 @@ from src.baseline.schemas import (
     StaffInput,
     StaffSetup,
 )
-from src.dependencies import CurrentUser, SessionDep, StepUpAdminUser, TokenDep
+from src.dependencies import ConsoleStepUp, CurrentUser, SessionDep, TokenDep
 from src.hr.models import Department, Grade
 from src.models import ApiError, Message
 
@@ -282,7 +282,8 @@ async def read_role_configuration(
 async def update_role_configuration(
     *,
     session: SessionDep,
-    current_user: StepUpAdminUser,
+    current_user: AdminUser,
+    _step_up: ConsoleStepUp,
     role_id: uuid.UUID,
     body: RolePermissionsInput,
 ) -> RoleConfiguration:
