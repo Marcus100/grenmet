@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src import idempotency
 from src.auth.policy import require_permission
-from src.dependencies import AdminUser, CurrentUser, MfaAdminUser, SessionDep
+from src.dependencies import AdminUser, CurrentUser, SessionDep, StepUpAdminUser
 from src.feature_flags.dependencies import require_org_flag
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.models import ApiError
@@ -585,7 +585,7 @@ async def admin_set_live_approval(
     *,
     session: SessionDep,
     current_user: CurrentUser,
-    _owner: MfaAdminUser,
+    _owner: StepUpAdminUser,
     organisation_id: str,
     provider: MerchantProvider,
     payload: schemas.MerchantLiveApproval,
@@ -691,6 +691,7 @@ async def admin_set_platform_fee(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    _step_up: StepUpAdminUser,
     organisation_id: str,
     payload: schemas.ConnectPlatformFeeUpdate,
 ) -> Any:
@@ -721,7 +722,7 @@ async def admin_set_platform_fee(
     responses={**WRITE_ERRORS},
 )
 async def admin_create_payout(
-    *, session: SessionDep, admin: AdminUser, payload: schemas.PaymentPayoutCreate
+    *, session: SessionDep, admin: StepUpAdminUser, payload: schemas.PaymentPayoutCreate
 ) -> Any:
     result = await service.create_payout(session, actor=admin, payload=payload)
     await session.commit()

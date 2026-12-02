@@ -95,6 +95,7 @@ async def create_session(
     enforce_approval: bool = True,
     mfa_verified_at: datetime | None = None,
     mfa_source_session: AuthSession | None = None,
+    step_up_verified_at: datetime | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
     commit: bool = True,
@@ -133,6 +134,9 @@ async def create_session(
             ):
                 raise AppException("Sign in again", 401)
             mfa_verified_at = source.mfa_verified_at
+    if mfa_verified_at is None:
+        # A step-up stands on the factor check; without one it cannot be carried.
+        step_up_verified_at = None
     if enforce_approval:
         require_approved_account(user)
     now = utc_now()
@@ -147,6 +151,7 @@ async def create_session(
     db_session = AuthSession(
         **SessionCreate(
             mfa_verified_at=mfa_verified_at,
+            step_up_verified_at=step_up_verified_at,
             email_code_verified_at=email_code_verified_at,
             signed_in_at=original_sign_in,
             user_id=user.id,
@@ -414,6 +419,8 @@ async def rotate_session(
         user=user,
         client_type=db_session.client_type,
         mfa_verified_at=db_session.mfa_verified_at,
+        # The timestamp is unchanged, so the step-up window still counts from the code.
+        step_up_verified_at=db_session.step_up_verified_at,
         signed_in_at=original_sign_in,
         app_name=db_session.app_name,
         user_agent=user_agent or db_session.user_agent,

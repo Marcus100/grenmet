@@ -1071,6 +1071,17 @@ export {
   authSendEmailChangeCodeStatus429Schema,
 } from "./authSendEmailChangeCodeSchema.js";
 export {
+  authStepUpSessionBodySchema,
+  authStepUpSessionErrorSchema,
+  authStepUpSessionResponseSchema,
+  authStepUpSessionStatus200Schema,
+  authStepUpSessionStatus400Schema,
+  authStepUpSessionStatus401Schema,
+  authStepUpSessionStatus403Schema,
+  authStepUpSessionStatus422Schema,
+  authStepUpSessionStatus429Schema,
+} from "./authStepUpSessionSchema.js";
+export {
   authSuperuserInvitationCodeBodySchema,
   authSuperuserInvitationCodeErrorSchema,
   authSuperuserInvitationCodeResponseSchema,
@@ -11381,6 +11392,8 @@ export { statusReportSubmitSchema } from "./statusReportSubmitSchema.js";
 export { statusStaffingEntrySchema } from "./statusStaffingEntrySchema.js";
 export { statusStaffingPublicSchema } from "./statusStaffingPublicSchema.js";
 export { statutoryTablesPublicSchema } from "./statutoryTablesPublicSchema.js";
+export { stepUpPublicSchema } from "./stepUpPublicSchema.js";
+export { stepUpRequestSchema } from "./stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";
 export { stockLevelPublicSchema } from "./stockLevelPublicSchema.js";
 export { stockMovementCreateSchema } from "./stockMovementCreateSchema.js";

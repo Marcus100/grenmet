@@ -224,6 +224,11 @@ class Session(Base):
     mfa_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # When the person last re-proved an authenticator code for a high-impact admin action
+    # (ADR-0070 section 3). Set only by the step-up endpoint; carried through rotation.
+    step_up_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # When an emailed code opened this session (ADR-0059 rule 2). Naive UTC like
     # expires_at and revoked_at (src.utils.datetime.utc_now). Set only by the
     # email-code sign-in paths; password, Google and rotated sessions leave it empty.

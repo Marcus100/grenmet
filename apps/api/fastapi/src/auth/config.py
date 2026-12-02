@@ -2,7 +2,7 @@ import secrets
 import warnings
 from typing import Literal, Self
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -72,6 +72,9 @@ class AuthConfig(BaseSettings):
     # account without an enrolled authenticator is refused with
     # ``mfa_enrolment_required``. Set "disabled" explicitly to opt out.
     AUTH_PRIVILEGED_MFA_MODE: Literal["disabled", "enforce"] | None = None
+    # How long a step-up (authenticator code re-entered for a high-impact admin action)
+    # stays valid, in minutes (ADR-0070 section 3).
+    AUTH_STEP_UP_MAX_AGE_MINUTES: int = Field(default=10, ge=1, le=120)
     # Dedicated Fernet keys: first encrypts; remaining keys decrypt during rotation.
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []
 

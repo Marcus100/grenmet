@@ -6,7 +6,7 @@ from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi import status as http_status
 
 from src.auth.policy import require_permission
-from src.dependencies import AccountUser, AdminUser, SessionDep
+from src.dependencies import AccountUser, AdminUser, SessionDep, StepUpAdminUser
 from src.openapi_responses import (
     AUTHENTICATED,
     BAD_REQUEST,
@@ -146,7 +146,7 @@ async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
     responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_flag(
-    *, session: SessionDep, admin: AdminUser, payload: FeatureFlagCreate
+    *, session: SessionDep, admin: StepUpAdminUser, payload: FeatureFlagCreate
 ) -> Any:
     require_permission(current_user=admin, permission_key="feature_flags.manage")
     flag = await service.create_flag(session, admin, payload)
@@ -182,7 +182,7 @@ async def get_flag(
 async def update_flag(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: StepUpAdminUser,
     payload: FeatureFlagUpdate,
     flag_id: str = FlagId,
 ) -> Any:
@@ -201,7 +201,7 @@ async def update_flag(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def delete_flag(
-    *, session: SessionDep, admin: AdminUser, flag_id: str = FlagId
+    *, session: SessionDep, admin: StepUpAdminUser, flag_id: str = FlagId
 ) -> None:
     require_permission(current_user=admin, permission_key="feature_flags.manage")
     await service.delete_flag(session, admin, flag_id)

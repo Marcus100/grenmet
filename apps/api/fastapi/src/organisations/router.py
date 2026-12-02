@@ -6,12 +6,15 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
+from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     AdminUser,
     MfaAdminUser,
     OwnAccountAnyUser,
     SessionDep,
+    StepUpAdminUser,
+    TokenDep,
 )
 from src.events.service import organiser_verification as events_verification
 from src.models import ApiError
@@ -219,8 +222,15 @@ async def list_admin_sites(
     responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
 )
 async def create_admin_site(
-    *, session: SessionDep, admin: AdminUser, payload: PublicSiteCreate
+    *,
+    session: SessionDep,
+    admin: AdminUser,
+    token: TokenDep,
+    payload: PublicSiteCreate,
 ) -> Any:
+    if payload.turnstile_secret:
+        # ADR-0070: writing an organisation secret needs a fresh step-up.
+        await step_up.require_step_up(session, admin, token)
     site = await sites.create_site(session, admin, payload)
     await session.commit()
     await session.refresh(site)
@@ -238,8 +248,16 @@ async def create_admin_site(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def update_admin_site(
-    *, session: SessionDep, admin: AdminUser, site_id: str, payload: PublicSiteUpdate
+    *,
+    session: SessionDep,
+    admin: AdminUser,
+    token: TokenDep,
+    site_id: str,
+    payload: PublicSiteUpdate,
 ) -> Any:
+    if "turnstile_secret" in payload.model_fields_set:
+        # ADR-0070: writing or clearing an organisation secret needs a fresh step-up.
+        await step_up.require_step_up(session, admin, token)
     site = await sites.update_site(session, admin, site_id, payload)
     await session.commit()
     await session.refresh(site)
@@ -559,7 +577,7 @@ async def list_admin_api_keys(
 async def revoke_admin_api_key(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: StepUpAdminUser,
     key_id: Annotated[str, Path(max_length=100)],
 ) -> Any:
     key = await api_keys.revoke_key(session, admin, key_id=key_id, organisation_id=None)

@@ -344,6 +344,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `WEATHER_APP_URL`, `WEATHER_SSO_CLIENT_SECRET` | Legacy: the weather site no longer signs in. Defaults `http://localhost:3003` and empty; see the sign-in section above |
 | `MBIA_APP_URL`, `SIGNAL_APP_URL`, `DOCS_APP_URL` | Public URLs of those apps for single sign-on callbacks. Defaults `http://localhost:3005`, `3004` and `3002` |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | Privileged two-step verification; see "Privileged MFA rollout" |
+| `AUTH_STEP_UP_MAX_AGE_MINUTES` | Default `10` (1 to 120). How long after `POST /auth/sessions/me/step-up` (an authenticator code on a `barrels-admin` session) a high-impact superuser action stays allowed; after that the route answers 403 `step_up_required` (ADR-0070 section 3). Not secret |
 | `ORG_SECRET_ENCRYPTION_KEYS`, `PAYSLIP_HMAC_KEYS` | Dedicated key sets; see "Organisation secrets" and "Payslip signing keys" |
 | `SOCIAL_TOKEN_ENCRYPTION_KEYS` | JSON array of Fernet keys (newest first) for sealing platform tokens at rest (`src/utils/secret_box.py`). Secret. Stays empty until a token is stored that way; malformed keys fail at startup |
 | `BOOKINGS_DEPOSIT_HOLD_MINUTES` | How long an unpaid deposit booking holds its slot before the sweeper releases it (default 30) |

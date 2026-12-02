@@ -8,7 +8,7 @@ This router handles all authentication-related operations including:
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, overload
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
@@ -17,8 +17,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from starlette.requests import Request
 
-from src.auth import apps, modern_service, service
+from src.auth import apps, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth.config import auth_settings
 from src.auth.constants import (
     ERROR_INACTIVE_USER,
     ERROR_INCORRECT_CREDENTIALS,
@@ -54,9 +55,11 @@ from src.auth.schemas import (
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
+    StepUpPublic,
+    StepUpRequest,
     UserPublic,
 )
-from src.dependencies import CurrentUser, SessionDep
+from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
     generate_password_reset_token,
     generate_reset_password_email,
@@ -327,6 +330,45 @@ async def exchange_session_for_access_token(
         session_token=None,
         db_session=db_session,
         user=user,
+    )
+
+
+@router.post(
+    "/sessions/me/step-up",
+    response_model=StepUpPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Step up this admin session",
+    description=(
+        "Verify a current authenticator code on a barrels-admin session that already "
+        "passed two-step sign-in. Recovery codes are refused. On success the session "
+        "may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). "
+        "A wrong code counts on the sign-in factor lockout (429 when locked). Every "
+        "success and failure is audited."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Invalid or expired authenticator code",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": ApiError,
+            "description": "Account temporarily locked after repeated wrong codes",
+        },
+    },
+)
+async def step_up_session(
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    body: StepUpRequest,
+) -> StepUpPublic:
+    await step_up.verify_step_up(session, current_user, token, body.code)
+    stamp = await step_up.current_stamp(session, token)
+    return StepUpPublic(
+        step_up_verified_at=stamp,
+        expires_at=stamp
+        + timedelta(minutes=auth_settings.AUTH_STEP_UP_MAX_AGE_MINUTES),
     )
 
 
