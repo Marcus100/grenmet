@@ -6,6 +6,7 @@ import {
   SettingsSection,
   StatusBadge,
 } from "@/components/settings-rows";
+import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { authPageUrl } from "@/lib/auth-links";
 import { reportError } from "@/lib/report-error";
 import { requireSessionDetails } from "@/lib/session";
@@ -37,10 +38,18 @@ function MfaGuidance({ security }: { readonly security: Security }) {
       {security.privileged_mfa_required &&
       security.totp_enabled &&
       !security.current_session_mfa_verified ? (
-        // A sign-in hand-off, not an account page: auth asks for the code again.
-        <a className={outlineLink} href="/auth/start?returnTo=%2Fsecurity">
-          Sign in again with your code
-        </a>
+        // Every session ends first: a plain /auth/start hand-off would reuse
+        // the auth.barrels.gd session that skipped the check (#2366).
+        <div className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            Signing in again signs you out on every device first, then brings
+            you back here.
+          </p>
+          <SignInAgainForm
+            label="Sign in again with your code"
+            returnTo="/security"
+          />
+        </div>
       ) : null}
       {!security.authenticator_storage_ready && (
         <p className="text-destructive text-sm" role="alert">

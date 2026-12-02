@@ -22,13 +22,21 @@ vi.mock("@/lib/request-guards", () => ({ isSameOrigin: mocks.sameOrigin }));
 
 import { POST } from "./route";
 
-function request(): Request {
+function request(returnTo?: string): Request {
+  const body = new URLSearchParams();
+  if (returnTo !== undefined) body.set("returnTo", returnTo);
   return new Request(
     "https://account.barrels.test/auth/reauth?returnTo=/evil",
     {
+      body,
       method: "POST",
     }
   );
+}
+
+function returnPathOf(response: Response): string | null {
+  const location = new URL(response.headers.get("location") ?? "");
+  return location.searchParams.get("returnTo");
 }
 
 beforeEach(() => {
@@ -73,6 +81,29 @@ describe("POST /auth/reauth", () => {
       "account-reauth"
     );
     expect(mocks.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["/notifications", "/security", "/delete-account"])(
+    "comes back to %s, a page that may ask for a fresh sign-in",
+    async (path) => {
+      // Staff whose session lacks the authenticator check (#2366): every
+      // session ends, so the next sign-in asks for the authenticator again.
+      const response = await POST(request(path));
+      expect(response.status).toBe(303);
+      expect(returnPathOf(response)).toBe(path);
+      expect(mocks.logoutAll).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([
+    "/evil",
+    "https://evil.test/notifications",
+    "//evil.test",
+    "/notifications/../security?x=1",
+    "",
+  ])("ignores %j and goes back to the delete page", async (path) => {
+    const response = await POST(request(path));
+    expect(returnPathOf(response)).toBe("/delete-account");
   });
 
   it("skips the API when there is no cookie", async () => {

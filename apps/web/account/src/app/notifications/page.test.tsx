@@ -6,11 +6,18 @@ const mocks = vi.hoisted(() => ({ load: vi.fn(), report: vi.fn() }));
 
 class FakeAuthApiError extends Error {
   status: number;
-  constructor(status: number) {
+  detail: string;
+  constructor(status: number, detail = "") {
     super(String(status));
     this.status = status;
+    this.detail = detail;
   }
 }
+
+const NO_AUTHENTICATOR_CHECK =
+  "Sign in again with your authenticator or recovery code before using privileged staff tools";
+const NO_AUTHENTICATOR =
+  "Set up two-step verification and save recovery codes in account security before using privileged staff tools (mfa_enrolment_required)";
 
 vi.mock("@barrelsgd/auth", () => ({
   isAuthApiError: (error: unknown) => error instanceof FakeAuthApiError,
@@ -73,8 +80,8 @@ describe("NotificationPreferencesPage", () => {
     expect(mocks.load).toHaveBeenCalledWith("token");
   });
 
-  it("offers a fresh sign-in on a refusal and reports nothing", async () => {
-    mocks.load.mockRejectedValue(new FakeAuthApiError(403));
+  it("offers a fresh sign-in after an ended session and reports nothing", async () => {
+    mocks.load.mockRejectedValue(new FakeAuthApiError(401));
     render(await NotificationPreferencesPage());
     expect(screen.getByRole("alert")).toHaveTextContent(
       "could not be opened with this sign-in"
@@ -83,6 +90,39 @@ describe("NotificationPreferencesPage", () => {
       "href",
       "/auth/start?returnTo=%2Fnotifications"
     );
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it("sends staff without the authenticator check through a sign-in that ends every session", async () => {
+    // /auth/start would reuse the auth.barrels.gd session, which lacks the
+    // check, so the person would loop back to this refusal (#2366).
+    mocks.load.mockRejectedValue(
+      new FakeAuthApiError(403, NO_AUTHENTICATOR_CHECK)
+    );
+    render(await NotificationPreferencesPage());
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Sign in again with your authenticator"
+    );
+    expect(
+      screen.queryByRole("link", { name: "Sign in again" })
+    ).not.toBeInTheDocument();
+    const button = screen.getByRole("button", {
+      name: "Sign in again with your authenticator",
+    });
+    const form = button.closest("form");
+    expect(form).toHaveAttribute("action", "/auth/reauth");
+    expect(form).toHaveAttribute("method", "post");
+    expect(form).toHaveFormValues({ returnTo: "/notifications" });
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it("sends staff without an authenticator to set one up", async () => {
+    mocks.load.mockRejectedValue(new FakeAuthApiError(403, NO_AUTHENTICATOR));
+    render(await NotificationPreferencesPage());
+    expect(
+      screen.getByRole("link", { name: "Set up two-step verification" })
+    ).toHaveAttribute("href", "/security");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(mocks.report).not.toHaveBeenCalled();
   });
 

@@ -70,7 +70,7 @@ src/app/
   notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
   delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
   account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
-  auth/reauth/route.ts         ← POST: ends every session, clears the cookie on the 303 and restarts sign-in with `returnTo=/delete-account` (fixed path); used when the API answers `recent_sign_in_required`
+  auth/reauth/route.ts         ← POST: ends every session, clears the cookie on the 303 and restarts sign-in with the posted `returnTo` when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
@@ -171,7 +171,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Every sign-in step (verify email, Google connect) is a link built with
   `authPageUrl()` (`src/lib/auth-links.ts`), never a relative path, because
   those pages live on `auth.barrels.gd`. The "Sign in again with your code" step-up
-  starts single sign-on again (`/auth/start?returnTo=/security`).
+  posts to `/auth/reauth` (`returnTo=/security`): a plain `/auth/start` would reuse
+  the auth.barrels.gd session that skipped the authenticator check and loop (#2366).
 - Redirects after a change are fixed paths: a password change or email change
   clears this app's cookie and sends the person to `/signin` (or
   `/signin?returnTo=/security`); sign out everywhere ends every app through the
@@ -221,5 +222,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - After the API has deleted the account, a failure to clear the cookie is reported
   (`account-delete-cookie`) and the redirect still happens: never "could not be
   deleted" for an account that is gone.
+- A 403 on the preferences read is the privileged-MFA gate: `mfa_enrolment_required`
+  links to Security; any other 403 posts to `/auth/reauth` (every session ends, so the
+  next sign-in asks for the authenticator; #2366). Other 4xx keep `/auth/start`.
 - Preference errors never show the API's wording (`lib/notification-preferences.ts`);
   only 5xx and network failures are reported (`account-notification-preferences`).
