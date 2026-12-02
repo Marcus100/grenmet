@@ -83,8 +83,9 @@ or an unknown environment makes the manifest invalid.
   `STORAGE_*` everywhere; staging's five `STORAGE_*` are pending until the owner
   adds them (deploys fall back to `DO_SPACES_*` with a notice until then).
   `DO_SPACES_BUCKET`, `_ENDPOINT` and `_REGION` stay in both environments as
-  the backup store. Names pending as "leftover: delete from both environments"
-  pass whether or not they are still there.
+  the backup store. The leftovers `EVENTS_DB_PASSWORD` and `SESSION_COOKIE_NAME`
+  are no longer listed (#2375): the check names them as unlisted until the owner
+  deletes them from both environments.
 
 Environment-level names only: repository-level secrets, and the
 `*-monitoring`, `production-backup` and `build` environments, are not compared.
