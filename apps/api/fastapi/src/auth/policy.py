@@ -61,7 +61,10 @@ async def active_assignments_of(
     # administrators, platform staff) keeps the assignment; an ended record, or a
     # deactivated account, drops it. Every scope is gated, SELF included (SELF
     # approver roles are common); only the SELF-scope baseline staff role and the
-    # account app's role stay (#2361). A deactivated account still fails sign-in.
+    # account app's role stay (#2361), the latter only while the account is active.
+    active_holder = UserRoleAssignment.user_id.in_(
+        select(User.id).where(User.is_active.is_(True))
+    )
     live_holder = (
         ~exists(
             select(EmploymentRecord.id).where(
@@ -76,7 +79,7 @@ async def active_assignments_of(
                 live_employment_clause(today),
             )
         )
-    ) & UserRoleAssignment.user_id.in_(select(User.id).where(User.is_active.is_(True)))
+    ) & active_holder
     result = await session.execute(
         select(UserRoleAssignment).where(
             UserRoleAssignment.user_id.in_(user_ids),
@@ -86,8 +89,11 @@ async def active_assignments_of(
                 )
                 & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
             )
-            | UserRoleAssignment.role_id.in_(
-                select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
+            | (
+                UserRoleAssignment.role_id.in_(
+                    select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
+                )
+                & active_holder
             )
             | live_holder,
             UserRoleAssignment.effective_from <= now,
