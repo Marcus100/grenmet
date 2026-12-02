@@ -74,6 +74,30 @@ describe("profilePhotoErrorMessage", () => {
     );
   });
 
+  it("shows a daily-limit 429's own message", () => {
+    expect(
+      profilePhotoErrorMessage({
+        status: 429,
+        data: {
+          detail:
+            "Daily upload limit reached for this account; try again tomorrow",
+          code: "UPLOAD_DAILY_LIMIT",
+        },
+      })
+    ).toBe("Daily upload limit reached for this account; try again tomorrow.");
+  });
+
+  it("asks for a minute's wait on the per-minute limit", () => {
+    expect(
+      profilePhotoErrorMessage({
+        status: 429,
+        data: { error: "Rate limit exceeded: 10 per 1 minute" },
+      })
+    ).toBe(
+      "Too many photo uploads in a short time. Wait a minute and try again."
+    );
+  });
+
   it("falls back for anything else, including network failures", () => {
     expect(profilePhotoErrorMessage(new TypeError("Failed to fetch"))).toBe(
       "The photo could not be saved. Try again."

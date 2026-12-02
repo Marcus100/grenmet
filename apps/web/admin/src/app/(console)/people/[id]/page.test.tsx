@@ -23,6 +23,10 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock("@/app/(console)/step-up-actions", () => ({
+  verifyStepUpAction: vi.fn(),
 }));
 
 const { default: PersonPage } = await import("./page");
@@ -172,6 +176,29 @@ describe("person page", () => {
       "This could not be loaded. Reload the page to try again."
     );
     expect(screen.getByRole("row", { name: ROW_PATTERN_0 })).toBeTruthy();
+  });
+
+  it("shows the authenticator code form after a role write needed a step-up", async () => {
+    // setPersonRoleAction and revokeAssignmentAction redirect here with this notice.
+    render(
+      await PersonPage({
+        params: Promise.resolve({ id: ID }),
+        searchParams: Promise.resolve({ notice: "step-up-required" }),
+      })
+    );
+    expect(
+      screen.getByRole("heading", { name: "Confirm with your authenticator" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Authenticator code" })
+    ).toBeTruthy();
+  });
+
+  it("shows no code form without the step-up notice", async () => {
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("textbox", { name: "Authenticator code" })
+    ).toBeNull();
   });
 
   it("is not found for an id that is not a UUID, without calling the API", async () => {

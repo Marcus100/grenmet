@@ -75,8 +75,11 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
 - **Payments (PF4).** `/payments`: balances per organisation, the ledger
   (paginated, filterable), reconciliation per period and organisation with the
   CSV through the proxy route `/payments/reconciliation.csv`, and "record
-  payout" as two steps: a GET form proposes, the page shows a confirmation, and
-  only `recordPayoutAction` (POST) writes. Amounts are typed in dollars, sent as
+  payout" as two steps: `proposePayoutAction` keeps the payout in a 15-minute
+  server-only cookie (`lib/payout-draft.ts`; amounts and references never go in
+  the address, #2368), `?payout=review` shows the confirmation, and only
+  `recordPayoutAction` (POST) writes; a step-up refusal returns to
+  `#payout-step-up`. Amounts are typed in dollars, sent as
   integer minor units and shown as XCD with two decimals. A banner states the
   Stripe adapter is test mode only with no live card rail; do not remove it
   before the ADR-0027 gate. Backend: `src/payments/AGENTS.md`.

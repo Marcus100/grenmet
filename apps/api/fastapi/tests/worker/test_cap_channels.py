@@ -244,6 +244,34 @@ async def test_push_removes_gone_subscriptions(
 
 
 @pytest.mark.usefixtures("push_on")
+async def test_push_skips_and_removes_a_row_off_the_allowlist(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A row written around the API schema is never sent to (#2389)."""
+    alert = await _add_published_alert(db_async)
+    db_async.add(
+        PushSubscription(
+            list_key=_LIST,
+            endpoint="https://169.254.169.254/latest/meta-data",
+            p256dh="BPubKeyAAAAAAAAAA",
+            auth="authsecretAAAA",
+        )
+    )
+    await db_async.commit()
+    keep = await _browser(db_async, "keep")
+    sent = _fake_webpush(monkeypatch, {})
+
+    job = await _run(db_async, alert, "publish.push")
+
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert [kw["subscription_info"]["endpoint"] for kw in sent] == [keep.endpoint]
+    assert job.result is not None and job.result["removed"] == 1
+    db_async.expire_all()
+    remaining = (await db_async.scalars(select(PushSubscription))).all()
+    assert [r.id for r in remaining] == [keep.id]
+
+
+@pytest.mark.usefixtures("push_on")
 async def test_push_failure_retries_only_undelivered_browsers(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

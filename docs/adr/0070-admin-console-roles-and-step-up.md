@@ -135,7 +135,11 @@ where step-up applies.
   action automatically.
 - **Required on:** feature flag create, change and delete; superuser invite and revoke;
   API-key revoke; role grants and revokes; secret writes; payouts, fee cap and live
-  approval (each approver steps up separately).
+  approval (each approver steps up separately). Added 2 Dec 2026 (#2368): permission
+  create (`POST /auth/permissions`), which defines a key roles can carry and so is a
+  role definition write. It uses the full admin console gate (`StepUpAdminUser`); the
+  GMS portal exemption of `/auth/roles` does not apply because no other client
+  creates permissions.
 
 ### 4. Second approver
 

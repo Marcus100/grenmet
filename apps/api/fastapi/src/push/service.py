@@ -6,6 +6,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+import requests
 from fastapi.concurrency import run_in_threadpool
 from pywebpush import WebPushException, webpush
 from sqlalchemy import delete, select
@@ -17,7 +18,7 @@ from src.utils.datetime import utc_now
 
 from .config import push_settings
 from .models import PushSubscription
-from .schemas import PushSubscribeRequest
+from .schemas import PushSubscribeRequest, endpoint_is_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -83,25 +84,53 @@ class SendOutcome:
     error: str | None = None
 
 
+class NoRedirectSession(requests.Session):
+    """A requests session that never follows a redirect (#2389).
+
+    pywebpush posts with ``requests``, which follows 3xx answers by default. A
+    push service answers a send directly, and a redirect could point the worker
+    at any host (server-side request forgery), so the 3xx answer is returned
+    as it is and pywebpush reports it as a failed send."""
+
+    def request(
+        self, method: str, url: str | bytes, *args: Any, **kwargs: Any
+    ) -> requests.Response:
+        kwargs["allow_redirects"] = False
+        return super().request(method, url, *args, **kwargs)
+
+
 def _send_blocking(
     subscription: PushSubscription, payload: dict[str, Any]
 ) -> SendOutcome:
     private = push_settings.WEBPUSH_VAPID_PRIVATE_KEY
     if not (push_settings.enabled and private):
         return SendOutcome(ok=False, error="web push not configured")
-    try:
-        webpush(
-            subscription_info={
-                "endpoint": subscription.endpoint,
-                "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth},
-            },
-            data=json.dumps(payload),
-            vapid_private_key=private.get_secret_value(),
-            # webpush() adds the audience to this dict, so never share one.
-            vapid_claims={"sub": push_settings.WEBPUSH_CONTACT},
-            ttl=_TTL_SECONDS,
-            timeout=_SEND_TIMEOUT_SECONDS,
+    if not endpoint_is_allowed(subscription.endpoint):
+        # Rows are checked when saved through the API schema; this guards rows
+        # written any other way (a script, a migration, a future endpoint).
+        # "gone" makes record_outcome delete the row. Never log the endpoint.
+        logger.warning(
+            "Push subscription %s is not on a known push service; removing it",
+            subscription.id,
         )
+        return SendOutcome(
+            ok=False, gone=True, error="endpoint not on the push service allowlist"
+        )
+    try:
+        with NoRedirectSession() as http:
+            webpush(
+                subscription_info={
+                    "endpoint": subscription.endpoint,
+                    "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth},
+                },
+                data=json.dumps(payload),
+                vapid_private_key=private.get_secret_value(),
+                # webpush() adds the audience to this dict, so never share one.
+                vapid_claims={"sub": push_settings.WEBPUSH_CONTACT},
+                ttl=_TTL_SECONDS,
+                timeout=_SEND_TIMEOUT_SECONDS,
+                requests_session=http,
+            )
     except WebPushException as exc:
         status = getattr(exc.response, "status_code", None)
         if status in _GONE:
