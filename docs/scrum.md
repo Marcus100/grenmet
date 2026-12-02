@@ -137,7 +137,7 @@ An item is done only when all of these are true:
 
 **Goal:** production is safe to run. That means monitoring switched on, a
 tested backup restore, the bot check on public forms, the pre-migration backup
-gate enforced and staging smoke green, so the first weekly release (2 December)
+gate enforced and staging smoke green, so the 2 December release
 can go out.
 
 The items are in the `Sprint 1` milestone.
