@@ -7,8 +7,10 @@ import test from "node:test";
 import { imageRepositories } from "./promote-images.mjs";
 import {
   ACCEPTANCE_PHASE,
+  acceptedRelease,
   contractMigrations,
   decide,
+  earlierReleases,
   MIGRATION_PATHS,
   previousRelease,
   releaseDigests,
@@ -20,6 +22,7 @@ const DOMAIN = "apps/api/fastapi/src/wxwatch/migrations/versions/0008_drop.py";
 const NOT_A_TAG = /Not a vX\.Y\.Z release tag/u;
 const NO_API_IMAGE = /has no accepted images/u;
 const BAD_REVISION = /bad revision/u;
+const IS_ACCEPTED_REQUIRED = /isAccepted is required/u;
 const digest = (n) => `sha256:${String(n).repeat(64).slice(0, 64)}`;
 
 const release = (tagName, extra = {}) => ({
@@ -154,6 +157,7 @@ const base = {
   failedPhase: ACCEPTANCE_PHASE,
   alreadyRolledBack: false,
   releases: RELEASES,
+  isAccepted: () => true,
 };
 
 test("an acceptance failure with expand-only migrations rolls back to the previous release", () => {
@@ -193,13 +197,83 @@ test("a release already rolled back once is never rolled back again", () => {
   assert.equal(calls.length, 0, "decided before reading any history");
 });
 
-test("a failure in any other known phase is skipped, not rolled back", () => {
-  for (const failedPhase of ["migrations", "start", "pull-verify"]) {
+test("a failure in any other known phase is reported, never rolled back", () => {
+  for (const failedPhase of [
+    "databases",
+    "migrations",
+    "start",
+    "pull-verify",
+  ]) {
     const { git, calls } = fakeGit({ changed: [MAIN] });
     const result = decide({ ...base, failedPhase, git });
-    assert.equal(result.decision, "skip", failedPhase);
+    assert.equal(result.decision, "stop", failedPhase);
+    assert.ok(result.reason.includes(`phase '${failedPhase}'`));
+    assert.ok(result.reason.includes("no automatic rollback for this phase"));
     assert.equal(calls.length, 0);
   }
+});
+
+test("earlier releases are listed newest first", () => {
+  assert.deepEqual(earlierReleases("v1.17.0", RELEASES), ["v1.16.0", "v1.9.0"]);
+});
+
+test("a newest earlier release that itself failed in production is passed over", () => {
+  const releases = [release("v1.17.0"), release("v1.16.1"), release("v1.16.0")];
+  // v1.16.1 never got its release image tag: production did not accept it.
+  const isAccepted = (tag) => tag !== "v1.16.1";
+  assert.equal(previousRelease("v1.17.0", releases, isAccepted), "v1.16.0");
+  const { git, calls } = fakeGit({ changed: [MAIN] });
+  const result = decide({ ...base, releases, isAccepted, git });
+  assert.equal(result.decision, "rollback");
+  assert.equal(result.previousTag, "v1.16.0");
+  // The contract check covers everything since the release that actually ran.
+  assert.ok(calls[0].includes("v1.16.0..v1.17.0"));
+});
+
+test("a contract migration since the accepted release stops, even past a failed one", () => {
+  const releases = [release("v1.17.0"), release("v1.16.1"), release("v1.16.0")];
+  const result = decide({
+    ...base,
+    releases,
+    isAccepted: (tag) => tag !== "v1.16.1",
+    git: fakeGit({ changed: [CONTRACT], marked: [CONTRACT] }).git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.previousTag, "v1.16.0");
+});
+
+test("no earlier release that production accepted stops the rollback", () => {
+  const { git, calls } = fakeGit({ changed: [MAIN] });
+  const result = decide({ ...base, isAccepted: () => false, git });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.previousTag, "");
+  assert.ok(
+    result.reason.includes("no earlier release has images production accepted")
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("deciding without a way to check accepted releases is refused", () => {
+  assert.throws(
+    () => decide({ ...base, isAccepted: undefined, git: fakeGit().git }),
+    IS_ACCEPTED_REQUIRED
+  );
+});
+
+test("a release is accepted when its API image carries the release tag", () => {
+  const [api] = imageRepositories("Marcus100", "Marcus100/grenmet");
+  const docker = (args) => {
+    if (args[3] === `${api.repo}:v1.16.0`) return `${digest(1)}\n`;
+    throw new Error("not found");
+  };
+  const context = {
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    docker,
+  };
+  assert.equal(acceptedRelease("v1.16.0", context), true);
+  assert.equal(acceptedRelease("v1.16.1", context), false);
+  assert.equal(acceptedRelease("latest", context), false);
 });
 
 test("an unknown failed phase stops with an alert instead of staying silent", () => {

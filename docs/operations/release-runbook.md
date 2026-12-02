@@ -495,13 +495,18 @@ as before.
 How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
 
 1. `deploy.yml` passes the failed `core.sh` phase to the pipeline as its
-   `failed_phase` output. Any other known phase is left alone: the rolling
-   start already keeps the old container when a new one never becomes healthy,
-   and an earlier failure leaves the previous release serving. An unknown phase
-   (the deploy failed but reported none) opens the incident issue, says no
-   automatic rollback was attempted, and fails the run.
-2. The previous release is the highest published `vX.Y.Z` below the failed tag;
-   drafts and prereleases are skipped.
+   `failed_phase` output. Only `smoke` is rolled back. Any other phase is never
+   rolled back (the rolling start already keeps the old container when a new
+   one never becomes healthy, and an earlier failure leaves the previous
+   release serving), but it is still reported: the job opens or updates the
+   incident issue naming the phase, with "no automatic rollback for this
+   phase", and fails the run. An unknown phase (the deploy failed but reported
+   none) is reported the same way.
+2. The rollback target is the newest published `vX.Y.Z` below the failed tag
+   that production accepted, which means its API image carries the release tag
+   (`publish-tags` sets it only after a successful deploy). Drafts, prereleases
+   and earlier releases that themselves failed in production are passed over;
+   if none was accepted, it stops.
 3. If any Alembic migration **added** between the two tags (the main history
    and every domain history) has a `CONTRACT = ` marker, it stops: the previous
    code may not run on the contracted schema ("Database" above). Expand-only
@@ -536,11 +541,12 @@ What a person still does:
   A run that is already deploying is never cancelled (that could leave production
   half-deployed): the incident says it is still running and must be checked. A
   failed cancel is reported in the incident too: cancel that run by hand.
-- **Read the `incident` issue.** It is opened or updated for every acceptance
-  failure (and for a failure in an unknown phase), and GitHub notifies the repository's watchers, on the phone through
-  the GitHub app. It says whether the rollback finished, stopped (no previous
-  release, a contract migration, or already rolled back once) or failed. A stop
-  or a failure fails the pipeline run.
+- **Read the `incident` issue.** It is opened or updated for every failed
+  production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
+  the GitHub app. It says whether the rollback finished, stopped (a phase
+  other than acceptance, no earlier accepted release, a contract migration, or
+  already rolled back once) or failed. A stop or a failure fails the pipeline
+  run.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 

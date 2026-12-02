@@ -481,6 +481,19 @@ test("automatic rollback is opt-in, runs only after a failed deploy and never pu
   assert.doesNotMatch(rollback, REGISTRY_WRITE);
   assert.ok(!rollback.includes("promote-images.mjs"));
   assert.ok(!rollback.includes("environment:\n"));
+  // Every failed deploy is reported: no decision skips the incident or report.
+  assert.ok(!rollback.includes("skip"));
+  assert.ok(
+    rollback
+      .split("- name: Report the outcome")[1]
+      ?.includes(`if: ${expression("always()")}`)
+  );
+  // The decision reads which earlier releases production accepted, so the
+  // read-only registry login comes first.
+  assert.ok(
+    rollback.indexOf("Log in to GitHub Container Registry") <
+      rollback.indexOf("- name: Decide")
+  );
   // Only the Actions bot's marker counts, and the dispatched run is found by the
   // bot's identity and the previous commit, not just by time.
   for (const login of [

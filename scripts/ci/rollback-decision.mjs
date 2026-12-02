@@ -4,12 +4,17 @@
 // (core.sh phase `smoke`), the pipeline redeploys the previous published release,
 // but only when that is safe and only once:
 //
-//   - the previous release is the highest published vX.Y.Z below the failed tag
-//     (drafts, prereleases and the failed tag itself are skipped);
+//   - the rollback target is the newest published vX.Y.Z below the failed tag
+//     that production accepted: its API image carries the release tag, which
+//     publish-tags sets only after a successful deploy. Drafts, prereleases, the
+//     failed tag and earlier releases that themselves failed are skipped;
 //   - no Alembic migration between the two tags is a contract migration
 //     (`CONTRACT = ` marker, docs/api/development.md). Expand-only migrations
 //     leave a schema the previous code still runs on;
 //   - this failed release was not already rolled back once.
+//
+// Every failure outside the acceptance phase (or in an unknown phase) is a
+// `stop`: the pipeline reports it in an incident issue but never rolls back.
 //
 //   rollback-decision.mjs decide    FAILED_TAG, FAILED_PHASE, ALREADY_ROLLED_BACK
 //   rollback-decision.mjs digests   PREVIOUS_TAG: repo@digest of each release image
@@ -41,22 +46,41 @@ function compareVersions(a, b) {
 }
 
 /**
- * The newest published vX.Y.Z release below the failed tag, or null. Ordering is
- * by version, not publish date: tags are strictly increasing (release runbook).
+ * Published vX.Y.Z releases below the failed tag, newest first. Ordering is by
+ * version, not publish date: tags are strictly increasing (release runbook).
  */
-export function previousRelease(failedTag, releases) {
+export function earlierReleases(failedTag, releases) {
   const failed = versionOf(failedTag);
   if (!failed) throw new Error(`Not a vX.Y.Z release tag: ${failedTag}`);
-  let best = null;
+  const earlier = [];
   for (const release of releases) {
     if (release.isDraft || release.isPrerelease) continue;
     if (release.tagName === failedTag) continue;
     const version = versionOf(release.tagName);
     if (!version || compareVersions(version, failed) >= 0) continue;
-    if (!best || compareVersions(version, best.version) > 0)
-      best = { tag: release.tagName, version };
+    earlier.push({ tag: release.tagName, version });
   }
-  return best?.tag ?? null;
+  return earlier
+    .sort((a, b) => compareVersions(b.version, a.version))
+    .map((release) => release.tag);
+}
+
+/**
+ * The newest earlier release production accepted, or null. `isAccepted(tag)`
+ * says whether the release's accepted images exist; a release that itself
+ * failed in production never got them, so it is passed over.
+ */
+export function previousRelease(failedTag, releases, isAccepted = () => true) {
+  return (
+    earlierReleases(failedTag, releases).find((tag) => isAccepted(tag)) ?? null
+  );
+}
+
+/** Whether production accepted a release: publish-tags tagged its API image. */
+export function acceptedRelease(tag, { owner, repository, docker }) {
+  if (!versionOf(tag)) return false;
+  const [api] = imageRepositories(owner, repository);
+  return digestOf(`${api.repo}:${tag}`, docker) !== null;
 }
 
 /**
@@ -108,17 +132,20 @@ export function contractMigrations(previousTag, failedTag, git) {
 
 /**
  * Whether to roll back. Returns { decision, reason, previousTag, contracts }:
- * `skip` (failed in a known phase before acceptance; core.sh already kept or
- * reported the previous release), `rollback`, or `stop` (alert a person instead,
- * including when the failed phase is unknown).
+ * `rollback`, or `stop` (alert a person instead). A failure outside the
+ * acceptance phase is always a `stop`: core.sh already kept or reported the
+ * previous release, and only an acceptance failure is rolled back.
  */
 export function decide({
   failedTag,
   failedPhase,
   alreadyRolledBack,
   releases,
+  isAccepted,
   git,
 }) {
+  if (typeof isAccepted !== "function")
+    throw new Error("isAccepted is required to choose a release that ran");
   // Deploy failed but did not say where (core delivery never ran, or the output
   // did not reach the pipeline): a person must look, so this is not silent.
   if (!failedPhase)
@@ -131,8 +158,8 @@ export function decide({
     };
   if (failedPhase !== ACCEPTANCE_PHASE)
     return {
-      decision: "skip",
-      reason: `the deploy failed in phase '${failedPhase}', not at external acceptance`,
+      decision: "stop",
+      reason: `the deploy failed in phase '${failedPhase}', before external acceptance; there is no automatic rollback for this phase`,
       previousTag: "",
       contracts: [],
     };
@@ -143,11 +170,19 @@ export function decide({
       previousTag: "",
       contracts: [],
     };
-  const previousTag = previousRelease(failedTag, releases);
-  if (!previousTag)
+  const earlier = earlierReleases(failedTag, releases);
+  if (earlier.length === 0)
     return {
       decision: "stop",
       reason: `no published release precedes ${failedTag}`,
+      previousTag: "",
+      contracts: [],
+    };
+  const previousTag = earlier.find((tag) => isAccepted(tag)) ?? null;
+  if (!previousTag)
+    return {
+      decision: "stop",
+      reason: `no earlier release has images production accepted (none of ${earlier.slice(0, 5).join(", ")} carries its release image tag), so there is no known-good release to roll back to`,
       previousTag: "",
       contracts: [],
     };
@@ -231,11 +266,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           "tagName,isDraft,isPrerelease",
         ])
       );
+      const docker = run("docker");
       const result = decide({
         failedTag: env.FAILED_TAG,
         failedPhase: env.FAILED_PHASE ?? "",
         alreadyRolledBack: env.ALREADY_ROLLED_BACK === "true",
         releases,
+        isAccepted: (tag) =>
+          acceptedRelease(tag, {
+            owner: env.GITHUB_REPOSITORY_OWNER,
+            repository: env.GITHUB_REPOSITORY,
+            docker,
+          }),
         git,
       });
       let previousSha = "";

@@ -102,11 +102,12 @@ jobs:
   # Automatic rollback (issue #2338; release runbook, "Automatic rollback"). Off
   # unless the repository variable AUTO_ROLLBACK_ENABLED is true. When the deploy
   # failed at external acceptance (core.sh phase `smoke`), it redeploys the previous
-  # published release by dispatching Deploy on that release's tag with the digests
-  # production accepted for it, at most once per failed release and only when no
-  # contract migration was added in between. Anything else opens an `incident`
-  # issue and fails. It never moves `latest` or a release image tag: publish-tags
-  # still needs a successful deploy, and this job only reads the registry.
+  # release production accepted by dispatching Deploy on that release's tag with
+  # the digests production accepted for it, at most once per failed release and
+  # only when no contract migration was added in between. Every other failure,
+  # whatever its phase, opens or updates an `incident` issue and fails. It never
+  # moves `latest` or a release image tag: publish-tags still needs a successful
+  # deploy, and this job only reads the registry.
   rollback:
     name: Roll back a release that failed acceptance
     needs: [promote, deploy]
@@ -144,6 +145,13 @@ jobs:
             already=true
           fi
           { echo "title=$title"; echo "number=$number"; echo "already=$already"; } >> "$GITHUB_OUTPUT"
+      # Read-only: the decision checks which earlier releases production accepted.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Decide
         id: decide
         env:
@@ -153,7 +161,6 @@ jobs:
       # Recorded before the rollback starts, so a re-run of this job never starts a second one.
       - name: Open the incident and record the rollback
         id: incident
-        if: steps.decide.outputs.decision != 'skip'
         env:
           TITLE: ${{ steps.history.outputs.title }}
           NUMBER: ${{ steps.history.outputs.number }}
@@ -191,13 +198,6 @@ jobs:
             number="${url##*/}"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
-      - name: Log in to GitHub Container Registry
-        if: steps.decide.outputs.decision == 'rollback'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Resolve the digests production accepted for the previous release
         id: digests
         if: steps.decide.outputs.decision == 'rollback'
@@ -267,7 +267,7 @@ jobs:
             *) echo "rollback_run=still-running" >> "$GITHUB_OUTPUT" ;;
           esac
       - name: Report the outcome
-        if: ${{ always() && steps.decide.outputs.decision != 'skip' }}
+        if: ${{ always() }}
         env:
           TITLE: ${{ steps.history.outputs.title }}
           INCIDENT: ${{ steps.incident.outputs.number || steps.history.outputs.number }}
