@@ -1001,7 +1001,9 @@ has `EVENTS_TURNSTILE_ENABLED` (its own switch, default off; the global
 `TURNSTILE_ENABLED` of the contact and newsletter forms never turns it on), a
 missing or rejected token is 400 "Verification failed" before any stock is held,
 verified with the platform `TURNSTILE_SECRET_KEY`; the switch on without that
-secret is 503. A replay
+secret is 503. The token must have been solved on one of
+`EVENTS_TURNSTILE_HOSTNAMES` (Cloudflare's `hostname`); another host or none is
+also 400. A replay
 of an order the member already started for this event with the same
 `Idempotency-Key` is not checked again (tokens are single-use; the replay creates
 nothing). With the switch off there is no check. Events has no waitlist; the only

@@ -31,14 +31,23 @@ def _enable(monkeypatch: pytest.MonkeyPatch, secret: str | None = "s3cret") -> N
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", secret)
 
 
+_NO_HOST = object()
+
+
 def _cloudflare(
-    monkeypatch: pytest.MonkeyPatch, *, passed: bool
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    passed: bool,
+    hostname: object = "events.barrels.gd",
 ) -> list[httpx.Request]:
     calls: list[httpx.Request] = []
+    answer: dict[str, object] = {"success": passed}
+    if hostname is not _NO_HOST:
+        answer["hostname"] = hostname
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        return httpx.Response(200, json={"success": passed})
+        return httpx.Response(200, json=answer)
 
     monkeypatch.setattr(turnstile, "_transport", httpx.MockTransport(handler))
     return calls
@@ -185,5 +194,81 @@ async def test_a_new_key_still_needs_a_token(
     resp = await _post(
         make_user("Buyer"), event["slug"], event["tier"], key="ts-fresh-key-1"
     )
+    assert resp.status_code == 400
+    assert await _orders(events_db) == 0
+
+
+@pytest.mark.parametrize(
+    ("host", "slug"),
+    [
+        ("events.barrels.gd", "ts-host-prod"),
+        ("EVENTS.staging.barrels.gd", "ts-host-stg"),
+    ],
+)
+async def test_a_token_solved_on_an_events_host_is_accepted(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch, host: str, slug: str
+) -> None:
+    _enable(monkeypatch)
+    _cloudflare(monkeypatch, passed=True, hostname=host)
+    event = await _event(events_db, slug=slug)
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 201, resp.text
+
+
+async def test_a_token_solved_on_another_site_is_refused(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Same platform site key, solved on another site's form: not an Events token.
+    _enable(monkeypatch)
+    _cloudflare(monkeypatch, passed=True, hostname="barrels.gd")
+    event = await _event(events_db, slug="ts-otherhost")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Verification failed"
+    assert await _orders(events_db) == 0
+
+
+async def test_an_answer_without_a_hostname_is_refused(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    _cloudflare(monkeypatch, passed=True, hostname=_NO_HOST)
+    event = await _event(events_db, slug="ts-nohost")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 400
+    assert await _orders(events_db) == 0
+
+
+async def test_the_hostname_allowlist_is_configurable(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    monkeypatch.setattr(
+        turnstile.turnstile_settings,
+        "EVENTS_TURNSTILE_HOSTNAMES",
+        " tickets.example.test , ",
+    )
+    _cloudflare(monkeypatch, passed=True, hostname="events.barrels.gd")
+    event = await _event(events_db, slug="ts-config")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 400
+    assert await _orders(events_db) == 0
+
+
+def test_other_forms_keep_no_hostname_check() -> None:
+    # The global and per-site policies are unchanged: no hostname check.
+    assert turnstile.FixedPolicy("enforce", "s3cret").hostnames is None
+
+
+async def test_an_empty_hostname_allowlist_fails_closed(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(monkeypatch)
+    monkeypatch.setattr(
+        turnstile.turnstile_settings, "EVENTS_TURNSTILE_HOSTNAMES", " , "
+    )
+    _cloudflare(monkeypatch, passed=True, hostname="events.barrels.gd")
+    event = await _event(events_db, slug="ts-emptylist")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
     assert resp.status_code == 400
     assert await _orders(events_db) == 0

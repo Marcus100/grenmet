@@ -257,6 +257,9 @@ services:
       # variable EVENTS_TURNSTILE_ENABLED is true (render-env.py); it uses
       # TURNSTILE_SECRET_KEY and needs web-events' NEXT_PUBLIC_TURNSTILE_SITE_KEY.
       EVENTS_TURNSTILE_ENABLED: ${EVENTS_TURNSTILE_ENABLED:-false}
+      # Hosts a claim token may be solved on; empty keeps the API default
+      # (events.barrels.gd and events.staging.barrels.gd).
+      EVENTS_TURNSTILE_HOSTNAMES: ${EVENTS_TURNSTILE_HOSTNAMES:-}
       EMAIL_HASH_PEPPER: ${EMAIL_HASH_PEPPER:-}
       EREGISTER_OBS_RECIPIENTS: ${EREGISTER_OBS_RECIPIENTS:-}
       EREGISTER_SEND_REQUIRE_ACCEPTED: ${EREGISTER_SEND_REQUIRE_ACCEPTED:-}

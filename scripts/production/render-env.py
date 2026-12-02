@@ -372,6 +372,15 @@ def render(config, environment, notices=None):
     if events_turnstile_enabled not in {"", "true", "false"}:
         raise ValueError("EVENTS_TURNSTILE_ENABLED must be true or false")
     values["EVENTS_TURNSTILE_ENABLED"] = "true" if events_turnstile_enabled == "true" else "false"
+    # Optional: hostnames an Events claim token may be solved on. Empty keeps the
+    # API default (the production and staging Events hosts).
+    events_hostnames = environment.get("EVENTS_TURNSTILE_HOSTNAMES", "").strip()
+    if events_hostnames:
+        hosts = [entry.strip() for entry in events_hostnames.split(",")]
+        if not all(re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", host) for host in hosts):
+            raise ValueError("EVENTS_TURNSTILE_HOSTNAMES must be lower-case hostnames separated by commas")
+        events_hostnames = ",".join(hosts)
+    values["EVENTS_TURNSTILE_HOSTNAMES"] = events_hostnames
     values.update(wipay_settings(environment))
     values.update(cloudflare_edge(environment, values))
     values["TELEMETRY_WORKER_HEARTBEAT_URL"] = environment.get("TELEMETRY_WORKER_HEARTBEAT_URL", "")

@@ -17,6 +17,8 @@ const NEWSLETTER_DIGEST_FROM_VARS =
   /^\s+NEWSLETTER_DIGEST_ENABLED: \$\{\{ vars\.NEWSLETTER_DIGEST_ENABLED \}\}$/mu;
 const SELF_SIGNUP_FROM_VARS =
   /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
+const EVENTS_TURNSTILE_FROM_VARS =
+  /^\s+EVENTS_TURNSTILE_ENABLED: \$\{\{ vars\.EVENTS_TURNSTILE_ENABLED \}\}$/mu;
 const BILLING_LIVE_FROM_VARS =
   /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{\{ vars\.BILLING_STRIPE_LIVE_ENABLED \|\| 'false' \}\}$/mu;
 const PEPPER_RENDERED = /^EMAIL_HASH_PEPPER=".+"$/mu;
@@ -1558,6 +1560,46 @@ test("the Events Turnstile switch refuses anything but true or false", () => {
     const { result } = render({ EVENTS_TURNSTILE_ENABLED: value });
     assert.notEqual(result.status, 0, value);
     assert.ok(result.stderr.includes("EVENTS_TURNSTILE_ENABLED"));
+  }
+});
+
+test("deploy.yml passes the Events Turnstile switch from the GitHub environment", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, EVENTS_TURNSTILE_FROM_VARS);
+});
+
+test("the Events Turnstile hostnames are optional and kept as clean hostnames", () => {
+  for (const [value, expected] of [
+    [undefined, ""],
+    ["", ""],
+    ["events.barrels.gd", "events.barrels.gd"],
+    [
+      "events.barrels.gd, events.staging.barrels.gd",
+      "events.barrels.gd,events.staging.barrels.gd",
+    ],
+  ]) {
+    const { result, output } = render({ EVENTS_TURNSTILE_HOSTNAMES: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "EVENTS_TURNSTILE_HOSTNAMES"),
+      `EVENTS_TURNSTILE_HOSTNAMES="${expected}"`,
+      String(value)
+    );
+  }
+});
+
+test("the Events Turnstile hostnames refuse anything but hostnames", () => {
+  for (const value of [
+    "https://events.barrels.gd",
+    "events.barrels.gd/x",
+    "Events.Barrels.gd",
+    "events",
+    "events.barrels.gd,,x.gd",
+    "*.barrels.gd",
+  ]) {
+    const { result } = render({ EVENTS_TURNSTILE_HOSTNAMES: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("EVENTS_TURNSTILE_HOSTNAMES"));
   }
 });
 

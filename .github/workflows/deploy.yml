@@ -126,6 +126,8 @@ jobs:
           NEWSLETTER_DIGEST_ENABLED: ${{ vars.NEWSLETTER_DIGEST_ENABLED }}
           # Businesses sign themselves up on Bookings (ADR-0066). Unset is off.
           BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
+          # Turnstile on the Events ticket claim (#2349). Unset is off.
+          EVENTS_TURNSTILE_ENABLED: ${{ vars.EVENTS_TURNSTILE_ENABLED }}
           TELEMETRY_WORKER_HEARTBEAT_URL: ${{ secrets.WORKER_HEARTBEAT_URL }}
           # Cloudflare proxy edge (docs/operations/cloudflare-proxy.md). Unset is off.
           CLOUDFLARE_PROXY_ENABLED: ${{ vars.CLOUDFLARE_PROXY_ENABLED }}
