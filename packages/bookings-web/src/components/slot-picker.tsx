@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Outcome } from "../lib/booking-errors";
 import {
   addDays,
@@ -35,6 +42,20 @@ interface SlotPickerProps {
   onUnavailable?: () => void;
   /** Bump to reload the same window (after a slot was taken). */
   reloadKey?: number;
+  /**
+   * Shown in place of the times when the chosen day (or the window, when no day
+   * is chosen) has no free time: the waitlist's join form. Meant to pair with
+   * `showFullDays`: without it only days with times are listed, so a day with no
+   * times is reached only through a link.
+   */
+  renderNoTimes?: (day: string) => ReactNode;
+  /**
+   * Offers every day of the window, not only those with a free time: a day with
+   * none reads "No times" and can be chosen (the waitlist's join form then shows).
+   * The storefront cannot tell a closed day from a fully booked one, so the wording
+   * stays neutral. Off: only days with free times are listed, as before.
+   */
+  showFullDays?: boolean;
   /** The studio's IANA timezone, for the "today" that starts the window. */
   timeZone: string;
   value: string | null;
@@ -42,6 +63,8 @@ interface SlotPickerProps {
 
 const NETWORK_MESSAGE =
   "We couldn't load times. Check your connection and try again.";
+/** How often an open page checks whether the business's day has turned over. */
+const ROLLOVER_CHECK_MS = 60_000;
 
 /** Day then time picker over the availability endpoint, 14 days at a time. */
 export function SlotPicker({
@@ -51,7 +74,9 @@ export function SlotPicker({
   onChange,
   onDayChange,
   onUnavailable,
+  renderNoTimes,
   reloadKey = 0,
+  showFullDays = false,
   timeZone,
   value,
 }: SlotPickerProps) {
@@ -61,6 +86,9 @@ export function SlotPicker({
   const [request, setRequest] = useState<{ start: string } | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [day, setDay] = useState<string | null>(initialDay);
+  const dayRef = useRef(day);
+  dayRef.current = day;
+  const todayRef = useRef<string | null>(null);
   const onDayChangeRef = useRef(onDayChange);
   onDayChangeRef.current = onDayChange;
   const initialDayRef = useRef(initialDay);
@@ -68,8 +96,14 @@ export function SlotPicker({
   loadRef.current = load;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
+  // The results block's height once times have arrived. Held while the next
+  // window loads, so the page below does not jump up and back down.
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [heldHeight, setHeldHeight] = useState<number | null>(null);
   const onBusyRef = useRef(onBusyChange);
   onBusyRef.current = onBusyChange;
   useEffect(() => {
@@ -80,12 +114,52 @@ export function SlotPicker({
   useEffect(() => {
     const now = localDay(new Date(), timeZone);
     const remembered = initialDayRef.current;
+    todayRef.current = now;
     setToday(now);
     // A remembered day that is still ahead starts the first window, so its
     // times are in it; otherwise the window starts today.
     setRequest({
       start: remembered && remembered > now ? remembered : now,
     });
+  }, [timeZone]);
+
+  // The business's day turns over while the page stays open (#2250): "today"
+  // moves on, a window that now starts in the past moves to today (and
+  // reloads), and a chosen day now in the past is cleared, with its time. A
+  // later window and a later chosen day stay as they are. Background tabs hold
+  // timers back, so coming back into view checks at once too.
+  useEffect(() => {
+    const check = () => {
+      const previous = todayRef.current;
+      const now = localDay(new Date(), timeZone);
+      if (previous === null || now === previous) {
+        return;
+      }
+      todayRef.current = now;
+      setToday(now);
+      setRequest((current) =>
+        current && current.start < now ? { start: now } : current
+      );
+      const chosen = dayRef.current;
+      if (chosen && chosen < now) {
+        setDay(null);
+        onDayChangeRef.current?.(null);
+        onChangeRef.current(null);
+        return;
+      }
+      // A time picked under the default day (no day chosen) is checked by
+      // its own start, so it cannot outlive midnight either.
+      const picked = valueRef.current;
+      if (picked && localDay(new Date(picked), timeZone) < now) {
+        onChangeRef.current(null);
+      }
+    };
+    const timer = setInterval(check, ROLLOVER_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [timeZone]);
 
   // The parent bumps reloadKey after a slot was taken: refetch this window.
@@ -125,14 +199,60 @@ export function SlotPicker({
     };
   }, [request]);
 
-  const days =
+  const openDays =
     loaded.state === "ready"
       ? groupByDay(loaded.list.slots, loaded.list.timezone)
       : [];
-  const firstWithSlots = days[0]?.day ?? null;
+  const windowStart = request?.start ?? null;
+  const windowEnd = windowStart ? addDays(windowStart, WINDOW_DAYS - 1) : null;
+  // A day the picker may offer: from today on, inside the 14-day window. Earlier
+  // dates (the window can start before today) and remembered past days are not.
+  const offerable = (candidate: string): boolean =>
+    today !== null &&
+    windowStart !== null &&
+    windowEnd !== null &&
+    candidate >= today &&
+    candidate >= windowStart &&
+    candidate <= windowEnd;
+  // The days to list: the open ones, or with the waitlist on, every offerable day.
+  const listedDays =
+    showFullDays && windowStart && loaded.state === "ready"
+      ? Array.from({ length: WINDOW_DAYS }, (_, i) =>
+          addDays(windowStart, i)
+        ).filter(offerable)
+      : null;
+  const chipDays: { day: string; noTimes: boolean }[] = listedDays
+    ? listedDays.map((listed) => ({
+        day: listed,
+        noTimes: !openDays.some((entry) => entry.day === listed),
+      }))
+    : openDays.map((entry) => ({ day: entry.day, noTimes: false }));
+  const firstWithSlots = openDays[0]?.day ?? null;
+  const firstListed = chipDays[0]?.day ?? null;
+  // The checked chip: the chosen day when listed, else the first day with times,
+  // else (waitlist on, nothing open) the first listed day.
   const activeDay =
-    day && days.some((entry) => entry.day === day) ? day : firstWithSlots;
-  const times = days.find((entry) => entry.day === activeDay)?.slots ?? [];
+    day && chipDays.some((entry) => entry.day === day)
+      ? day
+      : (firstWithSlots ?? (showFullDays ? firstListed : null));
+  const times = openDays.find((entry) => entry.day === activeDay)?.slots ?? [];
+  // The no-times panel: the chosen day when it is offerable and has no time; with
+  // nothing open at all, the first listed day, which is the checked chip.
+  const noTimesDay = (() => {
+    if (!renderNoTimes || loaded.state !== "ready") {
+      return null;
+    }
+    let candidate: string | null = null;
+    if (day && offerable(day)) {
+      candidate = day;
+    } else if (openDays.length === 0) {
+      candidate = firstListed;
+    }
+    if (!candidate || openDays.some((entry) => entry.day === candidate)) {
+      return null;
+    }
+    return candidate;
+  })();
 
   // A chosen time that left the window (or was just taken) is cleared.
   useEffect(() => {
@@ -146,14 +266,39 @@ export function SlotPicker({
     }
   }, [loaded, value]);
 
-  const windowStart = request?.start ?? null;
+  // Measured after every committed ready render, before paint. A window with
+  // no times is a short message: it keeps the last height of a window that had
+  // times, so going back from it does not jump the page down.
+  const measurable = loaded.state === "ready" && openDays.length > 0;
+  const measurableRef = useRef(measurable);
+  measurableRef.current = measurable;
+  useLayoutEffect(() => {
+    if (measurable && resultsRef.current) {
+      setHeldHeight(resultsRef.current.offsetHeight);
+    }
+  });
+  // Chips re-wrap when the viewport changes (rotation): measure again, but
+  // only while the block shows real results, never while it is being held.
+  useEffect(() => {
+    const remeasure = () => {
+      if (measurableRef.current && resultsRef.current) {
+        setHeldHeight(resultsRef.current.offsetHeight);
+      }
+    };
+    window.addEventListener("resize", remeasure);
+    return () => window.removeEventListener("resize", remeasure);
+  }, []);
+
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
     if (windowStart) {
+      // Earlier dates stop at today: a window never starts before it.
+      const moved = addDays(windowStart, by * WINDOW_DAYS);
+      const start = today && moved < today ? today : moved;
       setDay(null);
       onDayChangeRef.current?.(null);
       onChange(null);
-      setRequest({ start: addDays(windowStart, by * WINDOW_DAYS) });
+      setRequest({ start });
     }
   };
   const rangeLabel = windowStart
@@ -196,73 +341,97 @@ export function SlotPicker({
         </button>
       </div>
 
-      <p aria-live="polite" className="muted slots-status" role="status">
-        {loaded.state === "loading" && "Loading times…"}
-        {loaded.state === "ready" &&
-          days.length === 0 &&
-          "No times are open on these dates. Try later dates."}
-      </p>
+      <div
+        className="slots-results"
+        data-loading={loaded.state === "loading" ? "true" : undefined}
+        ref={resultsRef}
+        style={
+          loaded.state !== "ready" && heldHeight !== null
+            ? { minHeight: heldHeight }
+            : undefined
+        }
+      >
+        <p aria-live="polite" className="muted slots-status" role="status">
+          {loaded.state === "loading" && "Loading times…"}
+          {loaded.state === "ready" &&
+            openDays.length === 0 &&
+            "No times are open on these dates. Try later dates."}
+        </p>
 
-      {loaded.state === "error" && (
-        <div className="notice notice-error" role="alert">
-          <p>{loaded.message}</p>
-          <button
-            className="btn btn-small"
-            onClick={() =>
-              setRequest((current) =>
-                current ? { start: current.start } : current
-              )
-            }
-            type="button"
-          >
-            Try again
-          </button>
-        </div>
-      )}
+        {loaded.state === "error" && (
+          <div className="notice notice-error" role="alert">
+            <p>{loaded.message}</p>
+            <button
+              className="btn btn-small"
+              onClick={() =>
+                setRequest((current) =>
+                  current ? { start: current.start } : current
+                )
+              }
+              type="button"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
-      {days.length > 0 && (
-        <>
-          <fieldset className="chips">
-            <legend>Day</legend>
-            {days.map((entry) => (
-              <label className="chip" key={entry.day}>
-                <input
-                  checked={entry.day === activeDay}
-                  name={`${id}-day`}
-                  onChange={() => {
-                    setDay(entry.day);
-                    onDayChangeRef.current?.(entry.day);
-                    onChange(null);
-                  }}
-                  type="radio"
-                  value={entry.day}
-                />
-                <span>{formatDay(entry.day)}</span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="chips">
-            <legend>Time</legend>
-            {times.map((slot) => (
-              <label className="chip" key={slot.starts_at}>
-                <input
-                  checked={slot.starts_at === value}
-                  name={`${id}-time`}
-                  onChange={() => onChange(slot.starts_at)}
-                  type="radio"
-                  value={slot.starts_at}
-                />
-                <span>
-                  {formatTime(
-                    slot.starts_at,
-                    loaded.state === "ready" ? loaded.list.timezone : timeZone
-                  )}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        </>
-      )}
+        {chipDays.length > 0 && (
+          <>
+            <fieldset className="chips">
+              <legend>Day</legend>
+              {chipDays.map((entry) => (
+                <label className="chip" key={entry.day}>
+                  <input
+                    checked={entry.day === activeDay}
+                    name={`${id}-day`}
+                    onChange={() => {
+                      setDay(entry.day);
+                      onDayChangeRef.current?.(entry.day);
+                      onChange(null);
+                    }}
+                    type="radio"
+                    value={entry.day}
+                  />
+                  <span>{formatDay(entry.day)}</span>
+                  {entry.noTimes ? (
+                    // One text node: the accessible name is the visible text
+                    // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
+                    <span className="muted">
+                      {" No times, join the waitlist"}
+                    </span>
+                  ) : null}
+                </label>
+              ))}
+            </fieldset>
+            {times.length > 0 && (
+              <fieldset className="chips">
+                <legend>Time</legend>
+                {times.map((slot) => (
+                  <label className="chip" key={slot.starts_at}>
+                    <input
+                      checked={slot.starts_at === value}
+                      name={`${id}-time`}
+                      onChange={() => onChange(slot.starts_at)}
+                      type="radio"
+                      value={slot.starts_at}
+                    />
+                    <span>
+                      {formatTime(
+                        slot.starts_at,
+                        loaded.state === "ready"
+                          ? loaded.list.timezone
+                          : timeZone
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </>
+        )}
+
+        {noTimesDay && renderNoTimes ? renderNoTimes(noTimesDay) : null}
+      </div>
     </div>
   );
 }

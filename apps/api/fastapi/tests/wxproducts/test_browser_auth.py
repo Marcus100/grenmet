@@ -69,7 +69,7 @@ async def test_cookie_journey_and_bearer_compatibility(
                 headers=cookie | {"authorization": authorization},
             )
         ).status_code == 401
-    bearer, _ = service.issue_access_token_for_user(user=user)
+    bearer, _ = service.issue_access_token_for_user(user=user, db_session=stored)
     other = current_input(action="draft").model_dump(mode="json")
     assert (
         await async_client.post(

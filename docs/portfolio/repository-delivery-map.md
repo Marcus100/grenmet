@@ -173,6 +173,7 @@ GMS or GAA.
 | `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, and `docs/env.md` | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
 | `docs/audit-2026-06.md`, `docs/audit-2026-09-documentation.md`, `docs/fastapi-cap-audit.md`, `docs/quality-score.md`, and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |
+| `docs/releases` | Release notes, one file per release, published as the GitHub release text | Active | Written before the release cut so the citation and review checks see them (owner decision on #2025); the published text omits the metadata header |
 | `docs/scrum.md` | Barrels engineering way of working (Scrum roles, sprint rhythm, weekly release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |
 | `docs/grenada-streaming-events-brief.md`, `docs/ports.md`, and `docs/troubleshooting.md` | Product option and engineering references | Mixed Explore/active reference | Follow the authority and lifecycle stated in each document |
 

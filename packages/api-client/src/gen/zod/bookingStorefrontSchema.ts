@@ -15,6 +15,13 @@ import { bookingPublicServiceSchema } from "./bookingPublicServiceSchema.js";
 
 export const bookingStorefrontSchema = z
   .object({
+    waitlist_enabled: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all."
+      ),
     accepting_bookings: z
       .boolean()
       .optional()

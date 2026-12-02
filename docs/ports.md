@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-22
+**Last updated:** 2026-12-01 (unbuilt and unknown hosts redirect at the Cloudflare edge)
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -118,7 +118,11 @@ with `pnpm dev`.
 Every hostname, in one place. Staging and production share one Traefik
 config (`infra/docker/docker-compose.deploy.yml`) with `BASE_DOMAIN` set to
 `staging.barrels.gd` or `barrels.gd` (`infra/docker/{staging,production}.env`).
-DNS is a wildcard, so a new subdomain needs only its Traefik router. App
+DNS is a wildcard, so a new subdomain needs its Traefik router **and** an
+entry in the allowlist of the Cloudflare "Unbuilt and unknown hosts" redirect
+rule, in both environments, before launch; a name missing from that list gets a
+302 to `https://barrels.gd/` at the edge and never reaches Traefik
+(`docs/deployment.md`, "Unbuilt and unknown hosts"). App
 metadata (Sentry, analytics, health) lives in
 `packages/ui/src/lib/service-catalogue.json`; a deployed web app must have an
 entry there or its image build fails.
@@ -162,12 +166,17 @@ The table above is what Compose routes today. `scripts/ci/check-ports.mjs`
 fails when its hostnames disagree with the ``Host(`<label>.${BASE_DOMAIN}`)``
 rules in `infra/docker/docker-compose.deploy.yml`.
 
-Any other host that reaches Traefik (the `*.barrels.gd` wildcard sends every
-name there) matches the lowest-priority `unused-host` router and gets the same
-redirect, but only on Traefik's default certificate: Cloudflare (Full strict)
-still answers 526 for such a name until the owner picks a certificate option
-(issue #1657). When an app is built for a host in the redirect row, give it its
-own row and remove it from the `unused-planned` router in the same change.
+Any other `*.barrels.gd` or `*.staging.barrels.gd` name (`hr`, `salesbus`,
+`janitor`, `developers`, the retired names, unknown names) no longer reaches
+Traefik: since 30 Nov 2026 the Cloudflare "Unbuilt and unknown hosts" redirect
+rule answers it with a 302 to `https://barrels.gd/` at the edge, except
+`/.well-known/` paths (issue #1657; `docs/deployment.md`, "Unbuilt and unknown
+hosts"). Traefik's lowest-priority `unused-host` router stays as the origin's
+fallback for an allowlisted name with no router of its own (for example
+`adminer.barrels.gd`). When an app is built for a host in the redirect row, give
+it its own row and remove it from the `unused-planned` router in the same
+change; a host outside the rule's allowlist also joins the allowlist, in both
+environments, before launch.
 
 ### Hosted on Cloudflare Pages (production only, no staging)
 
@@ -176,12 +185,12 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 
 | Site | Production |
 | --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects) |
+| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") |
 | elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` |
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md`.
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026).
 
 ### Planned host changes and new hosts
 
@@ -192,17 +201,19 @@ the Status says so.
 | --- | --- | --- | --- |
 | `admin.barrels.gd` | Barrels staff and superuser console (`apps/web/admin`) | 3012 | Live: the Barrels console (`apps/web/admin`) |
 | `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
-| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move |
+| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
-| `bus.barrels.gd` | Sector product (Mobility cluster) | 3038 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
+| `bus.barrels.gd` | Sector product (Mobility cluster); the GAA bus PWA (3062) may take the host instead (#1656) | 3038 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
 | `park.barrels.gd` | Sector product (Mobility cluster) | 3039 | Reserved; building is gated on validated demand |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
-| `developers.barrels.gd` | Developer portal | 3020 | Reserved |
+| `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
 | `status.barrels.gd` | Status page | 3021 | Reserved; redirects to the homepage until built (#1657) |
+| `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
+| `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; redirects to the homepage at the Cloudflare edge (302) until it launches and joins the redirect rule's allowlist (#1657) |
 
 ### Host classes and rules
 
@@ -216,7 +227,8 @@ the Status says so.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
   owner exception; `sales` stays retired. The host moves out of the retired
-  table when the app is built.
+  table when the app is built. Until then `salesbus.barrels.gd` and its
+  staging host redirect to the homepage at the Cloudflare edge (302; #1657).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -288,7 +300,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
-- **Product and client hosts:** bookings, events, hr, shop, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms.
+- **Product and client hosts:** bookings, events, hr, shop, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, salesbus, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.
@@ -352,16 +364,23 @@ uses a port reserved for another or retired, or when ranges overlap:
 5. `apps/web/<app>/AGENTS.md` — the "Port **N**" header
 6. This file
 
-A new app host also needs one step outside the repository. The Cloudflare
-origin-secret rule lists hostnames, built from `PUBLIC_HOSTS` and `PRIVATE_HOSTS`
-in `scripts/production/cloudflare_rulesets.py` (add the host there in the same
-pull request). After the release that adds the host, re-apply the rule for each
-environment:
-`python3 scripts/production/cloudflare-origin-header.py --environment <env> --apply`
-([Cloudflare proxy runbook](operations/cloudflare-proxy.md), step 3). Without it,
-every request to the new host answers 403 once the proxy gate is on. The account
-app's host was added this way on staging on 2026-11-14; production is still to do
-(#1335).
+A new app host also needs two steps outside the repository:
+
+1. **Origin header.** The Cloudflare origin-secret rule lists hostnames, built
+   from `PUBLIC_HOSTS` and `PRIVATE_HOSTS` in
+   `scripts/production/cloudflare_rulesets.py` (add the host there in the same
+   pull request). After the release that adds the host, re-apply the rule for
+   each environment:
+   `python3 scripts/production/cloudflare-origin-header.py --environment <env> --apply`
+   ([Cloudflare proxy runbook](operations/cloudflare-proxy.md), step 3). Without
+   it, every request to the new host answers 403 once the proxy gate is on. The
+   account app's host was added this way (staging on 2026-11-14; production
+   answers 307 to its sign-in page on 1 Dec 2026, so it is done there too).
+2. **Redirect allowlist.** Before launch, add `<name>.barrels.gd` and
+   `<name>.staging.barrels.gd` to the allowlist of the Cloudflare "Unbuilt and
+   unknown hosts" redirect rule (dashboard → `barrels.gd` → **Rules** →
+   **Redirect Rules**; `docs/deployment.md`, "Unbuilt and unknown hosts").
+   Without it, the new host answers 302 to `https://barrels.gd/` at the edge.
 
 ## Auth return-host / CORS allowlists (env files — edit manually)
 

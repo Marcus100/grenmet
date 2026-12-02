@@ -2,7 +2,7 @@
 
 **Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) is still to do.  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-18  
+**Last updated:** 2026-12-01 (account host on production; redirect allowlist for new hosts)  
 **Issue:** #859 (the pairing documented in #544)
 
 Before the proxy was switched on (staging 1 Nov 2026, production 17 Nov 2026), every `*.barrels.gd` and `*.staging.barrels.gd` hostname resolved straight to
@@ -242,9 +242,11 @@ AUTH=(-u "<one staging basic-auth user:password>")   # production: AUTH=()
    on every request to that host answers 403. After the release that adds the
    host, run the plan and then
    `python3 scripts/production/cloudflare-origin-header.py --environment <env> --apply`.
-   Done for staging on 2026-11-14 (it picked up `account.staging.barrels.gd`).
-   Production needs it before the account app goes live there
-   ([issue #1335](https://github.com/Marcus100/grenmet/issues/1335)).
+   Done for staging on 2026-11-14 (it picked up `account.staging.barrels.gd`);
+   production has it too (`account.barrels.gd` answered 307 to its sign-in page
+   on 1 Dec 2026, not the gate's 403). Before launch, a new host also joins the
+   allowlist of the "Unbuilt and unknown hosts" redirect rule in both
+   environments (`docs/deployment.md`, "Unbuilt and unknown hosts").
 4. **Cache rules (harmless while grey).**
    ```bash
    python3 scripts/production/cloudflare-cache-rules.py --environment staging --print   # read the rules
@@ -562,8 +564,8 @@ None is user-facing and long-running. Long work belongs in the worker.
   as already known: they were public in DNS until now.
 - **The origin header rule is a list of hosts, not a wildcard.** A new app host
   gets 403 behind the gate until the origin-header script is re-applied for that
-  environment (step 3). Staging was re-applied on 2026-11-14 for the account app;
-  production is still to do (#1335).
+  environment (step 3). Staging was re-applied on 2026-11-14 for the account app,
+  and production answers for it too (checked 1 Dec 2026).
 - **Traefik's access logs show Cloudflare's address.** Their `ClientAddr` is the
   connecting peer, which becomes a Cloudflare edge; use `cf-ray` and the API's
   own records to trace a visitor. Sign-in sessions record the visitor, not the

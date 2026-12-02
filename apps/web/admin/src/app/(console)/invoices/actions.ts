@@ -13,9 +13,11 @@ import {
   voidInvoice,
 } from "@/lib/billing-api";
 import {
+  isUncertainStatus,
   type NoticeCode,
   noticeForStatus,
-  PAYMENT_KEY_PARAM,
+  type PaymentFormState,
+  type PaymentValues,
   parseCustomer,
   parseDraft,
   parseInvoiceId,
@@ -127,33 +129,60 @@ export async function voidAction(formData: FormData): Promise<never> {
   );
 }
 
-export async function recordPaymentAction(formData: FormData): Promise<never> {
+export async function recordPaymentAction(
+  previous: PaymentFormState,
+  formData: FormData
+): Promise<PaymentFormState> {
   const id = target(formData);
   const token = await staffToken(invoicePath(id));
-  const payment = parsePayment(formData);
-  if (!payment.ok) redirect(`${invoicePath(id)}?notice=invalid`);
-  // One key per payment attempt. Any failure, including a lost answer for a
-  // payment FastAPI did record, carries the key back so the retry replays it;
-  // only a confirmed success lets the page mint a new key.
+  // One key per payment attempt. A failed or unknown outcome returns the key and the
+  // values it was sent with as action state, so the form shows them again and the
+  // retry sends the same key and body. Nothing about the payment goes into a URL.
   const key = parsePaymentKey(formData.get("idempotency_key"));
   if (!key) redirect(`${invoicePath(id)}?notice=invalid`);
+  const values = paymentValues(formData);
+  const payment = parsePayment(formData);
+  if (!payment.ok) return outcome(previous, key, values, "invalid");
   let notice: NoticeCode = "paid";
   try {
     await recordPayment(token, id, key, payment.value);
   } catch (error) {
-    if (isAuthApiError(error)) {
+    if (isAuthApiError(error) && !isUncertainStatus(error.status)) {
       notice = failureNotice(error);
     } else {
-      // No answer at all (a timeout or a dropped connection): the payment may
-      // have been recorded, so keep the key.
+      // No answer, a timeout, or a server error (502, 503, 504 from a proxy or a
+      // crash after commit): FastAPI may have recorded the payment, so the notice
+      // says to check the payments list and the key is kept.
       reportError(error, "admin-invoices");
-      notice = "failed";
+      notice = "unknown";
     }
   }
   revalidateInvoice(id);
-  const carry =
-    notice === "paid" ? "" : `&${PAYMENT_KEY_PARAM}=${encodeURIComponent(key)}`;
-  redirect(`${invoicePath(id)}?notice=${notice}${carry}`);
+  // A new `p` remounts the form on the next page, so the next payment starts with a
+  // new key and empty state (never the key of the payment just recorded).
+  if (notice === "paid") {
+    redirect(`${invoicePath(id)}?notice=paid&p=${crypto.randomUUID()}`);
+  }
+  return outcome(previous, key, values, notice);
+}
+
+function paymentValues(formData: FormData): PaymentValues {
+  const field = (name: string) => String(formData.get(name) ?? "");
+  return {
+    amount: field("amount"),
+    method: field("method"),
+    paid_date: field("paid_date"),
+    reference: field("reference"),
+  };
+}
+
+function outcome(
+  previous: PaymentFormState,
+  key: string,
+  values: PaymentValues,
+  notice: NoticeCode
+): PaymentFormState {
+  return { attempt: previous.attempt + 1, key, notice, values };
 }
 
 export async function createCustomerAction(formData: FormData): Promise<never> {

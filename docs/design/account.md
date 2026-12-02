@@ -63,7 +63,7 @@ The person's own account at `apps/web/account` (`account.barrels.gd`, ADR-0057).
 It uses the shared Barrels foundation tokens from `@barrelsgd/ui/styles/globals`
 (the same layer as `barrels.md` and `bookings.md`). No new tokens: the values
 above restate the shared globals for agents, and the CSS-drift test checks them.
-Source of truth: `packages/ui/src/styles/globals.css`. Light mode only for now.
+Source of truth: `packages/ui/src/styles/globals.css`. Light and dark; the theme follows the device by default and can be set to Light, Dark or System from the avatar menu or the Appearance block (#2313).
 
 Do not use the GMS `--gm-*` palette. A Barrels product must not inherit the
 Grenada Meteorological Service brand.
@@ -84,7 +84,26 @@ Grenada Meteorological Service brand.
   `positive` and `negative` only sit beside a word, never alone.
 - **Phone first.** 375 px is the reference width; targets are 44 px or more.
 
-## Layout
+## Pattern (#2313): Google Account, in Barrels' look
+
+- **Desktop (lg+):** left navigation, one row per section with a soft-coloured
+  circular icon tile (tints of `primary`, `info`, `success`, `warning`,
+  `destructive`; no new tokens), the active item a filled `primary` pill,
+  Privacy, Terms and Help at the bottom. Home is a centred profile: 112 px
+  avatar with an edit-photo badge, name as the large heading, email, a wide
+  rounded "Search your Barrels account" box (client-side filter of a static
+  index), shortcut chips (Password, Sessions, Two-step sign-in, Bookings,
+  Rewards) and a privacy line.
+- **Phone:** no sidebar. A profile card, then small group labels over rounded
+  card groups (Personal info; Security & sign-in; Bookings & tickets;
+  Organisations & roles; Data & privacy). Each row: icon tile, title, one-line
+  summary. Unbuilt pages are "Coming soon" rows; "Delete my account" is a card
+  of its own. Search and Get help are outlined buttons; then the privacy note
+  and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
+- **Header:** the Barrels account mark, the shared app launcher, and the avatar
+  menu (name, email, Theme, Sign out of this app).
+
+## Layout (profile blocks)
 
 - One column up to `max-w-3xl`. Header: label, name, email, and a secondary
   "Sign out of this app" button on the right (wraps under the name on phones).
@@ -166,3 +185,18 @@ Same paper and ink values as `bookings.md`: ink/paper 17.74, secondary/paper
 
 Inter (`font-sans`, loaded in `src/app/layout.tsx`). Headings use
 `font-semibold`; body is 16 px.
+
+## Moved screens (#2272, ADR-0057)
+
+Apps, Access, Rewards and Tickets are sections of this app with the same blocks
+as Security: `SettingsSection` titles, `SettingsRow` rows, `StatusBadge` words
+and one navy primary action at most. Rewards keeps its check-in form first, then
+the streak, passport, achievements and cards. A section that cannot be read says
+so in one sentence and the rest of the page still works. The home page adds a
+Details block (username, member since) and, for a person who is not staff, the
+Staff tools request under the photo block.
+
+Organisations (memberships, the invitation page, the organisation rewards admin
+and the venue code) use the same blocks. The venue code page keeps its large QR
+and code for reading across a counter; the rewards admin keeps one section per
+job with its own empty and error state.

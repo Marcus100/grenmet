@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import deposit_payments
 from src.bookings.models import BookingProfile
+from src.bookings.schemas import link_host_allowed, normalise_payment_link
 from src.payments.config import payments_settings
 from tests.bookings.test_deposits import _deposit_studio
 from tests.bookings.test_public_bookings import API, Studio, _studio
@@ -29,6 +30,11 @@ REFUSED = [
     "https://evil.com%2f.paypal.com/pay",
     "https://evil.com%5c.paypal.com/pay",
     "https://evil.com\t.paypal.com/pay",
+    # A backslash or a control character is never part of a saved link (#2145).
+    "https://paypal.me/salon\\evil",
+    "https://paypal.me/salon\x01evil",
+    "https://paypal.me/salon\x7fevil",
+    "https://user@paypal.me/salon",
 ]
 
 
@@ -180,3 +186,66 @@ async def test_an_allowed_stored_link_is_still_the_deposit_checkout(
     assert profile is not None
     route = await deposit_payments.deposit_route(db_async, profile)
     assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK
+
+
+# --- parser differentials (#2145): the shape check and the host check -------------
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://user@paypal.me/salon",  # a login in the address
+        "https://paypal.me:443@evil.com/pay",  # port-shaped userinfo
+        "https://user:secret@paypal.me/salon",
+    ],
+)
+def test_the_shape_check_refuses_userinfo(link: str) -> None:
+    with pytest.raises(ValueError):
+        normalise_payment_link(link)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://paypal.me/salon\\evil",  # a backslash anywhere in the address
+        "https://paypal.me\\@evil.com/pay",  # userinfo split by a backslash
+        "https://evil.com\\.paypal.com/pay",  # the listed name after a backslash
+        "https://paypal.me/salon\x00",  # NUL
+        "https://paypal.me/sa\x01lon",  # other C0 control characters
+        "https://paypal.me/sa\x1flon",
+        "https://paypal.me/salon\x7f",  # DEL
+    ],
+)
+def test_a_backslash_or_control_character_is_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://evil.com\\.paypal.com/pay",
+        "https://paypal.me\\@evil.com/pay",
+        "https://evil.com/\\paypal.me",
+        "https://evil.com;.paypal.me/pay",
+        "https://evil.com%2f.paypal.me/pay",
+        "https://evil.com%5c.paypal.me/pay",
+        "https://paypal.me./salon",  # a trailing dot is not the listed name
+        "https://рaypal.me/salon",  # Cyrillic a: an IDN look-alike
+        "https://paypal．me/salon",  # full-width full stop
+        "https://paypal.me\x00.evil.com/pay",
+    ],
+)
+def test_the_host_check_refuses_parser_differentials(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://PayPal.ME/salon",  # hosts are case-insensitive: the listed name
+        "https://paypal.me/salon?next=https://evil.com",  # a query is not the host
+        "https://paypal.me/salon#https://evil.com",  # nor is a fragment
+    ],
+)
+def test_the_host_check_accepts_the_listed_host_in_any_case(link: str) -> None:
+    assert link_host_allowed(link) is True

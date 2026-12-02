@@ -9,7 +9,6 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError
@@ -19,9 +18,8 @@ from sqlalchemy.orm import selectinload
 
 from src.auth import service
 from src.auth.apps import authenticator_required_error, find_app
-from src.auth.config import auth_settings
 from src.auth.models import User
-from src.auth.utils import ALGORITHM
+from src.auth.utils import decode_access_token
 from src.dependencies import SessionDep, require_live_token_session
 from src.exceptions import AuthenticationError
 from src.models import TokenPayload
@@ -38,13 +36,7 @@ async def user_for_app(
     session: SessionDep, credentials: HTTPAuthorizationCredentials, app_key: str
 ) -> User:
     try:
-        payload = TokenPayload(
-            **jwt.decode(
-                credentials.credentials,
-                auth_settings.SECRET_KEY,
-                algorithms=[ALGORITHM],
-            )
-        )
+        payload = TokenPayload(**decode_access_token(credentials.credentials))
         user_id = uuid.UUID(payload.sub or "")
     except InvalidTokenError, ValidationError, ValueError:
         raise _unauthorized() from None

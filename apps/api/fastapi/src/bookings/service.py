@@ -34,6 +34,7 @@ from src.storage import uploads
 from src.storage.models import OrgUpload, UploadStatus
 from src.storage.public_url import public_file_url
 from src.utils.datetime import utc_now
+from src.utils.reserved_names import is_reserved
 from src.utils.timezones import local_to_utc, zone
 
 from . import (
@@ -71,6 +72,7 @@ from .models import (
     WorkingHours,
 )
 from .schemas import (
+    LISTING_PATH_WORDS,
     BookingClosureCreate,
     BookingExceptionCreate,
     BookingLateFee,
@@ -164,12 +166,28 @@ def _require_payment_link_provider(
     )
 
 
+def _require_unreserved_slug(
+    profile: BookingProfile | None, payload: BookingProfileUpdate
+) -> None:
+    """A new or changed booking address must not be a platform reserved name
+    (ADR-0043: the web app's top-level routes such as studio, signin, auth and api)
+    or the /bookings/public listing path word. A PUT that re-sends the address the
+    business already has is kept, so a name reserved after the business took it
+    does not block its other profile edits."""
+    slug = payload.public_slug
+    if profile is not None and slug == profile.public_slug:
+        return
+    if is_reserved(slug) or slug in LISTING_PATH_WORDS:
+        raise BookingValidationError("That booking address is reserved")
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
     profile = await session.scalar(
         select(BookingProfile).where(BookingProfile.organisation_id == organisation_id)
     )
+    _require_unreserved_slug(profile, payload)
     taken = await session.scalar(
         select(BookingProfile.id).where(
             BookingProfile.public_slug == payload.public_slug,
@@ -615,16 +633,21 @@ async def set_offer(
     *,
     price_minor: int | None,
     duration_min: int | None,
+    sent_fields: frozenset[str],
 ) -> ProviderService:
     """Set this provider's price and length for a service they offer. A null value
-    means the service's own. Both null clears the offer. Audited (``offer_set``)."""
+    means the service's own. Both null clears the offer. Only the fields named in
+    ``sent_fields`` change, so a price-only update keeps the length (#2204).
+    Audited (``offer_set``)."""
     link = await _offered_link(session, provider, service_id)
     before = {
         "price_minor": link.price_minor,
         "duration_minutes": link.duration_minutes,
     }
-    link.price_minor = price_minor
-    link.duration_minutes = duration_min
+    if "price_minor" in sent_fields:
+        link.price_minor = price_minor
+    if "duration_min" in sent_fields:
+        link.duration_minutes = duration_min
     await session.flush()
     await _audit_offer(session, provider, service_id, before, "offer_set", link)
     return link
@@ -1099,6 +1122,7 @@ async def storefront(session: AsyncSession, profile: BookingProfile) -> dict[str
         prices={svc_id: rng.price_max_minor for svc_id, rng in ranges.items()},
     )
     return {
+        "waitlist_enabled": profile.waitlist_enabled,
         "accepting_bookings": not paused,
         "slug": profile.public_slug,
         "display_name": profile.display_name,

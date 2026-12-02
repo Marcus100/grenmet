@@ -15,6 +15,13 @@ export const bookingsGetPublicBookingIcsPathTokenSchema = z
     "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
   );
 
+export const bookingsGetPublicBookingIcsQueryBusinessSchema = z
+  .union([z.string().min(1).max(100), z.null()])
+  .optional()
+  .describe(
+    "The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link."
+  );
+
 export const bookingsGetPublicBookingIcsStatus200Schema = z.string();
 
 export const bookingsGetPublicBookingIcsStatus404Schema =
@@ -40,5 +47,14 @@ export const bookingsGetPublicBookingIcsPathSchema = z.object({
     .max(100)
     .describe(
       "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
+    ),
+});
+
+export const bookingsGetPublicBookingIcsQuerySchema = z.object({
+  business: z
+    .union([z.string().min(1).max(100), z.null()])
+    .optional()
+    .describe(
+      "The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link."
     ),
 });

@@ -20,12 +20,22 @@ erased contact is never revived by an old order (see ``backfill_account_buyer``)
 """
 
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sqlalchemy import ARRAY, ColumnElement, String, any_, func, literal, or_, select
+from sqlalchemy import (
+    ARRAY,
+    ColumnElement,
+    String,
+    Uuid,
+    any_,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -33,6 +43,7 @@ from src.auth.email_verification import is_email_verified
 from src.auth.models import User
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
+from src.utils.email_hash import hash_account_id, hash_email
 
 from .models import Listing, Order, Organiser
 
@@ -109,16 +120,76 @@ async def load_buyer_contacts(
     }
 
 
-def buyer_view(order: Order, contacts: Mapping[str, BuyerContact]) -> BuyerView:
+async def erased_accounts(
+    db: AsyncSession, organisation_id: str | None, user_ids: Iterable[uuid.UUID | None]
+) -> set[uuid.UUID]:
+    """The accounts that are an erased contact of ``organisation_id`` (#2103, #2235).
+
+    An order keeps its account link after its contact is erased, and an order can
+    hold that link with no contact (refused at claim time). An erased contact keeps
+    two tombstones: its email hash, and the keyed hash of the account it was linked
+    to (``erased_account_hash``, set at erasure). An account is erased when either
+    matches, so an erased buyer whose account later changes its email stays hidden.
+    Organiser reads use this set to show no account email or name, whatever the order
+    links.
+    """
+    ids = {user_id for user_id in user_ids if user_id is not None}
+    if not ids or organisation_id is None:
+        return set()
+    # One array parameter per query, never one per id: asyncpg refuses a statement
+    # with more than 32,767 parameters, and a manifest can list that many buyers.
+    accounts = (
+        await db.execute(
+            select(User.id, User.email).where(
+                User.id == any_(literal(sorted(ids, key=str), ARRAY(Uuid())))
+            )
+        )
+    ).all()
+    by_email_hash = {hash_email(email): user_id for user_id, email in accounts if email}
+    by_account_hash = {hash_account_id(user_id): user_id for user_id in ids}
+    rows = (
+        await db.execute(
+            select(Contact.email_hash, Contact.erased_account_hash).where(
+                Contact.organisation_id == organisation_id,
+                Contact.erased_at.is_not(None),
+                or_(
+                    Contact.email_hash
+                    == any_(literal(sorted(by_email_hash), ARRAY(String(64)))),
+                    Contact.erased_account_hash
+                    == any_(literal(sorted(by_account_hash), ARRAY(String(64)))),
+                ),
+            )
+        )
+    ).all()
+    erased: set[uuid.UUID] = set()
+    for email_hash, account_hash in rows:
+        if email_hash in by_email_hash:
+            erased.add(by_email_hash[email_hash])
+        if account_hash in by_account_hash:
+            erased.add(by_account_hash[account_hash])
+    return erased
+
+
+def buyer_view(
+    order: Order,
+    contacts: Mapping[str, BuyerContact],
+    erased_users: Set[uuid.UUID] = frozenset(),
+) -> BuyerView:
     """The buyer to show for an order (#1986 slice 4, the read switch).
 
     A linked order reads its contact. An erased contact, or a linked order whose
     contact is not in ``contacts`` (the caller did not load it), shows nothing:
     the order's columns are never a fallback for a linked order. Only an unlinked
     order (no contact: unverified account, legacy organiser, or a sale with no
-    name or phone) shows its own columns.
+    name or phone) shows its own columns, unless its account is erased (in
+    ``erased_users``): then its own name and phone are copies of the erased buyer
+    and show nothing either (#2235).
     """
     if order.contact_id is None:
+        if order.user_id is not None and order.user_id in erased_users:
+            return BuyerView(
+                name=None, phone=None, email=None, linked=False, erased=True
+            )
         return BuyerView(
             name=order.buyer_name,
             phone=order.buyer_phone,

@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsRequestWaitlistCode.js";
 
 /**
- * @description Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address can be proved before joining. `required: false` only for a signed-in account that already vouches for the address. The answer does not depend on whether the address is a customer. Turnstile is always required. Unknown, disabled and unentitled pages answer 404.
+ * @description Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address can be proved before joining. `required: false` only for a signed-in account that already vouches for the address. The answer does not depend on whether the address is a customer. Turnstile is always required. A day with no working hours for the service answers 409 `WAITLIST_DAY_CLOSED`. Unknown, disabled and unentitled pages answer 404.
  * @summary Email a code before joining the waitlist
  * {@link /api/v1/bookings/public/:slug/waitlist/email-code}
  */

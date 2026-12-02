@@ -17,6 +17,10 @@ const NEWSLETTER_DIGEST_FROM_VARS =
   /^\s+NEWSLETTER_DIGEST_ENABLED: \$\{\{ vars\.NEWSLETTER_DIGEST_ENABLED \}\}$/mu;
 const SELF_SIGNUP_FROM_VARS =
   /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
+const BILLING_LIVE_FROM_VARS =
+  /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{\{ vars\.BILLING_STRIPE_LIVE_ENABLED \|\| 'false' \}\}$/mu;
+const BILLING_LIVE_IN_COMPOSE =
+  /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{BILLING_STRIPE_LIVE_ENABLED:-false\}$/gmu;
 
 // A well-formed (not real) htpasswd bcrypt line, as `htpasswd -nbB` prints it.
 const HTPASSWD_ENTRY = (user) => `${user}:$2y$05$${"a".repeat(53)}`;
@@ -189,6 +193,8 @@ test("staging and production pass integrations to the intended services", () => 
           deploymentEnvironment === "staging"
             ? "sk_test_fixture"
             : "sk_live_fixture",
+        BILLING_STRIPE_LIVE_ENABLED:
+          deploymentEnvironment === "staging" ? "false" : "true",
         BILLING_STRIPE_WEBHOOK_SECRET: "whsec_fixture",
         BILLING_STRIPE_PRICE_ID: "price_fixture",
         BILLING_STRIPE_PRICES: '{"bookings-monthly:XCD": "price_fixture"}',
@@ -304,6 +310,14 @@ test("staging and production pass integrations to the intended services", () => 
       assert.equal(
         api.BILLING_STRIPE_PRICES,
         '{"bookings-monthly:XCD":"price_fixture"}'
+      );
+      assert.equal(
+        api.BILLING_STRIPE_LIVE_ENABLED,
+        deploymentEnvironment === "staging" ? "false" : "true"
+      );
+      assert.equal(
+        model.services.worker.environment.BILLING_STRIPE_LIVE_ENABLED,
+        undefined
       );
       assert.equal(
         api.SENTRY_DSN,
@@ -454,6 +468,10 @@ test("staging and production pass integrations to the intended services", () => 
         );
         assert.equal(
           model.services[service].environment.BILLING_STRIPE_SECRET_KEY,
+          undefined
+        );
+        assert.equal(
+          model.services[service].environment.BILLING_STRIPE_LIVE_ENABLED,
           undefined
         );
       }
@@ -878,6 +896,151 @@ test("the deploy workflow and compose file pass the new variables to the API and
       .filter((line) => line.includes("ORG_SECRET_ENCRYPTION_KEYS:")).length,
     4
   );
+});
+
+const BILLING_SECRETS = (key) => ({
+  BILLING_STRIPE_SECRET_KEY: key,
+  BILLING_STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+  BILLING_STRIPE_PRICES: '{"bookings-monthly:XCD": "price_fixture"}',
+});
+
+test("production without billing secrets still renders with the live switch off", () => {
+  for (const value of [undefined, "", "false"]) {
+    const { result, output } = renderFor("production", {
+      BILLING_STRIPE_LIVE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "BILLING_STRIPE_LIVE_ENABLED"),
+      'BILLING_STRIPE_LIVE_ENABLED="false"',
+      String(value)
+    );
+    assert.equal(
+      GENERATED_LINE(output, "BILLING_STRIPE_SECRET_KEY"),
+      'BILLING_STRIPE_SECRET_KEY=""'
+    );
+  }
+});
+
+test("the live switch with a live key renders true in production, in any case", () => {
+  for (const value of ["true", "True", "TRUE"]) {
+    const { result, output } = renderFor("production", {
+      ...BILLING_SECRETS("sk_live_fixture"),
+      BILLING_STRIPE_LIVE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "BILLING_STRIPE_LIVE_ENABLED"),
+      'BILLING_STRIPE_LIVE_ENABLED="true"',
+      value
+    );
+  }
+});
+
+test("the live switch refuses anything but true or false", () => {
+  for (const value of ["yes", "1", "on", " true", "DO-NOT-ECHO"]) {
+    const { result } = renderFor("production", {
+      ...BILLING_SECRETS("sk_live_DO-NOT-ECHO"),
+      BILLING_STRIPE_LIVE_ENABLED: value,
+    });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(
+      result.stderr.includes("BILLING_STRIPE_LIVE_ENABLED must be true or false"),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});
+
+test("production refuses the live switch on without a live key", () => {
+  for (const change of [{}, BILLING_SECRETS("sk_test_DO-NOT-ECHO")]) {
+    const { result } = renderFor("production", {
+      ...change,
+      BILLING_STRIPE_LIVE_ENABLED: "true",
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      result.stderr.includes("must be a live key (sk_live_)"),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});
+
+test("production with a live key and the switch off renders off and warns (rollback)", () => {
+  for (const value of [undefined, "", "false", "FALSE"]) {
+    const { result, output } = renderFor("production", {
+      ...BILLING_SECRETS("sk_live_DO-NOT-ECHO"),
+      BILLING_STRIPE_LIVE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "BILLING_STRIPE_LIVE_ENABLED"),
+      'BILLING_STRIPE_LIVE_ENABLED="false"',
+      String(value)
+    );
+    assert.ok(
+      result.stderr.includes(
+        "live key present but live switch off: billing will refuse the key; checkout answers 503"
+      ),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});
+
+test("production without a live key or with the switch on does not warn", () => {
+  for (const change of [
+    {},
+    {
+      ...BILLING_SECRETS("sk_live_fixture"),
+      BILLING_STRIPE_LIVE_ENABLED: "true",
+    },
+  ]) {
+    const { result } = renderFor("production", change);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr.includes("live switch off"), false);
+  }
+});
+
+test("staging keeps test keys and refuses the live switch on", () => {
+  const ok = renderFor("staging", {
+    ...BILLING_SECRETS("sk_test_fixture"),
+    BILLING_STRIPE_LIVE_ENABLED: "false",
+  });
+  assert.equal(ok.result.status, 0, ok.result.stderr);
+  assert.equal(
+    GENERATED_LINE(ok.output, "BILLING_STRIPE_LIVE_ENABLED"),
+    'BILLING_STRIPE_LIVE_ENABLED="false"'
+  );
+  for (const key of ["sk_test_fixture", "sk_live_DO-NOT-ECHO"]) {
+    const { result } = renderFor("staging", {
+      ...BILLING_SECRETS(key),
+      BILLING_STRIPE_LIVE_ENABLED: "true",
+    });
+    assert.notEqual(result.status, 0, key);
+    assert.ok(
+      result.stderr.includes("must be false outside production"),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+  const live = renderFor("staging", BILLING_SECRETS("sk_live_DO-NOT-ECHO"));
+  assert.notEqual(live.result.status, 0);
+  assert.ok(
+    live.result.stderr.includes("must match the deployment environment"),
+    live.result.stderr
+  );
+});
+
+test("deploy.yml and compose pass the live switch to the API only, off by default", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, BILLING_LIVE_FROM_VARS);
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  assert.equal(compose.match(BILLING_LIVE_IN_COMPOSE)?.length, 1);
 });
 
 const RENDERED_SECRET = /^TRUSTED_WEB_SECRET=".{32,}"$/mu;
@@ -1696,4 +1859,130 @@ test("deploy.yml passes STORAGE_* as is and the old names on staging only; core.
   );
   assert.ok(render > 0 && unset > render, "unset follows render-env.py");
   assert.ok(unset < core.indexOf("--env-file runtime/.env.local"));
+});
+
+// WiPay (#1671 item 7): plain settings from GitHub variables, each with the app's default.
+const WIPAY_VARIABLES = {
+  PAYMENTS_WIPAY_FEE_STRUCTURE: "customer_pay",
+  PAYMENTS_WIPAY_METHOD: "3co_simple",
+  PAYMENTS_WIPAY_COUNTRY_CODE: "JM",
+  PAYMENTS_WIPAY_ORIGIN: "Barrels-Shop_1",
+};
+
+test("WiPay settings render the app defaults when unset or blank, in both environments", () => {
+  for (const environment of ["staging", "production"]) {
+    const { result, output } = renderFor(environment, {
+      PAYMENTS_WIPAY_FEE_STRUCTURE: "",
+      PAYMENTS_WIPAY_METHOD: undefined,
+      PAYMENTS_WIPAY_COUNTRY_CODE: "",
+      PAYMENTS_WIPAY_ORIGIN: undefined,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_FEE_STRUCTURE"),
+      'PAYMENTS_WIPAY_FEE_STRUCTURE="merchant_absorb"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_METHOD"),
+      'PAYMENTS_WIPAY_METHOD="credit_card_co"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_COUNTRY_CODE"),
+      'PAYMENTS_WIPAY_COUNTRY_CODE="GD"',
+      environment
+    );
+    assert.equal(
+      GENERATED_LINE(output, "PAYMENTS_WIPAY_ORIGIN"),
+      'PAYMENTS_WIPAY_ORIGIN="BarrelsBookings"',
+      environment
+    );
+  }
+});
+
+test("WiPay settings render the values they are given", () => {
+  const { result, output } = renderFor("staging", WIPAY_VARIABLES);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_FEE_STRUCTURE"),
+    'PAYMENTS_WIPAY_FEE_STRUCTURE="customer_pay"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_METHOD"),
+    'PAYMENTS_WIPAY_METHOD="3co_simple"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_COUNTRY_CODE"),
+    'PAYMENTS_WIPAY_COUNTRY_CODE="JM"'
+  );
+  assert.equal(
+    GENERATED_LINE(output, "PAYMENTS_WIPAY_ORIGIN"),
+    'PAYMENTS_WIPAY_ORIGIN="Barrels-Shop_1"'
+  );
+});
+
+test("a WiPay setting the app would refuse stops the render and never echoes the value", () => {
+  for (const [name, value] of [
+    ["PAYMENTS_WIPAY_FEE_STRUCTURE", "free-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_METHOD", "card-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_COUNTRY_CODE", "gd"],
+    ["PAYMENTS_WIPAY_COUNTRY_CODE", "USA-DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_ORIGIN", "bad origin DO-NOT-ECHO"],
+    ["PAYMENTS_WIPAY_ORIGIN", "x".repeat(65)],
+  ]) {
+    const { result } = renderFor("staging", { [name]: value });
+    assert.notEqual(result.status, 0, name);
+    assert.ok(result.stderr.includes(name), result.stderr);
+    assert.ok(!result.stderr.includes("DO-NOT-ECHO"), result.stderr);
+  }
+});
+
+test("deploy.yml passes the WiPay settings from GitHub variables, never from secrets", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  for (const name of Object.keys(WIPAY_VARIABLES)) {
+    assert.ok(
+      workflow.includes(`          ${name}: \${{ vars.${name} }}`),
+      `${name} is not passed from vars`
+    );
+  }
+  assert.doesNotMatch(workflow, /secrets\.PAYMENTS_WIPAY_/u);
+});
+
+const CAP_DESK_CUTOVER_FROM_VARS =
+  /^\s+CAP_DESK_CUTOVER: \$\{\{ vars\.CAP_DESK_CUTOVER \|\| 'false' \}\}$/mu;
+
+test("deploy.yml passes the CAP desk cutover switch to render-env.py", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, CAP_DESK_CUTOVER_FROM_VARS);
+});
+
+test("the CAP desk cutover renders false by default and true when set, in any case", () => {
+  const unset = render();
+  assert.equal(unset.result.status, 0, unset.result.stderr);
+  assert.equal(
+    GENERATED_LINE(unset.output, "CAP_DESK_CUTOVER"),
+    'CAP_DESK_CUTOVER="false"'
+  );
+  for (const value of ["true", "TRUE"]) {
+    const { result, output } = render({ CAP_DESK_CUTOVER: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "CAP_DESK_CUTOVER"),
+      'CAP_DESK_CUTOVER="true"',
+      value
+    );
+  }
+});
+
+test("the CAP desk cutover refuses anything but true or false, without echoing it", () => {
+  for (const value of ["yes", "1", " true", "DO-NOT-ECHO"]) {
+    const { result } = render({ CAP_DESK_CUTOVER: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(
+      result.stderr.includes("CAP_DESK_CUTOVER must be true or false"),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
 });

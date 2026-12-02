@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-01 (builder role, Codex PR review script)
 
 Agents merge PRs into `dev` (owner, 21 Nov 2026), with two exceptions. The
 agent-rules files (skills, role briefs, `docs/agents`, guardrail tests and the
@@ -56,6 +56,9 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 | `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku |
 | `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet |
 | `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | sonnet |
+| `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | inherit |
+
+An orchestrating session hands each builder `.claude/agents/builder.md` as its brief, so the hard rules live in the repository, not in a scratch file.
 
 The model column is a cost and quality preference, not a benchmark result.
 Planning and review use the stronger model because a wrong plan or a missed
@@ -73,7 +76,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (when the owner asks) → owner merges into staging
+        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (Scrum Master, at the weekly cut or when the owner asks) → owner merges into staging
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -128,6 +131,9 @@ review only when it reports no blocking finding for the head SHA it names.
 Running it (with `--post`) is the relay the section below describes for that one
 review; other handoffs travel as a PR comment carrying the handoff block. There
 is no live link between the tools: the script runs one review and exits.
+The cross-family review of a `risk:high` PR by number uses
+`node scripts/agents/codex-pr-review.mjs <pr>` instead, which posts nothing
+([workflow.md](workflow.md) → Cross-family review for risk:high).
 
 The runner requires a ChatGPT CLI login and strips inherited API-key variables;
 it refuses API-key login rather than enabling extra billing. Results must match
@@ -177,10 +183,10 @@ unresolved goes to the owner.
    PR that changes an enforcement file. This is the
    factory-flow rule in `AGENTS.md` and [workflow.md](workflow.md). The
    `Protect dev` ruleset requires CI; the worker's review statuses are advisory.
-3. **Promotion.** The owner decides when a `dev → staging` PR is opened (owner,
-   14 Nov 2026). Agents keep landing work on `dev`, and an agent creates or
-   updates the `dev → staging` PR, with a recap of what changed, only when the
-   owner asks. The owner reviews and merges
+3. **Promotion.** The Scrum Master creates or updates the `dev → staging` PR,
+   with a recap of what changed, at the weekly release cut or when the owner asks
+   (owner, 29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and
+   do not open it after ordinary merges. The owner reviews and merges
    into `staging`; agents do not arm auto-merge, and GitHub merges only once the
    staging ruleset's required checks pass. `staging → main`, releases and
    production deploys need the owner's explicit authorization each time. The

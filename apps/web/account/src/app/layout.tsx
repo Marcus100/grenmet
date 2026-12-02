@@ -1,6 +1,7 @@
 import "./globals.css";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
+import { ThemeProvider } from "@barrelsgd/ui/components/theme-provider";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -26,12 +27,13 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html className={inter.variable} lang="en">
+    // next-themes sets the theme class before hydration.
+    <html className={inter.variable} lang="en" suppressHydrationWarning>
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <PublicEnvScript />
         <SignInCompletedMarker />
         <SkipLink />
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

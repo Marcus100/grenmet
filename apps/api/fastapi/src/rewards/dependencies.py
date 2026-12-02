@@ -19,12 +19,24 @@ async def get_rewards_manager(current_user: CurrentUser) -> User:
 RewardsManager = Annotated[User, Depends(get_rewards_manager)]
 
 
+# The account app (account.barrels.gd) runs the organisation rewards screens
+# (ADR-0057, #2272), so its own session is admitted next to an account token. Every
+# other app's token stays 401; membership, role and entitlement checks are unchanged.
+ACCOUNT_APP = "account"
+
 # Organisation routes require the "rewards" entitlement (org.organisation_app).
-RewardsOrgMember = Annotated[OrgContext, Depends(require_org_app("rewards"))]
+RewardsOrgMember = Annotated[
+    OrgContext, Depends(require_org_app("rewards", session_app=ACCOUNT_APP))
+]
 RewardsOrgAdmin = Annotated[
-    OrgContext, Depends(require_org_app("rewards", MembershipRole.ADMIN))
+    OrgContext,
+    Depends(require_org_app("rewards", MembershipRole.ADMIN, session_app=ACCOUNT_APP)),
 ]
 # Programme reads and redemption confirmation also accept an API key (PF5,
 # ADR-0029) with `rewards.read` / `rewards.write`, e.g. a till or kiosk.
-RewardsOrgRead = Annotated[OrgAccess, Depends(org_or_key("rewards", "rewards.read"))]
-RewardsOrgStaff = Annotated[OrgAccess, Depends(org_or_key("rewards", "rewards.write"))]
+RewardsOrgRead = Annotated[
+    OrgAccess, Depends(org_or_key("rewards", "rewards.read", session_app=ACCOUNT_APP))
+]
+RewardsOrgStaff = Annotated[
+    OrgAccess, Depends(org_or_key("rewards", "rewards.write", session_app=ACCOUNT_APP))
+]

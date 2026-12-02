@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { scrubSentryTransaction, sentryTraceLifecycle } from "./sentry-privacy";
+import {
+  scrubSentryEvent,
+  scrubSentryTransaction,
+  sentryTraceLifecycle,
+} from "./sentry-privacy";
 
 // A transaction as the SDK builds it: personal data in the URL, the query
 // string, the transaction name (a token in the path) and span data.
@@ -37,5 +41,69 @@ describe("scrubSentryTransaction", () => {
 describe("sentryTraceLifecycle", () => {
   it("is static, so beforeSendTransaction runs for every transaction", () => {
     expect(sentryTraceLifecycle).toBe("static");
+  });
+});
+
+describe("scrubSentryEvent tags", () => {
+  it("keeps the phone-app error tags when their values are codes", () => {
+    const event = scrubSentryEvent({
+      tags: {
+        app: "printix",
+        error_class: "TypeError",
+        release: "1.15.0",
+        area: "offline-sync",
+      },
+    });
+    expect(event.tags).toEqual({
+      app: "printix",
+      error_class: "TypeError",
+      release: "1.15.0",
+      area: "offline-sync",
+    });
+  });
+
+  it("drops a phone-app tag whose value is not a code name", () => {
+    const event = scrubSentryEvent({
+      tags: {
+        app: "Printix Scanner for jane@example.test",
+        error_class: "Error: token 12345",
+        release: "x".repeat(40),
+      },
+    });
+    expect(event.tags).toBeUndefined();
+  });
+
+  it("never keeps an inherited property name as a tag", () => {
+    const event = scrubSentryEvent({
+      tags: { constructor: "anything", area: "offline-sync" },
+    });
+    expect(event.tags).toEqual({ area: "offline-sync" });
+  });
+});
+
+describe("scrubSentryEvent area and digest of a phone-app report", () => {
+  it("keeps a schema-shaped area and digest on a phone-app report", () => {
+    const event = scrubSentryEvent({
+      tags: { app: "printix", area: "offline-sync", digest: "9f2c4a7b1e0d" },
+    });
+    expect(event.tags).toEqual({
+      app: "printix",
+      area: "offline-sync",
+      digest: "9f2c4a7b1e0d",
+    });
+  });
+
+  it("drops an area or digest that breaks the schema on a phone-app report", () => {
+    const event = scrubSentryEvent({
+      tags: { app: "printix", area: "Scan Value 4711", digest: "NOT-HEX" },
+    });
+    expect(event.tags).toEqual({ app: "printix" });
+  });
+
+  it("keeps a web event's own area and digest values", () => {
+    const event = scrubSentryEvent({
+      tags: { area: "Checkout_Flow", digest: "1234567890" },
+    });
+    expect(event.tags).toEqual({ area: "Checkout_Flow", digest: "1234567890" });
   });
 });

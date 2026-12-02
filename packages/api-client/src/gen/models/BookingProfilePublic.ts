@@ -11,7 +11,7 @@ import type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./Book
 
 export type BookingProfilePublic = {
   /**
-   * @description Address under the bookings host. Must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422.
+   * @description Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later.
    * @pattern ^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$
    * @type string
    */

@@ -17,7 +17,6 @@ from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
 from src.payments.config import host_is_listed, payments_settings
 from src.payments.schemas import ManualPaymentCreate
-from src.utils.reserved_names import is_reserved
 from src.utils.timezones import is_valid_timezone
 
 from . import contact
@@ -233,8 +232,12 @@ def link_host_allowed(link: str | None) -> bool:
     ``PAYMENTS_PAYMENT_LINK_HOSTS``). Read at each call, so a config change applies."""
     if not link:
         return True
-    if "\\" in link:
-        # Browsers read a backslash as a slash, so the host they reach can differ.
+    if any(
+        character == "\\" or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in link
+    ):
+        # Browsers read a backslash as a slash, and strip or split on control
+        # characters, so the host they reach can differ from the one checked (#2145).
         return False
     return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
 
@@ -283,9 +286,10 @@ class BookingProfileUpdate(BaseModel):
 
     public_slug: Slug = Field(
         description=(
-            "Address under the bookings host. Must not be a platform reserved "
-            "name such as studio, signin, auth or api (docs/ports.md); a "
-            "reserved name is refused with 422."
+            "Address under the bookings host. A new or changed address must not "
+            "be a platform reserved name such as studio, signin, auth or api "
+            "(docs/ports.md); a reserved name is refused with 422. The address "
+            "the profile already has is kept even if it was reserved later."
         )
     )
     display_name: Name
@@ -607,15 +611,6 @@ class BookingProfileUpdate(BaseModel):
     @classmethod
     def _email(cls, value: object) -> str | None:
         return contact.normalise_email(value)
-
-    @field_validator("public_slug")
-    @classmethod
-    def _not_reserved(cls, value: str) -> str:
-        # Platform reserved names (ADR-0043) cover the web app's top-level routes
-        # (studio, signin, auth, api) and the /bookings/public path word.
-        if is_reserved(value) or value in LISTING_PATH_WORDS:
-            raise ValueError("That booking address is reserved")
-        return value
 
     @field_validator("timezone")
     @classmethod
@@ -1477,6 +1472,13 @@ class BookingStudioDetail(BaseModel):
     deposit_intent_id: uuid.UUID | None = Field(
         description="The payments intent for the deposit, to record a manual payment."
     )
+    deposit_provider: str | None = Field(
+        default=None,
+        description=(
+            "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when "
+            "there is one. Staff record a WiPay dashboard refund only for `wipay`."
+        ),
+    )
     deposit_captured_minor: int
     deposit_refunded_minor: int
     events: list[BookingStudioEvent]
@@ -1628,6 +1630,14 @@ class BookingGalleryImage(BaseModel):
 class BookingStorefront(BaseModel):
     """What a client site needs to render its booking page."""
 
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "True while the business takes waitlist requests for a fully booked day "
+            "(#2054). Offer 'join the waitlist' on an empty day only then; while false "
+            "the page offers no waitlist at all."
+        ),
+    )
     accepting_bookings: bool = Field(
         default=True,
         description=(
@@ -2213,6 +2223,13 @@ class BookingSettings(BaseModel):
     profile: BookingProfilePublic | None = Field(
         description="Null until the business creates its booking profile."
     )
+    waitlist_enabled: bool = Field(
+        default=False,
+        description=(
+            "The waitlist switch for a fully booked day (off by default; set with "
+            "`PUT /bookings/org/waitlist/settings`)."
+        ),
+    )
     services: list[BookingServicePublic]
     providers: list[BookingProviderSettings]
     deposits_available: bool = Field(
@@ -2497,6 +2514,9 @@ class ExternalCalendarFeedPublic(BaseModel):
     )
     recurring_skipped: int = Field(
         description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+    )
+    invalid_events: int = Field(
+        description="Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
     )
     stale: bool = Field(
         description=(

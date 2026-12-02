@@ -23,7 +23,10 @@ from src.utils.datetime import utc_now
 
 
 async def delete_user_role_assignment(
-    *, session: AsyncSession, db_assignment: UserRoleAssignment
+    *,
+    session: AsyncSession,
+    db_assignment: UserRoleAssignment,
+    commit: bool = True,
 ) -> None:
     """Revoke the assignment and remove legacy fallback when the last grant ends."""
     from src.auth.models import UserRoleLink
@@ -46,7 +49,8 @@ async def delete_user_role_assignment(
                 UserRoleLink.role_id == db_assignment.role_id,
             )
         )
-    await session.commit()
+    if commit:
+        await session.commit()
 
 
 async def create_user_role_assignment(
@@ -54,7 +58,10 @@ async def create_user_role_assignment(
     session: AsyncSession,
     assignment_in: UserRoleAssignmentCreate,
     current_user: User | None = None,
+    commit: bool = True,
 ) -> UserRoleAssignment:
+    """Create an assignment. ``commit=False`` flushes only, so the caller can add
+    its own audit row and commit once."""
     from src.hr.models import EmploymentRecord, Organisation
     from src.hr.organisations import department_for
 
@@ -138,8 +145,11 @@ async def create_user_role_assignment(
     await require_verified_or_admin_activated(session, target, "receive a staff role")
     session.add(db_assignment)
     await audit_assignment(session, db_assignment, "CREATE")
-    await session.commit()
-    await session.refresh(db_assignment)
+    if commit:
+        await session.commit()
+        await session.refresh(db_assignment)
+    else:
+        await session.flush()
     return db_assignment
 
 

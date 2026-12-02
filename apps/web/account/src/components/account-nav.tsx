@@ -1,34 +1,43 @@
+import { IconTile } from "@barrelsgd/ui/components/ui/icon-tile";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
+import { ACCOUNT_SECTIONS, type AccountSection } from "@/lib/account-sections";
 
 interface AccountNavProps {
-  current: "profile" | "bookings";
+  current: AccountSection;
 }
 
-const NAV_LINK =
-  "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline";
-
 /**
- * The account's sections. The current one is marked with `aria-current`. Each
- * link is at least 44 px tall: a 20 px text link is hard to hit on a phone.
+ * The left navigation (large screens): one row per section, each with its own
+ * soft-coloured icon tile. The current one is a filled pill and is marked with
+ * `aria-current`. Every row is at least 48 px tall.
  */
 export function AccountNav({ current }: AccountNavProps) {
   return (
-    <nav aria-label="Account" className="flex flex-wrap gap-x-4 text-sm">
-      <Link
-        aria-current={current === "profile" ? "page" : undefined}
-        className={cn(NAV_LINK, current === "profile" && "underline")}
-        href="/"
-      >
-        Profile
-      </Link>
-      <Link
-        aria-current={current === "bookings" ? "page" : undefined}
-        className={cn(NAV_LINK, current === "bookings" && "underline")}
-        href="/bookings"
-      >
-        My bookings
-      </Link>
+    <nav aria-label="Account" className="flex flex-col gap-1">
+      {ACCOUNT_SECTIONS.map((link) => {
+        const active = link.section === current;
+        return (
+          <Link
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "focus-visible:ring-ring flex min-h-12 items-center gap-3 rounded-full py-1 pr-4 pl-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground hover:bg-muted"
+            )}
+            href={link.href}
+            key={link.href}
+          >
+            <IconTile
+              className="size-9 [&_svg]:size-4"
+              icon={link.icon}
+              tone={active ? "neutral" : link.tone}
+            />
+            {link.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

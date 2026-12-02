@@ -453,6 +453,83 @@ async def test_recurring_series_are_counted_on_the_feed(
     assert listed[0]["id"] == feed["id"]
 
 
+@pytest.mark.usefixtures("public_dns")
+async def test_unusable_events_are_counted_on_the_feed(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    body = (
+        b"BEGIN:VCALENDAR\r\n"
+        b"BEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDURATION:P1000000000D\r\nEND:VEVENT\r\n"
+        b"BEGIN:VEVENT\r\nDTSTART:20261205T170000Z\r\nDTEND:20261205T180000Z\r\nEND:VEVENT\r\n"
+        b"END:VCALENDAR\r\n"
+    )
+    _feed_client(monkeypatch, body)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    listed = (
+        await async_client.get(f"{API}/org/external-calendars", headers=studio.headers)
+    ).json()
+    assert listed[0]["id"] == feed["id"]
+    assert listed[0]["invalid_events"] == 1
+    assert listed[0]["last_error"] is None
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_the_count_resets_on_a_clean_read_and_a_failed_read_keeps_it(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.database import async_session_factory
+
+    studio = await _studio(db_async, async_client)
+    feed = await _connect(async_client, studio)
+    feed_id = uuid.UUID(feed["id"])
+
+    async def make_due() -> None:
+        # Move the last attempt back so the next pass reads the feed again.
+        await db_async.execute(
+            update(ExternalCalendarFeed)
+            .where(ExternalCalendarFeed.id == feed_id)
+            .values(last_attempt_at=utc_now() - timedelta(hours=2))
+        )
+        await db_async.commit()
+
+    async def listed_count() -> int:
+        rows = (
+            await async_client.get(
+                f"{API}/org/external-calendars", headers=studio.headers
+            )
+        ).json()
+        return next(row for row in rows if row["id"] == feed["id"])["invalid_events"]
+
+    skipped = (
+        b"BEGIN:VCALENDAR\r\n"
+        b"BEGIN:VEVENT\r\nDTSTART:20261205T130000Z\r\nDURATION:P1000000000D\r\nEND:VEVENT\r\n"
+        b"END:VCALENDAR\r\n"
+    )
+    _feed_client(monkeypatch, skipped)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    assert await listed_count() == 1
+
+    # A failed read keeps the count from the last successful read.
+    await make_due()
+    _feed_client(monkeypatch, b"", status=500)
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    assert await listed_count() == 1
+
+    # A clean read with nothing unusable resets it to zero.
+    await make_due()
+    _feed_client(monkeypatch, _ics((_stamp(utc_at(10)), _stamp(utc_at(11)))))
+    await external_calendar.refresh_due_feeds(async_session_factory)
+    assert await listed_count() == 0
+
+
 # --- Routes: permissions, org scoping, masking, refresh --------------------------
 
 

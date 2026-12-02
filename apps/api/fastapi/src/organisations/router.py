@@ -7,7 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from src.auth.models import User
-from src.dependencies import AccountUser, AdminUser, MfaAdminUser, SessionDep
+from src.dependencies import (
+    AdminUser,
+    MfaAdminUser,
+    OwnAccountAnyUser,
+    SessionDep,
+)
 from src.events.service import organiser_verification as events_verification
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -101,7 +106,7 @@ MANAGE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
     ),
     responses={**AUTHENTICATED},
 )
-async def list_mine(*, session: SessionDep, current_user: AccountUser) -> Any:
+async def list_mine(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
     rows = await service.list_my_memberships(session, current_user.id)
     return [
         MyMembershipPublic(
@@ -1155,7 +1160,7 @@ async def revoke_invitation(
     responses={**AUTHENTICATED, **BAD_REQUEST},
 )
 async def accept_invitation(
-    *, session: SessionDep, current_user: AccountUser, payload: InvitationAccept
+    *, session: SessionDep, current_user: OwnAccountAnyUser, payload: InvitationAccept
 ) -> Any:
     membership, organisation = await members.accept_invitation(
         session, current_user, payload.token

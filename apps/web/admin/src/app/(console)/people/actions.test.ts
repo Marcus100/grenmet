@@ -1,0 +1,202 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  grantRoleLink: vi.fn(),
+  listPeople: vi.fn(),
+  listRoleAssignments: vi.fn(),
+  readRole: vi.fn(),
+  revokeRoleLink: vi.fn(),
+  revokeRoleAssignment: vi.fn(),
+  report: vi.fn(),
+  revalidate: vi.fn(),
+}));
+
+vi.mock("@barrelsgd/auth", () => ({
+  isAuthApiError: (error: unknown) =>
+    typeof error === "object" && error !== null && "status" in error,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  },
+}));
+vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
+vi.mock("@/lib/staff-gate", () => ({
+  requireGate: async () => ({
+    status: "staff",
+    accessToken: "staff-token",
+    email: "ops@example.org",
+    name: "Ops",
+  }),
+}));
+vi.mock("@/lib/roles-api", () => ({
+  getUser: mocks.getUser,
+  grantRoleLink: mocks.grantRoleLink,
+  listPeople: mocks.listPeople,
+  listRoleAssignments: mocks.listRoleAssignments,
+  readRole: mocks.readRole,
+  revokeRoleLink: mocks.revokeRoleLink,
+  revokeRoleAssignment: mocks.revokeRoleAssignment,
+}));
+
+import { revokeAssignmentAction, setPersonRoleAction } from "./actions";
+
+const USER_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const ROLE_ID = "3f2b8c1e-9a4d-4e7f-8b2a-1c2d3e4f5a6b";
+const ASSIGNMENT_ID = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+function apiError(status: number, detail: string): Error {
+  return Object.assign(new Error("api"), { status, detail });
+}
+
+/** The person as read back after a change: `roleNames` is what the API merges. */
+function readBack(options: {
+  assignments?: { is_effective: boolean; role_id: string }[];
+  roleNames?: string[];
+  found?: boolean;
+}) {
+  mocks.listRoleAssignments.mockResolvedValue({
+    count: options.assignments?.length ?? 0,
+    data: options.assignments ?? [],
+  });
+  mocks.listPeople.mockResolvedValue({
+    count: options.found === false ? 0 : 1,
+    data:
+      options.found === false
+        ? []
+        : [
+            {
+              email: "ada@example.org",
+              role_names: options.roleNames ?? [],
+            },
+          ],
+  });
+}
+
+describe("person role actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getUser.mockResolvedValue({ email: "ada@example.org" });
+    mocks.readRole.mockResolvedValue({ id: ROLE_ID, name: "console-staff" });
+    readBack({ roleNames: [] });
+  });
+
+  it("grants a plain role link with the grant client", async () => {
+    mocks.grantRoleLink.mockResolvedValue({ granted: true });
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "grant" })
+      )
+    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=role-granted`);
+    expect(mocks.grantRoleLink).toHaveBeenCalledWith(
+      "staff-token",
+      USER_ID,
+      ROLE_ID
+    );
+    expect(mocks.revokeRoleLink).not.toHaveBeenCalled();
+  });
+
+  it("reports a plain revoke as done only when the person reads back clear", async () => {
+    mocks.revokeRoleLink.mockResolvedValue({ granted: false });
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "revoke" })
+      )
+    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=role-revoked`);
+    expect(mocks.revokeRoleLink).toHaveBeenCalledWith(
+      "staff-token",
+      USER_ID,
+      ROLE_ID
+    );
+    expect(mocks.grantRoleLink).not.toHaveBeenCalled();
+  });
+
+  it("does not claim a revoke when the role is still held through an organisation", async () => {
+    mocks.revokeRoleLink.mockResolvedValue({ granted: false });
+    readBack({
+      assignments: [{ is_effective: true, role_id: ROLE_ID }],
+      roleNames: ["console-staff"],
+    });
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "revoke" })
+      )
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /people/${USER_ID}?notice=role-still-held`
+    );
+  });
+
+  it("says the revoke is unverified when the person cannot be read back", async () => {
+    mocks.revokeRoleLink.mockResolvedValue({ granted: false });
+    readBack({ found: false });
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "revoke" })
+      )
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /people/${USER_ID}?notice=role-unverified`
+    );
+  });
+
+  it("sends a 403 step_up_required back as the step-up notice", async () => {
+    mocks.grantRoleLink.mockRejectedValue(
+      apiError(403, "Needs a fresh code (step_up_required)")
+    );
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "grant" })
+      )
+    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=step-up`);
+  });
+
+  it("refuses an unknown intent without calling the API", async () => {
+    await expect(
+      setPersonRoleAction(
+        form({ user_id: USER_ID, role_id: ROLE_ID, intent: "delete" })
+      )
+    ).rejects.toThrow("notice=failed");
+    expect(mocks.grantRoleLink).not.toHaveBeenCalled();
+    expect(mocks.revokeRoleLink).not.toHaveBeenCalled();
+  });
+
+  it("revokes an organisation assignment, then reports clear when nothing else holds the role", async () => {
+    mocks.revokeRoleAssignment.mockResolvedValue(undefined);
+    await expect(
+      revokeAssignmentAction(
+        form({
+          user_id: USER_ID,
+          assignment_id: ASSIGNMENT_ID,
+          role_id: ROLE_ID,
+        })
+      )
+    ).rejects.toThrow(`NEXT_REDIRECT /people/${USER_ID}?notice=role-revoked`);
+    expect(mocks.revokeRoleAssignment).toHaveBeenCalledWith(
+      "staff-token",
+      ASSIGNMENT_ID
+    );
+  });
+
+  it("reports still held when a plain link keeps the role after an assignment revoke", async () => {
+    mocks.revokeRoleAssignment.mockResolvedValue(undefined);
+    readBack({ roleNames: ["console-staff"] });
+    await expect(
+      revokeAssignmentAction(
+        form({
+          user_id: USER_ID,
+          assignment_id: ASSIGNMENT_ID,
+          role_id: ROLE_ID,
+        })
+      )
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /people/${USER_ID}?notice=role-still-held`
+    );
+  });
+});

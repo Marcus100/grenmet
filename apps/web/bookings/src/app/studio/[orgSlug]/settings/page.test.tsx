@@ -8,6 +8,7 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(() => Promise.resolve(session)),
 }));
 vi.mock("@/lib/studio-api", () => ({
+  listExternalCalendars: vi.fn(),
   findOrganisation: vi.fn(),
   getCalendarFeedStatus: vi.fn(),
   getSettings: vi.fn(),
@@ -59,6 +60,7 @@ import {
 import SettingsPage from "./page";
 
 const params = Promise.resolve({ orgSlug: "sea-salt" });
+const ADD_SERVICE_FIRST = /add a service first/iu;
 const searchParams = Promise.resolve({});
 const CHECKOUT_CANCELLED = /The test checkout was cancelled/u;
 const STATUS_NOT_SET_UP = /Status: Not set up\./u;
@@ -284,6 +286,7 @@ describe("settings sections", () => {
       "#services",
       "#people",
       "#payments",
+      "#waitlist",
       "#contact",
       "#calendar",
     ]);
@@ -476,5 +479,44 @@ describe("time off fails soft per provider", () => {
     expect(
       screen.getAllByRole("button", { name: "Save weekly hours" })
     ).toHaveLength(2);
+  });
+});
+
+describe("waitlist switch", () => {
+  const LABEL = "Let customers join a waitlist for a fully booked day";
+
+  it("shows the stored flag as on", async () => {
+    vi.mocked(getSettings).mockResolvedValue({
+      ...FULL,
+      waitlist_enabled: true,
+    });
+    render(await SettingsPage({ params, searchParams }));
+    expect(screen.getByRole("checkbox", { name: LABEL })).toBeChecked();
+  });
+
+  it("shows the stored flag as off by default", async () => {
+    vi.mocked(getSettings).mockResolvedValue({
+      ...FULL,
+      waitlist_enabled: false,
+    });
+    render(await SettingsPage({ params, searchParams }));
+    expect(screen.getByRole("checkbox", { name: LABEL })).not.toBeChecked();
+  });
+  it("works with no services: the switch is there and enabled, nothing asks for a service first", async () => {
+    vi.mocked(getSettings).mockResolvedValue({
+      ...FULL,
+      services: [],
+      providers: [],
+      waitlist_enabled: false,
+    });
+    render(await SettingsPage({ params, searchParams }));
+    const box = screen.getByRole("checkbox", { name: LABEL });
+    expect(box).not.toBeChecked();
+    expect(box).toBeEnabled();
+    const section = document.getElementById("waitlist");
+    expect(section).not.toBeNull();
+    expect(
+      within(section as HTMLElement).queryByText(ADD_SERVICE_FIRST)
+    ).not.toBeInTheDocument();
   });
 });

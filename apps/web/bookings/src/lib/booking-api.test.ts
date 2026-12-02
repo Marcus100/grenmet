@@ -119,3 +119,86 @@ describe("booking-api errors", () => {
     expect(sent?.headers.get("authorization")).toBe("Bearer access-token-123");
   });
 });
+
+describe("manage calls name the business (#2270)", () => {
+  const MANAGE_LINK = ["BBB", "1001", "manage"].join("-");
+
+  async function sentBy(run: () => Promise<unknown>): Promise<URL> {
+    let sent: Request | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((request: Request) => {
+        sent = request;
+        return Promise.resolve(
+          new Response(
+            request.method === "GET" && request.url.endsWith("/ics")
+              ? "BEGIN:VCALENDAR"
+              : "{}",
+            {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            }
+          )
+        );
+      })
+    );
+    await run().catch(() => undefined);
+    vi.unstubAllGlobals();
+    return new URL(sent?.url ?? "http://missing.test/");
+  }
+
+  it("sends business with the path slug on the booking GET", async () => {
+    const { getBooking } = await import("@/lib/booking-api");
+    const url = await sentBy(() => getBooking(MANAGE_LINK, "sea-salt-spa"));
+    expect(url.pathname).toBe(
+      `/api/v1/bookings/public/bookings/${MANAGE_LINK}`
+    );
+    expect(url.searchParams.get("business")).toBe("sea-salt-spa");
+  });
+
+  it("sends business on cancel", async () => {
+    const { cancelBooking } = await import("@/lib/booking-api");
+    const url = await sentBy(() =>
+      cancelBooking(MANAGE_LINK, null, "sea-salt-spa")
+    );
+    expect(url.pathname).toBe(
+      `/api/v1/bookings/public/bookings/${MANAGE_LINK}/cancel`
+    );
+    expect(url.searchParams.get("business")).toBe("sea-salt-spa");
+  });
+
+  it("sends business on reschedule", async () => {
+    const { rescheduleBooking } = await import("@/lib/booking-api");
+    const url = await sentBy(() =>
+      rescheduleBooking(MANAGE_LINK, "2027-01-06T13:30:00Z", "sea-salt-spa")
+    );
+    expect(url.pathname).toBe(
+      `/api/v1/bookings/public/bookings/${MANAGE_LINK}/reschedule`
+    );
+    expect(url.searchParams.get("business")).toBe("sea-salt-spa");
+  });
+
+  it("sends business on the ICS download", async () => {
+    const { getBookingIcs } = await import("@/lib/booking-api");
+    const url = await sentBy(() => getBookingIcs(MANAGE_LINK, "sea-salt-spa"));
+    expect(url.pathname).toBe(
+      `/api/v1/bookings/public/bookings/${MANAGE_LINK}/ics`
+    );
+    expect(url.searchParams.get("business")).toBe("sea-salt-spa");
+  });
+
+  it("sends no business parameter when the slug is missing", async () => {
+    const api = await import("@/lib/booking-api");
+    const urls = [
+      await sentBy(() => api.getBooking(MANAGE_LINK)),
+      await sentBy(() => api.cancelBooking(MANAGE_LINK, null)),
+      await sentBy(() =>
+        api.rescheduleBooking(MANAGE_LINK, "2027-01-06T13:30:00Z")
+      ),
+      await sentBy(() => api.getBookingIcs(MANAGE_LINK)),
+    ];
+    for (const url of urls) {
+      expect(url.searchParams.has("business"), url.href).toBe(false);
+    }
+  });
+});

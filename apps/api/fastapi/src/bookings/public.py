@@ -1291,19 +1291,26 @@ async def _create_booking(
 
 
 async def load_by_token(
-    session: AsyncSession, token: str, *, lock: bool = False
+    session: AsyncSession,
+    token: str,
+    *,
+    lock: bool = False,
+    business: str | None = None,
 ) -> Managed:
     """The booking behind ``token``: a signed manage link (``manage_link``), the
     readable ``<REFERENCE>-<secret>`` (``manage_secret``) or the legacy random
     token. Unknown, expired, tampered, cleared and unentitled tokens, a wrong secret
     and a wrong or bare reference all answer the same 404. Clearing the stored
-    hashes (retention) revokes every form, so there is one switch."""
+    hashes (retention) revokes every form, so there is one switch. ``business`` (the
+    public slug) narrows a readable token to that business's bookings (#2218)."""
     if manage_link.is_signed(token):
         booking_id = manage_link.verify(token, now=utc_now())
         if booking_id is None:
             raise BookingNotFoundError("Booking")
         match = and_(Booking.id == booking_id, Booking.manage_token_hash.is_not(None))
-    elif (booking_id := await _readable_link_booking(session, token)) is not None:
+    elif (
+        booking_id := await _readable_link_booking(session, token, business)
+    ) is not None:
         # The hash is checked again here, under the lock when one is asked for.
         match = and_(
             Booking.id == booking_id,
@@ -1332,27 +1339,38 @@ async def load_by_token(
     return Managed(booking, profile, svc, provider, customer, contact, lines)
 
 
-async def _readable_link_booking(session: AsyncSession, token: str) -> uuid.UUID | None:
+async def _readable_link_booking(
+    session: AsyncSession, token: str, business: str | None = None
+) -> uuid.UUID | None:
     """The booking a readable link opens, or None.
 
-    The reference selects (a few businesses may share one). For each candidate the
-    secret is checked two ways: as the readable secret (its hash, ``manage_secret``)
-    and as a later mail's tag (``manage_link.readable_matches``). Both checks run for
-    every candidate, so the time taken does not depend on which one matched. None for
-    any other shape, so a legacy token goes on to its own lookup."""
+    The reference selects (a few businesses may share one). With ``business`` (the
+    public slug, #2218) only that business's bookings are candidates, so the work is
+    bounded to one business; without it every business with the reference is one.
+    For each candidate the secret is checked two ways: as the readable secret (its
+    hash, ``manage_secret``) and as a later mail's tag
+    (``manage_link.readable_matches``). Both checks run for every candidate, so the
+    time taken does not depend on which one matched. None for any other shape, so a
+    legacy token goes on to its own lookup."""
     parsed = manage_secret.parse(token)
     if parsed is None:
         return None
     reference, secret = parsed
     now = utc_now()
+    query = select(
+        Booking.id,
+        Booking.organisation_id,
+        Booking.ends_at,
+        Booking.manage_secret_hash,
+    )
+    if business is not None:
+        query = query.join(
+            BookingProfile,
+            BookingProfile.organisation_id == Booking.organisation_id,
+        ).where(BookingProfile.public_slug == business)
     candidates = (
         await session.execute(
-            select(
-                Booking.id,
-                Booking.organisation_id,
-                Booking.ends_at,
-                Booking.manage_secret_hash,
-            ).where(
+            query.where(
                 Booking.reference == reference,
                 Booking.manage_secret_hash.is_not(None),
                 Booking.manage_token_hash.is_not(None),
@@ -1406,8 +1424,12 @@ async def load_by_id(
     return Managed(booking, profile, svc, provider, customer, contact, lines)
 
 
-async def get_booking(session: AsyncSession, token: str) -> BookingPublicDetail:
-    return await full_detail(session, await load_by_token(session, token), utc_now())
+async def get_booking(
+    session: AsyncSession, token: str, *, business: str | None = None
+) -> BookingPublicDetail:
+    return await full_detail(
+        session, await load_by_token(session, token, business=business), utc_now()
+    )
 
 
 def _require_active(booking: Booking) -> None:
@@ -1465,9 +1487,10 @@ async def cancel_booking(
     *,
     reason: str | None = None,
     now: datetime | None = None,
+    business: str | None = None,
 ) -> BookingPublicDetail:
     moment = now or utc_now()
-    managed = await load_by_token(session, token, lock=True)
+    managed = await load_by_token(session, token, lock=True, business=business)
     booking = managed.booking
     if booking.status == BookingStatus.CANCELLED.value:
         # A repeated cancel is a no-op.
@@ -1570,10 +1593,11 @@ async def reschedule_booking(
     new_starts_at: datetime,
     *,
     now: datetime | None = None,
+    business: str | None = None,
 ) -> BookingPublicDetail:
     """Move a booking to another open slot with the same provider and service."""
     moment = now or utc_now()
-    managed = await load_by_token(session, token, lock=True)
+    managed = await load_by_token(session, token, lock=True, business=business)
     booking, svc = managed.booking, managed.service
     _require_active(booking)
     if deposit_payments.accepted_awaiting_payment(booking):
@@ -1645,9 +1669,13 @@ def _ics_description(managed: Managed) -> str:
 
 
 async def booking_ics(
-    session: AsyncSession, token: str, *, now: datetime | None = None
+    session: AsyncSession,
+    token: str,
+    *,
+    now: datetime | None = None,
+    business: str | None = None,
 ) -> str:
-    managed = await load_by_token(session, token)
+    managed = await load_by_token(session, token, business=business)
     booking = managed.booking
     changes = await session.scalar(
         select(func.count())

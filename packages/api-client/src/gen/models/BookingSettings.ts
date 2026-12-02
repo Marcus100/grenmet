@@ -16,6 +16,12 @@ export type BookingSettings = {
    * @description Null until the business creates its booking profile.
    */
   profile: BookingProfilePublic | null;
+  /**
+   * @description The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`).
+   * @default false
+   * @type boolean | undefined
+   */
+  waitlist_enabled?: boolean;
   services: BookingServicePublic[];
   providers: BookingProviderSettings[];
   /**

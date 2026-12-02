@@ -10,7 +10,7 @@ transaction. The caller commits.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Set
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -110,9 +110,10 @@ async def _order(
 
 
 async def _buyer_names(
-    db: AsyncSession, orders: list[Order]
+    db: AsyncSession, organisation_id: str, orders: list[Order]
 ) -> dict[uuid.UUID, str | None]:
     user_ids = {order.user_id for order in orders if order.user_id is not None}
+    user_ids -= await buyer_contacts.erased_accounts(db, organisation_id, user_ids)
     if not user_ids:
         return {}
     rows = await db.execute(
@@ -129,8 +130,9 @@ def _row(
     active_ticket_count: int,
     names: dict[uuid.UUID, str | None],
     contacts: Mapping[str, buyer_contacts.BuyerContact],
+    erased: Set[uuid.UUID],
 ) -> dict[str, Any]:
-    view = buyer_contacts.buyer_view(order, contacts)
+    view = buyer_contacts.buyer_view(order, contacts, erased)
     name = view.name
     # An erased contact has no name to fall back to; a live one with no name shows
     # the account's own name (the contact of an online buyer is created without one).
@@ -195,11 +197,16 @@ async def list_orders(
         )
     ).all()
     orders = [row[0] for row in rows]
-    names = await _buyer_names(db, orders)
+    names = await _buyer_names(db, organisation_id, orders)
     contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, orders)
+    erased = await buyer_contacts.erased_accounts(
+        db, organisation_id, [order.user_id for order in orders]
+    )
     return PaginatedResponse(
         data=[
-            schemas.OrgOrderRow(**_row(order, int(n), int(valid), names, contacts))
+            schemas.OrgOrderRow(
+                **_row(order, int(n), int(valid), names, contacts, erased)
+            )
             for order, n, valid in rows
         ],
         count=int(count or 0),
@@ -233,15 +240,16 @@ async def _detail(
             .execution_options(populate_existing=True)
         )
     ).all()
-    names = await _buyer_names(db, [order])
+    names = await _buyer_names(db, organisation_id, [order])
     contacts = await buyer_contacts.load_buyer_contacts(db, organisation_id, [order])
-    view = buyer_contacts.buyer_view(order, contacts)
+    erased = await buyer_contacts.erased_accounts(db, organisation_id, [order.user_id])
+    view = buyer_contacts.buyer_view(order, contacts, erased)
     if view.linked:
         email = view.email if show_email else None
     else:
         email = (
             await db.scalar(select(User.email).where(User.id == order.user_id))
-            if order.user_id is not None and show_email
+            if order.user_id is not None and show_email and order.user_id not in erased
             else None
         )
     intent = (
@@ -274,6 +282,7 @@ async def _detail(
             ),
             names,
             contacts,
+            erased,
         ),
         listing_title=listing.title,
         buyer_email=email,
@@ -339,9 +348,10 @@ def _attendee_name(
     order: Order,
     display_name: str | None,
     contacts: Mapping[str, buyer_contacts.BuyerContact],
+    erased: Set[uuid.UUID],
 ) -> str | None:
     """The holder shown for a ticket: the order's buyer, else the account name."""
-    view = buyer_contacts.buyer_view(order, contacts)
+    view = buyer_contacts.buyer_view(order, contacts, erased)
     if view.name is None and not view.erased:
         return display_name
     return view.name
@@ -386,6 +396,11 @@ async def list_attendees(
     contacts = await buyer_contacts.load_buyer_contacts(
         db, organisation_id, [row[2] for row in rows]
     )
+    erased = await buyer_contacts.erased_accounts(
+        db,
+        organisation_id,
+        [row[0].user_id for row in rows] + [row[2].user_id for row in rows],
+    )
     return PaginatedResponse(
         data=[
             schemas.OrgAttendee(
@@ -395,7 +410,12 @@ async def list_attendees(
                 status=ticket.status,
                 tier_id=ticket.tier_id,
                 tier_name=tier,
-                holder_name=_attendee_name(order, display_name, contacts),
+                holder_name=_attendee_name(
+                    order,
+                    None if ticket.user_id in erased else display_name,
+                    contacts,
+                    erased,
+                ),
                 channel=order.channel,
                 admitted_at=admitted,
             )

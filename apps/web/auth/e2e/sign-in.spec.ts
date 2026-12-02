@@ -12,6 +12,7 @@ const RE_PASSWORD_MODE = /method=password/u;
 
 // The sign-in page leads with an emailed code; these cases use the password form.
 const PASSWORD_SIGN_IN = "/?method=password";
+const ACCOUNT_HOME = "http://account.e2e.test/";
 
 // By role: the "Show password" button carries the word "password" as well.
 const password = (page: Page) =>
@@ -32,19 +33,26 @@ test.describe("Sign-in page", () => {
     await expect(password(page)).toBeVisible();
   });
 
-  test("happy path — signs in and lands on the profile", async ({ page }) => {
+  test("happy path — signs in and lands on the account home", async ({
+    page,
+  }) => {
+    // The account app is another host; answer it with a stub page.
+    await page.route("http://account.e2e.test/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Account home</h1>",
+      })
+    );
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(EMAIL);
     await password(page).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    // A session now exists: "/" shows the account instead of the sign-in form.
+    // A session now exists: auth sends the signed-in person to the account app.
+    await expect(page).toHaveURL(ACCOUNT_HOME);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Profile" })
+      page.getByRole("heading", { level: 1, name: "Account home" })
     ).toBeVisible();
-    await expect(page.getByText(EMAIL)).toBeVisible();
-    await expect(page.getByText("Administrator")).toBeVisible();
-    await expect(page).toHaveURL("/");
   });
 
   test("wrong password — shows error, stays on sign-in", async ({ page }) => {
@@ -60,16 +68,27 @@ test.describe("Sign-in page", () => {
   test("returnTo — redirects to the requested path after sign-in", async ({
     page,
   }) => {
-    await page.goto("/?method=password&returnTo=/security");
+    // A plain allowed return host (AUTH_ALLOWED_RETURN_HOSTS in
+    // playwright.config.ts), stubbed here. auth's own signed-in pages moved to
+    // the account app, so the hop is always to another host.
+    await page.route("https://return.e2e.test/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Back where you started</h1>",
+      })
+    );
+    await page.goto(
+      "/?method=password&returnTo=https%3A%2F%2Freturn.e2e.test%2Fdone"
+    );
     await page.getByLabel("Email address").fill(EMAIL);
     await password(page).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    // The exact address: the sign-in address carries "/security" as a
+    // The exact address: the sign-in address carries the target as a
     // parameter too, so a pattern match would pass without any redirect.
-    await expect(page).toHaveURL("/security");
+    await expect(page).toHaveURL("https://return.e2e.test/done");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Security" })
+      page.getByRole("heading", { level: 1, name: "Back where you started" })
     ).toBeVisible();
   });
 });

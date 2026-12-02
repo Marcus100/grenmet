@@ -1,6 +1,11 @@
 import { OperationsHub } from "@/components/operations/operations-hub";
+import { capDeskHref } from "@/lib/cap-desk-paths";
+import { getCapDeskCutoverUrl } from "@/lib/env";
+
 export const metadata = { title: "Resources" };
 export default function ResourcesPage() {
+  // Links straight to the CAP desk once the cutover is on, so no 307 hop.
+  const capHref = capDeskHref("/cap", getCapDeskCutoverUrl());
   return (
     <OperationsHub
       description="A practical starting point for the forecast desk, observation shift and daily administration."
@@ -26,7 +31,7 @@ export default function ResourcesPage() {
           title: "Before publication",
           body: "Check issue time, validity, area, units, expected impacts and response. Save a draft, review its preview, and record a revision note when updating an earlier issue.",
           links: [
-            { label: "CAP Composer", href: "/cap" },
+            { label: "CAP Composer", href: capHref },
             { label: "Duty roster", href: "/roster" },
           ],
         },

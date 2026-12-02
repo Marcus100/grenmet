@@ -30,6 +30,17 @@ export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
 export type { AdminActivation } from "./AdminActivation.js";
+export type { AdminOrganisationOption } from "./AdminOrganisationOption.js";
+export type { AdminPersonAssignment } from "./AdminPersonAssignment.js";
+export type { AdminPersonDetail } from "./AdminPersonDetail.js";
+export type { AdminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
+export { adminPersonDetailPropertiesStatusEnum } from "./AdminPersonDetailPropertiesStatusEnum.js";
+export type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
+export type { AdminPersonPublic } from "./AdminPersonPublic.js";
+export type { AdminPersonRoleLink } from "./AdminPersonRoleLink.js";
+export type { AdminRoleHolder } from "./AdminRoleHolder.js";
+export type { AdminRoleHolderGrant } from "./AdminRoleHolderGrant.js";
+export type { AdminRolePublic } from "./AdminRolePublic.js";
 export type { AdmissionCreate } from "./AdmissionCreate.js";
 export type { AdmissionPublic } from "./AdmissionPublic.js";
 export type { AgeingBucket } from "./AgeingBucket.js";
@@ -181,6 +192,123 @@ export type {
   AuthAdminActivateAccountStatus422,
 } from "./AuthAdminActivateAccount.js";
 export type {
+  AuthAdminCreateRoleBody,
+  AuthAdminCreateRoleOptions,
+  AuthAdminCreateRoleResponse,
+  AuthAdminCreateRoleResponses,
+  AuthAdminCreateRoleStatus201,
+  AuthAdminCreateRoleStatus401,
+  AuthAdminCreateRoleStatus403,
+  AuthAdminCreateRoleStatus422,
+} from "./AuthAdminCreateRole.js";
+export type {
+  AuthAdminDeleteRoleOptions,
+  AuthAdminDeleteRolePath,
+  AuthAdminDeleteRoleResponse,
+  AuthAdminDeleteRoleResponses,
+  AuthAdminDeleteRoleStatus204,
+  AuthAdminDeleteRoleStatus400,
+  AuthAdminDeleteRoleStatus401,
+  AuthAdminDeleteRoleStatus403,
+  AuthAdminDeleteRoleStatus404,
+  AuthAdminDeleteRoleStatus422,
+} from "./AuthAdminDeleteRole.js";
+export type {
+  AuthAdminGrantRoleAssignmentBody,
+  AuthAdminGrantRoleAssignmentOptions,
+  AuthAdminGrantRoleAssignmentResponse,
+  AuthAdminGrantRoleAssignmentResponses,
+  AuthAdminGrantRoleAssignmentStatus201,
+  AuthAdminGrantRoleAssignmentStatus401,
+  AuthAdminGrantRoleAssignmentStatus403,
+  AuthAdminGrantRoleAssignmentStatus422,
+} from "./AuthAdminGrantRoleAssignment.js";
+export type {
+  AuthAdminGrantRoleLinkOptions,
+  AuthAdminGrantRoleLinkPath,
+  AuthAdminGrantRoleLinkResponse,
+  AuthAdminGrantRoleLinkResponses,
+  AuthAdminGrantRoleLinkStatus200,
+  AuthAdminGrantRoleLinkStatus401,
+  AuthAdminGrantRoleLinkStatus403,
+  AuthAdminGrantRoleLinkStatus404,
+  AuthAdminGrantRoleLinkStatus422,
+} from "./AuthAdminGrantRoleLink.js";
+export type {
+  AuthAdminListOrganisationsOptions,
+  AuthAdminListOrganisationsQuery,
+  AuthAdminListOrganisationsResponse,
+  AuthAdminListOrganisationsResponses,
+  AuthAdminListOrganisationsStatus200,
+  AuthAdminListOrganisationsStatus401,
+  AuthAdminListOrganisationsStatus403,
+  AuthAdminListOrganisationsStatus422,
+} from "./AuthAdminListOrganisations.js";
+export type {
+  AuthAdminListPeopleOptions,
+  AuthAdminListPeopleQuery,
+  AuthAdminListPeopleResponse,
+  AuthAdminListPeopleResponses,
+  AuthAdminListPeopleStatus200,
+  AuthAdminListPeopleStatus401,
+  AuthAdminListPeopleStatus403,
+  AuthAdminListPeopleStatus422,
+} from "./AuthAdminListPeople.js";
+export type {
+  AuthAdminListRoleAssignmentsOptions,
+  AuthAdminListRoleAssignmentsQuery,
+  AuthAdminListRoleAssignmentsResponse,
+  AuthAdminListRoleAssignmentsResponses,
+  AuthAdminListRoleAssignmentsStatus200,
+  AuthAdminListRoleAssignmentsStatus401,
+  AuthAdminListRoleAssignmentsStatus403,
+  AuthAdminListRoleAssignmentsStatus422,
+} from "./AuthAdminListRoleAssignments.js";
+export type {
+  AuthAdminListRoleHoldersOptions,
+  AuthAdminListRoleHoldersPath,
+  AuthAdminListRoleHoldersQuery,
+  AuthAdminListRoleHoldersResponse,
+  AuthAdminListRoleHoldersResponses,
+  AuthAdminListRoleHoldersStatus200,
+  AuthAdminListRoleHoldersStatus401,
+  AuthAdminListRoleHoldersStatus403,
+  AuthAdminListRoleHoldersStatus404,
+  AuthAdminListRoleHoldersStatus422,
+} from "./AuthAdminListRoleHolders.js";
+export type {
+  AuthAdminListRolesOptions,
+  AuthAdminListRolesQuery,
+  AuthAdminListRolesResponse,
+  AuthAdminListRolesResponses,
+  AuthAdminListRolesStatus200,
+  AuthAdminListRolesStatus401,
+  AuthAdminListRolesStatus403,
+  AuthAdminListRolesStatus422,
+} from "./AuthAdminListRoles.js";
+export type {
+  AuthAdminReadPersonOptions,
+  AuthAdminReadPersonPath,
+  AuthAdminReadPersonResponse,
+  AuthAdminReadPersonResponses,
+  AuthAdminReadPersonStatus200,
+  AuthAdminReadPersonStatus401,
+  AuthAdminReadPersonStatus403,
+  AuthAdminReadPersonStatus404,
+  AuthAdminReadPersonStatus422,
+} from "./AuthAdminReadPerson.js";
+export type {
+  AuthAdminReadRoleOptions,
+  AuthAdminReadRolePath,
+  AuthAdminReadRoleResponse,
+  AuthAdminReadRoleResponses,
+  AuthAdminReadRoleStatus200,
+  AuthAdminReadRoleStatus401,
+  AuthAdminReadRoleStatus403,
+  AuthAdminReadRoleStatus404,
+  AuthAdminReadRoleStatus422,
+} from "./AuthAdminReadRole.js";
+export type {
   AuthAdminResendVerificationBody,
   AuthAdminResendVerificationOptions,
   AuthAdminResendVerificationPath,
@@ -192,6 +320,40 @@ export type {
   AuthAdminResendVerificationStatus409,
   AuthAdminResendVerificationStatus422,
 } from "./AuthAdminResendVerification.js";
+export type {
+  AuthAdminRevokeRoleAssignmentOptions,
+  AuthAdminRevokeRoleAssignmentPath,
+  AuthAdminRevokeRoleAssignmentResponse,
+  AuthAdminRevokeRoleAssignmentResponses,
+  AuthAdminRevokeRoleAssignmentStatus204,
+  AuthAdminRevokeRoleAssignmentStatus401,
+  AuthAdminRevokeRoleAssignmentStatus403,
+  AuthAdminRevokeRoleAssignmentStatus404,
+  AuthAdminRevokeRoleAssignmentStatus422,
+} from "./AuthAdminRevokeRoleAssignment.js";
+export type {
+  AuthAdminRevokeRoleLinkOptions,
+  AuthAdminRevokeRoleLinkPath,
+  AuthAdminRevokeRoleLinkResponse,
+  AuthAdminRevokeRoleLinkResponses,
+  AuthAdminRevokeRoleLinkStatus200,
+  AuthAdminRevokeRoleLinkStatus401,
+  AuthAdminRevokeRoleLinkStatus403,
+  AuthAdminRevokeRoleLinkStatus404,
+  AuthAdminRevokeRoleLinkStatus422,
+} from "./AuthAdminRevokeRoleLink.js";
+export type {
+  AuthAdminUpdateRoleBody,
+  AuthAdminUpdateRoleOptions,
+  AuthAdminUpdateRolePath,
+  AuthAdminUpdateRoleResponse,
+  AuthAdminUpdateRoleResponses,
+  AuthAdminUpdateRoleStatus200,
+  AuthAdminUpdateRoleStatus401,
+  AuthAdminUpdateRoleStatus403,
+  AuthAdminUpdateRoleStatus404,
+  AuthAdminUpdateRoleStatus422,
+} from "./AuthAdminUpdateRole.js";
 export type {
   AuthAppEmailCodeStartBody,
   AuthAppEmailCodeStartOptions,
@@ -1107,6 +1269,20 @@ export type {
   BillingCreateInvoiceStatus422,
 } from "./BillingCreateInvoice.js";
 export type {
+  BillingCreateOrgPortalSessionHeaders,
+  BillingCreateOrgPortalSessionOptions,
+  BillingCreateOrgPortalSessionResponse,
+  BillingCreateOrgPortalSessionResponses,
+  BillingCreateOrgPortalSessionStatus201,
+  BillingCreateOrgPortalSessionStatus401,
+  BillingCreateOrgPortalSessionStatus403,
+  BillingCreateOrgPortalSessionStatus404,
+  BillingCreateOrgPortalSessionStatus409,
+  BillingCreateOrgPortalSessionStatus422,
+  BillingCreateOrgPortalSessionStatus502,
+  BillingCreateOrgPortalSessionStatus503,
+} from "./BillingCreateOrgPortalSession.js";
+export type {
   BillingCreateSubscriptionCheckoutOptions,
   BillingCreateSubscriptionCheckoutResponse,
   BillingCreateSubscriptionCheckoutResponses,
@@ -1215,6 +1391,7 @@ export type {
   BillingListInvoicesStatus403,
   BillingListInvoicesStatus422,
 } from "./BillingListInvoices.js";
+export type { BillingPortalSessionPublic } from "./BillingPortalSessionPublic.js";
 export type {
   BillingRecordPaymentBody,
   BillingRecordPaymentHeaders,
@@ -1420,6 +1597,7 @@ export type {
   BookingsCancelPublicBookingBody,
   BookingsCancelPublicBookingOptions,
   BookingsCancelPublicBookingPath,
+  BookingsCancelPublicBookingQuery,
   BookingsCancelPublicBookingResponse,
   BookingsCancelPublicBookingResponses,
   BookingsCancelPublicBookingStatus200,
@@ -1807,6 +1985,7 @@ export type {
 export type {
   BookingsGetPublicBookingOptions,
   BookingsGetPublicBookingPath,
+  BookingsGetPublicBookingQuery,
   BookingsGetPublicBookingResponse,
   BookingsGetPublicBookingResponses,
   BookingsGetPublicBookingStatus200,
@@ -1816,6 +1995,7 @@ export type {
 export type {
   BookingsGetPublicBookingIcsOptions,
   BookingsGetPublicBookingIcsPath,
+  BookingsGetPublicBookingIcsQuery,
   BookingsGetPublicBookingIcsResponse,
   BookingsGetPublicBookingIcsResponses,
   BookingsGetPublicBookingIcsStatus200,
@@ -2266,6 +2446,7 @@ export type {
   BookingsReschedulePublicBookingBody,
   BookingsReschedulePublicBookingOptions,
   BookingsReschedulePublicBookingPath,
+  BookingsReschedulePublicBookingQuery,
   BookingsReschedulePublicBookingResponse,
   BookingsReschedulePublicBookingResponses,
   BookingsReschedulePublicBookingStatus200,
@@ -3457,6 +3638,7 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
+export type { ClientErrorReport } from "./ClientErrorReport.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";
@@ -8394,6 +8576,16 @@ export type {
   MonitoringGetProbeStatus429,
   MonitoringGetProbeStatus503,
 } from "./MonitoringGetProbe.js";
+export type {
+  MonitoringReportClientErrorBody,
+  MonitoringReportClientErrorOptions,
+  MonitoringReportClientErrorResponse,
+  MonitoringReportClientErrorResponses,
+  MonitoringReportClientErrorStatus204,
+  MonitoringReportClientErrorStatus413,
+  MonitoringReportClientErrorStatus422,
+  MonitoringReportClientErrorStatus429,
+} from "./MonitoringReportClientError.js";
 export type { MovementKind } from "./MovementKind.js";
 export { movementKind } from "./MovementKind.js";
 export type { MyDeductionPublic } from "./MyDeductionPublic.js";
@@ -9341,6 +9533,10 @@ export type { OutlookValuesDraft } from "./OutlookValuesDraft.js";
 export type { OvertimeBandPublic } from "./OvertimeBandPublic.js";
 export type { PageFeedbackAccepted } from "./PageFeedbackAccepted.js";
 export type { PageFeedbackCreate } from "./PageFeedbackCreate.js";
+export type { PaginatedResponseAdminOrganisationOption } from "./PaginatedResponseAdminOrganisationOption.js";
+export type { PaginatedResponseAdminPersonPublic } from "./PaginatedResponseAdminPersonPublic.js";
+export type { PaginatedResponseAdminRoleHolder } from "./PaginatedResponseAdminRoleHolder.js";
+export type { PaginatedResponseAdminRolePublic } from "./PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNotificationPublic.js";
 export type { PaginatedResponseOrgAttendee } from "./PaginatedResponseOrgAttendee.js";
@@ -9622,6 +9818,21 @@ export type {
   PaymentsRecordManualPaymentStatus409,
   PaymentsRecordManualPaymentStatus422,
 } from "./PaymentsRecordManualPayment.js";
+export type {
+  PaymentsRecordWipayRefundBody,
+  PaymentsRecordWipayRefundHeaders,
+  PaymentsRecordWipayRefundOptions,
+  PaymentsRecordWipayRefundPath,
+  PaymentsRecordWipayRefundResponse,
+  PaymentsRecordWipayRefundResponses,
+  PaymentsRecordWipayRefundStatus201,
+  PaymentsRecordWipayRefundStatus400,
+  PaymentsRecordWipayRefundStatus401,
+  PaymentsRecordWipayRefundStatus403,
+  PaymentsRecordWipayRefundStatus404,
+  PaymentsRecordWipayRefundStatus409,
+  PaymentsRecordWipayRefundStatus422,
+} from "./PaymentsRecordWipayRefund.js";
 export type {
   PaymentsSaveMerchantAccountBody,
   PaymentsSaveMerchantAccountHeaders,
@@ -12061,6 +12272,7 @@ export type {
 } from "./WebhooksOutUpdateEndpoint.js";
 export type { WebhookTestResult } from "./WebhookTestResult.js";
 export type { WhyStep } from "./WhyStep.js";
+export type { WiPayRefundRecord } from "./WiPayRefundRecord.js";
 export type { WorkerType } from "./WorkerType.js";
 export { workerType } from "./WorkerType.js";
 export type { WorkflowAction } from "./WorkflowAction.js";
