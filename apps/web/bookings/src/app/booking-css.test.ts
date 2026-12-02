@@ -178,12 +178,17 @@ describe("booking.css date paging row", () => {
   });
 });
 
-const RESERVED_MIN_HEIGHT = /min-height:\s*\d+rem/u;
+const RESERVED_MIN_HEIGHT = /min-height:\s*20rem\b/u;
+const EMPTY_STATUS_MARGIN = /margin-block:\s*0 -0\.875rem/u;
 
 describe("booking.css reserved results room (layout shift)", () => {
   it("reserves room for the first load of times", () => {
     expect(blockFor('.slots-results[data-loading="true"]')).toMatch(
       RESERVED_MIN_HEIGHT
     );
+  });
+
+  it("cancels only the grid gap after the empty status, not the one above", () => {
+    expect(blockFor(".slots-status:empty")).toMatch(EMPTY_STATUS_MARGIN);
   });
 });

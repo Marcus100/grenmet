@@ -716,6 +716,57 @@ describe("SlotPicker across the business's midnight", () => {
       await screen.findByRole("radio", { name: formatDay(TOMORROW) });
     });
 
+    it("keeps the held height through an error so Retry does not jump", async () => {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          return this.classList.contains("slots-results") ? 360 : 0;
+        },
+      });
+      const user = userEvent.setup();
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockResolvedValueOnce({
+          ok: false,
+          code: "unavailable",
+          message: "Nope",
+        });
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByRole("alert");
+      expect(container.querySelector(".slots-results")).toHaveStyle({
+        minHeight: "360px",
+      });
+    });
+
+    it("measures again when the window is resized", async () => {
+      let height = 360;
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get() {
+          return this.classList.contains("slots-results") ? height : 0;
+        },
+      });
+      const user = userEvent.setup();
+      const load = vi
+        .fn<Load>()
+        .mockResolvedValueOnce(list([{ starts_at: NOON }]))
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { container } = renderPicker({ load });
+      await screen.findByRole("radio", { name: formatDay(TOMORROW) });
+      height = 500;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      await user.click(screen.getByRole("button", { name: "Later dates" }));
+      await screen.findByText(LOADING);
+      expect(container.querySelector(".slots-results")).toHaveStyle({
+        minHeight: "500px",
+      });
+    });
+
     it("marks the first load so the stylesheet can reserve room for it", () => {
       const load = vi.fn<Load>().mockReturnValue(new Promise(() => undefined));
       const { container } = renderPicker({ load });

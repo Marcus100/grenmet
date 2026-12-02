@@ -269,11 +269,25 @@ export function SlotPicker({
   // Measured after every committed ready render, before paint. A window with
   // no times is a short message: it keeps the last height of a window that had
   // times, so going back from it does not jump the page down.
+  const measurable = loaded.state === "ready" && openDays.length > 0;
+  const measurableRef = useRef(measurable);
+  measurableRef.current = measurable;
   useLayoutEffect(() => {
-    if (loaded.state === "ready" && openDays.length > 0 && resultsRef.current) {
+    if (measurable && resultsRef.current) {
       setHeldHeight(resultsRef.current.offsetHeight);
     }
   });
+  // Chips re-wrap when the viewport changes (rotation): measure again, but
+  // only while the block shows real results, never while it is being held.
+  useEffect(() => {
+    const remeasure = () => {
+      if (measurableRef.current && resultsRef.current) {
+        setHeldHeight(resultsRef.current.offsetHeight);
+      }
+    };
+    window.addEventListener("resize", remeasure);
+    return () => window.removeEventListener("resize", remeasure);
+  }, []);
 
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
@@ -332,7 +346,7 @@ export function SlotPicker({
         data-loading={loaded.state === "loading" ? "true" : undefined}
         ref={resultsRef}
         style={
-          loaded.state === "loading" && heldHeight !== null
+          loaded.state !== "ready" && heldHeight !== null
             ? { minHeight: heldHeight }
             : undefined
         }
