@@ -3,16 +3,17 @@
 A receiver must be a public https host. The guard runs at registration and again
 at delivery on the addresses actually resolved then, and delivery connects to the
 address it validated (see ``delivery.py``), so a DNS answer that changes between
-check and connect cannot reach an internal network.
+check and connect cannot reach an internal network. Which addresses count as public
+is decided in one place for every outbound fetch: ``src.utils.safe_url``.
 """
 
 import asyncio
-import ipaddress
 import socket
 from urllib.parse import SplitResult, urlsplit
 
+from src.utils import safe_url
+
 MAX_URL_LENGTH = 2048
-_BLOCKED_NAMES = {"localhost", "localhost.localdomain"}
 
 
 class UnsafeTargetError(Exception):
@@ -37,8 +38,7 @@ def parse_url(url: str) -> SplitResult:
         raise UnsafeTargetError("The URL must not contain credentials")
     if parts.fragment:
         raise UnsafeTargetError("The URL must not contain a fragment")
-    lowered = host.lower().rstrip(".")
-    if lowered in _BLOCKED_NAMES or lowered.endswith(".localhost"):
+    if safe_url.is_local_name(host):
         raise UnsafeTargetError("The host is not a public address")
     if port == 0:
         raise UnsafeTargetError("The URL is not valid")
@@ -46,16 +46,8 @@ def parse_url(url: str) -> SplitResult:
 
 
 def is_public_ip(address: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address):
-        if ip.ipv4_mapped is not None:
-            ip = ip.ipv4_mapped
-        elif ip.sixtofour is not None and not ip.sixtofour.is_global:
-            return False
-    return ip.is_global and not ip.is_multicast
+    """The shared address rule (``src.utils.safe_url``)."""
+    return safe_url.is_public_ip(address)
 
 
 async def resolve_host(host: str) -> list[str]:
