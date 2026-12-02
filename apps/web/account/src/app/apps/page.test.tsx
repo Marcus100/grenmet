@@ -84,6 +84,42 @@ describe("/apps", () => {
     ).toBeTruthy();
   });
 
+  it("hides the leave note on an app that is not joined", async () => {
+    listAccountApps.mockResolvedValue([
+      {
+        key: "docs",
+        label: "Docs",
+        joined: false,
+        can_join: true,
+        pending: false,
+        can_leave: true,
+      },
+      {
+        key: "events",
+        label: "Barrels Events",
+        joined: true,
+        can_join: true,
+        pending: false,
+        can_leave: true,
+      },
+    ]);
+    await show();
+    const note = "Leaving ends your sessions in this app.";
+    expect(
+      within(screen.getByTestId("Docs")).queryByText(note, { exact: false })
+    ).toBeNull();
+    expect(
+      within(screen.getByTestId("Docs")).getByText(
+        "Join to ask for access. An administrator approves it."
+      )
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId("Barrels Events")).getByText(note, {
+        exact: false,
+      })
+    ).toBeTruthy();
+  });
+
   it("offers Join on a staff app, then shows the wait for approval", async () => {
     listAccountApps.mockResolvedValue([
       {

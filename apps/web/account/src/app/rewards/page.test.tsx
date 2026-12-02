@@ -271,6 +271,17 @@ describe("RewardsPage", () => {
     expect(screen.getByRole(role)).toHaveTextContent(text);
   });
 
+  it.each(["toString", "constructor", "__proto__", "hasOwnProperty"])(
+    "ignores the inherited key %s as a check-in notice",
+    async (code) => {
+      listMyRewardCards.mockResolvedValue([]);
+      listMyBadges.mockResolvedValue(BADGES);
+      await show({ notice: code });
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  );
+
   it("falls back per section and reports when a section fails", async () => {
     listMyRewardCards.mockResolvedValue([]);
     listMyBadges.mockResolvedValue(BADGES);

@@ -200,7 +200,11 @@ export function CheckInSection({
   readonly action: (formData: FormData) => void | Promise<void>;
   readonly notice?: string;
 }) {
-  const outcome = notice ? CHECK_IN_NOTICES[notice] : undefined;
+  // Own keys only: `?notice=toString` must not resolve an inherited property.
+  const outcome =
+    notice && Object.hasOwn(CHECK_IN_NOTICES, notice)
+      ? CHECK_IN_NOTICES[notice]
+      : undefined;
   return (
     <section
       aria-labelledby="check-in-title"
