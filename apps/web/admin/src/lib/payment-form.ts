@@ -87,7 +87,7 @@ function field(values: Record<string, string | undefined>, key: string) {
   return (values[key] ?? "").trim();
 }
 
-/** Shared by the confirmation step (query values) and the action (form values). */
+/** Shared by the review step, its server-side draft and the confirmed action (form values). */
 export function parsePayout(
   values: Record<string, string | undefined>
 ): Parsed<PayoutInput> {
@@ -127,6 +127,10 @@ export const PAYMENT_NOTICES = {
   "payout-unknown": {
     tone: "problem",
     text: "The API did not recognise that organisation. Nothing was recorded.",
+  },
+  "payout-draft-expired": {
+    tone: "problem",
+    text: "That payout review expired after 15 minutes. Enter the payout again. Nothing was recorded.",
   },
   "payout-failed": {
     tone: "problem",
