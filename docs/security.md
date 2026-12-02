@@ -19,7 +19,8 @@ This guide records the current Barrels Grenada security posture and the rules th
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
 | Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
 | Authorization | FastAPI has superuser checks plus role, permission, and scoped role-assignment checks. CAP uses explicit permission keys such as `cap.alert.publish`. |
-| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. |
+| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. Password recovery is also capped at 5 mails per mailbox and 20 requests per client address an hour. |
+| Sign-in lockout | See "Sign-in lockout and recovery caps" below. |
 | Webhooks | The Resend webhook verifies Svix signatures when `RESEND_WEBHOOK_SECRET` is set. If unset, it logs a warning and accepts events. |
 | CAP feed and import fetches | Registered CAP feeds must be `https` on port 443, with no credentials and no literal private host (checked when the URL is saved). Every fetch re-checks the host resolves to a public address, connects to that checked address, follows no redirects, has a fixed timeout and reads at most 5 MB (`apps/api/fastapi/src/cap/safe_fetch.py`). A feed registered on plain `http` before the rule keeps working for 14 days from the day it was first flagged, then is skipped with the error "plain http no longer allowed" until its URL is changed to `https`. See `apps/api/fastapi/src/cap/AGENTS.md`. |
 | Vulnerability scanning | Image verification blocks fixable high/critical findings before publishing; JSON/SARIF evidence is retained. The initial enforcement candidate still requires remediation and staging acceptance. |
@@ -364,6 +365,34 @@ unavailable on its configured module paths. These support excluding the 32-bit
 Perl condition and missing archive module from current applicability, without
 scanner exclusions. SQLite and the other Perl findings remain under review.
 
+
+## Sign-in lockout and recovery caps
+
+Issue #2342; code in `apps/api/fastapi/src/auth/lockout.py`. All of it is Redis-backed
+and fails open without Redis; an outage is logged at error level and sent to Sentry once
+per outage.
+
+- **Two sign-in keys.** Wrong passwords count on (email, client address), locking at
+  `LOGIN_MAX_FAILED_ATTEMPTS` (5), and on the email alone, locking the account everywhere
+  at `LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT` (10, the old account-wide value). Both
+  count within `LOGIN_FAILURE_WINDOW_SECONDS` and lock for `LOGIN_LOCKOUT_SECONDS` (900
+  each). Unknown emails count like known ones. The client address is the connecting
+  address (`rate_limit.sign_in_address`), never a claimed `X-Visitor-IP`; it depends
+  on `VISITOR_IP_PROXY_HOPS` being right for the edge (2 behind Cloudflare). A wrong
+  value puts every visitor on one address, and five wrong passwords then lock that
+  email for everyone.
+- **Signed-in proofs.** Changing the password, turning off two-step verification,
+  replacing recovery codes and changing the email count on the fixed address
+  `SIGNED_IN`, so a stolen session gets five guesses. A later successful sign-in clears
+  the account count and its own address's count but **not** the `SIGNED_IN` lock, which
+  expires after `LOGIN_LOCKOUT_SECONDS`.
+- **Authenticator codes.** The authenticator-code lock (`factor_lockout`, per account
+  id) shares `LOGIN_MAX_FAILED_ATTEMPTS`, so since #2342 it trips after 5 wrong codes
+  instead of 10.
+- **Residual risk: recovery cap.** `POST /auth/password/recovery` sends at most 5 mails
+  per mailbox an hour. Anyone can use up a victim's 5 and silently block their password
+  recovery for up to an hour (the reply never changes, by design). Code sign-in still
+  works, and the same is true of the emailed-code cap.
 
 ## Account activation without email
 

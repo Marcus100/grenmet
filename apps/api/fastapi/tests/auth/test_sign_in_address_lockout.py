@@ -1,8 +1,7 @@
 """Password sign-in locks per (email, client address) and per account (issue #2342).
 
-Five wrong passwords from one address lock that address for the account; twenty from
-anywhere lock the account everywhere, so a stranger must use many addresses to lock the
-owner out. An unknown email is treated exactly like a known one. Both keys run on an
+Five wrong passwords from one address lock that address for the account; ten from
+anywhere (the old account-wide threshold) lock the account everywhere. An unknown email is treated exactly like a known one. Both keys run on an
 in-memory fakeredis, so no Redis is needed; the per-route limiter is off.
 """
 
@@ -54,11 +53,11 @@ async def _session(address: str, email: str, password: str) -> httpx.Response:
 
 def test_policy_defaults() -> None:
     assert auth_settings.LOGIN_MAX_FAILED_ATTEMPTS == 5
-    assert auth_settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT == 20
+    assert auth_settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT == 10
     assert auth_settings.LOGIN_FAILURE_WINDOW_SECONDS == 900
     assert auth_settings.LOGIN_LOCKOUT_SECONDS == 900
     assert login_address_lockout._max == 5
-    assert login_lockout._max == 20
+    assert login_lockout._max == 10
 
 
 @pytest.mark.parametrize(
@@ -94,16 +93,48 @@ async def test_four_failures_do_not_lock(db_async: AsyncSession) -> None:
     assert (await _session("198.51.100.3", user.email, PASSWORD)).status_code == 200
 
 
-async def test_twenty_failures_from_many_addresses_lock_the_account(
+async def test_ten_failures_from_many_addresses_lock_the_account(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async)
-    for n in range(20):
+    for n in range(10):
         # Four per address: never enough to lock any one address.
         response = await _session(f"203.0.113.{n // 4}", user.email, WRONG)
         assert response.status_code == 400
     locked = await _session("203.0.113.200", user.email, PASSWORD)
     assert locked.status_code == 429
+    assert locked.json() == LOCKED
+
+
+async def test_nine_failures_from_many_addresses_do_not_lock(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    for n in range(9):
+        await _session(f"203.0.113.{100 + n // 4}", user.email, WRONG)
+    assert (await _session("203.0.113.201", user.email, PASSWORD)).status_code == 200
+
+
+async def test_the_sign_in_address_ignores_a_claimed_visitor(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A web host's X-Visitor-IP never picks the sign-in lock key."""
+    from src.config import settings
+
+    secret = "s" * 40
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", secret)
+    user = await make_user(db_async)
+    async with _from("198.51.100.40") as client:
+        for n in range(5):
+            response = await client.post(
+                SESSIONS,
+                json={"email": user.email, "password": WRONG},
+                headers={"X-Visitor-IP": f"192.0.2.{n}", "X-Visitor-Secret": secret},
+            )
+            assert response.status_code == 400
+        locked = await client.post(
+            SESSIONS, json={"email": user.email, "password": PASSWORD}
+        )
     assert locked.json() == LOCKED
 
 

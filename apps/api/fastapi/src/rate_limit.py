@@ -576,11 +576,15 @@ def account_address(request: Request) -> str:
 def sign_in_address(request: Request) -> str:
     """The client address that password sign-in failures are counted against (#2342).
 
-    The same rule as ``mail_limit_address``: a web host holding the shared secret may
-    name the visitor, since the sign-in web apps call this API server-side. A secret
-    holder that rotates the claimed address still meets the account-wide lock.
+    The connecting address (``connecting_address``), never a claimed ``X-Visitor-IP``:
+    a sign-in lock must not be choosable by whoever holds the web secret. The auth web
+    app calls this API server-side but copies the visitor's ``X-Forwarded-For``, and
+    ``VISITOR_IP_PROXY_HOPS`` (2 behind Cloudflare, set by ``render-env.py``) picks the
+    visitor out of it. A wrong hop count would put every visitor on one address, so
+    five wrong passwords would lock that email for everyone; the account-wide lock is
+    unaffected either way.
     """
-    return mail_limit_address(request)
+    return connecting_address(request)
 
 
 def mail_limit_address(request: Request) -> str:

@@ -94,8 +94,9 @@ class AuthConfig(BaseSettings):
     # (#2342). Signed-in password and code proofs use the same threshold.
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
     # Failed sign-ins to one account from any address lock the account everywhere.
-    # Higher, so a stranger cannot lock someone out as easily from many addresses.
-    LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT: int = 20
+    # The old account-wide threshold, so spreading guesses over many addresses buys
+    # no more than before; the per-address lock above only tightens.
+    LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT: int = 10
     LOGIN_LOCKOUT_SECONDS: int = 900
     LOGIN_FAILURE_WINDOW_SECONDS: int = 900
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"

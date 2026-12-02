@@ -149,7 +149,8 @@ class LoginLockout:
 # the email, from anywhere, and locks at the higher LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT.
 # The address key counts failures for the email from one client address and locks at
 # LOGIN_MAX_FAILED_ATTEMPTS, so a stranger guessing from one place locks only their own
-# attempts, and must use many addresses to lock the owner out. Both apply to unknown
+# attempts. The account key keeps the old threshold, so spreading guesses over many
+# addresses buys an attacker nothing new. Both apply to unknown
 # emails exactly as to known ones. Use the helpers below, not the keys directly.
 login_lockout = LoginLockout(
     redis_url=worker_settings.REDIS_URL,
@@ -196,7 +197,8 @@ async def reset_sign_in(email: str, address: str) -> None:
 # Authenticator codes checked on signed-in routes (activate, disable; #1533). Its own
 # key, not the sign-in one: a stolen session that guesses codes must not lock the
 # owner's password sign-in. Keyed on the account id, so it does not move with the email.
-# The same thresholds as sign-in.
+# It shares LOGIN_MAX_FAILED_ATTEMPTS with the per-address sign-in key, so it locks after
+# 5 wrong codes since #2342 (10 before).
 factor_lockout = LoginLockout(
     redis_url=worker_settings.REDIS_URL,
     max_attempts=auth_settings.LOGIN_MAX_FAILED_ATTEMPTS,

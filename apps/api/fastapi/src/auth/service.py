@@ -332,14 +332,15 @@ async def update_password(
 ) -> None:
     """Change the password once the current one is checked (#1533).
 
-    A wrong current password counts toward the sign-in lockout on the account email,
-    the same key password sign-in uses (as ``email_change.require_proof`` does). A
+    A wrong current password counts on the ``lockout.SIGNED_IN`` key for the account
+    email and on the account-wide key password sign-in uses (as
+    ``email_change.require_proof`` does, #2342). A
     locked account is refused before the hash is checked, so it learns nothing.
 
-    A correct password here never clears the count: that key also counts wrong
-    authenticator codes at sign-in and on recovery-code replacement, so a session
-    holder who knows the password could otherwise reset it between guesses. Only a
-    completed sign-in clears it.
+    A correct password here never clears the count, so a session holder who knows
+    the password cannot reset it between guesses. A completed sign-in clears the
+    account-wide count and that address's count, but not the ``SIGNED_IN`` lock: it
+    expires after ``LOGIN_LOCKOUT_SECONDS``.
     """
     if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()

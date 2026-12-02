@@ -6,6 +6,7 @@ name; later failures stay quiet until the store answers again.
 """
 
 import logging
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -152,11 +153,40 @@ def test_configured_store_sends_nothing(
     assert sentry == []
 
 
-def test_lifespan_reports_a_missing_store() -> None:
-    import inspect
-
+async def test_lifespan_reports_a_missing_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Startup hands the store warning to the alert; shutdown work is stubbed out."""
     from src import main
 
-    assert "report_missing_store(rate_limit_store_warning())" in inspect.getsource(
-        main.lifespan
+    warning = "REDIS_URL is not set: test"
+    reported: list[str | None] = []
+
+    async def nothing() -> int:
+        return 0
+
+    async def closed() -> None:
+        return None
+
+    monkeypatch.setattr(main, "rate_limit_store_warning", lambda: warning)
+    monkeypatch.setattr(main, "report_missing_store", reported.append)
+    monkeypatch.setattr(main, "preload_schema_in_background", lambda: None)
+    monkeypatch.setattr(main, "drain_background_mail", nothing)
+    # The engines stay open: the rest of the test run still uses them.
+    for name in (
+        "wxproducts_database",
+        "eregister_database",
+        "wxwatch_database",
+        "janitorial_database",
+        "transport_database",
+    ):
+        monkeypatch.setattr(main, name, SimpleNamespace(close_engine=closed))
+    monkeypatch.setattr(
+        main,
+        "main_database",
+        SimpleNamespace(async_engine=SimpleNamespace(dispose=closed)),
     )
+
+    async with main.lifespan(main.app):
+        assert reported == [warning]
+    assert reported == [warning]
