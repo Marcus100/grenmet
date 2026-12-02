@@ -6,7 +6,7 @@ owner out. An unknown email is treated exactly like a known one. Both keys run o
 in-memory fakeredis, so no Redis is needed; the per-route limiter is off.
 """
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -72,7 +72,7 @@ def test_policy_defaults() -> None:
 )
 def test_policy_validation_refuses_nonsense(overrides: dict[str, int]) -> None:
     with pytest.raises(ValidationError):
-        AuthConfig(**overrides)  # type: ignore[arg-type]
+        AuthConfig.model_validate(overrides)
 
 
 async def test_five_failures_lock_that_address_only(db_async: AsyncSession) -> None:
@@ -162,11 +162,11 @@ async def test_app_password_sign_in_uses_the_same_locks(
 
     user = await make_user(db_async)
     seen: list[str] = []
-    real: Callable[..., object] = app_service.record_sign_in_failure
+    real = app_service.record_sign_in_failure
 
     async def spy(email: str, address: str) -> None:
         seen.append(address)
-        await real(email, address)  # type: ignore[misc]
+        await real(email, address)
 
     monkeypatch.setattr(app_service, "record_sign_in_failure", spy)
     async with _from("198.51.100.9") as client:
