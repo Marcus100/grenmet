@@ -21,6 +21,7 @@ def register() -> None:
             title="Incident {{ reference }}: {{ title }}",
             body="{{ reference }} was opened{{ place }}. {{ title }}",
             variables=("reference", "title", "place"),
+            receivers=events.ORGANISATION_MEMBERS,
             email_mutable=False,
             urgent=True,
         )
@@ -34,5 +35,6 @@ def register() -> None:
             title="Reopened: {{ reference }}",
             body="{{ reference }} was reopened by a manager.",
             variables=("reference",),
+            receivers=events.ORGANISATION_MEMBERS,
         )
     )

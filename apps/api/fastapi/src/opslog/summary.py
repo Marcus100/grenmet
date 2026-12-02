@@ -51,6 +51,7 @@ def register() -> None:
             title="{{ log }}: {{ count }} in the last 24 hours",
             body="{{ summary }}",
             variables=("log", "count", "summary"),
+            receivers=events.ORGANISATION_MEMBERS,
             # No default roles: only subscribers who hold the read key are told.
         )
     )

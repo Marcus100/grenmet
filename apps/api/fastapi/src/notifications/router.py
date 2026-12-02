@@ -94,7 +94,7 @@ async def mark_all_notifications_read(
     response_model=list[NotificationPreferencePublic],
     status_code=200,
     summary="Read my bell and email preferences",
-    description="Per notification: whether the signed-in person gets it in the bell and by email. Urgent notifications always appear in the bell.",
+    description="Per notification the signed-in person can receive: whether they get it in the bell and by email. Only notifications their employment, roles or organisation memberships make them a recipient of are listed (a member of the public sees only their own, such as tickets). Urgent notifications always appear in the bell.",
     responses={401: {"model": ApiError, "description": "Not signed in"}},
 )
 async def read_notification_preferences(
@@ -112,7 +112,7 @@ async def read_notification_preferences(
     responses={
         400: {
             "model": ApiError,
-            "description": "Unknown notification, or an urgent or approval one that cannot be turned off",
+            "description": "Unknown notification or one the person cannot receive, or an urgent or approval one that cannot be turned off",
         }
     },
 )

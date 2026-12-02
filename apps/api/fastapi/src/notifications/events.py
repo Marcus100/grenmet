@@ -15,6 +15,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @dataclass(frozen=True)
+class Audience:
+    """Who can ever receive an event: the rule its sender uses, coarsely (#2362).
+
+    A person may receive the event when any part holds. Preferences list only
+    the events a person can receive; superusers can receive every event.
+    """
+
+    # Any signed-in person (Events members, ticket holders).
+    everyone: bool = False
+    # A live employment record in any organisation (HR forms, stores).
+    employees: bool = False
+    # A live employment record in one of these HR departments (GMS staff).
+    departments: frozenset[str] = frozenset()
+    # A live role carrying one of these permission keys.
+    permissions: tuple[str, ...] = ()
+    # A live role with one of these names (an event's configurable roles).
+    roles: tuple[str, ...] = ()
+    # An active member of a platform organisation (organisation products).
+    organisation_members: bool = False
+
+
+EVERYONE = Audience(everyone=True)
+EMPLOYEES = Audience(employees=True)
+ORGANISATION_MEMBERS = Audience(organisation_members=True)
+
+
+@dataclass(frozen=True)
 class EventDef:
     key: str
     label: str
@@ -24,6 +51,8 @@ class EventDef:
     title: str
     body: str
     variables: tuple[str, ...]
+    # Who can receive it at all; the preferences list is filtered by it (#2362).
+    receivers: Audience
     # False for events a person must not silence (e.g. "approval waiting").
     email_mutable: bool = True
     # Extra roles HR may add or remove, e.g. ("hr-admin",).
