@@ -12,12 +12,15 @@ import hmac
 import inspect
 import ipaddress
 import logging
+import threading
 import time
 from collections.abc import Callable
 from typing import Any, cast
 
+import sentry_sdk
 from fastapi import Request
 from limits.storage import MemoryStorage
+from sentry_sdk.integrations.logging import ignore_logger
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import _should_exempt
@@ -175,6 +178,65 @@ def visitor_address(request: Request) -> str:
     return _bucket(str(ip))
 
 
+# --- Rate-limit store alert (#2342) ------------------------------------------
+# Every limit fails open when Redis is down, so an outage silently removes them. The
+# first failure of an outage is logged at error level and reported to Sentry once per
+# source; the source is marked recovered when its store answers again. Only the source
+# name is sent, never a key, an address or an email.
+STORE_UNAVAILABLE_MESSAGE = (
+    "Rate-limit store (Redis) is unavailable: limits and lockouts are failing open"
+)
+store_logger = logging.getLogger("src.rate_limit.store")
+# Reported explicitly below; the logging integration would make a second issue.
+ignore_logger(store_logger.name)
+_stores_down: set[str] = set()
+_stores_lock = threading.Lock()
+
+
+def report_store_unavailable(source: str) -> bool:
+    """Alert that ``source`` lost its rate-limit store; True only for the first call
+    of an outage (later calls stay quiet until ``store_recovered``)."""
+    with _stores_lock:
+        if source in _stores_down:
+            return False
+        _stores_down.add(source)
+    store_logger.error("%s (source=%s)", STORE_UNAVAILABLE_MESSAGE, source)
+    sentry_sdk.capture_message(
+        STORE_UNAVAILABLE_MESSAGE,
+        level="error",
+        tags={"rate_limit_source": source},
+        fingerprint=["rate-limit-store-unavailable", source],
+    )
+    return True
+
+
+def store_recovered(source: str) -> None:
+    """The store answered again: the next failure is a new outage and alerts again."""
+    if source not in _stores_down:
+        return
+    with _stores_lock:
+        was_down = source in _stores_down
+        _stores_down.discard(source)
+    if was_down:
+        store_logger.warning("Rate-limit store recovered (source=%s)", source)
+
+
+def report_missing_store(warning: str | None) -> bool:
+    """Alert at startup when no store is configured outside local work.
+
+    ``warning`` comes from ``src.auth.lockout.rate_limit_store_warning``."""
+    if not warning:
+        return False
+    store_logger.error(warning)
+    sentry_sdk.capture_message(
+        warning,
+        level="error",
+        tags={"rate_limit_source": "configuration"},
+        fingerprint=["rate-limit-store-unconfigured"],
+    )
+    return True
+
+
 # Bound every Redis round trip: a hung Redis must not stall a request (#1419 does
 # the same for the other request-path clients).
 REDIS_TIMEOUT_SECONDS = 0.25
@@ -190,6 +252,24 @@ class AsyncSafeLimiter(Limiter):
     that fails, the request is allowed (``swallow_errors``): fail open, like
     ``src/auth/lockout.py``.
     """
+
+    STORE_SOURCE = "request rate limits"
+
+    def _check_request_limit(
+        self,
+        request: Request,
+        endpoint_func: Callable[..., Any] | None,
+        in_middleware: bool = True,
+    ) -> None:
+        """slowapi's check, plus an alert when it falls back to per-process limits."""
+        was_dead = self._storage_dead
+        try:
+            super()._check_request_limit(request, endpoint_func, in_middleware)
+        finally:
+            if self._storage_dead and not was_dead:
+                report_store_unavailable(self.STORE_SOURCE)
+            elif was_dead and not self._storage_dead:
+                store_recovered(self.STORE_SOURCE)
 
     def limit(
         self, *args: Any, scope: str | None = None, **kwargs: Any
@@ -491,6 +571,20 @@ def account_address(request: Request) -> str:
     """
     account = getattr(request.state, "limit_account", None)
     return f"account:{account}" if account else visitor_address(request)
+
+
+def sign_in_address(request: Request) -> str:
+    """The client address that password sign-in failures are counted against (#2342).
+
+    The connecting address (``connecting_address``), never a claimed ``X-Visitor-IP``:
+    a sign-in lock must not be choosable by whoever holds the web secret. The auth web
+    app calls this API server-side but copies the visitor's ``X-Forwarded-For``, and
+    ``VISITOR_IP_PROXY_HOPS`` (2 behind Cloudflare, set by ``render-env.py``) picks the
+    visitor out of it. A wrong hop count would put every visitor on one address, so
+    five wrong passwords would lock that email for everyone; the account-wide lock is
+    unaffected either way.
+    """
+    return connecting_address(request)
 
 
 def mail_limit_address(request: Request) -> str:

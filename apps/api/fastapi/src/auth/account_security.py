@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import totp
 from src.auth.config import auth_settings
-from src.auth.lockout import factor_lockout, login_lockout
+from src.auth.lockout import (
+    SIGNED_IN,
+    factor_lockout,
+    record_sign_in_failure,
+    reset_sign_in,
+    sign_in_locked,
+)
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.utils import verify_password_async
@@ -105,7 +111,7 @@ async def new_recovery_codes(
     password is required only when the account has one; an email-code account has
     nothing to check, so a value sent for it is ignored.
     """
-    if await login_lockout.is_locked(user.email) or await factor_lockout.is_locked(
+    if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         # A stolen email-code session must not get unlimited guesses at the code.
@@ -117,12 +123,12 @@ async def new_recovery_codes(
     if has_usable_password(user) and (
         not password or not await verify_password_async(password, user.hashed_password)
     ):
-        await login_lockout.record_failure(user.email)
+        await record_sign_in_failure(user.email, SIGNED_IN)
         raise AppException("Confirm your password and authenticator code", 400)
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
-    await login_lockout.reset(user.email)
+    await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
     codes = [secrets.token_hex(12).upper() for _ in range(8)]
     user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
