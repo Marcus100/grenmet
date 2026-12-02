@@ -64,7 +64,8 @@ const SEVERITY_RANK = {
 const CODEX_APP = /codex/iu;
 // The Codex GitHub app is not connected yet (#2119); this path stays optional.
 const CODEX_APP_LOGIN = "chatgpt-codex-connector[bot]";
-const AUTHOR_LINE = /^\W*Author:\W*(claude|codex)\b/imu;
+// The family must end the line: "Author: codex (default)" is not a declaration.
+const AUTHOR_LINE = /^\W*Author:\W*(claude|codex)\W*$/imu;
 const CODEX_BRANCH = /^codex\//u;
 const HTML_COMMENT = /<!--[\s\S]*?-->/gu;
 const OPEN_COMMENT = /<!--[\s\S]*$/u;

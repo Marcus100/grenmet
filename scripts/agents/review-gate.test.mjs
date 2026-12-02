@@ -981,6 +981,13 @@ test("the author family comes from the PR body or a codex/ branch", () => {
   );
 });
 
+test("an author line with text after the family is not a declaration", () => {
+  const head = { ref: "fix/x" };
+  assert.equal(authorFamily({ body: "Author: codex (default)", head }), null);
+  assert.equal(authorFamily({ body: "Author: claude, codex", head }), null);
+  assert.equal(authorFamily({ body: "Author: codex.", head }), "codex");
+});
+
 test("high risk fails without an author family and ignores same-family records", () => {
   const unknown = high({
     issueComments: [cross()],
