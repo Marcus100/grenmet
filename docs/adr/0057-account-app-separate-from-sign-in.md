@@ -8,16 +8,19 @@ account to a new app at `account.barrels.gd`. The
 first feature that needs it is the profile photo upload screen (#1303); the
 photo API itself is app-agnostic and ships first.
 
-**Progress (2 December 2026): built and live.** Production sign-in is on: an
-audit of the live host confirmed `/auth/start` hands off to `auth.barrels.gd`
-and the callback is configured (the secret value itself is not readable by
-agents, so that it is set on each host is unconfirmed). The app has no "Join" prompt (`join_prompt=False`, #1335). Every
-page on the #2272 move list is built (migration steps 1 to 4): profile and photo, security (two-step sign-in, recovery codes, password,
-sessions), apps, access, rewards, tickets, my organisations and the
-organisation rewards admin, delete my account and notification preferences, plus
-My bookings (ADR-0058 slice 1). The old `auth` paths answer 308 to the account
-app. Still open from #1335: enforcing the content security policy, the Better Stack
-monitor for `account.barrels.gd/api/health` and the shared `/api` proxy.
+**Progress (2 December 2026): built; production sign-in reported live.** A
+2 December 2026 audit reported that production sign-in is on, with `/auth/start`
+handing off to `auth.barrels.gd`. That was not re-verified, and the repository
+keeps no record of it. Whether `ACCOUNT_SSO_CLIENT_SECRET` is set on each host is
+unconfirmed, because agents cannot read it. The app has no "Join" prompt
+(`join_prompt=False`, #1335). Every page on the #2272 move list is built
+(migration steps 1 to 4): profile and photo, security (two-step sign-in, recovery
+codes, password, sessions), apps, access, rewards, tickets, my organisations and
+the organisation rewards admin, delete my account and notification preferences,
+plus My bookings (ADR-0058 slice 1). The old `auth` paths answer 308 to the
+account app. Still open from #1335: enforcing the content security policy, the
+Better Stack monitor for `account.barrels.gd/api/health` and the shared `/api`
+proxy.
 
 History, kept for the record: on 14 November 2026 only step 1 had shipped (v1.0.8:
 the scaffold and the profile page with the photo upload), production ran with

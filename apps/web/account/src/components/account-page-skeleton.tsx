@@ -1,5 +1,5 @@
 import { Skeleton } from "@barrelsgd/ui/components/ui/skeleton";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { SecurityNav, type SecuritySection } from "@/components/account-page";
 import { AccountShell } from "@/components/account-shell";
 import type { AccountSection } from "@/lib/account-sections";
@@ -41,7 +41,6 @@ export function AccountPageSkeleton({
       }
     >
       <main
-        aria-busy="true"
         className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-4"
         id="main-content"
       >
@@ -55,7 +54,9 @@ export function AccountPageSkeleton({
           Loading {label}…
         </p>
         {securitySection ? <SecurityNav current={securitySection} /> : null}
-        {children}
+        <div aria-busy="true" className="flex flex-col gap-8">
+          {children}
+        </div>
       </main>
     </AccountShell>
   );
@@ -72,10 +73,16 @@ export function SkeletonGroup({
   readonly children: ReactNode;
   readonly title?: string;
 }) {
+  const headingId = useId();
   return (
-    <section aria-label={title} className="space-y-1">
+    <section
+      aria-labelledby={title ? headingId : undefined}
+      className="space-y-1"
+    >
       {title ? (
-        <h2 className="text-foreground text-lg font-semibold">{title}</h2>
+        <h2 className="text-foreground text-lg font-semibold" id={headingId}>
+          {title}
+        </h2>
       ) : null}
       <div className="divide-border border-border divide-y border-b">
         {children}
@@ -86,8 +93,11 @@ export function SkeletonGroup({
 
 const ROW_KEYS = ["first", "second", "third", "fourth", "fifth"] as const;
 
+/** The most rows `SkeletonSection` draws; a larger `rows` is capped to this. */
+export const MAX_SKELETON_ROWS = ROW_KEYS.length;
+
 /**
- * A titled group with `rows` placeholder rows (at most five). Each row is as tall
+ * A titled group with `rows` placeholder rows (at most `MAX_SKELETON_ROWS`, five). Each row is as tall
  * as a `SettingsRow` with a title and one line of description (`py-5` around two
  * `text-sm` lines).
  */

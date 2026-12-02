@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import AccessLoading from "@/app/access/loading";
 import BookingsLoading from "@/app/bookings/loading";
 import OrganisationRewardsLoading from "@/app/organisations/[organisationId]/rewards/loading";
+import VenueCodeLoading from "@/app/organisations/[organisationId]/rewards/venues/[venueId]/code/loading";
 import AcceptLoading from "@/app/organisations/accept/loading";
 import OrganisationsLoading from "@/app/organisations/loading";
+import RewardsLoading from "@/app/rewards/loading";
 import SecurityLoading from "@/app/security/loading";
 import PasswordLoading from "@/app/security/password/loading";
 import SessionsLoading from "@/app/security/sessions/loading";
@@ -33,6 +35,13 @@ const CASES: readonly [string, ComponentType, string, string][] = [
     "Organisation rewards",
     "Organisations",
   ],
+  [
+    "organisations/[id]/rewards/venues/[id]/code",
+    VenueCodeLoading,
+    "Check-in code",
+    "Organisations",
+  ],
+  ["rewards", RewardsLoading, "Rewards", "Rewards"],
   ["access", AccessLoading, "Access", "Access"],
 ];
 
@@ -41,7 +50,12 @@ describe.each(CASES)("%s loading", (_route, Loading, title, current) => {
     render(<Loading />);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(LOADING_SENTENCE);
-    expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
+    // The status text sits outside the busy region, so it stays reachable.
+    const status = screen.getByRole("status");
+    expect(status.closest("[aria-busy]")).toBeNull();
+    expect(
+      screen.getByRole("main").querySelector('[aria-busy="true"]')
+    ).toBeTruthy();
     expect(screen.getByRole("main").id).toBe("main-content");
     expect(
       screen
