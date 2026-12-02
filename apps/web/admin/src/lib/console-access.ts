@@ -4,6 +4,9 @@
 /** The key that lets a person into the console at all (ADR-0070 section 1). */
 export const CONSOLE_ACCESS_KEY = "app.barrels-admin.access";
 
+/** Platform health on the overview (API liveness and database readiness). */
+export const HEALTH_KEY = "platform.health.read";
+
 /** `any`: every console person. `superuser`: superusers only. Otherwise one key. */
 export type SectionAccess = "any" | "superuser" | (string & {});
 

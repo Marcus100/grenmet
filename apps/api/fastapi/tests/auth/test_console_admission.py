@@ -783,8 +783,12 @@ def test_every_admin_section_key_is_a_real_permission() -> None:
     source = (
         Path(__file__).resolve().parents[5] / "apps/web/admin/src/lib/console-access.ts"
     ).read_text()
-    keys = set(re.findall(r'\["/[^"]*", "([^"]+)"\]', source))
-    keys.add(re.search(r'CONSOLE_ACCESS_KEY = "([^"]+)"', source).group(1))
+    entries = re.findall(r'\[\s*"/[^"]*",\s*"([^"]+)",?\s*\]', source)
+    block = source.split("SECTION_ACCESS", 1)[1].split("];", 1)[0]
+    assert len(entries) == len(re.findall(r'"/[a-z/-]*"', block)), "unparsed entry"
+    keys = set(entries)
+    keys.add(re.search(r'HEALTH_KEY\s*=\s*"([^"]+)"', source).group(1))
+    keys.add(re.search(r'CONSOLE_ACCESS_KEY\s*=\s*"([^"]+)"', source).group(1))
     keys -= {"any", "superuser"}
     assert keys, "no section keys found: the pattern no longer matches the file"
     assert keys <= {permission.key for permission in PERMISSIONS}
