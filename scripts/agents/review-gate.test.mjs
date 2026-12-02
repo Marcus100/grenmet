@@ -1505,4 +1505,6 @@ test("a reviewer name with no known family never counts as cross-family", () => 
   assert.equal(reviewerFamily("code-reviewer"), "claude");
   assert.equal(reviewerFamily("Security-Reviewer"), "claude");
   assert.equal(reviewerFamily("codex"), "codex");
+  assert.equal(reviewerFamily("chatgpt-codex-connector[bot]"), "codex");
+  assert.equal(reviewerFamily("notcodex-reviewer"), null);
 });

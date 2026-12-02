@@ -61,7 +61,6 @@ const SEVERITY_RANK = {
   nitpick: 0,
   trivial: 1,
 };
-const CODEX_APP = /codex/iu;
 // The Codex GitHub app is not connected yet (#2119); this path stays optional.
 const CODEX_APP_LOGIN = "chatgpt-codex-connector[bot]";
 // The family must end the line: "Author: codex (default)" is not a declaration.
@@ -585,7 +584,7 @@ const CLAUDE_REVIEWERS = new Set([
 /** "claude" | "codex" | null: the family a reviewer name belongs to. */
 export function reviewerFamily(reviewer) {
   const name = (reviewer ?? "").toLowerCase();
-  if (CODEX_APP.test(name)) return "codex";
+  if (name === "codex" || name === CODEX_APP_LOGIN) return "codex";
   return CLAUDE_REVIEWERS.has(name) ? "claude" : null;
 }
 
