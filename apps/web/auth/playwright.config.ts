@@ -23,7 +23,11 @@ export default defineConfig({
     timeout: 120_000,
     // The signed-in home is the account app (ADR-0057). Point it at a stub host the
     // tests intercept, so sign-in can prove where it sends the person.
-    env: { ACCOUNT_APP_URL: "http://account.e2e.test" },
+    env: {
+      ACCOUNT_APP_URL: "http://account.e2e.test",
+      // A plain allowed return host for the returnTo journey (no app handoff).
+      AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
+    },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
-import { type AccountPagePath, accountPageUrl } from "@/lib/account-links";
+import {
+  type AccountOrganisationPath,
+  type AccountPagePath,
+  accountPageUrl,
+} from "@/lib/account-links";
 
 /**
  * A 308 from an old auth account path to its account page (ADR-0057). If the
  * account host is unknown, answer 503 with no redirect: browsers cache a 308,
- * so a wrong target would stick. The host and path are fixed; only the query
- * string of the request is carried over.
+ * so a wrong target would stick. The host and path are fixed (an organisation
+ * path only after its ids passed `isOrganisationPathId`); only the query string
+ * of the request is carried over.
  */
 export function legacyAccountRedirect(
-  path: AccountPagePath,
+  path: AccountPagePath | AccountOrganisationPath,
   requestUrl: string
 ): NextResponse {
   const target = accountPageUrl(path);

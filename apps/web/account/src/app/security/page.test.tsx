@@ -6,6 +6,9 @@ const UNAVAILABLE = /Security details could not be loaded/u;
 
 const { loadSecurity } = vi.hoisted(() => ({ loadSecurity: vi.fn() }));
 
+vi.mock("@/components/account-launcher", () => ({
+  AccountLauncher: () => null,
+}));
 vi.mock("./actions", () => ({ loadSecurity }));
 vi.mock("./two-step-settings", () => ({ TwoStepSettings: () => null }));
 vi.mock("./email-change-settings", () => ({

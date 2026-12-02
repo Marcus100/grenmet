@@ -16,6 +16,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.user_queries import get_user_by_email
 from src.auth.utils import create_access_token, get_password_hash
+from src.organisations.config import organisations_settings
 from src.utils.datetime import utc_now
 
 BASE = "/api/v1/auth/account/apps"
@@ -181,6 +182,13 @@ PROFILE = "/api/v1/auth/users/me/profile"
 PHOTO = "/api/v1/profile-images/me"
 PASSWORD = "Resident-password-123!"
 SOME_ID = "00000000-0000-4000-8000-000000000001"
+
+
+def venue_code_path(venue_id: str) -> str:
+    """The venue's rotating check-in code route."""
+    return "/".join(("/api/v1/rewards/org/venues", venue_id, "qr-token"))
+
+
 PROGRAM_ID = "00000000-0000-4000-8000-000000000002"
 
 
@@ -292,6 +300,32 @@ ACCOUNT_APP_ROUTES = [
     ("POST", BASE, None),
     ("POST", f"{BASE}/events/join", None),
     ("POST", f"{BASE}/events/leave", None),
+    # The organisation screens (#2272 slice 3): memberships, invitations and the
+    # organisation rewards admin. Each one is called by an account page.
+    ("GET", "/api/v1/organisations/mine", None),
+    ("POST", "/api/v1/organisations/invitations/accept", {"token": "x" * 20}),
+    ("GET", "/api/v1/rewards/programs", None),
+    ("POST", "/api/v1/rewards/programs", {}),
+    ("PATCH", f"/api/v1/rewards/programs/{PROGRAM_ID}", {}),
+    ("GET", "/api/v1/rewards/org/leaderboard", None),
+    ("POST", f"/api/v1/rewards/org/programs/{PROGRAM_ID}/pause", None),
+    ("POST", f"/api/v1/rewards/org/programs/{PROGRAM_ID}/resume", None),
+    ("GET", "/api/v1/rewards/org/entries", None),
+    ("GET", "/api/v1/rewards/org/redemptions", None),
+    ("POST", "/api/v1/rewards/redemptions/confirm", {"code": "ABCD2345"}),
+    ("GET", "/api/v1/rewards/org/venues", None),
+    ("POST", "/api/v1/rewards/org/venues", {"name": "Door"}),
+    ("GET", venue_code_path(SOME_ID), None),
+    ("GET", "/api/v1/rewards/org/trails", None),
+    ("POST", "/api/v1/rewards/org/trails", {}),
+    ("PATCH", f"/api/v1/rewards/org/trails/{SOME_ID}", {}),
+    ("POST", f"/api/v1/rewards/org/trails/{SOME_ID}/stops", {}),
+    ("GET", "/api/v1/rewards/org/achievements", None),
+    ("POST", "/api/v1/rewards/org/achievements", {}),
+    ("GET", "/api/v1/rewards/org/challenges", None),
+    ("POST", "/api/v1/rewards/org/challenges", {}),
+    ("POST", f"/api/v1/rewards/org/challenges/{SOME_ID}/pause", None),
+    ("POST", f"/api/v1/rewards/org/challenges/{SOME_ID}/resume", None),
 ]
 
 
@@ -347,3 +381,83 @@ async def test_account_app_token_is_admitted_on_every_account_route(
         kwargs["json"] = body
     response = await async_client.request(method, path, **kwargs)
     assert response.status_code != 401, (method, path, response.text)
+
+
+async def _owner_org(db_async, email):
+    """The person behind ``email`` as the owner of a rewards-entitled organisation."""
+    from src.organisations.models import MembershipRole
+    from tests.organisations.support import make_org
+
+    user = await get_user_by_email(session=db_async, email=email)
+    assert user is not None
+    return await make_org(
+        db_async,
+        "Account Cafe",
+        members=((user, MembershipRole.OWNER),),
+        apps=("rewards",),
+    )
+
+
+@pytest.mark.asyncio
+async def test_account_app_token_runs_an_organisation_through_the_account_page_calls(
+    async_client, db_async, seeded, monkeypatch
+):
+    """Memberships, the rewards admin reads and writes, and the venue code, as the
+    account app calls them: its own token plus the organisation header."""
+    _ = seeded
+    # A venue's code is signed with an organisation secret.
+    monkeypatch.setattr(
+        organisations_settings,
+        "ORG_SECRET_ENCRYPTION_KEYS",
+        [Fernet.generate_key().decode()],
+    )
+    email = "owner@example.com"
+    secret = await _session(db_async, "account", email=email)
+    joined = await async_client.post(
+        f"{BASE}/account/join", json={"session_token": secret}
+    )
+    assert joined.status_code == 200, joined.text
+    organisation = await _owner_org(db_async, email)
+    headers = await _bearer(async_client, secret)
+    acting = {**headers, "X-Barrels-Organisation": organisation.id}
+
+    mine = await async_client.get("/api/v1/organisations/mine", headers=headers)
+    assert mine.status_code == 200, mine.text
+    assert [row["organisation"]["id"] for row in mine.json()] == [organisation.id]
+
+    programmes = await async_client.get("/api/v1/rewards/programs", headers=acting)
+    assert programmes.status_code == 200, programmes.text
+    created = await async_client.post(
+        "/api/v1/rewards/org/venues", headers=acting, json={"name": "Front door"}
+    )
+    assert created.status_code in (200, 201), created.text
+    venues = await async_client.get("/api/v1/rewards/org/venues", headers=acting)
+    assert venues.status_code == 200, venues.text
+    venue_id = created.json()["id"]
+    code = await async_client.get(venue_code_path(venue_id), headers=acting)
+    assert code.status_code == 200, code.text
+
+    # Membership is still proven: another organisation's id is a 404.
+    stranger = await async_client.get(
+        "/api/v1/rewards/org/venues",
+        headers={**headers, "X-Barrels-Organisation": "org_not_mine"},
+    )
+    assert stranger.status_code == 404, stranger.text
+
+
+@pytest.mark.asyncio
+async def test_bookings_token_is_refused_on_an_organisation_it_belongs_to(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    email = "bookings-owner@example.com"
+    secret = await _session(db_async, "bookings", email=email)
+    organisation = await _owner_org(db_async, email)
+    headers = await _direct_token(db_async, secret, "bookings")
+    for path in ("/api/v1/rewards/org/venues", "/api/v1/rewards/programs"):
+        response = await async_client.get(
+            path, headers={**headers, "X-Barrels-Organisation": organisation.id}
+        )
+        assert response.status_code == 401, (path, response.text)
+    mine = await async_client.get("/api/v1/organisations/mine", headers=headers)
+    assert mine.status_code == 401, mine.text

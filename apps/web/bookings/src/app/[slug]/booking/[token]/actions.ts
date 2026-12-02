@@ -45,7 +45,7 @@ export async function loadRescheduleSlots(
   }
   try {
     // The service and provider come from the booking itself, not the browser.
-    const booking = await getBooking(token);
+    const booking = await getBooking(token, slug);
     if (!booking) {
       return gone;
     }
@@ -73,29 +73,42 @@ export async function loadRescheduleSlots(
 /** The API keeps at most 300 characters of a reason; longer is refused here. */
 const REASON_MAX = 300;
 
+// The page binds the business slug as the first argument (#2270): the manage
+// calls name the business, so a readable link checks only its bookings.
 export async function cancelMyBooking(
+  slug: string,
   token: string,
   reason: string | null
 ): Promise<Outcome<BookingPublicDetail>> {
+  if (!isBusinessSlug(slug)) {
+    return gone;
+  }
   if (reason !== null && reason.length > REASON_MAX) {
     return invalid;
   }
   try {
-    return { ok: true, data: await cancelBooking(token, reason) };
+    return {
+      ok: true,
+      data: await cancelBooking(token, reason, slug),
+    };
   } catch (error) {
     return failureFrom(error, "cancel");
   }
 }
 
 export async function rescheduleMyBooking(
+  slug: string,
   token: string,
   startsAt: string
 ): Promise<Outcome<BookingPublicDetail>> {
-  if (!INSTANT.test(startsAt)) {
+  if (!(isBusinessSlug(slug) && INSTANT.test(startsAt))) {
     return invalid;
   }
   try {
-    return { ok: true, data: await rescheduleBooking(token, startsAt) };
+    return {
+      ok: true,
+      data: await rescheduleBooking(token, startsAt, slug),
+    };
   } catch (error) {
     return failureFrom(error, "reschedule");
   }
@@ -103,11 +116,15 @@ export async function rescheduleMyBooking(
 
 /** Stop the reminder to book again, then show the booking as it now is. */
 export async function stopMyRebookReminder(
+  slug: string,
   token: string
 ): Promise<Outcome<BookingPublicDetail>> {
+  if (!isBusinessSlug(slug)) {
+    return gone;
+  }
   try {
     await stopRebookReminder(token);
-    const booking = await getBooking(token);
+    const booking = await getBooking(token, slug);
     return booking ? { ok: true, data: booking } : gone;
   } catch (error) {
     return failureFrom(error, "cancel");

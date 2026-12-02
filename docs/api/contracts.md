@@ -1201,7 +1201,11 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   a `qualifying_source_type` from the catalogue in `src/rewards/sources.py`.
   Organisation routes under `/rewards/org/...` manage venues, trails, stops,
   achievements, programme pause and resume, entries and redemptions;
-  `GET /rewards/org/venues/{id}/qr-token` issues the rotating venue code. Account
+  `GET /rewards/org/venues/{id}/qr-token` issues the rotating venue code. These
+  organisation routes, `/rewards/programs` and `/rewards/redemptions/confirm` accept a
+  full account token or the account app's own session (account.barrels.gd, ADR-0057,
+  #2272 slice 3) for an active member; other apps' tokens get 401, and membership, role,
+  suspension and the `rewards` entitlement are checked as before. Account
   routes: `POST /rewards/me/check-ins` (one per venue per Grenada day, real-world
   only), `GET /rewards/me/passport`, `/me/achievements` and `/me/streak`.
 - **Rewards social layer** (PF10, ADR-0030): every route answers 404 until its flag
@@ -3443,7 +3447,7 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 ## Own profile (account app checklist)
 
-`GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` is unchanged and still refuses app sessions.
+`GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` also accepts the account app's session since #2300, with the privileged-MFA gate applied to it.
 
 `DELETE /api/v1/auth/users/me` anonymises the account (the row stays). Business contact records are the businesses' own (#2007, owner decision 29 Nov 2026): they are unlinked and keep a pseudonymous `former_user_id`, so a later erasure request still reaches them. An optional body `UserDeleteMe` (a named schema; `requestBody` is not required, default `{erase_business_contacts: false}`) with `erase_business_contacts: true` erases every business contact of the person now as well. Without a body nothing changes from before.
 

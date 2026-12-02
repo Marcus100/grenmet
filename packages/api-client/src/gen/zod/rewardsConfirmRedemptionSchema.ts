@@ -13,7 +13,7 @@ export const rewardsConfirmRedemptionHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null()])
   .optional()
   .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
+    "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
   );
 
 export const rewardsConfirmRedemptionStatus200Schema =
@@ -65,6 +65,6 @@ export const rewardsConfirmRedemptionHeadersSchema = z.object({
     .union([z.string(), z.null()])
     .optional()
     .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account); ignored with an organisation API key."
+      "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
     ),
 });

@@ -28,7 +28,8 @@ export const BOOKING_LINK_TIMEOUT_MS = 3000;
  */
 export async function bookingLinkExists(
   token: string,
-  incoming: HeaderReader
+  incoming: HeaderReader,
+  business: string
 ): Promise<boolean | null> {
   try {
     await bookingsGetPublicBooking({
@@ -42,6 +43,7 @@ export async function bookingLinkExists(
         ),
       }),
       path: { token },
+      query: { business },
       signal: AbortSignal.timeout(BOOKING_LINK_TIMEOUT_MS),
     }).unwrap();
     return true;

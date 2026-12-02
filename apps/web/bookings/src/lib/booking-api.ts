@@ -245,14 +245,22 @@ export async function joinWaitlist(
     .catch(redactRequest);
 }
 
+// The business slug limits a readable `<REFERENCE>-<secret>` to that business
+// (#2270). Omitted, it sends no parameter, which is what an older link needs.
+function businessQuery(business: string | undefined) {
+  return business ? { query: { business } } : {};
+}
+
 /** The customer's booking; null for an unknown, expired or cleared token. */
 export async function getBooking(
-  token: string
+  token: string,
+  business?: string
 ): Promise<BookingPublicDetail | null> {
   try {
     return await bookingsGetPublicBooking({
       ...(await options()),
       path: { token },
+      ...businessQuery(business),
     })
       .unwrap()
       .catch(redactRequest);
@@ -264,12 +272,14 @@ export async function getBooking(
 /** Cancels the booking; `reason` is the customer's optional note (the business sees it). */
 export async function cancelBooking(
   token: string,
-  reason: string | null
+  reason: string | null,
+  business?: string
 ): Promise<BookingPublicDetail> {
   return bookingsCancelPublicBooking({
     ...(await options()),
     path: { token },
     body: reason ? { reason } : {},
+    ...businessQuery(business),
   })
     .unwrap()
     .catch(redactRequest);
@@ -302,23 +312,29 @@ export async function leaveWaitlist(token: string): Promise<void> {
 
 export async function rescheduleBooking(
   token: string,
-  startsAt: string
+  startsAt: string,
+  business?: string
 ): Promise<BookingPublicDetail> {
   return bookingsReschedulePublicBooking({
     ...(await options()),
     path: { token },
     body: { starts_at: startsAt },
+    ...businessQuery(business),
   })
     .unwrap()
     .catch(redactRequest);
 }
 
 /** The booking as iCalendar text; null for an unknown token. */
-export async function getBookingIcs(token: string): Promise<string | null> {
+export async function getBookingIcs(
+  token: string,
+  business?: string
+): Promise<string | null> {
   try {
     return await bookingsGetPublicBookingIcs({
       ...(await options()),
       path: { token },
+      ...businessQuery(business),
     })
       .unwrap()
       .catch(redactRequest);

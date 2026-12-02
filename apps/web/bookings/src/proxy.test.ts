@@ -167,7 +167,11 @@ describe("proxy: manage links that lead nowhere", () => {
     const response = await proxy(request(link));
     expect(response.status).toBe(404);
     expect(rewrittenTo(response)).toBe(link);
-    expect(linkExists).toHaveBeenCalledWith("dead-token", expect.anything());
+    expect(linkExists).toHaveBeenCalledWith(
+      "dead-token",
+      expect.anything(),
+      "sea-salt"
+    );
   });
 
   it("lets a live link through to the manage page", async () => {

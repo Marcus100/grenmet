@@ -2,6 +2,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav, type AccountSection } from "@/components/account-nav";
 
 export type SecuritySection = "security" | "password" | "sessions";
@@ -72,11 +73,14 @@ export function AccountPage({
             <p className="text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        <form action="/auth/logout" method="post">
-          <Button type="submit" variant="outline">
-            Sign out of this app
-          </Button>
-        </form>
+        <div className="flex items-center gap-2">
+          <AccountLauncher />
+          <form action="/auth/logout" method="post">
+            <Button type="submit" variant="outline">
+              Sign out of this app
+            </Button>
+          </form>
+        </div>
       </header>
       {securitySection ? <SecurityNav current={securitySection} /> : null}
       {children}

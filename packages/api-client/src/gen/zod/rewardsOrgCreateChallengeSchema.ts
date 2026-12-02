@@ -13,7 +13,7 @@ export const rewardsOrgCreateChallengeHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null()])
   .optional()
   .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
+    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
   );
 
 export const rewardsOrgCreateChallengeStatus201Schema =
@@ -65,6 +65,6 @@ export const rewardsOrgCreateChallengeHeadersSchema = z.object({
     .union([z.string(), z.null()])
     .optional()
     .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
+      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
     ),
 });
