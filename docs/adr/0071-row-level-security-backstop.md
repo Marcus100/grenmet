@@ -1,0 +1,228 @@
+# ADR-0071: Row-level security as a backstop for business data
+
+## Status
+
+Proposed 2 December 2026 (issue #2194, tracking #2200; owner checklist #2341).
+Steps 1 and 2 (this record and a tests-only pilot on the Bookings customer and
+client-notes tables) go ahead on the owner's comment on #2194. Step 3, switching
+row-level security on in staging and then in production, is an owner decision:
+it waits for the owner to accept this record, and nothing in production changes
+before then.
+
+## Context
+
+Tenant isolation is application code today. Every service filters by
+`organisation_id` (a business is an organisation, ADR-0022), and one forgotten
+filter would show one business's clients to another. Supabase builds on Postgres
+row-level security, where the database refuses another tenant's rows even when the
+query forgets to ask. We want that as a second line of defence, not as a
+replacement for the filters.
+
+Constraints:
+
+- The API and the worker share one async engine and connection pool per process
+  (`src/database.py`, `DB_POOL_SIZE` + `DB_MAX_OVERFLOW`). A connection serves many
+  requests and many businesses over its life.
+- `get_db` (`src/dependencies.py`) yields one `AsyncSession` per request. Routers
+  commit; some go on reading after the commit, in a new transaction.
+- The worker opens its own sessions from `async_session_factory` and sweeps every
+  business (reminders, expiry, outbox handlers).
+- Some public flows start from a token that names a booking, not a business: the
+  manage link, the calendar feed, payment webhooks.
+- Separate domain databases (ADR-0003) have their own engines and are not reached
+  through `get_db`.
+
+## Evidence
+
+- **Facts:**
+  - No table has row-level security or a policy: no `ENABLE ROW LEVEL SECURITY` or
+    `CREATE POLICY` in `apps/api/fastapi/alembic/versions` before this record. High.
+  - Production and staging run the API and worker as the runtime login created by
+    `infra/postgres/grant-api-runtime.sh`: `NOSUPERUSER NOBYPASSRLS`, refused if it
+    owns any database or schema. Migrations run as the owner. So policies would
+    apply to the runtime login and not to migrations. High.
+  - The API tests connect as `POSTGRES_USER` (`app` in `.github/workflows/ci-api.yml`
+    and `scripts/agents/test-db.sh`), which the Postgres image creates as a
+    superuser. Superusers and `BYPASSRLS` roles skip every
+    policy, and a table owner skips them unless the table is `FORCE`d (PostgreSQL
+    documentation, "Row Security Policies"). High.
+  - `set_config(name, value, true)` is `SET LOCAL`: the value ends with the
+    transaction. A plain `SET` lasts for the connection, so on a pooled connection
+    it reaches the next request. High.
+  - `current_setting(name, true)` returns NULL when the setting was never set on
+    the connection, and an empty string after a transaction-local value has lapsed.
+    Neither equals an organisation id. High.
+  - A policy that calls `current_setting` directly is evaluated per row; wrapped in
+    a sub-select, `(SELECT current_setting(...))`, Postgres plans it once per
+    statement (an InitPlan). Supabase's advisor lint 0003 checks for exactly this.
+    High.
+  - `CREATE POLICY` has no effect until `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`;
+    enabling and disabling are catalogue changes that take effect at once. High.
+- **Interpretation:**
+  - Best practice: tenant per transaction, fail closed, sub-select in the policy,
+    indexed tenant column, application filters kept, an explicit and audited way
+    past the policy for work that is cross-tenant by design.
+  - Heuristic: a table-level switch cannot be gated by an application setting.
+    Once a table has row-level security on, the runtime login is filtered whatever
+    the code does. So "behind a setting" means: the code that sets the tenant is
+    behind a setting, and the table switch is a separate, later migration.
+  - The bypass is a backstop against a missing filter, not against SQL injection:
+    injected SQL could change the settings too. Parameterised queries remain the
+    defence there.
+- **Uncertainty:**
+  - Every path that touches a table must set a tenant or the bypass before that
+    table is switched on, or it reads nothing. The list for the pilot tables is in
+    decision 9; a later table needs its own list. Medium.
+  - Cost per request: one extra `SELECT set_config(...)` round trip per
+    transaction on organisation routes. Expected to be well under a millisecond on
+    the same host; to be measured on staging in step 3. Medium.
+
+## Options considered
+
+1. **Application filters only (today).** Simple; one missed filter leaks data.
+2. **Row-level security with the tenant set per transaction from the request
+   session (chosen).** One policy shape for every tenant table; no change to the
+   pool; the database refuses another tenant's rows.
+3. **Tenant set once per connection (on connect or checkout, `SET` or a pool
+   event).** Fewer round trips, but a pooled connection carries the last tenant
+   into the next request unless a reset always runs; a crashed request skips the
+   reset. Rejected.
+4. **A database role or pool per tenant.** Strong isolation, but the pool grows
+   with every business and the worker still needs a way across. Rejected.
+5. **A schema or database per tenant.** Migrations, backups and reports multiply
+   per business. Rejected.
+6. **A separate `BYPASSRLS` login for the worker instead of a bypass setting.**
+   Stronger (the API login could then never bypass), but a second login, pool and
+   secret. Kept as the hardening step after step 3, not needed for the pilot.
+
+## Decision
+
+### 1. Tenant setting
+
+The tenant is the organisation: the transaction setting `app.organisation_id`
+holds its id (the issue's `app.business_id`; every tenant column is called
+`organisation_id`). The bypass setting is `app.rls_bypass`, `on` or empty.
+
+### 2. Set per transaction, never per connection
+
+`src/rls.py` owns both settings:
+
+- `set_tenant(session, organisation_id)` stores the organisation in
+  `session.info` and runs `set_config('app.organisation_id', :id, true)` in the
+  open transaction.
+- An `after_begin` listener on `Session` applies the stored values to every
+  transaction the session starts, so a router that commits and reads again keeps
+  its tenant.
+- Never `SET` without `LOCAL`, never a connect or checkout hook. Commit and
+  rollback end the setting in Postgres, so nothing reaches another request.
+
+In Bookings, every organisation dependency alias is wrapped by
+`bookings.tenancy.with_tenant`, which sets the tenant once the caller's
+organisation is resolved. The public create flow sets it from the slug's profile.
+
+### 3. Policies fail closed and read the setting once
+
+Every tenant table gets two permissive policies, `TO PUBLIC` (the runtime login's
+name is configurable):
+
+```sql
+CREATE POLICY tenant_isolation ON <table> AS PERMISSIVE FOR ALL TO PUBLIC
+  USING (organisation_id = (SELECT current_setting('app.organisation_id', true)))
+  WITH CHECK (organisation_id = (SELECT current_setting('app.organisation_id', true)));
+CREATE POLICY audited_bypass ON <table> AS PERMISSIVE FOR ALL TO PUBLIC
+  USING ((SELECT current_setting('app.rls_bypass', true)) = 'on')
+  WITH CHECK ((SELECT current_setting('app.rls_bypass', true)) = 'on');
+```
+
+With neither setting, no row is visible and no row can be written. No `FORCE`: the
+owner (migrations, the recovery drill) keeps full access.
+
+### 4. Application filters stay
+
+Services keep `WHERE organisation_id = :id`. A row the policy hides answers like a
+row the filter excludes (404 or an empty list), so the backstop changes no
+contract.
+
+### 5. An explicit, audited bypass
+
+`rls.bypass(session, reason)` is the only way past a policy. `reason` is a closed
+`BypassReason` (`worker`, `public_token`, `webhook`, `admin`); adding one is a
+reviewed change. Every use is logged with its reason. Rules:
+
+- Worker jobs that sweep every business run inside `bypass(WORKER)` (the pilot
+  wires the booking reminder jobs).
+- A public token flow bypasses only for the lookup, then sets the found booking's
+  organisation as tenant (`public.load_by_token`). A flow that knows the business
+  from the start (the slug) sets the tenant and never bypasses.
+- Signed webhooks and Barrels staff screens that list across businesses use
+  `WEBHOOK` and `ADMIN` when their tables join.
+- Later hardening (option 6): move the worker to its own `BYPASSRLS` login and drop
+  `audited_bypass` for the API login.
+
+### 6. Indexes
+
+Every tenant column is indexed, alone or leading a composite index.
+`bookings.customer.organisation_id` already is; the pilot adds
+`customer_note_version_organisation_id_idx` (in the same transaction as the
+policies: the table is days old and small). A large table builds its index
+concurrently, in its own migration step.
+
+### 7. Separate domain databases
+
+The separate databases (weather products, weather watch, eRegister, janitorial,
+transport, CMS) are out of scope: they hold GMS and GAA operational data with no
+business tenant, and their engines do not go through `get_db`. If one gains
+tenants, it uses the same pattern on its own engine.
+
+### 8. Tests
+
+Tests connect as a superuser, which skips policies, so row-level security tests:
+
+- create a role like the runtime login (`NOLOGIN NOSUPERUSER NOBYPASSRLS`, granted
+  the same table privileges) and switch to it per transaction with
+  `SET LOCAL ROLE`;
+- enable row-level security on the tables under test in their own database;
+- prove that another business's rows are invisible and unwritable even with the
+  application filter removed (a raw query), that no tenant means no rows, that a
+  setting never survives into the next transaction, and that the worker and public
+  token paths still work through the bypass.
+
+### 9. Staged rollout
+
+1. **This record.**
+2. **Tests-only pilot** (#2194): policies on `bookings.customer` and
+   `bookings.customer_note_version`, created but not enabled; the tenant wiring
+   behind `DB_RLS_BOOKINGS_ENABLED` (default false); the tests above. No change in
+   any environment.
+3. **Owner decision: staging, then production.** Before it, every remaining path
+   that touches the pilot tables sets a tenant or a bypass:
+   - `GET /bookings/me/bookings` and `/me/businesses/{slug}/choices` read across
+     businesses for one account (a bypass or a policy keyed to the account);
+   - the contact merge and erasure hooks (`bookings/models.py`,
+     `contacts/references.py`, `contacts/erasure_backfill.py`);
+   - the deposit outbox handler and expiry job (`deposits.py`), the calendar feed
+     (`calendar_feed.py`), the Acuity import and the Babydoll seed.
+   Then: forward `DB_RLS_BOOKINGS_ENABLED=true` to the API and worker on staging, a
+   migration that enables row-level security on the two tables, a staging soak,
+   then production the same way.
+4. **More tables:** commerce, payments, rewards, then HR, each with its own path
+   list and tests.
+
+**Rollback:** `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` is instant. Turning the
+setting off while a table is enabled does not roll back: with no tenant set, the
+policies hide every row.
+
+## Consequences
+
+- A forgotten filter on an enabled table returns nothing instead of another
+  business's rows.
+- Every path that touches an enabled table must set a tenant or name a bypass;
+  forgetting is a visible failure (empty results) rather than a silent leak. Step 3
+  needs a path inventory per table.
+- One extra round trip per transaction on organisation routes while the setting is
+  on.
+- Tests of tenant isolation need the role switch; tests that connect as the
+  superuser keep seeing everything.
+- Forbidden: session-level `SET` of the tenant, connect or checkout hooks for it,
+  `FORCE ROW LEVEL SECURITY` without a new record, and a bypass without a
+  `BypassReason`.
