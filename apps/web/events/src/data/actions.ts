@@ -78,6 +78,12 @@ const CARD_UNAVAILABLE =
 /** A replay found an order that already expired (409); start over with a new key. */
 const ATTEMPT_EXPIRED = "That attempt expired. Start a new one.";
 const GENERIC_FAILURE = "Something went wrong. Try again shortly.";
+/**
+ * A per-minute rate limit (429) answers with no `detail`; the daily upload limit
+ * (`UPLOAD_DAILY_LIMIT`) carries its own "try again tomorrow" sentence instead.
+ */
+const TOO_MANY_TRIES =
+  "Too many tries in a short time. Wait a minute and try again.";
 
 function detailOf(error: ResponseError): string | null {
   return detailOfData(error.data);
@@ -124,6 +130,9 @@ function failureOf(
   }
   if (error.status === 409 && code === ERROR_CODES.attemptExpired) {
     return { ok: false, error: ATTEMPT_EXPIRED, freshKey: true };
+  }
+  if (error.status === 429) {
+    return { ok: false, error: detail ?? TOO_MANY_TRIES };
   }
   if (
     (error.status >= 400 && error.status < 500) ||

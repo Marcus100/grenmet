@@ -187,6 +187,46 @@ describe("image uploads", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("shows the API's daily-limit message on a daily-limit 429, unreported", async () => {
+    createUpload.mockImplementation(() => {
+      throw responseError(429, {
+        detail:
+          "Daily upload limit reached for this account; try again tomorrow",
+        code: "UPLOAD_DAILY_LIMIT",
+      });
+    });
+    expect(
+      await startUpload("org_1", {
+        contentType: "image/png",
+        purpose: "listing-image",
+        sizeBytes: 10,
+      })
+    ).toEqual({
+      ok: false,
+      error: "Daily upload limit reached for this account; try again tomorrow",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("says to wait a minute on a per-minute 429, which carries no detail", async () => {
+    createUpload.mockImplementation(() => {
+      throw responseError(429, {
+        error: "Rate limit exceeded: 30 per 1 minute",
+      });
+    });
+    expect(
+      await startUpload("org_1", {
+        contentType: "image/png",
+        purpose: "listing-image",
+        sizeBytes: 10,
+      })
+    ).toEqual({
+      ok: false,
+      error: "Too many tries in a short time. Wait a minute and try again.",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("still hides and reports other 5xx failures", async () => {
     createUpload.mockImplementation(() => {
       throw responseError(503, { detail: "Events is not set up" });

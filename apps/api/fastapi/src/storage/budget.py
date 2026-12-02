@@ -3,8 +3,10 @@
 Every presigned upload reserves its declared size (the signature covers the exact
 Content-Length) against the signed-in account's budget for the current UTC day. A
 reservation that would pass the budget is refused and not counted, so a refused
-request never uses up what is left. Reservations are not returned when an upload is
-never sent: the budget caps what an account may ask to store in a day.
+request never uses up what is left. The check and the reservation are one
+optimistic transaction (WATCH/MULTI): a refusal writes nothing. Reservations are
+not returned when an upload is never sent: the budget caps what an account may ask
+to store in a day.
 
 Fail open like ``src/auth/lockout.py``: without Redis, or when it does not answer,
 every reservation is allowed and the outage is alerted once
@@ -15,8 +17,10 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from typing import Protocol, cast
 
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 
 from src.rate_limit import report_store_unavailable, store_recovered
 from src.storage.config import storage_settings
@@ -28,6 +32,14 @@ logger = logging.getLogger(__name__)
 STORE_SOURCE = "storage upload budget"
 #: A day's key outlives the day, so a request at 23:59 UTC still finds its count.
 KEY_TTL_SECONDS = 2 * 24 * 3600
+#: Optimistic retries when other requests keep changing the same total.
+RESERVE_ATTEMPTS = 8
+
+
+class _Transaction(Protocol):
+    """``Pipeline.multi`` as typed here: redis-py leaves it unannotated."""
+
+    def multi(self) -> None: ...
 
 
 class DailyByteBudget:
@@ -64,6 +76,36 @@ class DailyByteBudget:
     def key(self, account: str, now: datetime) -> str:
         return f"{self._prefix}:{account}:{now.strftime('%Y%m%d')}"
 
+    async def _check_and_reserve(
+        self, client: Redis, key: str, size_bytes: int
+    ) -> bool:
+        """Read the day's total and add ``size_bytes`` in one optimistic step.
+
+        WATCH makes the commit fail when another request changed the total after
+        the read, and the check runs again on the new total. A refusal writes
+        nothing, so there is never a count to undo. Endless contention on one
+        account is not expected (starting uploads is limited per minute); after
+        ``RESERVE_ATTEMPTS`` the upload is allowed, as when the store is down.
+        """
+        async with client.pipeline(transaction=True) as pipe:
+            for _ in range(RESERVE_ATTEMPTS):
+                try:
+                    await pipe.watch(key)
+                    used = int(await pipe.get(key) or 0)
+                    if used + size_bytes > self.daily_bytes:
+                        # Leaving the block resets the pipeline, which unwatches.
+                        return False
+                    cast(_Transaction, pipe).multi()
+                    # The key never exists without its TTL.
+                    pipe.set(key, 0, nx=True, ex=KEY_TTL_SECONDS)
+                    pipe.incrby(key, size_bytes)
+                    await pipe.execute()
+                    return True
+                except WatchError:
+                    continue
+        logger.warning("Upload budget stayed contended; allowing upload")
+        return True
+
     async def reserve(
         self, account: str, size_bytes: int, *, now: datetime | None = None
     ) -> bool:
@@ -76,14 +118,7 @@ class DailyByteBudget:
             client = await self._get_client()
             if client is None:
                 return True
-            # One MULTI transaction: the key never exists without its TTL.
-            async with client.pipeline(transaction=True) as pipe:
-                pipe.set(key, 0, nx=True, ex=KEY_TTL_SECONDS)
-                pipe.incrby(key, size_bytes)
-                _, total = await pipe.execute()
-            allowed = int(total) <= self.daily_bytes
-            if not allowed:
-                await client.decrby(key, size_bytes)
+            allowed = await self._check_and_reserve(client, key, size_bytes)
         except Exception:
             # Fail open: a broken store must not block uploads.
             logger.warning("Upload budget check failed; allowing upload", exc_info=True)
