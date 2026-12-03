@@ -43,6 +43,26 @@ function contrast(a: string | undefined, b: string | undefined): number {
 const light = tokens(":root");
 const dark = { ...light, ...tokens(".dark") };
 
+describe("Plain skin cascade", () => {
+  // The skin must win over the shared @barrelsgd/ui globals and their .dark,
+  // so its blocks have to come later in the file than every @import.
+  const rootAt = css.indexOf(":root {");
+  const darkAt = css.indexOf(".dark {");
+
+  it("places the skin :root block after every shared @import", () => {
+    expect(rootAt).toBeGreaterThan(-1);
+    const imports = [...css.matchAll(/^@import\s.*;$/gmu)];
+    expect(imports.length).toBeGreaterThanOrEqual(3);
+    for (const match of imports) {
+      expect(match.index).toBeLessThan(rootAt);
+    }
+  });
+
+  it("places .dark after :root so dark values win", () => {
+    expect(darkAt).toBeGreaterThan(rootAt);
+  });
+});
+
 describe("Plain skin tokens", () => {
   it("uses the Plain brand values", () => {
     expect(light).toMatchObject({
@@ -53,8 +73,13 @@ describe("Plain skin tokens", () => {
       line: "#e3e3e3",
       blue: "#0a66ff",
       link: "#0a57d6",
+      warning: "#b36b00",
     });
-    expect(dark).toMatchObject({ ground: "#0d0d0f", blue: "#4d94ff" });
+    expect(dark).toMatchObject({
+      ground: "#0d0d0f",
+      blue: "#4d94ff",
+      warning: "#ffb020",
+    });
   });
 
   it("maps the semantic layer onto the account tokens", () => {
@@ -64,6 +89,7 @@ describe("Plain skin tokens", () => {
       "--primary: var(--account-blue)",
       "--muted-foreground: var(--account-muted)",
       "--ring: var(--account-blue)",
+      "--warning: var(--account-warning)",
       "--brand-font-sans: var(--account-font-sans)",
     ]) {
       expect(css).toContain(mapping);
@@ -89,6 +115,11 @@ describe("Plain skin tokens", () => {
       // Focus ring, field borders and the filled primary: 3:1 (non-text).
       expect(contrast(t.blue, t.ground)).toBeGreaterThanOrEqual(3);
       expect(contrast(t["field-line"], t.ground)).toBeGreaterThanOrEqual(3);
+      // Warning meter and warning tiles (non-text, WCAG 1.4.11), on both
+      // grounds the meter and tiles sit on.
+      for (const ground of [t.ground, t.mist]) {
+        expect(contrast(t.warning, ground)).toBeGreaterThanOrEqual(3);
+      }
     });
   }
 });
