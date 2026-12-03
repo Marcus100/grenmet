@@ -23,6 +23,7 @@ def rehearsal_engine(test_database):
     The downgrade drops schemas with CASCADE, which takes locks that any other
     connection to the worker database (a pooled async connection left by an earlier
     test) can deadlock with. A clone nobody else connects to cannot (#2434)."""
+    assert test_database is None
     import psycopg
     from psycopg.conninfo import make_conninfo
     from sqlalchemy import create_engine
