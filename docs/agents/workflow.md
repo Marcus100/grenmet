@@ -187,10 +187,11 @@ pinned to the PR head:
   `Security review:` body line for the head.
 - **Cross-family reviewer:** the family that did **not** write the PR: Codex
   for a Claude-authored PR, Claude for a Codex-authored one; a second opinion
-  at high reasoning effort that reads every changed file in full. Required for
-  `risk:high`, with a clean verdict. Every PR body should say who wrote it,
-  alone on its line: `Author: claude` or `Author: codex` (a `codex/` branch
-  also counts as Codex); the gate requires it for `risk:high`. A review on the head by the Codex GitHub app
+  at high reasoning effort that reads every changed file in full. **Advisory
+  since 3 Dec 2026** (owner: it may review but never blocks a merge); read its
+  findings and verify any "blocking" claim, but never hold a merge for it. Every
+  PR body should say who wrote it, alone on its line: `Author: claude` or
+  `Author: codex` (a `codex/` branch also counts as Codex). A review on the head by the Codex GitHub app
   (`chatgpt-codex-connector[bot]`, not connected yet: #2119) counts when it is APPROVED
   or ends with a clean `Verdict:`; one that requests changes always blocks.
 
@@ -261,6 +262,14 @@ answers to any findings already posted.
 
 ### Cross-family review for risk:high
 
+**Advisory since 3 Dec 2026.** The owner's decision: a Codex review may run and
+its findings are read, but it never blocks a merge and no merge waits for it.
+The hook no longer asks for a `Codex review:` line. The security-reviewer pass
+(the `Security review:` line) stays required for `risk:high` and for agent-rules
+PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
+record as a failure; treat that line as informational until the script is
+updated. The text below is the 28 Nov rule, kept for the reasoning.
+
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a
 Codex review of a Claude-written guard test (#2057) found a blocking gap that
@@ -270,8 +279,7 @@ infrastructure, containers, dependencies, toolchain, agent hooks) also needs a
 review by the **other** family on its head: Codex reviews a Claude-authored PR,
 Claude reviews a Codex-authored PR.
 
-**This review never earns the `Codex review:` body line and changes neither
-owner-merge lane.** A PR that touches an agent-rules or enforcement file stays
+**This review changes neither owner-merge lane.** A PR that touches an agent-rules or enforcement file stays
 owner-merge whatever any review says; an agent does not write a
 `Codex review:` line from a CLI review (the merge hook would otherwise let an
 agent merge its own rule change).
@@ -401,8 +409,8 @@ blind spots. The Codex GitHub connector is not connected to this repository, so
 that line could never be obtained — every agent-rules PR was silently
 unmergeable (#1991, #1853). The owner is the second reviewer until the Codex app
 is connected; connecting it and reverting this section restores the two-reviewer
-bar. The merge hook still asks an agent for both lines, so it refuses an agent
-merge here either way — but that refusal is not proof: the lines are the agent's
+bar. Since 3 Dec 2026 the merge hook asks an agent only for the security line
+and no longer for a Codex line; that check is not proof either: the lines are the agent's
 own statement (see the backstop note below), so it only holds for an agent that
 does not write a line it did not earn. Moving the agent-rules paths into the
 hook's `OWNER_ONLY_PATHS` would make this lane owner-merge unconditionally, as
@@ -551,7 +559,7 @@ current head must equal the pinned sha (base, head and body come from one REST
 call); an unknown base, head, file list or PR body blocks, and `staging` and
 `main` always block. A PR that changes an enforcement file always blocks; one
 that changes an agent-rules file is owner-merge, and the hook blocks an agent
-merge of it while the unobtainable Codex review line is missing — a rule it
+merge of it while the security review line for the head is missing — a rule it
 states, not one it can prove, since the lines are self-attested
 (see [Merging into dev](#merging-into-dev)). The
 REST merge is accepted in one shape only, under the same rules:
