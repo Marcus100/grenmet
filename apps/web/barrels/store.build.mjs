@@ -108,6 +108,18 @@ export const EMPTY_MESSAGE = "Nothing here yet";
 // newsletter sign-up on this page, the only sign-up the site has.
 export const NOTIFY_HREF = "#newsletter";
 
+/** Fail the build on a catalogue the store cannot show honestly. */
+export function assertStoreCatalogue({ apps }) {
+  const listed = apps.filter((app) => app.id !== SELF_ID);
+  if (!listed.some((app) => app.status === "live"))
+    throw new Error("The app catalogue has no live apps for the store");
+  if (!listed.some((app) => app.id === FEATURED.id && app.url))
+    throw new Error(`The featured app ${FEATURED.id} is missing or has no url`);
+  for (const app of apps)
+    if (app.url && !app.url.startsWith("https://"))
+      throw new Error(`${app.id} url is not https: ${app.url}`);
+}
+
 const tile = (app, tiles) =>
   `<span aria-hidden="true" class="app-tile app-tile-${tiles[app.id] ?? "neutral"}"><svg focusable="false" viewBox="0 0 24 24">${
     GLYPHS[APP_GLYPH[app.id] ?? CATEGORY_GLYPH[app.category] ?? "bars"]
@@ -119,7 +131,7 @@ const searchText = (app, label) =>
 
 const liveRow = (app, label, tiles) => {
   const verb = app.kind === "pwa" ? "Get" : "Open";
-  return `<li class="app-row" data-app-id="${app.id}" data-search="${searchText(app, label)}">
+  return `<li class="app-row" data-app-id="${escapeHtml(app.id)}" data-search="${searchText(app, label)}">
 ${tile(app, tiles)}
 <div class="app-text"><h4>${escapeHtml(app.name)}</h4>${summary(app)}</div>
 ${
@@ -132,7 +144,7 @@ ${
 </li>`;
 };
 const soonCard = (app, label, tiles) =>
-  `<li class="soon-card" data-app-id="${app.id}" data-search="${searchText(app, label)}">
+  `<li class="soon-card" data-app-id="${escapeHtml(app.id)}" data-search="${searchText(app, label)}">
 ${tile(app, tiles)}
 <h4>${escapeHtml(app.name)}</h4>${summary(app)}
 <p class="status status-soon">Coming soon</p>
@@ -150,8 +162,8 @@ const groups = (section, apps, categories, render, listClass) =>
         inGroup.length > 0
           ? `<ul class="${listClass}">${inGroup.map((app) => render(app, label)).join("\n")}</ul>`
           : `<p class="empty">${EMPTY_MESSAGE}</p>`;
-      return `<div class="store-group" data-category="${id}">
-<h3 id="${section}-${id}">${escapeHtml(label)}</h3>
+      return `<div class="store-group" data-category="${escapeHtml(id)}">
+<h3 id="${escapeHtml(`${section}-${id}`)}">${escapeHtml(label)}</h3>
 ${body}
 </div>`;
     })
@@ -164,7 +176,7 @@ export function renderStore({ apps, categories }, tiles) {
   const soon = listed.filter((app) => app.status === "soon");
   const featured = live.find((app) => app.id === FEATURED.id && app.url);
   const featuredBody = featured
-    ? `<article class="featured-card" data-app-id="${featured.id}">
+    ? `<article class="featured-card" data-app-id="${escapeHtml(featured.id)}">
 ${tile(featured, tiles)}
 <p class="eyebrow">${escapeHtml(featured.name)}</p>
 <h3>${escapeHtml(FEATURED.headline)}</h3>
@@ -180,6 +192,7 @@ ${featuredBody}
 </section>
 <section aria-labelledby="available-title" class="section" id="available">
 <h2 id="available-title">Available now</h2>
+<p class="no-match" hidden>No apps match</p>
 ${emptyOr(
   live,
   groups(
@@ -193,6 +206,7 @@ ${emptyOr(
 </section>
 <section aria-labelledby="soon-title" class="section" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
+<p class="no-match" hidden>No apps match</p>
 <p>Not ready yet. Notify me signs you up to our newsletter, where each app is announced when it opens.</p>
 ${emptyOr(
   soon,

@@ -625,6 +625,10 @@ body:has(.privacy-open:not([hidden])) {
 .hero > .store-search {
   grid-column: 1 / -1;
 }
+.no-match {
+  margin: 0;
+  font-weight: var(--barrels-weight-semibold);
+}
 .empty {
   margin: 0;
   color: var(--barrels-muted);
@@ -756,7 +760,9 @@ body:has(.privacy-open:not([hidden])) {
   background: var(--barrels-ground);
 }
 .app-row[hidden],
-.soon-card[hidden] {
+.soon-card[hidden],
+.store-group[hidden],
+.no-match[hidden] {
   display: none;
 }
 .business {

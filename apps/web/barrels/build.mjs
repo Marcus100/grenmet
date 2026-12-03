@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv } from "node:process";
 import {
+  assertStoreCatalogue,
   launcherTiles,
   loadCatalogue,
   renderStore,
@@ -42,6 +43,7 @@ export const NOINDEX_ROBOTS =
   /<meta\b(?=[^>]*\bname=["']robots["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/iu;
 // The store sections of the home page, from the shared app catalogue.
 const appCatalogue = await loadCatalogue();
+assertStoreCatalogue(appCatalogue);
 partials.store = renderStore(appCatalogue, launcherTiles());
 const publicUrls = [];
 const indexablePages = [];

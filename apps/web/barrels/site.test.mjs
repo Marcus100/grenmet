@@ -468,8 +468,15 @@ test("unknown paths get a real not-found page, not the homepage", () => {
 });
 
 // The store home is built from the shared app catalogue (#2475).
-const { EMPTY_MESSAGE, NOTIFY_HREF, SELF_ID, loadCatalogue, renderStore } =
-  await import("./store.build.mjs");
+const {
+  EMPTY_MESSAGE,
+  NOTIFY_HREF,
+  SELF_ID,
+  assertStoreCatalogue,
+  launcherTiles,
+  loadCatalogue,
+  renderStore,
+} = await import("./store.build.mjs");
 const appCatalogue = await loadCatalogue();
 const storeApps = appCatalogue.apps.filter((app) => app.id !== SELF_ID);
 const LIVE_ROW = /<li class="app-row" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
@@ -480,6 +487,9 @@ const REDIRECT_PRODUCTS = /^\/products \/ 301$/mu;
 const REDIRECT_PRODUCTS_SLASH = /^\/products\/ \/ 301$/mu;
 const STORE_ONE_COLUMN = /\.app-rows,\n\.soon-cards \{[^}]*minmax\(0, 1fr\)/u;
 const STORE_HIDDEN_RULE = /\.app-row\[hidden\],\n\.soon-card\[hidden\]/u;
+const NO_LIVE_ERROR = /no live apps/u;
+const FEATURED_ERROR = /featured app/u;
+const HTTPS_ERROR = /not https/u;
 const ROW_LINK =
   /<a class="button-link app-action" href="([^"]+)">(Open|Get)</u;
 
@@ -565,6 +575,61 @@ test("empty sections stay on the page with a plain message", () => {
   // A category with no live apps keeps its heading in the built page.
   const html = read("index.html");
   assert.ok(html.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+});
+
+test("tile colours are read from the launcher, not silently neutral", () => {
+  const tiles = launcherTiles();
+  assert.equal(
+    tiles.printix,
+    "green",
+    "printix is the launcher's success tile"
+  );
+  assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
+  const html = read("index.html");
+  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
+  assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
+});
+
+test("the build refuses a catalogue with no live apps, no featured app or a non-https url", () => {
+  const featured = appCatalogue.apps.find((app) => app.id === "weather");
+  assert.doesNotThrow(() => assertStoreCatalogue(appCatalogue));
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.status !== "live"),
+      }),
+    NO_LIVE_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.id !== "weather"),
+      }),
+    FEATURED_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: [
+          ...appCatalogue.apps,
+          { ...featured, id: "events", url: "http://events.example" },
+        ],
+      }),
+    HTTPS_ERROR
+  );
+});
+
+test("search hides unmatched groups and says when a section has no match", () => {
+  const html = read("index.html");
+  assert.equal(
+    (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
+      .length,
+    2
+  );
+  const script = read("store.mjs");
+  assert.ok(script.includes("group.hidden"), "groups hide during a search");
+  assert.ok(script.includes('".no-match"'), "no-match line toggles");
 });
 
 test("old products address redirects to the store home", () => {
