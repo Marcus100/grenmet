@@ -6,6 +6,8 @@ Accepted (2026-07-08)
 
 Amended by ADR-0032: the canonical observation store and per-station-hour publish gate now live in the monorepo (eregister database); decision 1's "integration is configuration, not code" no longer holds.
 
+Amended 2026-12-02 (owner decision of 29 Nov 2026, #2221): SURFACE does not publish station 78958 under its identifier; eRegister is the only publisher (ADR-0032 amendment).
+
 ## Context
 
 Observations were entered into SURFACE (national archive) and wis2box (WMO WIS2
