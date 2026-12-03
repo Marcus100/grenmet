@@ -14,7 +14,10 @@ const sources = {
   "barrels.md": ["apps/web/barrels/brand.css"],
   "commit.md": ["apps/web/commit/src/styles/tailwind.css"],
   "bookings.md": ["packages/ui/src/styles/globals.css"],
-  "account.md": ["packages/ui/src/styles/globals.css"],
+  "account.md": [
+    "packages/ui/src/styles/globals.css",
+    "apps/web/account/src/app/globals.css",
+  ],
   "gaa-admin.md": [
     "packages/gms/src/styles/foundation.css",
     "apps/web/gaa-admin/src/app/globals.css",

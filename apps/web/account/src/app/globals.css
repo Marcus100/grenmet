@@ -6,3 +6,79 @@
 /* Tailwind v4 only auto-scans this app's own source; scan the shared package
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
+
+/* Barrels "Plain" skin for the account app (owner decision 3 Dec 2026).
+   Values come from apps/web/barrels/brand.css. They are account-scoped
+   (--account-*) and only remap this app's semantic layer, so the shared
+   @barrelsgd/ui defaults and every other app stay as they are. Dark follows
+   the `.dark` class that next-themes sets (System follows the device). Both
+   blocks sit after the shared imports so they win over the shared `.dark`. */
+:root {
+  --account-ground: #ffffff;
+  --account-ink: #111111;
+  --account-muted: #5c5c5c;
+  --account-mist: #f5f5f5;
+  --account-line: #e3e3e3;
+  --account-field-line: #767676;
+  --account-blue: #0a66ff;
+  --account-on-blue: #ffffff;
+  --account-link: #0a57d6;
+  --account-positive: #00843d;
+  --account-negative: #cc0033;
+  --account-on-status: #ffffff;
+  --account-font-sans:
+    var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --brand-font-sans: var(--account-font-sans);
+  --background: var(--account-ground);
+  --foreground: var(--account-ink);
+  --card: var(--account-ground);
+  --card-foreground: var(--account-ink);
+  --popover: var(--account-ground);
+  --popover-foreground: var(--account-ink);
+  --primary: var(--account-blue);
+  --primary-foreground: var(--account-on-blue);
+  --secondary: var(--account-mist);
+  --secondary-foreground: var(--account-ink);
+  --muted: var(--account-mist);
+  --muted-foreground: var(--account-muted);
+  --accent: var(--account-mist);
+  --accent-foreground: var(--account-ink);
+  --destructive: var(--account-negative);
+  --destructive-foreground: var(--account-on-status);
+  --success: var(--account-positive);
+  --success-foreground: var(--account-on-status);
+  --info: var(--account-link);
+  --info-foreground: var(--account-on-blue);
+  --primary-soft: var(--account-mist);
+  --primary-soft-foreground: var(--account-link);
+  --border: var(--account-line);
+  --input: var(--account-field-line);
+  --ring: var(--account-blue);
+  --sidebar: var(--account-ground);
+  --sidebar-foreground: var(--account-ink);
+  --sidebar-primary: var(--account-blue);
+  --sidebar-primary-foreground: var(--account-on-blue);
+  --sidebar-accent: var(--account-mist);
+  --sidebar-accent-foreground: var(--account-ink);
+  --sidebar-border: var(--account-line);
+  --sidebar-ring: var(--account-blue);
+}
+
+.dark {
+  --account-ground: #0d0d0f;
+  --account-ink: #ffffff;
+  --account-muted: #c9c9c9;
+  --account-mist: #1a1a1d;
+  --account-line: #2e2e33;
+  --account-field-line: #8a8a8a;
+  --account-blue: #4d94ff;
+  --account-on-blue: #0d0d0f;
+  --account-link: #4d94ff;
+  --account-positive: #3ecf7a;
+  --account-negative: #ff6b81;
+  --account-on-status: #0d0d0f;
+
+  --popover: var(--account-mist);
+  color-scheme: dark;
+}
