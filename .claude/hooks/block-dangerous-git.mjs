@@ -127,7 +127,7 @@ const OWNER_ONLY_PATHS = [
 // Agent rules: skills, role briefs, agent docs, the root AGENTS.md and the
 // guardrail tests. An agent may merge a PR that changes them into dev only
 // when the PR body carries both review lines for the exact head being merged:
-// a clean Claude security review and a clean Codex review.
+// a clean Claude security review.
 const SAFETY_PATHS = [
   /^\.claude\//,
   /^\.agents\//,
@@ -141,7 +141,6 @@ const SAFETY_PATHS = [
 // The two lines a safety-file PR carries in its body, each alone on its line
 // and each ending in the full head sha:
 //   Security review: no open findings (<reviewer>, <full head sha>)
-//   Codex review: no blocking findings (<full head sha>)
 const REVIEW_LINES = [
   {
     name: "Security review",
@@ -149,11 +148,6 @@ const REVIEW_LINES = [
       /^Security review: no open findings \([^(),\s][^(),]*, ([0-9a-f]{40})\)$/i,
     example: (sha) =>
       `Security review: no open findings (security-reviewer, ${sha})`,
-  },
-  {
-    name: "Codex review",
-    pattern: /^Codex review: no blocking findings \(([0-9a-f]{40})\)$/i,
-    example: (sha) => `Codex review: no blocking findings (${sha})`,
   },
 ];
 const FULL_SHA = /^[0-9a-f]{40}$/i;

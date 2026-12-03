@@ -82,9 +82,10 @@ const codexLine = (sha = HEAD_SHA) =>
 const bothLines = (sha = HEAD_SHA) => `${securityLine(sha)}\n${codexLine(sha)}`;
 const NO_REVIEW_LINES = /without both review lines/u;
 const NEEDS_SECURITY_LINE = /needs: Security review: no open findings/u;
-const NEEDS_CODEX_LINE = /needs: Codex review: no blocking findings/u;
-const NEEDS_BOTH_LINES =
-  /needs: Security review: no open findings .* and Codex review: no blocking findings/u;
+// Owner decision, 3 Dec 2026: a Codex review is advisory and never gates a
+// merge, so the security line is the only line the hook asks for. A Codex line
+// in a body is ignored, whatever it says.
+const NEEDS_BOTH_LINES = NEEDS_SECURITY_LINE;
 const SHORT_SHA = /short sha/u;
 const UNKNOWN_BODY = /unknown PR body/u;
 const NEVER_PUSH = /agents never push dev, staging or main/u;
@@ -540,13 +541,20 @@ test("block-dangerous-git: a safety-file PR merges into dev only with both revie
     // Refused: no line at all.
     assert.match(blocked(files, "## Summary"), NEEDS_BOTH_LINES, file);
     // Refused: only one of the two reviews is recorded.
-    assert.match(blocked(files, securityLine()), NEEDS_CODEX_LINE, file);
+    assert.equal(
+      findBlockedPattern(merge, baseIs("dev", files, securityLine())),
+      undefined,
+      file
+    );
     assert.match(blocked(files, codexLine()), NEEDS_SECURITY_LINE, file);
     // Refused: a line was written for an earlier head.
     assert.match(blocked(files, bothLines(OTHER_SHA)), NEEDS_BOTH_LINES, file);
-    assert.match(
-      blocked(files, `${securityLine()}\n${codexLine(OTHER_SHA)}`),
-      NEEDS_CODEX_LINE,
+    assert.equal(
+      findBlockedPattern(
+        merge,
+        baseIs("dev", files, `${securityLine()}\n${codexLine(OTHER_SHA)}`)
+      ),
+      undefined,
       file
     );
     assert.match(
@@ -773,7 +781,7 @@ test("block-dangerous-git: each review line is exact and bound to the full head 
   ]) {
     assert.match(blocked(`${line}\n${codexLine()}`), NEEDS_SECURITY_LINE, line);
   }
-  // A Codex line that is not exactly the line, beside a good security line.
+  // A Codex line is advisory: any wording, or none, beside a good security line.
   for (const line of [
     "",
     "Codex review: no blocking findings",
@@ -785,9 +793,16 @@ test("block-dangerous-git: each review line is exact and bound to the full head 
     `${codexLine()} pending`,
     `Waiting for ${codexLine()}`,
   ]) {
-    assert.match(blocked(`${securityLine()}\n${line}`), NEEDS_CODEX_LINE, line);
+    assert.equal(
+      findBlockedPattern(
+        merge,
+        baseIs("dev", files, `${securityLine()}\n${line}`)
+      ),
+      undefined,
+      line
+    );
   }
-  // The two lines on one line are neither line.
+  // The security line must be alone on its line.
   assert.match(blocked(`${securityLine()} ${codexLine()}`), NEEDS_BOTH_LINES);
   // A short sha cannot be matched against the lines, even ones that repeat it.
   const short = HEAD_SHA.slice(0, 7);
@@ -832,10 +847,10 @@ test("block-dangerous-git: each review line is exact and bound to the full head 
     );
   }
   assert.deepEqual(missingReviewLines(bothLines(), HEAD_SHA), []);
-  assert.deepEqual(missingReviewLines(securityLine(), HEAD_SHA), [codexLine()]);
+  assert.deepEqual(missingReviewLines(securityLine(), HEAD_SHA), []);
   assert.deepEqual(missingReviewLines(codexLine(), HEAD_SHA), [securityLine()]);
-  assert.equal(missingReviewLines(bothLines(), undefined).length, 2);
-  assert.equal(missingReviewLines(null, HEAD_SHA).length, 2);
+  assert.equal(missingReviewLines(bothLines(), undefined).length, 1);
+  assert.equal(missingReviewLines(null, HEAD_SHA).length, 1);
 });
 
 test("block-dangerous-git: looks up the PR body for the PR and repo named", () => {
@@ -919,14 +934,14 @@ test("block-dangerous-git: the REST merge meets the same rules as gh pr merge", 
     String(findBlockedPattern(merge, baseIs("staging"))),
     OWNER_MERGES_STAGING
   );
-  // Safety files: both review lines for the head, or no merge.
+  // Safety files: the security review line for the head, or no merge.
   assert.equal(
     findBlockedPattern(merge, baseIs("dev", safety, bothLines())),
     undefined
   );
-  assert.match(
-    String(findBlockedPattern(merge, baseIs("dev", safety, securityLine()))),
-    NEEDS_CODEX_LINE
+  assert.equal(
+    findBlockedPattern(merge, baseIs("dev", safety, securityLine())),
+    undefined
   );
   assert.match(
     String(findBlockedPattern(merge, baseIs("dev", safety, codexLine()))),

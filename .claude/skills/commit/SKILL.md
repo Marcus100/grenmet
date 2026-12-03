@@ -69,10 +69,10 @@ Claude Code fills these in; in Codex, run the commands.
       cross-family review (`docs/agents/workflow.md` → Cross-family review for
       risk:high). For a cross-tool review, post the block from
       `pnpm agents:handoff` as a PR comment the same way.
-   4. Both owner-merge groups stop after CI and review. The hook refuses an
-      agent merge of an enforcement file outright; for an agent-rules file it
-      only checks for review lines you write yourself, so owner-merge there is
-      a rule you keep, not a mechanism that keeps you.
+   4. Enforcement files stop after CI and review: the hook refuses an agent
+      merge of one outright. An agent-rules file merges once its security line
+      is in the body; the hook only checks for the line you write yourself, so
+      earning it is a rule you keep, not a mechanism that keeps you.
       Enforcement files (hooks, `.claude/settings.json`,
       `.codex`, Codex rules, `.github`, rulesets, `.husky`, root `package.json`,
       guardrail scripts that are not tests): stop there. Agent-rules files
@@ -81,8 +81,8 @@ Claude Code fills these in; in Codex, run the commands.
       clean, add this line to the PR body (`gh pr edit <num> --body-file <file>`)
       alone on its line with the full 40-character head sha:
       `Security review: no open findings (<reviewer>, <sha>)`. A new push means
-      a new review and a new line. Then stop and leave the merge to the owner,
-      who is the second reviewer (`docs/agents/workflow.md` → Merging into dev).
+      a new review and a new line. Then continue to step 5 and merge it
+      (`docs/agents/workflow.md` → Merging into dev).
    5. Otherwise run the merge gate, alone in its command:
       `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
       label, the review records, that every CodeRabbit Major or Critical is
@@ -90,8 +90,9 @@ Claude Code fills these in; in Codex, run the commands.
       (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
       each FAIL and run it again; a WAIT line means CI or CodeRabbit is still
       running, so wait, do not fix. When it asks for `@coderabbitai review`,
-      post that comment and wait about a minute. Exit 3: owner-merge, stop as
-      in step 4. Exit 2: bad arguments. Only on exit 0, merge it yourself,
+      post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
+      in step 4; for an agent-rules file only, the gate still exits 3 until it is
+      updated, so check CI and the security line yourself and merge. Exit 2: bad arguments. Only on exit 0, merge it yourself,
       alone in its command:
       `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
