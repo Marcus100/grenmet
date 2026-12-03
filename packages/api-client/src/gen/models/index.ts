@@ -4441,11 +4441,13 @@ export type {
   EventsClaimTicketsResponse,
   EventsClaimTicketsResponses,
   EventsClaimTicketsStatus201,
+  EventsClaimTicketsStatus400,
   EventsClaimTicketsStatus401,
   EventsClaimTicketsStatus404,
   EventsClaimTicketsStatus409,
   EventsClaimTicketsStatus422,
   EventsClaimTicketsStatus429,
+  EventsClaimTicketsStatus503,
 } from "./EventsClaimTickets.js";
 export type {
   EventsCloseTillBody,

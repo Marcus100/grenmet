@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
 import { createFunnel } from "@barrelsgd/ui/lib/funnel-analytics";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { Check, Clock, Minus, Plus, Ticket } from "lucide-react";
@@ -11,6 +12,7 @@ import { useMemberAction } from "@/components/community/use-member-action";
 import { claimTickets } from "@/data/actions";
 import { money } from "@/domain/money";
 import type { EventDetail, Money, MyOrder, RefundTerms } from "@/domain/types";
+import { env } from "@/env";
 import { formatTime } from "@/lib/datetime";
 import { goToCheckout } from "@/lib/navigation";
 import { formatPrice, safeCheckoutUrl } from "@/lib/orders";
@@ -85,6 +87,11 @@ export function TicketClaim({
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const { error, pending, perform } = useMemberAction();
+  // Cloudflare Turnstile (#2349): the API checks the token while its switch is
+  // on. Tokens are single-use, so the widget is reset after every submit; a
+  // retry of an order already started replays it without a new check.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   // One key per distinct selection: a retry of the same basket reuses it so a
   // double click or a dropped response converges on a single order.
   const attempt = useRef<{ key: string; signature: string } | null>(null);
@@ -132,7 +139,10 @@ export function TicketClaim({
 
   async function submit() {
     setOutcome(null);
-    const result = await perform(() => claimTickets(slug, chosen, keyFor()));
+    const key = keyFor();
+    const token = turnstileToken ?? undefined;
+    const result = await perform(() => claimTickets(slug, chosen, key, token));
+    setTurnstileReset((count) => count + 1);
     if (!result.ok) {
       // The server said this attempt is over (payment unavailable or expired):
       // start over. Any other failure keeps the key, so a retry replays the order.
@@ -213,6 +223,11 @@ export function TicketClaim({
       {tiers.some((tier) => tier.price.amountMinor > 0) ? (
         <RefundTermsLine terms={refundTerms} />
       ) : null}
+      <Turnstile
+        onToken={setTurnstileToken}
+        resetKey={turnstileReset}
+        siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+      />
       <div className={ACTION_BLOCK_CLASS} data-buy-bar="">
         <p className="text-body flex items-baseline justify-between gap-3">
           <span className="font-medium" data-testid="ticket-summary">

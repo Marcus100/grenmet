@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-311 variables.
+313 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -139,6 +139,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EVENTS_REFUND_CUTOFF_HOURS` | api: events | no | no | `48` |
 | `EVENTS_SESSION_COOKIE_NAME` | web: events | no | no | `"events_session"` |
 | `EVENTS_SSO_CLIENT_SECRET` | api: auth; web: events | yes | no | hidden (secret) |
+| `EVENTS_TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
+| `EVENTS_TURNSTILE_HOSTNAMES` | api: turnstile | no | no | `"events.barrels.gd,events.staging.barrels.gd"` |
 | `FIRST_SUPERUSER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
 | `FIRST_SUPERUSER_PASSWORD` | api: settings | yes | always (api: settings); outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `FLIGHTS_CACHE_TTL_SECONDS` | api: flights | no | no | computed |
@@ -205,7 +207,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SENTRY_DSN` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | unset |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | `"development"` |
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, gms, mbia, signal | no | no | `""` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
 | `NODE_ENV` | web: auth | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |

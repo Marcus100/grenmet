@@ -295,6 +295,8 @@ the API image and the local source mount contain the same migration assets.
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`, `SUBSCRIPTIONS_RESEND_MINUTES` | Confirmation link lifetime (7) and the window in which a pending address is not mailed again (10) |
 | `NEWSLETTER_DIGEST_ENABLED` | Worker: the daily climate newsletter at 07:30 Grenada (ADR-0052, `src/worker/newsletter_digest.py`; default `false`, the job then queues nothing). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `worker` service only. Switch off by setting it to `false` (or deleting it) and redeploying |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
+| `EVENTS_TURNSTILE_ENABLED` | API: Cloudflare Turnstile on the Events ticket claim (`POST /api/v1/events/listings/{slug}/orders`, issue #2349, `src/turnstile.py`). Default `false`: no check. Separate from `TURNSTILE_ENABLED`, which never turns it on. `true`: a missing or rejected `turnstile_token` is 400 "Verification failed" before any stock is held, verified with `TURNSTILE_SECRET_KEY` (503 while that is unset); a replay of an order already started with the same `Idempotency-Key` is not checked again. Pairs with the events app's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Deployed: GitHub environment **variable** of the same name (empty or unset is `false`; anything else fails the deploy preflight), passed to the `api` service only. The owner turns it on only after confirming the Cloudflare site key's widget lists the events hostname (`events.barrels.gd` and the staging events host), or every claim is refused |
+| `EVENTS_TURNSTILE_HOSTNAMES` | API, optional: comma-separated hostnames an Events claim token may have been solved on. Default `events.barrels.gd,events.staging.barrels.gd`. While `EVENTS_TURNSTILE_ENABLED` is on, Cloudflare's answer must name one of them (`hostname`, compared without case); another host (a token solved on a different site that shares the platform key) or no hostname is 400 "Verification failed". Deployed: optional; empty keeps the default, and the deploy preflight refuses anything but lower-case hostnames. `deploy.yml` does not pass a GitHub variable for it yet, so the default applies |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally |
@@ -637,6 +639,7 @@ Barrels Events. No database; the Events API is called from the server at `AUTH_A
 | `EVENTS_SSO_CLIENT_SECRET` | Same value as the API's; 32+ characters; empty keeps sign-in off |
 | `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | The visitor-address pair (see the FastAPI table) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical address for absolute links (run time; default `http://localhost:3009`) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional Cloudflare Turnstile site key for the ticket claim (run time). Empty: no widget and the claim is sent without a token (fine while the API has `EVENTS_TURNSTILE_ENABLED` off). Set: the widget's token goes with each claim and the widget resets after every submit |
 | `NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY` / `_HOST` / `_ENABLED` | Optional cookieless funnel events, off unless the key is set (see [Funnel analytics](#funnel-analytics-bookings-events-account)) |
 
 ### MBIA (`apps/web/mbia/.env.local`, optional)
@@ -1244,6 +1247,8 @@ when the value is empty.
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
+| `EVENTS_TURNSTILE_ENABLED` | variable (`true`/`false`, empty is `false`) | api only. Set only once the Turnstile site key allows the events hostname |
+| `EVENTS_TURNSTILE_HOSTNAMES` | not passed by `deploy.yml` (the API default lists the production and staging Events hosts); render-env.py checks it if set | api only |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE`, `PAYMENTS_WIPAY_METHOD`, `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | variables (optional; blank takes the app default, render-env.py checks them) | API only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |

@@ -223,7 +223,10 @@ async def test_turnstile_survives_non_ascii_secret_header(
     seen: list[str | None] = []
 
     async def fake_verify(
-        _token: str | None, ip: str | None, _secret: str | None = None
+        _token: str | None,
+        ip: str | None,
+        _secret: str,
+        _hostnames: frozenset[str] | None = None,
     ) -> turnstile.TurnstileOutcome:
         seen.append(ip)
         return turnstile.TurnstileOutcome.PASSED
@@ -254,7 +257,10 @@ async def _turnstile_ip(
     seen: list[str | None] = []
 
     async def fake_verify(
-        _token: str | None, ip: str | None, _secret: str | None = None
+        _token: str | None,
+        ip: str | None,
+        _secret: str,
+        _hostnames: frozenset[str] | None = None,
     ) -> turnstile.TurnstileOutcome:
         seen.append(ip)
         return turnstile.TurnstileOutcome.PASSED

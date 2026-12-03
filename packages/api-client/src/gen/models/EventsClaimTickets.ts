@@ -30,6 +30,12 @@ export type EventsClaimTicketsStatus201 = OrderPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsClaimTicketsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsClaimTicketsStatus401 = ApiError;
 
 /**
@@ -52,6 +58,12 @@ export type EventsClaimTicketsStatus422 = ValidationErrorResponse;
 
 export type EventsClaimTicketsStatus429 = ApiError | ErrorMessage;
 
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type EventsClaimTicketsStatus503 = ApiError;
+
 export type EventsClaimTicketsBody = OrderCreate;
 
 export type EventsClaimTicketsOptions = {
@@ -63,11 +75,13 @@ export type EventsClaimTicketsOptions = {
 
 export type EventsClaimTicketsResponses = {
   "201": EventsClaimTicketsStatus201;
+  "400": EventsClaimTicketsStatus400;
   "401": EventsClaimTicketsStatus401;
   "404": EventsClaimTicketsStatus404;
   "409": EventsClaimTicketsStatus409;
   "422": EventsClaimTicketsStatus422;
   "429": EventsClaimTicketsStatus429;
+  "503": EventsClaimTicketsStatus503;
 };
 
 /**
