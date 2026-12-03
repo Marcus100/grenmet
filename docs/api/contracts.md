@@ -225,7 +225,7 @@ site key), never a secret. Superusers manage sites through
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).
   Superuser with a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
-  worker's outbox drain. 409 while the app is not in `LAUNCHED_APPS`.
+  worker's outbox drain. 409 while the app is not in `LAUNCHED_APPS`, and 409 while a send for that app is still queued. Every call is audited.
 - Notify me when a coming-soon app opens (additive, #2475): `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
   (`subscriptionsNotifyWhenAppOpens`, body `{email, turnstile_token}`, 202 with the same reply for every address).
   Only ids the catalogue marks `soon` are accepted; a live, hidden or unknown id gets 404. Each app has its own

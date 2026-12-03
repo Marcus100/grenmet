@@ -42,3 +42,14 @@ class AppOpenNotLaunchedError(AppException):
             "name or link to send.",
             status.HTTP_409_CONFLICT,
         )
+
+
+class AppOpenAlreadyQueuedError(AppException):
+    """A "now open" send for this app is still queued. Wait for it to finish."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A now-open send for this app is already queued. Wait for it to finish "
+            "before requesting another.",
+            status.HTTP_409_CONFLICT,
+        )

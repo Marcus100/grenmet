@@ -27,8 +27,10 @@ const PY_MAP_HEADER = "COMING_SOON_APP_NAMES: dict[str, str] = {";
 const PY_ENTRY = /^\s+"([a-z0-9-]+)": "([^"]+)",$/gmu;
 // `    "id": LaunchedApp(name="Name", url="https://..."),` inside LAUNCHED_APPS.
 const PY_LAUNCHED_HEADER = "LAUNCHED_APPS: dict[str, LaunchedApp] = {";
+// Written multi-line too: ruff wraps a long entry over several lines.
 const PY_LAUNCHED_ENTRY =
-  /^\s+"([a-z0-9-]+)": LaunchedApp\(name="([^"]+)", url="([^"]+)"\),$/gmu;
+  /^\s+"([a-z0-9-]+)": LaunchedApp\(\s*name="([^"]+)",\s*url="([^"]+)",?\s*\),/gmu;
+const PY_ENTRY_LINE = /^\s+"[a-z0-9-]+": /gmu;
 const URL_FIELD = /url: "([^"]+)"/u;
 
 const parseStatuses = (text) =>
@@ -66,6 +68,13 @@ const parseLaunched = (text) =>
       (m) => [m[1], { name: m[2], url: m[3] }]
     )
   );
+
+// Non-vacuous: every `LaunchedApp(` in the map body must parse to an entry, so a
+// wrapped or reformatted entry cannot silently vanish from the check.
+const countLaunchedCalls = (text) =>
+  (pythonBody(text, PY_LAUNCHED_HEADER).match(/LaunchedApp\(/gu) ?? []).length;
+const countSoonLines = (text) =>
+  (pythonBody(text, PY_MAP_HEADER).match(PY_ENTRY_LINE) ?? []).length;
 
 const parseUrls = (text) => {
   const urls = new Map();
@@ -119,4 +128,44 @@ test("a launched app is live in the catalogue, with its name and URL", () => {
     assert.equal(app.name, names.get(id), `launched name drift for ${id}`);
     assert.equal(app.url, urls.get(id), `launched URL drift for ${id}`);
   }
+});
+
+test("the launched map parses every entry it holds", () => {
+  const text = read(WAITLIST_PY);
+  const launched = parseLaunched(text);
+  assert.equal(countLaunchedCalls(text), launched.size);
+  // The soon map must parse fully too, or the drift check above is vacuous.
+  assert.equal(countSoonLines(text), parsePythonMap(text).size);
+  assert.ok(parsePythonMap(text).size > 0, "no soon ids parsed");
+});
+
+test("every soon id is in the catalogue with a name and a status", () => {
+  const statuses = parseStatuses(read(STATUS_TS));
+  const names = parseNames(read(CATALOGUE_TS));
+  for (const id of parsePythonMap(read(WAITLIST_PY)).keys()) {
+    assert.equal(
+      statuses.get(id),
+      "soon",
+      `${id} is not soon in the catalogue`
+    );
+    assert.ok(names.has(id), `no catalogue entry for soon id ${id}`);
+  }
+});
+
+test("a wrapped launched entry parses and is counted", () => {
+  // The real map is empty today, so exercise the wrapped form on a fixture.
+  const fixture = [
+    "LAUNCHED_APPS: dict[str, LaunchedApp] = {",
+    '    "events": LaunchedApp(',
+    '        name="Events",',
+    '        url="https://events.barrels.gd",',
+    "    ),",
+    "}",
+  ].join("\n");
+  const launched = parseLaunched(fixture);
+  assert.deepEqual(launched.get("events"), {
+    name: "Events",
+    url: "https://events.barrels.gd",
+  });
+  assert.equal(countLaunchedCalls(fixture), launched.size);
 });

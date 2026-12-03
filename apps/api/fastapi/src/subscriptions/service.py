@@ -310,6 +310,11 @@ async def _mark_unsubscribed(
     row.unsubscribed_at = now
     row.updated_at = now
     row.email = None
+    # A queued "now open" mail of this row must not go out (#2495). Local import:
+    # app_open imports this module.
+    from . import app_open
+
+    await app_open.release_queued_mail(session, row)
 
 
 async def _unsubscribe_row(

@@ -5,21 +5,28 @@ overlap, suppressed addresses skipped, a working one-click unsubscribe, a dry ru
 that sends nothing, the list name surviving launch, and the admin route.
 """
 
+import json
 import uuid
+from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.audit.models import AuditEntry
 from src.database import async_session_factory
 from src.email_layout import CARD_TEMPLATE
-from src.notifications import dispatch
+from src.notifications import address_log, dispatch
 from src.notifications import service as notification_service
-from src.notifications.models import OutboundEmail, SuppressionReason
+from src.notifications.models import (
+    OutboundEmail,
+    OutboundEmailStatus,
+    SuppressionReason,
+)
 from src.subscriptions import app_open, app_waitlist, constants, service
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
@@ -89,6 +96,18 @@ async def _mails(db: AsyncSession, address: str) -> list[OutboundEmail]:
                 )
             )
         ).all()
+    )
+
+
+async def _queued_count(db: AsyncSession, row_id: uuid.UUID) -> int:
+    db.expire_all()
+    return int(
+        await db.scalar(
+            select(func.count(OutboundEmail.id)).where(
+                OutboundEmail.dedupe_key == _key(row_id)
+            )
+        )
+        or 0
     )
 
 
@@ -227,7 +246,9 @@ async def test_the_mail_carries_a_working_one_click_unsubscribe(
     # An unsubscribed row stays unsubscribed and is never mailed by a later run.
     await app_open.send_batch(db_async, _message())
     await db_async.commit()
-    assert len(await _mails(db_async, address)) == 1
+    # The one mail queued before the unsubscribe is still the only one for the row.
+    row = await _row(db_async, address)
+    assert await _queued_count(db_async, row.id) == 1
 
 
 async def test_dry_run_reports_counts_and_sends_nothing(
@@ -330,3 +351,229 @@ async def test_the_list_name_survives_launch(
 def test_a_cap_of_three_is_the_sign_up_limit() -> None:
     # The production limiter (not the per-test fake): three sign-up mails an hour.
     assert service.APP_NOTICE_EMAIL_LIMIT._max == 3  # noqa: SLF001
+
+
+# ── Send-time re-check, erasure, pacing, audit, one chain (#2495 review) ──────
+
+
+def _key(address_row_id: uuid.UUID) -> str:
+    return f"app-open:{APP}:{address_row_id}"
+
+
+async def _queued_mail(db: AsyncSession, row_id: uuid.UUID) -> OutboundEmail:
+    # No expire_all here: it would expire mail already loaded by the caller.
+    mail = await db.scalar(
+        select(OutboundEmail)
+        .where(OutboundEmail.dedupe_key == _key(row_id))
+        .execution_options(populate_existing=True)
+    )
+    assert mail is not None
+    return mail
+
+
+async def test_unsubscribe_after_claim_gets_no_mail(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    address = _address()
+    row = await _seed(db_async, address)
+    row_id = row.id
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    [mail] = await _mails(db_async, address)
+    token = parse_qs(urlparse(mail.props["unsubscribeLink"]).query)["token"][0]
+    resp = await async_client.post(
+        "/api/v1/subscriptions/unsubscribe", params={"token": token}
+    )
+    assert resp.status_code == 200
+    await db_async.commit()
+
+    mail = await _queued_mail(db_async, row_id)
+    assert mail.status == OutboundEmailStatus.SKIPPED.value
+    assert mail.to_email != address
+    assert "unsubscribeLink" not in mail.props
+
+
+async def test_send_time_check_skips_a_row_that_stopped_after_queueing(
+    db_async: AsyncSession,
+) -> None:
+    # The queued mail is still pending (no release ran): the send-time check decides.
+    stays, leaves = _address(), _address()
+    kept = await _seed(db_async, stays)
+    gone = await _seed(db_async, leaves)
+    kept_id, gone_id = kept.id, gone.id
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    gone.status = SubscriptionStatus.UNSUBSCRIBED.value
+    gone.email = None
+    await db_async.flush()
+    mail_gone = await _queued_mail(db_async, gone_id)
+    mail_kept = await _queued_mail(db_async, kept_id)
+    await dispatch.send_outbound_row(db_async, mail_gone, attempts=1)
+    await dispatch.send_outbound_row(db_async, mail_kept, attempts=1)
+
+    assert mail_gone.status == OutboundEmailStatus.SKIPPED.value
+    assert mail_gone.last_error == "No longer subscribed to this list"
+    assert mail_kept.last_error != "No longer subscribed to this list"
+
+
+async def test_erasure_after_claim_sends_nothing_and_leaves_no_address(
+    db_async: AsyncSession,
+) -> None:
+    address = _address()
+    row = await _seed(db_async, address)
+    row_id = row.id
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    await service.erase_for_deleted_account(session=db_async, email=address)
+    await address_log.clear_address(
+        db_async, email=address, placeholder="erased@example.invalid"
+    )
+    await db_async.commit()
+
+    mail = await _queued_mail(db_async, row_id)
+    assert mail.status == OutboundEmailStatus.SKIPPED.value
+    assert mail.to_email != address
+    assert address not in json.dumps(mail.props or {})
+    leftover = await db_async.scalar(
+        select(func.count(OutboundEmail.id)).where(OutboundEmail.to_email == address)
+    )
+    assert leftover == 0
+    await dispatch.send_outbound_row(db_async, mail, attempts=1)
+    assert mail.last_error is not None  # skipped, never handed to a sender
+
+
+async def test_pacing_claims_one_batch_per_step(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(subscriptions_settings, "APP_OPEN_BATCH_SIZE", 2)
+    monkeypatch.setattr(subscriptions_settings, "APP_OPEN_SEND_SPACING_SECONDS", 1.0)
+    addresses = [_address() for _ in range(3)]
+    for address in addresses:
+        await _seed(db_async, address)
+    await db_async.commit()
+
+    before = utc_now()
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+    db_async.expire_all()
+    claimed = await db_async.scalar(
+        select(func.count(ListSubscription.id)).where(
+            ListSubscription.list_key == app_waitlist.list_key(APP),
+            ListSubscription.notified_at.is_not(None),
+        )
+    )
+    assert claimed == 2  # not all three: the rest wait for the next step
+
+    steps = (
+        await db_async.scalars(
+            select(outbox.Outbox).where(outbox.Outbox.topic == app_open.REQUEST_TOPIC)
+        )
+    ).all()
+    assert len(steps) == 1
+    # Due when this batch's two mails are paced out, not immediately.
+    assert steps[0].next_attempt_at >= before + timedelta(seconds=1.5)
+
+    await app_open.send_batch(
+        db_async,
+        outbox.OutboxMessage(
+            id=steps[0].id,
+            organisation_id=None,
+            topic=steps[0].topic,
+            payload=steps[0].payload,
+            dedupe_key=steps[0].dedupe_key,
+            attempts=0,
+        ),
+    )
+    await db_async.commit()
+    db_async.expire_all()
+    total = await db_async.scalar(
+        select(func.count(ListSubscription.id)).where(
+            ListSubscription.list_key == app_waitlist.list_key(APP),
+            ListSubscription.notified_at.is_not(None),
+        )
+    )
+    assert total == 3
+
+
+async def test_a_suppressed_or_already_queued_row_is_not_marked(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    address = _address()
+    row = await _seed(db_async, address)
+
+    async def not_queued(**_: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(notification_service, "enqueue_email_once", not_queued)
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    db_async.expire_all()
+    assert (await _row(db_async, address)).notified_at is None
+    assert row.id is not None
+
+
+async def test_admin_call_writes_an_audit_entry(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    await _seed(db_async, _address())
+    await db_async.commit()
+    for dry_run in (True, False):
+        resp = await async_client.post(
+            f"{_ADMIN}/{APP}",
+            json={"dry_run": dry_run},
+            headers=superuser_token_headers_async,
+        )
+        assert resp.status_code == 200
+
+    db_async.expire_all()
+    entries = (
+        await db_async.scalars(
+            select(AuditEntry)
+            .where(
+                AuditEntry.record_type == "app_open_send",
+                AuditEntry.entity_id == APP,
+            )
+            .order_by(AuditEntry.id)
+        )
+    ).all()
+    assert sorted(e.action for e in entries) == ["dry_run", "queued"]
+    assert all(e.actor_user_id is not None for e in entries)
+    assert "to_send" in json.dumps(entries[0].changes)
+
+
+async def test_a_second_call_while_queued_is_refused(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    await _seed(db_async, _address())
+    await db_async.commit()
+    first = await async_client.post(
+        f"{_ADMIN}/{APP}",
+        json={"dry_run": False},
+        headers=superuser_token_headers_async,
+    )
+    second = await async_client.post(
+        f"{_ADMIN}/{APP}",
+        json={"dry_run": False},
+        headers=superuser_token_headers_async,
+    )
+    assert first.status_code == 200 and first.json()["queued"] is True
+    assert second.status_code == 409
+
+    db_async.expire_all()
+    steps = (
+        await db_async.scalars(
+            select(outbox.Outbox).where(
+                outbox.Outbox.topic == app_open.REQUEST_TOPIC,
+                outbox.Outbox.status == "pending",
+            )
+        )
+    ).all()
+    assert len(steps) == 1  # one chain, one send rate
