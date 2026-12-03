@@ -1202,6 +1202,57 @@ test("EMAIL_HASH_PEPPER is required, so the deploy stops before the API refuses 
   assert.match(result.stderr, PEPPER_REQUIRED);
 });
 
+test("independent secrets must not share a value, and the error never echoes it", () => {
+  const shared = "shared-DO_NOT_ECHO-0123456789abcdefghijklmnop";
+  const fernet = `${Buffer.alloc(32, 7).toString("base64url")}=`;
+  const ok = renderWith({
+    CMS_DISTRIBUTION_SECRET: `${shared}-cms`,
+    AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+    ORG_SECRET_ENCRYPTION_KEYS: JSON.stringify([
+      `${Buffer.alloc(32, 9).toString("base64url")}=`,
+    ]),
+  });
+  assert.equal(ok.result.status, 0, ok.result.stderr);
+  for (const [change, named] of [
+    [{ PAYLOAD_SECRET: shared, SECRET_KEY: shared }, "PAYLOAD_SECRET"],
+    [{ EMAIL_HASH_PEPPER: shared, SECRET_KEY: shared }, "EMAIL_HASH_PEPPER"],
+    [
+      { EMAIL_HASH_PEPPER: shared, PAYLOAD_SECRET: shared },
+      "EMAIL_HASH_PEPPER",
+    ],
+    [
+      { CMS_DISTRIBUTION_SECRET: shared, PAYLOAD_SECRET: shared },
+      "CMS_DISTRIBUTION_SECRET",
+    ],
+    [
+      { WXWATCH_INGEST_TOKEN: shared, MONITORING_PROBE_TOKEN: shared },
+      "MONITORING_PROBE_TOKEN",
+    ],
+    [
+      { PAYLOAD_SECRET: shared, CMS_SSO_CLIENT_SECRET: shared },
+      "CMS_SSO_CLIENT_SECRET",
+    ],
+    [
+      {
+        AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+        ORG_SECRET_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+      },
+      "ORG_SECRET_ENCRYPTION_KEYS",
+    ],
+    [
+      { PAYSLIP_HMAC_KEYS: `k1:${shared}`, SECRET_KEY: shared },
+      "PAYSLIP_HMAC_KEYS",
+    ],
+  ]) {
+    const { result } = renderWith(change);
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(named), result.stderr);
+    assert.ok(result.stderr.includes("must differ"), result.stderr);
+    assert.equal(result.stderr.includes("DO_NOT_ECHO"), false);
+    assert.equal(result.stderr.includes(fernet), false);
+  }
+});
+
 test("TRUSTED_WEB_SECRET reaches the API and the visitor-forwarding web hosts only, from deploy.yml", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   const compose = readFileSync(
