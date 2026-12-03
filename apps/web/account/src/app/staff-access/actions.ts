@@ -13,11 +13,11 @@ import { getSession } from "@/lib/session";
  */
 export async function requestStaffAccessAction(): Promise<void> {
   const session = await getSession();
-  if (!session) redirect("/signin?returnTo=%2F");
+  if (!session) redirect("/signin?returnTo=%2Fprofile");
   try {
     await requestStaffAccess(session.accessToken);
   } catch (error) {
     reportError(error, "account-staff-access");
   }
-  revalidatePath("/");
+  revalidatePath("/profile");
 }

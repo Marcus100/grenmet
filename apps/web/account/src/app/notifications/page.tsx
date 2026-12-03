@@ -112,7 +112,7 @@ export default async function NotificationPreferencesPage({
   const result = await load(session.accessToken);
   return (
     <AccountPage
-      current="profile"
+      current="home"
       description="Choose, for each notification, whether it appears under the bell in Barrels apps, in your email, or both. Changes save as soon as you switch them."
       title="Notification preferences"
     >

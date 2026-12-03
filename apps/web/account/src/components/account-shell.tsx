@@ -26,6 +26,12 @@ function FooterLinks({ className }: { readonly className?: string }) {
 }
 
 interface AccountShellProps {
+  /**
+   * Shows the phone's "Account home" link. On by default everywhere but the
+   * home section; inner pages that sit under Home (notifications, appearance,
+   * delete my account) turn it on.
+   */
+  readonly backToHome?: boolean;
   readonly children: ReactNode;
   readonly current: AccountSection;
   readonly email?: string;
@@ -46,6 +52,7 @@ interface AccountShellProps {
  * sidebar, only a way back to the account home.
  */
 export function AccountShell({
+  backToHome,
   children,
   current,
   email = "",
@@ -77,7 +84,7 @@ export function AccountShell({
           <FooterLinks className="px-4" />
         </aside>
         <div className="min-w-0 flex-1">
-          {current === "profile" ? null : (
+          {(backToHome ?? current !== "home") ? (
             <Link
               className="text-muted-foreground hover:text-foreground mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium lg:hidden"
               href="/"
@@ -85,7 +92,7 @@ export function AccountShell({
               <ChevronLeft aria-hidden="true" className="size-4" />
               Account home
             </Link>
-          )}
+          ) : null}
           {children}
           <FooterLinks className="mt-8 lg:hidden" />
         </div>

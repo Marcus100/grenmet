@@ -155,7 +155,7 @@ function PhotoPanel({ email, initialPhoto, name }: ProfilePhotoPanelProps) {
 
         {/* Both slots keep their height whether or not they hold anything:
             the button appears after an upload and the notice after the
-            request returns, seconds later on a slow link, and the Appearance
+            request returns, seconds later on a slow link, and the Details
             section below must not move when they do. */}
         <div className="min-h-8" data-testid="photo-actions">
           {photo ? (

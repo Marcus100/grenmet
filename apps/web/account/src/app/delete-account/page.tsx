@@ -44,7 +44,7 @@ export default async function DeleteAccountPage({
   const { notice } = await searchParams;
   return (
     <AccountPage
-      current="profile"
+      current="home"
       description="Deleting your account closes it for good and signs you out everywhere. For your safety, it needs a sign-in from the last 10 minutes."
       title="Delete my account"
     >

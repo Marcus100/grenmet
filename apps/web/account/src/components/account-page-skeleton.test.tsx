@@ -8,6 +8,7 @@ import OrganisationRewardsLoading from "@/app/organisations/[organisationId]/rew
 import VenueCodeLoading from "@/app/organisations/[organisationId]/rewards/venues/[venueId]/code/loading";
 import AcceptLoading from "@/app/organisations/accept/loading";
 import OrganisationsLoading from "@/app/organisations/loading";
+import PersonalInfoLoading from "@/app/profile/loading";
 import RewardsLoading from "@/app/rewards/loading";
 import SecurityLoading from "@/app/security/loading";
 import PasswordLoading from "@/app/security/password/loading";
@@ -43,6 +44,7 @@ const CASES: readonly [string, ComponentType, string, string][] = [
   ],
   ["rewards", RewardsLoading, "Rewards", "Rewards"],
   ["access", AccessLoading, "Access", "Access"],
+  ["profile", PersonalInfoLoading, "Personal info", "Personal info"],
 ];
 
 describe.each(CASES)("%s loading", (_route, Loading, title, current) => {
@@ -80,5 +82,22 @@ describe("security loading", () => {
     ]) {
       expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
     }
+  });
+});
+
+describe("personal info loading", () => {
+  it("keeps the real section headings and a row per detail", () => {
+    render(<PersonalInfoLoading />);
+    for (const heading of ["Profile photo", "Details"]) {
+      expect(
+        screen.getByRole("heading", { level: 2, name: heading })
+      ).toBeTruthy();
+    }
+    // Name, email, phone number, username, member since.
+    expect(
+      screen
+        .getByRole("heading", { name: "Details" })
+        .parentElement?.querySelectorAll(".py-5")
+    ).toHaveLength(5);
   });
 });

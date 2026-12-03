@@ -1,7 +1,11 @@
 import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
-import { type ChecklistItem, profileChecklist } from "@/lib/profile-checklist";
+import {
+  type ChecklistItem,
+  isChecklistComplete,
+  profileChecklist,
+} from "@/lib/profile-checklist";
 
 interface ProfileChecklistProps {
   /** Null when the photo could not be checked. */
@@ -31,16 +35,8 @@ function StateMark({ done }: { done: boolean }) {
 
 function RowAction({ action }: { action: ChecklistItem["action"] }) {
   if (action === null) return null;
-  const className = cn(ACTION_LINK, "shrink-0");
-  if (action.kind === "anchor") {
-    return (
-      <a className={className} href={action.href}>
-        {action.label}
-      </a>
-    );
-  }
   return (
-    <Link className={className} href={action.href}>
+    <Link className={cn(ACTION_LINK, "shrink-0")} href={action.href}>
       {action.label}
     </Link>
   );
@@ -70,24 +66,24 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
 
 /**
  * "Finish your profile": four rows (email, name, phone, photo), each with one
- * action, and a line saying how many are done. The card stays when everything
- * is done and says so; it is never hidden.
+ * action, and a line saying how many are done. It is for the home page and
+ * shows only while something is left to do: a complete profile renders nothing
+ * (#2476). Every value can still be changed on the "Personal info" page.
  */
 export function ProfileChecklist({ hasPhoto, profile }: ProfileChecklistProps) {
   const items = profileChecklist(profile, hasPhoto);
+  if (isChecklistComplete(items)) return null;
   const done = items.filter((item) => item.done).length;
-  const complete = done === items.length;
   return (
     <section
       aria-labelledby="profile-checklist-heading"
       className="rounded-lg border p-4 sm:p-6"
     >
       <h2 className="text-lg font-semibold" id="profile-checklist-heading">
-        {complete ? "Profile complete" : "Finish your profile"}
+        Finish your profile
       </h2>
       <p className="text-muted-foreground text-sm">
         {done} of {items.length} done
-        {complete ? ". You can change any of these at any time." : ""}
       </p>
       <ul className="mt-2 divide-y">
         {items.map((item) => (

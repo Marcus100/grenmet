@@ -1,26 +1,21 @@
 import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
+import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 
 export type ChecklistKey = "email" | "name" | "phone" | "photo";
 
 export interface ChecklistItem {
   /**
-   * The one action of the row: an editor page, or a place on the same page.
-   * Null when the row has none (the email).
+   * The one action of the row: an editor page, or the photo block of the
+   * "Personal info" page. Null when the row has none (the email).
    */
-  action:
-    | { href: Route; kind: "page"; label: string }
-    | { href: `#${string}`; kind: "anchor"; label: string }
-    | null;
+  action: { href: Route; label: string } | null;
   done: boolean;
   key: ChecklistKey;
   title: string;
   /** What is stored when done, or what to do when not. */
   value: string;
 }
-
-/** Where the photo row sends the person: the photo section on the same page. */
-export const PROFILE_PHOTO_ANCHOR = "profile-photo";
 
 /** First and last name as one line, without a stray space when one is empty. */
 export function fullName(profile: AccountProfilePublic): string {
@@ -55,7 +50,6 @@ export function profileChecklist(
     {
       action: {
         href: "/profile/name",
-        kind: "page",
         label: nameDone ? "Edit name" : "Add your name",
       },
       done: nameDone,
@@ -68,7 +62,6 @@ export function profileChecklist(
     {
       action: {
         href: "/profile/phone",
-        kind: "page",
         label: phoneDone ? "Change phone number" : "Add a phone number",
       },
       done: phoneDone,
@@ -80,8 +73,7 @@ export function profileChecklist(
     },
     {
       action: {
-        href: `#${PROFILE_PHOTO_ANCHOR}`,
-        kind: "anchor",
+        href: PROFILE_PHOTO_HREF as Route,
         label: hasPhoto ? "Change photo" : "Add a photo",
       },
       done: hasPhoto === true,
@@ -90,4 +82,9 @@ export function profileChecklist(
       value: photoValue,
     },
   ];
+}
+
+/** True when no row is left to do. A photo that could not be checked is not done. */
+export function isChecklistComplete(items: readonly ChecklistItem[]): boolean {
+  return items.every((item) => item.done);
 }
