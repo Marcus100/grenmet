@@ -136,3 +136,28 @@ def test_downgrade_removes_it_all_and_upgrade_puts_it_back(
     assert set(_policies(connection)) == POLICIES
     assert _switched_on(connection) == set()
     assert _has_index(connection)
+
+
+def test_a_second_run_and_an_invalid_index_leftover_are_repaired(
+    migrated: tuple[Connection, ModuleType],
+) -> None:
+    """A failed index build leaves committed policies and maybe an INVALID index; the
+    upgrade run again must succeed and leave a valid index."""
+    connection, migration = migrated
+    _run(connection, migration.upgrade)  # policies already exist: no error
+    assert set(_policies(connection)) == POLICIES
+
+    connection.execute(
+        text(
+            "UPDATE pg_index SET indisvalid = false WHERE indexrelid = "
+            "to_regclass(:name)"
+        ),
+        {"name": f"bookings.{INDEX}"},
+    )
+    _run(connection, migration.upgrade)
+    valid = connection.execute(
+        text("SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)"),
+        {"name": f"bookings.{INDEX}"},
+    ).scalar_one()
+    assert valid is True
+    assert set(_policies(connection)) == POLICIES

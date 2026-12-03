@@ -2,12 +2,12 @@
 
 Written through the audit service on the caller's own session, so it commits with
 the caller's transaction: no second connection, no write of its own. Callers record
-once per job (a worker sweep) or once per successful lookup (a public manage link),
-never per attempt, so an unauthenticated flood of junk tokens writes nothing. A
-bypass whose transaction is never committed (a read-only request) leaves no row;
-the log line in ``rls.bypass`` is the fallback. Names and ids only (reason, job, organisation id when known, request id), no
-personal data. Auditing is best effort for a read-only request (no commit, no row);
-the error log line in ``rls.bypass`` is the fallback.
+once per job (a worker sweep) or once per successful lookup by a request that
+commits (a public manage-link action), never per attempt, so an unauthenticated
+flood of junk tokens writes nothing. Read-only handlers do not call this: their
+transaction never commits, so the row would be a wasted insert; they leave only the
+INFO log line in ``rls.bypass``. Names and ids only (reason, job, organisation id
+when known, request id), no personal data.
 """
 
 import uuid

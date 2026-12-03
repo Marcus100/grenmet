@@ -14,8 +14,14 @@ ADR-0071 step 2, the tests-only pilot. Additive and inert in every environment:
   approves the ADR, so production and staging read and write exactly as before. The
   tests enable it on their own database.
 - The tenant column of ``customer_note_version`` gets an index (``customer`` has
-  one). The table is days old with a handful of rows, so the index is built in the
-  CONCURRENTLY after the policies commit, so writes are never blocked.
+  one). It is built CONCURRENTLY after the policies commit, so writes are never
+  blocked.
+
+Re-running after a failure is safe: each policy is created only if it does not exist, a
+leftover INVALID index from a killed concurrent build is dropped before the build,
+and the index is skipped when it is already valid. The index step runs outside the
+transaction (``autocommit_block``), so the policies are already committed if it fails
+and the revision is not stamped; run the upgrade again.
 
 The downgrade switches row-level security off first (step 3 may have turned it on;
 dropping the policies with it on would hide every row), then drops the policies and
@@ -24,6 +30,8 @@ the index.
 Revision ID: bookingsrls20261202
 Revises: authsessionstepup20261201
 """
+
+import sqlalchemy as sa
 
 from alembic import op
 
@@ -35,39 +43,47 @@ depends_on = None
 NOTE_ORG_INDEX = "customer_note_version_organisation_id_idx"
 
 
+_TENANT = "(SELECT NULLIF(current_setting('app.organisation_id', true), ''))"
+_BYPASS = "(SELECT current_setting('app.rls_bypass', true)) = 'on'"
+
+
+_POLICY_TEMPLATE = (
+    "DO $do$ BEGIN "
+    "IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'bookings' "
+    "AND tablename = '{table}' AND policyname = '{name}') THEN "
+    "CREATE POLICY {name} ON bookings.{table} AS PERMISSIVE FOR ALL TO PUBLIC "
+    "USING ({using}) WITH CHECK ({using}); "
+    "END IF; END $do$"
+)
+
+
+def _policy(table: str, name: str, using: str) -> None:
+    """Create the policy unless it exists, so a run after a failure (the index step
+    below commits the policies first) does not stop on 'already exists'."""
+    statement = (
+        _POLICY_TEMPLATE.replace("{table}", table)
+        .replace("{name}", name)
+        .replace("{using}", using)
+    )
+    op.execute(statement)
+
+
 def upgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '5s'")
-    op.execute(
-        "CREATE POLICY tenant_isolation ON bookings.customer "
-        "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), ''))) "
-        "WITH CHECK (organisation_id = "
-        "(SELECT NULLIF(current_setting('app.organisation_id', true), '')))"
-    )
-    op.execute(
-        "CREATE POLICY audited_bypass ON bookings.customer "
-        "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING ((SELECT current_setting('app.rls_bypass', true)) = 'on') "
-        "WITH CHECK ((SELECT current_setting('app.rls_bypass', true)) = 'on')"
-    )
-    op.execute(
-        "CREATE POLICY tenant_isolation ON bookings.customer_note_version "
-        "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), ''))) "
-        "WITH CHECK (organisation_id = "
-        "(SELECT NULLIF(current_setting('app.organisation_id', true), '')))"
-    )
-    op.execute(
-        "CREATE POLICY audited_bypass ON bookings.customer_note_version "
-        "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING ((SELECT current_setting('app.rls_bypass', true)) = 'on') "
-        "WITH CHECK ((SELECT current_setting('app.rls_bypass', true)) = 'on')"
-    )
+    for table in ("customer", "customer_note_version"):
+        _policy(
+            table,  # migration-safety: no destructive ops
+            "tenant_isolation",
+            f"organisation_id = {_TENANT}",
+        )
+        _policy(
+            table,  # migration-safety: no destructive ops
+            "audited_bypass",
+            _BYPASS,
+        )
     # The policies commit first; the index is then built CONCURRENTLY outside the
     # transaction, so writes to the notes table are never blocked by its build. The
-    # table's size is not known from the repository, so the safe form is used. Skips
-    # an index that already exists, so a failed run can simply run again (a failed
-    # concurrent build leaves an invalid index: drop it, then run again).
+    # table's size is not known from the repository, so the safe form is used.
     migration = op.get_context()
     if migration.as_sql:
         op.execute(
@@ -77,11 +93,37 @@ def upgrade() -> None:
         )
         return
     with migration.autocommit_block():
-        op.execute(
-            "CREATE INDEX CONCURRENTLY IF NOT EXISTS "
-            "customer_note_version_organisation_id_idx "
-            "ON bookings.customer_note_version (organisation_id)"
-        )
+        # SET LOCAL above does not carry into this block: set it again here.
+        op.execute("SET lock_timeout = '5s'")
+        try:
+            # A killed concurrent build leaves an INVALID index that IF NOT EXISTS
+            # would silently skip: rebuild it in place (REINDEX CONCURRENTLY).
+            invalid = (
+                op.get_bind()
+                .execute(
+                    sa.text(
+                        "SELECT 1 FROM pg_index i "
+                        "JOIN pg_class c ON c.oid = i.indexrelid "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "WHERE n.nspname = 'bookings' AND c.relname = :name "
+                        "AND NOT i.indisvalid"
+                    ),
+                    {"name": NOTE_ORG_INDEX},
+                )
+                .first()
+            )
+            if invalid is not None:
+                op.execute(
+                    "REINDEX INDEX CONCURRENTLY "
+                    "bookings.customer_note_version_organisation_id_idx"
+                )
+            op.execute(
+                "CREATE INDEX CONCURRENTLY IF NOT EXISTS "
+                "customer_note_version_organisation_id_idx "
+                "ON bookings.customer_note_version (organisation_id)"
+            )
+        finally:
+            op.execute("RESET lock_timeout")
 
 
 def downgrade() -> None:

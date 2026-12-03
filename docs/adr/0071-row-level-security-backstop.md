@@ -323,7 +323,14 @@ cost of `set_config`.
 tenant wiring and unswitched policies ship; the path inventory is not complete, so
 turning the flag on, or enabling the tables, is blocked until these gates pass:
 
-- [ ] path inventory complete (item 4 below);
+- [ ] path inventory complete (item 4 below). Known readers of
+  `bookings.customer` and `bookings.customer_note_version` that use no tenant or
+  bypass today and would see no rows once the tables are enabled:
+  `src/bookings/claims.py`, `calendar_feed.py`, `acuity_import.py`,
+  `waitlist.py`, the `deposit_payments.py` webhook paths,
+  `contacts/erasure_backfill.py`, and the `public.py` flows other than
+  `create_booking` and `load_by_token`. The bypass-list test passing does not
+  cover them;
 - [ ] the NOBYPASSRLS CI job (item 3) is a required check;
 - [ ] a soak of the wiring with the tables not enabled (item 1);
 - [ ] EXPLAIN evidence and the startup check (item 5).

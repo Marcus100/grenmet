@@ -1318,13 +1318,16 @@ async def load_by_token(
     async with rls.bypass(session, rls.BypassReason.PUBLIC_TOKEN):
         managed = await _load_by_token(session, token, lock=lock, business=business)
         await rls.set_tenant(session, managed.booking.organisation_id)
-    # Only a found booking is recorded: a junk token writes nothing.
-    await rls_audit.record_bypass(
-        session,
-        rls.BypassReason.PUBLIC_TOKEN,
-        job="public_booking_token",
-        organisation_id=managed.booking.organisation_id,
-    )
+    # Only a found booking is recorded (a junk token writes nothing), and only when
+    # the caller locks the row, i.e. a request that changes it and commits. A
+    # read-only lookup keeps just the INFO log line: its audit row would roll back.
+    if lock:
+        await rls_audit.record_bypass(
+            session,
+            rls.BypassReason.PUBLIC_TOKEN,
+            job="public_booking_token",
+            organisation_id=managed.booking.organisation_id,
+        )
     return managed
 
 
