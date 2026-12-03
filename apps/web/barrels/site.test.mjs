@@ -687,6 +687,10 @@ test("Notify me markup carries no inline style, script or event handler", () => 
   }
 });
 
+// The exact CSP source tokens Notify me relies on (no substring matching: a
+// lookalike host such as api.barrels.gd.example must fail).
+const API_SOURCE = "https://api.barrels.gd";
+const TURNSTILE_SOURCE = "https://challenges.cloudflare.com";
 test("Notify me needs no new CSP host: Turnstile and the API are already the only origins", () => {
   const config = JSON.parse(
     readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
@@ -694,22 +698,22 @@ test("Notify me needs no new CSP host: Turnstile and the API are already the onl
   const csp = config.headers[0].headers.find(
     (header) => header.key === "Content-Security-Policy"
   ).value;
-  assert.deepEqual(directiveSources(csp, "frame-src"), [
-    "https://challenges.cloudflare.com",
-  ]);
-  assert.ok(
-    directiveSources(csp, "connect-src").includes("https://api.barrels.gd"),
-    "connect-src allows the API origin"
-  );
-  assert.ok(
-    directiveSources(csp, "connect-src").includes(
-      "https://challenges.cloudflare.com"
-    ),
-    "connect-src allows Turnstile"
-  );
+  assert.deepEqual(directiveSources(csp, "frame-src"), [TURNSTILE_SOURCE]);
+  const connect = new Set(directiveSources(csp, "connect-src"));
+  assert.ok(connect.has(API_SOURCE), "connect-src allows the API origin");
+  assert.ok(connect.has(TURNSTILE_SOURCE), "connect-src allows Turnstile");
+  assert.ok(new Set(directiveSources(csp, "script-src")).has(TURNSTILE_SOURCE));
   for (const name of ["script-src", "frame-src", "connect-src"])
-    for (const source of directiveSources(csp, name))
+    for (const source of directiveSources(csp, name)) {
       assert.ok(!source.includes("*"), `${name} has no wildcard: ${source}`);
+      // Keywords such as 'self' are not URLs; every host source must be https.
+      if (!source.startsWith("'"))
+        assert.equal(
+          new URL(source).protocol,
+          "https:",
+          `${name} ${source} is https`
+        );
+    }
 });
 
 test("the notify route takes the app id in the path, never the address", () => {
