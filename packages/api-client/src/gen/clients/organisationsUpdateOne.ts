@@ -11,7 +11,7 @@ import type {
 } from "../models/OrganisationsUpdateOne.js";
 
 /**
- * @description Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. 409 when the slug is taken.
+ * @description Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
  * @summary Edit an organisation
  * {@link /api/v1/organisations/:organisation_id}
  */

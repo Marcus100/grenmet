@@ -1,7 +1,9 @@
 """Printix administration: events, ticket import, tickets, pairings (ADR-0060).
 
-Every route needs a superuser with two-step sign-in (``PrintixAdmin``). Responses
-never include a barcode value or a pairing secret, except the one creation
+Every route needs a superuser with two-step sign-in (``PrintixAdmin``). The writes
+that grant access also need a fresh step-up (``PrintixGrantAdmin``, ADR-0070): the
+two member-access writes, setting an event's organisation and creating a pairing.
+Responses never include a barcode value or a pairing secret, except the one creation
 response that carries the secret. Each write records the acting administrator in
 the audit log.
 """
@@ -11,8 +13,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 
+from src.auth import step_up
 from src.auth.models import User
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, TokenDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.organisations import members as org_members
@@ -23,7 +26,7 @@ from src.rate_limit import limiter
 
 from . import constants, onboarding, service
 from .constants import PrintixTicketStatus
-from .dependencies import PrintixAdmin
+from .dependencies import PrintixAdmin, PrintixGrantAdmin
 from .schemas import (
     PrintixEventCreate,
     PrintixEventOrganisationUpdate,
@@ -57,13 +60,24 @@ _FIND_OR_CONFLICT = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
     summary="Create a Printix event",
     description=(
         "Creates an open event with a name, a date and the time it closes at the "
-        "gate. The close time must be in the future and not before the event date."
+        "gate. The close time must be in the future and not before the event date. "
+        "Sending an `organisation_id` (not null) gives that organisation's organisers "
+        "the event, so it needs a fresh step-up (403 `step_up_required`); without one "
+        "it does not."
     ),
     responses=_UNAUTHENTICATED,
 )
 async def create_event_endpoint(
-    *, session: SessionDep, admin: PrintixAdmin, body: PrintixEventCreate
+    *,
+    session: SessionDep,
+    admin: PrintixAdmin,
+    token: TokenDep,
+    body: PrintixEventCreate,
 ) -> Any:
+    if body.organisation_id is not None:
+        # ADR-0070 access rule: assigning an organisation gives its organisers the
+        # event, the same as POST /events/{id}/organisation.
+        await step_up.require_step_up(session, admin, token)
     event = await service.create_event(
         session,
         name=body.name,
@@ -99,14 +113,15 @@ async def list_events_endpoint(
     summary="Set the organisation that owns a Printix event",
     description=(
         "Sets or clears (null) the organisation that owns the event. Organisers of that "
-        "organisation see the event at once; events with none are visible only here."
+        "organisation see the event at once; events with none are visible only here. "
+        "Needs a fresh step-up (403 `step_up_required`)."
     ),
     responses=_FIND,
 )
 async def set_event_organisation_endpoint(
     *,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     event_id: uuid.UUID,
     body: PrintixEventOrganisationUpdate,
 ) -> Any:
@@ -283,14 +298,15 @@ async def unvoid_ticket_endpoint(
         "Creates a pairing for one gate of one event. The response carries the secret "
         "once; it is not stored and never returned again. Expiry defaults to six hours "
         "after the event closes and may be at most a day after close. Typed printed "
-        "numbers are off unless allow_typed_numbers is set."
+        "numbers are off unless allow_typed_numbers is set. Needs a fresh step-up "
+        "(403 `step_up_required`); revoking a pairing does not."
     ),
     responses=_FIND_OR_CONFLICT,
 )
 async def create_pairing_endpoint(
     *,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     event_id: uuid.UUID,
     body: PrintixPairingCreate,
     response: Response,
@@ -419,7 +435,8 @@ async def list_member_access_endpoint(
         "access, and their Printix sessions end with it. Owners and admins hold every "
         "Printix permission already: any value but none only gives them the sign-in "
         "role, and none is refused. The organisation needs Printix turned on. A reason "
-        "is required and recorded with the actor and target."
+        "is required and recorded with the actor and target. Needs a fresh "
+        "step-up (403 `step_up_required`)."
     ),
     responses=_FIND_OR_CONFLICT,
 )
@@ -429,7 +446,7 @@ async def set_member_access_endpoint(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     organisation_id: str,
     membership_id: str,
     body: PrintixMemberAccessUpdate,
@@ -465,7 +482,8 @@ async def set_member_access_endpoint(
         "member and gives them gate_lead or organiser access plus the printix-member "
         "sign-in role, in one step. An email with no account is refused with 404: the "
         "person creates a Barrels account first. 409 when already a member (use the "
-        "access route) or when the organisation does not have Printix turned on."
+        "access route) or when the organisation does not have Printix turned on. "
+        "Needs a fresh step-up (403 `step_up_required`)."
     ),
     responses=_FIND_OR_CONFLICT,
 )
@@ -475,7 +493,7 @@ async def add_member_endpoint(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: PrintixAdmin,
+    admin: PrintixGrantAdmin,
     organisation_id: str,
     body: PrintixMemberAdd,
 ) -> Any:

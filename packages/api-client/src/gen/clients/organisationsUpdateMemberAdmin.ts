@@ -11,7 +11,7 @@ import type {
 } from "../models/OrganisationsUpdateMemberAdmin.js";
 
 /**
- * @description Superuser with an enrolled authenticator changes a member's role. A reason is required. 409 when it would leave the organisation without an owner.
+ * @description Superuser with an enrolled authenticator changes a member's role. A reason is required. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Change any member's role (audited)
  * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */

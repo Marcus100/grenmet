@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
-from src.auth import app_service, email_change, service
+from src.auth import app_service, email_change, service, step_up
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
@@ -462,11 +462,18 @@ async def read_user_by_id(
     return user
 
 
+#: Fields the GMS portal's own session may still change without a step-up
+#: (TODO #2274, ADR-0070 step 6: delete with the portal exemption).
+_GMS_PORTAL_USER_FIELDS = frozenset(
+    {"is_active", "cms_access", "title", "first_name", "middle_name", "last_name"}
+)
+
+
 @router.patch(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. Setting it to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -492,6 +499,20 @@ async def update_user(
     Update a user.
     """
 
+    if current_user.is_superuser and (
+        user_in.model_fields_set - {"title", "first_name", "middle_name", "last_name"}
+    ):
+        # ADR-0070 access rule: activation, email, cms_access, privilege fields and
+        # demotion change who can sign in or what they hold. Name and title edits and
+        # delegated user.manage holders are not asked (a non-superuser returns early).
+        await step_up.require_step_up_on_console(
+            session,
+            current_user,
+            token,
+            # The GMS portal only sends is_active or cms_access (and names); any
+            # other field (password, email, username, is_superuser) needs a real one.
+            allow_gms_portal=user_in.model_fields_set <= _GMS_PORTAL_USER_FIELDS,
+        )
     db_user = await session.get(User, user_id)
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
@@ -528,7 +549,7 @@ async def update_user(
 @router.delete(
     "/{user_id}",
     summary="Delete user by ID",
-    description="Delete a global account by ID (superuser only). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
+    description="Delete a global account by ID (superuser only, with a fresh step-up on every session, the GMS portal's included: 403 `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
     responses={
         status.HTTP_200_OK: {"description": "User deleted"},
         status.HTTP_403_FORBIDDEN: {
@@ -546,7 +567,12 @@ async def delete_user(
     session: SessionDep,
     current_user: Annotated[User, Depends(get_current_user_manager)],
     user_id: uuid.UUID,
+    token: TokenDep,
 ) -> Message:
+    # ADR-0070 access rule: anonymising an account removes its access.
+    await step_up.require_step_up_on_console(
+        session, current_user, token, allow_gms_portal=False
+    )
     user = await session.get(User, user_id)
     if not user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)

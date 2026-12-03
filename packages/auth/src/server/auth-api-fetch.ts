@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
 import type { AuthConfig } from "../types";
 import { AuthApiError, type ValidationErrorItem } from "../types";
+import { isProductionRuntime } from "./env";
 import { visitorAddressFromForwardedFor } from "./visitor-forward";
 
 interface AuthApiErrorPayload {
@@ -72,8 +73,7 @@ function buildCookieOptions(expires?: Date) {
     httpOnly: true,
     path: "/",
     sameSite: "lax" as const,
-    // biome-ignore lint/style/noProcessEnv: shared package, no app env.ts available
-    secure: process.env.NODE_ENV === "production",
+    secure: isProductionRuntime(),
   };
 }
 
