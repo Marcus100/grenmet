@@ -41,9 +41,9 @@ def upgrade() -> None:
     op.execute(
         "CREATE POLICY tenant_isolation ON bookings.customer "
         "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING (organisation_id = (SELECT current_setting('app.organisation_id', true))) "
+        "USING (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), ''))) "
         "WITH CHECK (organisation_id = "
-        "(SELECT current_setting('app.organisation_id', true)))"
+        "(SELECT NULLIF(current_setting('app.organisation_id', true), '')))"
     )
     op.execute(
         "CREATE POLICY audited_bypass ON bookings.customer "
@@ -54,9 +54,9 @@ def upgrade() -> None:
     op.execute(
         "CREATE POLICY tenant_isolation ON bookings.customer_note_version "
         "AS PERMISSIVE FOR ALL TO PUBLIC "
-        "USING (organisation_id = (SELECT current_setting('app.organisation_id', true))) "
+        "USING (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), ''))) "
         "WITH CHECK (organisation_id = "
-        "(SELECT current_setting('app.organisation_id', true)))"
+        "(SELECT NULLIF(current_setting('app.organisation_id', true), '')))"
     )
     op.execute(
         "CREATE POLICY audited_bypass ON bookings.customer_note_version "

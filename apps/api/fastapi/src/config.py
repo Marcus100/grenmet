@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     # Row-level security pilot (ADR-0071, #2194): set the tenant of each Bookings
     # transaction (``src/rls.py``). The policies exist but are not switched on in any
     # environment, so turning this on alone changes no result. Owner decision.
-    DB_RLS_BOOKINGS_ENABLED: bool = False
+    DB_RLS_TENANT_CONTEXT_ENABLED: bool = False
 
     @field_validator("MIGRATION_LOCK_TIMEOUT")
     @classmethod

@@ -93,7 +93,7 @@ async def rls_on(
         await conn.execute(text(_CREATE_ROLE))
         await conn.execute(text(_GRANT))
     await _set_rls(True)
-    monkeypatch.setattr(settings, "DB_RLS_BOOKINGS_ENABLED", True)
+    monkeypatch.setattr(settings, "DB_RLS_TENANT_CONTEXT_ENABLED", True)
     yield
     await db_async.rollback()
     await _set_rls(False)
@@ -250,7 +250,7 @@ async def test_no_tenant_means_no_rows_and_no_writes(
             )
 
     # With the setting off, set_tenant does nothing, so the policies stay closed.
-    monkeypatch.setattr(settings, "DB_RLS_BOOKINGS_ENABLED", False)
+    monkeypatch.setattr(settings, "DB_RLS_TENANT_CONTEXT_ENABLED", False)
     async with _runtime_session() as session:
         await rls.set_tenant(session, a.org_id)
         assert await _count(session, "bookings.customer") == 0
@@ -326,7 +326,7 @@ async def test_organisation_routes_work_and_stay_inside_their_business(
     assert refused.status_code == 404
 
     # Without the tenant wiring the policies fail closed: even its own notes are gone.
-    monkeypatch.setattr(settings, "DB_RLS_BOOKINGS_ENABLED", False)
+    monkeypatch.setattr(settings, "DB_RLS_TENANT_CONTEXT_ENABLED", False)
     closed = await async_client.get(_url(a_customer), headers=a.headers)
     assert closed.status_code == 404
 
@@ -384,6 +384,124 @@ async def test_the_reminder_job_works_through_the_logged_bypass(
         # Leaving the job ends the bypass in the same transaction.
         assert await _count(session, "bookings.customer") == 0
         await session.commit()
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_a_write_outside_the_tenant_fails_with_a_policy_violation(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The failure mode of a write (ADR-0071, decision 12): not an empty result but
+    an error, SQLSTATE 42501, so a job without a tenant fails visibly."""
+    a, _a_customer, b, b_customer = await _two_businesses(db_async, async_client)
+    async with _runtime_session() as session:
+        await rls.set_tenant(session, a.org_id)
+        with pytest.raises(DBAPIError) as raised:
+            await session.execute(
+                text(
+                    "INSERT INTO bookings.customer_note_version "
+                    "(id, organisation_id, customer_id, staff_notes, source, changed_at) "
+                    "VALUES (:id, :org, :customer, 'Planted', 'edit', now())"
+                ),
+                {"id": uuid.uuid4(), "org": b.org_id, "customer": b_customer},
+            )
+        assert getattr(raised.value.orig, "sqlstate", None) == "42501"
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_set_tenant_twice_replaces_the_tenant(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    a, a_customer, b, b_customer = await _two_businesses(db_async, async_client)
+    async with _runtime_session() as session:
+        await rls.set_tenant(session, a.org_id)
+        await rls.set_tenant(session, b.org_id)
+        rows = (
+            await session.execute(text("SELECT id::text FROM bookings.customer"))
+        ).all()
+        assert [row.id for row in rows] == [b_customer]
+        assert a_customer != b_customer
+        assert rls.tenant(session) == b.org_id
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_the_bypass_ends_on_exit_and_when_the_block_raises(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    await _two_businesses(db_async, async_client)
+    async with _runtime_session() as session:
+        async with rls.bypass(session, rls.BypassReason.ADMIN):
+            assert await _count(session, "bookings.customer") == 2
+        assert await _count(session, "bookings.customer") == 0
+        assert "rls_bypass_reason" not in session.info
+
+        with pytest.raises(ValueError, match="boom"):
+            async with rls.bypass(session, rls.BypassReason.ADMIN):
+                raise ValueError("boom")
+        assert "rls_bypass_reason" not in session.info
+        assert await _count(session, "bookings.customer") == 0
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_a_bypass_is_recorded_in_the_audit_domain(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    await _two_businesses(db_async, async_client)
+    async with _runtime_session() as session:
+        async with rls.bypass(session, rls.BypassReason.WEBHOOK):
+            pass
+    db_async.expire_all()
+    entries = (
+        await db_async.scalars(
+            text("SELECT entity_id FROM audit_entry WHERE entity_type = 'rls_bypass'")
+        )
+    ).all()
+    assert entries == ["webhook"]
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_the_listener_covers_autobegin_commit_and_refresh(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Under async: the first statement autobegins a transaction, a commit ends the
+    setting, and a refresh after the commit begins a new transaction that has it."""
+    a, a_customer, _b, _b_customer = await _two_businesses(db_async, async_client)
+    async with _runtime_session() as session:
+        # Stored before any transaction exists: the autobegin picks it up.
+        await rls.set_tenant(session, a.org_id)
+        assert not session.in_transaction()
+        assert await _count(session, "bookings.customer") == 1
+        customer = await session.get(Customer, uuid.UUID(a_customer))
+        assert customer is not None
+        await session.commit()
+        await session.refresh(customer)
+        assert str(customer.id) == a_customer
+        assert await _count(session, "bookings.customer_note_version") == 1
+
+
+async def test_the_startup_check_names_a_login_that_skips_the_policies(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The suite's own login is a superuser (and the owner): it must be flagged.
+    problems = await rls.check_connecting_role(db_async)
+    assert "is a superuser" in problems
+    monkeypatch.setattr(settings, "DB_RLS_TENANT_CONTEXT_ENABLED", True)
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "local")
+    await rls.verify_connecting_role(db_async)  # logs an error, starts anyway
+    for environment in ("staging", "production"):
+        monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+        with pytest.raises(rls.UnsafeConnectingRoleError, match="superuser"):
+            await rls.verify_connecting_role(db_async)
+
+    # Flag off: no check at all.
+    monkeypatch.setattr(settings, "DB_RLS_TENANT_CONTEXT_ENABLED", False)
+    await rls.verify_connecting_role(db_async)
+
+
+@pytest.mark.usefixtures("rls_on")
+async def test_the_startup_check_accepts_the_runtime_like_role() -> None:
+    async with _runtime_session() as session:
+        assert await rls.check_connecting_role(session) == []
 
 
 def test_only_reviewed_modules_bypass_row_level_security() -> None:

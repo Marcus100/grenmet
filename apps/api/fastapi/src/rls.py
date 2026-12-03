@@ -21,12 +21,13 @@ filters stay; this is a second line of defence.
 
 Pilot (#2194): only ``bookings.customer`` and ``bookings.customer_note_version`` have
 policies, and Row-level security is not switched on for them in any environment
-(that is step 3, an owner decision). ``DB_RLS_BOOKINGS_ENABLED`` (default false)
+(that is step 3, an owner decision). ``DB_RLS_TENANT_CONTEXT_ENABLED`` (default false)
 turns the setting calls on; while it is false every function here returns at once.
 """
 
 import contextlib
 import logging
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from enum import Enum
@@ -38,7 +39,9 @@ from sqlalchemy.exc import DBAPIError, PendingRollbackError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
 
+from src.audit.models import AuditEntry
 from src.config import settings
+from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +75,8 @@ class BypassReason(str, Enum):
 
 
 def enabled() -> bool:
-    """Whether the setting calls run (``DB_RLS_BOOKINGS_ENABLED``)."""
-    return settings.DB_RLS_BOOKINGS_ENABLED
+    """Whether the setting calls run (``DB_RLS_TENANT_CONTEXT_ENABLED``)."""
+    return settings.DB_RLS_TENANT_CONTEXT_ENABLED
 
 
 def _params(info: dict[str, Any]) -> dict[str, str]:
@@ -125,6 +128,7 @@ async def bypass(session: AsyncSession, reason: BypassReason) -> AsyncIterator[N
         yield
         return
     logger.info("Row-level security bypass: %s", reason.value, extra={"area": "rls"})
+    await _audit_bypass(session, reason)
     previous = session.info.get(_BYPASS_KEY)
     session.info[_BYPASS_KEY] = reason.value
     await _apply_now(session)
@@ -139,6 +143,86 @@ async def bypass(session: AsyncSession, reason: BypassReason) -> AsyncIterator[N
         raise
     _restore(session, previous)
     await _apply_now(session)
+
+
+async def _audit_bypass(session: AsyncSession, reason: BypassReason) -> None:
+    """Record the bypass in the audit domain (ADR-0071, decision 11).
+
+    Written in its own short transaction, not the caller's: a bypass that only
+    reads must be recorded even when the caller never commits. A failure is logged
+    and never stops the job; the log line above is the fallback.
+    """
+    try:
+        async with AsyncSession(session.bind, expire_on_commit=False) as audit_session:
+            audit_session.add(
+                AuditEntry(
+                    entity_type="rls_bypass",
+                    entity_id=reason.value,
+                    record_type="rls_bypass",
+                    record_id=str(uuid.uuid4()),
+                    action="bypass",
+                    changes=[
+                        {
+                            "field": "reason",
+                            "old": None,
+                            "new": reason.value,
+                            "sensitive": False,
+                        }
+                    ],
+                    created_at=utc_now(),
+                )
+            )
+            await audit_session.commit()
+    except Exception:
+        logger.exception("Row-level security bypass was not audited: %s", reason.value)
+
+
+class UnsafeConnectingRoleError(RuntimeError):
+    """The connecting database login would skip the policies."""
+
+
+#: The tables the pilot's policies are written for.
+PILOT_TABLES = ("customer", "customer_note_version")
+
+_ROLE_CHECK = text(
+    "SELECT r.rolsuper, r.rolbypassrls, "
+    "EXISTS (SELECT 1 FROM pg_tables t WHERE t.schemaname = 'bookings' "
+    "AND t.tablename = ANY(:tables) AND t.tableowner = current_user) AS owns "
+    "FROM pg_roles r WHERE r.rolname = current_user"
+)
+
+
+async def check_connecting_role(session: AsyncSession) -> list[str]:
+    """Why the connecting login would skip the policies (empty when it would not).
+
+    Looks at ``current_user`` only; ``SET ROLE`` and membership in a ``BYPASSRLS``
+    role are not covered (ADR-0071, decision 10).
+    """
+    row = (await session.execute(_ROLE_CHECK, {"tables": list(PILOT_TABLES)})).one()
+    problems = []
+    if row.rolsuper:
+        problems.append("is a superuser")
+    if row.rolbypassrls:
+        problems.append("has BYPASSRLS")
+    if row.owns:
+        problems.append("owns a pilot table")
+    return problems
+
+
+async def verify_connecting_role(session: AsyncSession) -> None:
+    """Startup check while the tenant context is on: log an error, and refuse to
+    start in staging or production, if the login would skip the policies."""
+    if not enabled():
+        return
+    problems = await check_connecting_role(session)
+    if not problems:
+        return
+    message = "Row-level security would not apply: the database login " + " and ".join(
+        problems
+    )
+    logger.error(message)
+    if settings.ENVIRONMENT != "local":
+        raise UnsafeConnectingRoleError(message)
 
 
 def _restore(session: AsyncSession, previous: object) -> None:

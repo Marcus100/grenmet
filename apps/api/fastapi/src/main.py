@@ -23,7 +23,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
-from src import operational_metrics
+from src import operational_metrics, rls
 from src.almanac.router import router as almanac_router
 from src.audit.router import router as audit_router
 from src.auth import app_service, devices, modern_service
@@ -409,6 +409,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     report_missing_store(rate_limit_store_warning())
     # The IWXXM schema loads in the background (about 8 s), so the first accept does not wait.
     preload_schema_in_background()
+    if settings.DB_RLS_TENANT_CONTEXT_ENABLED:
+        async with main_database.async_session_factory() as rls_session:
+            await rls.verify_connecting_role(rls_session)
     try:
         yield
     finally:

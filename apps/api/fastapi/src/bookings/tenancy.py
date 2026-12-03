@@ -5,7 +5,7 @@
 organisation, that organisation becomes the tenant of the request's transactions
 (``rls.set_tenant``). The request's session is the same object the route gets,
 because FastAPI caches ``get_db`` per request. Nothing changes while
-``DB_RLS_BOOKINGS_ENABLED`` is false.
+``DB_RLS_TENANT_CONTEXT_ENABLED`` is false.
 """
 
 from collections.abc import AsyncGenerator, Awaitable, Callable

@@ -107,7 +107,12 @@ def test_head_has_the_policies_and_leaves_them_switched_off(
             "app.organisation_id" if name == "tenant_isolation" else "app.rls_bypass"
         )
         # Read through a sub-select: planned once per statement, not per row.
-        assert f"( SELECT current_setting('{setting}'::text, true)" in using
+        function = (
+            "NULLIF(current_setting"
+            if name == "tenant_isolation"
+            else "current_setting"
+        )
+        assert f"( SELECT {function}('{setting}'::text, true)" in using
         assert using == check
     assert _switched_on(connection) == set()
     assert _has_index(connection)
