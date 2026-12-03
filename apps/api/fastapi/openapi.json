@@ -49691,7 +49691,7 @@
           "utils"
         ],
         "summary": "Readiness",
-        "description": "Readiness probe; returns 200 if the app can reach the database, 503 otherwise.",
+        "description": "Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.",
         "operationId": "utilsReady",
         "responses": {
           "200": {
@@ -49719,7 +49719,7 @@
             }
           },
           "503": {
-            "description": "Database unreachable or schema out of date",
+            "description": "Database unreachable, schema out of date, or a Turnstile secret missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -51991,6 +51991,80 @@
               "type": "string",
               "maxLength": 40,
               "title": "Site Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteSubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscribeAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscriptions/public/apps/{app_id}/notify": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "summary": "Notify me when a coming-soon app opens",
+        "description": "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.",
+        "operationId": "subscriptionsNotifyWhenAppOpens",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "App Id"
             }
           }
         ],
@@ -57796,6 +57870,147 @@
           },
           "503": {
             "description": "Register unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/awc-crosscheck": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "List METAR cross-check results against the Aviation Weather Center",
+        "description": "Advisory only. For each station and UTC hour, the observer's METAR is compared with the Aviation Weather Center report for that hour (free public data, fetched every 30 minutes by the worker). `match`, `mismatch` (with each element that differs, both values shown), `missing_gms` (no observer METAR) or `missing_awc` (no AWC report yet). Filter by `outcome` and a UTC time range (`observed_from` inclusive, `observed_to` exclusive), newest hours first, with `limit`/`offset` paging. `last_failure` is the latest fetch that produced no payload. Never changes an observation or a send. Requires the register access keys.",
+        "operationId": "eregisterListAwcCrosscheck",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(match|mismatch|missing_gms|missing_awc)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "name": "observed_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only hours at or after this UTC time (inclusive).",
+              "title": "Observed From"
+            },
+            "description": "Only hours at or after this UTC time (inclusive)."
+          },
+          {
+            "name": "observed_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only hours before this UTC time (exclusive).",
+              "title": "Observed To"
+            },
+            "description": "Only hours before this UTC time (exclusive)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwcCrosscheckList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -93182,6 +93397,180 @@
           "valid"
         ],
         "title": "AviationValidationResponse"
+      },
+      "AwcCrosscheckList": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AwcCrosscheckRead"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Matching rows before paging.",
+            "default": 0
+          },
+          "last_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AwcFailureRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest AWC fetch that produced no payload."
+          }
+        },
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "title": "AwcCrosscheckList"
+      },
+      "AwcCrosscheckRead": {
+        "properties": {
+          "station_icao": {
+            "type": "string",
+            "title": "Station Icao",
+            "description": "The aerodrome (AWC identifier)."
+          },
+          "hour_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour At",
+            "description": "The UTC hour compared."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AwcCrosscheckReadPropertiesOutcomeEnum"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Where the independent copy came from."
+          },
+          "source_issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Issued At",
+            "description": "The AWC report time."
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At",
+            "description": "When the AWC payload was read."
+          },
+          "awc_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awc Raw"
+          },
+          "gms_observation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gms Observation Id"
+          },
+          "gms_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gms Kind"
+          },
+          "gms_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gms Raw",
+            "description": "The observer's METAR text."
+          },
+          "differences": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Differences",
+            "description": "Each element that disagrees, with the value each side gave (null when not read)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_icao",
+          "hour_at",
+          "outcome",
+          "source",
+          "fetched_at"
+        ],
+        "title": "AwcCrosscheckRead",
+        "description": "One advisory comparison of the observer's METAR with the AWC report for an hour."
+      },
+      "AwcFailureRead": {
+        "properties": {
+          "station_icao": {
+            "type": "string",
+            "title": "Station Icao"
+          },
+          "failed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Failed At"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AwcFailureReadPropertiesOutcomeEnum"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_icao",
+          "failed_at",
+          "outcome"
+        ],
+        "title": "AwcFailureRead"
       },
       "BadgeKey": {
         "type": "string",
@@ -153623,6 +154012,26 @@
         "enum": [
           "error",
           "warning"
+        ]
+      },
+      "AwcCrosscheckReadPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "match",
+          "mismatch",
+          "missing_gms",
+          "missing_awc"
+        ],
+        "description": "match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report)."
+      },
+      "AwcFailureReadPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "timeout",
+          "rate_limited",
+          "http_error",
+          "malformed",
+          "internal_error"
         ]
       },
       "BalanceImportRowPropertiesStatusEnum": {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
+import { BarrelsLockup } from "@/components/barrels-lockup";
 import { type AccountSection, FOOTER_LINKS } from "@/lib/account-sections";
 
 function FooterLinks({ className }: { readonly className?: string }) {
@@ -64,10 +65,11 @@ export function AccountShell({
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
       <header className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
         <Link
-          className="focus-visible:ring-ring inline-flex min-h-11 items-center text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring text-foreground inline-flex min-h-11 items-center gap-2 rounded-md text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
           href="/"
         >
-          Barrels account
+          <BarrelsLockup />
+          <span className="text-muted-foreground font-medium">account</span>
         </Link>
         <div className="flex items-center gap-1">
           {menu ?? (

@@ -6,6 +6,7 @@ from pydantic.networks import EmailStr
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from src import turnstile
 from src.auth.dependencies import get_current_active_superuser
 from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
@@ -122,17 +123,25 @@ async def health_check() -> bool:
     summary="Readiness",
     # 200 also when the schema is ahead of this release (an older image during a
     # deploy or a rollback): migrations are additive, expand then contract.
-    description="Readiness probe; returns 200 if the app can reach the database, 503 otherwise.",
+    description="Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.",
     responses={
         200: {"description": "Database reachable"},
         503: {
-            "description": "Database unreachable or schema out of date",
+            "description": "Database unreachable, schema out of date, or a Turnstile secret missing",
             "model": ReadinessUnavailable,
         },
     },
 )
 async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     global _warned_schema_ahead
+    # Config first: no database round trip, and the reason names the setting to set.
+    missing = turnstile.missing_secret_settings()
+    if missing:
+        # A constant log line: the names go in the 503 body only, never the log (CodeQL
+        # treats anything derived from the secret check as secret data).
+        logger.warning("Readiness check failed: a Turnstile secret is missing")
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"detail": "Turnstile secret missing: " + "; ".join(missing)}
     try:
         versions = await session.execute(
             text("SELECT version_num FROM public.alembic_version")

@@ -1231,6 +1231,13 @@ export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSe
 export type { AviationRevisionRead } from "./AviationRevisionRead.js";
 export type { AviationValidationRequest } from "./AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./AviationValidationResponse.js";
+export type { AwcCrosscheckList } from "./AwcCrosscheckList.js";
+export type { AwcCrosscheckRead } from "./AwcCrosscheckRead.js";
+export type { AwcCrosscheckReadPropertiesOutcomeEnum } from "./AwcCrosscheckReadPropertiesOutcomeEnum.js";
+export { awcCrosscheckReadPropertiesOutcomeEnum } from "./AwcCrosscheckReadPropertiesOutcomeEnum.js";
+export type { AwcFailureRead } from "./AwcFailureRead.js";
+export type { AwcFailureReadPropertiesOutcomeEnum } from "./AwcFailureReadPropertiesOutcomeEnum.js";
+export { awcFailureReadPropertiesOutcomeEnum } from "./AwcFailureReadPropertiesOutcomeEnum.js";
 export type { BadgeKey } from "./BadgeKey.js";
 export { badgeKey } from "./BadgeKey.js";
 export type { BadgePublic } from "./BadgePublic.js";
@@ -4172,6 +4179,16 @@ export type {
   EregisterGetStationSettingsStatus404,
   EregisterGetStationSettingsStatus422,
 } from "./EregisterGetStationSettings.js";
+export type {
+  EregisterListAwcCrosscheckOptions,
+  EregisterListAwcCrosscheckQuery,
+  EregisterListAwcCrosscheckResponse,
+  EregisterListAwcCrosscheckResponses,
+  EregisterListAwcCrosscheckStatus200,
+  EregisterListAwcCrosscheckStatus401,
+  EregisterListAwcCrosscheckStatus403,
+  EregisterListAwcCrosscheckStatus422,
+} from "./EregisterListAwcCrosscheck.js";
 export type {
   EregisterListObservationSendsOptions,
   EregisterListObservationSendsPath,
@@ -11700,6 +11717,17 @@ export type {
   SubscriptionsGetPreferencesStatus400,
   SubscriptionsGetPreferencesStatus422,
 } from "./SubscriptionsGetPreferences.js";
+export type {
+  SubscriptionsNotifyWhenAppOpensBody,
+  SubscriptionsNotifyWhenAppOpensOptions,
+  SubscriptionsNotifyWhenAppOpensPath,
+  SubscriptionsNotifyWhenAppOpensResponse,
+  SubscriptionsNotifyWhenAppOpensResponses,
+  SubscriptionsNotifyWhenAppOpensStatus202,
+  SubscriptionsNotifyWhenAppOpensStatus400,
+  SubscriptionsNotifyWhenAppOpensStatus404,
+  SubscriptionsNotifyWhenAppOpensStatus422,
+} from "./SubscriptionsNotifyWhenAppOpens.js";
 export type {
   SubscriptionsSendNewsletterTestBody,
   SubscriptionsSendNewsletterTestOptions,

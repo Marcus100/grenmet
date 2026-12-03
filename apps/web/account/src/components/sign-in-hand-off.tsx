@@ -2,6 +2,7 @@
 
 import { createFunnel } from "@barrelsgd/ui/lib/funnel-analytics";
 import { useEffect } from "react";
+import { BarrelsLockup } from "@/components/barrels-lockup";
 
 const funnel = createFunnel("account");
 
@@ -22,6 +23,7 @@ export function SignInHandOff({ href }: { href: string }) {
       className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
       id="main-content"
     >
+      <BarrelsLockup className="h-8" />
       <h1 className="text-2xl font-semibold">Taking you to sign in</h1>
       <p className="text-muted-foreground" role="status">
         Your account is kept on the Barrels sign-in page. You will come back to

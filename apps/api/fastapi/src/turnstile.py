@@ -85,6 +85,23 @@ turnstile_settings = TurnstileSettings()
 _transport: httpx.AsyncBaseTransport | None = None
 
 
+def missing_secret_settings() -> list[str]:
+    """Readiness: one reason per Turnstile switch that is on but has no secret.
+
+    Names only, never values. The sign-in code check is on exactly when its own
+    secret (AUTH_TURNSTILE_SECRET_KEY) is set, so it cannot be on without one and
+    is not listed here."""
+    # A secret that is only whitespace is no secret: the check would send an empty key.
+    if (turnstile_settings.TURNSTILE_SECRET_KEY or "").strip():
+        return []
+    reasons: list[str] = []
+    if turnstile_settings.TURNSTILE_ENABLED:
+        reasons.append("TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY")
+    if turnstile_settings.EVENTS_TURNSTILE_ENABLED:
+        reasons.append("EVENTS_TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY")
+    return reasons
+
+
 class VerificationFailedError(AppException):
     def __init__(self) -> None:
         super().__init__("Verification failed", status.HTTP_400_BAD_REQUEST)

@@ -121,6 +121,10 @@ INVENTORY: dict[str, str] = {
     "content_distribution/meta_graph.py": CONFIG,  # graph.facebook.com
     "flights/providers.py": CONFIG,  # OpenSky
     "models_guidance/providers.py": CONFIG,  # NOAA GFS
+    "eregister/awc.py": (
+        "aviationweather.gov data API (AWC_BASE_URL, one station every 30 minutes): "
+        "fixed host, no user input in the URL, redirects never followed"
+    ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
     "worker/dispatch.py": (

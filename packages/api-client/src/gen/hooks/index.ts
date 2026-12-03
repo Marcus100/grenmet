@@ -1544,6 +1544,11 @@ export {
   useEregisterGetStationSettings,
 } from "./useEregisterGetStationSettings.js";
 export {
+  eregisterListAwcCrosscheckQueryKey,
+  eregisterListAwcCrosscheckQueryOptions,
+  useEregisterListAwcCrosscheck,
+} from "./useEregisterListAwcCrosscheck.js";
+export {
   eregisterListObservationSendsQueryKey,
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
@@ -4338,6 +4343,11 @@ export {
   subscriptionsGetPreferencesQueryOptions,
   useSubscriptionsGetPreferences,
 } from "./useSubscriptionsGetPreferences.js";
+export {
+  subscriptionsNotifyWhenAppOpensMutationKey,
+  subscriptionsNotifyWhenAppOpensMutationOptions,
+  useSubscriptionsNotifyWhenAppOpens,
+} from "./useSubscriptionsNotifyWhenAppOpens.js";
 export {
   subscriptionsSendNewsletterTestMutationKey,
   subscriptionsSendNewsletterTestMutationOptions,

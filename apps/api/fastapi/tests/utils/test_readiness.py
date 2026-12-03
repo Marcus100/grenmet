@@ -5,7 +5,8 @@ from fastapi import Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from src.utils.router import ready
+from src import turnstile
+from src.utils.router import health_check, ready
 
 
 @pytest.mark.asyncio
@@ -198,3 +199,102 @@ async def test_the_prestart_check_reads_the_same_tables(
         assert result is expected
     finally:
         await db_async.rollback()
+
+
+@pytest.fixture
+def turnstile_switches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start every Turnstile switch and secret from a known state (all off, no secret)."""
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", False)
+    monkeypatch.setattr(turnstile.turnstile_settings, "EVENTS_TURNSTILE_ENABLED", False)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("turnstile_switches")
+@pytest.mark.parametrize(
+    ("switches", "secrets", "expected_status", "expected_reasons"),
+    [
+        # Global public forms: on needs the platform secret.
+        ({"TURNSTILE_ENABLED": True}, {}, 503, ["TURNSTILE_ENABLED"]),
+        ({"TURNSTILE_ENABLED": True}, {"TURNSTILE_SECRET_KEY": "x"}, 200, []),
+        ({"TURNSTILE_ENABLED": False}, {}, 200, []),
+        # Events ticket claim: on needs the platform secret it verifies with.
+        ({"EVENTS_TURNSTILE_ENABLED": True}, {}, 503, ["EVENTS_TURNSTILE_ENABLED"]),
+        (
+            {"EVENTS_TURNSTILE_ENABLED": True},
+            {"TURNSTILE_SECRET_KEY": "x"},
+            200,
+            [],
+        ),
+        ({"EVENTS_TURNSTILE_ENABLED": False}, {}, 200, []),
+        # Both on, no secret: both switches are named.
+        (
+            {"TURNSTILE_ENABLED": True, "EVENTS_TURNSTILE_ENABLED": True},
+            {},
+            503,
+            ["TURNSTILE_ENABLED", "EVENTS_TURNSTILE_ENABLED"],
+        ),
+        # Sign-in code: on exactly when its secret is set, so it never fails here.
+        ({}, {}, 200, []),
+        ({}, {"AUTH_TURNSTILE_SECRET_KEY": "auth-value-not-to-leak"}, 200, []),
+    ],
+    ids=[
+        "global-on-no-secret",
+        "global-on-secret",
+        "global-off-no-secret",
+        "events-on-no-secret",
+        "events-on-secret",
+        "events-off-no-secret",
+        "global-and-events-on-no-secret",
+        "auth-off",
+        "auth-on-with-its-secret",
+    ],
+)
+async def test_turnstile_secret_is_required_when_its_switch_is_on(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    switches: dict[str, bool],
+    secrets: dict[str, str],
+    expected_status: int,
+    expected_reasons: list[str],
+) -> None:
+    for name, value in switches.items():
+        monkeypatch.setattr(turnstile.turnstile_settings, name, value)
+    for name, value in secrets.items():
+        monkeypatch.setattr(turnstile.turnstile_settings, name, value)
+    response = Response()
+    body = await ready(db_async, response)
+    assert response.status_code == expected_status, body
+    if not expected_reasons:
+        assert body == {"status": "ready"}
+        return
+    assert set(body) == {"detail"}
+    for reason in expected_reasons:
+        assert reason in body["detail"]
+    # Names only: no secret value, and no other switch than the ones that are on.
+    assert "auth-value-not-to-leak" not in body["detail"]
+    assert "TURNSTILE_SECRET_KEY" in body["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("turnstile_switches")
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"], ids=["empty", "spaces", "tabs"])
+async def test_a_blank_turnstile_secret_counts_as_missing(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, blank: str
+) -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", blank)
+    response = Response()
+    body = await ready(db_async, response)
+    assert response.status_code == 503, body
+    assert "TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY" in body["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("turnstile_switches")
+async def test_missing_turnstile_secret_keeps_liveness_true(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    assert await health_check() is True

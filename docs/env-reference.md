@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-314 variables.
+319 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -49,6 +49,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_TOTP_ENCRYPTION_KEYS` | api: auth | yes | no | hidden (secret) |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
+| `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
+| `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |
+| `AWC_CROSSCHECK_ENABLED` | api: eregister | no | no | `true` |
+| `AWC_HOURS` | api: eregister | no | no | `3` |
+| `AWC_TIMEOUT_SECONDS` | api: eregister | no | no | `10.0` |
 | `BACKEND_CORS_ORIGINS` | api: settings | no | no | `[]` |
 | `BARRELS_ADMIN_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3012"`; web auth: unset |
 | `BARRELS_ADMIN_SESSION_COOKIE_NAME` | web: admin | no | no | `"barrels_admin_session"` |

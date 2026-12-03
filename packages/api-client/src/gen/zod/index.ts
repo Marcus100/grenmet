@@ -1195,6 +1195,11 @@ export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export { aviationRevisionReadSchema } from "./aviationRevisionReadSchema.js";
 export { aviationValidationRequestSchema } from "./aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./aviationValidationResponseSchema.js";
+export { awcCrosscheckListSchema } from "./awcCrosscheckListSchema.js";
+export { awcCrosscheckReadPropertiesOutcomeEnumSchema } from "./awcCrosscheckReadPropertiesOutcomeEnumSchema.js";
+export { awcCrosscheckReadSchema } from "./awcCrosscheckReadSchema.js";
+export { awcFailureReadPropertiesOutcomeEnumSchema } from "./awcFailureReadPropertiesOutcomeEnumSchema.js";
+export { awcFailureReadSchema } from "./awcFailureReadSchema.js";
 export { badgeKeySchema } from "./badgeKeySchema.js";
 export { badgePublicSchema } from "./badgePublicSchema.js";
 export { balanceImportRequestSchema } from "./balanceImportRequestSchema.js";
@@ -4191,6 +4196,20 @@ export {
   eregisterGetStationSettingsStatus404Schema,
   eregisterGetStationSettingsStatus422Schema,
 } from "./eregisterGetStationSettingsSchema.js";
+export {
+  eregisterListAwcCrosscheckErrorSchema,
+  eregisterListAwcCrosscheckQueryLimitSchema,
+  eregisterListAwcCrosscheckQueryObservedFromSchema,
+  eregisterListAwcCrosscheckQueryObservedToSchema,
+  eregisterListAwcCrosscheckQueryOffsetSchema,
+  eregisterListAwcCrosscheckQueryOutcomeSchema,
+  eregisterListAwcCrosscheckQuerySchema,
+  eregisterListAwcCrosscheckResponseSchema,
+  eregisterListAwcCrosscheckStatus200Schema,
+  eregisterListAwcCrosscheckStatus401Schema,
+  eregisterListAwcCrosscheckStatus403Schema,
+  eregisterListAwcCrosscheckStatus422Schema,
+} from "./eregisterListAwcCrosscheckSchema.js";
 export {
   eregisterListObservationSendsErrorSchema,
   eregisterListObservationSendsPathObservationIdSchema,
@@ -11753,6 +11772,17 @@ export {
   subscriptionsGetPreferencesStatus400Schema,
   subscriptionsGetPreferencesStatus422Schema,
 } from "./subscriptionsGetPreferencesSchema.js";
+export {
+  subscriptionsNotifyWhenAppOpensBodySchema,
+  subscriptionsNotifyWhenAppOpensErrorSchema,
+  subscriptionsNotifyWhenAppOpensPathAppIdSchema,
+  subscriptionsNotifyWhenAppOpensPathSchema,
+  subscriptionsNotifyWhenAppOpensResponseSchema,
+  subscriptionsNotifyWhenAppOpensStatus202Schema,
+  subscriptionsNotifyWhenAppOpensStatus400Schema,
+  subscriptionsNotifyWhenAppOpensStatus404Schema,
+  subscriptionsNotifyWhenAppOpensStatus422Schema,
+} from "./subscriptionsNotifyWhenAppOpensSchema.js";
 export {
   subscriptionsSendNewsletterTestBodySchema,
   subscriptionsSendNewsletterTestErrorSchema,
