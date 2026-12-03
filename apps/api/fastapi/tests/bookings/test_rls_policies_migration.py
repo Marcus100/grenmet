@@ -24,7 +24,7 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "bookingsrls20261202"
-PARENT = "authsessionstepup20261201"
+PARENT = "contactemailhashidx20261202"
 INDEX = "customer_note_version_organisation_id_idx"
 POLICIES = {
     ("customer", "audited_bypass"),

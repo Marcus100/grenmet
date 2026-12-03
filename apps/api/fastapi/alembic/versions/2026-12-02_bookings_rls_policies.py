@@ -28,7 +28,7 @@ dropping the policies with it on would hide every row), then drops the policies 
 the index.
 
 Revision ID: bookingsrls20261202
-Revises: authsessionstepup20261201
+Revises: contactemailhashidx20261202
 """
 
 import sqlalchemy as sa
@@ -36,7 +36,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "bookingsrls20261202"
-down_revision = "authsessionstepup20261201"
+down_revision = "contactemailhashidx20261202"
 branch_labels = None
 depends_on = None
 
