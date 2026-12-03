@@ -373,21 +373,36 @@ def _cleanup_test_database() -> None:
         password=settings.POSTGRES_PASSWORD,
         dbname="postgres",
     )
+    template = template_target(
+        os.environ["VERIFY_DB_BASE"], os.environ["VERIFY_RUN_ID"]
+    )
     with psycopg.connect(dsn, autocommit=True) as connection:
-        connection.execute(
-            psycopg.sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
-                psycopg.sql.Identifier(target)
-            )
-        )
-        template = template_target(
-            os.environ["VERIFY_DB_BASE"], os.environ["VERIFY_RUN_ID"]
-        )
-        if os.environ.get("PYTEST_XDIST_WORKER") in {None, "gw0"}:
+        # Same lock as the bootstrap and the migration rehearsal clones. A worker
+        # drops its own database, then the shared template only when no other worker
+        # database of this run is left, so the last worker out removes it and a
+        # worker still running never loses it.
+        connection.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
+        try:
             connection.execute(
                 psycopg.sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
-                    psycopg.sql.Identifier(template)
+                    psycopg.sql.Identifier(target)
                 )
             )
+            others = connection.execute(
+                "SELECT 1 FROM pg_database WHERE datname LIKE %s AND datname <> %s",
+                (
+                    f"{os.environ['VERIFY_DB_BASE']}_test_{os.environ['VERIFY_RUN_ID']}_gw%",
+                    target,
+                ),
+            ).fetchone()
+            if others is None:
+                connection.execute(
+                    psycopg.sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                        psycopg.sql.Identifier(template)
+                    )
+                )
+        finally:
+            connection.execute("SELECT pg_advisory_unlock(hashtext(%s))", (template,))
 
 
 @pytest.fixture(scope="session")

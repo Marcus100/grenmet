@@ -98,12 +98,10 @@
         "DO_SPACES_READ_ACCESS_KEY_ID": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
         "DO_SPACES_READ_SECRET_ACCESS_KEY": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
         "DO_SPACES_SECRET_ACCESS_KEY": "Staging application-storage fallback (deploy.yml LEGACY_DO_SPACES_*) until STORAGE_* is set there; deploy-weather.yml also reads it on staging as the backup write key, so check that before deleting it.",
-        "EVENTS_DB_PASSWORD": "leftover: delete from both environments",
         "NEXT_PUBLIC_POSTHOG_KEY": "Inert today: no deploy or build step passes it (docs/env.md, PostHog note), so web images run with analytics off. It is a public build-time key stored as a secret in both environments; wire it as a build argument or delete it (owner).",
         "PAYMENTS_STRIPE_SECRET_KEY": "Payments run in Stripe test mode on staging only until production payments launch (issue #1146).",
         "PAYMENTS_STRIPE_WEBHOOK_SECRET": "Payments run in Stripe test mode on staging only until production payments launch (issue #1146).",
         "PAYSLIP_HMAC_KEYS": "Payslip signing keys on staging only (issue #1146).",
-        "SESSION_COOKIE_NAME": "leftover: delete from both environments",
         "STORAGE_ACCESS_KEY_ID": "Application object storage: staging must use production's STORAGE_* names (owner, issue #1146). Until the owner adds them, staging deploys fall back to DO_SPACES_* with a notice; then move to shared.",
         "STORAGE_BUCKET": "Application object storage: staging must use production's STORAGE_* names (owner, issue #1146). Until the owner adds them, staging deploys fall back to DO_SPACES_* with a notice; then move to shared.",
         "STORAGE_ENDPOINT_URL": "Application object storage: staging must use production's STORAGE_* names (owner, issue #1146). Until the owner adds them, staging deploys fall back to DO_SPACES_* with a notice; then move to shared.",
@@ -130,11 +128,9 @@
     "production": {
       "secrets": {
         "AUTH_TURNSTILE_SECRET_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
-        "EVENTS_DB_PASSWORD": "leftover: delete from both environments",
         "GMSDASH_SSO_CLIENT_SECRET": "GMS dashboard SSO client exists on production only (issue #1146).",
         "NEXT_PUBLIC_POSTHOG_KEY": "Inert today: no deploy or build step passes it (docs/env.md, PostHog note), so web images run with analytics off. It is a public build-time key stored as a secret in both environments; wire it as a build argument or delete it (owner).",
         "RESEND_WEBHOOK_SECRET": "Resend webhook verification on production only (issue #1146).",
-        "SESSION_COOKIE_NAME": "leftover: delete from both environments",
         "WEBPUSH_VAPID_PRIVATE_KEY": "Web push keys on production only (issue #1146).",
         "WEBPUSH_VAPID_PUBLIC_KEY": "Web push keys on production only, and also set as a variable there (issue #1146)."
       },

@@ -285,6 +285,15 @@ The gate reads
 live in the `production-backup` environment, so confirm the `production`
 deploy environment can resolve them before relying on `enforce`.
 
+**Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
+`backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
+dump is older it dispatches Database Backup and opens (or comments on) an issue. It
+needs `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY`,
+`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION` in the
+`production-backup` environment; without them it warns that it could not verify.
+Manual fix when a deploy stops at the gate: `gh workflow run backup-database.yml
+--ref main`, wait for it to pass, then re-run the failed deploy jobs.
+
 What it does not prove: that a dump restores (the restore drill does), that the
 backup contains the data about to be migrated, that the CMS database or object
 files are covered, or that the dump timestamp is UTC (the nightly job names files
@@ -422,6 +431,20 @@ a settings change reaches browsers within a minute.
 
 Rollback is a redeploy of the previous release's images. It never rebuilds and it
 never undoes database migrations.
+
+**Rolling back across the admin console roles flag (ADR-0070, #2436).** Required
+before ANY rollback of the API image below the admission release. A non-superuser
+who held a console role has a `barrels-admin` session, and the older release's
+refresh does not re-check admission: it rotates and renews any session that is
+issued and not revoked, including a dormant one whose browser sat idle during the
+rollback. Waiting does not help, so revoke them first. In one transaction run
+`UPDATE session SET revoked_at = now() WHERE app_name = 'barrels-admin' AND revoked_at IS NULL AND user_id IN (SELECT id FROM "user" WHERE NOT is_superuser)`
+(`user` is a reserved word, so quote it), check the row count, which then counts
+live sessions, and commit; also revoke the live `barrels-admin` sessions of every
+user who held a console role, whatever their current status. This is needed even if the
+`admin-console-roles` flag was never turned on, whenever any console role holder ever
+signed in. Turning the flag off is an additional step, never a substitute: it stops
+new admissions but does not revoke an issued session.
 
 If promotion cannot run because the dev images for the tree are missing, the
 staging pipeline dispatches **Dev Images** for that dev commit itself and waits

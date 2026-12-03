@@ -2,12 +2,17 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
 service reads it. Typed settings modules, Compose files, and deployment workflows
 remain the executable source of truth and must be updated together with this guide.
+
+For one generated table of every variable the code reads (who reads it, whether it is a
+secret, where it is required and its default), see [env-reference.md](env-reference.md).
+It is built from the settings classes and `env.ts` modules by
+`node scripts/docs/env-reference.mjs`, and CI fails when it is out of date.
 
 For the current staging/production integration inventory, repeatable metadata audit
 and provider setup steps, see [Integration readiness](operations/integration-readiness.md).
@@ -203,6 +208,7 @@ the API image and the local source mount contain the same migration assets.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
 | `SESSION_EXPIRE_DAYS` | Rotating session lifetime (default: `30`) |
+| `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006` |
 | `CAP_APP_URL` / `CAP_SSO_CLIENT_SECRET` | CAP warning desk (`apps/web/cap`, pages under `/desk`, registry key `cap`, staff scope: ordinary staff tokens, so `/api/v1/cap/*` permissions apply). Default URL `http://localhost:3010`. Empty secret (the default) keeps the desk's sign-in off; the public alert pages are unaffected. Deployment sets the URL to `https://cap.${BASE_DOMAIN}` and passes the GitHub environment secret `CAP_SSO_CLIENT_SECRET` |
@@ -225,6 +231,7 @@ the API image and the local source mount contain the same migration assets.
 | `DB_POOL_RECYCLE` | Seconds before a pooled connection is replaced (default `1800`); pre-ping is always on outside tests |
 | `MIGRATION_LOCK_TIMEOUT` | Postgres interval a migration waits for a lock before it fails (default `10s`; `500ms`, `1min` also valid, `0` disables). Set on the main Alembic migration connection as a session setting, so it survives `autocommit_block` commits. Forwarded to `prestart`, `api` and `worker`. An invalid value fails at startup. Covers the main database only, not the Payload CMS migration or the weather, eRegister, janitorial and transport migrations (release runbook, "Migration lock timeouts"). |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT` | Seconds a main-database connection may stay idle inside an open transaction before Postgres ends it (default `300`; `0` disables). Applies only to connections opened by a release that sets it, so a leaked session from an older release is not ended. Forwarded to `prestart`, `api` and `worker`; the separate weather and register engines do not set it. |
+| `DB_RLS_TENANT_CONTEXT_ENABLED` | Row-level security pilot (ADR-0071, #2194): `true` sets the tenant (`app.organisation_id`) or the logged bypass on each Bookings transaction (`src/rls.py`). Default `false` (the listener stays registered but is a no-op that issues no query). Not forwarded by the deploy Compose file yet: the policies on `bookings.customer` and `bookings.customer_note_version` are not switched on in any environment, and enabling them is an owner step. Once a table has row-level security on, turning this off hides every row of it; roll back with `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` instead. |
 | `MIGRATION_LOCK_RETRY_ATTEMPTS` / `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` | Read by `scripts/production/core.sh` on the deploy runner, not by containers. A migration service that fails only with a lock timeout is run again, up to this many attempts (default `3`), pausing this many seconds between attempts (default `30`). The window is about 90 seconds, shorter than the 300-second idle limit, so a leaked idle session may need the manual steps in the release runbook. |
 | `WEB_CONCURRENCY` | Uvicorn worker processes for the API container (read by uvicorn; default `1`). Rate limits and request metrics live in Redis, so more workers are safe; each worker opens its own pools. |
 | `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
@@ -325,12 +332,9 @@ the API image and the local source mount contain the same migration assets.
 | `CAP_SIGNING_KEY_REF` | Human-readable key reference stored with signed snapshots |
 | `SENTRY_DSN` | Sentry error tracking DSN (leave empty to disable) |
 
-`STACK_NAME`, `DOMAIN`, `DOCKER_IMAGE_BACKEND`, `TAG`, `COMPOSE_PROJECT_NAME` and the
-Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` belonged to the retired
-prototype compose files and are no longer in the FastAPI example. Nothing in
-`apps/api/fastapi` or its local compose reads them. `DOMAIN` and
-`EMAIL`/`USERNAME`/`HASHED_PASSWORD` are still deployment inputs: see "Deploy and
-GitHub settings" below.
+`DOMAIN` and the Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` are not in the
+FastAPI example and nothing in `apps/api/fastapi` reads them; they are deployment inputs:
+see "Deploy and GitHub settings" below.
 
 ### Startup secret checks
 
@@ -484,11 +488,14 @@ listed here.
 | admin | `barrels-admin` | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | `barrels_admin_session` |
 | gaa-admin | `gaa-admin` | `GAA_ADMIN_SSO_CLIENT_SECRET` | `admin_session` |
 | cms | `cms` | `CMS_SSO_CLIENT_SECRET` | `cms_session` |
+| hr | `hr` | `HR_SSO_CLIENT_SECRET` | `hr_session` |
+
+Each app names its cookie with its own `<APP>_SESSION_COOKIE_NAME` (for example
+`HR_SESSION_COOKIE_NAME` in `apps/web/hr`), defaulting to the value above. Docs no longer
+reads `DOCS_SESSION_COOKIE_NAME`; only its example file still lists it.
 
 The weather site (gms) has no sign-in (owner, 1 Nov 2026), so it has no entry in
-this table. The web app no longer reads `WEATHER_SHOW_SIGN_IN`,
-`WEATHER_SESSION_COOKIE_NAME`, `AUTH_APP_URL`, `AUTH_ALLOWED_RETURN_HOSTS` or
-`WEATHER_SSO_CLIENT_SECRET`. The API side remains: `src/auth/config.py` still
+this table. The API side remains: `src/auth/config.py` still
 reads `WEATHER_APP_URL` and `WEATHER_SSO_CLIENT_SECRET`, `docker-compose.deploy.yml`
 passes both (to the API, and the secret also to `web-gms`), and `deploy.yml` and
 `render-env.py` still carry the secret. They are harmless while the secret is
@@ -1267,6 +1274,7 @@ when the value is empty.
 | `STORAGE_*` (`ENDPOINT_URL`, `REGION`, `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `PUBLIC_BASE_URL`) | secrets | API, worker and nhc-worker, in every environment. Staging alone falls back to `DO_SPACES_*` (all but `STORAGE_PUBLIC_BASE_URL`) with a deprecation notice until its `STORAGE_*` are set; the renderer rejects a partial bundle |
 | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_REGION` | secrets | The backup store for the backup, restore, monitoring and weather workflows and the deploy backup gate; on staging also the temporary storage fallback (above). The write key is separate from the read-only `DO_SPACES_READ_*` pair |
 | `WXWATCH_INGEST_TOKEN` | secret | API; the collector uses the same value |
+| `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR` | variable | API (default `600`). Phone-app error reports forwarded to Sentry per hour across all addresses (`src/monitoring/forward_budget.py`); above it reports are counted and kept back. Optional: the deploy does not pass it today, so the default applies |
 | `MONITORING_PROBE_TOKEN` | secret | API. Bearer secret (32+ characters, `openssl rand -hex 32`) for `GET /api/v1/monitoring/admin/freshness/probe`, sent by Better Stack as an `Authorization: Bearer` request header. Unset or shorter than 32 characters, the route answers 404. Rotate by setting a new value and redeploying the API |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | variable, secret | API, worker and prestart. See "Privileged MFA rollout" |
 | `*_SSO_CLIENT_SECRET` (`GAA_ADMIN`, `CMS`, `EVENTS`, `BARRELS_ADMIN`, `CAP`, `MBIA`, `SIGNAL`, `DOCS`, `GMSDASH`, `BOOKINGS`, `ACCOUNT`, `WEATHER`) | secrets | The API and the matching web app. Each 32 or more characters, different per app and different from `TRUSTED_WEB_SECRET` and `SECRET_KEY` |
@@ -1295,7 +1303,7 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 |---|---|
 | `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and `monitoring-maintenance.yml` (`production`, `staging-backup`). The copy stored in the `staging` environment is read by nothing |
 | `BOOTSTRAP_CMS` | Leftover. Only `scripts/production/backup-core.py` reads it from the host shell, and no workflow sets it |
-| `EVENTS_DB_PASSWORD` | Leftover. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest lists it as pending ("leftover: delete from both environments"), so deleting it never fails the check |
-| `SESSION_COOKIE_NAME` | Leftover. Only the retired prototype compose file used it; each app now has its own cookie name. Pending in the manifest like `EVENTS_DB_PASSWORD` |
+| `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
+| `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Inert. The gms image has a build argument for it, but no workflow passes a value |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Inert. See the PostHog note under "GitHub environment secret names" |

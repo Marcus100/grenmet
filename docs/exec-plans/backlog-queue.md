@@ -2,7 +2,7 @@
 
 **Status:** Active plan; owner instruction of 2026-11-29 (implement and close every open issue and pull request)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-01 (items closed or merged by 1 Dec ticked with their PRs; #976 and #977 reopened; 29 Nov owner decisions recorded; #1643 replaced by #2159)
+**Last updated:** 2026-12-02 (#619 ticked; items closed or merged by 1 Dec ticked with their PRs; #976 and #977 reopened; 29 Nov owner decisions recorded; #1643 replaced by #2159)
 
 Owner instruction, 29 Nov 2026: every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow. Sprints and the weekly release train are in [docs/scrum.md](../scrum.md).
 
@@ -196,7 +196,8 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [ ] #1314 on-site push agent (ADR reusing ADR-0060), then #1315 setup codes: XL, split.
 - [ ] #913 CAP to WIS2, after #928. **(owner: droplet and station ID)** Also #914 CAP signing. **(owner: certificate)**
 - [ ] #1310 automatic value checks. **(owner: Met office thresholds)**
-- [ ] #619 SURFACE and 78958 identifier, and #1313 the AWS CSV comparison. **(owner: GMS answers)**
+- [x] #619 SURFACE and 78958 identifier: owner decision 29 Nov 2026, eRegister publishes 78958 (#2221).
+- [ ] #1313 the AWS CSV comparison is still open. **(owner: GMS answers)**
 - [ ] #918 CAP desk acceptance, and #1918 the escalations 404. **(owner: sign-in run)**
 
 ## Wave 7: airport operations programme (#1873, ADR-0067)

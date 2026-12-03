@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthDeleteUser.js";
 
 /**
- * @description Delete a global account by ID (superuser only, with a fresh step-up on every session, the GMS portal's included: 403 `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).
+ * @description Delete a global account by ID (superuser only, and it needs a recently stepped-up admin console session: a GMS portal session can never satisfy it and gets 403, as does an unstepped console session with `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).
  * @summary Delete user by ID
  * {@link /api/v1/auth/users/:user_id}
  */

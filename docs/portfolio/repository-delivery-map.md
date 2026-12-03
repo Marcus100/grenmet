@@ -168,10 +168,11 @@ GMS or GAA.
 | `docs/agents` | Agent-facing engineering guidance | Active reference | Keep consistent with root guardrails and executable checks |
 | `docs/hr` | GAA staff-platform design evidence | Active/reference | Subordinate to the GAA client programme and productization gate |
 | `docs/grenada-ict-law.md` | Grenadian ICT legislation | Active | Identify applicable laws, confirm commencement and record feature acceptance checks |
-| `docs/architecture.md`, `docs/data-architecture.md`, and `docs/technical-overview.md` | Architecture system of record | Active | Describe current boundaries and approved direction |
+| `docs/architecture.md`, `docs/data-architecture.md`, `docs/privacy-policy-gap.md`, and `docs/technical-overview.md` | Architecture system of record | Active | Describe current boundaries and approved direction |
 | `docs/deployment.md`, `docs/infrastructure.md`, `docs/staging-prep.md`, and `docs/weather-gd-golive.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
-| `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, and `docs/env.md` | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
+| `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, `docs/env.md`, and `docs/env-reference.md` (generated environment variable reference) | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
 | `docs/audit-2026-06.md`, `docs/audit-2026-09-documentation.md`, `docs/fastapi-cap-audit.md`, `docs/quality-score.md`, and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
+| `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |
 | `docs/releases` | Release notes, one file per release, published as the GitHub release text | Active | Written before the release cut so the citation and review checks see them (owner decision on #2025); the published text omits the metadata header |
 | `docs/scrum.md` | Barrels engineering way of working (Scrum roles, sprint rhythm, weekly release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |

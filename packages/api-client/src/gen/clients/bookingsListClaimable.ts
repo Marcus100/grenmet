@@ -11,8 +11,8 @@ import type {
 } from "../models/BookingsListClaimable.js";
 
 /**
- * @description Bookings made with the signed-in person's VERIFIED account email address whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.
- * @summary Past guest bookings I can claim
+ * @description Bookings made under the signed-in person's VERIFIED account email address (past or upcoming: there is no time filter) whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.
+ * @summary Guest bookings I can claim
  * {@link /api/v1/bookings/me/claimable}
  */
 export function bookingsListClaimable<ThrowOnError extends boolean = true>(

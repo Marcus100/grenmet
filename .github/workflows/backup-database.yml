@@ -4,6 +4,9 @@ on:
   schedule:
     # Daily at 2 AM UTC
     - cron: "0 2 * * *"
+    # Fallback (issue 2443): one dropped schedule must not age every dump past
+    # the 26 hour deploy gate.
+    - cron: "0 14 * * *"
   workflow_dispatch:
 
 # Shares a group with Deploy to Production so a backup and a deploy never
@@ -11,6 +14,9 @@ on:
 concurrency:
   group: prod-droplet
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   backup:

@@ -20,7 +20,7 @@ from pydantic import SecretStr
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import app_service, apps, service, totp
+from src.auth import admin_service, app_service, apps, service, totp
 from src.auth.config import auth_settings
 from src.auth.eligibility import is_eligible_for_app
 from src.auth.models import Role, User, UserRoleLink
@@ -180,6 +180,34 @@ async def test_flag_on_admits_every_console_role_holder(
     await flag_on(db_async)
     admin = apps.get_app("barrels-admin")
     assert await admin.admits(session=db_async, user=await person(db_async, role=role))
+
+
+async def test_a_user_list_audience_admits_only_the_listed_holders(
+    db_async: AsyncSession,
+) -> None:
+    """A pilot by user list admits those people and no other holder (#2436)."""
+    piloted = await person(db_async, role="console-staff")
+    other = await person(db_async, role="console-staff")
+    actor = await make_user(db_async, superuser=True)
+    await flag_service.create_flag(
+        db_async,
+        actor,
+        FeatureFlagCreate(
+            key=ADMIN_CONSOLE_ROLES,
+            enabled=True,
+            audience=FeatureFlagAudience(user_ids=[piloted.id]),
+            success_metric="A few people pilot the console without being superusers",
+        ),
+    )
+    await db_async.commit()
+    flag_service.clear_cache()
+    admin = apps.get_app("barrels-admin")
+
+    assert await admin.admits(session=db_async, user=piloted)
+    assert not await admin.admits(session=db_async, user=other)
+    # The people screens read the same flag for the same person.
+    assert await admin_service.console_roles_enabled(db_async, piloted)
+    assert not await admin_service.console_roles_enabled(db_async, other)
 
 
 async def test_flag_on_refuses_people_without_the_key(

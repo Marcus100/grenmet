@@ -23,7 +23,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src import turnstile
+from src import rls, rls_audit, turnstile
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
 from src.auth.email_verification import EmailNotVerifiedError
@@ -946,6 +946,8 @@ async def create_booking(
     and nothing is stored. ``email_only`` (Cloudflare unreachable, 29 Nov 2026) asks
     for the proof for every booking, free or new address alike. Returns
     ``(201, receipt as JSON)`` for ``run_idempotent``."""
+    # The slug named the business: it is the row-level security tenant (ADR-0071).
+    await rls.set_tenant(session, profile.organisation_id)
     # A signed-in payer must not be recorded as the actor of the business's contact
     # history: readers see the actor's name (ADR-0058, account UUID never shared).
     audit_service.set_actor(session, None)
@@ -1302,7 +1304,36 @@ async def load_by_token(
     token. Unknown, expired, tampered, cleared and unentitled tokens, a wrong secret
     and a wrong or bare reference all answer the same 404. Clearing the stored
     hashes (retention) revokes every form, so there is one switch. ``business`` (the
-    public slug) narrows a readable token to that business's bookings (#2218)."""
+    public slug) narrows a readable token to that business's bookings (#2218).
+
+    The token names a booking, not a business, so the lookup runs under the audited
+    row-level security bypass; once the booking is found, its business is the tenant
+    for the rest of the transaction (ADR-0071)."""
+    if (
+        manage_link.is_signed(token)
+        and manage_link.verify(token, now=utc_now()) is None
+    ):
+        # A tampered or expired signed link is refused before any bypass (cheap check).
+        raise BookingNotFoundError("Booking")
+    async with rls.bypass(session, rls.BypassReason.PUBLIC_TOKEN):
+        managed = await _load_by_token(session, token, lock=lock, business=business)
+        await rls.set_tenant(session, managed.booking.organisation_id)
+    # Only a found booking is recorded (a junk token writes nothing), and only when
+    # the caller locks the row, i.e. a request that changes it and commits. A
+    # read-only lookup keeps just the INFO log line: its audit row would roll back.
+    if lock:
+        await rls_audit.record_bypass(
+            session,
+            rls.BypassReason.PUBLIC_TOKEN,
+            job="public_booking_token",
+            organisation_id=managed.booking.organisation_id,
+        )
+    return managed
+
+
+async def _load_by_token(
+    session: AsyncSession, token: str, *, lock: bool, business: str | None
+) -> Managed:
     if manage_link.is_signed(token):
         booking_id = manage_link.verify(token, now=utc_now())
         if booking_id is None:

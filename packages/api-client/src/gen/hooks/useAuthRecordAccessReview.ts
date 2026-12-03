@@ -53,7 +53,7 @@ export function authRecordAccessReviewMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited.
+ * @description Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.
  * @summary Record access review
  * {@link /api/v1/auth/access-reviews/:assignment_id}
  */

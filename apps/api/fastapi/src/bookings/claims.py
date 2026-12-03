@@ -1,4 +1,4 @@
-"""Claim past guest bookings by verified email (ADR-0058 decision 1, #2225).
+"""Claim guest bookings by verified email (ADR-0058 decision 1, #2225).
 
 A guest booking leaves a business contact keyed by the exact email hash. The person
 claims it from the account app by holding that address as a VERIFIED account email.

@@ -107,3 +107,7 @@ observer SYNOP station for all 24 hours; the automatic weather station and any
 other station are separate stations with their own identity, added through the
 registry once GMS confirms the automatic station's WIGOS identifier (none is
 seeded). Changes need `eregister.qc` and are audited.
+
+## Amendment 2026-12-02: eRegister is the only publisher of 78958
+
+Owner decision, 29 Nov 2026 (#619, recorded by #2221): eRegister is the source of truth for station 78958, and every downstream flow (SYNOP, WIS2, records) comes from it. SURFACE does not publish 78958 under this identifier, so problem 1 above (one hour sent twice) is closed by decision and is no longer an open question for GMS. The publish gate stays as the guard.

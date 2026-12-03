@@ -354,10 +354,15 @@ class ListingUpsert(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     summary: str = Field(min_length=10, max_length=160)
     description: str = Field(default="", max_length=8000)
-    #: Omit to keep the current category (none on create); send null to clear
-    #: it, leaving the listing uncategorised (no catalogue category either,
-    #: unless `category_slug` is sent too).
-    category: Category | None = None
+    category: Category | None = Field(
+        default=None,
+        description=(
+            "A listing's category can be changed but not cleared (owner decision, "
+            "29 Nov 2026): send a category to change it and omit the field to keep "
+            "the current one. Do not send null. The API currently accepts null and "
+            "clears the category; do not rely on it."
+        ),
+    )
     parish: Parish
     venue: str = Field(min_length=2, max_length=160)
     starts_at: UtcDateTime

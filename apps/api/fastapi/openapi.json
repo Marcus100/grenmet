@@ -1556,7 +1556,7 @@
           "users"
         ],
         "summary": "Delete user by ID",
-        "description": "Delete a global account by ID (superuser only, with a fresh step-up on every session, the GMS portal's included: 403 `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
+        "description": "Delete a global account by ID (superuser only, and it needs a recently stepped-up admin console session: a GMS portal session can never satisfy it and gets 403, as does an unstepped console session with `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
         "operationId": "authDeleteUser",
         "security": [
           {
@@ -4226,7 +4226,7 @@
           "billing"
         ],
         "summary": "Open the Stripe Customer Portal",
-        "description": "Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 503 when the portal is not set up in Stripe or live mode refuses the key. Organisation admins and owners only, signed in with an account or the bookings studio session.",
+        "description": "Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 502 when the Stripe call fails (when Stripe rejects the portal configuration, the gateway finds or creates it and retries once; no other gateway retry exists, though the Stripe client itself retries connection errors and retryable server errors); 503 when billing is not configured or the Stripe key does not match the billing mode. Organisation admins and owners only, signed in with an account or the bookings studio session.",
         "operationId": "billingCreateOrgPortalSession",
         "security": [
           {
@@ -4315,10 +4315,10 @@
             }
           },
           "502": {
-            "description": "Stripe request failed"
+            "description": "Stripe call failed: Stripe refused the request, could not be reached (connection failure), or returned a session without a URL"
           },
           "503": {
-            "description": "Billing is not configured, the Customer Portal is not set up in Stripe, or the Stripe key does not match the billing mode"
+            "description": "Billing is not configured (no Stripe key or studio return address), or the Stripe key does not match the billing mode"
           }
         }
       }
@@ -12875,8 +12875,8 @@
         "tags": [
           "bookings"
         ],
-        "summary": "Past guest bookings I can claim",
-        "description": "Bookings made with the signed-in person's VERIFIED account email address whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.",
+        "summary": "Guest bookings I can claim",
+        "description": "Bookings made under the signed-in person's VERIFIED account email address (past or upcoming: there is no time filter) whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.",
         "operationId": "bookingsListClaimable",
         "security": [
           {
@@ -12980,8 +12980,8 @@
         "tags": [
           "bookings"
         ],
-        "summary": "Claim past guest bookings",
-        "description": "Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per booking id (`claimed`, `already_claimed`, `not_claimable`); a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.",
+        "summary": "Claim guest bookings",
+        "description": "Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per distinct booking id, in first-occurrence order (a repeated id answers once: `[A, B, A]` returns two results), each `claimed`, `already_claimed` or `not_claimable`; a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.",
         "operationId": "bookingsClaimGuestBookings",
         "requestBody": {
           "content": {
@@ -75902,7 +75902,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged.",
+        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -75952,7 +75952,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Administrator access required",
+            "description": "Administrator access required, or `step_up_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -76354,7 +76354,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {
@@ -76415,7 +76415,7 @@
             }
           },
           "403": {
-            "description": "Insufficient access",
+            "description": "Another administrator must review, or `step_up_required` for a revoke",
             "content": {
               "application/json": {
                 "schema": {
@@ -94286,7 +94286,7 @@
           "business_slug"
         ],
         "title": "BookingClaimable",
-        "description": "A past booking the caller can claim: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
+        "description": "A booking the caller can claim, past or upcoming: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
       },
       "BookingClaimableList": {
         "properties": {
@@ -118638,7 +118638,8 @@
                 "type": "null"
               }
             ],
-            "title": "Category"
+            "title": "Category",
+            "description": "A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API currently accepts null and clears the category; do not rely on it."
           },
           "parish": {
             "$ref": "#/components/schemas/GroupDetailPropertiesParishEnum"

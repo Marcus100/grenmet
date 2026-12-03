@@ -61,14 +61,20 @@ PEOPLE_READ_PERMISSION = "user.read.all"
 AUDIT_ENTITY = "admin_console"
 
 
-async def console_roles_enabled(session: AsyncSession) -> bool:
-    return await flag_service.is_enabled(session, ADMIN_CONSOLE_ROLES)
+async def console_roles_enabled(
+    session: AsyncSession, user: User | None = None
+) -> bool:
+    """Whether the console-roles flag is on, for ``user`` when given, so a rollout by
+    user list admits the same people here as ``AppDefinition.admits`` does."""
+    return await flag_service.is_enabled(
+        session, ADMIN_CONSOLE_ROLES, user_id=user.id if user is not None else None
+    )
 
 
 async def require_people_reader(session: AsyncSession, user: User) -> None:
     """Flag off: superusers only. Flag on: holders of ``user.read.all`` (a superuser
     holds every global key)."""
-    if not await console_roles_enabled(session):
+    if not await console_roles_enabled(session, user):
         if not user.is_superuser:
             raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
         return
