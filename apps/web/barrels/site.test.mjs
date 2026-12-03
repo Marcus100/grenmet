@@ -378,6 +378,11 @@ test("CSP allows the cookieless Cloudflare Web Analytics beacon the edge injects
     ),
     "connect-src allows the beacon endpoint"
   );
+  // The beacon posts to the same-origin path /cdn-cgi/rum.
+  assert.ok(
+    directiveSources(csp, "connect-src").includes("'self'"),
+    "connect-src allows same-origin /cdn-cgi/rum"
+  );
 });
 
 test("CSP allows Cloudflare Turnstile for scripts, frames and connections only", () => {
