@@ -45,6 +45,12 @@ def rehearsal_engine(test_database):
         # The same lock the bootstrap holds while it clones the template.
         admin.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
         try:
+            if not admin.execute(
+                "SELECT 1 FROM pg_database WHERE datname = %s", (template,)
+            ).fetchone():
+                # The first worker to finish drops the shared template at session
+                # end, so a worker that is still running can find it gone.
+                pytest.skip("the shared template database is already dropped")
             admin.execute(
                 psycopg.sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
                     psycopg.sql.Identifier(name), psycopg.sql.Identifier(template)
