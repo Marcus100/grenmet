@@ -34,7 +34,7 @@ export type ExternalCalendarFeedPublic = {
    */
   last_error?: string | null;
   /**
-   * @description Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots.
+   * @description Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not.
    * @type integer
    */
   recurring_skipped: number;

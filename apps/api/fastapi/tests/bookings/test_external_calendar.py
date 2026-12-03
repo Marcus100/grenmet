@@ -431,7 +431,7 @@ async def test_disabled_feed_does_not_block(
 
 
 @pytest.mark.usefixtures("public_dns")
-async def test_recurring_series_are_counted_on_the_feed(
+async def test_unsupported_series_are_counted_on_the_feed(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -442,7 +442,7 @@ async def test_recurring_series_are_counted_on_the_feed(
     feed = await _connect(async_client, studio)
     body = (
         b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261207T140000Z\r\n"
-        b"DTEND:20261207T150000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        b"DTEND:20261207T150000Z\r\nRRULE:FREQ=WEEKLY;BYSETPOS=1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
     )
     _feed_client(monkeypatch, body)
     await external_calendar.refresh_due_feeds(async_session_factory)

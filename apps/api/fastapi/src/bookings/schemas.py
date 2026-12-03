@@ -2574,7 +2574,7 @@ class ExternalCalendarFeedPublic(BaseModel):
         description="Short code: unsafe_url, fetch_failed or not_calendar. Never remote text.",
     )
     recurring_skipped: int = Field(
-        description="Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+        description="Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not."
     )
     invalid_events: int = Field(
         description="Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."

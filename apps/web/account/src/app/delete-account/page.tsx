@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
-import { errorBoxClass, textLinkClass } from "@/components/form-styles";
+import { textLinkClass } from "@/components/form-styles";
+import { ReauthNotice } from "@/components/reauth-notice";
 import { KEPT, REMOVED } from "@/lib/delete-account";
-import { reauthNotice } from "@/lib/reauth";
 import { requireSession } from "@/lib/session";
 import { DeleteAccountForm } from "./delete-account-form";
 
@@ -41,18 +41,14 @@ export default async function DeleteAccountPage({
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireSession("/delete-account");
-  const notice = reauthNotice((await searchParams).notice);
+  const { notice } = await searchParams;
   return (
     <AccountPage
       current="profile"
       description="Deleting your account closes it for good and signs you out everywhere. For your safety, it needs a sign-in from the last 10 minutes."
       title="Delete my account"
     >
-      {notice ? (
-        <div className={`${errorBoxClass} max-w-md`} role="alert">
-          {notice}
-        </div>
-      ) : null}
+      <ReauthNotice value={notice} />
       <Facts heading="What is removed" items={REMOVED} />
       <Facts heading="What is kept" items={KEPT} />
       <p className="text-muted-foreground text-sm">
