@@ -144,18 +144,15 @@ ${
 }
 </li>`;
 };
-// The inline Notify me form (#2495). It starts hidden; forms.mjs shows it when
-// the link is followed with JavaScript. The address is posted in the JSON body
-// only, never in a URL. Its status line is the live region for the result.
-const soonCard = (app, label, tiles) => {
-  const id = escapeHtml(app.id);
-  const name = escapeHtml(app.name);
-  return `<li class="soon-card" data-app-id="${id}" data-search="${searchText(app, label)}">
-${tile(app, tiles)}
-<h4>${name}</h4>${summary(app)}
-<p class="status status-soon">Coming soon</p>
-<a class="button-link button-link-quiet" data-notify-open="${id}" href="${NOTIFY_HREF}" id="notify-open-${id}">Notify me<span class="visually-hidden"> about ${name}</span></a>
-<form class="notify-form" data-notify-form="${id}" hidden id="notify-${id}" novalidate>
+// Notify me (#2495). The card's link opens the inline form (forms.mjs), which
+// posts the address in the JSON body only, never in a URL. Its status line is
+// the live region for the result. Without a Turnstile site key (notify false)
+// there is no form, only the link to the newsletter: the API would refuse every
+// attempt, so the card must not look like it can take one.
+const notifyForm = (
+  id,
+  name
+) => `<form class="notify-form" data-notify-form="${id}" hidden id="notify-${id}" novalidate>
 <div class="field">
 <label for="notify-${id}-email">Email address</label>
 <input autocomplete="email" aria-describedby="notify-${id}-note" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
@@ -163,11 +160,22 @@ ${tile(app, tiles)}
 </div>
 <p class="form-note" id="notify-${id}-note">We send a confirmation link first. Every email we send has an unsubscribe link.</p>
 <div class="form-actions">
-<button type="submit">Notify me</button>
-<button class="button-link-quiet" data-notify-close type="button">Close</button>
+<button type="submit">Notify me<span class="visually-hidden"> about ${name}</span></button>
+<button class="button-link-quiet" data-notify-close type="button">Close<span class="visually-hidden"> notify form for ${name}</span></button>
 </div>
 <p aria-live="polite" class="form-status" id="notify-${id}-status" role="status" tabindex="-1"></p>
-</form>
+</form>`;
+const soonCard = (app, label, tiles, notify) => {
+  const id = escapeHtml(app.id);
+  const name = escapeHtml(app.name);
+  const link = notify
+    ? `<a aria-controls="notify-${id}" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="${id}" href="${NOTIFY_HREF}" id="notify-open-${id}">Notify me<span class="visually-hidden"> about ${name}</span></a>`
+    : `<a class="button-link button-link-quiet" href="${NOTIFY_HREF}">Notify me<span class="visually-hidden"> about ${name}</span></a>`;
+  return `<li class="soon-card" data-app-id="${id}" data-search="${searchText(app, label)}">
+${tile(app, tiles)}
+<h4>${name}</h4>${summary(app)}
+<p class="status status-soon">Coming soon</p>
+${link}${notify ? notifyForm(id, name) : ""}
 </li>`;
 };
 
@@ -189,8 +197,12 @@ ${body}
     })
     .join("\n");
 
-/** The store sections of the home page. */
-export function renderStore({ apps, categories }, tiles) {
+/** The store sections of the home page. `notify` is false when the build has no Turnstile site key. */
+export function renderStore(
+  { apps, categories },
+  tiles,
+  { notify = true } = {}
+) {
   const listed = apps.filter((app) => app.id !== SELF_ID);
   const live = listed.filter((app) => app.status === "live");
   const soon = listed.filter((app) => app.status === "soon");
@@ -234,7 +246,7 @@ ${emptyOr(
     "soon",
     soon,
     categories,
-    (app, label) => soonCard(app, label, tiles),
+    (app, label) => soonCard(app, label, tiles, notify),
     "soon-cards"
   )
 )}

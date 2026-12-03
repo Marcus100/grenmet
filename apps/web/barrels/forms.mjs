@@ -1,10 +1,18 @@
 // Contact, newsletter and Notify me forms for barrels.gd. Progressive
 // enhancement: the pages work as static HTML, and without JavaScript the forms
 // are not sent (CSP form-action 'none', plus a noscript notice). Plain fetch to
-// FastAPI. Notify me (#2495) opens an inline form on a coming-soon card.
+// FastAPI. Notify me (#2495) opens an inline form on a coming-soon card; the
+// build leaves those forms out when no Turnstile site key is set.
 // The only third-party script is Cloudflare Turnstile, loaded on pages with
 // a form and only when a site key was configured at build time.
 
+import {
+  awaitingToken,
+  NOTIFY_SUCCESS,
+  notifyResultText,
+  notifyRoute,
+  withToken,
+} from "./form-logic.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
 // Production API. Local preview talks to a locally running FastAPI.
@@ -16,9 +24,6 @@ const API_ORIGIN =
 // The site comes from the path, so the body carries no site field.
 const CONTACT_URL = `${API_ORIGIN}/api/v1/contact/public/barrels/messages`;
 const SUBSCRIBE_URL = `${API_ORIGIN}/api/v1/subscriptions`;
-// One coming-soon app's notify route. The app id is in the path (never an address).
-const notifyUrl = (appId) =>
-  `${API_ORIGIN}/api/v1/subscriptions/public/apps/${encodeURIComponent(appId)}/notify`;
 
 const TURNSTILE_SCRIPT =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -35,20 +40,13 @@ const MESSAGES = {
     "We could not reach the server. Check your connection and try again.",
 };
 
-// Error text by HTTP status; 400 is a failed Turnstile check.
+// Error text by HTTP status; 400 is a failed Turnstile check, 0 means no
+// response at all (a network failure).
 const ERROR_BY_STATUS = {
+  0: MESSAGES.network,
   400: MESSAGES.verificationFailed,
   422: MESSAGES.rejected,
   429: MESSAGES.rateLimited,
-};
-
-// Notify me (#2495): the same confirmation text for every 202, whatever the
-// address state. A 404 means the app is no longer coming soon.
-const NOTIFY_SUCCESS =
-  "Check your email to confirm. Follow the link in the email to finish.";
-const NOTIFY_ERRORS = {
-  404: "This app is not taking sign-ups right now.",
-  422: "Enter a valid email address and try again.",
 };
 
 const CONTACT_SUCCESS =
@@ -65,6 +63,13 @@ const STATUS_TEXT = {
   invalid:
     "This link is invalid or has expired. Subscribe again to get a new link.",
 };
+
+// The default result line: a 202 shows the API's message (or the fallback),
+// any other status shows its fixed sentence.
+const apiResultText = (success) => (code, data) =>
+  code === 202
+    ? (data.message ?? success)
+    : (ERROR_BY_STATUS[code] ?? MESSAGES.failed);
 
 function problemWith(field) {
   const value = field.value.trim();
@@ -150,19 +155,35 @@ function setupTurnstile(form, { deferred = false } = {}) {
   return state;
 }
 
-// Options: deferred (Turnstile starts on start()), fixedSuccess (show `success`
-// for every 202 rather than the API's message), errors (per-status text that
-// overrides ERROR_BY_STATUS), focusStatus (move focus to the result line).
-// Returns { start } so a caller can start a deferred widget when it opens.
+// Posts JSON. Resolves to the HTTP status (0 when there was no response) and,
+// for a 202, the parsed body.
+async function postJson(url, payload) {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data =
+      response.status === 202 ? await response.json().catch(() => ({})) : {};
+    return { code: response.status, data };
+  } catch {
+    return { code: 0, data: {} };
+  }
+}
+
+// Options: url, body (form to payload), success (the honeypot line and the
+// default 202 fallback), resultText (status, body to the result line; defaults
+// to the API message), deferred (Turnstile starts on start()) and focusStatus
+// (move focus to the result line). Returns { start } for a deferred widget.
 function setupForm(
   form,
   {
     url,
     body,
     success,
+    resultText = apiResultText(success),
     deferred = false,
-    fixedSuccess = false,
-    errors = {},
     focusStatus = false,
   }
 ) {
@@ -179,29 +200,12 @@ function setupForm(
   const send = async (payload) => {
     button.disabled = true;
     setStatus(status, MESSAGES.sending, "");
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (response.status === 202) {
-        const data = await response.json().catch(() => ({}));
-        form.reset();
-        report(fixedSuccess ? success : (data.message ?? success), "success");
-      } else {
-        report(
-          { ...ERROR_BY_STATUS, ...errors }[response.status] ?? MESSAGES.failed,
-          "error"
-        );
-      }
-    } catch {
-      report(MESSAGES.network, "error");
-    } finally {
-      // Tokens are single-use: fetch a fresh one after every attempt.
-      turnstile.reset();
-      button.disabled = false;
-    }
+    const { code, data } = await postJson(url, payload);
+    if (code === 202) form.reset();
+    report(resultText(code, data), code === 202 ? "success" : "error");
+    // Tokens are single-use: fetch a fresh one after every attempt.
+    turnstile.reset();
+    button.disabled = false;
   };
 
   for (const field of fields) {
@@ -234,16 +238,12 @@ function setupForm(
       return;
     }
 
-    if (turnstile.enabled && !turnstile.token) {
+    if (awaitingToken(turnstile.enabled, turnstile.token)) {
       setStatus(status, MESSAGES.verifying, "error");
       return;
     }
 
-    await send(
-      turnstile.enabled
-        ? { ...body(form), turnstile_token: turnstile.token }
-        : body(form)
-    );
+    await send(withToken(body(form), turnstile.enabled, turnstile.token));
   });
   return { start: turnstile.start };
 }
@@ -278,10 +278,11 @@ if (statusText) {
     statusText.textContent = STATUS_TEXT[result];
 }
 
-// Notify me (#2495): each coming-soon card's link opens its inline form. The
+// Notify me (#2495): each coming-soon card's link toggles its inline form. The
 // link keeps its newsletter href, so without JavaScript it still goes there.
-// Opening starts the Turnstile widget, focus moves to the email field, Close
-// or Escape returns focus to the link. Nothing is sent until the form submits.
+// Opening starts the Turnstile widget and moves focus to the email field. A
+// second click, Close or Escape closes the form and returns focus to the link.
+// Nothing is sent until the form submits.
 for (const form of document.querySelectorAll("form[data-notify-form]")) {
   const id = form.dataset.notifyForm;
   const opener = document.getElementById(`notify-open-${id}`);
@@ -289,22 +290,29 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
   const close = form.querySelector("[data-notify-close]");
   if (!(opener && email && close)) continue;
   const { start } = setupForm(form, {
-    url: notifyUrl(id),
+    url: notifyRoute(API_ORIGIN, id),
     success: NOTIFY_SUCCESS,
-    fixedSuccess: true,
+    resultText: notifyResultText,
     deferred: true,
     focusStatus: true,
-    errors: NOTIFY_ERRORS,
     body: (current) => ({ email: value(current, "email") }),
   });
+  const show = (open) => {
+    form.hidden = !open;
+    opener.setAttribute("aria-expanded", String(open));
+  };
   const hide = () => {
-    form.hidden = true;
+    show(false);
     opener.focus();
   };
   opener.addEventListener("click", (event) => {
     // Never follow the newsletter link here: the form is the action.
     event.preventDefault();
-    form.hidden = false;
+    if (!form.hidden) {
+      hide();
+      return;
+    }
+    show(true);
     start();
     email.focus();
   });

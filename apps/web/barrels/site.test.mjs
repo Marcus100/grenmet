@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import test, { before } from "node:test";
 import { NOINDEX_ROBOTS } from "./build.mjs";
+import {
+  awaitingToken,
+  NOTIFY_SUCCESS,
+  notifyResultText,
+  notifyRoute,
+  withToken,
+} from "./form-logic.mjs";
 
-// Every test below reads dist/, so build it first (with no Turnstile key, the
-// default state) instead of relying on a previous run having left it behind.
+// Every test below reads dist/, so build it first. A test key is used so the
+// Notify me forms are built; the no-key build is tested on its own.
+const BUILD = new URL("./build.mjs", import.meta.url).pathname;
+const TEST_SITE_KEY = "0xTESTKEY";
+const buildWith = (key) => execFileSync("node", [BUILD, key]);
 before(() => {
-  execFileSync("node", [new URL("./build.mjs", import.meta.url).pathname, ""]);
+  buildWith(TEST_SITE_KEY);
 });
 
 const HIDDEN_PRIVACY_CARD = /<section[^>]*hidden[^>]*id="analytics-settings"/su;
@@ -406,7 +416,7 @@ test("CSP allows Cloudflare Turnstile for scripts, frames and connections only",
 test("forms send a Turnstile token only when a site key is configured", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes('from "./turnstile-config.mjs"'));
-  assert.ok(forms.includes("turnstile_token"));
+  assert.ok(read("form-logic.mjs").includes("turnstile_token"));
   const turnstileScripts = (forms.match(URL_IN_TEXT) ?? [])
     .filter((candidate) => URL.canParse(candidate))
     .map((candidate) => new URL(candidate))
@@ -426,24 +436,20 @@ test("forms send a Turnstile token only when a site key is configured", () => {
 });
 
 test("the site key is written at build time and defaults to none", () => {
-  const build = (key) =>
-    execFileSync("node", [
-      new URL("./build.mjs", import.meta.url).pathname,
-      key,
-    ]);
   try {
-    build("0xTESTKEY");
+    buildWith("0xTESTKEY");
     assert.equal(
       read("turnstile-config.mjs"),
       'export const TURNSTILE_SITE_KEY = "0xTESTKEY";\n'
     );
+    buildWith("");
+    assert.equal(
+      read("turnstile-config.mjs"),
+      'export const TURNSTILE_SITE_KEY = "";\n'
+    );
   } finally {
-    build("");
+    buildWith(TEST_SITE_KEY);
   }
-  assert.equal(
-    read("turnstile-config.mjs"),
-    'export const TURNSTILE_SITE_KEY = "";\n'
-  );
 });
 
 test("Cloudflare Pages serves the same response headers as vercel.json", () => {
@@ -533,8 +539,31 @@ test("every coming-soon app is a card with Notify me and no app link", () => {
   assert.ok(html.includes('id="newsletter"'), "Notify me lands on the sign-up");
 });
 
-// Notify me (#2495): the inline form on each coming-soon card. Its markup lives
-// in the card; the slice below is one form, from its opening tag to </form>.
+// Notify me (#2495). The rules live in form-logic.mjs and the markup comes from
+// renderStore; both are pure, so they are tested directly. The DOM wiring in
+// forms.mjs is checked by its structure here and by the browser run (not in CI).
+const SOON_APPS = storeApps.filter((app) => app.status === "soon");
+const OPENING_TAG = /^<[^>]+>/u;
+const HIDDEN_ATTRIBUTE = /\shidden[\s>]/u;
+const FEATURED_CARD = /<article class="featured-card"[\s\S]*?<\/article>/u;
+const SCRIPT_TAG = /<script/iu;
+const ABOUT_NAME = /about ([^<]+)<\/span>/u;
+const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
+const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
+const LIGHT_FOCUS = /--barrels-focus: #0a66ff;/u;
+const DARK_FOCUS = /--barrels-focus: #4d94ff;/u;
+const TOGGLE_LINK =
+  /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
+const NOTIFY_FAILURES = [
+  [0, "We could not reach the server. Check your connection and try again."],
+  [400, "Verification failed. Please try again."],
+  [404, "This app is not taking sign-ups right now."],
+  [422, "Enter a valid email address and try again."],
+  [429, "Too many attempts from this connection. Wait a minute and try again."],
+  [500, "We could not send this right now. Please try again later."],
+];
+
+// One form, from its opening tag to </form>.
 const notifyForm = (html, id) => {
   const start = html.indexOf(
     `<form class="notify-form" data-notify-form="${id}"`
@@ -542,24 +571,16 @@ const notifyForm = (html, id) => {
   assert.ok(start >= 0, `${id} has a Notify me form`);
   return html.slice(start, html.indexOf("</form>", start) + "</form>".length);
 };
-const OPENING_TAG = /^<[^>]+>/u;
-const HIDDEN_ATTRIBUTE = /\shidden[\s>]/u;
-const FEATURED_CARD = /<article class="featured-card"[\s\S]*?<\/article>/u;
-const SCRIPT_TAG = /<script/iu;
-const NOTIFY_URL_TEMPLATE = /const notifyUrl = \(appId\) =>\s*`([^`]*)`;/u;
-const ORIGIN_PLACEHOLDER = /^\$\{API_ORIGIN\}/u;
-const APP_ID_PLACEHOLDER_ROUTE = /\$\{encodeURIComponent\(appId\)\}\/notify$/u;
-const CONSOLE_CALL = /console\./u;
 
-test("each coming-soon app has its own Notify me form with a labelled email field", () => {
+test("each coming-soon app has a Notify me form with a labelled email field and named buttons", () => {
   const html = read("index.html");
-  const soon = storeApps.filter((app) => app.status === "soon");
-  for (const { id } of soon) {
+  for (const app of SOON_APPS) {
+    const { id } = app;
     const form = notifyForm(html, id);
     const opening = form.match(OPENING_TAG)?.[0] ?? "";
     assert.match(opening, HIDDEN_ATTRIBUTE, `${id} form starts hidden`);
     assert.ok(opening.includes(`id="notify-${id}"`), `${id} form id`);
-    assert.ok(opening.includes("novalidate"), `${id} form is validated in JS`);
+    assert.ok(opening.includes("novalidate"), `${id} validated in JS`);
     assert.ok(
       form.includes(`<label for="notify-${id}-email">Email address</label>`),
       `${id} visible email label`
@@ -568,12 +589,15 @@ test("each coming-soon app has its own Notify me form with a labelled email fiel
       form.match(
         new RegExp(`<input [^>]*id="notify-${id}-email"[^>]*>`, "u")
       )?.[0] ?? "";
-    assert.ok(field.includes('type="email"'), `${id} email type`);
-    assert.ok(field.includes('name="email"'), `${id} field name`);
-    assert.ok(field.includes("required"), `${id} required`);
-    assert.ok(field.includes('maxlength="254"'), `${id} length limit`);
-    assert.ok(field.includes('autocomplete="email"'), `${id} autocomplete`);
-    assert.ok(field.includes("data-validate"), `${id} validated in place`);
+    for (const part of [
+      'type="email"',
+      'name="email"',
+      "required",
+      'maxlength="254"',
+      'autocomplete="email"',
+      "data-validate",
+    ])
+      assert.ok(field.includes(part), `${id} field has ${part}`);
     assert.ok(
       form.includes(`id="notify-${id}-email-error"`),
       `${id} error line`
@@ -583,44 +607,57 @@ test("each coming-soon app has its own Notify me form with a labelled email fiel
       `${id} described`
     );
     assert.ok(form.includes(`id="notify-${id}-note"`), `${id} described note`);
+    // The buttons name the app, so two forms never share an accessible name.
     assert.ok(
-      form.includes('<button type="submit">Notify me</button>'),
-      `${id} submit`
+      form.includes(
+        `<button type="submit">Notify me<span class="visually-hidden"> about ${app.name}</span></button>`
+      ),
+      `${id} submit names the app`
     );
-    assert.ok(form.includes('data-notify-close type="button"'), `${id} close`);
+    assert.ok(
+      form.includes(
+        `<button class="button-link-quiet" data-notify-close type="button">Close<span class="visually-hidden"> notify form for ${app.name}</span></button>`
+      ),
+      `${id} close names the app`
+    );
     assert.ok(form.includes(`id="notify-${id}-status"`), `${id} result line`);
     assert.ok(form.includes('role="status"'), `${id} result announced`);
     assert.ok(form.includes('aria-live="polite"'), `${id} polite region`);
     assert.ok(form.includes('tabindex="-1"'), `${id} result can take focus`);
     assert.ok(!form.includes("<a "), `${id} form has no link`);
   }
+  const names = SOON_APPS.map(
+    ({ id }) => notifyForm(html, id).match(ABOUT_NAME)?.[1]
+  );
+  assert.equal(
+    new Set(names).size,
+    SOON_APPS.length,
+    "submit names are unique"
+  );
 });
 
-test("each Notify me link keeps the newsletter href and names its own form", () => {
+test("each Notify me link controls its own form and starts collapsed", () => {
   const html = read("index.html");
-  const soon = storeApps.filter((app) => app.status === "soon");
-  for (const { id } of soon) {
-    const opener = html.match(
-      new RegExp(
-        `<a class="button-link button-link-quiet" data-notify-open="${id}" href="([^"]+)" id="notify-open-${id}">`,
-        "u"
-      )
+  const links = [...html.matchAll(TOGGLE_LINK)];
+  assert.equal(
+    links.length,
+    SOON_APPS.length,
+    "one toggle per coming-soon app"
+  );
+  for (const [, controls, opener, href, openerId] of links) {
+    assert.equal(
+      controls,
+      opener,
+      "aria-controls names the form of the same app"
     );
-    assert.ok(opener, `${id} opener`);
-    // Without JavaScript the link is the newsletter fallback, never a dead hash.
-    assert.equal(opener[1], NOTIFY_HREF, `${id} no-JS href`);
+    assert.equal(openerId, opener, "the link id matches its app");
+    assert.equal(href, NOTIFY_HREF, "no-JS href is the newsletter anchor");
+    assert.ok(
+      html.includes(`id="notify-${controls}"`),
+      `${controls} form exists`
+    );
   }
   assert.ok(html.includes('id="newsletter"'), "the no-JS target exists");
-  assert.equal(
-    (html.match(/data-notify-open="/gu) ?? []).length,
-    soon.length,
-    "one opener per coming-soon app"
-  );
-  assert.equal(
-    (html.match(/<form class="notify-form"/gu) ?? []).length,
-    soon.length,
-    "one form per coming-soon app"
-  );
 });
 
 test("live apps and the featured card have no Notify me form", () => {
@@ -635,7 +672,7 @@ test("live apps and the featured card have no Notify me form", () => {
 
 test("Notify me markup carries no inline style, script or event handler", () => {
   const html = read("index.html");
-  for (const { id } of storeApps.filter((app) => app.status === "soon")) {
+  for (const { id } of SOON_APPS) {
     const card =
       html.match(
         new RegExp(
@@ -657,7 +694,6 @@ test("Notify me needs no new CSP host: Turnstile and the API are already the onl
   const csp = config.headers[0].headers.find(
     (header) => header.key === "Content-Security-Policy"
   ).value;
-  // frame-src is exactly the Turnstile host: the widget is the only frame.
   assert.deepEqual(directiveSources(csp, "frame-src"), [
     "https://challenges.cloudflare.com",
   ]);
@@ -674,53 +710,146 @@ test("Notify me needs no new CSP host: Turnstile and the API are already the onl
   for (const name of ["script-src", "frame-src", "connect-src"])
     for (const source of directiveSources(csp, name))
       assert.ok(!source.includes("*"), `${name} has no wildcard: ${source}`);
-  // The API origin the form posts to is the one forms.mjs names.
-  const forms = read("forms.mjs");
-  assert.ok(forms.includes('"https://api.barrels.gd"'));
 });
 
-test("forms.mjs posts Notify me to the per-app route with the address in the body only", () => {
-  const forms = read("forms.mjs");
-  const template = forms.match(NOTIFY_URL_TEMPLATE);
-  assert.ok(template, "notifyUrl is API_ORIGIN plus a route");
-  const route = template[1];
-  assert.match(route, ORIGIN_PLACEHOLDER, "origin from the typed config");
-  assert.ok(route.includes("/api/v1/subscriptions/public/apps/"));
-  assert.match(route, APP_ID_PLACEHOLDER_ROUTE, "app id is encoded");
-  assert.ok(!route.includes("email"), "no address in the URL");
-  assert.ok(
-    forms.includes('body: (current) => ({ email: value(current, "email") })')
+test("the notify route takes the app id in the path, never the address", () => {
+  for (const { id } of SOON_APPS)
+    assert.equal(
+      notifyRoute("https://api.barrels.gd", id),
+      `https://api.barrels.gd/api/v1/subscriptions/public/apps/${id}/notify`
+    );
+  // An id is encoded, so it cannot add a path segment or a query.
+  assert.equal(
+    notifyRoute("https://api.barrels.gd", "a/b?c=d"),
+    "https://api.barrels.gd/api/v1/subscriptions/public/apps/a%2Fb%3Fc%3Dd/notify"
   );
-  // The 202 text is the same for every address state, whatever the API says.
-  assert.ok(forms.includes("Check your email to confirm"));
-  assert.ok(forms.includes("fixedSuccess: true"));
-  assert.ok(
-    forms.includes("deferred: true"),
-    "Turnstile starts when the form opens"
-  );
-  assert.ok(
-    forms.includes('404: "This app is not taking sign-ups right now."')
-  );
-  assert.ok(forms.includes("422:"), "validation has its own message");
-  assert.ok(!CONSOLE_CALL.test(forms), "nothing is logged");
 });
 
-test("opening Notify me moves focus, Escape or Close returns it, and the click never navigates", () => {
+test("the JSON body carries the address, and the token only when Turnstile is on", () => {
+  const payload = { email: "person@example.com" };
+  assert.deepEqual(withToken(payload, true, "tok-1"), {
+    email: "person@example.com",
+    turnstile_token: "tok-1",
+  });
+  const plain = withToken(payload, false, "");
+  assert.deepEqual(plain, { email: "person@example.com" });
+  assert.ok(!("turnstile_token" in plain), "no token key without Turnstile");
+});
+
+test("a 202 shows the same confirmation whatever the server's own message says", () => {
+  assert.equal(
+    NOTIFY_SUCCESS,
+    "Check your email to confirm. Follow the link in the email to finish."
+  );
+  assert.equal(notifyResultText(202), NOTIFY_SUCCESS);
+  // The reply body is never read for the text: an extra argument changes nothing.
+  assert.equal(
+    notifyResultText(202, { message: "If this address can be subscribed" }),
+    NOTIFY_SUCCESS
+  );
+});
+
+test("each failure status maps to its fixed sentence, and none echoes the address", () => {
+  for (const [status, text] of NOTIFY_FAILURES) {
+    assert.equal(notifyResultText(status), text, `status ${status}`);
+    assert.notEqual(text, NOTIFY_SUCCESS, `status ${status} is not a success`);
+    assert.ok(!text.includes("@"), `status ${status} carries no address`);
+  }
+  // Anything unexpected falls back to the generic failure, never a blank line.
+  assert.equal(
+    notifyResultText(418),
+    "We could not send this right now. Please try again later."
+  );
+});
+
+test("the result line shows a focus ring in both themes", () => {
+  const css = read("style.css");
+  const ring = css.match(FORM_STATUS_FOCUS)?.[0] ?? "";
+  assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
+  assert.ok(!ring.includes("outline: none"), "the ring is not removed");
+  // The focus token is set in light and dark, so the ring meets contrast in both.
+  const brand = readFileSync(new URL("./brand.css", import.meta.url), "utf8");
+  assert.match(brand, LIGHT_FOCUS);
+  assert.match(brand, DARK_FOCUS);
+});
+
+test("the token gate waits only when Turnstile is on and no token is held", () => {
+  assert.equal(awaitingToken(true, ""), true);
+  assert.equal(awaitingToken(true, "tok"), false);
+  assert.equal(awaitingToken(false, ""), false);
+  assert.equal(awaitingToken(false, "tok"), false);
+});
+
+test("with a site key the store renders forms; without one it renders links only", () => {
+  const withKey = renderStore(appCatalogue, launcherTiles(), { notify: true });
+  const withoutKey = renderStore(appCatalogue, launcherTiles(), {
+    notify: false,
+  });
+  assert.equal(
+    (withKey.match(/<form class="notify-form"/gu) ?? []).length,
+    SOON_APPS.length
+  );
+  assert.equal(
+    (withKey.match(/aria-controls="notify-/gu) ?? []).length,
+    SOON_APPS.length
+  );
+  // Without a key: no form, no toggle attributes, and every card still links
+  // to the newsletter, so no card looks like it can take an attempt it cannot send.
+  assert.ok(!withoutKey.includes("notify-form"), "no form");
+  assert.ok(!withoutKey.includes("data-notify-open"), "no toggle");
+  assert.ok(!withoutKey.includes("aria-controls"), "no dangling aria-controls");
+  assert.ok(!withoutKey.includes("aria-expanded"), "no expanded state");
+  assert.equal(
+    (
+      withoutKey.match(
+        /<a class="button-link button-link-quiet" href="#newsletter">Notify me/gu
+      ) ?? []
+    ).length,
+    SOON_APPS.length,
+    "each card links to the newsletter"
+  );
+});
+
+test("the build warns, not fails, without a site key, and the keyed build warns about nothing", () => {
+  try {
+    const keyless = spawnSync("node", [BUILD, ""], { encoding: "utf8" });
+    assert.equal(keyless.status, 0, "a keyless build still succeeds");
+    assert.match(keyless.stderr, EMPTY_KEY_WARNING);
+    assert.ok(
+      !read("index.html").includes("notify-form"),
+      "no forms in the keyless build"
+    );
+    const keyed = spawnSync("node", [BUILD, TEST_SITE_KEY], {
+      encoding: "utf8",
+    });
+    assert.equal(keyed.status, 0);
+    assert.ok(!keyed.stderr.includes("is empty"), "no warning with a key");
+    assert.ok(
+      read("index.html").includes("notify-form"),
+      "forms in the keyed build"
+    );
+  } finally {
+    buildWith(TEST_SITE_KEY);
+  }
+});
+
+test("forms.mjs wires the toggle: aria-expanded, focus on open, return on close, Escape", () => {
   const forms = read("forms.mjs");
-  assert.ok(
-    forms.includes("form.dataset.notifyForm") ||
-      forms.includes("data-notify-form")
-  );
-  assert.ok(
-    forms.includes("event.preventDefault();\n    form.hidden = false;")
-  );
+  assert.ok(forms.includes('opener.setAttribute("aria-expanded"'));
+  assert.ok(forms.includes("form.hidden = !open"), "one place shows and hides");
+  assert.ok(forms.includes("if (!form.hidden)"), "a second click closes");
   assert.ok(forms.includes("email.focus()"), "focus goes to the email field");
   assert.ok(forms.includes("opener.focus()"), "focus returns to the link");
-  assert.ok(
-    forms.includes("status.focus()") || forms.includes("status.focus();"),
-    "a result takes focus"
-  );
+  assert.ok(forms.includes("status.focus()"), "a result takes focus");
   assert.ok(forms.includes('event.key === "Escape"'), "Escape closes");
+  assert.ok(
+    forms.includes("event.preventDefault();"),
+    "the link never navigates"
+  );
+  assert.ok(
+    forms.includes("notifyRoute(API_ORIGIN, id)"),
+    "posts to the route helper"
+  );
 });
 
 test("Notify me starts its Turnstile widget on open, and only when a site key is set", () => {

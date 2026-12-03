@@ -71,14 +71,18 @@ explicit saved choice. The footer keeps the author's personal site link.
 **Notify me (#2495).** Each coming-soon card's "Notify me" link opens an inline
 form in the card: a visible "Email address" label, the Turnstile check (it
 appears only when the form opens), a "Notify me" submit and a "Close" button.
-Focus moves to the email field on open, returns to the link on Close or Escape,
-and the result line takes focus and is announced politely. Every 202 shows the
+The link is a disclosure: `aria-controls` names the form and `aria-expanded`
+follows it. Focus moves to the email field on open; a second click on the link,
+Close or Escape closes it and returns focus to the link. The result line takes
+focus, is announced politely and shows the focus ring in both themes. Every 202 shows the
 same line, "Check your email to confirm. Follow the link in the email to
 finish."; 404, 422, 429 and a dropped connection each have their own sentence,
 and no message repeats the address. The form and its messages use the same
 `--barrels-*` tokens in both themes, and the form fits a 360 px phone. Without
 JavaScript the link goes to the newsletter sign-up on the same page, and nothing
-is sent.
+is sent. A build with no Turnstile site key leaves the forms out entirely (the
+API would refuse every attempt): the cards keep the newsletter link, and the build
+prints a warning.
 
 **Next.** App pages follow in #2475.
 

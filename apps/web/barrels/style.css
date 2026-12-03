@@ -426,6 +426,13 @@ button:focus-visible {
 .form-status.error {
   border-left-color: var(--barrels-negative);
 }
+/* The result line takes focus after a submit (Notify me, #2495). It is not
+   interactive and gets focus from script, so the ring shows on any focus, in
+   both themes, rather than only after a keyboard interaction. */
+.form-status:focus {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: var(--font-size-caption);
+}
 /* Honeypot: off-screen for people, present in the DOM for bots. */
 .hp {
   position: absolute;
