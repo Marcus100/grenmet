@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -924,6 +924,42 @@ The Stripe price and checkout return URLs (`BILLING_STRIPE_PRICE_ID`,
 `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL`) accept an
 environment secret first, with an environment variable as a compatibility
 fallback.
+
+### Secret rotation schedule
+
+Rotation is an **owner** step: only the owner holds the provider consoles and the
+GitHub environment secrets. Every row also rotates **at once** on a staff or
+contractor change with access to it, or on any suspected exposure (incident
+runbook, "First 15 minutes": rotate in the provider first, then the GitHub
+environment secret, then redeploy). Staging and production hold separate values
+and rotate separately. `render-env.py` refuses reuse of `CLOUDFLARE_ORIGIN_SECRET`
+and `TRUSTED_WEB_SECRET` today; #2483 widens this to every independent secret.
+Generate every value fresh, never copied from another setting. Record the date in "Last rotated" when you rotate (date only,
+never a value).
+
+| Secret | Interval | Last rotated | Owner of the step | How to rotate |
+|---|---|---|---|---|
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy |
+| `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
+| `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
+| `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
+| `*_SSO_CLIENT_SECRET` (one per app) | 12 months | not recorded | Owner | New value per app; redeploy the matching web host and the API together ([single sign-on](#apps-that-sign-in-with-a-barrels-account)) |
+| `AUTH_TOTP_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Encryption key rotation](operations/privileged-mfa.md#encryption-key-rotation) |
+| `ORG_SECRET_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Organisation secrets](#organisation-secrets-pf1): new key first, old key kept until re-saved |
+| `PAYSLIP_HMAC_KEYS` | 12 months | not recorded | Owner | [Payslip signing keys](#payslip-signing-keys-payroll-slice-4): add the new key id first, keep old ones while their payslips are checked |
+| `CLOUDFLARE_ORIGIN_SECRET` | 12 months | not recorded | Owner | [Cloudflare proxy, known limits](operations/cloudflare-proxy.md#known-limits-and-follow-ups): `_PREVIOUS` overlap |
+| `CMS_DISTRIBUTION_SECRET`, `EMAIL_RENDER_SECRET` | 12 months | not recorded | Owner | Generate, update the environment secret, redeploy (both sides read the same value) |
+| `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | 12 months | not recorded | Owner | Update the environment secret and the collector or probe that sends it in the same window |
+| `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` | 12 months | not recorded | Owner | No runbook yet: the deploy never rotates an existing role password ([storage delivery](operations/storage-delivery.md)); change the role password in the database and the secret together |
+| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with `htpasswd -nbB` |
+| `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | 12 months | not recorded | Owner | New key or signing secret in Resend, then the environment secret, redeploy, then revoke the old one |
+| `BILLING_STRIPE_*` / `PAYMENTS_STRIPE_*` secret and webhook keys | 12 months | not recorded | Owner | Roll the key in the Stripe dashboard (it allows an overlap), update the secret, redeploy |
+| `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | 12 months | not recorded | Owner | New client secret in the provider console, update, redeploy, delete the old one |
+| `STORAGE_*`, `WIS2BOX_S3_*`, `DO_SPACES_*` access keys | 12 months | not recorded | Owner | New Spaces key with the same bucket access, update both halves together, redeploy, verify upload, revoke the old key |
+| `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` | 12 months | not recorded | Owner | Rotate in the Cloudflare Turnstile widget settings, update, redeploy |
+| `CAP_SIGNING_KEY`, `CAP_SIGNING_CERT` | At certificate expiry, at most 12 months | not recorded | Owner | Issue a new key and certificate, store both, redeploy |
+| `WEBPUSH_VAPID_PRIVATE_KEY` | Only on exposure | not recorded | Owner | A new key pair drops existing push subscriptions; replace both halves together |
+| `META_PAGE_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN`, `CDSAPI_KEY`, Copernicus Marine password | At the provider expiry, at most 12 months | not recorded | Owner | Issue a new token in the provider, update, redeploy |
 
 
 ### Observability activation
