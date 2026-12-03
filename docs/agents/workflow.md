@@ -80,8 +80,8 @@ agent instructions. Nothing here relaxes a root rule.
   `dev`. Before merging, run `gh pr checks <num> --watch --fail-fast` until it
   exits 0 on that head, and leave the fresh-context review as a PR comment that
   names the reviewer. A `risk:high` PR also gets a `security-reviewer` pass with
-  no open finding first, and a review by the other model family
-  ([Cross-family review](#cross-family-review-for-riskhigh)). Unattended routines do the same from their own branch.
+  no open finding first; a review by the other model family is advisory and
+  never gates the merge ([Cross-family review](#cross-family-review-for-riskhigh)). Unattended routines do the same from their own branch.
   A PR that changes an agent-rules or enforcement file follows [Merging into dev](#merging-into-dev)
   below. If `origin/dev` advances, integrate it and revalidate only when it
   conflicts, touches files the PR also changes, or changes a generated contract
@@ -101,21 +101,18 @@ agent instructions. Nothing here relaxes a root rule.
     (`docs/testing.md`, Flaky tests), not into a re-run loop.
 - With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
-- Promotion to staging: the Scrum Master opens the `dev → staging` PR at the
-  daily release cuts (09:00 and 17:00), or when the owner asks for a release on request (owner,
-  29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and do not
-  open the promotion PR on their own after ordinary merges. At the cut, or
-  when the owner asks, create or update the `dev → staging` PR with a recap,
-  review the promotion diff and verify `dev` has not advanced. The owner
-  reviews and merges into `staging`; agents do not arm auto-merge. `promote-staging.yml` can open and merge the
-  staging PR daily, but it is off unless the owner sets the repository variable
-  `PROMOTE_STAGING_ENABLED` to `true` (see
-  `docs/operations/staging-promotion-automation.md`); the owner decides, and
-  while it is on agents leave the staging PR alone. GitHub merges only after the staging ruleset's
+- Promotion to staging is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
+  opens and merges the `dev → staging` PR at the daily cuts, 09:00 and 17:00
+  Grenada, with `PROMOTE_STAGING_ENABLED=true` (see
+  `docs/operations/staging-promotion-automation.md`; `PROMOTE_STAGING_HOLD`
+  pauses it). Production follows nightly from 21:00 with the owner's approval,
+  and automatic rollback is on. While the automation is on, agents never open,
+  update or merge the staging PR by hand and do not arm auto-merge; they keep
+  landing work on `dev`. Sprints stay weekly (`docs/scrum.md`); releases are
+  daily. GitHub merges only after the staging ruleset's
   required checks pass; `CI Success` and `Build Web Apps` aggregate every API and
   web job. The recap flags each contract migration in the promotion diff as
-  `⚠ deletes or renames data` (`docs/api/development.md`). If `dev` advances,
-  update the recap and tell the owner.
+  `⚠ deletes or renames data` (`docs/api/development.md`).
 - Monitor the staging deployment and report actionable failures or readiness for
   acceptance. Reuse an open promotion PR. Production (`staging → main`), releases
   and deploys need separate explicit authorization. Do not promote unrelated or
@@ -129,9 +126,9 @@ attended sessions, the agent-rules and enforcement-file rules included.
 ### Merging into dev
 
 The owner's decision of 21 Nov 2026: agents (Claude Code and Codex) automate
-the whole process through the merge into `dev`. The owner's first approval is
-the `dev → staging` merge; the owner also keeps `main`, releases, production,
-secrets, money and deletions.
+the whole process through the merge into `dev`. Staging promotion is automatic
+(daily cuts, 3 Dec 2026); the owner approves the nightly production release and
+keeps `main`, releases, production, secrets, money and deletions.
 
 Every PR, in this order:
 
@@ -147,10 +144,11 @@ Every PR, in this order:
 2. A fresh-context review of that head has no open blocking finding, posted as
    a PR comment in the record format under [Review layers](#review-layers)
    (`Reviewer:`, `Head:` and `Verdict:` lines). A `risk:high` PR also has a
-   clean `security-reviewer` pass, named in the PR body, and a cross-family
-   review with a clean verdict (below).
+   clean `security-reviewer` pass, named in the PR body. A cross-family
+   review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
-   and continue only on exit 0. Merge, pinned to the reviewed head:
+   and continue only on exit 0, with one exception: its `risk:high`
+   cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -268,8 +266,8 @@ its findings are read, but it never blocks a merge and no merge waits for it.
 The hook no longer asks for a `Codex review:` line. The security-reviewer pass
 (the `Security review:` line) stays required for `risk:high` and for agent-rules
 PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
-record as a failure; treat that line as informational until the script is
-updated. The text below is the 28 Nov rule, kept for the reasoning.
+record as a failure; until the script is updated that failure is
+informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. The text below is the 28 Nov rule, kept for the reasoning.
 
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a
@@ -355,9 +353,9 @@ owner-merge whatever any review says; an agent does not write a
   output. Never paste the raw output: the repository is public. A new push
   changes the head, so review it again.
 - A session without the other family's tool (cloud sessions and routines have
-  no `codex` CLI) does not merge a `risk:high` PR: it leaves the PR open with
-  CI green and the same-family reviews done, reports it under step 5 with the
-  reason `needs cross-family review`, and an attended session finishes it.
+  no `codex` CLI) skips the cross-family review and merges a `risk:high` PR
+  once CI is green and the `Security review:` line is present (advisory since
+  3 Dec 2026; the 28 Nov rule left such PRs open).
 - Ordinary and `risk:low` PRs keep one fresh-context review.
 
 The merge command names the repository (`--repo Marcus100/grenmet`), pins the

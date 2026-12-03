@@ -78,7 +78,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → dev → staging PR (Scrum Master, at the weekly cut or when the owner asks) → owner merges into staging
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:00, 17:00) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -185,11 +185,10 @@ unresolved goes to the owner.
    PR that changes an enforcement file. This is the
    factory-flow rule in `AGENTS.md` and [workflow.md](workflow.md). The
    `Protect dev` ruleset requires CI; the worker's review statuses are advisory.
-3. **Promotion.** The Scrum Master creates or updates the `dev → staging` PR,
-   with a recap of what changed, at the daily release cuts (09:00 and 17:00) or when the owner asks
-   (owner, 29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and
-   do not open it after ordinary merges. The owner reviews and merges
-   into `staging`; agents do not arm auto-merge, and GitHub merges only once the
+3. **Promotion.** `promote-staging.yml` opens and merges the `dev → staging`
+   PR at the daily cuts, 09:00 and 17:00 Grenada (`PROMOTE_STAGING_ENABLED=true`,
+   owner 2-3 Dec 2026; `docs/scrum.md`). While it is on, agents never open or
+   merge the staging PR by hand and do not arm auto-merge; GitHub merges only once the
    staging ruleset's required checks pass. `staging → main`, releases and
    production deploys need the owner's explicit authorization each time. The
    agent hook allows `gh pr merge` only when the base is `dev`, only in this

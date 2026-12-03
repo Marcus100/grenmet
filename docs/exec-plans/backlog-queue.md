@@ -4,7 +4,7 @@
 **Owner:** Barrels Grenada  
 **Last updated:** 2026-12-02 (#619 ticked; items closed or merged by 1 Dec ticked with their PRs; #976 and #977 reopened; 29 Nov owner decisions recorded; #1643 replaced by #2159)
 
-Owner instruction, 29 Nov 2026: every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow. Sprints and the weekly release train are in [docs/scrum.md](../scrum.md).
+Owner instruction, 29 Nov 2026: every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow. Weekly sprints and the daily release train (since 2 Dec 2026) are in [docs/scrum.md](../scrum.md).
 
 **How to use it**
 - Take the first unchecked item whose dependencies are met and that needs nothing from the owner.

@@ -6,15 +6,14 @@
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
-once CI is green and the review is clean. The `dev → staging` PR has one rule
-(owner, 29 Nov 2026, replacing the 14 Nov "only when the owner asks" rule): the
-Scrum Master (the coordinating agent session) opens it, with a recap, at the
-09:00 and 17:00 cuts while `promote-staging.yml` is off, or when the owner asks
-for a release on request (`docs/scrum.md` → Daily release train; owner, 2 Dec
-2026). Agents keep landing work on `dev` and do not open the promotion PR after
-ordinary merges. Staging is checked the same evening and the owner makes the go
-or no-go call from 21:00 every night (owner, 1 and 2 Dec 2026). The
-owner merges into `staging` (agents do not arm auto-merge). Main merges and
+once CI is green and the review is clean. The `dev → staging` PR is automatic
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:00
+and 17:00 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+train). Agents never open, edit or merge it by hand while that is on, and do
+not arm auto-merge; a manual cut (section 2) happens only when the owner asks
+with the automation off or held. Staging is checked the same evening and the
+owner makes the go or no-go call from 21:00 every night (owner, 1 and 2 Dec
+2026); automatic rollback is on. Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
@@ -137,12 +136,13 @@ skip.
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
-  `docs/operations/staging-promotion-automation.md`. The steps below apply when
-  the automation is off.
-- The Scrum Master opens the promotion PR at the 09:00 and 17:00 cuts, or when
-  the owner asks for a release on request (`docs/scrum.md`), and creates or
-  updates it with a recap. Agents do not open it on their own after ordinary
-  merges into `dev`. Reuse an open PR.
+  `docs/operations/staging-promotion-automation.md`. The steps below apply
+  only to a manual cut, which happens only when the owner asks, with the
+  automation off or held.
+- When the owner asks for a manual cut, the Scrum Master opens or updates the
+  promotion PR with a recap (`docs/scrum.md`). Agents never open or merge the
+  staging PR while the automation is on, nor after ordinary merges into `dev`.
+  Reuse an open PR.
 - Review the entire promotion diff; exclude unrelated or unfinished work.
 - The owner merges the PR into `staging`. Agents do not merge it or arm
   auto-merge (the owner may arm it:
@@ -510,9 +510,9 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
-redeploy the previous release (issue #2338). It is **off** until the owner sets
-the repository variable `AUTO_ROLLBACK_ENABLED` to `true`
-(`gh variable set AUTO_ROLLBACK_ENABLED --body true`). To turn it off, delete the
+redeploy the previous release (issue #2338). It is **on**: the owner set the
+repository variable `AUTO_ROLLBACK_ENABLED` to `true` on 2 Dec 2026
+(`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
 variable or set it to anything else; a failed release then waits for a person,
 as before.
 
