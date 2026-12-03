@@ -932,9 +932,9 @@ GitHub environment secrets. Every row also rotates **at once** on a staff or
 contractor change with access to it, or on any suspected exposure (incident
 runbook, "First 15 minutes": rotate in the provider first, then the GitHub
 environment secret, then redeploy). Staging and production hold separate values
-and rotate separately. `render-env.py` refuses one value reused across the
-independent secrets, so a new value must be freshly generated, never copied from
-another setting. Record the date in "Last rotated" when you rotate (date only,
+and rotate separately. `render-env.py` refuses reuse of `CLOUDFLARE_ORIGIN_SECRET`
+and `TRUSTED_WEB_SECRET` today; #2483 widens this to every independent secret.
+Generate every value fresh, never copied from another setting. Record the date in "Last rotated" when you rotate (date only,
 never a value).
 
 | Secret | Interval | Last rotated | Owner of the step | How to rotate |
@@ -943,7 +943,7 @@ never a value).
 | `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
 | `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
 | `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
-| `*_SSO_CLIENT_SECRET` (one per app) | 12 months | not recorded | Owner | New value per app, redeploy ([single sign-on](#apps-that-sign-in-with-a-barrels-account)) |
+| `*_SSO_CLIENT_SECRET` (one per app) | 12 months | not recorded | Owner | New value per app; redeploy the matching web host and the API together ([single sign-on](#apps-that-sign-in-with-a-barrels-account)) |
 | `AUTH_TOTP_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Encryption key rotation](operations/privileged-mfa.md#encryption-key-rotation) |
 | `ORG_SECRET_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Organisation secrets](#organisation-secrets-pf1): new key first, old key kept until re-saved |
 | `PAYSLIP_HMAC_KEYS` | 12 months | not recorded | Owner | [Payslip signing keys](#payslip-signing-keys-payroll-slice-4): add the new key id first, keep old ones while their payslips are checked |
