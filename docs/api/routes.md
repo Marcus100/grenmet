@@ -171,8 +171,8 @@ Totals: 784 paths and 950 operations.
 | GET | `/api/v1/bookings/me/bookings` | me | yes | My bookings across businesses | `bookingsListMyBookings` |
 | GET | `/api/v1/bookings/me/business-templates` | me | yes | Starter templates for a new business | `bookingsListBusinessTemplates` |
 | GET | `/api/v1/bookings/me/businesses/{slug}/choices` | me | yes | What my earlier bookings suggest for my next one with a business | `bookingsGetMyChoices` |
-| POST | `/api/v1/bookings/me/claim` | me | yes | Claim past guest bookings | `bookingsClaimGuestBookings` |
-| GET | `/api/v1/bookings/me/claimable` | me | yes | Past guest bookings I can claim | `bookingsListClaimable` |
+| POST | `/api/v1/bookings/me/claim` | me | yes | Claim guest bookings | `bookingsClaimGuestBookings` |
+| GET | `/api/v1/bookings/me/claimable` | me | yes | Guest bookings I can claim | `bookingsListClaimable` |
 | GET | `/api/v1/bookings/me/organisations` | me | yes | The caller's organisations that use Barrels Bookings | `bookingsListMyOrganisations` |
 | POST | `/api/v1/bookings/me/organisations` | me | yes | Sign a business up to Barrels Bookings | `bookingsCreateMyOrganisation` |
 | GET | `/api/v1/bookings/org/agenda` | org | yes | Get the agenda grouped by day | `bookingsGetAgenda` |

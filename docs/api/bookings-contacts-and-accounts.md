@@ -1,0 +1,15 @@
+# Bookings: contacts, rewards, account link and invitation
+
+**Status:** Active reference  
+**Owner:** Barrels platform  
+**Last updated:** 2026-12-02
+
+Moved out of `apps/api/fastapi/src/bookings/AGENTS.md` to keep the Codex instruction chain under its byte budget (#2447).
+
+- **Contacts (ADR-0028, migration `bookingspartyrole20261021`):** `bookings.customer` keeps booking facts plus a required `contact_id` -> `org.contact.id` (no `SET NULL`); email, phone and consent live only on the contact, which views, mail and reminders join (an erased contact has no email, so nothing is sent). Public create calls `contacts.service.upsert_contact(source="bookings", consents=...)` for every organisation (no entitlement check; `bookings` brings `contacts` via `entitlements.BUNDLED_WITH`), then `public.customer_for_contact` finds or creates the role (unique `(organisation_id, contact_id)`, insert-on-conflict). A returning contact keeps its curated name, which `/org/customers` and its search use; a booking shows its own `booked_name` (`bookingbookedname20261126`, `public.booked_name`, else the contact's; #1951). A contact merge re-points customers and erasure clears `booked_name`, both via `contacts.references` hooks (`models.py`).
+
+- **Rewards:** `public.transition` to `completed` calls `rewards.service.emit_qualifying_action` (`bookings.completed`, source id = booking id) when the customer's contact is live and has a `user_id`; otherwise nothing is queued. Tests: `test_wiring.py`, `test_wiring_migration.py`.
+
+- **Account link (ADR-0058 slice 1):** `public.create_booking` passes the optional signed-in `payer` into `_create_booking`, which calls `contacts.service.link_verified_account` right after the contact upsert. The contact gets `user_id` only when the payer's email is verified (`is_email_verified`, not admin activation) and equals the booking email (normalised). Name and phone never link; a contact already linked to any account is left alone. Guest bookings are unchanged. Completion then earns through the rewards outbox above.
+
+- **Account invitation:** the received, confirmed and reminder mails end with an invitation to create an account or sign in (`BookingEmail.account_invite_url`, set by `public.build_mail` only while the contact has no `user_id`, from `account_signup_url(slug)`: auth `/signup?returnTo=<BOOKINGS_APP_URL>/signin?returnTo=/<slug>`; `AUTH_FRONTEND_URL` must name the web apps' `AUTH_APP_URL`, checked in the test). The manage page shows the same step from `BookingPublicDetail.account_invite_url` (null once linked). Booking never needs an account. Do not promise automatic linking: a guest booking is not linked when made; once the person has an account with the same verified email and books with the business again while signed in, the contact links and `GET /bookings/me/bookings` lists the earlier guest bookings too (`test_account_invite.py`). Cancellations and moves carry no invitation.

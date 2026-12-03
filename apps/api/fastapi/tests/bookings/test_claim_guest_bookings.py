@@ -1,4 +1,4 @@
-"""Claim past guest bookings by verified email (ADR-0058 decision 1, #2225).
+"""Claim guest bookings by verified email (ADR-0058 decision 1, #2225).
 
 ``GET /bookings/me/claimable`` lists guest bookings made with the caller's VERIFIED
 account email whose business contact no account holds; ``POST /bookings/me/claim``
@@ -153,6 +153,25 @@ async def test_claiming_twice_changes_nothing_the_second_time(
         )
     ).all()
     assert len(markers) == 1
+
+
+async def test_a_repeated_booking_id_answers_once_in_first_occurrence_order(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    account = await make_user(db_async, email=_email())
+    headers, address = headers_for(account), account.email
+    first = await _guest_book(db_async, async_client, studio, address)
+    unknown = str(uuid.uuid4())
+
+    resp = await _claim(async_client, headers, first, unknown, first)
+
+    assert resp.status_code == 200, resp.text
+    assert [(r["booking_id"], r["outcome"]) for r in resp.json()["results"]] == [
+        (first, "claimed"),
+        (unknown, "not_claimable"),
+    ]
+    assert resp.json()["claimed"] == 1
 
 
 async def test_an_unverified_email_lists_and_claims_nothing(
@@ -418,16 +437,23 @@ async def test_the_claim_is_audited_without_the_account_in_the_business_history(
     assert (await _claim(async_client, headers, booking_id)).status_code == 200
 
     contact = await _contact(db_async, studio.org_id, address)
-    marker = await db_async.scalar(
-        select(AuditEntry).where(
-            AuditEntry.record_id == contact.id, AuditEntry.action == "link_account"
-        )
+    # Read the business's history the way its staff do, through the public route.
+    history = await async_client.get(
+        f"/api/v1/audit/platform_organisation/{studio.org_id}",
+        headers=studio.headers,
     )
-    assert marker is not None
+    assert history.status_code == 200, history.text
+    markers = [
+        entry
+        for entry in history.json()["data"]
+        if entry["record_id"] == contact.id and entry["action"] == "link_account"
+    ]
+    assert len(markers) == 1
+    marker = markers[0]
     # No actor on the business's side, and no identity in the values.
-    assert marker.actor_user_id is None
-    assert str(account_id) not in str(marker.changes)
-    assert address not in str(marker.changes)
+    assert marker["actor_user_id"] is None
+    assert str(account_id) not in str(marker["changes"])
+    assert address not in str(marker["changes"])
 
     own = await db_async.scalars(
         select(AuditEntry).where(

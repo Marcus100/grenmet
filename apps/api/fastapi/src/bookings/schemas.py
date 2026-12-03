@@ -223,7 +223,7 @@ class BookingMyBookingList(BaseModel):
 
 
 class BookingClaimable(BaseModel):
-    """A past booking the caller can claim: it was made with the caller's verified
+    """A booking the caller can claim, past or upcoming: it was made with the caller's verified
     email address and its business contact is not linked to any account. Carries
     no address, name, phone, notes or link: only what identifies the visit."""
 
