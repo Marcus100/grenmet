@@ -48,6 +48,9 @@ Interval = tuple[datetime, datetime]
 #: Occurrences one feed may add from its recurring series in one read. Past it, the
 #: rest of a series is counted in ``recurring_skipped`` instead of expanded.
 MAX_RECURRING_OCCURRENCES = 5000
+#: Periods all of one feed's recurring series may walk in one read, so many long
+#: series cannot multiply the work. Past it, the rest of the series is not expanded.
+MAX_FEED_PERIODS = 200_000
 
 _UTC = ZoneInfo("UTC")
 _DATE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
@@ -253,6 +256,7 @@ def _expand_series(
     duration: timedelta,
     window: Interval,
     budget: int,
+    period_budget: int,
 ) -> ics_recurrence.Expansion:
     """Occurrences of one recurring VEVENT inside the window (see ``ics_recurrence``).
 
@@ -301,6 +305,7 @@ def _expand_series(
         window_start=window[0],
         window_end=window[1],
         budget=budget,
+        period_budget=period_budget,
     )
     if not readable:
         return replace(expansion, complete=False)
@@ -317,11 +322,13 @@ def _finish(
     busy: list[Interval],
     counts: list[int],
     budget: list[int],
+    periods: list[int],
 ) -> None:
     """Record one top-level VEVENT: its busy occurrences, and whether it recurs.
 
-    ``budget[0]`` is the occurrences this feed may still add from recurring series;
-    the caller shares it across events.
+    ``budget[0]`` is the occurrences this feed may still add from recurring series,
+    and ``periods[0]`` the periods it may still walk; the caller shares both across
+    events.
     """
     if props.get("TRANSP", _Prop({}, "")).value.upper() == "TRANSPARENT":
         return
@@ -350,10 +357,12 @@ def _finish(
         duration=end - start,
         window=window,
         budget=budget[0],
+        period_budget=periods[0],
     )
     if not expansion.complete:
         counts[0] += 1
     budget[0] = max(0, budget[0] - len(expansion.starts))
+    periods[0] = max(0, periods[0] - expansion.periods)
     for occurrence in expansion.starts:
         _keep(busy, occurrence, occurrence + (end - start), window)
 
@@ -379,6 +388,7 @@ def read_busy(
     busy: list[Interval] = []
     counts = [0, 0]  # [series not fully expanded, invalid events]
     budget = [MAX_RECURRING_OCCURRENCES]
+    periods = [MAX_FEED_PERIODS]
     saw_calendar = False
     closed = False
     for line in lines:
@@ -405,6 +415,7 @@ def read_busy(
                     busy=busy,
                     counts=counts,
                     budget=budget,
+                    periods=periods,
                 )
             stack.pop()
             if not stack and value == "VCALENDAR":

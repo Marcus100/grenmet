@@ -38,6 +38,8 @@ from src.utils.timezones import local_to_utc
 #: Periods walked for one series (about 55 years of daily events). Reaching it marks
 #: the series incomplete.
 MAX_PERIODS = 20_000
+#: Largest INTERVAL accepted. Beyond it the series is unsupported (counted, not read).
+MAX_INTERVAL = 10_000
 
 _FREQS = frozenset({"DAILY", "WEEKLY", "MONTHLY", "YEARLY"})
 _WEEKDAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
@@ -63,10 +65,12 @@ class Expansion:
     """Occurrence starts (naive UTC) inside the window, and whether all of them were
     found. ``complete`` is False when the rule is unsupported, a bound was hit, or the
     budget ran out. The first occurrence is always in ``starts`` when it falls inside
-    the window, even then."""
+    the window, even then. ``periods`` is how many periods were walked, so the caller
+    can share one walk budget across a feed."""
 
     starts: list[datetime]
     complete: bool
+    periods: int = 0
 
 
 def _until(value: str, zone: ZoneInfo) -> datetime | None:
@@ -104,7 +108,10 @@ def parse_rule(value: str, zone: ZoneInfo) -> Rule | None:
         return None
     interval = 1
     if "INTERVAL" in parts:
-        if not parts["INTERVAL"].isdigit() or int(parts["INTERVAL"]) < 1:
+        if (
+            not parts["INTERVAL"].isdigit()
+            or not 1 <= int(parts["INTERVAL"]) <= MAX_INTERVAL
+        ):
             return None
         interval = int(parts["INTERVAL"])
     count: int | None = None
@@ -195,6 +202,7 @@ def expand(
     window_start: datetime,
     window_end: datetime,
     budget: int,
+    period_budget: int = MAX_PERIODS,
 ) -> Expansion:
     """Occurrence starts of one event inside ``[window_start, window_end)``.
 
@@ -202,7 +210,8 @@ def expand(
     all-day event); ``first_utc`` is the same instant as naive UTC. ``rdates`` and
     ``exdates`` are naive UTC; ``exdate_days`` holds the days named by date-only
     EXDATE values. ``duration`` is the length of each occurrence. ``budget`` is the
-    number of occurrences this series may add to the window.
+    number of occurrences this series may add to the window; ``period_budget`` caps
+    the periods walked (the feed shares one budget across its series).
     """
     parsed = None
     complete = True
@@ -220,52 +229,70 @@ def expand(
         return occurrence < window_end and occurrence + duration > window_start
 
     found: set[datetime] = {first_utc}
-    if parsed is not None:
-        generated = 1  # DTSTART is the first occurrence and counts toward COUNT
-        window_day = (window_start - timedelta(days=2)).date()
-        if parsed.count is None:
-            k = max(0, _period_of(parsed, first_day, window_day) // parsed.interval - 1)
-        else:
-            k = 0
-        periods = 0
-        stop = False
-        while not stop:
-            periods += 1
-            if periods > MAX_PERIODS:
+    taken = (
+        1 if in_window(first_utc) else 0
+    )  # occurrences inside the window, for budget
+    periods = 0
+    try:
+        if parsed is not None:
+            generated = 1  # DTSTART is the first occurrence and counts toward COUNT
+            # Walk from just before the window: an occurrence that starts before it can
+            # still run into it, so look back by the event's length as well.
+            lookback = timedelta(days=2) + duration
+            window_day = (window_start - lookback).date()
+            if parsed.count is None:
+                k = max(
+                    0, _period_of(parsed, first_day, window_day) // parsed.interval - 1
+                )
+            else:
+                k = 0
+            limit = min(MAX_PERIODS, period_budget)
+            stop = False
+            while not stop:
+                periods += 1
+                if periods > limit:
+                    complete = False
+                    break
+                for day in _days_of_period(parsed, first_day, k):
+                    if day <= first_day:
+                        continue
+                    occurrence = local_to_utc(day, time_of_day, zone)
+                    if parsed.until is not None and occurrence > parsed.until:
+                        stop = True
+                        break
+                    if parsed.count is not None and generated >= parsed.count:
+                        stop = True
+                        break
+                    generated += 1
+                    if occurrence >= window_end:
+                        stop = True
+                        break
+                    if not in_window(occurrence) or excluded(occurrence, day):
+                        continue
+                    if taken >= budget:
+                        complete = False
+                        stop = True
+                        break
+                    found.add(occurrence)
+                    taken += 1
+                k += 1
+        for extra in rdates:
+            if not in_window(extra) or excluded(extra, extra.date()):
+                continue
+            if extra in found:
+                continue
+            if taken >= budget:
                 complete = False
                 break
-            for day in _days_of_period(parsed, first_day, k):
-                if day <= first_day:
-                    continue
-                occurrence = local_to_utc(day, time_of_day, zone)
-                if parsed.until is not None and occurrence > parsed.until:
-                    stop = True
-                    break
-                if parsed.count is not None and generated >= parsed.count:
-                    stop = True
-                    break
-                generated += 1
-                if occurrence >= window_end:
-                    stop = True
-                    break
-                if not in_window(occurrence) or excluded(occurrence, day):
-                    continue
-                if len(found) >= budget:
-                    complete = False
-                    stop = True
-                    break
-                found.add(occurrence)
-            k += 1
-    for extra in rdates:
-        if not in_window(extra) or excluded(extra, extra.date()):
-            continue
-        if len(found) >= budget:
-            complete = False
-            break
-        found.add(extra)
+            found.add(extra)
+            taken += 1
+    except OverflowError, ValueError:
+        # Dates past what Python can represent (a huge INTERVAL, the year 9999 edge):
+        # the series is incomplete, and the feed read goes on.
+        complete = False
     # An excluded DTSTART is removed only when the series was read in full. An
     # incomplete series keeps its first occurrence blocking, the conservative choice.
     if complete and (first_utc in exdates or first_day in exdate_days):
         found.discard(first_utc)
     starts = sorted(occurrence for occurrence in found if in_window(occurrence))
-    return Expansion(starts=starts, complete=complete)
+    return Expansion(starts=starts, complete=complete, periods=periods)

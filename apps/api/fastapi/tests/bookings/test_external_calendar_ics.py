@@ -606,3 +606,54 @@ def test_rdate_adds_occurrences_to_the_series() -> None:
         datetime(2026, 12, 10, 13),
         datetime(2026, 12, 15, 13),
     ]
+
+
+def test_a_huge_interval_does_not_abort_the_read() -> None:
+    # Such a feed used to raise OverflowError and fail the whole read. The series is
+    # now unsupported (counted), and the other events in the feed still block.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=DAILY;INTERVAL=99999999",
+            ),
+            _event("DTSTART:20261206T130000Z", "DTEND:20261206T140000Z"),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [
+        (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14)),
+        (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14)),
+    ]
+
+
+def test_a_multi_day_occurrence_begun_before_the_window_still_blocks_it() -> None:
+    # A 5-day daily block that began 4 days before the window overlaps it, and must
+    # not be skipped by the fast-forward.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261127T130000Z",
+                "DTEND:20261201T130000Z",
+                "RRULE:FREQ=DAILY;COUNT=10",
+            )
+        )
+    )
+    assert reading.busy[0] == (datetime(2026, 12, 1, 0), datetime(2026, 12, 1, 13))
+
+
+def test_the_feed_period_budget_stops_further_walks_and_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ics_reader, "MAX_FEED_PERIODS", 3)
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20001201T130000Z",
+                "DTEND:20001201T140000Z",
+                "RRULE:FREQ=DAILY;COUNT=999999",
+            )
+        )
+    )
+    assert reading.recurring_skipped == 1
