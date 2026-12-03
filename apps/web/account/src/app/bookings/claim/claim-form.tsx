@@ -1,6 +1,9 @@
 "use client";
 
-import type { BookingClaimable } from "@barrelsgd/api-client";
+import type {
+  BookingClaimable,
+  BookingClaimOutcome,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
@@ -10,6 +13,7 @@ import {
   ALL_FIELD,
   BOOKING_FIELD,
   CLAIM_IDLE,
+  type ClaimState,
   INTENT_ALL,
   INTENT_FIELD,
   MAX_CLAIM,
@@ -21,6 +25,40 @@ const subscribe = () => () => undefined;
 const BEFORE_LOAD = "";
 const viewerZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/**
+ * Settled rows accumulate across submits: a later answer, or an error, must
+ * never bring a claimed, held or refused row back.
+ */
+function useSettled(
+  state: ClaimState
+): ReadonlyMap<string, BookingClaimOutcome> {
+  const [settled, setSettled] = useState<
+    ReadonlyMap<string, BookingClaimOutcome>
+  >(new Map());
+  const [seen, setSeen] = useState(state);
+  if (seen !== state) {
+    setSeen(state);
+    if (state.status === "done") {
+      const next = new Map(settled);
+      for (const row of state.results) {
+        if (!next.has(row.bookingId)) next.set(row.bookingId, row.outcome);
+      }
+      setSettled(next);
+    }
+  }
+  return settled;
+}
+
+function summaryText(
+  outcomes: ReadonlyMap<string, BookingClaimOutcome>
+): string {
+  const claimed = [...outcomes.values()].filter(
+    (outcome) => outcome === "claimed"
+  ).length;
+  if (claimed === 0) return "Nothing was added to My bookings.";
+  return `Done. ${claimed} ${claimed === 1 ? "booking was" : "bookings were"} added to My bookings.`;
+}
 
 interface ClaimFormProps {
   readonly bookings: readonly BookingClaimable[];
@@ -44,16 +82,9 @@ export function ClaimForm({ bookings, total, verifyEmailUrl }: ClaimFormProps) {
   );
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const loaded = useSyncExternalStore(subscribe, viewerZone, () => BEFORE_LOAD);
-  const outcomes = new Map(
-    state.status === "done"
-      ? state.results.map((row) => [row.bookingId, row.outcome] as const)
-      : []
-  );
+  const outcomes = useSettled(state);
   const remaining = bookings.filter((booking) => !outcomes.has(booking.id));
-  const claimedNow =
-    state.status === "done"
-      ? state.results.filter((row) => row.outcome === "claimed").length
-      : 0;
+  const summary = summaryText(outcomes);
 
   const toggle = (id: string, checked: boolean) =>
     setUnticked((previous) => {
@@ -80,11 +111,9 @@ export function ClaimForm({ bookings, total, verifyEmailUrl }: ClaimFormProps) {
           ) : null}
         </div>
       ) : null}
-      {state.status === "done" ? (
+      {outcomes.size > 0 ? (
         <div className={noticeBoxClass} role="status">
-          {claimedNow > 0
-            ? `Done. ${claimedNow} ${claimedNow === 1 ? "booking was" : "bookings were"} added to My bookings.`
-            : "Nothing was added to My bookings."}
+          {summary}
         </div>
       ) : null}
       {total > bookings.length ? (

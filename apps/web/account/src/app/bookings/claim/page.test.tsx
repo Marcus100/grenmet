@@ -60,6 +60,8 @@ const UNVERIFIED_WORDS = /Verify your email address first/u;
 const RATE_WORDS = /Too many attempts/u;
 const SIGN_IN_REDIRECT = /REDIRECT \/signin/u;
 const ROW_NAME = /Bridal makeup/u;
+const TWO_ADDED = /2 bookings were added/u;
+const ONE_ADDED = /1 booking was added/u;
 const VERIFY_LINK = /Verify your email address/u;
 
 const server = setupServer();
@@ -289,6 +291,61 @@ describe("ClaimBookingsPage", () => {
       "href",
       "/signin?returnTo=%2Fbookings%2Fclaim"
     );
+  });
+});
+
+describe("ClaimForm across submits", () => {
+  const A = ROW.id;
+  const B = "22222222-2222-4222-8222-222222222222";
+  const props = {
+    bookings: [ROW, { ...ROW, id: B, service_name: "Facial" }],
+    total: 2,
+    verifyEmailUrl: "https://a.test",
+  };
+
+  it("keeps a claimed row settled after a second submit and counts both", async () => {
+    claim
+      .mockResolvedValueOnce({
+        status: "done",
+        results: [{ bookingId: A, outcome: "claimed" }],
+      })
+      .mockResolvedValueOnce({
+        status: "done",
+        results: [{ bookingId: B, outcome: "claimed" }],
+      });
+    render(<ClaimForm {...props} />);
+    fireEvent.click(screen.getAllByRole("checkbox")[1] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
+    await screen.findByText("Added to My bookings.");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
+    await screen.findByText(TWO_ADDED);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getAllByText("Added to My bookings.")).toHaveLength(2);
+  });
+
+  it("keeps settled rows settled when a later submit errors", async () => {
+    claim
+      .mockResolvedValueOnce({
+        status: "done",
+        results: [{ bookingId: A, outcome: "claimed" }],
+      })
+      .mockResolvedValueOnce({
+        status: "error",
+        kind: "rate_limited",
+        message: "Too many attempts. Wait a minute and try again.",
+      });
+    const { container } = render(<ClaimForm {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Claim all" }));
+    await screen.findByText(ONE_ADDED);
+    fireEvent.click(screen.getByRole("button", { name: "Claim all" }));
+    await screen.findByRole("alert");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    const data = new FormData(
+      container.querySelector("form") as HTMLFormElement
+    );
+    expect(data.getAll("all_booking_id")).toEqual([B]);
+    expect(screen.getByRole("status")).toHaveTextContent("1 booking was added");
   });
 });
 
