@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Barrels">
+<svg
+  aria-label="Barrels"
+  role="img"
+  viewBox="0 0 48 48"
+  xmlns="http://www.w3.org/2000/svg"
+>
   <title>Barrels</title>
-  <rect width="48" height="48" rx="10" fill="#FFFFFF"/>
-  <rect x="10" y="6" width="28" height="10" rx="5" fill="#111111"/>
-  <rect x="5" y="19" width="38" height="10" rx="5" fill="#0A66FF"/>
-  <rect x="10" y="32" width="28" height="10" rx="5" fill="#111111"/>
+  <rect fill="#FFFFFF" height="48" rx="10" width="48" />
+  <rect fill="#111111" height="10" rx="5" width="28" x="10" y="6" />
+  <rect fill="#0A66FF" height="10" rx="5" width="38" x="5" y="19" />
+  <rect fill="#111111" height="10" rx="5" width="28" x="10" y="32" />
 </svg>

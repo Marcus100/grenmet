@@ -964,9 +964,9 @@ const SVG_ACTIVE_CONTENT =
   /<(?:script|style|foreignObject|image|use)\b|\sstyle=|\son[a-z]+=|href=/iu;
 const SVG_FILL = /fill="(#[0-9A-Fa-f]{6})"/gu;
 const BAND_GEOMETRY = [
-  '<rect x="10" y="6" width="28" height="10" rx="5"',
-  '<rect x="5" y="19" width="38" height="10" rx="5"',
-  '<rect x="10" y="32" width="28" height="10" rx="5"',
+  'height="10" rx="5" width="28" x="10" y="6" />',
+  'height="10" rx="5" width="38" x="5" y="19" />',
+  'height="10" rx="5" width="28" x="10" y="32" />',
 ];
 const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
 const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
@@ -982,7 +982,11 @@ const fillsOf = (svg) =>
 test("the built site ships the logo files, each a self-contained SVG", () => {
   for (const file of BRAND_SVGS) {
     const svg = read(file);
-    assert.ok(svg.startsWith("<svg xmlns="), `${file} is an SVG`);
+    assert.ok(
+      svg.startsWith("<svg") &&
+        svg.includes('xmlns="http://www.w3.org/2000/svg"'),
+      `${file} is an SVG`
+    );
     assert.ok(svg.includes("<title>Barrels</title>"), `${file} has a title`);
     // The CSP (style-src 'self', default-src 'none') also applies to an SVG
     // opened on its own, so the files carry no style, script or reference.
@@ -1026,7 +1030,7 @@ test("the Bands mark uses the decided colours on light, dark and blue", () => {
   // App icon: a full-bleed blue square (maskable) with an all-white mark,
   // scaled to sit inside the central safe zone (radius 40% of the icon).
   const icon = read("brand/app-icon.svg");
-  assert.ok(icon.includes('<rect width="512" height="512" fill="#0A66FF"/>'));
+  assert.ok(icon.includes('<rect fill="#0A66FF" height="512" width="512" />'));
   assert.deepEqual(fillsOf(icon).slice(1), ["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
   const [, dx, dy, scale] = icon.match(ICON_TRANSFORM).map(Number);
   const corners = [
