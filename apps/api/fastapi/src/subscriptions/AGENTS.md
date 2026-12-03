@@ -40,7 +40,7 @@ Sign-up, confirm, one-list unsubscribe, preferences and the expiry purge are alr
 ## Notify me when a coming-soon app opens (#2475)
 
 - `POST /api/v1/subscriptions/public/apps/{app_id}/notify` (public, 10/min per IP, store Turnstile) signs an address up to the list `app-open-<app_id>`. Only ids in `app_waitlist.COMING_SOON_APP_NAMES` are accepted; any other id is 404. The sign-up, confirm, one-list unsubscribe, preferences and expiry purge are the generic list code.
-- **Sync:** `COMING_SOON_APP_NAMES` mirrors `status: "soon"` in `packages/ui/src/lib/app-status.ts` and the names in `packages/ui/src/lib/app-catalogue.ts`. `tests/subscriptions/test_app_waitlist.py` fails on any drift. Change both together. When an app goes live, its id leaves the list in the same change, which the test forces.
+- **Sync:** `COMING_SOON_APP_NAMES` mirrors `status: "soon"` in `packages/ui/src/lib/app-status.ts` and the names in `packages/ui/src/lib/app-catalogue.ts`. `scripts/guardrails/app-waitlist-parity.test.mjs` fails on any drift. Change both together. When an app goes live, its id leaves the list in the same change, which the check forces.
 - Cap: one address may make 10 sign-ups across all apps per hour (`APP_NOTICE_EMAIL_LIMIT`, Redis-backed, fails open). Past the cap the reply is unchanged and no row is written.
 - Links: a notify list has no site row, so `site_url_for` uses the store's site (`barrels`, `app_waitlist.STORE_SITE_KEY`).
 - "Now open" mail (follow-up): `service.app_open_recipients(session, app_id)` returns the confirmed rows. The sender must record each mailed row, since no marker exists yet. It does not check the catalogue, so it still works after the app goes live.

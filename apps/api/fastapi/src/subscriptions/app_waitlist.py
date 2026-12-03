@@ -7,9 +7,10 @@ subscriptions domain.
 
 The app ids and names here mirror the shared catalogue: ``status: "soon"`` in
 ``packages/ui/src/lib/app-status.ts`` and the ``name`` in
-``packages/ui/src/lib/app-catalogue.ts``. ``tests/subscriptions/test_app_waitlist.py``
-fails when they drift. Change both files together, and when an app goes live
-remove it here in the same change (the drift test forces it).
+``packages/ui/src/lib/app-catalogue.ts``. The drift check is
+``scripts/guardrails/app-waitlist-parity.test.mjs``, which fails when they differ.
+Change both files together, and when an app goes live remove it here in the same
+change (the drift check forces it).
 """
 
 LIST_KEY_PREFIX = "app-open-"

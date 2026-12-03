@@ -226,7 +226,7 @@ site key), never a secret. Superusers manage sites through
   (`subscriptionsNotifyWhenAppOpens`, body `{email, turnstile_token}`, 202 with the same reply for every address).
   Only ids the catalogue marks `soon` are accepted; a live, hidden or unknown id gets 404. Each app has its own
   double opt-in list `app-open-<app_id>` on the store's (`barrels`) Turnstile policy. Refused ids and the list
-  of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by a parity test.
+  of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
 
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
   for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
