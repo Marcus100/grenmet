@@ -41,10 +41,23 @@ const partials = Object.fromEntries(
 // A robots meta tag that carries noindex, whatever the attribute order or case.
 export const NOINDEX_ROBOTS =
   /<meta\b(?=[^>]*\bname=["']robots["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/iu;
+// Turnstile site key (public), the first argument: vercel.json passes
+// $NEXT_PUBLIC_TURNSTILE_SITE_KEY from the Vercel project. Empty or absent
+// builds a site with no widget and no token. Read here, before the store, because
+// the Notify me forms depend on it (#2495).
+const siteKey = (argv[2] ?? "").trim();
 // The store sections of the home page, from the shared app catalogue.
 const appCatalogue = await loadCatalogue();
 assertStoreCatalogue(appCatalogue);
-partials.store = renderStore(appCatalogue, launcherTiles());
+// Without a site key the API refuses every Notify me attempt (Turnstile is
+// enforced), so the build leaves the forms out and the cards keep their link.
+const notify = siteKey !== "";
+if (!notify)
+  process.emitWarning(
+    "NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty; Notify me forms are not built, and the coming-soon cards link to the newsletter instead.",
+    "BuildWarning"
+  );
+partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
@@ -175,10 +188,6 @@ const llms = [
 ];
 writeFileSync(new URL("llms.txt", output), llms.join("\n"));
 
-// Turnstile site key (public), the first argument: vercel.json passes
-// $NEXT_PUBLIC_TURNSTILE_SITE_KEY from the Vercel project. Empty or absent
-// builds a site with no widget and no token.
-const siteKey = (argv[2] ?? "").trim();
 writeFileSync(
   new URL("turnstile-config.mjs", output),
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
@@ -202,6 +211,7 @@ for (const file of [
   "store.mjs",
   "analytics.mjs",
   "forms.mjs",
+  "form-logic.mjs",
   "favicon.ico",
   ...BRAND_ASSETS,
 ]) {
