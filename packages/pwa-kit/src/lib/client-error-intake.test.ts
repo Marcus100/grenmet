@@ -477,7 +477,10 @@ describe("installErrorIntake: the stored queue", () => {
 });
 
 describe("installErrorIntake: retries without a browser event", () => {
-  const fresh = () => new Date(NOW - 60_000).toISOString();
+  // These tests read the real clock (`now: () => Date.now()`), so the row must be
+  // stamped from that clock too. A fixed date ages past MAX_AGE_MS and the row is
+  // dropped as stale before any send, which is why these tests failed.
+  const fresh = () => new Date(Date.now() - 60_000).toISOString();
   const row = (count: number) => ({
     id: "retry-row",
     app: "printix",
