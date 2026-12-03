@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { redirect } from "next/navigation";
 import { renderToString } from "react-dom/server";
 import {
   afterAll,
@@ -124,6 +125,9 @@ describe("ClaimBookingsPage", () => {
   it("sends a 401 to sign in", async () => {
     reply(401, { detail: "No." });
     await expect(ClaimBookingsPage()).rejects.toThrow(SIGN_IN_REDIRECT);
+    expect(redirect).toHaveBeenCalledWith(
+      "/signin?sign_in=expired&returnTo=%2Fbookings%2Fclaim"
+    );
   });
 
   it("lets any other failure throw to the error page", async () => {
@@ -318,6 +322,7 @@ describe("ClaimForm across submits", () => {
     fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
     await screen.findByText("Added to My bookings.");
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
     await screen.findByText(TWO_ADDED);
     expect(screen.queryByRole("checkbox")).toBeNull();

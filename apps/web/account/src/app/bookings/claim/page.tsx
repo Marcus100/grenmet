@@ -12,6 +12,7 @@ import {
 } from "@/lib/claim-bookings";
 import { getClaimableBookings } from "@/lib/claim-bookings-api";
 import { requireSession } from "@/lib/session";
+import { signInPath } from "@/lib/sign-in-path";
 import { ClaimForm } from "./claim-form";
 
 export const metadata: Metadata = { title: "Claim your past bookings" };
@@ -48,7 +49,7 @@ export default async function ClaimBookingsPage() {
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) {
-      redirect(`/signin?${new URLSearchParams({ returnTo: PATH })}`);
+      redirect(signInPath(PATH, { expired: true }));
     }
     if (
       error.status === 403 &&
