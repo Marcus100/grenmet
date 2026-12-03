@@ -11701,6 +11701,17 @@ export type {
   SubscriptionsGetPreferencesStatus422,
 } from "./SubscriptionsGetPreferences.js";
 export type {
+  SubscriptionsNotifyWhenAppOpensBody,
+  SubscriptionsNotifyWhenAppOpensOptions,
+  SubscriptionsNotifyWhenAppOpensPath,
+  SubscriptionsNotifyWhenAppOpensResponse,
+  SubscriptionsNotifyWhenAppOpensResponses,
+  SubscriptionsNotifyWhenAppOpensStatus202,
+  SubscriptionsNotifyWhenAppOpensStatus400,
+  SubscriptionsNotifyWhenAppOpensStatus404,
+  SubscriptionsNotifyWhenAppOpensStatus422,
+} from "./SubscriptionsNotifyWhenAppOpens.js";
+export type {
   SubscriptionsSendNewsletterTestBody,
   SubscriptionsSendNewsletterTestOptions,
   SubscriptionsSendNewsletterTestResponse,
