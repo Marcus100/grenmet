@@ -1,8 +1,8 @@
 # Staging promotion automation
 
-**Status:** Built, off: `PROMOTE_STAGING_ENABLED` is not set and the `PROMOTE_STAGING_TOKEN` secret is missing (checked 2 Dec 2026), so the cuts below do not run yet. The owner chose two staging cuts a day and a nightly production release (2 Dec 2026; `docs/scrum.md` → Daily release train)  
+**Status:** On: `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the two daily cuts run; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Daily release train). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -36,12 +36,11 @@ its `_comment`); only `staging.barrels.gd` hosts are allowed.
 ## Where it runs
 
 GitHub fires a schedule, and a `workflow_run` trigger, only from the workflow
-files on the **default branch** (`main`). Until this change reaches `main` (the
-next staging to main release), the daily schedule and the smoke workflow do not
-fire on their own. Until then the owner starts the promotion by hand
-(`gh workflow run promote-staging.yml --ref main` once the file is on `main`,
-or dispatch it from the Actions tab) and runs the smoke script by hand:
-`node scripts/ops/staging-smoke.mjs`. The promote job also refuses to run from
+files on the **default branch** (`main`). The workflow is on `main` (checked
+3 Dec 2026), so the schedule and the smoke workflow fire on their own. To run
+a cut out of schedule the owner dispatches it:
+`gh workflow run promote-staging.yml --ref main`. The smoke script also runs by
+hand: `node scripts/ops/staging-smoke.mjs`. The promote job refuses to run from
 any other branch.
 
 If any included `risk:high` PR has no Security review line in its body (the

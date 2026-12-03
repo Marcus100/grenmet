@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted 22 Nov 2026 (owner decisions, issue #1655); not built. Amended 2 Dec 2026:
+Accepted 22 Nov 2026 (owner decisions, issue #1655); partly built (checked at `dev`,
+3 Dec 2026): rollout steps 1, 2, 4 and 5 are done and the admin `/roles` and `/people`
+screens of step 6 exist; step 3 (second approver) is not built. Amended 2 Dec 2026:
 the access rule in section 3 (#2331, #2368). Amends ADR-0039
 decision 7 ("Barrels admin ... superusers only") and ADR-0059 (who can reach the
 admin app; the superuser invitation now needs a recent step-up). The open

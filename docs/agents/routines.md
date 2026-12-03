@@ -96,10 +96,11 @@ Owner decisions, 21 Nov 2026:
   `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`)
   only when every check is green on that head and the independent review
   has no open blocking finding; a `risk:high` PR also needs a `security-reviewer`
-  pass with no open finding, named in the PR body, and a cross-family review
-  ([workflow.md](workflow.md) → Cross-family review for risk:high). A routine has
-  no `codex` CLI, so it does not merge its own `risk:high` PR: it reports it
-  under step 5 as `needs cross-family review` and leaves it open. Never merge into `staging` or
+  pass with no open finding, named in the PR body. A cross-family review is
+  advisory and never gates a merge (3 Dec 2026; [workflow.md](workflow.md) →
+  Cross-family review for risk:high), so a routine without the `codex` CLI
+  merges its `risk:high` PR on the same terms and treats the review gate's
+  cross-family failure as informational. Never merge into `staging` or
   `main`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev).
 - After every merge into `dev`, send the owner a phone alert with the PR number,
   title and link (the mechanism is in [workflow.md](workflow.md) → Merging into

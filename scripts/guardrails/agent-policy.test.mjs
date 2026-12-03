@@ -86,7 +86,9 @@ const AGENTS_MERGE_WHEN_GREEN = /CI\s+is\s+green[^.]*review/iu;
 // landing work on dev, and the Scrum Master opens the dev → staging PR at the
 // Tuesday 09:00 cut or when the owner asks. The earlier wording gave agents
 // standing authorization to open it after every merge; it must not come back.
-const OWNER_DECIDES_PROMOTION = /when\s+the\s+owner\s+asks/iu;
+// Since 2-3 Dec 2026 promote-staging.yml cuts staging daily; the 29 Nov rule
+// ("opened at the cut or when the owner asks") is retired.
+const AUTOMATIC_PROMOTION = /promote-staging\.yml/u;
 const STANDING_AUTHORIZATION = /standing (?:user )?authori[sz]ation/iu;
 const PROMOTES_BY_AUTO_MERGE = /auto-merge/u;
 const LIMITS_PRODUCTION = /(?:explicit|separate)[^.]*authori[sz]ation/iu;
@@ -235,8 +237,8 @@ test("every full policy file states the complete landing and promotion policy", 
       "agents merge into dev once CI is green and the review is clean",
     ],
     [
-      OWNER_DECIDES_PROMOTION,
-      "the staging promotion PR is opened at the Tuesday cut or when the owner asks",
+      AUTOMATIC_PROMOTION,
+      "staging promotion is automatic through promote-staging.yml",
     ],
     [
       PROMOTES_BY_AUTO_MERGE,

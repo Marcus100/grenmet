@@ -8,23 +8,21 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(cu
 
 Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
-4). The Scrum Master opens or updates the staging PR at the daily release cuts (09:00 and 17:00),
-or when the owner asks to promote (owner, 29 Nov 2026; `docs/scrum.md`), not
-after each merge into `dev`.
-The owner reviews and merges into `staging`, and agents do not arm auto-merge.
-Once the owner has merged, monitor the resulting staging deployment. Main merges and production
-publication/deployment need separate authorization. Never bypass protection,
-hooks, or failing checks.
+4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
+opens and merges the staging PR at the daily cuts, 09:00 and 17:00 Grenada,
+with `staging-smoke.yml` testing the deploy. Production follows nightly from
+21:00 with the owner's approval; automatic rollback is on. Monitor each staging
+deployment. Main merges and production publication/deployment need the owner's
+explicit authorization each time. Never bypass protection, hooks, or failing checks.
 
-**Automation:** `promote-staging.yml` is off unless the owner sets the
-repository variable `PROMOTE_STAGING_ENABLED` to `true`
-(`gh variable get PROMOTE_STAGING_ENABLED`); the owner decides when staging is
-promoted. Only while it is `true` does the workflow open and auto-merge the
-staging PR daily, with `staging-smoke.yml` testing the deploy. Then do NOT
-open, edit or merge the staging PR; do not arm auto-merge. The remaining review is reading the staging smoke comment (or the
-`staging-smoke` issue) and the signed-in checks. Hold or turn off per
-`docs/operations/staging-promotion-automation.md`. Sections 2 below apply only
-when the automation is off.
+**Automation:** on (`PROMOTE_STAGING_ENABLED=true`; check with
+`gh variable get PROMOTE_STAGING_ENABLED`). While it is on, do NOT open, edit or
+merge the staging PR by hand; do not arm auto-merge. The remaining review is
+reading the staging smoke comment (or the `staging-smoke` issue) and the
+signed-in checks. Hold it (`PROMOTE_STAGING_HOLD=true`) or turn it off per
+`docs/operations/staging-promotion-automation.md`. Section 2 below applies only
+when the owner has turned the automation off or held it and asks for a manual
+promotion.
 
 **1. Pre-flight**
 Start from the current `origin/dev`; never push `dev` yourself. See
