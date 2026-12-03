@@ -7,9 +7,9 @@ business by the hash of their verified account email. The unique key
 lookup that has no organisation.
 
 The index is built concurrently so writes to ``org.contact``, which sit on the
-booking path, are not blocked. A concurrent build can fail and leave an INVALID
-index: drop it (``DROP INDEX CONCURRENTLY``) and rerun the build before relying on
-it. The downgrade drops the index only.
+booking path, are not blocked. A concurrent build that fails leaves an INVALID
+index; the upgrade drops such a leftover before it builds, so a re-run recovers on
+its own. The downgrade drops the index only.
 
 Revision ID: contactemailhashidx20261202
 Revises: authsessionstepup20261201
@@ -27,24 +27,35 @@ INDEX = "contact_email_hash_idx"
 
 
 def upgrade() -> None:
-    op.execute("SET LOCAL lock_timeout = '5s'")
+    bind = op.get_bind()
     with op.get_context().autocommit_block():
-        op.create_index(
-            op.f(INDEX),
-            "contact",
-            ["email_hash"],
-            schema="org",
-            postgresql_concurrently=True,
-            if_not_exists=True,
-        )
+        # Lock waits are bounded for this session only; the block commits the
+        # migration transaction, so a SET LOCAL before it would not apply.
+        bind.exec_driver_sql("SET lock_timeout = '5s'")
+        try:
+            invalid = bind.exec_driver_sql(
+                "SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'org' AND c.relname = 'contact_email_hash_idx' "
+                "AND NOT i.indisvalid"
+            ).first()
+            if invalid is not None:
+                bind.exec_driver_sql(
+                    "DROP INDEX CONCURRENTLY IF EXISTS org.contact_email_hash_idx"
+                )
+            op.create_index(
+                op.f(INDEX),
+                "contact",
+                ["email_hash"],
+                schema="org",
+                postgresql_concurrently=True,
+                if_not_exists=True,
+            )
+        finally:
+            bind.exec_driver_sql("RESET lock_timeout")
 
 
 def downgrade() -> None:
-    with op.get_context().autocommit_block():
-        op.drop_index(
-            op.f(INDEX),
-            table_name="contact",
-            schema="org",
-            postgresql_concurrently=True,
-            if_exists=True,
-        )
+    # A plain DROP INDEX is fine here: a downgrade is a maintenance step, and tests
+    # call this function outside an Alembic transaction, where autocommit_block fails.
+    op.drop_index(op.f(INDEX), table_name="contact", schema="org", if_exists=True)
