@@ -15,6 +15,9 @@
 // - A name in any of those files must still be read: by an app env module, by a
 //   direct process.env read in app or package source, by the API settings, in
 //   REQUIRED_SECRETS, or by a compose file. Otherwise it is stale.
+// A commented-out line (`# NAME=value`) counts as listed: use it for a variable
+// that is optional or whose schema rejects an empty value, so copying the file
+// never produces an invalid blank.
 // Limit: the stale check is global, not per app. A name another app or the API
 // still reads is not reported as stale in an example that does not list it as
 // its own; the missing check is per app.

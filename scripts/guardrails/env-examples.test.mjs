@@ -4,7 +4,13 @@
 // code without its example file.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -146,4 +152,38 @@ test("the repository's example env files match the code (#2370)", () => {
     [],
     `Example env files are out of date. Edit the *.example files:\n${describeProblems(problems)}`
   );
+});
+
+const BLANK_LINE = /^([A-Z][A-Z0-9_]*)=\s*$/gmu;
+// Names whose schema rejects an empty string: copying the file would set them to
+// "" and createEnv would throw at module load.
+const NEEDS_VALUE = /(?:_URL|_URI|_HOPS|_CUTOVER)$/u;
+
+test("no example env file leaves a URL or number variable blank (#2370)", () => {
+  const blanks = [];
+  for (const group of ["apps/web", "apps/pwa"]) {
+    for (const app of readdirSync(join(REPO_ROOT, group))) {
+      const file = join(REPO_ROOT, group, app, ".env.local.example");
+      let text;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch {
+        continue;
+      }
+      for (const match of text.matchAll(BLANK_LINE)) {
+        if (NEEDS_VALUE.test(match[1]))
+          blanks.push(`${group}/${app}: ${match[1]}`);
+      }
+    }
+  }
+  assert.deepEqual(
+    blanks,
+    [],
+    "Give each a value or comment it out (# NAME=value)"
+  );
+});
+
+test("commented names count as listed", () => {
+  assert.ok(exampleNames("# NAME_ONE=value\n#NAME_TWO=\n").has("NAME_ONE"));
+  assert.ok(exampleNames("#NAME_TWO=\n").has("NAME_TWO"));
 });
