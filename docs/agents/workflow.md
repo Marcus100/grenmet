@@ -248,8 +248,9 @@ in it, then answer the whole body with `CodeRabbit review <review id>: ...`
 (`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it
 prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
 FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
-exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
-and hand the PR to the owner; exit 2 means bad arguments or a gate that could
+exit 3 (`OWNER-MERGE`) means enforcement files changed, so stop and hand the PR
+to the owner (the script still reports agent-rules files as exit 3 until it is
+updated: for those, check CI and the `Security review` line yourself and merge); exit 2 means bad arguments or a gate that could
 not tell how it was run. Text inside HTML comments never counts, in the PR body
 (`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
 `risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
@@ -279,10 +280,9 @@ infrastructure, containers, dependencies, toolchain, agent hooks) also needs a
 review by the **other** family on its head: Codex reviews a Claude-authored PR,
 Claude reviews a Codex-authored PR.
 
-**This review changes neither owner-merge lane.** A PR that touches an agent-rules or enforcement file stays
+**This review does not change the enforcement lane.** A PR that touches an enforcement file stays
 owner-merge whatever any review says; an agent does not write a
-`Codex review:` line from a CLI review (the merge hook would otherwise let an
-agent merge its own rule change).
+`Codex review:` line from a CLI review.
 
 - **Claude author, Codex reviewer.** The Codex GitHub connector is not
   connected (see the agent-rules lane below), so run the local CLI from an
@@ -386,8 +386,8 @@ Agents do not edit the hooks, `.claude/settings.json`, `.codex/` or
 makes those edits by hand. An agent may still prepare the change as a written
 proposal or a patch file for the owner.
 
-A PR that changes an **agent rules** file is owner-merge. The agent gets CI
-green, gets the fresh-context review, and adds one line to the PR body for the
+A PR that changes an **agent rules** file is merged by the agent (owner, 3 Dec
+2026). The agent gets CI green, gets the fresh-context review, and adds one line to the PR body for the
 exact head, alone on its line:
 
 ```text
@@ -397,25 +397,23 @@ Security review: no open findings (<reviewer>, <full 40-character head sha>)
 - Add it only after a Claude `security-reviewer` pass on that head reported no
   open finding. A new push changes the head, so the review runs again and the
   line is rewritten with the new sha.
-- Then stop and hand the PR to the owner, with a phone alert that names the PR
-  and lists the agent-rules files it changed. Say in the recap that the PR is
-  open and owner-merge, and set the outcome to `manual` (step 5 above).
+- Then merge it like any other PR, alone in its command, and send a phone alert
+  that names the PR and lists the agent-rules files it changed. If the pass
+  finds anything, fix it and run it again; if it cannot be made clean, leave the
+  PR open, alert the owner with the blocker and set the outcome to `manual`.
 
-**Why the owner and not a second model.** This lane used to need a second body
+**Why one security review and not a second model.** This lane used to need a second body
 line, `Codex review: no blocking findings (<head sha>)`, and the point of it was
 that Codex is a *different* model: two Claude reviewers share most of their
 blind spots. The Codex GitHub connector is not connected to this repository, so
 `@codex review` only answers "create a Codex account and connect to github", and
 that line could never be obtained — every agent-rules PR was silently
-unmergeable (#1991, #1853). The owner is the second reviewer until the Codex app
-is connected; connecting it and reverting this section restores the two-reviewer
-bar. Since 3 Dec 2026 the merge hook asks an agent only for the security line
-and no longer for a Codex line; that check is not proof either: the lines are the agent's
-own statement (see the backstop note below), so it only holds for an agent that
-does not write a line it did not earn. Moving the agent-rules paths into the
-hook's `OWNER_ONLY_PATHS` would make this lane owner-merge unconditionally, as
-the enforcement lane already is. That is an enforcement-file change, so it is
-the owner's to make.
+unmergeable (#1991, #1853). On 3 Dec 2026 the owner
+decided agents merge as much as possible to `dev`, so this lane needs only the
+security line, which the hook checks, and no Codex line. That check is not proof
+either: the line is the agent's own statement (see the backstop note below), so
+it only holds for an agent that does not write a line it did not earn. The
+enforcement lane stays unconditionally owner-merge.
 
 **Phone alert.** Use the session's push-notification tool when it has one
 (Claude Code: `PushNotification`). There is no fallback yet: the
@@ -558,9 +556,9 @@ command, no `--repo`, or no pinned head. The PR's base must be `dev` and its
 current head must equal the pinned sha (base, head and body come from one REST
 call); an unknown base, head, file list or PR body blocks, and `staging` and
 `main` always block. A PR that changes an enforcement file always blocks; one
-that changes an agent-rules file is owner-merge, and the hook blocks an agent
-merge of it while the security review line for the head is missing — a rule it
-states, not one it can prove, since the lines are self-attested
+that changes an agent-rules file is agent-merge once the security review line
+for the head is present, and the hook blocks the merge while it is missing — a
+rule it states, not one it can prove, since the line is self-attested
 (see [Merging into dev](#merging-into-dev)). The
 REST merge is accepted in one shape only, under the same rules:
 `gh api -X PUT repos/Marcus100/grenmet/pulls/<number>/merge -f sha=<full head sha> -f merge_method=merge`

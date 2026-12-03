@@ -53,8 +53,8 @@ Owner decisions, 21 Nov 2026:
   roadmap order).
 - **Phone push per merge, and per non-merge.** Every merge into `dev` sends the
   owner a phone alert. So does every PR a run leaves open and unmerged, marked
-  `not merged` with the blocker quoted; an agent-rules PR, which is owner-merge,
-  sends one that names the files.
+  `not merged` with the blocker quoted; an agent-rules PR sends one
+  that names the files.
 
 ## Shared rules for every routine
 
@@ -100,7 +100,7 @@ Owner decisions, 21 Nov 2026:
   ([workflow.md](workflow.md) → Cross-family review for risk:high). A routine has
   no `codex` CLI, so it does not merge its own `risk:high` PR: it reports it
   under step 5 as `needs cross-family review` and leaves it open. Never merge into `staging` or
-  `main`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) is owner-merge: get CI green, get the review, add the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass, then stop and send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev).
+  `main`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev).
 - After every merge into `dev`, send the owner a phone alert with the PR number,
   title and link (the mechanism is in [workflow.md](workflow.md) → Merging into
   dev). A PR you could **not** merge gets the same alert, marked `not merged`,
@@ -166,7 +166,7 @@ without one, and never takes a human-only area.
 
 Agents may implement factory-control changes through the
 `factory-improve` skill on a `factory/<slug>` branch labelled `risk:high` and
-`factory`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) is owner-merge: the agent gets CI green, gets the review, adds the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass, then stops and sends a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev). A routine that must lower a baseline for its own fix says so in the
+`factory`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev). A routine that must lower a baseline for its own fix says so in the
 PR and the PR is high risk.
 
 The source of truth is [routing.json](routing.json), written by
