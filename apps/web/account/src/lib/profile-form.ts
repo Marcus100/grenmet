@@ -67,7 +67,7 @@ export type PhoneFormState = ProfileFormState<(typeof PHONE_FIELDS)[number]>;
 export const PHONE_HELP =
   "Enter the phone number with its country code, for example +1 473 440 1234";
 
-/** Fixed codes for the "saved" line on the home page; nothing typed is echoed. */
+/** Fixed codes for the "saved" line on the "Personal info" page; nothing typed is echoed. */
 export const SAVED_NOTICES: Readonly<Record<string, string>> = {
   name: "Name saved.",
   phone: "Phone number saved.",

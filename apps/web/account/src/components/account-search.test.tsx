@@ -20,6 +20,22 @@ describe("searchAccount", () => {
     ]);
     expect(searchAccount("zzzz")).toEqual([]);
   });
+
+  it("finds the photo, the details and the theme on their new pages (#2476)", () => {
+    const hrefFor = (query: string, title: string) =>
+      searchAccount(query).find((entry) => entry.title === title)?.href;
+    expect(hrefFor("personal info", "Personal info")).toBe("/profile");
+    expect(hrefFor("username", "Personal info")).toBe("/profile");
+    expect(hrefFor("member since", "Personal info")).toBe("/profile");
+    expect(hrefFor("photo", "Profile photo")).toBe("/profile#profile-photo");
+    expect(hrefFor("dark", "Appearance: light, dark or system")).toBe(
+      "/appearance"
+    );
+    // Nothing in the index points at a place on the home page any more.
+    expect(
+      searchAccount("a").filter((entry) => entry.href.startsWith("/#"))
+    ).toEqual([]);
+  });
 });
 
 function type(value: string, name?: string) {

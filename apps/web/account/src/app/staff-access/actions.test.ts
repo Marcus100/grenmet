@@ -33,7 +33,7 @@ describe("requestStaffAccessAction", () => {
   it("sends a signed-out visitor to sign in without calling the API", async () => {
     getSession.mockResolvedValue(null);
     await expect(requestStaffAccessAction()).rejects.toThrow(
-      "REDIRECT:/signin?returnTo=%2F"
+      "REDIRECT:/signin?returnTo=%2Fprofile"
     );
     expect(requestStaffAccess).not.toHaveBeenCalled();
   });

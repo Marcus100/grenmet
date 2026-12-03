@@ -64,7 +64,7 @@ describe("saveNameAction", () => {
         NAME_START,
         form({ first_name: " Kezia ", last_name: "Mitchell" })
       )
-    ).rejects.toThrow("REDIRECT /?saved=name");
+    ).rejects.toThrow("REDIRECT /profile?saved=name");
 
     expect(authApiFetch).toHaveBeenCalledWith(
       expect.anything(),
@@ -77,6 +77,7 @@ describe("saveNameAction", () => {
       }
     );
     expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(revalidatePath).toHaveBeenCalledWith("/profile");
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -108,7 +109,7 @@ describe("saveNameAction", () => {
 
     await expect(
       saveNameAction(NAME_START, form({ first_name: "Kezia", last_name: " " }))
-    ).rejects.toThrow("REDIRECT /?saved=name");
+    ).rejects.toThrow("REDIRECT /profile?saved=name");
 
     expect(authApiFetch).toHaveBeenCalledWith(
       expect.anything(),
@@ -197,7 +198,7 @@ describe("savePhoneAction", () => {
 
     await expect(
       savePhoneAction(PHONE_START, form({ phone: " +1 (473) 440-1234 " }))
-    ).rejects.toThrow("REDIRECT /?saved=phone");
+    ).rejects.toThrow("REDIRECT /profile?saved=phone");
 
     expect(authApiFetch).toHaveBeenCalledWith(
       expect.anything(),
@@ -210,6 +211,7 @@ describe("savePhoneAction", () => {
       }
     );
     expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(revalidatePath).toHaveBeenCalledWith("/profile");
   });
 
   it("removes the number when the field is blank", async () => {
@@ -217,7 +219,7 @@ describe("savePhoneAction", () => {
 
     await expect(
       savePhoneAction(PHONE_START, form({ phone: "  " }))
-    ).rejects.toThrow("REDIRECT /?saved=phone-removed");
+    ).rejects.toThrow("REDIRECT /profile?saved=phone-removed");
 
     expect(authApiFetch).toHaveBeenCalledWith(
       expect.anything(),

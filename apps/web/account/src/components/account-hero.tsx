@@ -4,9 +4,10 @@ import {
   AvatarImage,
 } from "@barrelsgd/ui/components/ui/avatar";
 import { Camera } from "@barrelsgd/ui/lib/icons";
+import type { Route } from "next";
 import Link from "next/link";
+import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 import { initialsFor } from "@/lib/initials";
-import { PROFILE_PHOTO_ANCHOR } from "@/lib/profile-checklist";
 
 interface AccountHeroProps {
   readonly email: string;
@@ -18,7 +19,7 @@ interface AccountHeroProps {
  * Who is signed in. On a phone it is a profile card (avatar, name, email); from
  * `lg` it is the centred profile at the top of the page. The avatar's size is
  * reserved in both, so a photo that loads late shifts nothing. The badge goes
- * to the photo editor on the same page.
+ * to the photo editor on the "Personal info" page.
  */
 export function AccountHero({ email, name, photoSrc }: AccountHeroProps) {
   return (
@@ -33,7 +34,7 @@ export function AccountHero({ email, name, photoSrc }: AccountHeroProps) {
         <Link
           aria-label="Edit photo"
           className="bg-card text-foreground border-border focus-visible:ring-ring absolute -right-1 -bottom-1 inline-flex size-8 items-center justify-center rounded-full border shadow-sm before:absolute before:-inset-2 before:content-[''] focus-visible:ring-2 focus-visible:outline-none"
-          href={`/#${PROFILE_PHOTO_ANCHOR}`}
+          href={PROFILE_PHOTO_HREF as Route}
         >
           <Camera aria-hidden="true" className="size-4" />
         </Link>

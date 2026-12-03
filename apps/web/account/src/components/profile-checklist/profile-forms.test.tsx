@@ -45,7 +45,7 @@ describe("NameForm", () => {
     );
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
       "href",
-      "/"
+      "/profile"
     );
   });
 
