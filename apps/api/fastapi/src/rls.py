@@ -103,8 +103,20 @@ async def set_tenant(session: AsyncSession, organisation_id: str) -> None:
     """Make ``organisation_id`` the tenant of this session's transactions."""
     if not enabled():
         return
+    # Rule: session.info holds only a tenant the transaction took. If the apply
+    # fails (database error, cancellation) the previous value is put back at once,
+    # without awaiting, so the after_begin hook never re-applies a tenant that was
+    # not confirmed; the caller sees the error.
+    previous = session.info.get(_TENANT_KEY)
     session.info[_TENANT_KEY] = organisation_id
-    await _apply_now(session)
+    try:
+        await _apply_now(session)
+    except BaseException:
+        if previous is None:
+            session.info.pop(_TENANT_KEY, None)
+        else:
+            session.info[_TENANT_KEY] = previous
+        raise
 
 
 def tenant(session: AsyncSession) -> str | None:
@@ -132,8 +144,11 @@ async def bypass(session: AsyncSession, reason: BypassReason) -> AsyncIterator[N
     logger.info("Row-level security bypass: %s", reason.value, extra={"area": "rls"})
     previous = session.info.get(_BYPASS_KEY)
     session.info[_BYPASS_KEY] = reason.value
-    await _apply_now(session)
     try:
+        # Inside the try: a failed (or cancelled) entry apply must restore the
+        # previous state too, or the after_begin hook would re-apply the bypass on
+        # every later transaction of this session (fail open).
+        await _apply_now(session)
         yield
     except BaseException as error:
         _restore(session, previous)

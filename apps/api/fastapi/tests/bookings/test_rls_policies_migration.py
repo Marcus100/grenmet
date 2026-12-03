@@ -9,6 +9,7 @@ guard is tests/test_main_migration_head.py.
 
 import os
 from collections.abc import AsyncIterator, Callable
+from io import StringIO
 from types import ModuleType
 
 import pytest
@@ -161,3 +162,20 @@ def test_a_second_run_and_an_invalid_index_leftover_are_repaired(
     ).scalar_one()
     assert valid is True
     assert set(_policies(connection)) == POLICIES
+
+
+def test_offline_sql_commits_before_the_concurrent_index() -> None:
+    """``alembic upgrade --sql`` wraps the run in BEGIN; CREATE INDEX CONCURRENTLY
+    must come after a COMMIT, never inside the transaction block."""
+    buffer = StringIO()
+    context = MigrationContext.configure(
+        dialect_name="postgresql",
+        opts={"as_sql": True, "output_buffer": buffer, "transactional_ddl": True},
+    )
+    with Operations.context(context), context.begin_transaction():
+        _target().module.upgrade()
+    sql = buffer.getvalue()
+    concurrent = sql.index("CREATE INDEX CONCURRENTLY")
+    assert "COMMIT" in sql[:concurrent]
+    assert sql.rfind("BEGIN", 0, concurrent) < sql.rfind("COMMIT", 0, concurrent)
+    assert "REINDEX" not in sql  # the pg_index check is online only

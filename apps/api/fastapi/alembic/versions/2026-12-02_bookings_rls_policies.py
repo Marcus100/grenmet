@@ -81,42 +81,42 @@ def upgrade() -> None:
             "audited_bypass",
             _BYPASS,
         )
-    # The policies commit first; the index is then built CONCURRENTLY outside the
-    # transaction, so writes to the notes table are never blocked by its build. The
-    # table's size is not known from the repository, so the safe form is used.
+    # The policies are guarded (created only when missing), so the upgrade can run
+    # again. The index is then built CONCURRENTLY outside the transaction, in an
+    # autocommit block (offline --sql output gets COMMIT, the statement, BEGIN), so
+    # writes to the notes table are never blocked by its build. The table's size is
+    # not known from the repository, so the safe form is used. The revision is not
+    # stamped until upgrade() returns: if the index step fails, the policies stay
+    # committed and a re-run repairs what is left. A killed concurrent build leaves
+    # an INVALID index that IF NOT EXISTS would skip; the re-run rebuilds it with
+    # REINDEX CONCURRENTLY (online only: it needs to read pg_index).
     migration = op.get_context()
-    if migration.as_sql:
-        op.execute(
-            "CREATE INDEX CONCURRENTLY IF NOT EXISTS "
-            "customer_note_version_organisation_id_idx "
-            "ON bookings.customer_note_version (organisation_id)"
-        )
-        return
     with migration.autocommit_block():
         # SET LOCAL above does not carry into this block: set it again here.
         op.execute("SET lock_timeout = '5s'")
         try:
-            # A killed concurrent build leaves an INVALID index that IF NOT EXISTS
-            # would silently skip: rebuild it in place (REINDEX CONCURRENTLY).
-            invalid = (
-                op.get_bind()
-                .execute(
-                    sa.text(
-                        "SELECT 1 FROM pg_index i "
-                        "JOIN pg_class c ON c.oid = i.indexrelid "
-                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                        "WHERE n.nspname = 'bookings' AND c.relname = :name "
-                        "AND NOT i.indisvalid"
-                    ),
-                    {"name": NOTE_ORG_INDEX},
+            if not migration.as_sql:
+                invalid = (
+                    op.get_bind()
+                    .execute(
+                        sa.text(
+                            "SELECT 1 FROM pg_index i "
+                            "JOIN pg_class c ON c.oid = i.indexrelid "
+                            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                            "WHERE n.nspname = 'bookings' AND c.relname = :name "
+                            "AND NOT i.indisvalid"
+                        ),
+                        {"name": NOTE_ORG_INDEX},
+                    )
+                    .first()
                 )
-                .first()
-            )
-            if invalid is not None:
-                op.execute(
-                    "REINDEX INDEX CONCURRENTLY "
-                    "bookings.customer_note_version_organisation_id_idx"
-                )
+                if invalid is not None:
+                    op.execute(
+                        "REINDEX INDEX CONCURRENTLY "
+                        "bookings.customer_note_version_organisation_id_idx"
+                    )
+            # Offline: if an earlier run was killed, check pg_index for an INVALID
+            # customer_note_version_organisation_id_idx by hand and REINDEX it.
             op.execute(
                 "CREATE INDEX CONCURRENTLY IF NOT EXISTS "
                 "customer_note_version_organisation_id_idx "

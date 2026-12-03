@@ -10,6 +10,7 @@ never outlives its transaction, and that the organisation routes, the public
 create and manage-link flows and the reminder job still work.
 """
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -539,6 +540,38 @@ async def test_a_database_error_inside_a_bypass_ends_it(
         assert "rls_bypass_reason" not in session.info
         await session.rollback()
         assert await _count(session, "bookings.customer") == 0
+
+
+@pytest.mark.usefixtures("rls_on")
+@pytest.mark.parametrize(
+    "failure", [DBAPIError("x", None, Exception("db")), asyncio.CancelledError()]
+)
+async def test_a_failed_apply_never_leaves_the_bypass_or_tenant_in_the_session(
+    failure: BaseException, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fail closed: if applying the setting fails on entry, session.info is put back
+    and a later transaction of the same session is neither bypassed nor tenanted."""
+
+    async def broken(_session: AsyncSession) -> None:
+        raise failure
+
+    working = rls._apply_now
+    async with _runtime_session() as session:
+        monkeypatch.setattr(rls, "_apply_now", broken)
+        with pytest.raises(type(failure)):
+            async with rls.bypass(session, rls.BypassReason.ADMIN):
+                pytest.fail("the block must not run")
+        assert "rls_bypass_reason" not in session.info
+        with pytest.raises(type(failure)):
+            await rls.set_tenant(session, "org-1")
+        assert rls.tenant(session) is None
+        monkeypatch.setattr(rls, "_apply_now", working)
+        assert await _count(session, "bookings.customer") == 0
+        await rls.set_tenant(session, "org-2")
+        with pytest.raises(type(failure)):
+            monkeypatch.setattr(rls, "_apply_now", broken)
+            await rls.set_tenant(session, "org-3")
+        assert rls.tenant(session) == "org-2"
 
 
 @pytest.mark.usefixtures("rls_on")
