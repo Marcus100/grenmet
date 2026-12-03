@@ -15,7 +15,9 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   toggles, members and change history; `/organisations/new` creates one. They are
   plain forms posting to server actions (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Disclosures are native `<details>`; no client state.
+  a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
+  writes and moderation approve need step-up (ADR-0070 access rule): a 403
+  `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`. Disclosures are native `<details>`; no client state.
   Never fake data.
 - **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
   "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,

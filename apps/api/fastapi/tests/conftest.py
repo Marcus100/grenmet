@@ -469,6 +469,8 @@ def _open_step_up_gate(
         return None
 
     monkeypatch.setattr(step_up, "require_step_up", no_step_up)
+    # Inline gates on routes a delegated manager also uses (``/auth/users``).
+    monkeypatch.setattr(step_up, "require_step_up_on_console", no_step_up)
     # ``mfa_step_up_gate`` keeps the MFA-session check and skips only the step-up stamp.
     app.dependency_overrides[get_step_up_superuser] = (
         get_current_mfa_superuser
