@@ -307,6 +307,7 @@ export { eregisterEditStation } from "./eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./eregisterEmailRegisterObservation.js";
 export { eregisterGetRegistryStation } from "./eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./eregisterGetStationSettings.js";
+export { eregisterListAwcCrosscheck } from "./eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./eregisterListObservationSends.js";
 export { eregisterListRegisterObservations } from "./eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./eregisterListRegistryStations.js";

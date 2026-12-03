@@ -69,5 +69,22 @@ class Wis2boxConfig(BaseSettings):
         return None
 
 
+class AwcConfig(BaseSettings):
+    """Advisory METAR cross-check against the Aviation Weather Center (#2424)."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="AWC_", env_file=".env.local", extra="ignore", env_ignore_empty=True
+    )
+    # Free public data API, no key. One request per run (every 30 minutes).
+    CROSSCHECK_ENABLED: bool = True
+    BASE_URL: str = "https://aviationweather.gov/api/data"
+    TIMEOUT_SECONDS: float = 10.0
+    # Redis cache of the raw payload; keeps reruns from asking again.
+    CACHE_SECONDS: int = 600
+    # Hours of METARs requested per run (the API returns at most 400 entries).
+    HOURS: int = 3
+
+
 eregister_settings = ERegisterConfig()
 wis2box_settings = Wis2boxConfig()
+awc_settings = AwcConfig()

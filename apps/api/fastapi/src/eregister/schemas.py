@@ -594,3 +594,44 @@ class BufrOverrideRequest(BaseModel):
 
 class QcDecisionBody(RootModel[QcDecisionRequest | None]):
     """Optional QC decision. An absent body and null are both accepted."""
+
+
+AwcOutcome = Literal["match", "mismatch", "missing_gms", "missing_awc"]
+
+
+class AwcCrosscheckRead(BaseModel):
+    """One advisory comparison of the observer's METAR with the AWC report for an hour."""
+
+    station_icao: str = Field(description="The aerodrome (AWC identifier).")
+    hour_at: UtcDateTime = Field(description="The UTC hour compared.")
+    outcome: AwcOutcome = Field(
+        description="match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report)."
+    )
+    source: str = Field(description="Where the independent copy came from.")
+    source_issued_at: UtcDateTime | None = Field(
+        default=None, description="The AWC report time."
+    )
+    fetched_at: UtcDateTime = Field(description="When the AWC payload was read.")
+    awc_raw: str | None = None
+    gms_observation_id: UUID | None = None
+    gms_kind: str | None = None
+    gms_raw: str | None = Field(default=None, description="The observer's METAR text.")
+    differences: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Each element that disagrees, with the value each side gave (null when not read).",
+    )
+
+
+class AwcFailureRead(BaseModel):
+    station_icao: str
+    failed_at: UtcDateTime
+    outcome: Literal["timeout", "rate_limited", "http_error", "malformed"]
+    detail: str | None = None
+
+
+class AwcCrosscheckList(BaseModel):
+    results: list[AwcCrosscheckRead]
+    total: int = Field(default=0, description="Matching rows before paging.")
+    last_failure: AwcFailureRead | None = Field(
+        default=None, description="The latest AWC fetch that produced no payload."
+    )
