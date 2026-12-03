@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
+from src.auth.lockout import LoginLockout
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppValidationError
@@ -24,8 +25,9 @@ from src.notifications import service as notification_service
 from src.organisations import sites
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
+from src.worker.config import worker_settings
 
-from . import transitions
+from . import app_waitlist, transitions
 from .config import subscriptions_settings
 from .constants import (
     CONFIRM_PURPOSE,
@@ -35,7 +37,7 @@ from .constants import (
     UNSUBSCRIBE_PURPOSE,
     MailingList,
 )
-from .exceptions import SubscriptionLinkInvalidError
+from .exceptions import AppNoticeNotFoundError, SubscriptionLinkInvalidError
 from .models import ListSubscription, SubscriptionStatus
 
 logger = logging.getLogger(__name__)
@@ -119,7 +121,8 @@ def _action_link(action: str, token: str) -> str:
 
 def _site_url(list_key: str | None) -> str:
     sites = subscriptions_settings.SUBSCRIPTIONS_SITE_URLS
-    base = sites.get(list_key or "") or next(iter(sites.values()), "")
+    key = app_waitlist.site_key_for(list_key or "")
+    base = sites.get(key) or next(iter(sites.values()), "")
     return base.rstrip("/")
 
 
@@ -142,7 +145,9 @@ async def site_url_for(session: AsyncSession, list_key: str | None) -> str:
     """Public origin of a list: its public site's ``site_url`` (ADR-0025 N1), else
     the deprecated ``SUBSCRIPTIONS_SITE_URLS`` setting. Only configured origins."""
     if list_key:
-        site = await sites.resolve_public_site(session, list_key)
+        site = await sites.resolve_public_site(
+            session, app_waitlist.site_key_for(list_key)
+        )
         if site is not None and site.site_url:
             return site.site_url.rstrip("/")
     return _site_url(list_key)
@@ -526,3 +531,55 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
             changed += 1
         await session.flush()
     return changed
+
+
+# ── Notify me when a coming-soon app opens (#2475) ───────────────────────────
+
+# Sign-ups one address may make across all coming-soon apps in an hour. Past the
+# cap the reply is unchanged, so the cap cannot be seen from outside.
+APP_NOTICE_EMAIL_LIMIT = LoginLockout(
+    redis_url=worker_settings.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="appnoticeemail",
+)
+
+
+async def subscribe_to_app_notice(
+    *, session: AsyncSession, app_id: str, email: str
+) -> None:
+    """Sign up an address for one coming-soon app's notify list.
+
+    Only ids the catalogue marks coming soon are accepted; any other id raises
+    ``AppNoticeNotFoundError``. The address then goes through ``subscribe``, so
+    its reply and double opt-in are the same as every other list."""
+    if not app_waitlist.is_coming_soon(app_id):
+        raise AppNoticeNotFoundError()
+    address = notification_service.normalise_email(email)
+    if not await APP_NOTICE_EMAIL_LIMIT.allow(hash_email(address)):
+        logger.info("App notice skipped: address over its sign-up cap")
+        return
+    await subscribe(
+        session=session, list_key=app_waitlist.list_key(app_id), email=address
+    )
+
+
+async def app_open_recipients(
+    session: AsyncSession, app_id: str
+) -> list[ListSubscription]:
+    """Confirmed addresses on one app's notify list, for the "now open" mail.
+
+    The "now open" send is a follow-up: a worker job or admin action calls this,
+    then mails each row once (sending records no marker yet). It does not check
+    the catalogue, so it still works after the app has gone live and its id has
+    left ``app_waitlist``."""
+    rows = await session.scalars(
+        select(ListSubscription)
+        .where(
+            ListSubscription.list_key == app_waitlist.list_key(app_id),
+            ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
+        )
+        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
+    )
+    return list(rows)

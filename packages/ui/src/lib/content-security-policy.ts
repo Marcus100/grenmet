@@ -187,16 +187,17 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [],
     frame: [],
   },
-  // GA4 in production (service-catalogue `events`); no consent-gated PostHog and no
-  // Turnstile widget. Event images and avatars are same-origin /files/<id>
-  // links that redirect to the object store (UPLOADED_IMAGES); organiser
-  // uploads are presigned PUTs to OBJECT_STORE.
+  // GA4 in production (service-catalogue `events`); no consent-gated PostHog. The
+  // Turnstile widget guards the ticket purchase start (#2349) once a site key is
+  // set. Event images and avatars are same-origin /files/<id> links that
+  // redirect to the object store (UPLOADED_IMAGES); organiser uploads are
+  // presigned PUTs to OBJECT_STORE.
   // Cookieless funnel events to PostHog (connect only; no script loads).
   events: {
-    script: [...GA_SCRIPT],
-    connect: [...GA_CONNECT, ...POSTHOG_INGEST_HOSTS, OBJECT_STORE],
+    script: [...GA_SCRIPT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS, OBJECT_STORE],
     img: [...GA_IMG, ...UPLOADED_IMAGES],
-    frame: [],
+    frame: [TURNSTILE],
   },
   // Operational console. Browser API calls use the same-origin proxy
   // (configureApiClient baseURL ""). The map worker is same-origin. The PDF and

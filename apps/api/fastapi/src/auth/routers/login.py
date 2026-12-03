@@ -17,9 +17,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from starlette.requests import Request
 
-from src.auth import apps, modern_service, service, step_up
+from src.auth import apps, breached_passwords, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.config import auth_settings
+from src.auth.console_keys import console_keys_of
 from src.auth.constants import (
     ERROR_INACTIVE_USER,
     ERROR_INCORRECT_CREDENTIALS,
@@ -55,6 +56,7 @@ from src.auth.schemas import (
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
+    StaffMePublic,
     StepUpPublic,
     StepUpRequest,
     UserPublic,
@@ -418,6 +420,22 @@ async def refresh_session(
     scoped_app = (
         db_session.app_name if apps.is_app_scoped(db_session.app_name) else None
     )
+    # A staff app with its own admission rule (barrels-admin) checks it again on
+    # refresh, as the access-token exchange does: a person who lost the access (a
+    # demoted superuser, a removed console role, the flag switched off) cannot
+    # rotate the session into a fresh one (ADR-0070 step 5).
+    gated_app = apps.find_app(db_session.app_name)
+    if (
+        user is not None
+        and gated_app is not None
+        and gated_app.scope == "staff"
+        and gated_app.superuser_only
+        and not await gated_app.admits(session=session, user=user)
+    ):
+        await service.revoke_session(session=session, db_session=db_session)
+        raise AuthenticationError(
+            ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
+        )
     if (
         not user
         or not user.is_active
@@ -496,16 +514,29 @@ async def logout_all_sessions(
 
 @router.get(
     "/staff/me",
-    response_model=UserPublic,
+    response_model=StaffMePublic,
     summary="Check the staff gate",
-    description="Return the current user if the access token passes the staff gate (approval and privileged two-step verification).",
+    description=(
+        "Return the current user if the access token passes the staff gate (approval "
+        "and privileged two-step verification), with the admin console permission "
+        "keys they hold (`console_keys`; a superuser holds all of them). The admin "
+        "app uses the keys to show each page only to the people whose key opens it; "
+        "every console route still checks its own permission."
+    ),
     responses={**AUTHENTICATED},
 )
 async def read_staff_me(current_user: CurrentUser) -> Any:
     """
-    Return the current staff user.
+    Return the current staff user and their console keys.
     """
-    return current_user
+    return StaffMePublic.model_validate(
+        {
+            **UserPublic.model_validate(
+                current_user, from_attributes=True
+            ).model_dump(),
+            "console_keys": console_keys_of(current_user),
+        }
+    )
 
 
 @router.post(
@@ -601,6 +632,9 @@ async def reset_password(
     Reset password.
     """
     _ = request
+    # A made-up or spent link makes no outbound call; a refused password keeps the link.
+    await modern_service.peek(session, body.token, "password-reset")
+    await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await modern_service.consume(session, body.token, "password-reset")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):

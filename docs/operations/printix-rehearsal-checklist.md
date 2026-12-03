@@ -99,6 +99,8 @@ most 20 gate codes can be active for one event.
 
 ### Pair the phones
 
+Creating a gate pairing through the administrator route now needs a fresh step-up code on a barrels-admin two-step session, so pair every gate before the doors open; revoking a pairing needs no code and stays open for emergencies.
+
 - [ ] A gate lead or organiser opens the event, taps "New gate code" for each gate and
       shows the QR code to that gate's phone.
 - [ ] The phone's camera opens the link and the scanner starts: it shows "Paired", the event

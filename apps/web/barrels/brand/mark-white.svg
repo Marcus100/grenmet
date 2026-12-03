@@ -1,0 +1,11 @@
+<svg
+  aria-label="Barrels"
+  role="img"
+  viewBox="0 0 48 48"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>Barrels</title>
+  <rect fill="#FFFFFF" height="10" rx="5" width="28" x="10" y="6" />
+  <rect fill="#FFFFFF" height="10" rx="5" width="38" x="5" y="19" />
+  <rect fill="#FFFFFF" height="10" rx="5" width="28" x="10" y="32" />
+</svg>

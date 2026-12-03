@@ -1,6 +1,13 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv } from "node:process";
+import {
+  assertStoreCatalogue,
+  launcherTiles,
+  loadCatalogue,
+  renderStore,
+  SELF_ID,
+} from "./store.build.mjs";
 
 const directory = new URL("./", import.meta.url);
 const foundation = readFileSync(
@@ -17,7 +24,7 @@ mkdirSync(output, { recursive: true });
 const PAGES = [
   "index.html",
   "services/index.html",
-  "products/index.html",
+  "work-with-us/index.html",
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
@@ -34,11 +41,28 @@ const partials = Object.fromEntries(
 // A robots meta tag that carries noindex, whatever the attribute order or case.
 export const NOINDEX_ROBOTS =
   /<meta\b(?=[^>]*\bname=["']robots["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/iu;
+// Turnstile site key (public), the first argument: vercel.json passes
+// $NEXT_PUBLIC_TURNSTILE_SITE_KEY from the Vercel project. Empty or absent
+// builds a site with no widget and no token. Read here, before the store, because
+// the Notify me forms depend on it (#2495).
+const siteKey = (argv[2] ?? "").trim();
+// The store sections of the home page, from the shared app catalogue.
+const appCatalogue = await loadCatalogue();
+assertStoreCatalogue(appCatalogue);
+// Without a site key the API refuses every Notify me attempt (Turnstile is
+// enforced), so the build leaves the forms out and the cards keep their link.
+const notify = siteKey !== "";
+if (!notify)
+  process.emitWarning(
+    "NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty; Notify me forms are not built, and the coming-soon cards link to the newsletter instead.",
+    "BuildWarning"
+  );
+partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
-    /<!-- @include ([\w-]+) -->/gu,
+    /<!-- @(?:include )?([\w-]+) -->/gu,
     (_, name) => {
       if (!(name in partials)) throw new Error(`Unknown partial: ${name}`);
       return partials[name];
@@ -79,10 +103,6 @@ const APOSTROPHE = /&#39;|&apos;/gu;
 const SPACES = /\s+/gu;
 const DESCRIPTION = /<meta\s+content="([^"]+)"\s+name="description"/u;
 const TITLE = /<title>([^<]+)<\/title>/u;
-const CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
-const CARD_NAME = /<h3>([\s\S]*?)<\/h3>/u;
-const CARD_SUMMARY = /<\/h3>\s*<p>([\s\S]*?)<\/p>/u;
-const CARD_LINK = /<a href="(https:\/\/[^"]+)"/u;
 const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u;
 const ANGLE = /[<>]/gu;
 // Plain text for llms.txt: tags removed until none are left and any stray
@@ -114,19 +134,17 @@ const pageOf = (name) => {
   if (!found) throw new Error(`llms.txt needs the indexable page ${name}`);
   return found;
 };
-const productCards = (status) =>
-  [...pageOf("products/index.html").html.matchAll(CARD)]
-    .map(([, card]) => card)
-    .filter((card) => card.includes(`status-${status}`))
-    .map((card) => ({
-      name: decode(card.match(CARD_NAME)?.[1] ?? ""),
-      summary: decode(card.match(CARD_SUMMARY)?.[1] ?? ""),
-      url: card.match(CARD_LINK)?.[1],
-    }));
-const liveProducts = productCards("live");
-const soonProducts = productCards("soon");
-if (liveProducts.length === 0 || liveProducts.some((p) => !(p.name && p.url)))
-  throw new Error("llms.txt could not read the live products");
+// Apps come from the shared catalogue, like the store. Only apps on a Barrels
+// host are listed: client websites stay out of llms.txt.
+const listedApps = appCatalogue.apps.filter(
+  (app) =>
+    app.id !== SELF_ID &&
+    !(app.url && !new URL(app.url).hostname.endsWith("barrels.gd"))
+);
+const liveProducts = listedApps
+  .filter((app) => app.status === "live" && app.url)
+  .map(({ name, summary, url }) => ({ name, summary: summary ?? "", url }));
+const soonProducts = listedApps.filter((app) => app.status === "soon");
 const serviceGraph = JSON.parse(
   pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
 );
@@ -151,10 +169,10 @@ const llms = [
       `- [${decode(html.match(TITLE)?.[1] ?? canonical)}](${canonical}): ${metaDescription(html, page)}`
   ),
   "",
-  "## Live products",
+  "## Live apps",
   "",
-  ...liveProducts.map(
-    ({ name, summary, url }) => `- [${name}](${url}): ${summary}`
+  ...liveProducts.map(({ name, summary, url }) =>
+    summary ? `- [${name}](${url}): ${summary}` : `- [${name}](${url})`
   ),
   "",
   "## Services",
@@ -170,16 +188,37 @@ const llms = [
 ];
 writeFileSync(new URL("llms.txt", output), llms.join("\n"));
 
-// Turnstile site key (public), the first argument: vercel.json passes
-// $NEXT_PUBLIC_TURNSTILE_SITE_KEY from the Vercel project. Empty or absent
-// builds a site with no widget and no token.
-const siteKey = (argv[2] ?? "").trim();
 writeFileSync(
   new URL("turnstile-config.mjs", output),
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
 );
-for (const file of ["style.css", "analytics.mjs", "forms.mjs", "favicon.ico"])
-  copyFileSync(new URL(file, directory), new URL(file, output));
+// Brand assets (#2475): the Bands mark and lockup, the icons and the
+// self-hosted Manrope file. The CSP allows fonts and images from 'self' only.
+const BRAND_ASSETS = [
+  "favicon.svg",
+  "apple-touch-icon.png",
+  "brand/mark.svg",
+  "brand/mark-dark.svg",
+  "brand/mark-white.svg",
+  "brand/lockup.svg",
+  "brand/lockup-dark.svg",
+  "brand/app-icon.svg",
+  "fonts/manrope-latin-wght.woff2",
+  "fonts/manrope-LICENSE.txt",
+];
+for (const file of [
+  "style.css",
+  "store.mjs",
+  "analytics.mjs",
+  "forms.mjs",
+  "form-logic.mjs",
+  "favicon.ico",
+  ...BRAND_ASSETS,
+]) {
+  const target = new URL(file, output);
+  mkdirSync(new URL("./", target), { recursive: true });
+  copyFileSync(new URL(file, directory), target);
+}
 
 // Reuse the public apps' consent policy and Google transport without a framework.
 const library = new URL("../../../packages/ui/src/lib/", directory);
@@ -196,7 +235,19 @@ for (const module of ["analytics-policy", "google-analytics"]) {
   );
   writeFileSync(new URL(`${module}.js`, output), stripTypeScriptTypes(source));
 }
-writeFileSync(new URL("tokens.css", output), `:root {${tokens}\n}\n`);
+// tokens.css: the shared UI tokens (spacing and the type scale), then the
+// Barrels lane's own colour and type tokens, light and dark (brand.css).
+const brandTokens = readFileSync(new URL("brand.css", directory), "utf8");
+writeFileSync(
+  new URL("tokens.css", output),
+  `:root {${tokens}\n}\n${brandTokens}`
+);
+// Cloudflare Pages redirects. The products page became the store home
+// (#2475), so its old address keeps working.
+writeFileSync(
+  new URL("_redirects", output),
+  ["/products / 301", "/products/ / 301", ""].join("\n")
+);
 writeFileSync(
   new URL("robots.txt", output),
   "User-agent: *\nAllow: /\n\nSitemap: https://barrels.gd/sitemap.xml\n"

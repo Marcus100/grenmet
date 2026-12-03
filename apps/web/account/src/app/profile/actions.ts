@@ -23,6 +23,12 @@ const NAME_LIMIT = 100;
 const PHONE_LIMIT = 40;
 const HAS_DIGIT = /\d/u;
 
+/** The home page (heading, checklist) and "Personal info" both show the profile. */
+function revalidateProfilePages(): void {
+  revalidatePath("/");
+  revalidatePath("/profile");
+}
+
 /** A one-word name is allowed: only the first name is required. */
 function nameProblem(value: string, which: "first" | "last"): string | null {
   if (!value && which === "first") return "Enter your first name.";
@@ -79,8 +85,8 @@ export async function saveNameAction(
       values,
     };
   }
-  revalidatePath("/");
-  redirect("/?saved=name");
+  revalidateProfilePages();
+  redirect("/profile?saved=name");
 }
 
 /**
@@ -123,6 +129,8 @@ export async function savePhoneAction(
       values,
     };
   }
-  revalidatePath("/");
-  redirect(values.phone ? "/?saved=phone" : "/?saved=phone-removed");
+  revalidateProfilePages();
+  redirect(
+    values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
+  );
 }

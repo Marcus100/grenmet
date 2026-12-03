@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01 (one rule for opening the staging pull request; v1.15.0 published)  
+**Last updated:** 2026-12-03 (staging automation and automatic rollback on; agents never open the staging pull request by hand)  
 **Started:** Monday 30 November 2026
 
 Grenmet runs one-week Scrum sprints. This page records what the owner and the
@@ -63,8 +63,11 @@ the owner is at the keyboard.
 1. **The cuts run themselves** while the repository variable
    `PROMOTE_STAGING_ENABLED` is `true`: `promote-staging.yml` opens the
    `dev → staging` pull request and merges it once the required checks pass
-   (`docs/operations/staging-promotion-automation.md`). While it is off, the
-   Scrum Master opens the pull request at each cut and the owner merges it.
+   (`docs/operations/staging-promotion-automation.md`). It is on since 2 Dec
+   2026, and agents never open or merge that pull request by hand while it is;
+   automatic production rollback is on too. A manual cut happens only when
+   the owner asks, with the automation off or held: the Scrum Master then
+   opens the pull request and the owner merges it.
    Nobody opens one after ordinary merges into `dev`.
 2. **Production takes what is on staging at 21:00**, never anything newer.
    The Scrum Master writes the notes and the exact `gh release create`

@@ -8,4 +8,5 @@ import { orderItemInputSchema } from "./orderItemInputSchema.js";
 
 export const orderCreateSchema = z.object({
   items: z.array(orderItemInputSchema).min(1).max(10),
+  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
 });

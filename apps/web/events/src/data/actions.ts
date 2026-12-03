@@ -170,7 +170,8 @@ export async function setGoing(slug: string, going: boolean) {
 export async function claimTickets(
   slug: string,
   items: readonly { readonly quantity: number; readonly tierId: string }[],
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  turnstileToken?: string
 ) {
   return await run(
     "events-tickets",
@@ -183,6 +184,7 @@ export async function claimTickets(
             tier_id: item.tierId,
             quantity: item.quantity,
           })),
+          ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
         },
         ...(idempotencyKey
           ? { headers: { "Idempotency-Key": idempotencyKey } }

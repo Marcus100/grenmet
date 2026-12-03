@@ -1,0 +1,85 @@
+name: Backup Stale Alert
+
+# Daytime check (issue 2443): the nightly Database Backup can be dropped by GitHub
+# scheduling, and the deploy gate then blocks the 21:00 release. This runs
+# scripts/production/backup-gate.py with a 20 hour limit; when any production
+# database is older it dispatches Database Backup and opens (or comments on) an issue.
+on:
+  schedule:
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-stale-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check newest production dumps
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production-backup
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DEPLOY_BACKUP_MAX_AGE_HOURS: "20"
+      BACKUP_GATE_BUCKET: ${{ secrets.DO_SPACES_BUCKET }}
+      BACKUP_GATE_ENDPOINT: ${{ secrets.DO_SPACES_ENDPOINT }}
+      BACKUP_GATE_REGION: ${{ secrets.DO_SPACES_REGION }}
+      BACKUP_GATE_ACCESS_KEY_ID: ${{ secrets.DO_SPACES_READ_ACCESS_KEY_ID }}
+      BACKUP_GATE_SECRET_ACCESS_KEY: ${{ secrets.DO_SPACES_READ_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+
+      - name: Check dump age
+        id: gate
+        run: |
+          code=0
+          python3 scripts/production/backup-gate.py production > gate.txt 2>&1 || code=$?
+          cat gate.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Backup freshness (limit 20h)"
+            echo '```'
+            cat gate.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on an unexpected check result
+        if: steps.gate.outputs.code != '0' && steps.gate.outputs.code != '10' && steps.gate.outputs.code != '11'
+        env:
+          CODE: ${{ steps.gate.outputs.code }}
+        run: |
+          echo "::error::backup-gate.py exited with unexpected code $CODE (expected 0, 10 or 11); the stale-backup protection is not working. See the Check dump age step output."
+          exit 1
+
+      - name: Skip notice when the check cannot run
+        if: steps.gate.outputs.code == '11'
+        run: |
+          echo "::warning::Protection is OFF: backup freshness could not be verified (see the step above); the owner must set DO_SPACES_READ_ACCESS_KEY_ID, DO_SPACES_READ_SECRET_ACCESS_KEY, DO_SPACES_BUCKET, DO_SPACES_ENDPOINT and DO_SPACES_REGION in the production-backup environment."
+
+      - name: Dispatch a backup and raise an issue when dumps are stale
+        if: steps.gate.outputs.code == '10'
+        run: |
+          set -euo pipefail
+          gh workflow run backup-database.yml --ref main
+          title="Production backup is stale (automatic freshness check)"
+          body=$(printf 'The daytime freshness check found a production dump older than 20 hours. Database Backup was dispatched on main. Details:\n\n```\n%s\n```\nRun: %s/%s/actions/runs/%s\n' "$(cat gate.txt)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --label bug
+          fi
+          echo "::error::Stale production backup; Database Backup dispatched"
+          exit 1

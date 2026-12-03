@@ -77,6 +77,29 @@ async def _claimable_listing(db: AsyncSession, slug: str) -> Listing:
     return listing
 
 
+async def has_order_for_key(
+    db: AsyncSession, user: User, slug: str, idempotency_key: str
+) -> bool:
+    """True when the member already started an online order for this event with
+    this ``Idempotency-Key``.
+
+    The claim route skips the Turnstile check for such a replay: a token is
+    single-use, and ``claim_tickets`` returns the existing order (or refuses a
+    different basket) without creating anything."""
+    order_id = await db.scalar(
+        select(Order.id)
+        .join(Listing, Listing.id == Order.listing_id)
+        .where(
+            Listing.slug == slug,
+            Order.user_id == user.id,
+            Order.channel == "online",
+            Order.idempotency_key == idempotency_key,
+        )
+        .limit(1)
+    )
+    return order_id is not None
+
+
 def is_deadlock(error: DBAPIError) -> bool:
     """True when Postgres resolved a lock cycle by aborting this transaction.
 

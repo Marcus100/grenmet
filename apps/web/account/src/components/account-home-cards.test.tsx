@@ -5,6 +5,8 @@ import { AccountCards } from "./account-home-cards";
 
 const NOTIFICATIONS_ROW = /Notification preferences/u;
 const DELETE_ROW = /Delete my account/u;
+const PERSONAL_INFO_ROW = /Personal info/u;
+const APPEARANCE_ROW = /Appearance/u;
 
 describe("AccountCards", () => {
   it("renders the five groups with a title and summary per row", () => {
@@ -55,5 +57,20 @@ describe("AccountCards", () => {
       "href",
       "/delete-account"
     );
+  });
+
+  it("links Personal info and Appearance to their own pages (#2476)", () => {
+    render(<AccountCards groups={accountGroups(null)} />);
+    expect(
+      screen.getByRole("link", { name: PERSONAL_INFO_ROW })
+    ).toHaveAttribute("href", "/profile");
+    // The theme is a preference: it sits with notification preferences.
+    const preferences = screen.getByRole("region", { name: "Data & privacy" });
+    expect(
+      within(preferences).getByRole("link", { name: APPEARANCE_ROW })
+    ).toHaveAttribute("href", "/appearance");
+    expect(
+      within(preferences).getByRole("link", { name: NOTIFICATIONS_ROW })
+    ).toBeInTheDocument();
   });
 });

@@ -2,12 +2,17 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-03
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
 service reads it. Typed settings modules, Compose files, and deployment workflows
 remain the executable source of truth and must be updated together with this guide.
+
+For one generated table of every variable the code reads (who reads it, whether it is a
+secret, where it is required and its default), see [env-reference.md](env-reference.md).
+It is built from the settings classes and `env.ts` modules by
+`node scripts/docs/env-reference.mjs`, and CI fails when it is out of date.
 
 For the current staging/production integration inventory, repeatable metadata audit
 and provider setup steps, see [Integration readiness](operations/integration-readiness.md).
@@ -177,6 +182,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 | `TRANSPORT_DB_USER` | Database user for transport |
 | `TRANSPORT_DB_PASSWORD` | Password for the transport DB user |
 | `EREGISTER_DB_NAME` / `EREGISTER_DB_USER` / `EREGISTER_DB_PASSWORD` | Database, user and password for the eRegister manual observation register |
+| `AWC_CROSSCHECK_ENABLED` | Advisory METAR cross-check against the Aviation Weather Center (#2424). Default `true`; `false` stops the worker job and every request. Results never change an official product |
+| `AWC_BASE_URL`, `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` | Free keyless AWC data API base (default `https://aviationweather.gov/api/data`), request timeout (default 10 s), Redis cache of the payload (default 600 s) and hours requested per run (default 3) |
 | `CMS_DB_NAME` / `CMS_DB_USER` / `CMS_DB_PASSWORD` | Database, user and password for the Payload CMS (defaults `gms_cms` / `gms_cms` / `changethis`; created by `infra/postgres/init-cms.sh`) |
 | `ADMINER_DESIGN` | Adminer UI theme (e.g. `pepa-linha-dark`) |
 
@@ -203,6 +210,7 @@ the API image and the local source mount contain the same migration assets.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
 | `SESSION_EXPIRE_DAYS` | Rotating session lifetime (default: `30`) |
+| `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006` |
 | `CAP_APP_URL` / `CAP_SSO_CLIENT_SECRET` | CAP warning desk (`apps/web/cap`, pages under `/desk`, registry key `cap`, staff scope: ordinary staff tokens, so `/api/v1/cap/*` permissions apply). Default URL `http://localhost:3010`. Empty secret (the default) keeps the desk's sign-in off; the public alert pages are unaffected. Deployment sets the URL to `https://cap.${BASE_DOMAIN}` and passes the GitHub environment secret `CAP_SSO_CLIENT_SECRET` |
@@ -225,6 +233,7 @@ the API image and the local source mount contain the same migration assets.
 | `DB_POOL_RECYCLE` | Seconds before a pooled connection is replaced (default `1800`); pre-ping is always on outside tests |
 | `MIGRATION_LOCK_TIMEOUT` | Postgres interval a migration waits for a lock before it fails (default `10s`; `500ms`, `1min` also valid, `0` disables). Set on the main Alembic migration connection as a session setting, so it survives `autocommit_block` commits. Forwarded to `prestart`, `api` and `worker`. An invalid value fails at startup. Covers the main database only, not the Payload CMS migration or the weather, eRegister, janitorial and transport migrations (release runbook, "Migration lock timeouts"). |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT` | Seconds a main-database connection may stay idle inside an open transaction before Postgres ends it (default `300`; `0` disables). Applies only to connections opened by a release that sets it, so a leaked session from an older release is not ended. Forwarded to `prestart`, `api` and `worker`; the separate weather and register engines do not set it. |
+| `DB_RLS_TENANT_CONTEXT_ENABLED` | Row-level security pilot (ADR-0071, #2194): `true` sets the tenant (`app.organisation_id`) or the logged bypass on each Bookings transaction (`src/rls.py`). Default `false` (the listener stays registered but is a no-op that issues no query). Not forwarded by the deploy Compose file yet: the policies on `bookings.customer` and `bookings.customer_note_version` are not switched on in any environment, and enabling them is an owner step. Once a table has row-level security on, turning this off hides every row of it; roll back with `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` instead. |
 | `MIGRATION_LOCK_RETRY_ATTEMPTS` / `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` | Read by `scripts/production/core.sh` on the deploy runner, not by containers. A migration service that fails only with a lock timeout is run again, up to this many attempts (default `3`), pausing this many seconds between attempts (default `30`). The window is about 90 seconds, shorter than the 300-second idle limit, so a leaked idle session may need the manual steps in the release runbook. |
 | `WEB_CONCURRENCY` | Uvicorn worker processes for the API container (read by uvicorn; default `1`). Rate limits and request metrics live in Redis, so more workers are safe; each worker opens its own pools. |
 | `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
@@ -288,6 +297,8 @@ the API image and the local source mount contain the same migration assets.
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`, `SUBSCRIPTIONS_RESEND_MINUTES` | Confirmation link lifetime (7) and the window in which a pending address is not mailed again (10) |
 | `NEWSLETTER_DIGEST_ENABLED` | Worker: the daily climate newsletter at 07:30 Grenada (ADR-0052, `src/worker/newsletter_digest.py`; default `false`, the job then queues nothing). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `worker` service only. Switch off by setting it to `false` (or deleting it) and redeploying |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
+| `EVENTS_TURNSTILE_ENABLED` | API: Cloudflare Turnstile on the Events ticket claim (`POST /api/v1/events/listings/{slug}/orders`, issue #2349, `src/turnstile.py`). Default `false`: no check. Separate from `TURNSTILE_ENABLED`, which never turns it on. `true`: a missing or rejected `turnstile_token` is 400 "Verification failed" before any stock is held, verified with `TURNSTILE_SECRET_KEY` (503 while that is unset); a replay of an order already started with the same `Idempotency-Key` is not checked again. Pairs with the events app's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Deployed: GitHub environment **variable** of the same name (empty or unset is `false`; anything else fails the deploy preflight), passed to the `api` service only. The owner turns it on only after confirming the Cloudflare site key's widget lists the events hostname (`events.barrels.gd` and the staging events host), or every claim is refused |
+| `EVENTS_TURNSTILE_HOSTNAMES` | API, optional: comma-separated hostnames an Events claim token may have been solved on. Default `events.barrels.gd,events.staging.barrels.gd`. While `EVENTS_TURNSTILE_ENABLED` is on, Cloudflare's answer must name one of them (`hostname`, compared without case); another host (a token solved on a different site that shares the platform key) or no hostname is 400 "Verification failed". Deployed: optional; empty keeps the default, and the deploy preflight refuses anything but lower-case hostnames. `deploy.yml` does not pass a GitHub variable for it yet, so the default applies |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally |
@@ -323,12 +334,9 @@ the API image and the local source mount contain the same migration assets.
 | `CAP_SIGNING_KEY_REF` | Human-readable key reference stored with signed snapshots |
 | `SENTRY_DSN` | Sentry error tracking DSN (leave empty to disable) |
 
-`STACK_NAME`, `DOMAIN`, `DOCKER_IMAGE_BACKEND`, `TAG`, `COMPOSE_PROJECT_NAME` and the
-Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` belonged to the retired
-prototype compose files and are no longer in the FastAPI example. Nothing in
-`apps/api/fastapi` or its local compose reads them. `DOMAIN` and
-`EMAIL`/`USERNAME`/`HASHED_PASSWORD` are still deployment inputs: see "Deploy and
-GitHub settings" below.
+`DOMAIN` and the Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` are not in the
+FastAPI example and nothing in `apps/api/fastapi` reads them; they are deployment inputs:
+see "Deploy and GitHub settings" below.
 
 ### Startup secret checks
 
@@ -367,6 +375,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `API_BASE_URL` | Public API origin (full URL). Sets the OpenAPI server address (default by `ENVIRONMENT`: `http://localhost:8000`, `https://api.staging.barrels.gd` or `https://api.barrels.gd`), CAP attachment links, and the subscription confirm-link fallback after `SUBSCRIPTIONS_API_BASE_URL` |
 | `AUTH_FRONTEND_URL` | Auth app origin used in the email-verification and account-activation links the API sends (`/verify-email`, `/activate`; default `http://localhost:3000`). Deployment sets `https://auth.<base domain>` |
 | `ALLOW_PUBLIC_SIGNUP` | Default `true`. Feeds the `self_signup` flag of the self-service app registrations (Events); `false` stops those apps offering sign-up |
+| `BREACH_CHECK_ENABLED` | API, optional (`true` or `false`). Refuses a new password that appears in a breach on: admin-created accounts, admin password changes (`PATCH /auth/users/{user_id}`), self password change, password reset, the set-password sign-in and activation links, and the email-verification link that sets a password (not sign-in, not public sign-up, not seeding), using the Have I Been Pwned Pwned Passwords range API (`src/auth/breached_passwords.py`, #2422). Only the first five hex characters of the password's SHA-1 are sent, with `Add-Padding: true`; the match is made locally. Unset (default): on in `production`, off in `local` and `staging`. Fails open: a timeout of 2 s, a transport error or a non-200 answer is logged (no password, hash or prefix) and the password is accepted. Needs outbound HTTPS to `api.pwnedpasswords.com` from the API container |
 | `BCRYPT_ROUNDS` | Password hash cost (default 12). Below 12 is refused outside `ENVIRONMENT=local`; tests lower it to 4 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google OAuth web client. All three must be set for Google sign-in; deployment supplies the redirect (`https://auth.<domain>/google/callback`) and the two credentials come from GitHub environment secrets |
 | `WEATHER_APP_URL`, `WEATHER_SSO_CLIENT_SECRET` | Legacy: the weather site no longer signs in. Defaults `http://localhost:3003` and empty; see the sign-in section above |
@@ -412,6 +421,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `NEXT_PUBLIC_POSTHOG_HOST` | PostHog ingest host |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | Optional Cloudflare Turnstile site key for the emailed-code start step (sign-in and sign-up). Empty: no widget and no token (fine while the API has no `AUTH_TURNSTILE_SECRET_KEY`). Set: "Email me a code" and "Send a new code" wait for the check and send a fresh token each time. The password sign-in is unchanged. The auth app sends a Report-Only Content-Security-Policy that allows Turnstile, so no CSP change is needed |
 | `ACCOUNT_APP_URL` | Optional account app URL (`account.barrels.gd`, ADR-0057) read by the auth app. The old auth paths for the security, password, sessions, access, apps, rewards and tickets pages answer 308 to it, and the signed-in auth home sends the visitor here. The account app itself reads `ADMIN_APP_URL` (the "Open GAA Admin" link) and `EVENTS_APP_URL` (the Tickets empty-state link); unset, neither link is shown. Unset outside development, those paths fall back to the auth home rather than a guessed host |
+| `ACCOUNT_SSO_ENABLED` | Optional switch (auth app, not a secret): whether account sign-in is configured (#2307). The old auth account paths and the signed-in auth home send the visitor to `ACCOUNT_APP_URL` only when it is `true` (or `1`); otherwise the paths answer 503 and the visitor stays on auth. Unset or empty: on in development, off elsewhere; `false`/`0` forces it off. `docker-compose.deploy.yml` sets it to `true` only when `ACCOUNT_SSO_CLIENT_SECRET` is set (`${ACCOUNT_SSO_CLIENT_SECRET:+true}`), so no new deploy secret or `render-env.py` key is needed and auth never reads the secret |
 | `BARRELS_ADMIN_APP_URL` | Optional Barrels staff console URL for the account-page app links and the signed-out "sign in again" link |
 | `ADMIN_APP_URL` | Optional GAA Admin (GMS/GAA portal, `gms.*`) URL for the account-page app links and the "Edit in GAA Admin" profile button |
 | `MBIA_APP_URL` | Optional airport website URL for the account-page app links |
@@ -481,11 +491,14 @@ listed here.
 | admin | `barrels-admin` | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | `barrels_admin_session` |
 | gaa-admin | `gaa-admin` | `GAA_ADMIN_SSO_CLIENT_SECRET` | `admin_session` |
 | cms | `cms` | `CMS_SSO_CLIENT_SECRET` | `cms_session` |
+| hr | `hr` | `HR_SSO_CLIENT_SECRET` | `hr_session` |
+
+Each app names its cookie with its own `<APP>_SESSION_COOKIE_NAME` (for example
+`HR_SESSION_COOKIE_NAME` in `apps/web/hr`), defaulting to the value above. Docs no longer
+reads `DOCS_SESSION_COOKIE_NAME`; only its example file still lists it.
 
 The weather site (gms) has no sign-in (owner, 1 Nov 2026), so it has no entry in
-this table. The web app no longer reads `WEATHER_SHOW_SIGN_IN`,
-`WEATHER_SESSION_COOKIE_NAME`, `AUTH_APP_URL`, `AUTH_ALLOWED_RETURN_HOSTS` or
-`WEATHER_SSO_CLIENT_SECRET`. The API side remains: `src/auth/config.py` still
+this table. The API side remains: `src/auth/config.py` still
 reads `WEATHER_APP_URL` and `WEATHER_SSO_CLIENT_SECRET`, `docker-compose.deploy.yml`
 passes both (to the API, and the secret also to `web-gms`), and `deploy.yml` and
 `render-env.py` still carry the secret. They are harmless while the secret is
@@ -629,6 +642,7 @@ Barrels Events. No database; the Events API is called from the server at `AUTH_A
 | `EVENTS_SSO_CLIENT_SECRET` | Same value as the API's; 32+ characters; empty keeps sign-in off |
 | `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | The visitor-address pair (see the FastAPI table) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical address for absolute links (run time; default `http://localhost:3009`) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional Cloudflare Turnstile site key for the ticket claim (run time). Empty: no widget and the claim is sent without a token (fine while the API has `EVENTS_TURNSTILE_ENABLED` off). Set: the widget's token goes with each claim and the widget resets after every submit |
 | `NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY` / `_HOST` / `_ENABLED` | Optional cookieless funnel events, off unless the key is set (see [Funnel analytics](#funnel-analytics-bookings-events-account)) |
 
 ### MBIA (`apps/web/mbia/.env.local`, optional)
@@ -914,6 +928,42 @@ The Stripe price and checkout return URLs (`BILLING_STRIPE_PRICE_ID`,
 environment secret first, with an environment variable as a compatibility
 fallback.
 
+### Secret rotation schedule
+
+Rotation is an **owner** step: only the owner holds the provider consoles and the
+GitHub environment secrets. Every row also rotates **at once** on a staff or
+contractor change with access to it, or on any suspected exposure (incident
+runbook, "First 15 minutes": rotate in the provider first, then the GitHub
+environment secret, then redeploy). Staging and production hold separate values
+and rotate separately. `render-env.py` refuses reuse of `CLOUDFLARE_ORIGIN_SECRET`
+and `TRUSTED_WEB_SECRET` today; #2483 widens this to every independent secret.
+Generate every value fresh, never copied from another setting. Record the date in "Last rotated" when you rotate (date only,
+never a value).
+
+| Secret | Interval | Last rotated | Owner of the step | How to rotate |
+|---|---|---|---|---|
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy |
+| `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
+| `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
+| `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
+| `*_SSO_CLIENT_SECRET` (one per app) | 12 months | not recorded | Owner | New value per app; redeploy the matching web host and the API together ([single sign-on](#apps-that-sign-in-with-a-barrels-account)) |
+| `AUTH_TOTP_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Encryption key rotation](operations/privileged-mfa.md#encryption-key-rotation) |
+| `ORG_SECRET_ENCRYPTION_KEYS` | 12 months | not recorded | Owner | [Organisation secrets](#organisation-secrets-pf1): new key first, old key kept until re-saved |
+| `PAYSLIP_HMAC_KEYS` | 12 months | not recorded | Owner | [Payslip signing keys](#payslip-signing-keys-payroll-slice-4): add the new key id first, keep old ones while their payslips are checked |
+| `CLOUDFLARE_ORIGIN_SECRET` | 12 months | not recorded | Owner | [Cloudflare proxy, known limits](operations/cloudflare-proxy.md#known-limits-and-follow-ups): `_PREVIOUS` overlap |
+| `CMS_DISTRIBUTION_SECRET`, `EMAIL_RENDER_SECRET` | 12 months | not recorded | Owner | Generate, update the environment secret, redeploy (both sides read the same value) |
+| `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | 12 months | not recorded | Owner | Update the environment secret and the collector or probe that sends it in the same window |
+| `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` | 12 months | not recorded | Owner | No runbook yet: the deploy never rotates an existing role password ([storage delivery](operations/storage-delivery.md)); change the role password in the database and the secret together |
+| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with `htpasswd -nbB` |
+| `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | 12 months | not recorded | Owner | New key or signing secret in Resend, then the environment secret, redeploy, then revoke the old one |
+| `BILLING_STRIPE_*` / `PAYMENTS_STRIPE_*` secret and webhook keys | 12 months | not recorded | Owner | Roll the key in the Stripe dashboard (it allows an overlap), update the secret, redeploy |
+| `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | 12 months | not recorded | Owner | New client secret in the provider console, update, redeploy, delete the old one |
+| `STORAGE_*`, `WIS2BOX_S3_*`, `DO_SPACES_*` access keys | 12 months | not recorded | Owner | New Spaces key with the same bucket access, update both halves together, redeploy, verify upload, revoke the old key |
+| `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` | 12 months | not recorded | Owner | Rotate in the Cloudflare Turnstile widget settings, update, redeploy |
+| `CAP_SIGNING_KEY`, `CAP_SIGNING_CERT` | At certificate expiry, at most 12 months | not recorded | Owner | Issue a new key and certificate, store both, redeploy |
+| `WEBPUSH_VAPID_PRIVATE_KEY` | Only on exposure | not recorded | Owner | A new key pair drops existing push subscriptions; replace both halves together |
+| `META_PAGE_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN`, `CDSAPI_KEY`, Copernicus Marine password | At the provider expiry, at most 12 months | not recorded | Owner | Issue a new token in the provider, update, redeploy |
+
 
 ### Observability activation
 
@@ -1042,6 +1092,10 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 
 `EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says.
 
+`AWC_CROSSCHECK_ENABLED` (default `true`) turns on the advisory METAR cross-check of the observer's METAR against the Aviation Weather Center data API (`AWC_BASE_URL`, default `https://aviationweather.gov/api/data`, free and keyless; `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` tune it). The worker asks once every 30 minutes at :07 and :37 and never retries within a run. A failed fetch is recorded, not alerted. Results are shown only to register staff and never change an observation.
+
+**Deployment note (#2424).** Production and staging must allow outbound HTTPS (443) to `aviationweather.gov`. Without it the job still runs, but every fetch is recorded quietly in `awc_fetch_failure` as `http_error` or `timeout` and no comparison is stored; nothing alerts. The kill switch is `AWC_CROSSCHECK_ENABLED=false`, which stops the job and every request. Failure rows older than 30 days are pruned by the same job.
+
 "Send last obs" writes a csv2bufr CSV for wis2box and needs one drop target, read by the API (to validate) and the worker (to transfer):
 
 | Variable | Meaning |
@@ -1158,7 +1212,9 @@ Where a setting lives:
 | `CORE_PGDATA_VOLUME` | variable | Docker volume of the database data. Unset keeps `PGDATA_VOLUME` from the committed file. A volume named `...pgdata18` holds PostgreSQL 18, any other name 17; it must match the image major. Set it only together with an 18 image ([PostgreSQL 18 upgrade](operations/postgres-18-upgrade.md)); never export `PGDATA_VOLUME` itself | Optional | set at each environment's upgrade |
 | `POSTGIS_RESTORE_VERIFIED` | variable | `true` records that a PostGIS image was restored into an isolated database first; a `postgis/` image is refused without it | Required with a PostGIS image | staging, production |
 | `ROLLING_DEPLOY` | variable | `1` or `true` replaces routed services without a gap; `0`, `false` or unset keeps the previous behaviour; anything else fails the deploy | Optional, default off | tried on staging first |
-| `AUTO_ROLLBACK_ENABLED` | repository variable | `true` lets `pipeline-prod.yml` redeploy the previous release when a release fails external acceptance, once and only without a contract migration ([release runbook](operations/release-runbook.md#automatic-rollback)). Anything else leaves a failed release for a person | Optional, default off | production |
+| `AUTO_ROLLBACK_ENABLED` | repository variable | `true` lets `pipeline-prod.yml` redeploy the previous release when a release fails external acceptance, once and only without a contract migration ([release runbook](operations/release-runbook.md#automatic-rollback)). Anything else leaves a failed release for a person | Optional, default off; set to `true` since 2 Dec 2026 | production |
+| `PROMOTE_STAGING_ENABLED` | repository variable | `true` lets `promote-staging.yml` open and merge the `dev` to `staging` PR at the daily cuts, 09:00 and 17:00 Grenada ([staging promotion automation](operations/staging-promotion-automation.md)). Anything else skips the cut | Optional, default off; set to `true` since 2 Dec 2026 | staging |
+| `PROMOTE_STAGING_HOLD` | repository variable | `true` pauses the automatic staging cuts without turning them off (`staging-smoke.yml` tells the owner to set it after a failed smoke test); delete it to resume | Optional, default unset | staging |
 | `ROLLOUT_PARALLEL` | variable | Routed services roll out in batches of this size, 1 to 99 (1 is one at a time) | Optional; default 4 on staging, 2 on production | staging, production |
 | `PULL_PARALLEL` | variable | Image pulls at a time, 1 to 99 | Optional, default 4 | staging, production |
 | `DEPLOY_BACKUP_GATE` | variable | Pre-migration backup check: `off`, `warn` or `enforce`. Only `enforce` blocks a deploy whose newest backup is too old; anything else falls back to `warn` | Optional, default `warn` | staging, production |
@@ -1236,6 +1292,8 @@ when the value is empty.
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
+| `EVENTS_TURNSTILE_ENABLED` | variable (`true`/`false`, empty is `false`) | api only. Set only once the Turnstile site key allows the events hostname |
+| `EVENTS_TURNSTILE_HOSTNAMES` | not passed by `deploy.yml` (the API default lists the production and staging Events hosts); render-env.py checks it if set | api only |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE`, `PAYMENTS_WIPAY_METHOD`, `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | variables (optional; blank takes the app default, render-env.py checks them) | API only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
@@ -1261,6 +1319,7 @@ when the value is empty.
 | `STORAGE_*` (`ENDPOINT_URL`, `REGION`, `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `PUBLIC_BASE_URL`) | secrets | API, worker and nhc-worker, in every environment. Staging alone falls back to `DO_SPACES_*` (all but `STORAGE_PUBLIC_BASE_URL`) with a deprecation notice until its `STORAGE_*` are set; the renderer rejects a partial bundle |
 | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_REGION` | secrets | The backup store for the backup, restore, monitoring and weather workflows and the deploy backup gate; on staging also the temporary storage fallback (above). The write key is separate from the read-only `DO_SPACES_READ_*` pair |
 | `WXWATCH_INGEST_TOKEN` | secret | API; the collector uses the same value |
+| `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR` | variable | API (default `600`). Phone-app error reports forwarded to Sentry per hour across all addresses (`src/monitoring/forward_budget.py`); above it reports are counted and kept back. Optional: the deploy does not pass it today, so the default applies |
 | `MONITORING_PROBE_TOKEN` | secret | API. Bearer secret (32+ characters, `openssl rand -hex 32`) for `GET /api/v1/monitoring/admin/freshness/probe`, sent by Better Stack as an `Authorization: Bearer` request header. Unset or shorter than 32 characters, the route answers 404. Rotate by setting a new value and redeploying the API |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | variable, secret | API, worker and prestart. See "Privileged MFA rollout" |
 | `*_SSO_CLIENT_SECRET` (`GAA_ADMIN`, `CMS`, `EVENTS`, `BARRELS_ADMIN`, `CAP`, `MBIA`, `SIGNAL`, `DOCS`, `GMSDASH`, `BOOKINGS`, `ACCOUNT`, `WEATHER`) | secrets | The API and the matching web app. Each 32 or more characters, different per app and different from `TRUSTED_WEB_SECRET` and `SECRET_KEY` |
@@ -1289,7 +1348,7 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 |---|---|
 | `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and `monitoring-maintenance.yml` (`production`, `staging-backup`). The copy stored in the `staging` environment is read by nothing |
 | `BOOTSTRAP_CMS` | Leftover. Only `scripts/production/backup-core.py` reads it from the host shell, and no workflow sets it |
-| `EVENTS_DB_PASSWORD` | Leftover. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest lists it as pending ("leftover: delete from both environments"), so deleting it never fails the check |
-| `SESSION_COOKIE_NAME` | Leftover. Only the retired prototype compose file used it; each app now has its own cookie name. Pending in the manifest like `EVENTS_DB_PASSWORD` |
+| `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
+| `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Inert. The gms image has a build argument for it, but no workflow passes a value |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Inert. See the PostHog note under "GitHub environment secret names" |

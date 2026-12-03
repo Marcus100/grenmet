@@ -1195,6 +1195,11 @@ export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export { aviationRevisionReadSchema } from "./aviationRevisionReadSchema.js";
 export { aviationValidationRequestSchema } from "./aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./aviationValidationResponseSchema.js";
+export { awcCrosscheckListSchema } from "./awcCrosscheckListSchema.js";
+export { awcCrosscheckReadPropertiesOutcomeEnumSchema } from "./awcCrosscheckReadPropertiesOutcomeEnumSchema.js";
+export { awcCrosscheckReadSchema } from "./awcCrosscheckReadSchema.js";
+export { awcFailureReadPropertiesOutcomeEnumSchema } from "./awcFailureReadPropertiesOutcomeEnumSchema.js";
+export { awcFailureReadSchema } from "./awcFailureReadSchema.js";
 export { badgeKeySchema } from "./badgeKeySchema.js";
 export { badgePublicSchema } from "./badgePublicSchema.js";
 export { balanceImportRequestSchema } from "./balanceImportRequestSchema.js";
@@ -1440,6 +1445,12 @@ export { bookingBusinessSignupStatusSchema } from "./bookingBusinessSignupStatus
 export { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 export { bookingCalendarFeedLinkSchema } from "./bookingCalendarFeedLinkSchema.js";
 export { bookingCalendarFeedStatusSchema } from "./bookingCalendarFeedStatusSchema.js";
+export { bookingClaimableListSchema } from "./bookingClaimableListSchema.js";
+export { bookingClaimableSchema } from "./bookingClaimableSchema.js";
+export { bookingClaimCreateSchema } from "./bookingClaimCreateSchema.js";
+export { bookingClaimItemSchema } from "./bookingClaimItemSchema.js";
+export { bookingClaimOutcomeSchema } from "./bookingClaimOutcomeSchema.js";
+export { bookingClaimResultSchema } from "./bookingClaimResultSchema.js";
 export { bookingClosureAffectedSchema } from "./bookingClosureAffectedSchema.js";
 export { bookingClosureCreatedSchema } from "./bookingClosureCreatedSchema.js";
 export { bookingClosureCreateSchema } from "./bookingClosureCreateSchema.js";
@@ -1583,6 +1594,16 @@ export {
   bookingsCancelStudioBookingStatus409Schema,
   bookingsCancelStudioBookingStatus422Schema,
 } from "./bookingsCancelStudioBookingSchema.js";
+export {
+  bookingsClaimGuestBookingsBodySchema,
+  bookingsClaimGuestBookingsErrorSchema,
+  bookingsClaimGuestBookingsResponseSchema,
+  bookingsClaimGuestBookingsStatus200Schema,
+  bookingsClaimGuestBookingsStatus401Schema,
+  bookingsClaimGuestBookingsStatus403Schema,
+  bookingsClaimGuestBookingsStatus422Schema,
+  bookingsClaimGuestBookingsStatus429Schema,
+} from "./bookingsClaimGuestBookingsSchema.js";
 export {
   bookingsClearProviderOfferErrorSchema,
   bookingsClearProviderOfferHeadersSchema,
@@ -2093,6 +2114,18 @@ export {
   bookingsListBusinessTemplatesStatus403Schema,
   bookingsListBusinessTemplatesStatus422Schema,
 } from "./bookingsListBusinessTemplatesSchema.js";
+export {
+  bookingsListClaimableErrorSchema,
+  bookingsListClaimableQueryPageSchema,
+  bookingsListClaimableQuerySchema,
+  bookingsListClaimableQuerySizeSchema,
+  bookingsListClaimableResponseSchema,
+  bookingsListClaimableStatus200Schema,
+  bookingsListClaimableStatus401Schema,
+  bookingsListClaimableStatus403Schema,
+  bookingsListClaimableStatus422Schema,
+  bookingsListClaimableStatus429Schema,
+} from "./bookingsListClaimableSchema.js";
 export {
   bookingsListClosuresErrorSchema,
   bookingsListClosuresHeadersSchema,
@@ -4164,6 +4197,20 @@ export {
   eregisterGetStationSettingsStatus422Schema,
 } from "./eregisterGetStationSettingsSchema.js";
 export {
+  eregisterListAwcCrosscheckErrorSchema,
+  eregisterListAwcCrosscheckQueryLimitSchema,
+  eregisterListAwcCrosscheckQueryObservedFromSchema,
+  eregisterListAwcCrosscheckQueryObservedToSchema,
+  eregisterListAwcCrosscheckQueryOffsetSchema,
+  eregisterListAwcCrosscheckQueryOutcomeSchema,
+  eregisterListAwcCrosscheckQuerySchema,
+  eregisterListAwcCrosscheckResponseSchema,
+  eregisterListAwcCrosscheckStatus200Schema,
+  eregisterListAwcCrosscheckStatus401Schema,
+  eregisterListAwcCrosscheckStatus403Schema,
+  eregisterListAwcCrosscheckStatus422Schema,
+} from "./eregisterListAwcCrosscheckSchema.js";
+export {
   eregisterListObservationSendsErrorSchema,
   eregisterListObservationSendsPathObservationIdSchema,
   eregisterListObservationSendsPathSchema,
@@ -4446,11 +4493,13 @@ export {
   eventsClaimTicketsPathSlugSchema,
   eventsClaimTicketsResponseSchema,
   eventsClaimTicketsStatus201Schema,
+  eventsClaimTicketsStatus400Schema,
   eventsClaimTicketsStatus401Schema,
   eventsClaimTicketsStatus404Schema,
   eventsClaimTicketsStatus409Schema,
   eventsClaimTicketsStatus422Schema,
   eventsClaimTicketsStatus429Schema,
+  eventsClaimTicketsStatus503Schema,
 } from "./eventsClaimTicketsSchema.js";
 export {
   eventsCloseTillBodySchema,
@@ -11370,6 +11419,8 @@ export { staffCardSchema } from "./staffCardSchema.js";
 export { staffCreateSchema } from "./staffCreateSchema.js";
 export { staffEventRowSchema } from "./staffEventRowSchema.js";
 export { staffInputSchema } from "./staffInputSchema.js";
+export { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
+export { staffMePublicSchema } from "./staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./staffOrganiserRowSchema.js";
 export { staffSetupSchema } from "./staffSetupSchema.js";
 export { staffUpdateSchema } from "./staffUpdateSchema.js";
@@ -11721,6 +11772,17 @@ export {
   subscriptionsGetPreferencesStatus400Schema,
   subscriptionsGetPreferencesStatus422Schema,
 } from "./subscriptionsGetPreferencesSchema.js";
+export {
+  subscriptionsNotifyWhenAppOpensBodySchema,
+  subscriptionsNotifyWhenAppOpensErrorSchema,
+  subscriptionsNotifyWhenAppOpensPathAppIdSchema,
+  subscriptionsNotifyWhenAppOpensPathSchema,
+  subscriptionsNotifyWhenAppOpensResponseSchema,
+  subscriptionsNotifyWhenAppOpensStatus202Schema,
+  subscriptionsNotifyWhenAppOpensStatus400Schema,
+  subscriptionsNotifyWhenAppOpensStatus404Schema,
+  subscriptionsNotifyWhenAppOpensStatus422Schema,
+} from "./subscriptionsNotifyWhenAppOpensSchema.js";
 export {
   subscriptionsSendNewsletterTestBodySchema,
   subscriptionsSendNewsletterTestErrorSchema,
@@ -12109,7 +12171,6 @@ export { userCreateSchema } from "./userCreateSchema.js";
 export { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 export { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 export { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
-export { userPublicPropertiesCmsAccessEnumSchema } from "./userPublicPropertiesCmsAccessEnumSchema.js";
 export { userPublicSchema } from "./userPublicSchema.js";
 export { userRegisterSchema } from "./userRegisterSchema.js";
 export { userRoleAssignmentCreateSchema } from "./userRoleAssignmentCreateSchema.js";

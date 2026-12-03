@@ -32,6 +32,7 @@ export function AccountPageSkeleton({
 }: AccountPageSkeletonProps) {
   return (
     <AccountShell
+      backToHome
       current={current}
       menu={
         <>

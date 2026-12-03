@@ -10,6 +10,7 @@ import logging
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from enum import Enum
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.listener import ACTOR_KEY
-from src.auth.email_verification import is_email_verified
+from src.auth.email_verification import is_email_verified, require_verified_email
 from src.auth.models import User
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
@@ -366,6 +367,103 @@ async def link_verified_account(
         )
         await session.flush()
     return True
+
+
+class ClaimOutcome(str, Enum):
+    """What a claim did to one contact. ``REFUSED`` carries no reason on purpose: the
+    reasons (another account holds the contact, it was erased, the address changed
+    hands) are about other people and must not reach the caller."""
+
+    LINKED = "linked"
+    ALREADY_LINKED = "already_linked"
+    REFUSED = "refused"
+
+
+def _claim_outcome(
+    contact: Contact, *, email_hash: str, user_id: uuid.UUID
+) -> ClaimOutcome | None:
+    """How ``contact`` stands for a claim by ``user_id``: ``ALREADY_LINKED``,
+    ``REFUSED``, or None when it may be linked. Pure; the caller holds both locks.
+
+    Refused, never merged or relinked: not the verified address (a contact is only
+    ever matched on the exact hash), erased, a tombstone of an erased account
+    (``erased_account_hash``), unlinked by an email change (``last_account_hash``,
+    even this account's own: the address was let go on purpose and only a signed-in
+    booking, which proves it again, relinks it), the handle a deleted account left
+    (``former_user_id``), or linked to another account."""
+    if contact.email_hash != email_hash:
+        return ClaimOutcome.REFUSED
+    if contact.erased_at is not None or contact.erased_account_hash is not None:
+        return ClaimOutcome.REFUSED
+    if contact.user_id == user_id:
+        return ClaimOutcome.ALREADY_LINKED
+    if (
+        contact.user_id is not None
+        or contact.last_account_hash is not None
+        or contact.former_user_id is not None
+    ):
+        return ClaimOutcome.REFUSED
+    return None
+
+
+async def claim_by_verified_email(
+    session: AsyncSession, *, user_id: uuid.UUID, contact_ids: Sequence[str]
+) -> dict[str, ClaimOutcome]:
+    """Link the named contacts to the account that holds their verified address.
+
+    The claim flow of ADR-0058 (decision 1): the person proves the address by
+    holding a verified account email, and a business's contact is theirs only when
+    its stored hash equals the hash of that exact address (``hash_email``, the same
+    normalisation as ``link_verified_account``). Nothing else matches: not name,
+    phone, the variant hash or a booking's typed address. The account's email and
+    verification are read again under its row lock (a stale caller object never
+    decides, #1384) and ``EmailNotVerifiedError`` is raised if the address is not
+    verified. Contacts then lock in id order, the order ``unlink_account`` uses.
+
+    Returns one ``ClaimOutcome`` per requested id; an unknown id, another
+    organisation's contact and a contact for someone else's address are all
+    ``REFUSED``, indistinguishable. Idempotent: a contact this account already holds
+    is ``ALREADY_LINKED`` and changes nothing. Writes value-free ``link_account``
+    markers with no actor, like the signed-in booking link. The caller commits.
+    """
+    account = await lock_account(session, user_id)
+    if account is None:
+        raise ContactNotFoundError
+    require_verified_email(account, "claim past bookings")
+    email_hash = hash_email(account.email)
+    ids = sorted(set(contact_ids))
+    outcomes: dict[str, ClaimOutcome] = dict.fromkeys(ids, ClaimOutcome.REFUSED)
+    if not ids:
+        return outcomes
+    contacts = (
+        await session.scalars(
+            select(Contact)
+            .where(Contact.id.in_(ids))
+            .order_by(Contact.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    linked = 0
+    with system_actor(session):
+        for contact in contacts:
+            decided = _claim_outcome(contact, email_hash=email_hash, user_id=user_id)
+            if decided is not None:
+                outcomes[contact.id] = decided
+                continue
+            contact.user_id = user_id
+            await _record_account_marker(
+                session,
+                contact,
+                "link_account",
+                {"account": (None, "linked"), "via": (None, "claim")},
+            )
+            outcomes[contact.id] = ClaimOutcome.LINKED
+            linked += 1
+        await session.flush()
+    if linked:
+        logger.info("Contacts claimed by verified email", extra={"count": linked})
+    return outcomes
 
 
 async def unlink_account(

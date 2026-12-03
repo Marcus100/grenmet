@@ -11,7 +11,7 @@ import type {
 } from "../models/PrintixCreateEvent.js";
 
 /**
- * @description Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date.
+ * @description Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.
  * @summary Create a Printix event
  * {@link /api/v1/printix/admin/events}
  */

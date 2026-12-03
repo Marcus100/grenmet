@@ -4,13 +4,16 @@ import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { ThemeProvider } from "@barrelsgd/ui/components/theme-provider";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { SignInCompletedMarker } from "@/components/sign-in-completed-marker";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+// Manrope, the Barrels "Plain" brand face, self-hosted (font-src 'self'; OFL
+// licence beside the file). globals.css points the account font token at it.
+const manrope = localFont({
+  src: "../fonts/manrope-latin-wght.woff2",
   display: "swap",
+  variable: "--font-manrope",
+  weight: "200 800",
 });
 
 export const metadata: Metadata = {
@@ -28,7 +31,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     // next-themes sets the theme class before hydration.
-    <html className={inter.variable} lang="en" suppressHydrationWarning>
+    <html className={manrope.variable} lang="en" suppressHydrationWarning>
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <PublicEnvScript />
         <SignInCompletedMarker />

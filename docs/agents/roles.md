@@ -4,11 +4,13 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-01 (builder role, Codex PR review script)
 
-Agents merge PRs into `dev` (owner, 21 Nov 2026), with two exceptions. The
-agent-rules files (skills, role briefs, `docs/agents`, guardrail tests and the
-root `AGENTS.md`) are owner-merge: the agent gets CI green, gets the review,
-records a clean Claude `security-reviewer` pass for the exact head in the PR
-body, then stops and sends a phone alert to the owner. The enforcement files
+Agents merge PRs into `dev` (owner, 21 Nov 2026; 3 Dec 2026: "I want the agent
+to merge as much as possible to dev"), with one exception. The agent-rules files
+(skills, role briefs, `docs/agents`, guardrail tests and the root `AGENTS.md`)
+merge like any other PR once CI is green on the head and the PR body carries
+the `Security review: no open findings (<reviewer>, <full head sha>)` line from
+a clean Claude `security-reviewer` pass for that exact head; the agent then
+sends the owner a phone alert. The enforcement files
 (hooks, settings, `.codex`, Codex rules, CI,
 rulesets, `.husky`, the root `package.json`, guardrail scripts) are
 owner-merge, and agents do not edit the hooks, settings or Codex rules
@@ -21,8 +23,8 @@ Claude builds and Codex reviews. Codex is advisory: its findings are claims to
 check and never block a Claude merge on their own. The agent-rules lane used to
 require a clean Codex review as a second, *different* model — two Claude
 reviewers share most of their blind spots — but the Codex GitHub connector is
-not connected to this repository, so that review cannot be obtained and the lane
-is owner-merge instead (#1991).
+not connected to this repository, so that review cannot be obtained; the lane
+needs the security-reviewer line instead (#1991, 3 Dec 2026).
 
 The subscription-backed worker (`node scripts/agents/review-worker.mjs --once`)
 is advisory too: it reviews dev PRs labelled `factory-review` in this
@@ -76,7 +78,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges agent-rules and enforcement files) → phone alert → dev → staging PR (Scrum Master, at the weekly cut or when the owner asks) → owner merges into staging
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:00, 17:00) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -101,7 +103,7 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
 | Unattended routines, every area an agent may take | Claude cloud scheduled tasks | The factory's primary home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
 | Needs Sentry, PostHog, Cloudflare or the owner's browser | Claude Code | Codex has none of these |
-| Skills, role briefs, `docs/agents`, root `AGENTS.md` | The agent writes; the owner merges | Agent-rules files: the agent records a clean `security-reviewer` pass for the head, then stops and sends a phone alert to the owner |
+| Skills, role briefs, `docs/agents`, root `AGENTS.md` | The agent writes and merges | Agent-rules files: the agent records a clean `security-reviewer` pass for the head in the PR body, merges once CI is green, then sends a phone alert to the owner |
 | Hooks, settings, Codex rules, CI, rulesets, guardrail scripts | The owner edits and merges; an agent may propose the change | Enforcement files: `protect-files.mjs` refuses agent edits and the merge hook refuses agent merges |
 
 Rules: one author per branch at a time; the author never counts its own review
@@ -177,23 +179,21 @@ unresolved goes to the owner.
    review (the other tool, or a `code-reviewer` subagent) has no open blocking
    finding; no agent pushes `dev`. The author never counts its own review as the
    fresh-context one. A PR that changes an agent-rules file records a clean
-   `security-reviewer` pass for its head in the PR body and is then left for the
-   owner to merge; the hook blocks an agent merge of it while a review line is
+   `security-reviewer` pass for its head in the PR body and is then merged by
+   the agent; the hook blocks an agent merge of it while a review line is
    missing, and always blocks a
    PR that changes an enforcement file. This is the
    factory-flow rule in `AGENTS.md` and [workflow.md](workflow.md). The
    `Protect dev` ruleset requires CI; the worker's review statuses are advisory.
-3. **Promotion.** The Scrum Master creates or updates the `dev → staging` PR,
-   with a recap of what changed, at the daily release cuts (09:00 and 17:00) or when the owner asks
-   (owner, 29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and
-   do not open it after ordinary merges. The owner reviews and merges
-   into `staging`; agents do not arm auto-merge, and GitHub merges only once the
+3. **Promotion.** `promote-staging.yml` opens and merges the `dev → staging`
+   PR at the daily cuts, 09:00 and 17:00 Grenada (`PROMOTE_STAGING_ENABLED=true`,
+   owner 2-3 Dec 2026; `docs/scrum.md`). While it is on, agents never open or
+   merge the staging PR by hand and do not arm auto-merge; GitHub merges only once the
    staging ruleset's required checks pass. `staging → main`, releases and
    production deploys need the owner's explicit authorization each time. The
    agent hook allows `gh pr merge` only when the base is `dev`, only in this
    repository (named with `--repo`), pinned to the PR's current full head, alone
-   in its command, and never for an enforcement or agent-rules file: those two
-   groups are owner-merge.
+   in its command, and never for an enforcement file, which is owner-merge.
 4. **Review handoff.** Every request includes the block `pnpm agents:handoff`
    prints (`scripts/agents/review-handoff.mjs`), completed by the author:
    - the task and its acceptance criteria;
@@ -229,10 +229,10 @@ Codex GitHub app is meant to review each pull request into `dev` automatically,
 and the author reads that review before merging. It is advisory. Today the
 connector is not installed on this repository: `@codex review` answers "create a
 Codex account and connect to github" (#1991, replies on #1853). So the
-agent-rules lane is owner-merge rather than Codex-gated. For a local Codex
+agent-rules lane is gated on the security-reviewer line, not on Codex. For a local Codex
 opinion in the meantime, run `pnpm agents:codex-review -- --post <pr>`. If the
-owner connects the app, reverting the agent-rules section of
-[workflow.md](workflow.md) restores the two-reviewer bar.
+owner connects the app, the two-reviewer bar can come back by editing the
+agent-rules section of [workflow.md](workflow.md).
 
 If a reviewer cannot see a branch, run `git ls-remote origin <branch>` before
 changing access settings: the branch may not have been pushed.

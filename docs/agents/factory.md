@@ -163,10 +163,10 @@ Once a week, in an attended session:
    change to a skill, an `AGENTS.md` rule, a scorer or a check, with a
    regression case.
 3. Agents implement changes to skills, role briefs, `docs/agents`,
-   guardrail tests and the root `AGENTS.md`, get every check passing and record a
-   clean Claude `security-reviewer` pass for the exact head in the PR body, then
-   stop: these agent-rules files are owner-merge, and the agent sends the owner a
-   phone alert naming the PR and the files.
+   guardrail tests and the root `AGENTS.md`, get every check passing, record a
+   clean Claude `security-reviewer` pass for the exact head in the PR body, and
+   merge them; the agent then sends the owner a phone alert naming the PR and
+   the files.
    Changes to enforcement files (hooks, settings, Codex rules, CI,
    rulesets, guardrail scripts) go to the owner as a proposal: agents neither
    edit nor merge them ([workflow.md](workflow.md) → Merging into dev).
@@ -193,7 +193,7 @@ Not built yet; each needs its own change:
 - Connect the Codex GitHub app to this repository (today `@codex review` answers
   "create a Codex account and connect to github", #1991) and confirm its review
   comment names the head commit. Then the agent-rules lane can go back to two
-  reviewers instead of owner-merge.
+  reviewers.
 - Find out why new pull requests are born as drafts (#1990): nothing in the
   repository passes `--draft`, so it looks like a repository or account default
   only the owner can see. `gh pr ready` is the workaround, and a cloud sandbox
@@ -232,13 +232,10 @@ GitHub's branch rulesets are the backstop meanwhile.
   git or gh.
 - **Self-attested review lines.** The `Security review` line on an agent-rules
   PR is written by the agent itself; the hook checks its shape and sha, not that
-  a review happened, and an agent that wrote both lines could still merge the
-  lane the docs now call owner-merge. Two fixes, both the owner's: add the
-  agent-rules paths to `OWNER_ONLY_PATHS` in
-  `.claude/hooks/block-dangerous-git.mjs` (and update its comments and
-  `agent-hook-behavior.test.mjs` with it) to make owner-merge unconditional, and
-  make the review a required GitHub status from a pinned App so the line stops
-  being a claim.
+  a review happened, and an agent could write a line it did not earn and
+  merge the lane, which the owner opened to agents on 3 Dec 2026. The fix is the
+  owner's: make the review a required GitHub status from a pinned App so the
+  line stops being a claim.
 - **Rulesets not re-verified.** The protections the factory relies on
   (required CI on `dev`, `staging` and `main` protected, no bypass actors) are
   read from the committed snapshot `infra/github/rulesets.json`; nobody has

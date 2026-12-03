@@ -35,6 +35,10 @@ If you find yourself re-implementing a button or input from scratch inside an ap
 
 Composed, presentational components that are not primitives (`AccountMenu`, `AccountButton`) live in `packages/ui/src/components/<name>.tsx`, imported from `@barrelsgd/ui/components/<name>`; primitives stay in `components/ui/`.
 
+## App catalogue and launcher
+
+`lib/app-status` maps app ids to the owner's status (`live` or `soon`) and nothing else (#2475); `lib/app-catalogue` holds the name, summary, category and address of those apps. An id that is not in the map is not listed, by every selector and by the launcher. Apps the owner chose not to list are simply absent: never add an id, name or summary for one (the repository is public and the launcher ships to the browser); the few `hidden` entries are existing launcher keys only. The barrels.gd store reads the catalogue; `lib/app-launcher` imports only the statuses, advertises a public app only when it is `live`, and owns the `staff` flag (staff tiles follow membership alone, whatever the store status).
+
 ## Search and AI discoverability
 
 Every public site serves `robots.txt`, `sitemap.xml` and `llms.txt` (llmstxt.org; owner decision 28 Nov 2026: the company is AI-first, so AI crawlers are welcome everywhere). Build them with `lib/seo` (`robotsRules`, `absoluteUrl`, JSON-LD) and `lib/llms-txt` (`llmsText`, `llmsPlain`, `llmsTxtResponse`). Each app's `src/app/llms.txt/route.ts` lists the same pages as its sitemap, with titles and descriptions; business- or author-typed text goes through `llmsPlain`, and an answer built from a list that could not be read is sent with `complete = false` so no cache keeps it. A new public site ships all three.

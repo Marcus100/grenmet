@@ -99,8 +99,8 @@ test("promotion is off by default and the hold switch stops it", () => {
   assert.ok(promote.includes("vars.PROMOTE_STAGING_ENABLED"));
   assert.ok(promote.includes("concurrency:"));
   // Two cuts a day: 09:00 and 17:00 Grenada time (UTC-4).
-  assert.ok(promote.includes('cron: "0 13 * * *"'));
-  assert.ok(promote.includes('cron: "0 21 * * *"'));
+  assert.ok(promote.includes('cron: "17 13 * * *"'));
+  assert.ok(promote.includes('cron: "17 21 * * *"'));
 });
 
 test("workflows keep minimal permissions", () => {

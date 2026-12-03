@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
+import { BarrelsLockup } from "@/components/barrels-lockup";
 import { type AccountSection, FOOTER_LINKS } from "@/lib/account-sections";
 
 function FooterLinks({ className }: { readonly className?: string }) {
@@ -26,6 +27,12 @@ function FooterLinks({ className }: { readonly className?: string }) {
 }
 
 interface AccountShellProps {
+  /**
+   * Shows the phone's "Account home" link. On by default everywhere but the
+   * home section; inner pages that sit under Home (notifications, appearance,
+   * delete my account) turn it on.
+   */
+  readonly backToHome?: boolean;
   readonly children: ReactNode;
   readonly current: AccountSection;
   readonly email?: string;
@@ -46,6 +53,7 @@ interface AccountShellProps {
  * sidebar, only a way back to the account home.
  */
 export function AccountShell({
+  backToHome,
   children,
   current,
   email = "",
@@ -57,10 +65,11 @@ export function AccountShell({
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
       <header className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
         <Link
-          className="focus-visible:ring-ring inline-flex min-h-11 items-center text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring text-foreground inline-flex min-h-11 items-center gap-2 rounded-md text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
           href="/"
         >
-          Barrels account
+          <BarrelsLockup />
+          <span className="text-muted-foreground font-medium">account</span>
         </Link>
         <div className="flex items-center gap-1">
           {menu ?? (
@@ -77,7 +86,7 @@ export function AccountShell({
           <FooterLinks className="px-4" />
         </aside>
         <div className="min-w-0 flex-1">
-          {current === "profile" ? null : (
+          {(backToHome ?? current !== "home") ? (
             <Link
               className="text-muted-foreground hover:text-foreground mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium lg:hidden"
               href="/"
@@ -85,7 +94,7 @@ export function AccountShell({
               <ChevronLeft aria-hidden="true" className="size-4" />
               Account home
             </Link>
-          )}
+          ) : null}
           {children}
           <FooterLinks className="mt-8 lg:hidden" />
         </div>

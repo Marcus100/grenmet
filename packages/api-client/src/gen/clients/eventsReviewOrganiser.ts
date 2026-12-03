@@ -11,7 +11,7 @@ import type {
 } from "../models/EventsReviewOrganiser.js";
 
 /**
- * @description MFA superuser only (a staff session, not an Events token). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.
+ * @description MFA superuser only (a staff session, not an Events token) with a fresh step-up (403 `step_up_required`). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.
  * @summary Verify an organiser
  * {@link /api/v1/events/moderation/organisers/:organiser_id}
  */

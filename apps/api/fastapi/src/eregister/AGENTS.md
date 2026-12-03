@@ -67,7 +67,7 @@
 
 - Schema `observations` in the register DB (migration `eregister_0003`, same eRegister Alembic chain, never the main chain): `stations` (registry and schedule `automatic`/`manual`/`hybrid` with `manual_hours_utc`), `observations` (natural key station, element, `valid_time_utc`, source; `store.upsert_observation` is idempotent, non-top-of-hour rows get `is_hourly` false), `publish_gate` (primary key station + UTC hour) and `publish_gate_decisions` (audit of every claim, reuse and refusal).
 - `gate.claim_manual_hour` runs before `sends.queue_wis2` queues anything: unregistered station or an hour the schedule gives to `automatic` is 409 (`PublishGateError`); the insert on the primary key makes one claim win under concurrency; another observation for the same hour is 409. WIS2 is never queued twice (`resend` is ignored for WIS2); a failed send may be queued again by the same observation.
-- 78958 was seeded `automatic` (SURFACE, ADR-0010); migration `eregister_0006` made it manual for all 24 hours (owner decision). That replaces SURFACE as the publisher of 78958 under this identifier; confirm with GMS that SURFACE has stopped or uses another identifier before a release publishes both. Other stations are not registered, so their sends are refused. Staff manage stations through the registry endpoints (see the Station registry section). Not built: ingest endpoint (needs ADR-0029 keys), element mapping table, SURFACE sync.
+- 78958 was seeded `automatic` (SURFACE, ADR-0010); migration `eregister_0006` made it manual for all 24 hours (owner decision). Owner decision, 29 Nov 2026 (#619, #2221): eRegister is the source of truth for 78958 and publishes it to WIS2; SURFACE does not publish under this identifier, and every downstream flow (SYNOP, WIS2, records) comes from eRegister. Other stations are not registered, so their sends are refused. Staff manage stations through the registry endpoints (see the Station registry section). Not built: ingest endpoint (needs ADR-0029 keys), element mapping table, SURFACE sync.
 
 ## Station registry (ADR-0032 amendment)
 
@@ -105,3 +105,14 @@
 - **Entry points:** `validate_synop`, `check_observation_time`, `once_per_row`.
 
 Every check group depends on the constants and the framework, so move those two first.
+
+## Aviation Weather Center cross-check (#2424)
+
+- `awc.py` fetches `metar?ids=TGPY` from the AWC data API (`AWC_BASE_URL`; User-Agent `barrels-grenada-verification`; redirects never followed) and parses the wind, visibility, temperature, dew point and QNH. `crosscheck.py` compares each hour with the observer's METAR (the SYNOP entry's `metar_text`, else a METAR row's text) for station 78958 (`REGISTER_STATION_FOR`).
+- Advisory only: it writes `awc_crosscheck` (one row per station and UTC hour, upserted: `match`, `mismatch` with each differing element, `missing_gms`, `missing_awc`) and `awc_fetch_failure` (timeout, rate limit, HTTP error, malformed). It never changes an observation, state, send or gate. Failures log at INFO so they do not alert.
+- Read by `GET /eregister/awc-crosscheck` (register access). Worker job `crosscheck_awc_metars` at :07 and :37. Redis caches the raw payload for `AWC_CACHE_SECONDS`.
+- Only TGPY is compared; TGPZ has no register station. TAF is not compared: nothing in the system records an issued TAF (aviation drafts are saved, never transmitted).
+- Foreign key: `awc_crosscheck.gms_observation_id` references `register_observations(id)` with the default RESTRICT. Any future purge or delete of `register_observations` must delete the matching `awc_crosscheck` rows first, in the same transaction.
+- Failure rows (`awc_fetch_failure`) are pruned after 30 days by the cross-check job (`FAILURE_RETENTION_DAYS`).
+- Tests: `tests/test_eregister_awc_crosscheck.py` (HTTP mocked).
+

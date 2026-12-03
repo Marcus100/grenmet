@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.fn();
 const exchangeSessionForAccessToken = vi.fn();
+const authApiFetch = vi.fn();
 
 vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie: (...args: unknown[]) => readSessionCookie(...args),
+  authApiFetch: (...args: unknown[]) => authApiFetch(...args),
   exchangeSessionForAccessToken: (...args: unknown[]) =>
     exchangeSessionForAccessToken(...args),
 }));
@@ -16,7 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { decideGate, getStaffGate, requireGate } = await import(
+const { decideGate, getSectionGate, getStaffGate, requireGate } = await import(
   "@/lib/staff-gate"
 );
 
@@ -34,7 +36,17 @@ describe("decideGate", () => {
       accessToken: "token",
       email: "owner@barrels.gd",
       name: "Owner",
+      isSuperuser: true,
+      keys: [],
     });
+  });
+
+  it("admits a holder of the console access key", () => {
+    expect(
+      decideGate({ ...staffer, is_superuser: false }, "token", [
+        "app.barrels-admin.access",
+      ])
+    ).toMatchObject({ status: "staff", isSuperuser: false });
   });
 
   it("refuses an approved account that is not a superuser", () => {
@@ -55,6 +67,7 @@ describe("getStaffGate", () => {
   beforeEach(() => {
     readSessionCookie.mockReset();
     exchangeSessionForAccessToken.mockReset();
+    authApiFetch.mockReset().mockResolvedValue({ console_keys: [] });
   });
 
   it("is signed out without a cookie and never calls the API", async () => {
@@ -71,6 +84,35 @@ describe("getStaffGate", () => {
     });
     const gate = await getStaffGate();
     expect(gate.status).toBe("staff");
+  });
+
+  it("admits a holder of the console key and carries their keys", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      access_token: "jwt",
+      user: { ...staffer, is_superuser: false },
+    });
+    authApiFetch.mockResolvedValue({
+      console_keys: ["app.barrels-admin.access", "audit.entries.read"],
+    });
+    expect(await getStaffGate()).toMatchObject({
+      status: "staff",
+      isSuperuser: false,
+      keys: ["app.barrels-admin.access", "audit.entries.read"],
+    });
+  });
+
+  it("does not ask for keys when the account is a superuser", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      access_token: "jwt",
+      user: staffer,
+    });
+    expect(await getStaffGate()).toMatchObject({
+      isSuperuser: true,
+      keys: [],
+    });
+    expect(authApiFetch).not.toHaveBeenCalled();
   });
 
   it("refuses a non-superuser session", async () => {
@@ -108,5 +150,37 @@ describe("requireGate", () => {
     await expect(requireGate("/organisations")).rejects.toMatchObject({
       message: "redirect:/signin?returnTo=%2Forganisations",
     });
+  });
+});
+
+describe("getSectionGate and requireGate", () => {
+  beforeEach(() => {
+    readSessionCookie.mockResolvedValue("session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      access_token: "jwt",
+      user: { ...staffer, is_superuser: false },
+    });
+  });
+
+  it("refuses a holder without the section's key", async () => {
+    authApiFetch.mockResolvedValue({
+      console_keys: ["app.barrels-admin.access", "user.read.all"],
+    });
+    expect((await getSectionGate("/flags")).status).toBe("refused");
+    expect((await requireGate("/flags")).status).toBe("refused");
+  });
+
+  it("lets a holder open the section their key opens", async () => {
+    authApiFetch.mockResolvedValue({
+      console_keys: ["app.barrels-admin.access", "feature_flags.manage"],
+    });
+    expect((await getSectionGate("/flags")).status).toBe("staff");
+  });
+
+  it("refuses a holder on a superuser-only section", async () => {
+    authApiFetch.mockResolvedValue({
+      console_keys: ["app.barrels-admin.access", "billing.manage"],
+    });
+    expect((await getSectionGate("/payments")).status).toBe("refused");
   });
 });

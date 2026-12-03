@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 from src import db_timeouts
+from src import rls as _rls  # after_begin hook: tenant per transaction (ADR-0071)
 
 # Import all models so their SQLAlchemy tables are registered before startup.
 from src.audit import listener as _audit_listener  # flush hook

@@ -11,7 +11,17 @@
       content="What Barrels Grenada collects, why, who helps us process it, how long we keep it and how to ask us to delete it."
       name="description"
     >
-    <meta content="dark" name="color-scheme">
+    <meta content="light dark" name="color-scheme">
+    <meta
+      content="#ffffff"
+      media="(prefers-color-scheme: light)"
+      name="theme-color"
+    >
+    <meta
+      content="#0d0d0f"
+      media="(prefers-color-scheme: dark)"
+      name="theme-color"
+    >
     <link href="https://barrels.gd/privacy/" rel="canonical">
     <meta content="Privacy policy — Barrels Grenada" property="og:title">
     <meta
@@ -28,6 +38,15 @@
       name="twitter:description"
     >
     <link href="/favicon.ico" rel="icon" sizes="any">
+    <link href="/favicon.svg" rel="icon" type="image/svg+xml">
+    <link href="/apple-touch-icon.png" rel="apple-touch-icon">
+    <link
+      as="font"
+      crossorigin
+      href="/fonts/manrope-latin-wght.woff2"
+      rel="preload"
+      type="font/woff2"
+    >
     <link href="/tokens.css" rel="stylesheet">
     <link href="/style.css" rel="stylesheet">
   </head>
@@ -78,7 +97,11 @@
           </li>
           <li>
             <strong>Technical data:</strong> a session cookie that keeps you
-            signed in, and error reports that contain no personal data.
+            signed in. With each sign-in session we also keep your browser and
+            device details (user agent) and the network (IP) address it came
+            from, to warn you about new sign-ins and to protect your account. We
+            use your network address to limit repeated sign-ups and sign-ins.
+            Error reports contain no names or email addresses.
           </li>
         </ul>
         <p>
@@ -118,8 +141,14 @@
             <strong>DigitalOcean</strong> runs our servers and stores backups.
           </li>
           <li>
-            <strong>Sentry</strong> receives error reports. We keep personal
-            data out of them.
+            <strong>Sentry</strong> receives error reports. They can carry an
+            internal account number, but never a name or an email address.
+          </li>
+          <li>
+            <strong>PostHog</strong> counts visits and steps in some of our
+            services. Where it asks for your permission, it runs only if you
+            accept. In signed-in flows such as bookings it counts steps without
+            cookies and without building a profile of you.
           </li>
           <li>
             <strong>Google Analytics</strong> runs on our public sites only if

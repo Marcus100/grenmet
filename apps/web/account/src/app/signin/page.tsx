@@ -1,5 +1,6 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
+import { BarrelsLockup } from "@/components/barrels-lockup";
 import { SignInHandOff } from "@/components/sign-in-hand-off";
 
 export const metadata: Metadata = {
@@ -38,6 +39,7 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
       className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
       id="main-content"
     >
+      <BarrelsLockup className="h-8" />
       <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
       <p className="text-muted-foreground" role="alert">
         The sign-in link expired or was refused. Try again, or contact Barrels

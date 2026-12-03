@@ -21,6 +21,7 @@ export {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  SunMoon,
   Ticket,
   Trash2,
   UserRound,

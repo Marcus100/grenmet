@@ -21,6 +21,10 @@ export const eventsClaimTicketsHeaderIdempotencyKeySchema = z
 
 export const eventsClaimTicketsStatus201Schema = orderPublicSchema;
 
+export const eventsClaimTicketsStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsClaimTicketsStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -43,15 +47,21 @@ export const eventsClaimTicketsStatus429Schema = z.union([
   errorMessageSchema,
 ]);
 
+export const eventsClaimTicketsStatus503Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsClaimTicketsResponseSchema =
   eventsClaimTicketsStatus201Schema;
 
 export const eventsClaimTicketsErrorSchema = z.union([
+  eventsClaimTicketsStatus400Schema,
   eventsClaimTicketsStatus401Schema,
   eventsClaimTicketsStatus404Schema,
   eventsClaimTicketsStatus409Schema,
   eventsClaimTicketsStatus422Schema,
   eventsClaimTicketsStatus429Schema,
+  eventsClaimTicketsStatus503Schema,
 ]);
 
 export const eventsClaimTicketsBodySchema = orderCreateSchema;

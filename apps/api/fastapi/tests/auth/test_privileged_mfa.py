@@ -670,3 +670,33 @@ async def test_cap_author_alone_is_not_privileged(db_async, monkeypatch):
     user = await service.get_user_by_email(session=db_async, email=user.email)
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     await require_privileged_mfa(db_async, user)
+
+
+async def test_console_session_classification_reads_the_session(db_async):
+    """``barrels-admin`` is a staff-scope app: its access tokens carry a ``sid`` but no
+    ``app`` claim, so the classifier must read the session (#2436 item C was reverted
+    because a shortcut on the ``app`` claim skipped every real console session)."""
+    from src.auth import privileged_mfa
+
+    user = await make_user(db_async)
+    row, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="barrels-admin",
+        mfa_verified_at=utc_now(),
+    )
+    # Minted the way the server mints a staff-scope token: sid, no app claim.
+    console_token = create_access_token(
+        user.id, timedelta(minutes=5), session_id=str(row.id)
+    )
+    assert await privileged_mfa._is_console_session(
+        db_async, login_session=None, token=console_token, target_app=None
+    )
+    account_token = create_access_token(user.id, timedelta(minutes=5))
+    assert not await privileged_mfa._is_console_session(
+        db_async, login_session=None, token=account_token, target_app=None
+    )
+    assert await privileged_mfa._is_console_session(
+        db_async, login_session=None, token=None, target_app="barrels-admin"
+    )

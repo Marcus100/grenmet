@@ -15,6 +15,7 @@ const URLS: LauncherUrls = {
   bookings: "https://bookings.test",
   cap: "https://cap.test",
   events: "https://events.test",
+  mbia: "https://mbia.test",
   printix: "https://printix.test",
 };
 
@@ -51,6 +52,20 @@ describe("buildLauncherGroups", () => {
   it("shows a staff app the person can use, under Your apps", () => {
     const groups = buildLauncherGroups([{ joined: true, key: "cap" }], URLS);
     expect(keys(groups, "your-apps")).toEqual(["account", "cap"]);
+  });
+
+  it("leaves out a public app the catalogue hides, even with an address", () => {
+    const groups = buildLauncherGroups([{ joined: true, key: "mbia" }], URLS);
+    const all = groups.flatMap((g) => g.tiles.map((t) => t.key));
+    expect(all).not.toContain("mbia");
+  });
+
+  it("shows a joined staff app the store hides", () => {
+    const groups = buildLauncherGroups(
+      [{ joined: true, key: "barrels-admin" }],
+      URLS
+    );
+    expect(keys(groups, "your-apps")).toEqual(["account", "barrels-admin"]);
   });
 
   it("skips apps with no address", () => {

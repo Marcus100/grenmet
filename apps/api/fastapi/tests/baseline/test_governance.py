@@ -123,6 +123,7 @@ async def test_assignment_grants_expiry_and_review_revocation(db_async):
         admin,
         assignment.id,
         access.ReviewInput(decision="REVOKE", reason="No longer needed"),
+        token="",
     )
     assert "staff" not in (await access.current(db_async, staff)).role_names
     assert (
@@ -155,6 +156,7 @@ async def test_self_review_and_non_admin_are_denied(db_async):
             admin,
             assignment.id,
             access.ReviewInput(decision="RETAIN", reason="Keep access"),
+            token="",
         )
     with pytest.raises(AppException):
         await organisation.preview(db_async, staff)
@@ -366,6 +368,7 @@ async def test_legacy_grants_are_visible_and_revocable(db_async):
         admin,
         legacy.id,
         access.ReviewInput(decision="REVOKE", reason="Remove legacy access"),
+        token="",
     )
     assert not (await access.current(db_async, staff)).role_names
     assert (await db_async.execute(select(AccessReview))).scalars().one().snapshot[

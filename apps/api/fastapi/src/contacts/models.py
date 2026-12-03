@@ -39,6 +39,8 @@ class Contact(Base):
         sa.UniqueConstraint(
             "organisation_id", "email_hash", name="contact_organisation_email_hash"
         ),
+        # The claim lookup (#2447) has no organisation, which the unique key leads with.
+        sa.Index("contact_email_hash_idx", "email_hash"),
         sa.Index(
             "contact_organisation_email_variant_hash_idx",
             "organisation_id",

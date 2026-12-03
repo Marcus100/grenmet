@@ -86,7 +86,9 @@ const AGENTS_MERGE_WHEN_GREEN = /CI\s+is\s+green[^.]*review/iu;
 // landing work on dev, and the Scrum Master opens the dev → staging PR at the
 // Tuesday 09:00 cut or when the owner asks. The earlier wording gave agents
 // standing authorization to open it after every merge; it must not come back.
-const OWNER_DECIDES_PROMOTION = /when\s+the\s+owner\s+asks/iu;
+// Since 2-3 Dec 2026 promote-staging.yml cuts staging daily; the 29 Nov rule
+// ("opened at the cut or when the owner asks") is retired.
+const AUTOMATIC_PROMOTION = /promote-staging\.yml/u;
 const STANDING_AUTHORIZATION = /standing (?:user )?authori[sz]ation/iu;
 const PROMOTES_BY_AUTO_MERGE = /auto-merge/u;
 const LIMITS_PRODUCTION = /(?:explicit|separate)[^.]*authori[sz]ation/iu;
@@ -104,9 +106,13 @@ const SNAPSHOT_MENTION = /infra\/github\/rulesets\.json/u;
 // Codex review line may come back.
 const SECURITY_REVIEW_LINE = /Security review: no open findings \(/u;
 const SECURITY_REVIEWER = /security-reviewer/u;
-// The two lanes: agent rules and enforcement files, both owner-merge.
+// The two lanes: agent rules (agent-merge with a security line, owner decision
+// 3 Dec 2026) and enforcement files (owner-merge).
 const SAFETY_FILE_RULE = /enforcement files?|agent-rules|owner-merge/iu;
 const OWNER_MERGE_ENFORCEMENT = /Enforcement files[\s\S]{0,200}?owner-merge/u;
+const AGENT_RULES_OWNER_MERGE = /this file are owner-merge/u;
+const AGENT_RULES_SELF_MERGE =
+  /this file also merge once the body has `Security review: no open findings/u;
 const PHONE_ALERT = /phone alert/iu;
 // #1990: two routine PRs went green and sat open and unmergeable for most of a
 // day because every signal a run emits assumed the merge had happened. A PR is
@@ -121,7 +127,7 @@ const NEVER_MERGE_ANYTHING = /or merge anything/u;
 const NO_EXTRA_SPENDING = /\$0 extra spending/u;
 const NO_API_KEYS = /ANTHROPIC_API_KEY/u;
 
-test("agent-rules and enforcement files are owner-merge, with a security review and a phone alert", () => {
+test("agent-rules files merge on a security line, enforcement files stay owner-merge, both with a phone alert", () => {
   const reviewPolicyFiles = [
     "AGENTS.md",
     "docs/agents/workflow.md",
@@ -150,6 +156,8 @@ test("agent-rules and enforcement files are owner-merge, with a security review 
   }
   assert.match(read("AGENTS.md"), SECURITY_REVIEWER);
   assert.match(read("AGENTS.md"), OWNER_MERGE_ENFORCEMENT);
+  assert.doesNotMatch(read("AGENTS.md"), AGENT_RULES_OWNER_MERGE);
+  assert.match(read("AGENTS.md"), AGENT_RULES_SELF_MERGE);
   assert.match(read("AGENTS.md"), HIGH_RISK_SECURITY_REVIEW);
   assert.doesNotMatch(read("docs/agents/workflow.md"), NEVER_MERGE_ANYTHING);
   assert.match(read("docs/agents/factory.md"), NO_EXTRA_SPENDING);
@@ -229,8 +237,8 @@ test("every full policy file states the complete landing and promotion policy", 
       "agents merge into dev once CI is green and the review is clean",
     ],
     [
-      OWNER_DECIDES_PROMOTION,
-      "the staging promotion PR is opened at the Tuesday cut or when the owner asks",
+      AUTOMATIC_PROMOTION,
+      "staging promotion is automatic through promote-staging.yml",
     ],
     [
       PROMOTES_BY_AUTO_MERGE,

@@ -80,8 +80,8 @@ agent instructions. Nothing here relaxes a root rule.
   `dev`. Before merging, run `gh pr checks <num> --watch --fail-fast` until it
   exits 0 on that head, and leave the fresh-context review as a PR comment that
   names the reviewer. A `risk:high` PR also gets a `security-reviewer` pass with
-  no open finding first, and a review by the other model family
-  ([Cross-family review](#cross-family-review-for-riskhigh)). Unattended routines do the same from their own branch.
+  no open finding first; a review by the other model family is advisory and
+  never gates the merge ([Cross-family review](#cross-family-review-for-riskhigh)). Unattended routines do the same from their own branch.
   A PR that changes an agent-rules or enforcement file follows [Merging into dev](#merging-into-dev)
   below. If `origin/dev` advances, integrate it and revalidate only when it
   conflicts, touches files the PR also changes, or changes a generated contract
@@ -101,21 +101,18 @@ agent instructions. Nothing here relaxes a root rule.
     (`docs/testing.md`, Flaky tests), not into a re-run loop.
 - With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
-- Promotion to staging: the Scrum Master opens the `dev → staging` PR at the
-  daily release cuts (09:00 and 17:00), or when the owner asks for a release on request (owner,
-  29 Nov 2026; `docs/scrum.md`). Agents keep landing work on `dev` and do not
-  open the promotion PR on their own after ordinary merges. At the cut, or
-  when the owner asks, create or update the `dev → staging` PR with a recap,
-  review the promotion diff and verify `dev` has not advanced. The owner
-  reviews and merges into `staging`; agents do not arm auto-merge. `promote-staging.yml` can open and merge the
-  staging PR daily, but it is off unless the owner sets the repository variable
-  `PROMOTE_STAGING_ENABLED` to `true` (see
-  `docs/operations/staging-promotion-automation.md`); the owner decides, and
-  while it is on agents leave the staging PR alone. GitHub merges only after the staging ruleset's
+- Promotion to staging is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
+  opens and merges the `dev → staging` PR at the daily cuts, 09:00 and 17:00
+  Grenada, with `PROMOTE_STAGING_ENABLED=true` (see
+  `docs/operations/staging-promotion-automation.md`; `PROMOTE_STAGING_HOLD`
+  pauses it). Production follows nightly from 21:00 with the owner's approval,
+  and automatic rollback is on. While the automation is on, agents never open,
+  update or merge the staging PR by hand and do not arm auto-merge; they keep
+  landing work on `dev`. Sprints stay weekly (`docs/scrum.md`); releases are
+  daily. GitHub merges only after the staging ruleset's
   required checks pass; `CI Success` and `Build Web Apps` aggregate every API and
   web job. The recap flags each contract migration in the promotion diff as
-  `⚠ deletes or renames data` (`docs/api/development.md`). If `dev` advances,
-  update the recap and tell the owner.
+  `⚠ deletes or renames data` (`docs/api/development.md`).
 - Monitor the staging deployment and report actionable failures or readiness for
   acceptance. Reuse an open promotion PR. Production (`staging → main`), releases
   and deploys need separate explicit authorization. Do not promote unrelated or
@@ -129,9 +126,9 @@ attended sessions, the agent-rules and enforcement-file rules included.
 ### Merging into dev
 
 The owner's decision of 21 Nov 2026: agents (Claude Code and Codex) automate
-the whole process through the merge into `dev`. The owner's first approval is
-the `dev → staging` merge; the owner also keeps `main`, releases, production,
-secrets, money and deletions.
+the whole process through the merge into `dev`. Staging promotion is automatic
+(daily cuts, 3 Dec 2026); the owner approves the nightly production release and
+keeps `main`, releases, production, secrets, money and deletions.
 
 Every PR, in this order:
 
@@ -147,10 +144,11 @@ Every PR, in this order:
 2. A fresh-context review of that head has no open blocking finding, posted as
    a PR comment in the record format under [Review layers](#review-layers)
    (`Reviewer:`, `Head:` and `Verdict:` lines). A `risk:high` PR also has a
-   clean `security-reviewer` pass, named in the PR body, and a cross-family
-   review with a clean verdict (below).
+   clean `security-reviewer` pass, named in the PR body. A cross-family
+   review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
-   and continue only on exit 0. Merge, pinned to the reviewed head:
+   and continue only on exit 0, with one exception: its `risk:high`
+   cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -187,10 +185,11 @@ pinned to the PR head:
   `Security review:` body line for the head.
 - **Cross-family reviewer:** the family that did **not** write the PR: Codex
   for a Claude-authored PR, Claude for a Codex-authored one; a second opinion
-  at high reasoning effort that reads every changed file in full. Required for
-  `risk:high`, with a clean verdict. Every PR body should say who wrote it,
-  alone on its line: `Author: claude` or `Author: codex` (a `codex/` branch
-  also counts as Codex); the gate requires it for `risk:high`. A review on the head by the Codex GitHub app
+  at high reasoning effort that reads every changed file in full. **Advisory
+  since 3 Dec 2026** (owner: it may review but never blocks a merge); read its
+  findings and verify any "blocking" claim, but never hold a merge for it. Every
+  PR body should say who wrote it, alone on its line: `Author: claude` or
+  `Author: codex` (a `codex/` branch also counts as Codex). A review on the head by the Codex GitHub app
   (`chatgpt-codex-connector[bot]`, not connected yet: #2119) counts when it is APPROVED
   or ends with a clean `Verdict:`; one that requests changes always blocks.
 
@@ -247,8 +246,9 @@ in it, then answer the whole body with `CodeRabbit review <review id>: ...`
 (`pnpm agents:review-gate <num>`) and merge only on exit 0, with the command it
 prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
 FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
-exit 3 (`OWNER-MERGE`) means enforcement or agent-rules files changed, so stop
-and hand the PR to the owner; exit 2 means bad arguments or a gate that could
+exit 3 (`OWNER-MERGE`) means enforcement files changed, so stop and hand the PR
+to the owner (the script still reports agent-rules files as exit 3 until it is
+updated: for those, check CI and the `Security review` line yourself and merge); exit 2 means bad arguments or a gate that could
 not tell how it was run. Text inside HTML comments never counts, in the PR body
 (`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
 `risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
@@ -261,6 +261,14 @@ answers to any findings already posted.
 
 ### Cross-family review for risk:high
 
+**Advisory since 3 Dec 2026.** The owner's decision: a Codex review may run and
+its findings are read, but it never blocks a merge and no merge waits for it.
+The hook no longer asks for a `Codex review:` line. The security-reviewer pass
+(the `Security review:` line) stays required for `risk:high` and for agent-rules
+PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
+record as a failure; until the script is updated that failure is
+informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. The text below is the 28 Nov rule, kept for the reasoning.
+
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a
 Codex review of a Claude-written guard test (#2057) found a blocking gap that
@@ -270,11 +278,9 @@ infrastructure, containers, dependencies, toolchain, agent hooks) also needs a
 review by the **other** family on its head: Codex reviews a Claude-authored PR,
 Claude reviews a Codex-authored PR.
 
-**This review never earns the `Codex review:` body line and changes neither
-owner-merge lane.** A PR that touches an agent-rules or enforcement file stays
+**This review does not change the enforcement lane.** A PR that touches an enforcement file stays
 owner-merge whatever any review says; an agent does not write a
-`Codex review:` line from a CLI review (the merge hook would otherwise let an
-agent merge its own rule change).
+`Codex review:` line from a CLI review.
 
 - **Claude author, Codex reviewer.** The Codex GitHub connector is not
   connected (see the agent-rules lane below), so run the local CLI from an
@@ -347,9 +353,9 @@ agent merge its own rule change).
   output. Never paste the raw output: the repository is public. A new push
   changes the head, so review it again.
 - A session without the other family's tool (cloud sessions and routines have
-  no `codex` CLI) does not merge a `risk:high` PR: it leaves the PR open with
-  CI green and the same-family reviews done, reports it under step 5 with the
-  reason `needs cross-family review`, and an attended session finishes it.
+  no `codex` CLI) skips the cross-family review and merges a `risk:high` PR
+  once CI is green and the `Security review:` line is present (advisory since
+  3 Dec 2026; the 28 Nov rule left such PRs open).
 - Ordinary and `risk:low` PRs keep one fresh-context review.
 
 The merge command names the repository (`--repo Marcus100/grenmet`), pins the
@@ -378,8 +384,8 @@ Agents do not edit the hooks, `.claude/settings.json`, `.codex/` or
 makes those edits by hand. An agent may still prepare the change as a written
 proposal or a patch file for the owner.
 
-A PR that changes an **agent rules** file is owner-merge. The agent gets CI
-green, gets the fresh-context review, and adds one line to the PR body for the
+A PR that changes an **agent rules** file is merged by the agent (owner, 3 Dec
+2026). The agent gets CI green, gets the fresh-context review, and adds one line to the PR body for the
 exact head, alone on its line:
 
 ```text
@@ -389,25 +395,23 @@ Security review: no open findings (<reviewer>, <full 40-character head sha>)
 - Add it only after a Claude `security-reviewer` pass on that head reported no
   open finding. A new push changes the head, so the review runs again and the
   line is rewritten with the new sha.
-- Then stop and hand the PR to the owner, with a phone alert that names the PR
-  and lists the agent-rules files it changed. Say in the recap that the PR is
-  open and owner-merge, and set the outcome to `manual` (step 5 above).
+- Then merge it like any other PR, alone in its command, and send a phone alert
+  that names the PR and lists the agent-rules files it changed. If the pass
+  finds anything, fix it and run it again; if it cannot be made clean, leave the
+  PR open, alert the owner with the blocker and set the outcome to `manual`.
 
-**Why the owner and not a second model.** This lane used to need a second body
+**Why one security review and not a second model.** This lane used to need a second body
 line, `Codex review: no blocking findings (<head sha>)`, and the point of it was
 that Codex is a *different* model: two Claude reviewers share most of their
 blind spots. The Codex GitHub connector is not connected to this repository, so
 `@codex review` only answers "create a Codex account and connect to github", and
 that line could never be obtained — every agent-rules PR was silently
-unmergeable (#1991, #1853). The owner is the second reviewer until the Codex app
-is connected; connecting it and reverting this section restores the two-reviewer
-bar. The merge hook still asks an agent for both lines, so it refuses an agent
-merge here either way — but that refusal is not proof: the lines are the agent's
-own statement (see the backstop note below), so it only holds for an agent that
-does not write a line it did not earn. Moving the agent-rules paths into the
-hook's `OWNER_ONLY_PATHS` would make this lane owner-merge unconditionally, as
-the enforcement lane already is. That is an enforcement-file change, so it is
-the owner's to make.
+unmergeable (#1991, #1853). On 3 Dec 2026 the owner
+decided agents merge as much as possible to `dev`, so this lane needs only the
+security line, which the hook checks, and no Codex line. That check is not proof
+either: the line is the agent's own statement (see the backstop note below), so
+it only holds for an agent that does not write a line it did not earn. The
+enforcement lane stays unconditionally owner-merge.
 
 **Phone alert.** Use the session's push-notification tool when it has one
 (Claude Code: `PushNotification`). There is no fallback yet: the
@@ -550,9 +554,9 @@ command, no `--repo`, or no pinned head. The PR's base must be `dev` and its
 current head must equal the pinned sha (base, head and body come from one REST
 call); an unknown base, head, file list or PR body blocks, and `staging` and
 `main` always block. A PR that changes an enforcement file always blocks; one
-that changes an agent-rules file is owner-merge, and the hook blocks an agent
-merge of it while the unobtainable Codex review line is missing — a rule it
-states, not one it can prove, since the lines are self-attested
+that changes an agent-rules file is agent-merge once the security review line
+for the head is present, and the hook blocks the merge while it is missing — a
+rule it states, not one it can prove, since the line is self-attested
 (see [Merging into dev](#merging-into-dev)). The
 REST merge is accepted in one shape only, under the same rules:
 `gh api -X PUT repos/Marcus100/grenmet/pulls/<number>/merge -f sha=<full head sha> -f merge_method=merge`

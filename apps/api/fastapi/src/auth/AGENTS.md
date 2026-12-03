@@ -47,7 +47,7 @@
 - Route changes → `openapi.json`, client regen, `pnpm generate:api-routes`; `docs/api/contracts.md` when the blast-radius check asks (always when an operation's or the schemes' security changes).
 
 ## Account apps (join and leave)
-`barrels-admin` (Barrels control plane, `apps/web/admin`) is a staff-scope app with `AppDefinition.superuser_only`: staff tokens, but only active superusers pass `app.allows(user)` at handoff, session exchange/refresh, account "Join" and the account app list (others get 403 "Barrels staff only", never an access request). Tests: `tests/auth/test_app_handoff.py`.
+`barrels-admin` (Barrels control plane, `apps/web/admin`) is a staff-scope, `superuser_only` app: staff tokens; `await app.admits(session=, user=)` at handoff, exchange, refresh, account "Join" and the app list admits superusers, and holders of `access_key` while the `admin-console-roles` flag is on (others: 403 "Barrels staff only", never an access request). Rules: docs/api/app-session-safeguards.md. Tests: `tests/auth/test_app_handoff.py`, `test_console_admission.py`.
 
 `app_router.account_router` (`/auth/account/apps`, `/{app}/join`, `/{app}/leave`) admits the auth.barrels.gd account session and the `account` app's own session (ADR-0057); handoffs stay strict. Per-route dependencies: `docs/api/app-session-safeguards.md` (Account app tokens). Leaving removes only the app's default role link and ends that app's sessions; staff-scope apps and `account` cannot be left. Tests: `tests/auth/test_account_apps.py`, `test_account_app_session.py`.
 

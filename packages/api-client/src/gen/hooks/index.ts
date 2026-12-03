@@ -634,6 +634,11 @@ export {
   useBookingsCancelStudioBooking,
 } from "./useBookingsCancelStudioBooking.js";
 export {
+  bookingsClaimGuestBookingsMutationKey,
+  bookingsClaimGuestBookingsMutationOptions,
+  useBookingsClaimGuestBookings,
+} from "./useBookingsClaimGuestBookings.js";
+export {
   bookingsClearProviderOfferMutationKey,
   bookingsClearProviderOfferMutationOptions,
   useBookingsClearProviderOffer,
@@ -823,6 +828,11 @@ export {
   bookingsListBusinessTemplatesQueryOptions,
   useBookingsListBusinessTemplates,
 } from "./useBookingsListBusinessTemplates.js";
+export {
+  bookingsListClaimableQueryKey,
+  bookingsListClaimableQueryOptions,
+  useBookingsListClaimable,
+} from "./useBookingsListClaimable.js";
 export {
   bookingsListClosuresQueryKey,
   bookingsListClosuresQueryOptions,
@@ -1533,6 +1543,11 @@ export {
   eregisterGetStationSettingsQueryOptions,
   useEregisterGetStationSettings,
 } from "./useEregisterGetStationSettings.js";
+export {
+  eregisterListAwcCrosscheckQueryKey,
+  eregisterListAwcCrosscheckQueryOptions,
+  useEregisterListAwcCrosscheck,
+} from "./useEregisterListAwcCrosscheck.js";
 export {
   eregisterListObservationSendsQueryKey,
   eregisterListObservationSendsQueryOptions,
@@ -4328,6 +4343,11 @@ export {
   subscriptionsGetPreferencesQueryOptions,
   useSubscriptionsGetPreferences,
 } from "./useSubscriptionsGetPreferences.js";
+export {
+  subscriptionsNotifyWhenAppOpensMutationKey,
+  subscriptionsNotifyWhenAppOpensMutationOptions,
+  useSubscriptionsNotifyWhenAppOpens,
+} from "./useSubscriptionsNotifyWhenAppOpens.js";
 export {
   subscriptionsSendNewsletterTestMutationKey,
   subscriptionsSendNewsletterTestMutationOptions,

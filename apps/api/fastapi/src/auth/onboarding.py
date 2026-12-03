@@ -16,6 +16,7 @@ from starlette.requests import Request
 from src.audit import registry
 from src.audit import service as audit
 from src.auth import (
+    breached_passwords,
     email_verification,
     modern_service,
     placeholders,
@@ -300,6 +301,8 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
             "Activation link expired or already used. Ask your administrator for a new link.",
             400,
         )
+    # After the token lookup (no outbound call for a made-up link), before the link is spent.
+    await breached_passwords.refuse_if_breached(body.new_password)
     user = await target_user(session, user_id)
     challenge = await modern_service.consume(session, body.token, PURPOSE)
     issuer = await session.get(User, uuid.UUID(challenge.data["actor_id"]))
