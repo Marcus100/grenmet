@@ -6,9 +6,9 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
       name="viewport"
     >
-    <title>Barrels Grenada: software and IT services in Grenada</title>
+    <title>Barrels: apps made in Grenada</title>
     <meta
-      content="Barrels Grenada is a software-led technology company in Grenada: software, its own products, and the IT support businesses rely on."
+      content="Barrels apps for Grenada: weather and warnings, bookings, events and tickets, news and more, made by Barrels Grenada. Open one or see what is coming."
       name="description"
     >
     <meta content="light dark" name="color-scheme">
@@ -23,63 +23,28 @@
       name="theme-color"
     >
     <link href="https://barrels.gd/" rel="canonical">
+    <meta content="Barrels: apps made in Grenada" property="og:title">
     <meta
-      content="Barrels Grenada: software and IT services in Grenada"
-      property="og:title"
-    >
-    <meta
-      content="Software-led technology for Grenada: software, products and the IT support businesses rely on."
+      content="Weather, bookings, events, news and more: the Barrels apps for Grenada."
       property="og:description"
     >
     <meta content="https://barrels.gd/" property="og:url">
     <meta content="Barrels Grenada" property="og:site_name">
     <meta content="website" property="og:type">
     <meta content="summary" name="twitter:card">
+    <meta content="Barrels: apps made in Grenada" name="twitter:title">
     <meta
-      content="Barrels Grenada: software and IT services in Grenada"
-      name="twitter:title"
-    >
-    <meta
-      content="Software, products and IT support for businesses in Grenada."
+      content="The Barrels apps for Grenada, open now and coming soon."
       name="twitter:description"
     >
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": ["Organization", "ProfessionalService"],
-            "@id": "https://barrels.gd/#organization",
-            "name": "Barrels Grenada",
-            "url": "https://barrels.gd/",
-            "description": "Software-led technology company in Grenada: software, its own products, and IT support for businesses.",
-            "areaServed": { "@type": "Country", "name": "Grenada" },
-            "makesOffer": [
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Web and Software" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Website Care" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Business Software (Barrels Business)" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Systems and Payment Integrations" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Digital Marketing and Design" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Data and Business Analysis" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Consulting and Digital Strategy" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "AI and Automation" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Managed IT" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Cloud and Security" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Backup and Disaster Recovery" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Networking, Wi-Fi and CCTV" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Training and Workshops (Barrels Academy)" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Weather, Aviation and Climate Data" } },
-              { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Research and Reports" } }
-            ]
-          },
-          {
-            "@type": "WebSite",
-            "@id": "https://barrels.gd/#website",
-            "url": "https://barrels.gd/",
-            "name": "Barrels Grenada",
-            "publisher": { "@id": "https://barrels.gd/#organization" }
-          }
-        ]
+        "@type": "WebSite",
+        "@id": "https://barrels.gd/#website",
+        "url": "https://barrels.gd/",
+        "name": "Barrels Grenada",
+        "publisher": { "@id": "https://barrels.gd/#organization" }
       }
     </script>
     <link href="/favicon.ico" rel="icon" sizes="any">
@@ -98,155 +63,57 @@
   <body>
     <!-- @include site-header -->
     <main id="main">
-      <!-- DRAFT COPY: neutral wording for the owner to edit. -->
+      <!-- The store sections are built from packages/ui/src/lib/app-catalogue.ts by store.build.mjs. -->
       <section class="hero">
-        <p class="eyebrow">Barrels Grenada</p>
-        <h1>Software-led technology for Grenada</h1>
+        <p class="eyebrow">Barrels apps</p>
+        <h1>Apps made in Grenada</h1>
         <p class="lead">
-          Barrels Grenada is a software-led technology company for Grenada. We
-          build software and our own products, and we provide the IT support
-          that businesses rely on.
+          Open what you need today, and see what Barrels Grenada is building
+          next.
         </p>
-        <p class="actions">
-          <a class="button-link" href="/services/">See our services</a>
-          <a class="button-link button-link-quiet" href="/contact/"
-            >Contact us</a
+        <div class="store-search" id="search" role="search">
+          <label for="store-search-input">Search apps</label>
+          <input
+            aria-describedby="store-search-status"
+            autocomplete="off"
+            id="store-search-input"
+            type="search"
           >
-        </p>
-      </section>
-
-      <section aria-labelledby="services-title" class="section">
-        <h2 id="services-title">Services</h2>
-        <p>
-          Build or maintain a website, connect the systems you already use, or
-          get help with IT support, data, security and recovery.
-        </p>
-        <ul class="chips">
-          <li>Web and Software</li>
-          <li>Website Care</li>
-          <li>Business Software</li>
-          <li>Systems and Payment Integrations</li>
-          <li>Digital Marketing and Design</li>
-          <li>Data and Business Analysis</li>
-          <li>Consulting and Digital Strategy</li>
-          <li>AI and Automation</li>
-          <li>Managed IT</li>
-          <li>Cloud and Security</li>
-          <li>Backup and Disaster Recovery</li>
-          <li>Networking, Wi-Fi and CCTV</li>
-          <li>Training and Workshops</li>
-          <li>Weather, Aviation and Climate Data</li>
-          <li>Research and Reports</li>
-        </ul>
-        <p class="actions">
-          <a class="button-link button-link-quiet" href="/services/"
-            >Explore ICT services</a
-          >
-        </p>
-      </section>
-
-      <section aria-labelledby="products-title" class="section">
-        <h2 id="products-title">Products</h2>
-        <p>
-          Barrels also builds its own products. Four are live today, and four
-          are coming soon.
-        </p>
-        <h3 class="subhead" id="live-products">Live</h3>
-        <ul aria-labelledby="live-products" class="cards cards-four">
-          <li class="card">
-            <p class="status status-live">Live</p>
-            <h4>Barrels Events and Tickets</h4>
-            <p>Listings and tickets for events.</p>
-            <a href="https://events.barrels.gd/">Visit events.barrels.gd</a>
-          </li>
-          <li class="card">
-            <p class="status status-live">Live</p>
-            <h4>Barrels Bookings</h4>
-            <p>Appointment booking for Grenada businesses.</p>
-            <a href="https://bookings.barrels.gd/">Visit bookings.barrels.gd</a>
-          </li>
-          <li class="card">
-            <p class="status status-live">Live</p>
-            <h4>Barrels Signal</h4>
-            <p>Media and editorial reading.</p>
-            <a href="https://signal.barrels.gd/">Visit signal.barrels.gd</a>
-          </li>
-          <li class="card">
-            <p class="status status-live">Live</p>
-            <h4>Barrels Elections</h4>
-            <p>Election coverage and results history for Grenada.</p>
-            <a href="https://elections.barrels.gd/"
-              >Visit elections.barrels.gd</a
-            >
-          </li>
-        </ul>
-        <h3 class="subhead" id="soon-products">Coming soon</h3>
-        <ul aria-labelledby="soon-products" class="cards cards-four">
-          <li class="card">
-            <p class="status status-soon">Coming soon</p>
-            <h4>Barrels Business</h4>
-            <p>
-              Customers, invoicing, stock, appointments, staff and sales
-              reporting in one system.
+          <p
+            aria-live="polite"
+            class="form-note"
+            id="store-search-status"
+            role="status"
+          ></p>
+          <noscript>
+            <p class="form-note">
+              Search needs JavaScript. Every app is listed below.
             </p>
-          </li>
-          <li class="card">
-            <p class="status status-soon">Coming soon</p>
-            <h4>Barrels Shop</h4>
-          </li>
-          <li class="card">
-            <p class="status status-soon">Coming soon</p>
-            <h4>Barrels Jobs</h4>
-          </li>
-          <li class="card">
-            <p class="status status-soon">Coming soon</p>
-            <h4>Barrels Education</h4>
-          </li>
-        </ul>
-        <p class="actions">
-          <a class="button-link button-link-quiet" href="/products/"
-            >See all products</a
-          >
-        </p>
+          </noscript>
+        </div>
       </section>
 
-      <section aria-labelledby="work-title" class="section">
-        <h2 id="work-title">Our work</h2>
-        <p>Some of the organisations and businesses we work with.</p>
-        <ul class="cards">
-          <li class="card">
-            <h3>Babydoll Beauty Bar</h3>
-            <p>Website and online booking.</p>
-            <a href="https://babydollbeautybar.com/"
-              >Visit babydollbeautybar.com</a
-            >
-          </li>
-          <li class="card">
-            <h3>Grenada Meteorological Service</h3>
-            <p>Public weather service and CAP alerts.</p>
-          </li>
-          <li class="card">
-            <h3>Grenada Airports Authority</h3>
-            <p>Staff portal and passenger services.</p>
-          </li>
-        </ul>
-      </section>
+      <!-- @store -->
 
-      <section aria-labelledby="clients-title" class="section">
-        <h2 id="clients-title">Clients, not products</h2>
+      <section aria-labelledby="business-title" class="section business">
+        <h2 id="business-title">Put your business on Barrels</h2>
         <p>
-          The Grenada Airports Authority and the Grenada Meteorological Service
-          are clients of Barrels Grenada. They are not Barrels products.
-          Software we build for a client is Barrels intellectual property
-          licensed to that client, and the client's data and marks remain
-          theirs.
+          Take bookings, sell tickets or get software built for your business.
+          See our services and tell us what you need.
+        </p>
+        <p class="actions">
+          <a class="button-link" href="/work-with-us/">Work with us</a>
         </p>
       </section>
 
-      <section aria-labelledby="newsletter-title" class="section">
+      <section
+        aria-labelledby="newsletter-title"
+        class="section"
+        id="newsletter"
+      >
         <h2 id="newsletter-title">Newsletter</h2>
         <p>
-          Occasional news from Barrels Grenada. We send a confirmation link to
+          Occasional news from Barrels Grenada, including each new app as it opens. We send a confirmation link to
           every address before anything else, so you only hear from us once you
           have confirmed.
         </p>
@@ -300,5 +167,6 @@
     <!-- @include privacy -->
     <script src="/analytics.mjs" type="module"></script>
     <script src="/forms.mjs" type="module"></script>
+    <script src="/store.mjs" type="module"></script>
   </body>
 </html>

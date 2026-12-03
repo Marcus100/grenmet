@@ -47,22 +47,28 @@ white mark inside the maskable safe zone. **Open:** the mark still needs a
 careful final redraw and a check that no similar mark is in use in Grenada or
 the region; treat the current files as working drafts until then.
 
-**Layout today.** Static company hub: spacious, left-aligned headings; home
-(who Barrels is, the client boundary, newsletter sign-up), services, products
-(live and coming soon), contact (message form) and a subscription status page.
-No animation. Products are listed on the home page and the products page: four
-live links to their hosts and four "Coming soon" entries without links. Forms
-use plain fields with visible labels, inline messages tied to each field by
-`aria-describedby`, and a polite live region for the result. Optional analytics
-is consent-controlled: show a compact first-visit cookie card with Read more,
-Accept and Deny. Center it on desktop; keep it within the mobile viewport.
-Browser opt-out disables analytics without counting as an explicit saved
-choice. The footer keeps the author's personal site link.
+**Layout today.** barrels.gd is the Barrels app store (layout C, #2475). The
+header carries the lockup, a search link, Work with us, Contact and Sign in
+(Account). The home page has a search field, one featured card (Weather, "Know
+before you step outside"), "Available now" as rows (app tile, name, summary,
+Open; Get for a phone app) in a two-column grid on desktop, "Coming soon" as
+mist cards with an outline "Notify me", a "Put your business on Barrels" panel
+and the newsletter. Both lists are grouped by catalogue category; an empty
+section or category shows "Nothing here yet" and is never hidden. App tiles
+are simple line glyphs on a coloured square: blue, green, red or ink where the
+launcher gives the app a strong colour, otherwise mist with a line; no emoji,
+ratings or screenshots. The data is the shared catalogue
+(`packages/ui/src/lib/app-catalogue.ts`), read at build time. "Work with us"
+holds the company content (who Barrels is, services, our work, the client
+boundary); services, contact and the subscription status page are unchanged.
+No animation. Forms use plain fields with visible labels, inline messages tied
+to each field by `aria-describedby`, and a polite live region for the result.
+Optional analytics is consent-controlled: show a compact first-visit cookie
+card with Read more, Accept and Deny. Center it on desktop; keep it within the
+mobile viewport. Browser opt-out disables analytics without counting as an
+explicit saved choice. The footer keeps the author's personal site link.
 
-**Next.** barrels.gd becomes the app store for Grenada. The store layout (your
-apps, one featured card, "Available now", "Coming soon", "Put your business on
-Barrels"), app pages and the "Work with us" page follow in later slices of
-#2475; this document covers the brand foundation only.
+**Next.** App pages and a real Notify me (slice 3) follow in #2475.
 
 Source: `apps/web/barrels/` (`brand.css` for tokens, `style.css` for use). No
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard

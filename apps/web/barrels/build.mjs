@@ -1,6 +1,12 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv } from "node:process";
+import {
+  launcherTiles,
+  loadCatalogue,
+  renderStore,
+  SELF_ID,
+} from "./store.build.mjs";
 
 const directory = new URL("./", import.meta.url);
 const foundation = readFileSync(
@@ -17,7 +23,7 @@ mkdirSync(output, { recursive: true });
 const PAGES = [
   "index.html",
   "services/index.html",
-  "products/index.html",
+  "work-with-us/index.html",
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
@@ -34,11 +40,14 @@ const partials = Object.fromEntries(
 // A robots meta tag that carries noindex, whatever the attribute order or case.
 export const NOINDEX_ROBOTS =
   /<meta\b(?=[^>]*\bname=["']robots["'])(?=[^>]*\bcontent=["'][^"']*\bnoindex\b)[^>]*>/iu;
+// The store sections of the home page, from the shared app catalogue.
+const appCatalogue = await loadCatalogue();
+partials.store = renderStore(appCatalogue, launcherTiles());
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
-    /<!-- @include ([\w-]+) -->/gu,
+    /<!-- @(?:include )?([\w-]+) -->/gu,
     (_, name) => {
       if (!(name in partials)) throw new Error(`Unknown partial: ${name}`);
       return partials[name];
@@ -79,10 +88,6 @@ const APOSTROPHE = /&#39;|&apos;/gu;
 const SPACES = /\s+/gu;
 const DESCRIPTION = /<meta\s+content="([^"]+)"\s+name="description"/u;
 const TITLE = /<title>([^<]+)<\/title>/u;
-const CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
-const CARD_NAME = /<h3>([\s\S]*?)<\/h3>/u;
-const CARD_SUMMARY = /<\/h3>\s*<p>([\s\S]*?)<\/p>/u;
-const CARD_LINK = /<a href="(https:\/\/[^"]+)"/u;
 const JSON_LD = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u;
 const ANGLE = /[<>]/gu;
 // Plain text for llms.txt: tags removed until none are left and any stray
@@ -114,19 +119,17 @@ const pageOf = (name) => {
   if (!found) throw new Error(`llms.txt needs the indexable page ${name}`);
   return found;
 };
-const productCards = (status) =>
-  [...pageOf("products/index.html").html.matchAll(CARD)]
-    .map(([, card]) => card)
-    .filter((card) => card.includes(`status-${status}`))
-    .map((card) => ({
-      name: decode(card.match(CARD_NAME)?.[1] ?? ""),
-      summary: decode(card.match(CARD_SUMMARY)?.[1] ?? ""),
-      url: card.match(CARD_LINK)?.[1],
-    }));
-const liveProducts = productCards("live");
-const soonProducts = productCards("soon");
-if (liveProducts.length === 0 || liveProducts.some((p) => !(p.name && p.url)))
-  throw new Error("llms.txt could not read the live products");
+// Apps come from the shared catalogue, like the store. Only apps on a Barrels
+// host are listed: client websites stay out of llms.txt.
+const listedApps = appCatalogue.apps.filter(
+  (app) =>
+    app.id !== SELF_ID &&
+    !(app.url && !new URL(app.url).hostname.endsWith("barrels.gd"))
+);
+const liveProducts = listedApps
+  .filter((app) => app.status === "live" && app.url)
+  .map(({ name, summary, url }) => ({ name, summary: summary ?? "", url }));
+const soonProducts = listedApps.filter((app) => app.status === "soon");
 const serviceGraph = JSON.parse(
   pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
 );
@@ -151,10 +154,10 @@ const llms = [
       `- [${decode(html.match(TITLE)?.[1] ?? canonical)}](${canonical}): ${metaDescription(html, page)}`
   ),
   "",
-  "## Live products",
+  "## Live apps",
   "",
-  ...liveProducts.map(
-    ({ name, summary, url }) => `- [${name}](${url}): ${summary}`
+  ...liveProducts.map(({ name, summary, url }) =>
+    summary ? `- [${name}](${url}): ${summary}` : `- [${name}](${url})`
   ),
   "",
   "## Services",
@@ -194,6 +197,7 @@ const BRAND_ASSETS = [
 ];
 for (const file of [
   "style.css",
+  "store.mjs",
   "analytics.mjs",
   "forms.mjs",
   "favicon.ico",
@@ -225,6 +229,12 @@ const brandTokens = readFileSync(new URL("brand.css", directory), "utf8");
 writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`
+);
+// Cloudflare Pages redirects. The products page became the store home
+// (#2475), so its old address keeps working.
+writeFileSync(
+  new URL("_redirects", output),
+  ["/products / 301", "/products/ / 301", ""].join("\n")
 );
 writeFileSync(
   new URL("robots.txt", output),
