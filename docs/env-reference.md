@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-310 variables.
+311 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -113,6 +113,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DB_POOL_RECYCLE` | api: settings | no | no | `1800` |
 | `DB_POOL_SIZE` | api: settings | no | no | `5` |
 | `DB_POOL_TIMEOUT` | api: settings | no | no | `10` |
+| `DB_RLS_TENANT_CONTEXT_ENABLED` | api: settings | no | no | `false` |
 | `DEFAULT_RATE_LIMIT_MODE` | api: settings | no | no | `"log"` |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |

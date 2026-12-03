@@ -28,20 +28,27 @@ from .schemas import (
     BookingServicePublic,
     BookingSettings,
 )
+from .tenancy import with_tenant
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
+# Both also make the organisation the row-level security tenant (ADR-0071).
 _Read = Annotated[
-    OrgAccess, Depends(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    OrgAccess,
+    Depends(
+        with_tenant(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    ),
 ]
 _Write = Annotated[
     OrgAccess,
     Depends(
-        org_or_key(
-            "bookings",
-            "bookings.write",
-            MembershipRole.ADMIN,
-            session_app="bookings",
+        with_tenant(
+            org_or_key(
+                "bookings",
+                "bookings.write",
+                MembershipRole.ADMIN,
+                session_app="bookings",
+            )
         )
     ),
 ]
