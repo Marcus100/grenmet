@@ -12,6 +12,9 @@ concurrency:
   group: prod-droplet
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   backup:
     name: Database Backup
