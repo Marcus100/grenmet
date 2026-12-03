@@ -11,7 +11,7 @@ Fill in as answers arrive; unknowns stay marked.
 
 | Station | Type | Logger | Link | Receives into |
 | --- | --- | --- | --- | --- |
-| MBIA (WMO 78958) | Automatic | Sutron | RF, serial modem, edge collector | SURFACE (CSV) |
+| MBIA (WMO 78958) | Automatic | Sutron | RF, serial modem, edge collector | SURFACE (CSV; archive only, not published under 78958 since 29 Nov 2026) |
 | MBIA (WMO 78958) | Manual hourly | Observer | eRegister | eRegister, wis2box |
 
 ## Planned or unconfirmed
