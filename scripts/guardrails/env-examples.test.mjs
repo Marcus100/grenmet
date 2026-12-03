@@ -154,18 +154,23 @@ test("the repository's example env files match the code (#2370)", () => {
   );
 });
 
-const BLANK_LINE = /^([A-Z][A-Z0-9_]*)=\s*$/gmu;
+const BLANK_LINE = /^([A-Z][A-Z0-9_]*)=[ \t]*(?:#.*)?$/gmu;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+const LINE_COMMENT = /^[ \t]*\/\/.*$/gmu;
 // Names whose schema rejects an empty string: copying the file would set them to
-// "" and createEnv would throw at module load.
+// "" and createEnv would throw at module load. Known gap: this is a name list,
+// so a blank enum, boolean or z.coerce.number variable with another name is not
+// flagged; add its name here when an app gains one.
 const NEEDS_VALUE = /(?:_URL|_URI|_HOPS|_CUTOVER)$/u;
 
 // createEnv with emptyStringAsUndefined turns a blank into "unset", so it is safe.
 function treatsBlankAsUnset(appDirectory) {
   return ["env.ts", "src/env.ts", "src/lib/env.ts"].some((path) => {
     try {
-      return readFileSync(join(appDirectory, path), "utf8").includes(
-        "emptyStringAsUndefined: true"
-      );
+      const source = readFileSync(join(appDirectory, path), "utf8")
+        .replace(BLOCK_COMMENT, "")
+        .replace(LINE_COMMENT, "");
+      return source.includes("emptyStringAsUndefined: true");
     } catch {
       return false;
     }
