@@ -75882,7 +75882,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged.",
+        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -75932,7 +75932,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Administrator access required",
+            "description": "Administrator access required, or `step_up_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -76334,7 +76334,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {
@@ -76395,7 +76395,7 @@
             }
           },
           "403": {
-            "description": "Insufficient access",
+            "description": "Another administrator must review, or `step_up_required` for a revoke",
             "content": {
               "application/json": {
                 "schema": {

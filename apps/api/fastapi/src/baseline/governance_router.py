@@ -11,6 +11,7 @@ from src.dependencies import (
     CurrentUser,
     OwnAccountAnyUser,
     SessionDep,
+    TokenDep,
 )
 from src.hr.workflow import configuration
 from src.hr.workflow.schemas import (
@@ -59,17 +60,24 @@ async def read_access_reviews(
     "/auth/access-reviews/{assignment_id}",
     response_model=access.ReviewPublic,
     status_code=201,
+    responses={
+        403: {
+            "model": ApiError,
+            "description": "Another administrator must review, or `step_up_required` for a revoke",
+        }
+    },
     summary="Record access review",
-    description="Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited.",
+    description="Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
 )
 async def record_access_review(
     *,
     session: SessionDep,
     current_user: AdminUser,
+    token: TokenDep,
     assignment_id: uuid.UUID,
     body: access.ReviewInput,
 ) -> access.ReviewPublic:
-    return await access.review(session, current_user, assignment_id, body)
+    return await access.review(session, current_user, assignment_id, body, token=token)
 
 
 @router.get(
