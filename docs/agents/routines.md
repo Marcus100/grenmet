@@ -100,7 +100,7 @@ Owner decisions, 21 Nov 2026:
   advisory and never gates a merge (3 Dec 2026; [workflow.md](workflow.md) →
   Cross-family review for risk:high), so a routine without the `codex` CLI
   merges its `risk:high` PR on the same terms and treats the review gate's
-  cross-family failure as informational. Never merge into `staging` or
+  cross-family failure as informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. Never merge into `staging` or
   `main`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev).
 - After every merge into `dev`, send the owner a phone alert with the PR number,
   title and link (the mechanism is in [workflow.md](workflow.md) → Merging into

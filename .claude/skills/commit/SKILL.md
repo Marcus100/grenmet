@@ -93,8 +93,7 @@ Claude Code fills these in; in Codex, run the commands.
       post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
       updated, so check CI and the security line yourself and merge. Exit 2: bad arguments. A
-      `risk:high` cross-family FAIL is informational when CI is green and the
-      `Security review:` line is present (the script patch is with the owner).
+      `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
       alone in its command:
       `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.

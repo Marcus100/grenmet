@@ -148,8 +148,7 @@ Every PR, in this order:
    review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
    and continue only on exit 0, with one exception: its `risk:high`
-   cross-family failure is informational when CI is green and the
-   `Security review:` line is present (the script patch is with the owner). Merge, pinned to the reviewed head:
+   cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -267,8 +266,8 @@ its findings are read, but it never blocks a merge and no merge waits for it.
 The hook no longer asks for a `Codex review:` line. The security-reviewer pass
 (the `Security review:` line) stays required for `risk:high` and for agent-rules
 PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
-record as a failure; treat that line as informational until the script is
-updated. The text below is the 28 Nov rule, kept for the reasoning.
+record as a failure; until the script is updated that failure is
+informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. The text below is the 28 Nov rule, kept for the reasoning.
 
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a

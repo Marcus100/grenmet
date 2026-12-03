@@ -136,12 +136,13 @@ skip.
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
-  `docs/operations/staging-promotion-automation.md`. The steps below apply when
-  the automation is off.
-- The Scrum Master opens the promotion PR at the 09:00 and 17:00 cuts, or when
-  the owner asks for a release on request (`docs/scrum.md`), and creates or
-  updates it with a recap. Agents do not open it on their own after ordinary
-  merges into `dev`. Reuse an open PR.
+  `docs/operations/staging-promotion-automation.md`. The steps below apply
+  only to a manual cut, which happens only when the owner asks, with the
+  automation off or held.
+- When the owner asks for a manual cut, the Scrum Master opens or updates the
+  promotion PR with a recap (`docs/scrum.md`). Agents never open or merge the
+  staging PR while the automation is on, nor after ordinary merges into `dev`.
+  Reuse an open PR.
 - Review the entire promotion diff; exclude unrelated or unfinished work.
 - The owner merges the PR into `staging`. Agents do not merge it or arm
   auto-merge (the owner may arm it:

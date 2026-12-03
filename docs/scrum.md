@@ -65,8 +65,9 @@ the owner is at the keyboard.
    `dev → staging` pull request and merges it once the required checks pass
    (`docs/operations/staging-promotion-automation.md`). It is on since 2 Dec
    2026, and agents never open or merge that pull request by hand while it is;
-   automatic production rollback is on too. While it is off, the
-   Scrum Master opens the pull request at each cut and the owner merges it.
+   automatic production rollback is on too. A manual cut happens only when
+   the owner asks, with the automation off or held: the Scrum Master then
+   opens the pull request and the owner merges it.
    Nobody opens one after ordinary merges into `dev`.
 2. **Production takes what is on staging at 21:00**, never anything newer.
    The Scrum Master writes the notes and the exact `gh release create`
