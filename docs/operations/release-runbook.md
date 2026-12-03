@@ -285,6 +285,15 @@ The gate reads
 live in the `production-backup` environment, so confirm the `production`
 deploy environment can resolve them before relying on `enforce`.
 
+**Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
+`backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
+dump is older it dispatches Database Backup and opens (or comments on) an issue. It
+needs `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY`,
+`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION` in the
+`production-backup` environment; without them it warns that it could not verify.
+Manual fix when a deploy stops at the gate: `gh workflow run backup-database.yml
+--ref main`, wait for it to pass, then re-run the failed deploy jobs.
+
 What it does not prove: that a dump restores (the restore drill does), that the
 backup contains the data about to be migrated, that the CMS database or object
 files are covered, or that the dump timestamp is UTC (the nightly job names files
