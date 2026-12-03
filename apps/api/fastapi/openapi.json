@@ -110675,7 +110675,7 @@
           "recurring_skipped": {
             "type": "integer",
             "title": "Recurring Skipped",
-            "description": "Recurring series in the calendar. They are not expanded, so their later occurrences do not block slots."
+            "description": "Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not."
           },
           "invalid_events": {
             "type": "integer",

@@ -626,7 +626,7 @@ class ExternalCalendarFeed(Base):
     One feed per provider. ``url`` is the address as the business gave it: a secret
     token, so it is never logged, echoed back or sent to Sentry. ``last_error`` is a
     short code, never the remote text. ``recurring_skipped`` counts recurring series
-    that are not expanded, so Studio can warn. ``invalid_events`` counts events in the
+    the last read could not expand in full, so Studio can warn. ``invalid_events`` counts events in the
     last read that could not be used (skipped, never raised).
     """
 
