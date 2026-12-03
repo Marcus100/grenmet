@@ -1306,7 +1306,7 @@ Some older auth endpoints still use `skip` and `limit`. New list endpoints shoul
 | Endpoint | Meaning | Expected response |
 | --- | --- | --- |
 | `GET /api/v1/utils/health-check/` | Liveness | JSON `true` |
-| `GET /api/v1/utils/ready/` | Database readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}` |
+| `GET /api/v1/utils/ready/` | Database and Turnstile readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}` (or `{"detail":"Turnstile secret missing: ..."}` when an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`) |
 
 Readiness returns the 503 as a response, not a raised exception, so expected not-ready probes are not reported to Sentry. Only database (SQLAlchemy and asyncpg, including connect-time errors), I/O, timeout and schema-revision failures map to 503; any other exception stays a reported 500 (including a failure to read the migration heads).
 
@@ -2176,7 +2176,7 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 
 ### Dependency readiness
 
-`GET /api/v1/utils/ready/` retains its existing response contract but now requires the committed Alembic revision and readable auth/HR tables. Empty operational datasets are valid. Missing schemas, stale revisions and unavailable databases return 503. Liveness remains `/api/v1/utils/health-check/`.
+`GET /api/v1/utils/ready/` retains its existing response contract but now requires the committed Alembic revision and readable auth/HR tables. Empty operational datasets are valid. Missing schemas, stale revisions and unavailable databases return 503. An enabled Turnstile switch (`TURNSTILE_ENABLED` or `EVENTS_TURNSTILE_ENABLED`) without `TURNSTILE_SECRET_KEY` also returns 503 before the database is asked, naming the setting and never a value (#2350). Liveness remains `/api/v1/utils/health-check/`.
 
 ### Private weather images
 
