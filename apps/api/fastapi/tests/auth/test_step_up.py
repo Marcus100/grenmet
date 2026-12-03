@@ -832,7 +832,8 @@ async def test_gms_portal_session_gets_no_exemption_for_console_roles(
             headers=h,
         ),
     ]
-    assert not any(_needs_step_up(r) for r in allowed), [r.text for r in allowed]
+    assert [r.status_code for r in allowed] == [200, 200], [r.text for r in allowed]
+    assert allowed[0].json()["description"] == "ok"
 
 
 async def test_a_stepped_up_console_session_may_change_console_roles(
@@ -845,7 +846,8 @@ async def test_a_stepped_up_console_session_may_change_console_roles(
         json={"description": "Console staff"},
         headers=admin.headers,
     )
-    assert not _needs_step_up(response), response.text
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] == "Console staff"
 
 
 async def test_permission_create_needs_the_admin_console_step_up_on_every_session(

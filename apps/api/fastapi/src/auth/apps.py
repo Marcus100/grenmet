@@ -91,7 +91,9 @@ class AppDefinition:
             return False
         from src.feature_flags import service as flag_service
 
-        if not await flag_service.is_enabled(session, self.access_flag):
+        if not await flag_service.is_enabled(
+            session, self.access_flag, user_id=user.id
+        ):
             return False
         from src.auth.access import effective_roles
 
