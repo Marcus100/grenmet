@@ -17,7 +17,7 @@ from src.organisations.exceptions import PublicSiteNotFoundError
 from src.rate_limit import limiter
 from src.turnstile import require_turnstile
 
-from . import newsletter, pages, service
+from . import app_waitlist, newsletter, pages, service
 from .constants import NEWSLETTER_TEST_PERMISSION
 from .schemas import (
     NewsletterTestAccepted,
@@ -89,6 +89,36 @@ async def subscribe_to_site(
     await require_turnstile(request, body.turnstile_token, site.turnstile)
     await service.subscribe(
         session=session, list_key=site.key, email=str(body.email), list_name=site.name
+    )
+    return SubscribeAccepted(message=service.ACCEPTED_MESSAGE)
+
+
+@router.post(
+    "/public/apps/{app_id}/notify",
+    response_model=SubscribeAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Notify me when a coming-soon app opens",
+    description=(
+        "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels "
+        "app and emails a confirmation link. Only apps the catalogue marks coming soon "
+        "are accepted: a live, hidden or unknown `app_id` gets 404. Applies the "
+        "store's Turnstile policy. The reply is identical whether or not the address "
+        "is already known, suppressed or over its sign-up cap."
+    ),
+    responses={**BAD_REQUEST, **NOT_FOUND},
+)
+@limiter.limit("10/minute")
+async def notify_when_app_opens(
+    *,
+    request: Request,
+    session: SessionDep,
+    app_id: Annotated[str, Path(max_length=40)],
+    body: SiteSubscribeRequest,
+) -> SubscribeAccepted:
+    store = await sites.require_public_site(session, app_waitlist.STORE_SITE_KEY)
+    await require_turnstile(request, body.turnstile_token, store.turnstile)
+    await service.subscribe_to_app_notice(
+        session=session, app_id=app_id, email=str(body.email)
     )
     return SubscribeAccepted(message=service.ACCEPTED_MESSAGE)
 

@@ -24,3 +24,10 @@ class NewsletterRecipientNotConfirmedError(AppException):
             "and confirm first.",
             status.HTTP_409_CONFLICT,
         )
+
+
+class AppNoticeNotFoundError(AppException):
+    """Notify-me is only for coming-soon apps. A live, hidden or unknown id gets this."""
+
+    def __init__(self) -> None:
+        super().__init__("That app is not coming soon.", status.HTTP_404_NOT_FOUND)

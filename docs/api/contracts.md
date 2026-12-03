@@ -222,6 +222,12 @@ site key), never a secret. Superusers manage sites through
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Notify me when a coming-soon app opens (additive, #2475): `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
+  (`subscriptionsNotifyWhenAppOpens`, body `{email, turnstile_token}`, 202 with the same reply for every address).
+  Only ids the catalogue marks `soon` are accepted; a live, hidden or unknown id gets 404. Each app has its own
+  double opt-in list `app-open-<app_id>` on the store's (`barrels`) Turnstile policy. Refused ids and the list
+  of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
+
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
   for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
   `GET /subscriptions/confirm` takes a signed `token` and 303-redirects to the list's site.
