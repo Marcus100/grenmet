@@ -325,6 +325,10 @@ async def _list_name(session: AsyncSession, list_key: str) -> str:
     mailing_list = MAILING_LISTS.get(list_key)
     if mailing_list is not None:
         return mailing_list.name
+    # A notify list of an app that has launched keeps its name (#2495).
+    launched = app_waitlist.launched_name(list_key)
+    if launched is not None:
+        return launched
     site = await sites.resolve_public_site(session, list_key)
     return site.name if site is not None else list_key
 
@@ -536,10 +540,11 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
 # ── Notify me when a coming-soon app opens (#2475) ───────────────────────────
 
 # Sign-ups one address may make across all coming-soon apps in an hour. Past the
-# cap the reply is unchanged, so the cap cannot be seen from outside.
+# cap the reply is unchanged, so the cap cannot be seen from outside. Each sign-up
+# sends a confirmation mail, so the cap is low (#2495).
 APP_NOTICE_EMAIL_LIMIT = LoginLockout(
     redis_url=worker_settings.REDIS_URL,
-    max_attempts=10,
+    max_attempts=3,
     lockout_seconds=3600,
     window_seconds=3600,
     prefix="appnoticeemail",
@@ -568,12 +573,11 @@ async def subscribe_to_app_notice(
 async def app_open_recipients(
     session: AsyncSession, app_id: str
 ) -> list[ListSubscription]:
-    """Confirmed addresses on one app's notify list, for the "now open" mail.
+    """Confirmed addresses on one app's notify list (read only, no marker check).
 
-    The "now open" send is a follow-up: a worker job or admin action calls this,
-    then mails each row once (sending records no marker yet). It does not check
-    the catalogue, so it still works after the app has gone live and its id has
-    left ``app_waitlist``."""
+    The "now open" sender (``app_open.send_batch``) does not use this: it claims
+    unsent rows itself, in SQL, so a row is marked in the same transaction as its
+    mail. This list is for reads. It does not check the catalogue."""
     rows = await session.scalars(
         select(ListSubscription)
         .where(

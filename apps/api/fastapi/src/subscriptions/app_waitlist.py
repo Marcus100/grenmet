@@ -9,9 +9,16 @@ The app ids and names here mirror the shared catalogue: ``status: "soon"`` in
 ``packages/ui/src/lib/app-status.ts`` and the ``name`` in
 ``packages/ui/src/lib/app-catalogue.ts``. The drift check is
 ``scripts/guardrails/app-waitlist-parity.test.mjs``, which fails when they differ.
-Change both files together, and when an app goes live remove it here in the same
-change (the drift check forces it).
+Change both files together. When an app goes live, move it in the same change:
+remove it from ``COMING_SOON_APP_NAMES`` and add it to ``LAUNCHED_APPS`` with its
+name and public URL. The drift check forces both edits.
+
+``LAUNCHED_APPS`` keeps the name of an app whose notify list still has subscribers,
+so their unsubscribe and preferences pages keep the real name after launch, and it
+holds the public URL the "now open" mail links to. Both come from the catalogue.
 """
+
+from typing import NamedTuple
 
 LIST_KEY_PREFIX = "app-open-"
 
@@ -43,6 +50,29 @@ COMING_SOON_APP_NAMES: dict[str, str] = {
     "health": "Barrels Health",
     "subscriptions": "App subscriptions",
 }
+
+
+class LaunchedApp(NamedTuple):
+    """A live app that once had a notify list: its display name and public URL."""
+
+    name: str
+    url: str
+
+
+# Live apps that left COMING_SOON_APP_NAMES. Empty until the first app launches.
+LAUNCHED_APPS: dict[str, LaunchedApp] = {}
+
+
+def launched_app(app_id: str) -> LaunchedApp | None:
+    return LAUNCHED_APPS.get(app_id)
+
+
+def launched_name(list_key_value: str) -> str | None:
+    """Display name of a launched app's notify list, or None for any other list."""
+    if not list_key_value.startswith(LIST_KEY_PREFIX):
+        return None
+    launched = LAUNCHED_APPS.get(list_key_value[len(LIST_KEY_PREFIX) :])
+    return launched.name if launched is not None else None
 
 
 def is_coming_soon(app_id: str) -> bool:

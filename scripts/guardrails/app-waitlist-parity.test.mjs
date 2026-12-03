@@ -1,6 +1,8 @@
 // Parity between the shared app catalogue and the API's notify-me list (#2475).
 // The API accepts a notify-me sign-up only for ids the catalogue marks "soon", so
 // the Python map must hold exactly those ids with the same display names.
+// An id may move from soon to live (#2495): it then leaves the soon map and joins
+// LAUNCHED_APPS, which must hold its catalogue name and public URL.
 // Read as text on purpose: this test needs no build and no dependency.
 
 import assert from "node:assert/strict";
@@ -23,6 +25,11 @@ const NAME_FIELD = /name: "([^"]+)"/u;
 // `    "id": "Name",` lines inside COMING_SOON_APP_NAMES in the Python module.
 const PY_MAP_HEADER = "COMING_SOON_APP_NAMES: dict[str, str] = {";
 const PY_ENTRY = /^\s+"([a-z0-9-]+)": "([^"]+)",$/gmu;
+// `    "id": LaunchedApp(name="Name", url="https://..."),` inside LAUNCHED_APPS.
+const PY_LAUNCHED_HEADER = "LAUNCHED_APPS: dict[str, LaunchedApp] = {";
+const PY_LAUNCHED_ENTRY =
+  /^\s+"([a-z0-9-]+)": LaunchedApp\(name="([^"]+)", url="([^"]+)"\),$/gmu;
+const URL_FIELD = /url: "([^"]+)"/u;
 
 const parseStatuses = (text) =>
   new Map([...text.matchAll(STATUS_LINE)].map((m) => [m[1], m[2]]));
@@ -36,12 +43,37 @@ const parseNames = (text) => {
   return names;
 };
 
-const parsePythonMap = (text) => {
-  const start = text.indexOf(PY_MAP_HEADER);
-  assert.ok(start >= 0, "COMING_SOON_APP_NAMES not found in app_waitlist.py");
-  const end = text.indexOf("\n}", start);
-  const body = text.slice(start, end);
-  return new Map([...body.matchAll(PY_ENTRY)].map((m) => [m[1], m[2]]));
+const pythonBody = (text, header) => {
+  const start = text.indexOf(header);
+  assert.ok(start >= 0, `${header} not found in app_waitlist.py`);
+  const lineEnd = text.indexOf("\n", start);
+  // An empty map is written on one line (`= {}`), so it has no closing line.
+  if (text.slice(start, lineEnd).endsWith("{}")) return "";
+  return text.slice(start, text.indexOf("\n}", start));
+};
+
+const parsePythonMap = (text) =>
+  new Map(
+    [...pythonBody(text, PY_MAP_HEADER).matchAll(PY_ENTRY)].map((m) => [
+      m[1],
+      m[2],
+    ])
+  );
+
+const parseLaunched = (text) =>
+  new Map(
+    [...pythonBody(text, PY_LAUNCHED_HEADER).matchAll(PY_LAUNCHED_ENTRY)].map(
+      (m) => [m[1], { name: m[2], url: m[3] }]
+    )
+  );
+
+const parseUrls = (text) => {
+  const urls = new Map();
+  for (const m of text.matchAll(DETAILS_BLOCK)) {
+    const url = URL_FIELD.exec(m[2]);
+    if (url) urls.set(m[1], url[1]);
+  }
+  return urls;
 };
 
 const soonIds = () => {
@@ -73,4 +105,18 @@ test("the API's notify-me names match the catalogue's names", () => {
   const api = parsePythonMap(read(WAITLIST_PY));
   for (const [id, name] of api)
     assert.equal(name, names.get(id), `name drift for ${id}`);
+});
+
+test("a launched app is live in the catalogue, with its name and URL", () => {
+  const statuses = parseStatuses(read(STATUS_TS));
+  const names = parseNames(read(CATALOGUE_TS));
+  const urls = parseUrls(read(CATALOGUE_TS));
+  const soon = parsePythonMap(read(WAITLIST_PY));
+  const launched = parseLaunched(read(WAITLIST_PY));
+  for (const [id, app] of launched) {
+    assert.equal(statuses.get(id), "live", `${id} is launched but not live`);
+    assert.ok(!soon.has(id), `${id} is both soon and launched`);
+    assert.equal(app.name, names.get(id), `launched name drift for ${id}`);
+    assert.equal(app.url, urls.get(id), `launched URL drift for ${id}`);
+  }
 });
