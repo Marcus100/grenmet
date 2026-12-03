@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-309 variables.
+310 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ACCOUNT_APP_URL` | api: auth; web: auth, bookings | no | no | api auth, web bookings: `"http://localhost:3018"`; web auth: unset |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | api auth: `""`; web account: unset |
+| `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
 | `ADMIN_APP_URL` | web: account, auth | no | no | unset |
 | `ADMIN_SESSION_COOKIE_NAME` | web: gaa-admin | no | no | `"admin_session"` |
 | `ALLOW_PUBLIC_SIGNUP` | api: auth | no | no | `true` |
