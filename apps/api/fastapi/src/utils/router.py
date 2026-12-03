@@ -137,7 +137,9 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     # Config first: no database round trip, and the reason names the setting to set.
     missing = turnstile.missing_secret_settings()
     if missing:
-        logger.warning("Readiness check failed: %s", "; ".join(missing))
+        # A constant log line: the names go in the 503 body only, never the log (CodeQL
+        # treats anything derived from the secret check as secret data).
+        logger.warning("Readiness check failed: a Turnstile secret is missing")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"detail": "Turnstile secret missing: " + "; ".join(missing)}
     try:
