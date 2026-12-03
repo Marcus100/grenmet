@@ -42,8 +42,8 @@ const DESCRIPTION_TAG_LONG =
   /<meta\s+content="[^"]{40,}"\s+name="description"/u;
 const VAGUE_LINK = /<a[^>]*>\s*(here|click here|read more|more)\s*<\/a>/iu;
 const CARD_RULE = /\.card \{[^}]*\}/u;
-const TEXT_PRIMARY_DECL = /color: var\(--brand-text-primary\)/u;
-const PANEL_BG_DECL = /background: var\(--brand-surface-panel\)/u;
+const TEXT_PRIMARY_DECL = /color: var\(--barrels-ink\)/u;
+const PANEL_BG_DECL = /background: var\(--barrels-mist\)/u;
 const CANONICAL_LINK = /<link href="([^"]+)" rel="canonical">/u;
 
 // Module-level patterns for the layout and legal-page checks.
@@ -61,7 +61,7 @@ const PADDING_BOTTOM_HEADING =
 const PADDING_TOP_BODY =
   /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
 const PADDING_BOTTOM_PRIVACY =
-  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*3\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
 const LEGAL_H1 = /<h1>(Terms of service|Privacy policy)<\/h1>/u;
 const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
@@ -317,7 +317,7 @@ test("no third-party script is loaded by the forms or the status page", () => {
   }
 });
 
-test("all stylesheet tokens resolve from the shared foundation", () => {
+test("all stylesheet tokens resolve from the shared foundation or the Barrels lane", () => {
   const css = read("style.css");
   const tokens = read("tokens.css");
   for (const [, token] of css.matchAll(CSS_VARIABLE))
@@ -632,7 +632,7 @@ test("headings never skip a level, and links say where they go", () => {
   }
 });
 
-test("every light panel sets its own dark text colour (known .package regression)", () => {
+test("every panel sets its own text colour (known .package regression)", () => {
   const css = read("style.css");
   const card = css.match(CARD_RULE)?.[0];
   assert.ok(card, ".card rule exists");
@@ -640,9 +640,15 @@ test("every light panel sets its own dark text colour (known .package regression
   assert.match(card, PANEL_BG_DECL);
 });
 
-// WCAG 2.x contrast. Pairs are token names from tokens.css; each rule states
-// the minimum (4.5 for body-size text, 3 for large text and focus rings).
+// WCAG 2.x contrast. Pairs are Barrels lane token names (brand.css, appended
+// to tokens.css); each rule states the minimum (4.5 for body-size text, 3 for
+// large text, focus rings and field borders). Every pair is checked in the
+// light theme and in the dark theme.
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
+const DARK_BLOCK =
+  /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
+const LANE_BLOCK =
+  /\/\* Barrels lane tokens[\s\S]*?\*\/\s*:root \{([\s\S]*?)\}/u;
 const srgbChannel = (value) => {
   const channel = value / 255;
   return channel <= 0.039_28
@@ -659,72 +665,119 @@ const contrast = (a, b) => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 };
-
-test("text and focus pairs meet WCAG AA", () => {
-  const tokens = Object.fromEntries(
-    [...read("tokens.css").matchAll(TOKEN_VALUE)].map(([, name, value]) => [
+const hexTokens = (block) =>
+  Object.fromEntries(
+    [...block.matchAll(TOKEN_VALUE)].map(([, name, value]) => [
       name,
-      value,
+      value.toLowerCase(),
     ])
   );
-  const pairs = [
-    ["page and lead text", "brand-text-inverse", "brand-text-primary", 4.5],
-    [
-      "eyebrow and subheading accent",
-      "brand-accent",
-      "brand-text-primary",
-      4.5,
-    ],
-    [
-      "notes, hints and location label",
-      "brand-border",
-      "brand-text-primary",
-      4.5,
-    ],
-    ["chip text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["message and error text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["button label", "brand-text-primary", "brand-text-inverse", 4.5],
-    ["button hover", "brand-text-primary", "brand-accent", 4.5],
-    ["quiet button text", "brand-text-inverse", "brand-text-primary", 4.5],
-    [
-      "panel heading and body text",
-      "brand-text-primary",
-      "brand-surface-panel",
-      4.5,
-    ],
-    [
-      "panel description and suited-to text",
-      "brand-text-secondary",
-      "brand-surface-panel",
-      4.5,
-    ],
-    ["panel link hover", "brand-text-primary", "brand-surface-panel", 4.5],
-    ["panel focus ring", "brand-primary", "brand-surface-panel", 3],
-    ["live status pill", "brand-text-inverse", "brand-primary", 4.5],
-    [
-      "coming-soon status pill",
-      "brand-text-primary",
-      "brand-surface-muted",
-      4.5,
-    ],
-    ["form field text", "brand-text-primary", "brand-surface-secondary", 4.5],
-    ["page focus ring", "brand-accent", "brand-text-primary", 3],
-    ["field invalid border", "status-negative", "brand-surface-secondary", 3],
-    ["privacy card text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["privacy open button", "brand-text-primary", "brand-surface", 4.5],
-  ];
-  for (const [label, foreground, background, minimum] of pairs) {
-    const ratio = contrast(tokens[foreground], tokens[background]);
-    assert.ok(
-      ratio >= minimum,
-      `${label}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`
-    );
-  }
-  // Positive control: the contrast function separates light from dark.
-  assert.ok(contrast("#ffffff", "#111827") > 15);
+// The lane's light tokens, and the dark theme: light values overridden by the
+// prefers-color-scheme block.
+const laneThemes = () => {
+  const tokens = read("tokens.css");
+  const light = hexTokens(tokens.match(LANE_BLOCK)?.[1] ?? "");
+  const darkOverrides = hexTokens(tokens.match(DARK_BLOCK)?.[1] ?? "");
+  return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
+};
+
+test("the Barrels lane tokens carry the decided brand colours, light and dark", () => {
+  const { light, darkOverrides } = laneThemes();
+  assert.deepEqual(
+    {
+      ground: light["barrels-ground"],
+      ink: light["barrels-ink"],
+      muted: light["barrels-muted"],
+      mist: light["barrels-mist"],
+      line: light["barrels-line"],
+      blue: light["barrels-blue"],
+      link: light["barrels-link"],
+    },
+    {
+      ground: "#ffffff",
+      ink: "#111111",
+      muted: "#5c5c5c",
+      mist: "#f5f5f5",
+      line: "#e3e3e3",
+      blue: "#0a66ff",
+      link: "#0a57d6",
+    }
+  );
+  assert.equal(darkOverrides["barrels-ground"], "#0d0d0f");
+  assert.equal(darkOverrides["barrels-ink"], "#ffffff");
+  assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
+  assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
+  // Every colour token has a dark value: none is left at its light value by
+  // omission.
+  for (const name of Object.keys(light))
+    assert.ok(name in darkOverrides, `${name} has a dark value`);
+  const tokens = read("tokens.css");
+  assert.ok(tokens.includes('--barrels-font-sans: "Manrope",'));
+  assert.ok(tokens.includes("--barrels-weight-heading: 800;"));
+  assert.ok(tokens.includes("--barrels-tracking-wordmark: -0.045em;"));
+});
+
+test("light is the default and dark follows the device", () => {
+  const tokens = read("tokens.css");
+  assert.match(tokens, DARK_BLOCK, "dark values sit in a device media query");
   assert.ok(
-    contrast("#cc0033", "#111827") < 4.5,
-    "red text on navy is too low for body text"
+    !tokens.includes("prefers-color-scheme: light"),
+    "light needs no media query: it is the default"
+  );
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(
+      html.includes('<meta content="light dark" name="color-scheme">'),
+      `${page} declares both colour schemes, light first`
+    );
+    assert.ok(!html.includes('<meta content="dark" name="color-scheme">'));
+  }
+});
+
+test("text and focus pairs meet WCAG AA in the light and the dark theme", () => {
+  const themes = laneThemes();
+  const pairs = [
+    ["page text", "barrels-ink", "barrels-ground", 4.5],
+    ["lead, notes, hints and footer", "barrels-muted", "barrels-ground", 4.5],
+    ["eyebrow and body links", "barrels-link", "barrels-ground", 4.5],
+    ["main button label", "barrels-on-blue", "barrels-blue", 4.5],
+    ["main button hover", "barrels-on-blue", "barrels-blue-hover", 4.5],
+    ["quiet button text", "barrels-ink", "barrels-ground", 4.5],
+    ["quiet button hover", "barrels-ink", "barrels-mist", 4.5],
+    ["panel heading and chip text", "barrels-ink", "barrels-mist", 4.5],
+    ["panel description", "barrels-muted", "barrels-mist", 4.5],
+    ["panel link", "barrels-link", "barrels-mist", 4.5],
+    ["live status pill", "barrels-on-blue", "barrels-blue", 4.5],
+    ["coming-soon status pill", "barrels-ink", "barrels-ground", 4.5],
+    ["privacy accept button", "barrels-ground", "barrels-ink", 4.5],
+    ["privacy open button", "barrels-ink", "barrels-mist", 4.5],
+    ["privacy open button hover", "barrels-ink", "barrels-line", 4.5],
+    ["page focus ring", "barrels-focus", "barrels-ground", 3],
+    ["panel focus ring", "barrels-focus", "barrels-mist", 3],
+    ["form field border", "barrels-field-line", "barrels-ground", 3],
+    ["field invalid border", "barrels-negative", "barrels-ground", 3],
+    ["error rule", "barrels-negative", "barrels-ground", 3],
+    ["success rule", "barrels-positive", "barrels-ground", 3],
+    ["logo middle bar", "barrels-blue", "barrels-ground", 3],
+  ];
+  for (const theme of ["light", "dark"]) {
+    const tokens = themes[theme];
+    for (const [label, foreground, background, minimum] of pairs) {
+      assert.ok(tokens[foreground], `${theme}: ${foreground} is defined`);
+      assert.ok(tokens[background], `${theme}: ${background} is defined`);
+      const ratio = contrast(tokens[foreground], tokens[background]);
+      assert.ok(
+        ratio >= minimum,
+        `${theme} ${label}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`
+      );
+    }
+  }
+  // Positive controls: the contrast function separates light from dark, and
+  // catches the pair the dark theme must avoid (white on the lifted blue).
+  assert.ok(contrast("#ffffff", "#111111") > 15);
+  assert.ok(
+    contrast("#ffffff", "#4d94ff") < 4.5,
+    "white on the dark-theme blue is too low for a button label"
   );
 });
 
@@ -815,10 +868,10 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }));
   const panelText = rules.find((rule) => rule.selector === ".card p");
   assert.ok(panelText, ".card p rule exists");
-  assert.ok(panelText.body.includes("var(--brand-text-secondary)"));
+  assert.ok(panelText.body.includes("var(--barrels-muted)"));
   for (const [name, colour] of [
-    [".card .status-live", "var(--brand-text-inverse)"],
-    [".card .status-soon", "var(--brand-text-primary)"],
+    [".card .status-live", "var(--barrels-on-blue)"],
+    [".card .status-soon", "var(--barrels-ink)"],
   ]) {
     const pill = rules.find((rule) => rule.selector === name);
     assert.ok(pill, `${name} rule exists`);
@@ -895,6 +948,205 @@ test("every page links the favicon, and the built site ships it as an ICO", () =
   const icon = readFileSync(new URL("./dist/favicon.ico", import.meta.url));
   // ICO header: reserved 0, type 1 (icon), at least one image.
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0]);
+});
+
+// Brand foundation (#2475): the Bands mark, the lockup, the icons and Manrope.
+const BRAND_SVGS = [
+  "favicon.svg",
+  "brand/mark.svg",
+  "brand/mark-dark.svg",
+  "brand/mark-white.svg",
+  "brand/lockup.svg",
+  "brand/lockup-dark.svg",
+  "brand/app-icon.svg",
+];
+const SVG_ACTIVE_CONTENT =
+  /<(?:script|style|foreignObject|image|use)\b|\sstyle=|\son[a-z]+=|href=/iu;
+const SVG_FILL = /fill="(#[0-9A-Fa-f]{6})"/gu;
+const BAND_GEOMETRY = [
+  '<rect x="10" y="6" width="28" height="10" rx="5"',
+  '<rect x="5" y="19" width="38" height="10" rx="5"',
+  '<rect x="10" y="32" width="28" height="10" rx="5"',
+];
+const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
+const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
+const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
+const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
+const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: currentColor;/u;
+const MARK_BAND_RULE = /\.brand-mark-band \{\s*fill: var\(--barrels-blue\);/u;
+const WORDMARK_RULE =
+  /\.wordmark \{[^}]*font-weight: var\(--barrels-weight-heading\);[^}]*letter-spacing: var\(--barrels-tracking-wordmark\);/u;
+const fillsOf = (svg) =>
+  [...svg.matchAll(SVG_FILL)].map(([, fill]) => fill.toUpperCase());
+
+test("the built site ships the logo files, each a self-contained SVG", () => {
+  for (const file of BRAND_SVGS) {
+    const svg = read(file);
+    assert.ok(svg.startsWith("<svg xmlns="), `${file} is an SVG`);
+    assert.ok(svg.includes("<title>Barrels</title>"), `${file} has a title`);
+    // The CSP (style-src 'self', default-src 'none') also applies to an SVG
+    // opened on its own, so the files carry no style, script or reference.
+    assert.doesNotMatch(svg, SVG_ACTIVE_CONTENT, `${file} active content`);
+    // No live text: the word is outlined, so no font is needed to draw it.
+    assert.ok(!svg.includes("<text"), `${file} has no live text`);
+    for (const bar of BAND_GEOMETRY)
+      assert.ok(svg.includes(bar), `${file} keeps the Bands geometry: ${bar}`);
+  }
+});
+
+test("the Bands mark uses the decided colours on light, dark and blue", () => {
+  assert.deepEqual(fillsOf(read("brand/mark.svg")), [
+    "#111111",
+    "#0A66FF",
+    "#111111",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/mark-dark.svg")), [
+    "#FFFFFF",
+    "#4D94FF",
+    "#FFFFFF",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/mark-white.svg")), [
+    "#FFFFFF",
+    "#FFFFFF",
+    "#FFFFFF",
+  ]);
+  // Lockups: the mark, then the outlined word in the outer-bar colour.
+  assert.deepEqual(fillsOf(read("brand/lockup.svg")), [
+    "#111111",
+    "#0A66FF",
+    "#111111",
+    "#111111",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/lockup-dark.svg")), [
+    "#FFFFFF",
+    "#4D94FF",
+    "#FFFFFF",
+    "#FFFFFF",
+  ]);
+  // App icon: a full-bleed blue square (maskable) with an all-white mark,
+  // scaled to sit inside the central safe zone (radius 40% of the icon).
+  const icon = read("brand/app-icon.svg");
+  assert.ok(icon.includes('<rect width="512" height="512" fill="#0A66FF"/>'));
+  assert.deepEqual(fillsOf(icon).slice(1), ["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
+  const [, dx, dy, scale] = icon.match(ICON_TRANSFORM).map(Number);
+  const corners = [
+    [10, 6],
+    [38, 6],
+    [5, 19],
+    [43, 29],
+    [10, 42],
+    [38, 42],
+  ];
+  for (const [x, y] of corners) {
+    const distance = Math.hypot(dx + x * scale - 256, dy + y * scale - 256);
+    assert.ok(distance <= 0.4 * 512, `corner ${x},${y} is in the safe zone`);
+  }
+});
+
+test("every page links the SVG favicon and the touch icon, and both ship", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(
+      html.includes(
+        '<link href="/favicon.svg" rel="icon" type="image/svg+xml">'
+      ),
+      `${page} links /favicon.svg`
+    );
+    assert.ok(
+      html.includes(
+        '<link href="/apple-touch-icon.png" rel="apple-touch-icon">'
+      ),
+      `${page} links the touch icon`
+    );
+  }
+  const png = readFileSync(
+    new URL("./dist/apple-touch-icon.png", import.meta.url)
+  );
+  // PNG signature, then the IHDR width and height: 180 by 180.
+  assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  assert.equal(png.readUInt32BE(16), 180);
+  assert.equal(png.readUInt32BE(20), 180);
+});
+
+test("Manrope is self-hosted: one local file, allowed by the CSP, no font host", () => {
+  const css = read("style.css");
+  assert.ok(css.includes('font-family: "Manrope";'));
+  assert.ok(css.includes('src: url("/fonts/manrope-latin-wght.woff2")'));
+  assert.ok(css.includes("font-display: swap;"));
+  assert.ok(css.includes("font-family: var(--barrels-font-sans);"));
+  const font = readFileSync(
+    new URL("./dist/fonts/manrope-latin-wght.woff2", import.meta.url)
+  );
+  // WOFF2 signature "wOF2".
+  assert.equal(font.subarray(0, 4).toString("latin1"), "wOF2");
+  assert.ok(
+    read("fonts/manrope-LICENSE.txt").includes("SIL Open Font License")
+  );
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  assert.deepEqual(
+    directiveSources(csp, "font-src"),
+    ["'self'"],
+    "fonts load from this site only"
+  );
+  assert.deepEqual(directiveSources(csp, "style-src"), ["'self'"]);
+  for (const text of [css, ...PAGES.map((page) => read(page))])
+    for (const host of ["fonts.googleapis.com", "fonts.gstatic.com"])
+      assert.ok(!mentionsHost(text, host), `no font host ${host}`);
+  for (const page of PAGES)
+    assert.ok(
+      read(page).includes('href="/fonts/manrope-latin-wght.woff2"'),
+      `${page} preloads the font`
+    );
+});
+
+test("the header shows the lockup: the Bands mark, then the word Barrels", () => {
+  const css = read("style.css");
+  for (const page of PAGES) {
+    const header = read(page).match(SITE_HEADER)?.[0];
+    assert.ok(header, `${page} header`);
+    assert.ok(header.includes('viewBox="0 0 48 48"'), `${page} mark`);
+    assert.equal(
+      (header.match(MARK_BAR_CLASS) ?? []).length,
+      2,
+      `${page} two outer bars`
+    );
+    assert.equal(
+      (header.match(MARK_BAND_CLASS) ?? []).length,
+      1,
+      `${page} one middle bar`
+    );
+    // Decorative inside the home link: the word carries the name.
+    assert.ok(header.includes('aria-hidden="true"'), `${page} mark is hidden`);
+    assert.ok(
+      header.includes('<span class="wordmark">Barrels</span'),
+      `${page} wordmark`
+    );
+    assert.ok(header.includes("Grenada, West Indies"), `${page} location`);
+  }
+  // The bars follow the theme: outer bars the text colour, middle the blue.
+  assert.match(css, MARK_BAR_RULE);
+  assert.match(css, MARK_BAND_RULE);
+  assert.match(css, WORDMARK_RULE);
+});
+
+test("keyboard focus stays visible on links, buttons and fields", () => {
+  const css = read("style.css");
+  const focusRules = [
+    ...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/gu),
+  ];
+  assert.ok(focusRules.length >= 4, "focus rules exist");
+  for (const [, selector, body] of focusRules)
+    assert.ok(
+      body.includes("var(--barrels-focus)"),
+      `${selector.trim()} draws the focus ring in the focus colour`
+    );
+  assert.ok(!css.includes("outline: none"), "no rule removes the outline");
+  assert.ok(!css.includes("outline: 0"), "no rule removes the outline");
 });
 
 test("security headers: HSTS without subdomains or preload, frame and permissions limits", () => {

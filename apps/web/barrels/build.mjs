@@ -178,8 +178,31 @@ writeFileSync(
   new URL("turnstile-config.mjs", output),
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
 );
-for (const file of ["style.css", "analytics.mjs", "forms.mjs", "favicon.ico"])
-  copyFileSync(new URL(file, directory), new URL(file, output));
+// Brand assets (#2475): the Bands mark and lockup, the icons and the
+// self-hosted Manrope file. The CSP allows fonts and images from 'self' only.
+const BRAND_ASSETS = [
+  "favicon.svg",
+  "apple-touch-icon.png",
+  "brand/mark.svg",
+  "brand/mark-dark.svg",
+  "brand/mark-white.svg",
+  "brand/lockup.svg",
+  "brand/lockup-dark.svg",
+  "brand/app-icon.svg",
+  "fonts/manrope-latin-wght.woff2",
+  "fonts/manrope-LICENSE.txt",
+];
+for (const file of [
+  "style.css",
+  "analytics.mjs",
+  "forms.mjs",
+  "favicon.ico",
+  ...BRAND_ASSETS,
+]) {
+  const target = new URL(file, output);
+  mkdirSync(new URL("./", target), { recursive: true });
+  copyFileSync(new URL(file, directory), target);
+}
 
 // Reuse the public apps' consent policy and Google transport without a framework.
 const library = new URL("../../../packages/ui/src/lib/", directory);
@@ -196,7 +219,13 @@ for (const module of ["analytics-policy", "google-analytics"]) {
   );
   writeFileSync(new URL(`${module}.js`, output), stripTypeScriptTypes(source));
 }
-writeFileSync(new URL("tokens.css", output), `:root {${tokens}\n}\n`);
+// tokens.css: the shared UI tokens (spacing and the type scale), then the
+// Barrels lane's own colour and type tokens, light and dark (brand.css).
+const brandTokens = readFileSync(new URL("brand.css", directory), "utf8");
+writeFileSync(
+  new URL("tokens.css", output),
+  `:root {${tokens}\n}\n${brandTokens}`
+);
 writeFileSync(
   new URL("robots.txt", output),
   "User-agent: *\nAllow: /\n\nSitemap: https://barrels.gd/sitemap.xml\n"
