@@ -427,8 +427,7 @@ never undoes database migrations.
 `admin-console-roles` flag is on, people who are not superusers hold `barrels-admin`
 sessions. A release without the refresh recheck would let such a session, issued and
 not revoked, rotate and renew. Before rolling back to that release, end every
-`barrels-admin` session of a non-superuser (in one transaction, set `revoked_at` on the rows of
-the `session` table with `app_name = 'barrels-admin'` whose user has `is_superuser` false; check the row count before you commit), or
+`barrels-admin` session of a non-superuser (in one transaction, `UPDATE session SET revoked_at = now() WHERE app_name = 'barrels-admin' AND revoked_at IS NULL AND user_id IN (SELECT id FROM "user" WHERE NOT is_superuser)`; `user` is a reserved word, so quote it, and check the row count, which then counts live sessions, before you commit), or
 turn the flag off first and wait one access-token lifetime
 (`SESSION_ACCESS_TOKEN_EXPIRE_MINUTES`, 15 minutes by default) before the rollback.
 
