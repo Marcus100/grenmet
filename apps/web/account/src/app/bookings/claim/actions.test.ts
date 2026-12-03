@@ -33,6 +33,9 @@ vi.mock("@/lib/auth-config", () => ({
     authApiPrefix: "/api/v1",
   }),
 }));
+vi.mock("@/lib/sign-in-path", () => ({
+  signInPath: (path: string) => `/signin?returnTo=${encodeURIComponent(path)}`,
+}));
 vi.mock("@/lib/session", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 
@@ -147,5 +150,49 @@ describe("claimBookingsAction", () => {
     expect(state).toMatchObject({ status: "error", kind: "failed" });
     expect(mocks.report).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(mocks.report.mock.calls)).not.toContain(A);
+  });
+
+  it("gives the sign-in link back to the claim page", async () => {
+    mocks.session.mockResolvedValue(null);
+    const state = await claimBookingsAction(CLAIM_IDLE, form([A]));
+    expect(state).toMatchObject({
+      signInUrl: "/signin?returnTo=%2Fbookings%2Fclaim",
+    });
+  });
+
+  it("sends at most 100 ids and each only once", async () => {
+    const ids = Array.from(
+      { length: 120 },
+      (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+    );
+    apiAnswers(Promise.resolve({ claimed: 0, results: [] }));
+    await claimBookingsAction(CLAIM_IDLE, form([...ids, ...ids]));
+    const sent = mocks.claim.mock.calls[0]?.[0].body.booking_ids as string[];
+    expect(sent).toHaveLength(100);
+    expect(new Set(sent).size).toBe(100);
+  });
+
+  it("drops a tampered all_booking_id and keeps the valid ones", async () => {
+    apiAnswers(Promise.resolve({ claimed: 0, results: [] }));
+    await claimBookingsAction(
+      CLAIM_IDLE,
+      form([], [A, "1 OR 1=1", "../x", B, A], "all")
+    );
+    expect(mocks.claim.mock.calls[0]?.[0].body).toEqual({
+      booking_ids: [A, B],
+    });
+  });
+
+  it("never puts the token in the returned state", async () => {
+    apiAnswers(
+      Promise.resolve({
+        claimed: 1,
+        results: [{ booking_id: A, outcome: "claimed" }],
+      })
+    );
+    const done = await claimBookingsAction(CLAIM_IDLE, form([A]));
+    apiAnswers(Promise.reject(new FakeResponseError(500, {})));
+    const failed = await claimBookingsAction(CLAIM_IDLE, form([A]));
+    expect(JSON.stringify([done, failed])).not.toContain("account-token");
   });
 });

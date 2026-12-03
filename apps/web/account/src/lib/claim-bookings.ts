@@ -24,6 +24,8 @@ export type ClaimState =
       readonly status: "error";
       readonly kind: "failed" | "rate_limited" | "sign_in" | "unverified";
       readonly message: string;
+      /** Set with `sign_in`: the sign-in address that returns to the claim page. */
+      readonly signInUrl?: string;
     };
 
 export const CLAIM_IDLE: ClaimState = { status: "idle" };
@@ -51,3 +53,6 @@ export const SIGN_IN_MESSAGE =
 export const FAILED_MESSAGE =
   "Your bookings could not be claimed. Try again in a moment.";
 export const NONE_CHOSEN_MESSAGE = "Choose at least one booking to claim.";
+
+/** Where the claim page lives; the sign-in returns here. */
+export const CLAIM_PATH = "/bookings/claim";

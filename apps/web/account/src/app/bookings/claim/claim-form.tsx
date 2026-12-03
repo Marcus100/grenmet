@@ -2,7 +2,7 @@
 
 import type { BookingClaimable } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { useActionState, useSyncExternalStore } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
 import { clockRange } from "@/lib/booking-days";
 import { bookingStatusLabel } from "@/lib/booking-status";
@@ -12,6 +12,7 @@ import {
   CLAIM_IDLE,
   INTENT_ALL,
   INTENT_FIELD,
+  MAX_CLAIM,
   outcomeWords,
 } from "@/lib/claim-bookings";
 import { claimBookingsAction } from "./actions";
@@ -23,26 +24,44 @@ const viewerZone = () =>
 
 interface ClaimFormProps {
   readonly bookings: readonly BookingClaimable[];
+  /** The API's full count; above `bookings.length` the list was cut short. */
+  readonly total: number;
   /** Where an unverified person goes to confirm their email address. */
   readonly verifyEmailUrl: string;
 }
 
 /**
  * Every claimable booking, ticked by default: "Claim selected" sends the ticked
- * rows, "Claim all" sends every row. The answer is shown per booking in plain
- * words; a refusal is always the same sentence, with no reason.
+ * rows, "Claim all" sends every row not yet settled. After an answer, rows that
+ * were claimed, already held or refused are unticked and disabled, so pressing
+ * a button again never sends them twice. The answer is shown per booking in
+ * plain words; a refusal is always the same sentence, with no reason.
  */
-export function ClaimForm({ bookings, verifyEmailUrl }: ClaimFormProps) {
+export function ClaimForm({ bookings, total, verifyEmailUrl }: ClaimFormProps) {
   const [state, formAction, pending] = useActionState(
     claimBookingsAction,
     CLAIM_IDLE
   );
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const loaded = useSyncExternalStore(subscribe, viewerZone, () => BEFORE_LOAD);
   const outcomes = new Map(
     state.status === "done"
       ? state.results.map((row) => [row.bookingId, row.outcome] as const)
       : []
   );
+  const remaining = bookings.filter((booking) => !outcomes.has(booking.id));
+  const claimedNow =
+    state.status === "done"
+      ? state.results.filter((row) => row.outcome === "claimed").length
+      : 0;
+
+  const toggle = (id: string, checked: boolean) =>
+    setUnticked((previous) => {
+      const next = new Set(previous);
+      if (checked) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <form action={formAction} className="space-y-4">
@@ -54,16 +73,26 @@ export function ClaimForm({ bookings, verifyEmailUrl }: ClaimFormProps) {
               Verify your email address
             </a>
           ) : null}
+          {state.kind === "sign_in" && state.signInUrl ? (
+            <a className="font-medium underline" href={state.signInUrl}>
+              Sign in again
+            </a>
+          ) : null}
         </div>
       ) : null}
       {state.status === "done" ? (
         <div className={noticeBoxClass} role="status">
-          {state.results.some((row) => row.outcome === "claimed")
-            ? "Done. Your claimed bookings now appear in My bookings."
+          {claimedNow > 0
+            ? `Done. ${claimedNow} ${claimedNow === 1 ? "booking was" : "bookings were"} added to My bookings.`
             : "Nothing was added to My bookings."}
         </div>
       ) : null}
-      {bookings.map((booking) => (
+      {total > bookings.length ? (
+        <p className="text-muted-foreground text-sm">
+          {`Showing the first ${MAX_CLAIM}. Claim these, then come back for the rest.`}
+        </p>
+      ) : null}
+      {remaining.map((booking) => (
         <input
           key={booking.id}
           name={ALL_FIELD}
@@ -76,41 +105,53 @@ export function ClaimForm({ bookings, verifyEmailUrl }: ClaimFormProps) {
           const outcome = outcomes.get(booking.id);
           const inputId = `claim-${booking.id}`;
           return (
-            <li className="flex min-w-0 items-start gap-3 p-4" key={booking.id}>
-              <input
-                className="accent-primary mt-1 size-5 shrink-0"
-                defaultChecked
-                id={inputId}
-                name={BOOKING_FIELD}
-                type="checkbox"
-                value={booking.id}
-              />
-              <label className="min-w-0 space-y-1" htmlFor={inputId}>
-                <span className="block font-semibold break-words">
-                  {booking.service_name}
-                </span>
-                <span className="text-muted-foreground block text-sm break-words">
-                  with {booking.business_name}
-                </span>
-                <span className="block text-sm">
-                  <time dateTime={booking.starts_at}>
-                    {clockRange(
-                      booking.starts_at,
-                      booking.ends_at,
-                      loaded || "UTC",
-                      loaded === BEFORE_LOAD
-                    )}
-                  </time>
-                </span>
-                <span className="block text-sm">
-                  {bookingStatusLabel(booking.status)}
-                </span>
+            <li className="min-w-0" key={booking.id}>
+              <label
+                className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 p-4"
+                htmlFor={outcome ? undefined : inputId}
+              >
                 {outcome ? (
-                  <span className="block text-sm font-medium" role="status">
-                    {outcomeWords(outcome)}
+                  <span aria-hidden="true" className="mt-1 size-5 shrink-0" />
+                ) : (
+                  <input
+                    className="accent-primary mt-1 size-5 shrink-0"
+                    defaultChecked={!unticked.has(booking.id)}
+                    id={inputId}
+                    name={BOOKING_FIELD}
+                    onChange={(event) =>
+                      toggle(booking.id, event.target.checked)
+                    }
+                    type="checkbox"
+                    value={booking.id}
+                  />
+                )}
+                <span className="min-w-0 space-y-1">
+                  <span className="block font-semibold break-words">
+                    {booking.service_name}
                   </span>
-                ) : null}
+                  <span className="text-muted-foreground block text-sm break-words">
+                    with {booking.business_name}
+                  </span>
+                  <span className="block text-sm">
+                    <time dateTime={booking.starts_at}>
+                      {clockRange(
+                        booking.starts_at,
+                        booking.ends_at,
+                        loaded || "UTC",
+                        loaded === BEFORE_LOAD
+                      )}
+                    </time>
+                  </span>
+                  <span className="block text-sm">
+                    {bookingStatusLabel(booking.status)}
+                  </span>
+                </span>
               </label>
+              {outcome ? (
+                <p className="px-4 pb-4 pl-12 text-sm font-medium">
+                  {outcomeWords(outcome)}
+                </p>
+              ) : null}
             </li>
           );
         })}
@@ -118,7 +159,7 @@ export function ClaimForm({ bookings, verifyEmailUrl }: ClaimFormProps) {
       <div className="flex flex-wrap gap-3">
         <Button
           className="min-h-11 px-5"
-          disabled={pending}
+          disabled={pending || remaining.length === 0}
           type="submit"
           variant="default"
         >
@@ -126,7 +167,7 @@ export function ClaimForm({ bookings, verifyEmailUrl }: ClaimFormProps) {
         </Button>
         <Button
           className="min-h-11 px-5"
-          disabled={pending}
+          disabled={pending || remaining.length === 0}
           name={INTENT_FIELD}
           type="submit"
           value={INTENT_ALL}

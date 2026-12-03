@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { renderToString } from "react-dom/server";
 import {
   afterAll,
   afterEach,
@@ -10,6 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { ClaimForm } from "./claim-form";
 import ClaimBookingsPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -46,7 +48,7 @@ vi.mock("./actions", () => ({ claimBookingsAction: claim }));
 const API = "http://localhost:8000/api/v1/bookings/me/claimable";
 const ROW = {
   id: "11111111-1111-4111-8111-111111111111",
-  status: "completed",
+  status: "completed" as const,
   starts_at: "2030-01-10T14:00:00Z",
   ends_at: "2030-01-10T15:00:00Z",
   service_name: "Bridal makeup",
@@ -57,6 +59,7 @@ const CLAIMABLE_WORDS = /becomes claimable when you booked/u;
 const UNVERIFIED_WORDS = /Verify your email address first/u;
 const RATE_WORDS = /Too many attempts/u;
 const SIGN_IN_REDIRECT = /REDIRECT \/signin/u;
+const ROW_NAME = /Bridal makeup/u;
 const VERIFY_LINK = /Verify your email address/u;
 
 const server = setupServer();
@@ -64,6 +67,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
   vi.clearAllMocks();
+  claim.mockReset();
 });
 afterAll(() => server.close());
 
@@ -175,5 +179,135 @@ describe("ClaimBookingsPage", () => {
     expect(
       await screen.findByRole("link", { name: VERIFY_LINK })
     ).toBeInTheDocument();
+  });
+
+  it("keeps the outcome out of the checkbox name and announces one summary", async () => {
+    reply(200, { data: [ROW], count: 1, page: 1, size: 100 });
+    claim.mockResolvedValue({
+      status: "done",
+      results: [{ bookingId: ROW.id, outcome: "claimed" }],
+    });
+    await view();
+    expect(screen.getByRole("checkbox", { name: ROW_NAME })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Claim all" }));
+    await screen.findByText("Added to My bookings.");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 booking was added to My bookings."
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("unticks and disables settled and refused rows so a resubmit skips them", async () => {
+    const other = "22222222-2222-4222-8222-222222222222";
+    const third = "33333333-3333-4333-8333-333333333333";
+    reply(200, {
+      data: [ROW, { ...ROW, id: other }, { ...ROW, id: third }],
+      count: 3,
+      page: 1,
+      size: 100,
+    });
+    claim.mockResolvedValue({
+      status: "done",
+      results: [
+        { bookingId: ROW.id, outcome: "claimed" },
+        { bookingId: other, outcome: "not_claimable" },
+      ],
+    });
+    await view();
+    fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
+    await screen.findByText("Added to My bookings.");
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]).toBeChecked();
+    const form = boxes[0]?.closest("form") as HTMLFormElement;
+    const data = new FormData(form);
+    expect(data.getAll("booking_id")).toEqual([third]);
+    expect(data.getAll("all_booking_id")).toEqual([third]);
+  });
+
+  it("keeps an untick across the action", async () => {
+    const other = "22222222-2222-4222-8222-222222222222";
+    reply(200, {
+      data: [ROW, { ...ROW, id: other }],
+      count: 2,
+      page: 1,
+      size: 100,
+    });
+    claim.mockResolvedValue({
+      status: "error",
+      kind: "rate_limited",
+      message: "Too many attempts. Wait a minute and try again.",
+    });
+    await view();
+    fireEvent.click(screen.getAllByRole("checkbox")[1] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Claim selected" }));
+    await screen.findByRole("alert");
+    expect(screen.getAllByRole("checkbox")[1]).not.toBeChecked();
+  });
+
+  it("notes when the list is cut at 100", async () => {
+    reply(200, { data: [ROW], count: 150, page: 1, size: 100 });
+    await view();
+    expect(
+      screen.getByText(
+        "Showing the first 100. Claim these, then come back for the rest."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("disables both buttons while a claim is pending", async () => {
+    reply(200, { data: [ROW], count: 1, page: 1, size: 100 });
+    let finish: (state: unknown) => void = () => undefined;
+    claim.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    await view();
+    fireEvent.click(screen.getByRole("button", { name: "Claim all" }));
+    expect(
+      await screen.findByRole("button", { name: "Claiming…" })
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Claim all" })).toBeDisabled();
+    finish({ status: "idle" });
+    await screen.findByRole("button", { name: "Claim selected" });
+  });
+
+  it("links to sign in again when the action says the sign-in ended", async () => {
+    reply(200, { data: [ROW], count: 1, page: 1, size: 100 });
+    claim.mockResolvedValue({
+      status: "error",
+      kind: "sign_in",
+      message: "Your sign-in has ended.",
+      signInUrl: "/signin?returnTo=%2Fbookings%2Fclaim",
+    });
+    await view();
+    fireEvent.click(screen.getByRole("button", { name: "Claim all" }));
+    const link = await screen.findByRole("link", { name: "Sign in again" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/signin?returnTo=%2Fbookings%2Fclaim"
+    );
+  });
+});
+
+describe("ClaimForm time display", () => {
+  const props = { bookings: [ROW], total: 1, verifyEmailUrl: "https://a.test" };
+
+  it("labels the time as UTC before the browser has loaded", () => {
+    const html = renderToString(<ClaimForm {...props} />);
+    expect(html).toContain("2:00 pm UTC to 3:00 pm UTC");
+  });
+
+  it("shows the viewer's own zone once loaded", () => {
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({
+        timeZone: "America/Grenada",
+      } as Intl.ResolvedDateTimeFormatOptions);
+    render(<ClaimForm {...props} />);
+    spy.mockRestore();
+    expect(screen.getByText("10:00 am to 11:00 am")).toBeInTheDocument();
   });
 });

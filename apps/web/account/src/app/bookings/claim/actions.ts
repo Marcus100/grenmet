@@ -10,6 +10,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import {
   ALL_FIELD,
   BOOKING_FIELD,
+  CLAIM_PATH,
   type ClaimState,
   EMAIL_VERIFICATION_REQUIRED_CODE,
   FAILED_MESSAGE,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/claim-bookings";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
+import { signInPath } from "@/lib/sign-in-path";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -31,6 +33,14 @@ function error(
   kind: "failed" | "rate_limited" | "sign_in" | "unverified",
   message: string
 ): ClaimState {
+  if (kind === "sign_in") {
+    return {
+      status: "error",
+      kind,
+      message,
+      signInUrl: signInPath(CLAIM_PATH),
+    };
+  }
   return { status: "error", kind, message };
 }
 

@@ -1,5 +1,6 @@
 import { isAuthApiError } from "@barrelsgd/auth";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountPage } from "@/components/account-page";
 import { errorBoxClass, textLinkClass } from "@/components/form-styles";
@@ -39,8 +40,11 @@ export default async function ClaimBookingsPage() {
   const session = await requireSession(PATH);
   let notice: "rate_limited" | "unverified" | null = null;
   let bookings: Awaited<ReturnType<typeof getClaimableBookings>>["data"] = [];
+  let total = 0;
   try {
-    bookings = (await getClaimableBookings(session.accessToken)).data;
+    const list = await getClaimableBookings(session.accessToken);
+    bookings = list.data;
+    total = list.count;
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) {
@@ -92,12 +96,13 @@ export default async function ClaimBookingsPage() {
       {bookings.length > 0 ? (
         <ClaimForm
           bookings={bookings}
+          total={total}
           verifyEmailUrl={authPageUrl("/verify-email")}
         />
       ) : null}
-      <a className={textLinkClass} href="/bookings">
+      <Link className={textLinkClass} href="/bookings">
         Back to My bookings
-      </a>
+      </Link>
     </AccountPage>
   );
 }
