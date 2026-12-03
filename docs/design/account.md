@@ -1,37 +1,45 @@
 ---
 version: alpha
 name: Barrels account
-description: A person's Barrels account: plain white paper, near-black ink, Barrels navy for the one primary action, the person's own name carries the page. Shared Barrels foundation tokens only.
+description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the Bands logo. Account-scoped tokens in the app's globals.css.
 colors:
-  ink: "#111827"
-  secondary: "#4b5563"
-  muted: "#6b7280"
+  ink: "#111111"
+  muted: "#5c5c5c"
   paper: "#ffffff"
-  surface: "#f3f8fc"
-  rule: "#d0d5dd"
-  primary: "#15006b"
-  focus: "#2478f2"
-  sky: "#39a9f5"
+  surface: "#f5f5f5"
+  rule: "#e3e3e3"
+  field-line: "#767676"
+  primary: "#0a66ff"
+  link: "#0a57d6"
+  focus: "#0a66ff"
   positive: "#00843d"
   negative: "#cc0033"
+  dark-paper: "#0d0d0f"
+  dark-ink: "#ffffff"
+  dark-muted: "#c9c9c9"
+  dark-surface: "#1a1a1d"
+  dark-rule: "#2e2e33"
+  dark-primary: "#4d94ff"
+  dark-positive: "#3ecf7a"
+  dark-negative: "#ff6b81"
 typography:
   display:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 24px
     fontWeight: 700
     lineHeight: 1.25
   section-title:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 18px
     fontWeight: 600
     lineHeight: 1.33
   body:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 16px
     fontWeight: 400
     lineHeight: 1.5
   caption:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 13px
     fontWeight: 500
     lineHeight: 1.4
@@ -60,10 +68,18 @@ components:
 # Barrels account
 
 The person's own account at `apps/web/account` (`account.barrels.gd`, ADR-0057).
-It uses the shared Barrels foundation tokens from `@barrelsgd/ui/styles/globals`
-(the same layer as `barrels.md` and `bookings.md`). No new tokens: the values
-above restate the shared globals for agents, and the CSS-drift test checks them.
-Source of truth: `packages/ui/src/styles/globals.css`. Light and dark; the theme follows the device by default and can be set to Light, Dark or System from the avatar menu or the Appearance page (`/appearance`, #2313, #2476).
+**The Plain skin is applied** (owner decision 3 Dec 2026, #2487): the Google
+Account style layout stays, and colour, type and logo come from the Barrels
+"Plain" brand (`apps/web/barrels/brand.css`, `docs/design/barrels.md`). It is a
+skin only: same pages, layout and components.
+
+Source of truth: `apps/web/account/src/app/globals.css`. It defines
+account-scoped `--account-*` tokens (ground, ink, muted, mist, line, field-line,
+blue, on-blue, link, positive, negative, on-status, font-sans) and remaps this
+app's shadcn semantic layer (`--background`, `--primary`, `--ring`, …) onto them
+in `:root` and `.dark`. The shared `@barrelsgd/ui` globals are unchanged, so no
+other app moves. `src/app/plain-skin.test.ts` checks the values and WCAG AA.
+Light and dark; the theme follows the device by default and can be set to Light, Dark or System from the avatar menu or the Appearance page (`/appearance`, #2313, #2476).
 
 Do not use the GMS `--gm-*` palette. A Barrels product must not inherit the
 Grenada Meteorological Service brand.
@@ -81,7 +97,7 @@ Grenada Meteorological Service brand.
   ("The photo must be 5 MB or smaller."). Success says who can now see the
   change ("People who share an organisation with you can see it now."). Never
   a bare error code.
-- **Colour has jobs.** Navy (`primary`) is the one primary action on a block.
+- **Colour has jobs.** Blue (`primary`) is the one primary action on a block.
   `positive` and `negative` only sit beside a word, never alone.
 - **Phone first.** 375 px is the reference width; targets are 44 px or more.
 
@@ -102,7 +118,7 @@ Grenada Meteorological Service brand.
   of its own. "Appearance" is a row beside "Notification preferences" in Data &
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
-- **Header:** the Barrels account mark, the shared app launcher, and the avatar
+- **Header:** the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
   menu (name, email, Theme, Sign out of this app).
 
 ## Layout (profile blocks)
@@ -127,7 +143,7 @@ as done, so the card stays.
   in `secondary`.
 - **Rows** (a list, in this order): Email, Your name, Phone number, Photo. Each
   row has a mark, a title, one line of value or guidance, and one action.
-  - The mark is a filled navy circle with a tick when done and an empty ring
+  - The mark is a filled blue circle with a tick when done and an empty ring
     when not. It is decoration; the row title carries "(done)" or "(to do)" for
     screen readers.
   - **Email** is always done and shows the address. It has no action: the
@@ -144,7 +160,7 @@ as done, so the card stays.
   - **Photo** is done when a photo exists. Action: "Add a photo", then "Change
     photo". It opens the photo block of "Personal info" (`/profile#profile-photo`). When the photo could not be checked the row says so and
     is not counted.
-- **Actions** are navy underlined links, at least 44 px tall, with the shared
+- **Actions** are blue underlined links, at least 44 px tall, with the shared
   focus ring. On a phone the action sits under the value; from `sm` it sits on
   the right.
 - **Editors** (`/profile/name`, `/profile/phone`): one small form each, at most
@@ -184,9 +200,11 @@ menu offers the same choice on every page).
 
 ## Contrast (WCAG 2.1)
 
-Same paper and ink values as `bookings.md`: ink/paper 17.74, secondary/paper
-7.56, muted/paper 4.83, primary/paper 16.88, negative/paper 5.81, positive/paper
-4.81. Small text uses ink, secondary or muted only.
+Light: ink/paper 18.88, muted/paper 6.69, muted/surface 6.13, link/paper
+6.27, white on blue 4.82, negative/paper 5.81, positive/paper 4.81. Dark:
+ink/paper 19.42, muted/paper 11.73, blue/paper 6.47, negative/paper 7.09,
+positive/paper 9.63. Small text uses ink
+or muted only. `plain-skin.test.ts` recomputes these.
 
 ## States
 
@@ -202,14 +220,16 @@ Same paper and ink values as `bookings.md`: ink/paper 17.74, secondary/paper
 
 ## Type
 
-Inter (`font-sans`, loaded in `src/app/layout.tsx`). Headings use
+Manrope (`font-sans`), self-hosted with `next/font/local` from
+`src/fonts/manrope-latin-wght.woff2` (OFL licence beside it, copied from
+`apps/web/barrels/fonts/`; CSP `font-src 'self'`). Headings use
 `font-semibold`; body is 16 px.
 
 ## Moved screens (#2272, ADR-0057)
 
 Apps, Access, Rewards and Tickets are sections of this app with the same blocks
 as Security: `SettingsSection` titles, `SettingsRow` rows, `StatusBadge` words
-and one navy primary action at most. Rewards keeps its check-in form first, then
+and one blue primary action at most. Rewards keeps its check-in form first, then
 the streak, passport, achievements and cards. A section that cannot be read says
 so in one sentence and the rest of the page still works. "Personal info" holds
 the Details block and, for a person who is not staff, the Staff tools request.
