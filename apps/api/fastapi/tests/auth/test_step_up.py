@@ -297,6 +297,7 @@ ROUTES = [
     ("POST", "/api/v1/feature-flags/admin", {"key": "x"}),
     ("PATCH", f"/api/v1/feature-flags/admin/{ID}", {}),
     ("DELETE", f"/api/v1/feature-flags/admin/{ID}", None),
+    ("PUT", "/api/v1/hr/setup/product-access/marine", {"grade_ids": []}),
     (
         "POST",
         "/api/v1/auth/superuser-invitations",
@@ -708,14 +709,21 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/printix/admin/events/{}/organisation"),
     ("PATCH", "/api/v1/auth/users/{}"),
     ("DELETE", "/api/v1/auth/users/{}"),
+    ("POST", "/api/v1/auth/access-reviews/{}"),
+    ("PUT", "/api/v1/hr/setup/product-access/{}"),
 ]
+
+
+#: Routes whose handler delegates the step-up call to a service function the source
+#: scan cannot see. The tests at the end of this file exercise each one for real.
+GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
 
 
 def _gated_routes() -> set[tuple[str, str]]:
     from src.main import app
 
     gates = {"get_step_up_superuser", "require_console_step_up"}
-    return {
+    return GATED_IN_SERVICE | {
         (method, _template(path))
         for path, route in _api_routes(app.routes, "")
         if _gate_names(route.dependant) & gates or _gates_inline(route)
@@ -1118,15 +1126,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "POST",
         "/api/v1/auth/users",
-    ): "creates an ordinary account with no roles and never a superuser (403); grants no access by itself",
-    (
-        "POST",
-        "/api/v1/auth/access-reviews/{}",
-    ): "records a retain or revoke review of one assignment, self-review refused; revoking only removes access (owner decision on #2448)",
-    (
-        "PUT",
-        "/api/v1/hr/setup/product-access/{}",
-    ): "sets which GMS grades may use an authored product; changes who can open it, so an owner decision on #2448",
+    ): "superuser only. It accepts a password chosen by the creating superuser (a credential that superuser knows), for an account with no roles and never a superuser (403); every grant of access is a separate, gated role write (decided in #2469: documented, not gated)",
     (
         "POST",
         "/api/v1/hr/setup/organisation",
@@ -1146,7 +1146,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "POST",
         "/api/v1/hr/setup/staff/{}/approve-registration",
-    ): "staff approval by an HR setup manager: the existing HR approval, gated by hr.setup.manage",
+    ): "a delegated HR action: an hr.setup.manage holder (never asked for step-up by design) lifts registration_pending and grants only the staff role; the superuser path is accepted too because gating superusers would lock them out of the HR app, which cannot step up (decided in #2469)",
     (
         "POST",
         "/api/v1/hr/setup/staff/{}/balance",
@@ -1160,7 +1160,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "PUT",
         "/api/v1/hr/setup/staff/{}",
-    ): "edits one staff record inside the caller's organisation; role changes go through the gated role routes",
+    ): "a delegated HR action: its body (StaffInput) can set department and grade, which feed product access and department-scoped roles, but not email, roles or permissions; the policy that maps grades to products is gated, and the HR app cannot step up, so it stays ungated (decided in #2469)",
     (
         "POST",
         "/api/v1/utils/test-email/",
@@ -1202,7 +1202,7 @@ ORGANISATION_FIELD_UNGATED: dict[tuple[str, str], str] = {
     (
         "PUT",
         "/api/v1/hr/setup/staff/{}",
-    ): "staff record edit in the caller's organisation (hr.setup.manage); no access",
+    ): "organisation_id only names the organisation whose HR setup the caller manages (the service checks it against the staff member's department organisation); see its reason in WIDENED_UNGATED_WRITES",
 }
 _SUPERUSER_DEPENDENCIES = {
     "get_current_active_superuser",
@@ -1280,3 +1280,75 @@ def test_admin_writes_with_an_organisation_field_are_gated_or_allowlisted() -> N
     assert sorted(with_field - gated - set(ORGANISATION_FIELD_UNGATED)) == []
     assert sorted(set(ORGANISATION_FIELD_UNGATED) - with_field) == []
     assert sorted(set(ORGANISATION_FIELD_UNGATED) & gated) == []
+
+
+async def _review_target(db: AsyncSession, role_name: str = "staff"):
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    await _console_role(db)
+    role = await db.scalar(select(Role).where(Role.name == role_name))
+    assert role is not None
+    target = await make_user(db)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=role.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db.add(held)
+    await db.commit()
+    return held
+
+
+def _review_body(decision: str) -> dict[str, str]:
+    return {"decision": decision, "reason": "Quarterly access review"}
+
+
+async def test_access_review_revoke_needs_step_up_but_retain_does_not(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    held = await _review_target(db_async)
+    url = f"/api/v1/auth/access-reviews/{held.id}"
+    refused = await async_client.post(
+        url, json=_review_body("REVOKE"), headers=admin.headers
+    )
+    assert _needs_step_up(refused), refused.text
+    retained = await async_client.post(
+        url, json=_review_body("RETAIN"), headers=admin.headers
+    )
+    assert retained.status_code == 201, retained.text
+    stepped = await make_admin(db_async, stepped_up=True)
+    revoked = await async_client.post(
+        url, json=_review_body("REVOKE"), headers=stepped.headers
+    )
+    assert revoked.status_code == 201, revoked.text
+
+
+async def test_access_review_revoke_of_a_console_role_has_no_portal_exemption(
+    async_client, db_async: AsyncSession
+) -> None:
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    ordinary = await _review_target(db_async)
+    console = await _review_target(db_async, "console-staff")
+    allowed = await async_client.post(
+        f"/api/v1/auth/access-reviews/{ordinary.id}",
+        json=_review_body("REVOKE"),
+        headers=portal.headers,
+    )
+    assert allowed.status_code == 201, allowed.text
+    refused = await async_client.post(
+        f"/api/v1/auth/access-reviews/{console.id}",
+        json=_review_body("REVOKE"),
+        headers=portal.headers,
+    )
+    assert _needs_step_up(refused), refused.text
+
+
+async def test_product_access_policy_write_needs_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    url = "/api/v1/hr/setup/product-access/marine"
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    exempt = await async_client.put(url, json={"grade_ids": []}, headers=portal.headers)
+    assert exempt.status_code == 200, exempt.text

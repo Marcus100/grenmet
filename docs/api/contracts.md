@@ -2175,7 +2175,7 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 Under /api/v1/hr, GET /product-access/me returns the current user's allowed
 product kinds. Superusers can GET /setup/product-access and PUT
 /setup/product-access/{kind} with a grade_ids array. Unknown kinds and inactive
-or non-GMS grades return 400; policy writes require administrator access.
+or non-GMS grades return 400; policy writes require administrator access and a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6). `POST /api/v1/auth/access-reviews/{id}` needs the same step-up when `decision` is `REVOKE` (never exempt for a console role); `RETAIN` does not.
 An empty policy permits only superusers. Policies use ingested employment grades,
 are evaluated on each request and are audited. CAP permissions remain independent.
 See [GMS authored products](../operations/gms-products.md) for publication behavior.

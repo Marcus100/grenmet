@@ -57,7 +57,7 @@ export function hrUpdateProductPolicyMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged.
+ * @description Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).
  * @summary Configure authored product grade access
  * {@link /api/v1/hr/setup/product-access/:kind}
  */
