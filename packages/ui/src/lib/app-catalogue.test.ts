@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
+import * as catalogueModule from "./app-catalogue";
 import {
-  APP_CATALOGUE_IDS,
   APP_CATEGORIES,
   appById,
-  appStatus,
   appsInCategory,
   comingSoonApps,
   liveApps,
   publicApps,
 } from "./app-catalogue";
+import * as statusModule from "./app-status";
+import { APP_STATUS, appStatus, type PublicAppId } from "./app-status";
 
 // Counted from the owner's 60 choice files of 3 Dec 2026 (#2475).
 const PICKED = { hidden: 25, live: 13, soon: 22, total: 60 } as const;
 
 const HTTPS_HOST = /^https:\/\/[a-z.]+$/u;
+
+const APP_CATALOGUE_IDS = Object.keys(APP_STATUS);
 
 const HIDDEN_IDS = APP_CATALOGUE_IDS.filter((id) => appStatus(id) === "hidden");
 
@@ -38,7 +41,7 @@ describe("app catalogue", () => {
   });
 
   it("never returns a hidden app from a public selector", () => {
-    const listed = new Set([
+    const listed = new Set<string>([
       ...publicApps().map((app) => app.id),
       ...liveApps().map((app) => app.id),
       ...comingSoonApps().map((app) => app.id),
@@ -54,6 +57,57 @@ describe("app catalogue", () => {
     expect(appStatus("barrels-admin")).toBe("hidden");
     expect(appById("barrels-admin")).toBeUndefined();
     expect(appById("gaa-admin")).toBeUndefined();
+  });
+
+  it("exports nothing about a hidden app beyond its id and status", () => {
+    // Every exported value, and what every exported selector returns.
+    const reachable: unknown[] = [];
+    for (const module of [catalogueModule, statusModule]) {
+      for (const value of Object.values(module)) {
+        reachable.push(value);
+      }
+    }
+    reachable.push(publicApps(), liveApps(), comingSoonApps());
+    for (const category of APP_CATEGORIES) {
+      reachable.push(appsInCategory(category.id));
+    }
+    for (const id of APP_CATALOGUE_IDS) {
+      reachable.push(appById(id));
+    }
+    const hidden = new Set(HIDDEN_IDS);
+    const records = JSON.parse(
+      JSON.stringify(reachable, (_key, value) =>
+        typeof value === "function" ? undefined : value
+      )
+    ) as unknown[];
+    const seen: Record<string, unknown>[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+      } else if (node !== null && typeof node === "object") {
+        seen.push(node as Record<string, unknown>);
+        Object.values(node).forEach(walk);
+      }
+    };
+    walk(records);
+    expect(seen.length).toBeGreaterThan(PICKED.live + PICKED.soon);
+    for (const record of seen) {
+      if (typeof record.id === "string" && hidden.has(record.id)) {
+        expect.fail(`a record is exported for hidden app ${record.id}`);
+      }
+    }
+    // The status map is the only place a hidden id appears, as a bare string.
+    for (const id of HIDDEN_IDS) {
+      expect(APP_STATUS[id as keyof typeof APP_STATUS], id).toBe("hidden");
+    }
+  });
+
+  it("cannot type a hidden id as one that carries details", () => {
+    const listed: PublicAppId = "bookings";
+    // @ts-expect-error a hidden app is not a public id, so it can have no entry
+    const hidden: PublicAppId = "barrels-admin";
+    expect(appById(listed)).toBeDefined();
+    expect(appById(hidden)).toBeUndefined();
   });
 
   it("splits the public apps into live and coming soon", () => {

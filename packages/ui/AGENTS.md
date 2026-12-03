@@ -37,7 +37,7 @@ Composed, presentational components that are not primitives (`AccountMenu`, `Acc
 
 ## App catalogue and launcher
 
-`lib/app-catalogue` is the one list of Barrels apps (#2475): status `live`, `soon` or `hidden` per app, read through its selectors, which never return a hidden app. The barrels.gd store and `lib/app-launcher` both read it. The launcher advertises a public app only when it is `live`; staff tiles follow membership alone, whatever the store status. Add or change an app there, never in an app's own list.
+`lib/app-status` holds the owner's status (`live`, `soon` or `hidden`) for every app id (#2475) and nothing else; `lib/app-catalogue` holds the name, summary, category and address of the live and coming-soon apps only. A hidden app is an id and a status: never give it a name or summary anywhere (the repository is public and the launcher ships to the browser). The barrels.gd store reads the catalogue; `lib/app-launcher` imports only the statuses, advertises a public app only when it is `live`, and owns the `staff` flag (staff tiles follow membership alone, whatever the store status).
 
 ## Search and AI discoverability
 

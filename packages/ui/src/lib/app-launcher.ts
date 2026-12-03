@@ -15,7 +15,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { appStatus } from "./app-catalogue";
+import { appStatus } from "./app-status";
 
 /**
  * The one map of Barrels apps for the shared launcher: app key (as the
@@ -202,7 +202,7 @@ export function fallbackLauncherGroups(
  * Group the apps for the panel. "Your apps": Account first, then every app the
  * person joined. "More from Barrels": public self-service apps not joined.
  * A public app gets a tile only when the app catalogue lists it as live
- * (`./app-catalogue`). Staff apps appear only when joined (the API gives staff
+ * (`./app-status`). Staff apps appear only when joined (the API gives staff
  * access to people who may use them), so a customer never sees them; the
  * catalogue status does not change that either way. `null` (no session, or the
  * call failed) gives the static public list.

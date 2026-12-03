@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  APP_CATALOGUE_IDS,
-  appById,
-  appStatus,
-  isStaffApp,
-} from "./app-catalogue";
+import { appById } from "./app-catalogue";
 import {
   buildLauncherGroups,
   FALLBACK_APP_KEYS,
@@ -15,6 +10,7 @@ import {
   type LauncherUrls,
   launcherAppMeta,
 } from "./app-launcher";
+import { appStatus, isAppId } from "./app-status";
 
 const KEYS = Object.keys(LAUNCHER_APPS).filter(isLauncherAppKey);
 
@@ -28,18 +24,10 @@ function tileKeys(groups: ReturnType<typeof buildLauncherGroups>) {
 }
 
 describe("launcher and catalogue", () => {
-  it("agrees with the catalogue on which shared apps are staff tools", () => {
-    for (const key of KEYS) {
-      if (APP_CATALOGUE_IDS.includes(key)) {
-        expect(LAUNCHER_APPS[key].staff, key).toBe(isStaffApp(key));
-      }
-    }
-  });
-
   it("keeps every launcher-only key a staff tool", () => {
     // A key the catalogue does not know can never be advertised.
     for (const key of KEYS) {
-      if (!APP_CATALOGUE_IDS.includes(key)) {
+      if (!isAppId(key)) {
         expect(LAUNCHER_APPS[key].staff, key).toBe(true);
       }
     }
