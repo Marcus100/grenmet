@@ -657,3 +657,22 @@ def test_the_feed_period_budget_stops_further_walks_and_is_reported(
         )
     )
     assert reading.recurring_skipped == 1
+
+
+def test_an_rdate_outside_the_representable_range_does_not_abort_the_read() -> None:
+    # Local midnight on year 1 in Tokyo is before year 1 in UTC: it used to raise
+    # OverflowError out of the whole read.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=DAILY;COUNT=3",
+                "RDATE;TZID=Asia/Tokyo:00010101T000000",
+            ),
+            _event("DTSTART:20261206T130000Z", "DTEND:20261206T140000Z"),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy[0] == (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))
+    assert reading.busy[-1] == (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))

@@ -258,6 +258,36 @@ def _expand_series(
     budget: int,
     period_budget: int,
 ) -> ics_recurrence.Expansion:
+    """Guarded: a date that cannot be represented makes the series incomplete.
+
+    The first occurrence still blocks, and the feed read goes on.
+    """
+    try:
+        return _expand_series_unguarded(
+            props,
+            repeats,
+            zone=zone,
+            first=first,
+            duration=duration,
+            window=window,
+            budget=budget,
+            period_budget=period_budget,
+        )
+    except OverflowError, ValueError:
+        return ics_recurrence.Expansion(starts=[first], complete=False)
+
+
+def _expand_series_unguarded(
+    props: dict[str, _Prop],
+    repeats: dict[str, list[_Prop]],
+    *,
+    zone: ZoneInfo,
+    first: datetime,
+    duration: timedelta,
+    window: Interval,
+    budget: int,
+    period_budget: int,
+) -> ics_recurrence.Expansion:
     """Occurrences of one recurring VEVENT inside the window (see ``ics_recurrence``).
 
     A date-only RDATE or EXDATE names a day and takes DTSTART's wall-clock time.
