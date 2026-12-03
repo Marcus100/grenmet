@@ -9,7 +9,12 @@ import {
   publicApps,
 } from "./app-catalogue";
 import { LAUNCHER_APPS } from "./app-launcher";
-import { APP_STATUS, appStatus, type PublicAppId } from "./app-status";
+import {
+  APP_STATUS,
+  type AppId,
+  appStatus,
+  type PublicAppId,
+} from "./app-status";
 
 // Counted from the owner's choices of 3 Dec 2026 (#2475). Apps the owner
 // chose not to list are simply absent; `hidden` counts only the existing
@@ -18,6 +23,16 @@ const PICKED = { hidden: 3, live: 13, soon: 22 } as const;
 const TOTAL = PICKED.hidden + PICKED.live + PICKED.soon;
 
 const HTTPS_HOST = /^https:\/\/[a-z.]+$/u;
+
+// Compile-time proof: no id whose status is "hidden" is a `PublicAppId`, the
+// only key the catalogue's details accept. `tsc` fails here if one becomes so.
+type Assert<T extends true> = T;
+type HiddenAppId = {
+  [Id in AppId]: (typeof APP_STATUS)[Id] extends "hidden" ? Id : never;
+}[AppId];
+type NoHiddenPublicId = Assert<
+  Extract<HiddenAppId, PublicAppId> extends never ? true : false
+>;
 
 const APP_CATALOGUE_IDS = Object.keys(APP_STATUS);
 
@@ -108,11 +123,14 @@ describe("app catalogue", () => {
   });
 
   it("cannot type a hidden id as one that carries details", () => {
+    // `NoHiddenPublicId` (top of this file) stops compiling if it can.
+    const proof: NoHiddenPublicId = true;
     const listed: PublicAppId = "bookings";
-    // @ts-expect-error a hidden app is not a public id, so it can have no entry
-    const hidden: PublicAppId = "barrels-admin";
+    expect(proof).toBe(true);
     expect(appById(listed)).toBeDefined();
-    expect(appById(hidden)).toBeUndefined();
+    for (const id of HIDDEN_IDS) {
+      expect(appById(id), id).toBeUndefined();
+    }
   });
 
   it("splits the public apps into live and coming soon", () => {
