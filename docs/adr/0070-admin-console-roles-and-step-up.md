@@ -159,7 +159,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members` | Printix access gives a person the gate and organiser tools. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
-| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`); demotion has no GMS portal exemption. |
+| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). The GMS portal's own session keeps its temporary exemption only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send); password, email, username and `is_superuser` need a real step-up, and `DELETE` always does (#2274 removes the rest). |
 
 Left ungated, with the reason:
 
@@ -168,7 +168,7 @@ Left ungated, with the reason:
 - `PUT /organisations/{id}/apps/{key}` and every other gated route now need an enrolled authenticator and a two-step session too (`StepUpAdminUser`, not `AdminUser`): an intended consequence, so a superuser without an authenticator cannot change entitlements.
 - Bookings listing approve and withdraw (`/bookings/admin/businesses/{id}/listing/...`): a moderation decision on a public listing, reversible, grants no access to data.
 - Webhook endpoint disable (`/webhooks-out/admin/endpoints/{id}/disable`): it only switches delivery off, which is the safe direction.
-- Rewards admin adjustments and flag resolution: points ledger entries with their own audit trail, not money or sign-in.
+- Rewards admin adjustments and flag resolution: points ledger entries with their own audit trail, not money or sign-in (whether points are redeemable for money is checked in #2449).
 - Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing.
 - Organisation site update (`PATCH /organisations/admin/sites/{id}`): already gated when it sets a Turnstile secret; other fields are plain edits.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the

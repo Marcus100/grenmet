@@ -981,6 +981,40 @@ async def test_delegated_user_manager_is_never_asked_on_user_writes(
     assert not _needs_step_up(deleted), deleted.text
 
 
+@pytest.mark.parametrize(
+    ("body", "needs"),
+    [
+        ({"is_active": False}, False),
+        ({"cms_access": "writer"}, False),
+        ({"first_name": "Renamed", "is_active": True}, False),
+        ({"password": "a-long-enough-pass-1"}, True),
+        ({"email": "moved@example.com"}, True),
+        ({"username": "moved-name"}, True),
+        ({"is_active": False, "email": "moved@example.com"}, True),
+    ],
+)
+async def test_gms_portal_exemption_covers_only_its_own_user_fields(
+    async_client, db_async: AsyncSession, body: dict[str, Any], needs: bool
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}", json=body, headers=admin.headers
+    )
+    assert _needs_step_up(response) is needs, response.text
+
+
+async def test_gms_portal_session_always_needs_step_up_to_delete_a_user(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    response = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
 async def test_pairing_revoke_stays_open_without_step_up(
     async_client, db_async: AsyncSession
 ) -> None:
@@ -1033,7 +1067,12 @@ _SUPERUSER_DEPENDENCIES = {
 
 def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
     """A new superuser write in these modules must use the step-up gate or be added to
-    ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) with a reason."""
+    ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) with a reason.
+
+    The scope is deliberate: only the seven modules in ``_GUARDED_MODULES``, and only
+    routes with a superuser dependency or an ``/admin`` path. Inline ``is_superuser``
+    checks and other modules (hr, payments admin, feature_flags, cms,
+    content_distribution) are not seen; widening it is tracked in #2448."""
     from src.main import app
 
     gated = _gated_routes()
