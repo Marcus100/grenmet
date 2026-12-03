@@ -123,25 +123,6 @@ def test_transparent_and_cancelled_events_are_skipped() -> None:
     assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
 
 
-def test_recurring_events_are_counted_not_expanded() -> None:
-    reading = _read(
-        _calendar(
-            _event(
-                "DTSTART:20261205T130000Z",
-                "DTEND:20261205T140000Z",
-                "RRULE:FREQ=WEEKLY;BYDAY=SA",
-            ),
-            _event("DTSTART:20261206T130000Z", "DTEND:20261206T140000Z"),
-        )
-    )
-    assert reading.recurring_skipped == 1
-    # The series' first occurrence still blocks; its later ones are not expanded.
-    assert reading.busy == [
-        (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14)),
-        (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14)),
-    ]
-
-
 def test_folded_lines_are_unfolded_before_reading() -> None:
     body = _calendar(
         "BEGIN:VEVENT\r\n"
@@ -405,7 +386,211 @@ def test_a_quoted_parameter_value_may_contain_a_semicolon() -> None:
     assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 15))]
 
 
-def test_an_rdate_series_is_counted_and_its_first_occurrence_still_blocks() -> None:
+def test_weekly_series_is_expanded_to_the_window() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;BYDAY=SA",
+            ),
+            _event("DTSTART:20261206T130000Z", "DTEND:20261206T140000Z"),
+        )
+    )
+    # Every Saturday from 5 Dec 2026 to 29 May 2027 (the window ends 1 June): 26.
+    assert reading.recurring_skipped == 0
+    assert len(reading.busy) == 27
+    # The series' occurrences come first, in order; the plain event is last.
+    assert reading.busy[0] == (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))
+    assert reading.busy[1] == (datetime(2026, 12, 12, 13), datetime(2026, 12, 12, 14))
+    assert reading.busy[25] == (datetime(2027, 5, 29, 13), datetime(2027, 5, 29, 14))
+    assert reading.busy[-1] == (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))
+
+
+def test_until_is_inclusive_and_count_includes_dtstart() -> None:
+    until = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=DAILY;UNTIL=20261207T130000Z",
+            )
+        )
+    )
+    assert [start for start, _ in until.busy] == [
+        datetime(2026, 12, 5, 13),
+        datetime(2026, 12, 6, 13),
+        datetime(2026, 12, 7, 13),
+    ]
+    counted = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;COUNT=3",
+            )
+        )
+    )
+    assert [start for start, _ in counted.busy] == [
+        datetime(2026, 12, 5, 13),
+        datetime(2026, 12, 12, 13),
+        datetime(2026, 12, 19, 13),
+    ]
+
+
+def test_interval_steps_whole_periods() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3",
+            )
+        )
+    )
+    assert [start for start, _ in reading.busy] == [
+        datetime(2026, 12, 5, 13),
+        datetime(2026, 12, 19, 13),
+        datetime(2027, 1, 2, 13),
+    ]
+
+
+def test_exdate_removes_one_occurrence_and_still_counts_toward_count() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;COUNT=3",
+                "EXDATE:20261212T130000Z",
+            )
+        )
+    )
+    assert reading.recurring_skipped == 0
+    assert [start for start, _ in reading.busy] == [
+        datetime(2026, 12, 5, 13),
+        datetime(2026, 12, 19, 13),
+    ]
+
+
+def test_all_day_series_with_a_date_exdate() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART;VALUE=DATE:20261205",
+                "DTEND;VALUE=DATE:20261206",
+                "RRULE:FREQ=DAILY;COUNT=3",
+                "EXDATE;VALUE=DATE:20261206",
+            )
+        )
+    )
+    # Local midnight in Grenada (UTC-4) is 04:00 UTC; each day is one occurrence.
+    assert reading.busy == [
+        (datetime(2026, 12, 5, 4), datetime(2026, 12, 6, 4)),
+        (datetime(2026, 12, 7, 4), datetime(2026, 12, 8, 4)),
+    ]
+
+
+def test_series_that_starts_after_the_window_blocks_nothing() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20270901T130000Z",
+                "DTEND:20270901T140000Z",
+                "RRULE:FREQ=WEEKLY",
+            )
+        )
+    )
+    assert reading.busy == []
+    assert reading.recurring_skipped == 0
+
+
+def test_a_daily_series_begun_long_ago_is_walked_from_the_window() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20100101T130000Z",
+                "DTEND:20100101T140000Z",
+                "RRULE:FREQ=DAILY",
+            )
+        )
+    )
+    assert reading.recurring_skipped == 0
+    # 1 Dec 2026 to 31 May 2027 inclusive: 182 days.
+    assert len(reading.busy) == 182
+    assert reading.busy[0] == (datetime(2026, 12, 1, 13), datetime(2026, 12, 1, 14))
+
+
+def test_monthly_occurrences_before_the_window_are_counted_not_kept() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261115T130000Z",
+                "DTEND:20261115T140000Z",
+                "RRULE:FREQ=MONTHLY;COUNT=3",
+            )
+        )
+    )
+    assert reading.busy == [
+        (datetime(2026, 12, 15, 13), datetime(2026, 12, 15, 14)),
+        (datetime(2027, 1, 15, 13), datetime(2027, 1, 15, 14)),
+    ]
+
+
+def test_weekly_wall_clock_time_survives_a_daylight_saving_change() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART;TZID=America/New_York:20270301T100000",
+                "DTEND;TZID=America/New_York:20270301T110000",
+                "RRULE:FREQ=WEEKLY;COUNT=3",
+            )
+        )
+    )
+    # 10:00 New York is 15:00 UTC before the 14 March change and 14:00 UTC after it.
+    assert [start for start, _ in reading.busy] == [
+        datetime(2027, 3, 1, 15),
+        datetime(2027, 3, 8, 15),
+        datetime(2027, 3, 15, 14),
+    ]
+
+
+def test_an_unsupported_rule_blocks_only_its_first_occurrence() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RRULE:FREQ=WEEKLY;BYMONTHDAY=5",
+            )
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_the_feed_occurrence_budget_stops_one_series_and_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ics_reader, "MAX_RECURRING_OCCURRENCES", 5)
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261201T130000Z",
+                "DTEND:20261201T140000Z",
+                "RRULE:FREQ=DAILY",
+            ),
+            _event("DTSTART:20261203T150000Z", "DTEND:20261203T160000Z"),
+        )
+    )
+    # Five occurrences fit the budget; the series is reported as not fully expanded.
+    assert reading.recurring_skipped == 1
+    assert len(reading.busy) == 6
+    assert reading.busy[0] == (datetime(2026, 12, 1, 13), datetime(2026, 12, 1, 14))
+    assert (datetime(2026, 12, 3, 15), datetime(2026, 12, 3, 16)) in reading.busy
+
+
+def test_rdate_adds_occurrences_to_the_series() -> None:
     reading = _read(
         _calendar(
             _event(
@@ -415,5 +600,9 @@ def test_an_rdate_series_is_counted_and_its_first_occurrence_still_blocks() -> N
             ),
         )
     )
-    assert reading.recurring_skipped == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.recurring_skipped == 0
+    assert [start for start, _ in reading.busy] == [
+        datetime(2026, 12, 5, 13),
+        datetime(2026, 12, 10, 13),
+        datetime(2026, 12, 15, 13),
+    ]

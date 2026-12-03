@@ -19,10 +19,12 @@ Rules:
   change is still one day; its time part is exact. With neither, an all-day event is
   one day and a timed event has no end, so it is unusable (counted as invalid).
 - ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are not busy.
-- A recurring event (``RRULE``, or ``RDATE`` extra dates) is counted in
-  ``recurring_skipped``. Its first
-  occurrence (``DTSTART``..``DTEND``) still blocks; its later occurrences are not
-  expanded, which Studio reports.
+- A recurring event (``RRULE`` and ``RDATE``, minus ``EXDATE``) is expanded inside the
+  window by ``ics_recurrence``. Each occurrence blocks for the event's length. A series
+  the reader cannot expand in full (an unsupported rule, a bound hit, or the feed's
+  budget of ``MAX_RECURRING_OCCURRENCES`` spent) still blocks its first occurrence and
+  whatever it did expand, and is counted in ``recurring_skipped``, which Studio
+  reports.
 - An event the reader cannot use is skipped and counted in ``invalid_events``: dates
   that cannot be represented (out of range, overflow), impossible dates (``20260230``),
   a missing end, or an end before the start. Other events still block. Busy time is
@@ -33,13 +35,19 @@ Rules:
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from src.utils.timezones import local_to_utc
 
+from . import ics_recurrence
+
 Interval = tuple[datetime, datetime]
+
+#: Occurrences one feed may add from its recurring series in one read. Past it, the
+#: rest of a series is counted in ``recurring_skipped`` instead of expanded.
+MAX_RECURRING_OCCURRENCES = 5000
 
 _UTC = ZoneInfo("UTC")
 _DATE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
@@ -213,19 +221,108 @@ def _span(props: dict[str, _Prop], business: ZoneInfo) -> Interval | None:
     return start.utc, end
 
 
+def _keep(
+    busy: list[Interval], start: datetime, end: datetime, window: Interval
+) -> None:
+    """Add ``[start, end)`` clipped to the window, when any of it is left."""
+    clipped_start, clipped_end = max(start, window[0]), min(end, window[1])
+    if clipped_end > clipped_start:
+        busy.append((clipped_start, clipped_end))
+
+
+def _repeat_values(prop: _Prop, zone: ZoneInfo) -> list[_Moment] | None:
+    """The moments of an RDATE or EXDATE line, or None when one value does not parse.
+
+    A ``PERIOD`` value keeps its start only; the event's own length applies to it.
+    """
+    moments: list[_Moment] = []
+    for part in prop.value.split(","):
+        moment = _moment(_Prop(prop.params, part.split("/", 1)[0].strip()), zone)
+        if moment is None:
+            return None
+        moments.append(moment)
+    return moments
+
+
+def _expand_series(
+    props: dict[str, _Prop],
+    repeats: dict[str, list[_Prop]],
+    *,
+    zone: ZoneInfo,
+    first: datetime,
+    duration: timedelta,
+    window: Interval,
+    budget: int,
+) -> ics_recurrence.Expansion:
+    """Occurrences of one recurring VEVENT inside the window (see ``ics_recurrence``).
+
+    A date-only RDATE or EXDATE names a day and takes DTSTART's wall-clock time.
+    """
+    dtstart = _moment(props["DTSTART"], zone)
+    if dtstart is None:  # _span already parsed DTSTART, so this cannot happen
+        return ics_recurrence.Expansion(starts=[first], complete=False)
+    readable = True
+    rdates: list[datetime] = []
+    for prop in repeats.get("RDATE", []):
+        moments = _repeat_values(prop, dtstart.zone)
+        if moments is None:
+            readable = False
+            continue
+        for moment in moments:
+            if moment.all_day:
+                rdates.append(
+                    local_to_utc(
+                        moment.local.date(), dtstart.local.time(), dtstart.zone
+                    )
+                )
+            else:
+                rdates.append(moment.utc)
+    exdates: set[datetime] = set()
+    exdate_days: set[date] = set()
+    for prop in repeats.get("EXDATE", []):
+        moments = _repeat_values(prop, dtstart.zone)
+        if moments is None:
+            readable = False
+            continue
+        for moment in moments:
+            if moment.all_day:
+                exdate_days.add(moment.local.date())
+            else:
+                exdates.add(moment.utc)
+    expansion = ics_recurrence.expand(
+        start=dtstart.local,
+        zone=dtstart.zone,
+        first_utc=first,
+        rule=props["RRULE"].value if "RRULE" in props else None,
+        rdates=rdates,
+        exdates=exdates,
+        exdate_days=exdate_days,
+        duration=duration,
+        window_start=window[0],
+        window_end=window[1],
+        budget=budget,
+    )
+    if not readable:
+        return replace(expansion, complete=False)
+    return expansion
+
+
 def _finish(
     props: dict[str, _Prop],
+    repeats: dict[str, list[_Prop]],
     *,
     zone: ZoneInfo,
     window_start: datetime,
     window_end: datetime,
     busy: list[Interval],
     counts: list[int],
+    budget: list[int],
 ) -> None:
-    """Record one top-level VEVENT: its busy span, and whether it recurs."""
-    if "RRULE" in props or "RDATE" in props:
-        # The series is counted; its DTSTART occurrence still blocks.
-        counts[0] += 1
+    """Record one top-level VEVENT: its busy occurrences, and whether it recurs.
+
+    ``budget[0]`` is the occurrences this feed may still add from recurring series;
+    the caller shares it across events.
+    """
     if props.get("TRANSP", _Prop({}, "")).value.upper() == "TRANSPARENT":
         return
     if props.get("STATUS", _Prop({}, "")).value.upper() == "CANCELLED":
@@ -240,9 +337,25 @@ def _finish(
         # counted, so a bad date never hides a busy time silently (#2202).
         counts[1] += 1
         return
-    start, end = max(span[0], window_start), min(span[1], window_end)
-    if end > start:
-        busy.append((start, end))
+    start, end = span
+    window = (window_start, window_end)
+    if "RRULE" not in props and "RDATE" not in repeats:
+        _keep(busy, start, end, window)
+        return
+    expansion = _expand_series(
+        props,
+        repeats,
+        zone=zone,
+        first=start,
+        duration=end - start,
+        window=window,
+        budget=budget[0],
+    )
+    if not expansion.complete:
+        counts[0] += 1
+    budget[0] = max(0, budget[0] - len(expansion.starts))
+    for occurrence in expansion.starts:
+        _keep(busy, occurrence, occurrence + (end - start), window)
 
 
 def read_busy(
@@ -262,8 +375,10 @@ def read_busy(
     lines = _unfold(body.decode("utf-8-sig", errors="replace"))
     stack: list[str] = []
     props: dict[str, _Prop] = {}
+    repeats: dict[str, list[_Prop]] = {}
     busy: list[Interval] = []
-    counts = [0, 0]  # [recurring series, invalid events]
+    counts = [0, 0]  # [series not fully expanded, invalid events]
+    budget = [MAX_RECURRING_OCCURRENCES]
     saw_calendar = False
     closed = False
     for line in lines:
@@ -275,6 +390,7 @@ def read_busy(
             stack.append(value)
             if stack == _EVENT_PATH:
                 props = {}
+                repeats = {}
             continue
         if name == "END":
             if not stack or stack[-1] != value:
@@ -282,19 +398,25 @@ def read_busy(
             if stack == _EVENT_PATH:
                 _finish(
                     props,
+                    repeats,
                     zone=zone,
                     window_start=window_start,
                     window_end=window_end,
                     busy=busy,
                     counts=counts,
+                    budget=budget,
                 )
             stack.pop()
             if not stack and value == "VCALENDAR":
                 closed = True
             continue
         # Only the event's own properties: nested components have their own scope.
-        if stack == _EVENT_PATH and name not in props:
-            props[name] = prop
+        if stack == _EVENT_PATH:
+            if name in ("RDATE", "EXDATE"):
+                # These may repeat, one line per list.
+                repeats.setdefault(name, []).append(prop)
+            elif name not in props:
+                props[name] = prop
     if not saw_calendar or not closed or stack:
         raise IcsReadError("incomplete calendar")
     return FeedReading(busy=busy, recurring_skipped=counts[0], invalid_events=counts[1])

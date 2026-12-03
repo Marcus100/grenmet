@@ -81,7 +81,7 @@ export const REFRESH_COOLDOWN_MESSAGE =
   "This calendar was read a moment ago. You can refresh it again in about a minute.";
 
 export const RECURRING_SKIPPED_MESSAGE =
-  "Repeating events after the first are not blocked yet; block them with time off.";
+  "Some repeating events could not be read in full, so some of their later times may not block slots. Block them with time off.";
 
 /**
  * Events in the last read that could not be used (a date that does not exist,
