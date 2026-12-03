@@ -11,7 +11,7 @@ import type {
 } from "../models/BillingCreateOrgPortalSession.js";
 
 /**
- * @description Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 503 when the portal is not set up in Stripe or live mode refuses the key. Organisation admins and owners only, signed in with an account or the bookings studio session.
+ * @description Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 502 when Stripe refuses the request (the portal configuration is found or created and the call retried once first); 503 when billing is not configured or the Stripe key does not match the billing mode. Organisation admins and owners only, signed in with an account or the bookings studio session.
  * @summary Open the Stripe Customer Portal
  * {@link /api/v1/billing/org/portal-session}
  */
