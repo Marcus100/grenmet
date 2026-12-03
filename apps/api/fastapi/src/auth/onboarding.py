@@ -289,8 +289,6 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     if link_purpose == sign_in_setup.PURPOSE:
         await sign_in_setup.confirm(session, body)
         return
-    # Before the link is spent, so a refused password keeps the link usable.
-    await breached_passwords.refuse_if_breached(body.new_password)
     # Lock the account before its challenge, matching issuance/revocation lock order.
     user_id = await session.scalar(
         select(AuthChallenge.user_id).where(
@@ -303,6 +301,8 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
             "Activation link expired or already used. Ask your administrator for a new link.",
             400,
         )
+    # After the token lookup (no outbound call for a made-up link), before the link is spent.
+    await breached_passwords.refuse_if_breached(body.new_password)
     user = await target_user(session, user_id)
     challenge = await modern_service.consume(session, body.token, PURPOSE)
     issuer = await session.get(User, uuid.UUID(challenge.data["actor_id"]))

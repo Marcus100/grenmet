@@ -5,6 +5,7 @@ sent (only the first five SHA-1 hex characters), the local match, padding entrie
 fail-open outcomes, the setting's default, and that nothing secret reaches the logs.
 """
 
+import asyncio
 import hashlib
 import logging
 from collections.abc import Callable
@@ -203,5 +204,44 @@ def test_the_setting_defaults_on_in_production_only(
     assert breached_passwords.enabled() is expected
 
 
-def test_timeout_is_two_seconds() -> None:
-    assert breached_passwords.TIMEOUT_SECONDS == 2.0
+class _SlowTransport(httpx.AsyncBaseTransport):
+    """Answers only after a long wait, so the check's own timeout must end it."""
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200, text="")
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("check_on")
+async def test_a_slow_provider_is_cut_off_and_fails_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(breached_passwords, "_transport", _SlowTransport())
+    monkeypatch.setattr(breached_passwords, "TIMEOUT_SECONDS", 0.05)
+    started = asyncio.get_running_loop().time()
+    await breached_passwords.refuse_if_breached(PASSWORD)
+    assert asyncio.get_running_loop().time() - started < 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("check_on")
+async def test_an_oversized_answer_fails_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The listing is at the top; the size cap still makes the answer unusable.
+    body = f"{SUFFIX}:5\r\n" + "0" * (breached_passwords.MAX_BODY_BYTES + 10)
+    _use(monkeypatch, _answer(body))
+    await breached_passwords.refuse_if_breached(PASSWORD)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("check_on")
+async def test_a_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(302, headers={"Location": "https://example.invalid/x"})
+
+    _use(monkeypatch, handler)
+    await breached_passwords.refuse_if_breached(PASSWORD)
+    assert len(calls) == 1

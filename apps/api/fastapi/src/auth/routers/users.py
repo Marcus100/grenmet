@@ -535,6 +535,9 @@ async def update_user(
         )
         if existing_user and existing_user.id != user_id:
             raise AppException(ERROR_USER_EXISTS, 409)
+    if "password" in user_in.model_fields_set and user_in.password:
+        # Before any change in this request, so a refused password changes nothing.
+        await breached_passwords.refuse_if_breached(user_in.password)
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)

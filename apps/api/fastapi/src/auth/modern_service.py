@@ -98,6 +98,19 @@ async def consume(session: AsyncSession, token: str, purpose: str) -> AuthChalle
     return challenge
 
 
+async def peek(session: AsyncSession, token: str, purpose: str) -> AuthChallenge:
+    """Check that a link is usable, without spending it. Same refusal as ``consume``."""
+    challenge = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == digest(token),
+            AuthChallenge.purpose == purpose,
+        )
+    )
+    if challenge is None or challenge.expires_at < utc_now():
+        raise AppException("Link expired or already used. Request a new link.", 400)
+    return challenge
+
+
 class VerificationDeliveryError(RuntimeError):
     """The verification provider could not deliver the requested message."""
 
@@ -203,7 +216,8 @@ async def email_confirm(
     request: Request, session: SessionDep, body: EmailConfirm
 ) -> Message:
     _ = request
-    # Before the link is spent, so a refused password keeps the link usable.
+    # A made-up or spent link makes no outbound call; a refused password keeps the link.
+    await peek(session, body.token, "email")
     await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)

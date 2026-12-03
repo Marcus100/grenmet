@@ -632,7 +632,8 @@ async def reset_password(
     Reset password.
     """
     _ = request
-    # Before the link is spent, so a refused password keeps the link usable.
+    # A made-up or spent link makes no outbound call; a refused password keeps the link.
+    await modern_service.peek(session, body.token, "password-reset")
     await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await modern_service.consume(session, body.token, "password-reset")
     user = await session.get(User, challenge.user_id)
