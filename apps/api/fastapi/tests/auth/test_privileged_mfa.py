@@ -1,7 +1,6 @@
 """Privileged MFA acceptance uses real sessions and a run-owned database."""
 
 import asyncio
-import uuid
 from datetime import timedelta
 
 import jwt
@@ -673,44 +672,31 @@ async def test_cap_author_alone_is_not_privileged(db_async, monkeypatch):
     await require_privileged_mfa(db_async, user)
 
 
-async def test_an_account_token_is_not_a_console_session_and_costs_no_query(
-    db_async, monkeypatch
-):
-    """The console classifier answers an ordinary account token from the token alone:
-    one JWT decode, no session read (#2436 item C). A token of the console app, or a
-    handoff naming it, still reads the session and counts."""
+async def test_console_session_classification_reads_the_session(db_async):
+    """``barrels-admin`` is a staff-scope app: its access tokens carry a ``sid`` but no
+    ``app`` claim, so the classifier must read the session (#2436 item C was reverted
+    because a shortcut on the ``app`` claim skipped every real console session)."""
     from src.auth import privileged_mfa
 
     user = await make_user(db_async)
-    reads = 0
-    real_get = db_async.get
-
-    async def counting_get(*args, **kwargs):
-        nonlocal reads
-        reads += 1
-        return await real_get(*args, **kwargs)
-
-    monkeypatch.setattr(db_async, "get", counting_get)
-    account_token = create_access_token(
-        user.id, timedelta(minutes=5), session_id=str(uuid.uuid4())
+    row, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="barrels-admin",
+        mfa_verified_at=utc_now(),
     )
+    # Minted the way the server mints a staff-scope token: sid, no app claim.
+    console_token = create_access_token(
+        user.id, timedelta(minutes=5), session_id=str(row.id)
+    )
+    assert await privileged_mfa._is_console_session(
+        db_async, login_session=None, token=console_token, target_app=None
+    )
+    account_token = create_access_token(user.id, timedelta(minutes=5))
     assert not await privileged_mfa._is_console_session(
         db_async, login_session=None, token=account_token, target_app=None
     )
-    assert reads == 0
-
-    # A handoff to the console is named by ``target_app`` and needs no read either.
     assert await privileged_mfa._is_console_session(
         db_async, login_session=None, token=None, target_app="barrels-admin"
     )
-    # A token scoped to the console app is looked up (the session may not exist).
-    console_token = create_access_token(
-        user.id,
-        timedelta(minutes=5),
-        app="barrels-admin",
-        session_id=str(uuid.uuid4()),
-    )
-    assert not await privileged_mfa._is_console_session(
-        db_async, login_session=None, token=console_token, target_app=None
-    )
-    assert reads == 1

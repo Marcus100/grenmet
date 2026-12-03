@@ -130,25 +130,15 @@ async def _is_console_session(
 
     Every console role holder is privileged (ADR-0070): admission to such an app is
     only ever given to a superuser or a holder of its access key, so a session of the
-    app, or a handoff to it, stands for that. A bearer token without an ``app`` claim
-    is an account token and is answered from the token alone, so an ordinary request
-    costs no extra query (one JWT decode, no session read).
+    app, or a handoff to it, stands for that. Looks at nothing else, so a plain
+    request of a non-console person costs no extra query.
     """
     app_key = target_app
     if app_key is None and login_session is None and token is not None:
         try:
-            payload = decode_access_token(token)
-        except jwt.InvalidTokenError:
+            session_id = session_id_from_token(token)
+        except SignInAgainError:
             return False
-        # An access token only names an app when it was issued to that app's
-        # session; an ordinary account token has no ``app`` claim, so it cannot be a
-        # console session and costs no session read (#2436).
-        if not payload.get("app"):
-            return False
-        try:
-            session_id = uuid.UUID(str(payload.get("sid", "")))
-        except ValueError:
-            session_id = None
         if session_id is not None:
             login_session = await session.get(LoginSession, session_id)
     if app_key is None and login_session is not None:
