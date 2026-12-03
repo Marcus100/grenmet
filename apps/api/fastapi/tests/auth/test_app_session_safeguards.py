@@ -400,13 +400,14 @@ async def test_default_off_app_signs_in_without_an_authenticator(
 
 def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
     """Only Printix opts in (its switch-on is tested below); every other app keeps
-    no cap, no required authenticator and no enrolment rule."""
+    no cap and no required authenticator. The control plane alone adds the enrolment
+    rule for holders of its access key (ADR-0070), which a superuser already follows."""
     for app in apps.all_apps():
         if app.key == "printix":
             continue
         assert app.max_session_hours is None, app.key
         assert app.require_authenticator is False, app.key
-        assert app.privileged_members is False, app.key
+        assert app.privileged_members is (app.key == "barrels-admin"), app.key
 
 
 def test_printix_has_the_three_safeguards_switched_on():

@@ -1,6 +1,7 @@
 """Rehearse the platform-organisation migration inside a rolled-back transaction."""
 
 import os
+from uuid import uuid4
 
 import pytest
 from alembic.config import Config
@@ -10,20 +11,79 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 from src.config import settings
-from src.database import engine
-from tests.database_target import require_owned_database
+from tests.database_target import require_owned_database, template_target
 
 REVISION = "platformorgs20261018"
 
 
 @pytest.fixture
-async def before_migration(db_async):
-    await db_async.rollback()
+def rehearsal_engine(test_database):
+    """A private clone of the migrated template database.
+
+    The downgrade drops schemas with CASCADE, which takes locks that any other
+    connection to the worker database (a pooled async connection left by an earlier
+    test) can deadlock with. A clone nobody else connects to cannot (#2434)."""
+    assert test_database is None
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
     require_owned_database(settings.POSTGRES_DB, os.environ)
+    template = template_target(
+        os.environ["VERIFY_DB_BASE"], os.environ["VERIFY_RUN_ID"]
+    )
+    name = f"{os.environ['VERIFY_DB_BASE']}_rehearsal_{uuid4().hex}"
+    admin_dsn = make_conninfo(
+        host=settings.POSTGRES_SERVER,
+        port=settings.POSTGRES_PORT,
+        user=settings.POSTGRES_USER,
+        password=settings.POSTGRES_PASSWORD,
+        dbname="postgres",
+    )
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        # The same lock the bootstrap holds while it clones the template.
+        admin.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
+        try:
+            if not admin.execute(
+                "SELECT 1 FROM pg_database WHERE datname = %s", (template,)
+            ).fetchone():
+                # The suite drops the shared template only after the last worker's
+                # database is gone (conftest ``_cleanup_test_database``, under this
+                # lock), so while this worker runs the template exists. If it does
+                # not, something else removed it: fail loudly, never skip.
+                pytest.fail(
+                    f"The shared template database {template} is missing; the "
+                    "migration rehearsal cannot clone it"
+                )
+            admin.execute(
+                psycopg.sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                    psycopg.sql.Identifier(name), psycopg.sql.Identifier(template)
+                )
+            )
+        finally:
+            admin.execute("SELECT pg_advisory_unlock(hashtext(%s))", (template,))
+    engine = create_engine(
+        make_url(str(settings.SQLALCHEMY_DATABASE_URI)).set(database=name)
+    )
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            admin.execute(
+                psycopg.sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    psycopg.sql.Identifier(name)
+                )
+            )
+
+
+@pytest.fixture
+def before_migration(rehearsal_engine):
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None
-    with engine.connect() as connection:
+    with rehearsal_engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

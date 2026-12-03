@@ -727,6 +727,8 @@ class CustomerNoteVersion(Base):
     __tablename__ = "customer_note_version"
     __table_args__ = (
         sa.Index("customer_note_version_customer_idx", "customer_id", "changed_at"),
+        # The tenant column of the row-level security policy (ADR-0071).
+        sa.Index("customer_note_version_organisation_id_idx", "organisation_id"),
         SCHEMA,
     )
 

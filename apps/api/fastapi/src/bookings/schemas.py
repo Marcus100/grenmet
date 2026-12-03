@@ -222,6 +222,67 @@ class BookingMyBookingList(BaseModel):
     size: int
 
 
+class BookingClaimable(BaseModel):
+    """A booking the caller can claim, past or upcoming: it was made with the caller's verified
+    email address and its business contact is not linked to any account. Carries
+    no address, name, phone, notes or link: only what identifies the visit."""
+
+    id: uuid.UUID
+    status: BookingStatus
+    starts_at: UtcDateTime
+    ends_at: UtcDateTime
+    service_name: str
+    business_name: str
+    business_slug: str
+
+
+class BookingClaimableList(BaseModel):
+    data: list[BookingClaimable]
+    count: int
+    page: int
+    size: int
+
+
+CLAIM_MAX_BOOKINGS = 100
+
+
+class BookingClaimCreate(BaseModel):
+    booking_ids: list[uuid.UUID] = Field(
+        min_length=1,
+        max_length=CLAIM_MAX_BOOKINGS,
+        description=(
+            "Bookings from `GET /bookings/me/claimable`. Claiming a booking links "
+            "the business's record of the caller to the account, so every booking "
+            "the business holds under the same address then appears in My bookings."
+        ),
+    )
+
+
+class BookingClaimOutcome(str, Enum):
+    CLAIMED = "claimed"
+    ALREADY_CLAIMED = "already_claimed"
+    NOT_CLAIMABLE = "not_claimable"
+
+
+class BookingClaimItem(BaseModel):
+    booking_id: uuid.UUID
+    outcome: BookingClaimOutcome = Field(
+        description=(
+            "`claimed`: linked now. `already_claimed`: the account already held it, "
+            "nothing changed. `not_claimable`: refused, with no reason given: not "
+            "the caller's verified address, erased, or held by another account; an "
+            "unknown id answers the same."
+        ),
+    )
+
+
+class BookingClaimResult(BaseModel):
+    results: list[BookingClaimItem] = Field(
+        description="One entry per requested booking id, in request order."
+    )
+    claimed: int = Field(description="How many requested bookings were linked now.")
+
+
 # --- profile ---------------------------------------------------------------------
 
 _PAYMENT_LINK_MAX = 2000

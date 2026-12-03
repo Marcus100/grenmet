@@ -29,7 +29,8 @@ const BUTTON =
 type AccountApp = Awaited<ReturnType<typeof listAccountApps>>[number];
 
 function describe(app: AccountApp): string {
-  if (app.can_leave) {
+  // The leave note belongs to an app the person has joined and may leave.
+  if (app.joined && app.can_leave) {
     return "Leaving ends your sessions in this app. You can join again any time.";
   }
   if (!app.can_join || app.joined) {

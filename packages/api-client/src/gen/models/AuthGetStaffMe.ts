@@ -4,10 +4,14 @@
  */
 
 import type { ApiError } from "./ApiError.js";
-import type { UserPublic } from "./UserPublic.js";
+import type { StaffMePublic } from "./StaffMePublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
-export type AuthGetStaffMeStatus200 = UserPublic;
+/**
+ * @description ``GET /auth/staff/me``: the signed-in staff account and its admin console keys.
+ * @type object
+ */
+export type AuthGetStaffMeStatus200 = StaffMePublic;
 
 /**
  * @description Stable error envelope for documented API failures.

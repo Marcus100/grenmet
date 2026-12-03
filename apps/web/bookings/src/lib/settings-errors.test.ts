@@ -168,6 +168,42 @@ describe("logo upload failures", () => {
     );
   });
 
+  it("shows the API's daily-limit message instead of a retry", () => {
+    const daily = apiError(429, {
+      detail: "Daily upload limit reached for this account; try again tomorrow",
+      code: "UPLOAD_DAILY_LIMIT",
+    });
+    expect(logoUploadFailure(daily)).toEqual({
+      kind: "unavailable",
+      message:
+        "Daily upload limit reached for this account; try again tomorrow.",
+      nextStep: "You can still save the profile without a new logo.",
+    });
+    expect(logoUploadFailure(daily, "photograph")).toMatchObject({
+      message:
+        "Daily upload limit reached for this account; try again tomorrow.",
+      nextStep: "Your other settings are not affected.",
+    });
+    expect(
+      logoUploadFailure(apiError(429, { code: "UPLOAD_DAILY_LIMIT" }))
+    ).toMatchObject({
+      message: "Your account has reached today's upload limit.",
+    });
+  });
+
+  it("asks for a minute's wait on the per-minute limit", () => {
+    expect(
+      logoUploadFailure(
+        apiError(429, { error: "Rate limit exceeded: 30 per 1 minute" }),
+        "cover photo"
+      )
+    ).toEqual({
+      kind: "unavailable",
+      message: "Too many uploads in a short time.",
+      nextStep: "Wait a minute, then upload the cover photo again.",
+    });
+  });
+
   it("refuses a member in plain words", () => {
     expect(logoUploadFailure(apiError(403, {})).message).toBe(
       "This business can't change booking settings right now."

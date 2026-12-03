@@ -55,7 +55,7 @@ export function organisationsAddMemberAdminMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. 409 when already a member.
+ * @description Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. Needs a fresh step-up (403 `step_up_required`). 409 when already a member.
  * @summary Add a member to any organisation (audited)
  * {@link /api/v1/organisations/:organisation_id/admin/members}
  */

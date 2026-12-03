@@ -339,7 +339,7 @@ describe("signed-in visitors", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("see the sign-in form when no account host is known", async () => {
+  it("see the sign-in form when no account host is known or account sign-in is off", async () => {
     accountUrl.mockReturnValue(null);
     expect(await attempt({})).toBe("rendered");
   });

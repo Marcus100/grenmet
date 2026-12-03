@@ -388,7 +388,7 @@ async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
     )
 
     _ = seeded
-    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SECRET)
+    monkeypatch.setattr(auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(SECRET))
     email = "leavingstaff@example.com"
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)

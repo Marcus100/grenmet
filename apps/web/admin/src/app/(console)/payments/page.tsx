@@ -14,10 +14,10 @@ import {
   parseLedgerKind,
   parseOrganisationFilter,
   parsePage,
-  parsePayout,
   parsePeriod,
   paymentNoticeFor,
 } from "@/lib/payment-form";
+import { readPayoutDraft } from "@/lib/payout-draft";
 import { requireGate } from "@/lib/staff-gate";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -50,15 +50,13 @@ export default async function PaymentsPage({
     one(params.recon_organisation_id)
   );
   const period = parsePeriod(from, to);
-  const payout = parsePayout({
-    organisation_id: one(params.payout_organisation_id),
-    amount: one(params.payout_amount),
-    reference: one(params.payout_reference),
-    note: one(params.payout_note),
-  });
-  const proposed = Boolean(
-    one(params.payout_organisation_id) || one(params.payout_amount)
-  );
+  // The payout under review lives in a short-lived server-side draft, never in
+  // the address (#2368); `?payout=review` only says to show it.
+  const reviewing = one(params.payout) === "review";
+  const proposal = reviewing ? await readPayoutDraft() : undefined;
+  const notice =
+    one(params.notice) ??
+    (reviewing && !proposal ? "payout-draft-expired" : undefined);
 
   return (
     <>
@@ -70,13 +68,7 @@ export default async function PaymentsPage({
         </p>
       </div>
       <TestModeBanner />
-      <NoticeBanner notice={paymentNoticeFor(one(params.notice))} />
-      {proposed && !payout.ok ? (
-        <p className="rounded-md border px-3 py-2 text-sm" role="alert">
-          Problem: that payout is not valid. Check the organisation id, an
-          amount above zero with at most two decimals, and a reference.
-        </p>
-      ) : null}
+      <NoticeBanner notice={paymentNoticeFor(notice)} />
       <Suspense
         fallback={
           <SectionLoading id="balances-heading" title="Balances owed" />
@@ -84,16 +76,16 @@ export default async function PaymentsPage({
       >
         <BalancesSection accessToken={gate.accessToken} />
       </Suspense>
-      <StepUpPrompt code={one(params.notice)} />
+      {/* A step-up refusal returns to #payout-step-up: the form sits above the payout heading. */}
+      <div className="scroll-mt-4" id="payout-step-up">
+        <StepUpPrompt code={one(params.notice)} />
+      </div>
       <Suspense
         fallback={
           <SectionLoading id="payout-heading" title="Record a payout" />
         }
       >
-        <PayoutSection
-          accessToken={gate.accessToken}
-          proposal={payout.ok ? payout.value : undefined}
-        />
+        <PayoutSection accessToken={gate.accessToken} proposal={proposal} />
       </Suspense>
       <Suspense
         fallback={<SectionLoading id="ledger-heading" title="Ledger" />}

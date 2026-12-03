@@ -1,8 +1,10 @@
 import type { BookingMyBookingList } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountPage } from "@/components/account-page";
+import { textLinkClass } from "@/components/form-styles";
 import { BookingList } from "@/components/my-bookings/booking-list";
 import { BookingTabs } from "@/components/my-bookings/booking-tabs";
 import { ListPager } from "@/components/my-bookings/list-pager";
@@ -123,6 +125,12 @@ export default async function MyBookingsPage({
   return (
     <AccountPage current="bookings" title="My bookings">
       <BookingTabs current={tab.key} />
+      <p className="text-muted-foreground text-sm">
+        Booked as a guest before you had an account?{" "}
+        <Link className={textLinkClass} href="/bookings/claim">
+          Claim your past bookings
+        </Link>
+      </p>
 
       <section aria-labelledby="list-heading" className="min-w-0 space-y-4">
         <h2 className="text-lg font-semibold" id="list-heading">

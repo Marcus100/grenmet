@@ -56,6 +56,21 @@ reusable_oauth2 = OAuth2PasswordBearer(
 )
 
 
+# Same scheme, but a missing header gives "" instead of a 401: ``CurrentUser`` already
+# refuses a request with no token, so a handler that only passes the token on to a
+# step-up check can take it without a second auth gate. "" has no session, so a
+# superuser with it is refused by step-up (fail closed).
+_optional_oauth2 = OAuth2PasswordBearer(
+    tokenUrl=f"{auth_settings.API_V1_STR}/auth/token", auto_error=False
+)
+
+
+async def _optional_token(
+    token: Annotated[str | None, Depends(_optional_oauth2)],
+) -> str:
+    return token or ""
+
+
 def _unauthorized(detail: str) -> AuthenticationError:
     return AuthenticationError(detail, headers={"WWW-Authenticate": "Bearer"})
 
@@ -73,6 +88,7 @@ async def get_db() -> AsyncGenerator[AsyncSession]:
 # Typed dependency annotations
 SessionDep = Annotated[AsyncSession, Depends(get_db)]
 TokenDep = Annotated[str, Depends(reusable_oauth2)]
+StepUpTokenDep = Annotated[str, Depends(_optional_token)]
 
 
 def _token_user_id(token: str, *, app: str | None = None) -> uuid.UUID:

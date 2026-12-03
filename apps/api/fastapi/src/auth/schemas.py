@@ -152,6 +152,14 @@ class UserPublic(UserBase):
     full_name: str  # Computed field from first_name and last_name
 
 
+class StaffMePublic(UserPublic):
+    """``GET /auth/staff/me``: the signed-in staff account and its admin console keys."""
+
+    #: The admin console permission keys this account holds, sorted (ADR-0070). A
+    #: superuser holds all of them. Display only: FastAPI re-checks every call.
+    console_keys: list[str]
+
+
 class UsersPublic(BaseModel):
     data: list[UserPublic]
     count: int

@@ -11,8 +11,13 @@ or ``src.cap.validation.ensure_public_host``), connect to the checked address
 Detection reads each module's syntax tree. Import aliases are resolved, so
 ``import httpx as h``, ``from httpx import AsyncClient`` and ``from urllib import
 request`` all count. A module counts when it calls a sender below, or passes one to a
-call (``functools.partial(httpx.AsyncClient, ...)``, ``factory=AsyncClient``). Importing
-only exception or type names (``botocore.exceptions``) does not count.
+call (``functools.partial(httpx.AsyncClient, ...)``, ``factory=AsyncClient``). Simple
+name assignments anywhere in the module are followed too (``factory =
+httpx.AsyncClient; factory()``, ``h = httpx; h.get(...)``, chains of them), and so is a
+class built on a sender (``class S(requests.Session)``; ``S()``). Importing only
+exception or type names (``botocore.exceptions``) does not count. Not followed:
+relative re-exports (``from .shared import AsyncClient``), star imports, dynamic
+imports and attribute targets (``self.factory = ...``); review those by hand.
 """
 
 import ast
@@ -98,7 +103,8 @@ INVENTORY: dict[str, str] = {
     "bookings/external_calendar.py": GUARDED,
     "push/service.py": (
         "browser push endpoint: host must be a listed push service, https only "
-        "(push.schemas.endpoint_is_allowed, checked when the subscription is saved)"
+        "(push.schemas.endpoint_is_allowed, checked when the subscription is saved "
+        "and again before every send); redirects are never followed"
     ),
     # Fixed providers or settings only operators set.
     "auth/modern_service.py": CONFIG,  # Google sign-in
@@ -157,10 +163,53 @@ def _qualified(node: ast.expr, aliases: dict[str, str]) -> str | None:
     return f"{aliases[head]}.{rest}" if rest else aliases[head]
 
 
+def _bindings(tree: ast.Module) -> Iterator[tuple[str, ast.expr, bool]]:
+    """Every simple ``name = value`` binding at any depth, and every class base
+    (``(class name, base, True)``).
+
+    Scopes are merged: a name bound in one function and called in another still
+    counts. That can only over-report, which is the safe direction here."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    yield target.id, node.value, False
+        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
+            if isinstance(node.target, ast.Name) and node.value is not None:
+                yield node.target.id, node.value, False
+        elif isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                yield node.name, base, True
+
+
+def _with_assignments(tree: ast.Module, aliases: dict[str, str]) -> dict[str, str]:
+    """``aliases`` plus local names bound to an imported name, followed to a fixpoint
+    (``a = httpx.Client; b = a`` resolves ``b``). A class counts only when a base is
+    itself a sender, so ``class Failed(httpx.HTTPError)`` is not one.
+
+    A name keeps its first meaning unless a later binding makes it a sender, so a
+    re-binding never hides a sender, and the loop ends (a name changes at most
+    twice: unbound, then any name, then a sender)."""
+    names = dict(aliases)
+    bindings = list(_bindings(tree))
+    changed = True
+    while changed:
+        changed = False
+        for name, value, is_class in bindings:
+            target = _qualified(value, names)
+            if target is None or (is_class and target not in SENDERS):
+                continue
+            current = names.get(name)
+            if current is None or (current not in SENDERS and target in SENDERS):
+                names[name] = target
+                changed = True
+    return names
+
+
 def senders_in(source: str) -> set[str]:
     """The senders a module's source calls or passes to a call."""
     tree = ast.parse(source)
-    aliases = _aliases(tree)
+    aliases = _with_assignments(tree, _aliases(tree))
     found: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -220,6 +269,18 @@ def test_the_inventory_names_no_module_that_stopped_sending() -> None:
         "import boto3\nboto3.client('s3')",
         "from boto3 import resource\nresource('s3')",
         "import botocore.session\nbotocore.session.get_session()",
+        # Name assignments of a sender (#2389).
+        "import httpx\nfactory = httpx.AsyncClient\nfactory()",
+        "from httpx import AsyncClient\ndef f():\n    make = AsyncClient\n    make()",
+        "import httpx\nfactory = httpx.AsyncClient\nmake(factory=factory)",
+        "import httpx\na = httpx.Client\nb = a\nb()",
+        "import httpx\nh = httpx\nh.post('u')",
+        "import typing, httpx\nfactory: typing.Any = httpx.AsyncClient\nfactory()",
+        "import httpx\nif (f := httpx.Client):\n    f()",
+        "import requests\nclass S(requests.Session):\n    pass\nS()",
+        "import requests\nclass S(requests.Session):\n    pass\nT = S\nT()",
+        "import httpx\na = httpx.Client\na = httpx.get\na()",
+        "import httpx\nh = httpx\nh = httpx.Client\nh()",
     ],
 )
 def test_every_way_of_writing_a_request_is_detected(source: str) -> None:
@@ -234,6 +295,8 @@ def test_every_way_of_writing_a_request_is_detected(source: str) -> None:
         "from botocore.exceptions import ClientError\nraise ClientError({}, 'op')",
         "import socket\nsocket.getaddrinfo('h', None)",
         "client.get('u')",
+        "import httpx\nerror = httpx.HTTPError\nraise error('x')",
+        "import httpx\nclass Failed(httpx.HTTPError):\n    pass\nraise Failed('x')",
     ],
 )
 def test_types_exceptions_and_lookups_are_not_requests(source: str) -> None:

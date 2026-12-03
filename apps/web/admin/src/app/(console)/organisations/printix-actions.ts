@@ -15,6 +15,7 @@ import {
 } from "@/lib/printix-form";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // Same pattern as member-actions.ts: re-check the staff gate, validate, proxy to
 // FastAPI (which re-checks superuser and authenticator and owns every rule) and
@@ -46,6 +47,10 @@ async function perform(
   try {
     await run();
   } catch (error) {
+    // ADR-0070: the page shows the code form at the top; no anchor.
+    if (stepUpRequired(error)) {
+      redirect(`${detailPath(id)}?notice=${STEP_UP_NOTICE}`);
+    }
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     const mapped = printixNoticeForError(action, error.status, error.detail);

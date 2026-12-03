@@ -10,8 +10,8 @@ name: Environment settings drift
 # The default GITHUB_TOKEN cannot list environment secrets. The job needs the
 # repository secret ENVIRONMENT_SETTINGS_TOKEN: a fine-grained token on this
 # repository with Environments, Secrets and Variables set to read-only
-# (docs/operations/environment-settings.md). Without it the job prints a
-# notice and passes.
+# (docs/operations/environment-settings.md). Without it a manual run prints a
+# notice and passes; the scheduled run fails.
 on:
   schedule:
     - cron: "41 6 * * *"
@@ -41,6 +41,10 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+              echo "::error::ENVIRONMENT_SETTINGS_TOKEN is not set, so the scheduled drift check cannot run (docs/operations/environment-settings.md)."
+              exit 1
+            fi
             echo "::notice::ENVIRONMENT_SETTINGS_TOKEN is not set; skipping the names-only comparison (docs/operations/environment-settings.md)."
             exit 0
           fi

@@ -2,6 +2,8 @@
 
 Administrator routes: a superuser with an enrolled authenticator and an
 MFA-verified session (``MfaAdminUser``), plus the ``printix.manage`` permission.
+Writes that give or take a person's access also need a fresh step-up
+(``PrintixGrantAdmin``, ADR-0070 section 3).
 
 Scanner routes: the pairing secret in ``Authorization: Bearer <secret>``. The
 header is read here, the secret is hashed and compared in the service, and no
@@ -26,7 +28,7 @@ from limits import parse
 from src.auth import privileged_mfa
 from src.auth.models import User
 from src.auth.policy import require_permission
-from src.dependencies import MfaAdminUser, SessionDep, TokenDep
+from src.dependencies import MfaAdminUser, SessionDep, StepUpAdminUser, TokenDep
 from src.exceptions import AppException
 from src.organisations.dependencies import (
     OrgContext,
@@ -81,6 +83,19 @@ async def require_printix_admin(admin: MfaAdminUser) -> User:
 
 
 PrintixAdmin = Annotated[User, Depends(require_printix_admin)]
+
+
+async def require_printix_grant_admin(admin: StepUpAdminUser) -> User:
+    """``PrintixAdmin`` that also stepped up in the last few minutes (ADR-0070).
+
+    For writes that give or take a person's Printix access."""
+    require_permission(
+        current_user=admin, permission_key=constants.MANAGE_PERMISSION_KEY
+    )
+    return admin
+
+
+PrintixGrantAdmin = Annotated[User, Depends(require_printix_grant_admin)]
 
 
 #: Per signed-in organiser, per bucket (reads, writes). Counted after the key and the
