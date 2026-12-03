@@ -55,10 +55,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fail on an unexpected check result
+        if: steps.gate.outputs.code != '0' && steps.gate.outputs.code != '10' && steps.gate.outputs.code != '11'
+        env:
+          CODE: ${{ steps.gate.outputs.code }}
+        run: |
+          echo "::error::backup-gate.py exited with unexpected code $CODE (expected 0, 10 or 11); the stale-backup protection is not working. See the Check dump age step output."
+          exit 1
+
       - name: Skip notice when the check cannot run
         if: steps.gate.outputs.code == '11'
         run: |
-          echo "::warning::Backup freshness could not be verified (see the step above); the owner must set DO_SPACES_READ_ACCESS_KEY_ID, DO_SPACES_READ_SECRET_ACCESS_KEY, DO_SPACES_BUCKET, DO_SPACES_ENDPOINT and DO_SPACES_REGION in the production-backup environment."
+          echo "::warning::Protection is OFF: backup freshness could not be verified (see the step above); the owner must set DO_SPACES_READ_ACCESS_KEY_ID, DO_SPACES_READ_SECRET_ACCESS_KEY, DO_SPACES_BUCKET, DO_SPACES_ENDPOINT and DO_SPACES_REGION in the production-backup environment."
 
       - name: Dispatch a backup and raise an issue when dumps are stale
         if: steps.gate.outputs.code == '10'

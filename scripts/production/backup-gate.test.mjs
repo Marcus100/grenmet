@@ -149,6 +149,7 @@ test("the stale alert workflow runs the gate at 20 hours and the backup has a fa
     "utf8"
   );
   assert.match(alert, /DEPLOY_BACKUP_MAX_AGE_HOURS: "20"/u);
+  assert.match(alert, /steps\.gate\.outputs\.code != '0' && steps\.gate\.outputs\.code != '10' && steps\.gate\.outputs\.code != '11'/u);
   assert.match(alert, /gh workflow run backup-database\.yml --ref main/u);
   const backup = readFileSync(
     new URL("../../.github/workflows/backup-database.yml", import.meta.url),
