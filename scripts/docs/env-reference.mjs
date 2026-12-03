@@ -482,6 +482,7 @@ function requiredCell(name, readers, environment) {
 }
 
 function defaultCell(readers) {
+  if (readers.some((row) => row.secret)) return "hidden (secret)";
   const withDefault = readers.filter((row) => row.default !== null);
   const values = [...new Set(withDefault.map((row) => row.default))];
   if (values.length === 0) return "—";

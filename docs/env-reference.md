@@ -31,7 +31,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
 | `ACCOUNT_APP_URL` | api: auth; web: auth, bookings | no | no | api auth, web bookings: `"http://localhost:3018"`; web auth: unset |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
-| `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | api auth: `""`; web account: unset |
+| `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
 | `ADMIN_APP_URL` | web: account, auth | no | no | unset |
 | `ADMIN_SESSION_COOKIE_NAME` | web: gaa-admin | no | no | `"admin_session"` |
@@ -46,13 +46,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_PRIVILEGED_MFA_MODE` | api: auth | no | no | unset |
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
 | `AUTH_STEP_UP_MAX_AGE_MINUTES` | api: auth | no | no | `10` |
-| `AUTH_TOTP_ENCRYPTION_KEYS` | api: auth | yes | no | `[]` |
-| `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | unset |
+| `AUTH_TOTP_ENCRYPTION_KEYS` | api: auth | yes | no | hidden (secret) |
+| `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
 | `BACKEND_CORS_ORIGINS` | api: settings | no | no | `[]` |
 | `BARRELS_ADMIN_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3012"`; web auth: unset |
 | `BARRELS_ADMIN_SESSION_COOKIE_NAME` | web: admin | no | no | `"barrels_admin_session"` |
-| `BARRELS_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: admin | yes | no | api auth: `""`; web admin: unset |
+| `BARRELS_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: admin | yes | no | hidden (secret) |
 | `BARRELS_CONTACT_RECIPIENT` | api: contact | no | no | unset |
 | `BCRYPT_ROUNDS` | api: auth | no | no | `12` |
 | `BILLING_CHECKOUT_CANCEL_URL` | api: billing | no | no | computed |
@@ -67,15 +67,15 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BILLING_STRIPE_LIVE_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_PRICES` | api: billing | no | no | computed |
 | `BILLING_STRIPE_PRICE_ID` | api: billing | no | no | unset |
-| `BILLING_STRIPE_SECRET_KEY` | api: billing | yes | no | unset |
-| `BILLING_STRIPE_WEBHOOK_SECRET` | api: billing | yes | no | unset |
+| `BILLING_STRIPE_SECRET_KEY` | api: billing | yes | no | hidden (secret) |
+| `BILLING_STRIPE_WEBHOOK_SECRET` | api: billing | yes | no | hidden (secret) |
 | `BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION` | api: bookings | no | no | `false` |
 | `BOOKINGS_APP_URL` | api: auth, bookings; web: account, admin | no | no | api auth, web account, web admin: `"http://localhost:3015"`; api bookings: `"https://bookings.barrels.gd"` |
 | `BOOKINGS_BABYDOLL_SITE_URL` | api: bookings | no | no | `"https://babydollbeautybar.com"` |
 | `BOOKINGS_DEPOSIT_HOLD_MINUTES` | api: bookings | no | no | `30` |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | api: bookings | no | no | `false` |
 | `BOOKINGS_SESSION_COOKIE_NAME` | web: bookings | no | no | `"bookings_session"` |
-| `BOOKINGS_SSO_CLIENT_SECRET` | api: auth; web: bookings | yes | no | api auth: `""`; web bookings: unset |
+| `BOOKINGS_SSO_CLIENT_SECRET` | api: auth; web: bookings | yes | no | hidden (secret) |
 | `BROWSER_SESSION_COOKIE_NAME` | api: auth | no | no | `"admin_session"` |
 | `CAMS_DATASET_ID` | api: environmental | no | no | `"cams-global-atmospheric-composition-forecasts"` |
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
@@ -88,26 +88,26 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CAP_JOB_POLL_SECONDS` | api: worker | no | no | `10` |
 | `CAP_SESSION_COOKIE_NAME` | web: cap | no | no | `"cap_desk_session"` |
 | `CAP_SIGNING_CERT` | api: cap | no | no | unset |
-| `CAP_SIGNING_KEY` | api: cap | yes | no | unset |
+| `CAP_SIGNING_KEY` | api: cap | yes | no | hidden (secret) |
 | `CAP_SIGNING_KEY_REF` | api: cap | no | no | `"cap-signing-key"` |
-| `CAP_SSO_CLIENT_SECRET` | api: auth; web: cap | yes | no | api auth: `""`; web cap: unset |
-| `CDSAPI_KEY` | api: environmental | yes | no | unset |
+| `CAP_SSO_CLIENT_SECRET` | api: auth; web: cap | yes | no | hidden (secret) |
+| `CDSAPI_KEY` | api: environmental | yes | no | hidden (secret) |
 | `CDSAPI_URL` | api: environmental | no | no | `"https://ads.atmosphere.copernicus.eu/api"` |
 | `CMS_API_URL` | web: gms | no | no | unset |
 | `CMS_APP_URL` | api: auth | no | no | `"http://localhost:3006"` |
 | `CMS_DEPARTMENT_ID` | web: cms | no | no | `"GMS"` |
-| `CMS_DISTRIBUTION_SECRET` | api: content_distribution; web: cms | yes | no | unset |
+| `CMS_DISTRIBUTION_SECRET` | api: content_distribution; web: cms | yes | no | hidden (secret) |
 | `CMS_MEDIA_DIR` | web: cms | no | no | `"media"` |
 | `CMS_SESSION_COOKIE_NAME` | web: cms | no | no | `"cms_session"` |
-| `CMS_SSO_CLIENT_SECRET` | api: auth; web: cms | yes | outside local (API start); deploy (render-env.py) | api auth: `""`; web cms: unset |
-| `CMS_TEST_DATABASE_URL` | web: cms | yes | no | unset |
+| `CMS_SSO_CLIENT_SECRET` | api: auth; web: cms | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `CMS_TEST_DATABASE_URL` | web: cms | yes | no | hidden (secret) |
 | `CMS_URL` | web: cms | no | no | `"http://localhost:3006"` |
 | `COMMIT_SITE_URL` | web: commit | no | no | see `apps/web/commit/src/env.ts` |
-| `COPERNICUSMARINE_SERVICE_PASSWORD` | api: environmental | yes | no | unset |
+| `COPERNICUSMARINE_SERVICE_PASSWORD` | api: environmental | yes | no | hidden (secret) |
 | `COPERNICUSMARINE_SERVICE_USERNAME` | api: environmental | no | no | unset |
 | `COPERNICUS_SST_DATASET_ID` | api: environmental | no | no | `"cmems_mod_glo_phy_anfc_0.083deg_PT1H-m"` |
 | `COPERNICUS_WAVE_DATASET_ID` | api: environmental | no | no | `"cmems_mod_glo_wav_anfc_0.083deg_PT3H-i"` |
-| `DATABASE_URL` | web: cms | yes | always (web: cms) | — |
+| `DATABASE_URL` | web: cms | yes | always (web: cms) | hidden (secret) |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT` | api: settings | no | no | `300` |
 | `DB_MAX_OVERFLOW` | api: settings | no | no | `10` |
 | `DB_POOL_RECYCLE` | api: settings | no | no | `1800` |
@@ -116,11 +116,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DEFAULT_RATE_LIMIT_MODE` | api: settings | no | no | `"log"` |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |
-| `DOCS_SSO_CLIENT_SECRET` | api: auth | yes | no | `""` |
+| `DOCS_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `EMAILS_FROM_EMAIL` | api: email_config; web: cms | no | no | unset |
 | `EMAILS_FROM_NAME` | api: email_config; web: cms | no | no | api email_config: unset; web cms: `"GMS Content"` |
-| `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | `""` |
-| `EMAIL_RENDER_SECRET` | api: email_config; web: auth | yes | no | unset |
+| `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `EMAIL_RENDER_SECRET` | api: email_config; web: auth | yes | no | hidden (secret) |
 | `EMAIL_RENDER_URL` | api: email_config | no | no | unset |
 | `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | `48` |
 | `EMAIL_TEST_USER` | api: email_config | no | no | `"test@example.com"` |
@@ -128,7 +128,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
-| `EREGISTER_DATABASE_URL` | api: eregister | yes | no | unset |
+| `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED` | api: eregister | no | no | `true` |
@@ -137,30 +137,30 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EVENTS_ORDER_HOLD_MINUTES` | api: events | no | no | `30` |
 | `EVENTS_REFUND_CUTOFF_HOURS` | api: events | no | no | `48` |
 | `EVENTS_SESSION_COOKIE_NAME` | web: events | no | no | `"events_session"` |
-| `EVENTS_SSO_CLIENT_SECRET` | api: auth; web: events | yes | no | api auth: `""`; web events: unset |
+| `EVENTS_SSO_CLIENT_SECRET` | api: auth; web: events | yes | no | hidden (secret) |
 | `FIRST_SUPERUSER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
-| `FIRST_SUPERUSER_PASSWORD` | api: settings | yes | always (api: settings); outside local (API start); deploy (render-env.py) | — |
+| `FIRST_SUPERUSER_PASSWORD` | api: settings | yes | always (api: settings); outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `FLIGHTS_CACHE_TTL_SECONDS` | api: flights | no | no | computed |
 | `FLIGHTS_OPENSKY_ENABLED` | api: flights | no | no | `false` |
 | `FLIGHTS_WINDOW_HOURS` | api: flights | no | no | `48` |
 | `FRONTEND_HOST` | api: settings | no | no | unset |
 | `GAA_ADMIN_APP_URL` | api: auth | no | no | `"http://localhost:3001"` |
-| `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | api auth: `""`; web gaa-admin: unset |
+| `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `GMSDASH_APP_URL` | api: auth | no | no | `"http://localhost:3013"` |
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
-| `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | api auth: `""`; web gmsdash: unset |
+| `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | hidden (secret) |
 | `GMS_APP_URL` | web: auth | no | no | unset |
 | `GMS_DATA_REQUEST_RECIPIENT` | api: contact | no | no | unset |
 | `GMS_PREVIEW_URL` | web: cms | no | no | unset |
 | `GMS_SITE_URL` | web: cap, cms | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset |
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
-| `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | `""` |
+| `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
 | `HR_APP_URL` | api: auth | no | no | `"http://localhost:3016"` |
 | `HR_SESSION_COOKIE_NAME` | web: hr | no | no | `"hr_session"` |
-| `HR_SSO_CLIENT_SECRET` | api: auth; web: hr | yes | no | api auth: `""`; web hr: unset |
+| `HR_SSO_CLIENT_SECRET` | api: auth; web: hr | yes | no | hidden (secret) |
 | `INTERNAL_CALLER_NETWORK` | api: settings | no | no | `"172.31.250.0/24"` |
-| `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | unset |
+| `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | hidden (secret) |
 | `JANITORIAL_DB_NAME` | api: janitorial/migrations/env | no | no | computed |
 | `JANITOR_APP_URL` | web: gaa-admin | no | no | unset |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | api: auth | no | no | `900` |
@@ -172,10 +172,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `MBIA_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3005"`; web auth: unset |
 | `MBIA_CONTACT_RECIPIENT` | api: contact | no | no | unset |
 | `MBIA_SESSION_COOKIE_NAME` | web: mbia | no | no | `"mbia_session"` |
-| `MBIA_SSO_CLIENT_SECRET` | api: auth; web: mbia | yes | no | api auth: `""`; web mbia: unset |
+| `MBIA_SSO_CLIENT_SECRET` | api: auth; web: mbia | yes | no | hidden (secret) |
 | `META_GRAPH_API_VERSION` | api: content_distribution | no | no | `"v24.0"` |
 | `META_INSTAGRAM_ACCOUNT_ID` | api: content_distribution | no | no | unset |
-| `META_PAGE_ACCESS_TOKEN` | api: content_distribution | yes | no | unset |
+| `META_PAGE_ACCESS_TOKEN` | api: content_distribution | yes | no | hidden (secret) |
 | `META_PAGE_ID` | api: content_distribution | no | no | unset |
 | `MIGRATION_LOCK_TIMEOUT` | api: settings | no | no | `"10s"` |
 | `MODELS_GUIDANCE_CACHE_DIR` | api: models_guidance | no | no | `""` |
@@ -190,7 +190,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `MODELS_GUIDANCE_RETENTION_DAYS` | api: models_guidance | no | no | `7` |
 | `MODELS_GUIDANCE_TIMEOUT_SECONDS` | api: models_guidance | no | no | `60.0` |
 | `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR` | api: monitoring | no | no | `600` |
-| `MONITORING_PROBE_TOKEN` | api: monitoring | yes | no | unset |
+| `MONITORING_PROBE_TOKEN` | api: monitoring | yes | no | hidden (secret) |
 | `NEWSLETTER_BATCH_INTERVAL_SECONDS` | api: subscriptions | no | no | `60` |
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
@@ -213,14 +213,14 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
 | `OPENSKY_CLIENT_ID` | api: flights | no | no | unset |
-| `OPENSKY_CLIENT_SECRET` | api: flights | yes | no | unset |
+| `OPENSKY_CLIENT_SECRET` | api: flights | yes | no | hidden (secret) |
 | `OPENSKY_TIMEOUT_SECONDS` | api: flights | no | no | `20.0` |
 | `OPENSKY_TOKEN_URL` | api: flights | no | no | `"https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"` |
-| `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | `[]` |
+| `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
 | `OUTBOX_STALE_MINUTES` | api: worker | no | no | `30` |
-| `PAYLOAD_SECRET` | web: cms | yes | always (web: cms); deploy (render-env.py) | — |
+| `PAYLOAD_SECRET` | web: cms | yes | always (web: cms); deploy (render-env.py) | hidden (secret) |
 | `PAYMENTS_CONNECT_PLATFORM_FEE_CAP_BPS` | api: payments/connect | no | no | `0` |
 | `PAYMENTS_CONNECT_REFUND_APPLICATION_FEE` | api: payments/connect | no | no | `false` |
 | `PAYMENTS_CONNECT_RETURN_URL` | api: payments/connect | no | no | unset |
@@ -233,28 +233,28 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `PAYMENTS_REQUEST_TIMEOUT_SECONDS` | api: payments | no | no | `10.0` |
 | `PAYMENTS_STRIPE_API_BASE` | api: payments | no | no | `"https://api.stripe.com"` |
 | `PAYMENTS_STRIPE_CANCEL_URL` | api: payments | no | no | unset |
-| `PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET` | api: payments/connect | yes | no | unset |
-| `PAYMENTS_STRIPE_SECRET_KEY` | api: payments | yes | no | unset |
+| `PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET` | api: payments/connect | yes | no | hidden (secret) |
+| `PAYMENTS_STRIPE_SECRET_KEY` | api: payments | yes | no | hidden (secret) |
 | `PAYMENTS_STRIPE_SUCCESS_URL` | api: payments | no | no | unset |
-| `PAYMENTS_STRIPE_WEBHOOK_SECRET` | api: payments | yes | no | unset |
+| `PAYMENTS_STRIPE_WEBHOOK_SECRET` | api: payments | yes | no | hidden (secret) |
 | `PAYMENTS_WEBHOOK_TOLERANCE_SECONDS` | api: payments | no | no | `300` |
 | `PAYMENTS_WIPAY_COUNTRY_CODE` | api: payments | no | no | `"GD"` |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE` | api: payments | no | no | `"merchant_absorb"` |
 | `PAYMENTS_WIPAY_METHOD` | api: payments | no | no | `"credit_card_co"` |
 | `PAYMENTS_WIPAY_ORIGIN` | api: payments | no | no | `"BarrelsBookings"` |
 | `PAYMENTS_WIPAY_RESPONSE_URL` | api: payments | no | no | unset |
-| `PAYSLIP_HMAC_KEYS` | api: hr/payroll | yes | no | `""` |
+| `PAYSLIP_HMAC_KEYS` | api: hr/payroll | yes | no | hidden (secret) |
 | `PHONE_OTP_PROVIDER` | api: auth | no | no | `"disabled"` |
 | `POSTGRES_DB` | api: settings | no | no | `""` |
-| `POSTGRES_PASSWORD` | api: settings | yes | outside local (API start); deploy (render-env.py) | `""` |
+| `POSTGRES_PASSWORD` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `POSTGRES_PORT` | api: settings | no | no | `5432` |
 | `POSTGRES_SERVER` | api: settings | no | always (api: settings) | — |
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
 | `PRINTIX_APP_URL` | api: auth | no | no | `"https://scan.barrels.gd"` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
 | `REDIS_URL` | api: worker | no | no | unset |
-| `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | unset |
-| `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | unset |
+| `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
+| `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |
 | `REWARDS_GIFTING_ENABLED` | api: rewards | no | no | `false` |
 | `REWARDS_GIFT_DAILY_CAP_PER_SENDER` | api: rewards | no | no | `3` |
 | `REWARDS_GIFT_LIFETIME_CAP_PER_RECIPIENT` | api: rewards | no | no | `10` |
@@ -263,7 +263,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `REWARDS_LEADERBOARD_MIN_COHORT` | api: rewards | no | no | `10` |
 | `REWARDS_VELOCITY_MAX_EARNS` | api: rewards | no | no | `10` |
 | `REWARDS_VELOCITY_WINDOW_MINUTES` | api: rewards | no | no | `60` |
-| `SECRET_KEY` | api: auth | yes | outside local (API start); deploy (render-env.py) | random at each start |
+| `SECRET_KEY` | api: auth | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
 | `SENTRY_LOGS_ENABLED` | api: telemetry | no | no | `"true"` |
@@ -273,24 +273,24 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |
 | `SIGNAL_SESSION_COOKIE_NAME` | web: signal | no | no | `"signal_session"` |
-| `SIGNAL_SSO_CLIENT_SECRET` | api: auth; web: signal | yes | no | api auth: `""`; web signal: unset |
+| `SIGNAL_SSO_CLIENT_SECRET` | api: auth; web: signal | yes | no | hidden (secret) |
 | `SKIP_ENV_VALIDATION` | web: account, admin, bookings, cap, docs, elections, events, gmsdash, hr | no | no | unset |
 | `SMTP_HOST` | api: email_config | no | no | unset |
-| `SMTP_PASSWORD` | api: email_config | yes | no | unset |
+| `SMTP_PASSWORD` | api: email_config | yes | no | hidden (secret) |
 | `SMTP_PORT` | api: email_config | no | no | `587` |
 | `SMTP_SSL` | api: email_config | no | no | `false` |
 | `SMTP_TLS` | api: email_config | no | no | `true` |
 | `SMTP_USER` | api: email_config | no | no | unset |
 | `SOCIAL_IMAGE_HOSTS` | api: content_distribution | no | no | `""` |
 | `SOCIAL_LINK_HOSTS` | api: content_distribution | no | no | `""` |
-| `SOCIAL_TOKEN_ENCRYPTION_KEYS` | api: content_distribution | yes | no | `[]` |
+| `SOCIAL_TOKEN_ENCRYPTION_KEYS` | api: content_distribution | yes | no | hidden (secret) |
 | `STORAGE_ACCESS_KEY_ID` | api: storage | no | no | unset |
 | `STORAGE_BUCKET` | api: storage | no | no | unset |
 | `STORAGE_ENDPOINT_URL` | api: storage | no | no | unset |
 | `STORAGE_PRESIGN_EXPIRY_SECONDS` | api: storage | no | no | `3600` |
 | `STORAGE_PUBLIC_BASE_URL` | api: storage | no | no | unset |
 | `STORAGE_REGION` | api: storage | no | no | `"us-east-1"` |
-| `STORAGE_SECRET_ACCESS_KEY` | api: storage | yes | no | unset |
+| `STORAGE_SECRET_ACCESS_KEY` | api: storage | yes | no | hidden (secret) |
 | `STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT` | api: storage | no | no | computed |
 | `SUBSCRIPTIONS_API_BASE_URL` | api: subscriptions | no | no | unset |
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS` | api: subscriptions | no | no | `7` |
@@ -299,19 +299,19 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TELEMETRY_ENABLED` | api: operational_metrics | no | no | `false` |
 | `TELEMETRY_ENVIRONMENT` | api: operational_metrics | no | no | `"development"` |
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |
-| `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | `""` |
-| `TRANSPORT_DATABASE_URL` | api: transport | yes | no | unset |
+| `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | hidden (secret) |
+| `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: auth, bookings, events, gms, mbia | yes | deploy (render-env.py) | api settings: `""`; web auth, web bookings, web events, web gms, web mbia: unset |
+| `TRUSTED_WEB_SECRET` | api: settings; web: auth, bookings, events, gms, mbia | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
-| `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | unset |
+| `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `VISITOR_IP_PROXY_HOPS` | api: settings; web: bookings, events, gms, mbia | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
-| `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | `""` |
+| `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `WEBPUSH_CONTACT` | api: push | no | no | unset |
 | `WEBPUSH_MAX_FAILURES` | api: push | no | no | `10` |
-| `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | unset |
+| `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | hidden (secret) |
 | `WEBPUSH_VAPID_PUBLIC_KEY` | api: push | no | no | unset |
 | `WIS2BOX_ANEMOMETER_HEIGHT_M` | api: eregister | no | no | `10.0` |
 | `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `13.7` |
@@ -320,21 +320,21 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WIS2BOX_S3_ACCESS_KEY_ID` | api: eregister | no | no | unset |
 | `WIS2BOX_S3_BUCKET` | api: eregister | no | no | `"wis2box-incoming"` |
 | `WIS2BOX_S3_ENDPOINT_URL` | api: eregister | no | no | unset |
-| `WIS2BOX_S3_SECRET_ACCESS_KEY` | api: eregister | yes | no | unset |
+| `WIS2BOX_S3_SECRET_ACCESS_KEY` | api: eregister | yes | no | hidden (secret) |
 | `WIS2BOX_STATION_HEIGHT_M` | api: eregister | no | no | `12.0` |
 | `WIS2BOX_STATION_LATITUDE` | api: eregister | no | no | `12.0042` |
 | `WIS2BOX_STATION_LONGITUDE` | api: eregister | no | no | `-61.7862` |
 | `WIS2BOX_THERMOMETER_HEIGHT_M` | api: eregister | no | no | `1.7` |
 | `WIS2BOX_TOPIC_HIERARCHY` | api: eregister | no | no | `"origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"` |
 | `WIS2BOX_WIGOS_ID` | api: eregister | no | no | `"0-20000-0-78958"` |
-| `WXPRODUCTS_DATABASE_URL` | api: wxproducts | yes | no | unset |
+| `WXPRODUCTS_DATABASE_URL` | api: wxproducts | yes | no | hidden (secret) |
 | `WXPRODUCTS_DB_NAME` | api: wxproducts/migrations/env | no | no | computed |
 | `WXWATCH_ALERT_ORGANISATION_ID` | api: wxwatch | no | no | `"gaa"` |
-| `WXWATCH_DATABASE_URL` | api: wxwatch | yes | no | unset |
+| `WXWATCH_DATABASE_URL` | api: wxwatch | yes | no | hidden (secret) |
 | `WXWATCH_DB_NAME` | api: wxwatch/migrations/env | no | no | computed |
 | `WXWATCH_FEED_IGNORED_SOURCES` | api: wxwatch | no | no | `""` |
 | `WXWATCH_FEED_STALE_MINUTES` | api: wxwatch | no | no | `180` |
-| `WXWATCH_INGEST_TOKEN` | api: wxwatch | yes | no | unset |
+| `WXWATCH_INGEST_TOKEN` | api: wxwatch | yes | no | hidden (secret) |
 | `WXWATCH_LOCAL_ASSET_ROOTS` | api: wxwatch | no | no | computed |
 | `WXWATCH_LOCAL_IMAGES_DIR` | api: wxwatch | no | no | unset |
 | `WXWATCH_NHC_ROOT` | api: wxwatch | no | no | unset |

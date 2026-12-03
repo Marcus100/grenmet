@@ -2,8 +2,9 @@
 """Environment settings the FastAPI service reads, as JSON (issue #2375).
 
 Static: the source is parsed with ``ast`` and never imported, so no settings are
-built and no environment is needed. Standard library only, so it runs with any
-Python 3.10+ (CI's runner Python included).
+built and no environment is needed. Standard library only, so it runs with
+Python 3.12+ (CI's runner Python included; 3.10 cannot parse the API source); API source in Python 3.14
+syntax (unparenthesised ``except`` tuples) is read through ``parse_source``.
 
     python3 -I scripts/docs/env_settings.py <repository root>
 
@@ -92,7 +93,7 @@ def format_default(node: ast.AST) -> str:
         return "random at each start"
     try:
         return json.dumps(ast.literal_eval(node))
-    except ValueError, TypeError, SyntaxError:
+    except (ValueError, TypeError, SyntaxError):
         # A name, call or expression: the value is worked out in code.
         return "computed"
 
@@ -318,11 +319,24 @@ def deploy_required(source: str) -> list[str]:
     return names
 
 
+# PEP 758 (Python 3.14): `except A, B:` without parentheses. The API source uses
+# it, and older interpreters (CI's system python3) cannot parse it.
+BARE_EXCEPT_TUPLE = re.compile(r"^(\s*except\s+)([^:(\n]+,[^:\n]+?)(\s*:)", re.MULTILINE)
+
+
+def parse_source(text: str, filename: str) -> ast.AST:
+    """``ast.parse`` that also accepts unparenthesised ``except`` tuples."""
+    try:
+        return ast.parse(text, filename=filename)
+    except SyntaxError:
+        return ast.parse(BARE_EXCEPT_TUPLE.sub(r"\1(\2)\3", text), filename=filename)
+
+
 def collect(root: Path) -> dict:
     source_root = root / API_SOURCE
     trees = {
-        path.relative_to(source_root): ast.parse(
-            path.read_text(encoding="utf-8"), filename=str(path)
+        path.relative_to(source_root): parse_source(
+            path.read_text(encoding="utf-8"), str(path)
         )
         for path in sorted(source_root.rglob("*.py"))
     }
