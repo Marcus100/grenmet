@@ -1229,6 +1229,78 @@ test("Manrope is self-hosted: one local file, allowed by the CSP, no font host",
     );
 });
 
+// Layout shift (#2312): content that arrives late must not move the text around
+// it. Every <img> must declare its size. The site has no <img> today: the logo
+// and the app tiles are inline SVG. Zero images is therefore the expected count,
+// and the check passes because nothing lacks a size, not because the list is
+// empty by accident: the markup checks below fail if the logo or tiles vanish.
+const IMG_TAG = /<img\b[^>]*>/giu;
+const ATTR_WIDTH = /\swidth="\d+"/u;
+const ATTR_HEIGHT = /\sheight="\d+"/u;
+const BRAND_MARK = 'class="brand-mark"';
+const APP_TILE = 'class="app-tile ';
+const COMMENT = /\/\*[\s\S]*?\*\//gu;
+const RUN_OF_SPACE = /\s+/gu;
+// Innermost blocks only: a prelude, then declarations with no braces inside.
+// An @media wrapper is therefore skipped and the rules inside it are still read.
+const RULE = /([^{}]+)\{([^{}]*)\}/gu;
+
+// Declarations ({ prop, value }) of every rule whose selector list names this
+// exact selector, including copies inside @media blocks.
+function declarationsFor(css, selector) {
+  const found = [];
+  for (const [, prelude, body] of css.replace(COMMENT, "").matchAll(RULE)) {
+    const names = prelude
+      .split(",")
+      .map((part) => part.trim().replace(RUN_OF_SPACE, " "));
+    if (!names.includes(selector)) continue;
+    for (const declaration of body.split(";")) {
+      const at = declaration.indexOf(":");
+      if (at === -1) continue;
+      found.push({
+        prop: declaration.slice(0, at).trim().toLowerCase(),
+        value: declaration.slice(at + 1).trim(),
+      });
+    }
+  }
+  return found;
+}
+
+// Whether a rule set reserves its own box: a real `width` (not min-width or
+// max-width) and either a `height` or an aspect-ratio.
+function reservesBox(declarations) {
+  const has = (prop) => declarations.some((d) => d.prop === prop);
+  return has("width") && (has("height") || has("aspect-ratio"));
+}
+
+test("every image declares its size, and inline logos and tiles reserve their box in CSS", () => {
+  const css = read("style.css");
+  const missing = [];
+  for (const page of PAGES)
+    for (const tag of read(page).match(IMG_TAG) ?? [])
+      if (!(ATTR_WIDTH.test(tag) && ATTR_HEIGHT.test(tag)))
+        missing.push(`${page}: ${tag}`);
+  assert.deepEqual(missing, [], "every <img> has width and height");
+
+  for (const page of PAGES)
+    assert.ok(read(page).includes(BRAND_MARK), `${page} has the logo`);
+
+  const shown = storeApps.filter(
+    (app) => app.status === "live" || app.status === "soon"
+  ).length;
+  const tiles = read("index.html").split(APP_TILE).length - 1;
+  assert.ok(
+    tiles >= shown,
+    `store home shows a tile for each of ${shown} listed apps (found ${tiles})`
+  );
+
+  for (const selector of [".brand-mark", ".app-tile", ".app-tile svg"])
+    assert.ok(
+      reservesBox(declarationsFor(css, selector)),
+      `${selector} reserves its width and height (or aspect-ratio) in CSS`
+    );
+});
+
 test("the header shows the lockup: the Bands mark, then the word Barrels", () => {
   const css = read("style.css");
   for (const page of PAGES) {
