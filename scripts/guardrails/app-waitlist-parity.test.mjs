@@ -1,4 +1,3 @@
-/* biome-ignore-all lint/performance/useTopLevelRegex: Parser regexes run once per test file. */
 // Parity between the shared app catalogue and the API's notify-me list (#2475).
 // The API accepts a notify-me sign-up only for ids the catalogue marks "soon", so
 // the Python map must hold exactly those ids with the same display names.
@@ -17,36 +16,32 @@ const CATALOGUE_TS = "packages/ui/src/lib/app-catalogue.ts";
 const WAITLIST_PY = "apps/api/fastapi/src/subscriptions/app_waitlist.py";
 
 // `  id: "soon",` lines in the APP_STATUS map.
-const parseStatuses = (text) =>
-  new Map(
-    [...text.matchAll(/^\s+"?([a-z0-9-]+)"?: "(live|soon|hidden)",$/gmu)].map(
-      (m) => [m[1], m[2]]
-    )
-  );
-
+const STATUS_LINE = /^\s+"?([a-z0-9-]+)"?: "(live|soon|hidden)",$/gmu;
 // `  id: {` ... `name: "..."` blocks in the catalogue DETAILS map.
+const DETAILS_BLOCK = /^ {2}"?([a-z0-9-]+)"?: \{$(.*?)^ {2}\},?$/gmsu;
+const NAME_FIELD = /name: "([^"]+)"/u;
+// `    "id": "Name",` lines inside COMING_SOON_APP_NAMES in the Python module.
+const PY_MAP_HEADER = "COMING_SOON_APP_NAMES: dict[str, str] = {";
+const PY_ENTRY = /^\s+"([a-z0-9-]+)": "([^"]+)",$/gmu;
+
+const parseStatuses = (text) =>
+  new Map([...text.matchAll(STATUS_LINE)].map((m) => [m[1], m[2]]));
+
 const parseNames = (text) => {
   const names = new Map();
-  const block = /^ {2}"?([a-z0-9-]+)"?: \{$(.*?)^ {2}\},?$/gmsu;
-  for (const m of text.matchAll(block)) {
-    const name = /name: "([^"]+)"/u.exec(m[2]);
+  for (const m of text.matchAll(DETAILS_BLOCK)) {
+    const name = NAME_FIELD.exec(m[2]);
     if (name) names.set(m[1], name[1]);
   }
   return names;
 };
 
-// `    "id": "Name",` lines inside COMING_SOON_APP_NAMES in the Python module.
 const parsePythonMap = (text) => {
-  const start = text.indexOf("COMING_SOON_APP_NAMES: dict[str, str] = {");
+  const start = text.indexOf(PY_MAP_HEADER);
   assert.ok(start >= 0, "COMING_SOON_APP_NAMES not found in app_waitlist.py");
   const end = text.indexOf("\n}", start);
   const body = text.slice(start, end);
-  return new Map(
-    [...body.matchAll(/^\s+"([a-z0-9-]+)": "([^"]+)",$/gmu)].map((m) => [
-      m[1],
-      m[2],
-    ])
-  );
+  return new Map([...body.matchAll(PY_ENTRY)].map((m) => [m[1], m[2]]));
 };
 
 const soonIds = () => {
