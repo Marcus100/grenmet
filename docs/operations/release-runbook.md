@@ -423,13 +423,19 @@ a settings change reaches browsers within a minute.
 Rollback is a redeploy of the previous release's images. It never rebuilds and it
 never undoes database migrations.
 
-**Rolling back across the admin console roles flag (ADR-0070, #2436).** While the
-`admin-console-roles` flag is on, people who are not superusers hold `barrels-admin`
-sessions. A release without the refresh recheck would let such a session, issued and
-not revoked, rotate and renew. Before rolling back to that release, end every
-`barrels-admin` session of a non-superuser (in one transaction, `UPDATE session SET revoked_at = now() WHERE app_name = 'barrels-admin' AND revoked_at IS NULL AND user_id IN (SELECT id FROM "user" WHERE NOT is_superuser)`; `user` is a reserved word, so quote it, and check the row count, which then counts live sessions, before you commit), or
-turn the flag off first and wait one access-token lifetime
-(`SESSION_ACCESS_TOKEN_EXPIRE_MINUTES`, 15 minutes by default) before the rollback.
+**Rolling back across the admin console roles flag (ADR-0070, #2436).** Required
+before ANY rollback of the API image below the admission release. A non-superuser
+who held a console role has a `barrels-admin` session, and the older release's
+refresh does not re-check admission: it rotates and renews any session that is
+issued and not revoked, including a dormant one whose browser sat idle during the
+rollback. Waiting does not help, so revoke them first. In one transaction run
+`UPDATE session SET revoked_at = now() WHERE app_name = 'barrels-admin' AND revoked_at IS NULL AND user_id IN (SELECT id FROM "user" WHERE NOT is_superuser)`
+(`user` is a reserved word, so quote it), check the row count, which then counts
+live sessions, and commit; also revoke the live `barrels-admin` sessions of every
+user who held a console role, whatever their current status. This is needed even if the
+`admin-console-roles` flag was never turned on, whenever any console role holder ever
+signed in. Turning the flag off is an additional step, never a substitute: it stops
+new admissions but does not revoke an issued session.
 
 If promotion cannot run because the dev images for the tree are missing, the
 staging pipeline dispatches **Dev Images** for that dev commit itself and waits
