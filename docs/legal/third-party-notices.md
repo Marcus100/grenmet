@@ -15,7 +15,7 @@ Read from the repository on 2 Dec 2026 with standard local tools only; no depend
 - Not covered: Python and npm packages that were not installed locally (about 176 npm platform binaries and a few newer web packages: their licence is taken from the sibling package and marked "to confirm"), container base images and operating-system packages (the image scan and SBOM in [security.md](../security.md) list those), vendored `surface/`, `wis2box/` and `geonetcast/` (below), and fonts or images (`docs/design-system.md`).
 - Re-run before a release. The numbers move whenever a lockfile changes.
 
-Summary of licences found: npm is 816 MIT, 48 ISC, 24 BSD-3-Clause, 21 Apache-2.0, 15 BSD-2-Clause and a long tail of permissive licences; Python is mostly MIT, Apache-2.0 and BSD. No package in either ecosystem is licensed GPL, AGPL or SSPL. The items below are the exceptions.
+Summary of licences found: npm is 816 MIT, 48 ISC, 24 BSD-3-Clause, 21 Apache-2.0, 15 BSD-2-Clause and a long tail of permissive licences; Python is mostly MIT, Apache-2.0 and BSD. Among the packages whose licence we could read, none is licensed GPL, AGPL or SSPL. The items below are the exceptions.
 
 ## Components that need a notice
 
@@ -24,7 +24,7 @@ All are used unmodified and linked dynamically or loaded as separate files, whic
 | Component | Where | Licence | Obligation and how it is met |
 | --- | --- | --- | --- |
 | `psycopg` 3.3.x and `psycopg-binary` | API and weather service (PostgreSQL driver) | LGPL-3.0-only | Notice and licence text below; the library is a separate installed Python package, replaceable by the user of the image. Source: <https://github.com/psycopg/psycopg> |
-| `@img/sharp-libvips-*` (libvips, nine platform builds) | Next.js image optimiser in the web images | LGPL-3.0-or-later | Same. `sharp` itself is Apache-2.0. Source: <https://github.com/lovell/sharp-libvips> |
+| `@img/sharp-libvips-*` (libvips, ten platform builds in `pnpm-lock.yaml`) | Next.js image optimiser in the web images | LGPL-3.0-or-later | Same. `sharp` itself is Apache-2.0. Source: <https://github.com/lovell/sharp-libvips> |
 | `pyphen` 0.18 | PDF hyphenation (WeasyPrint) | GPL-2.0+, LGPL-2.1+ or MPL-1.1 (tri-licence) | Used under the LGPL option or the MPL option, never the GPL option. Notice as for LGPL. |
 | `certifi` | HTTPS root certificates (via `requests`, `httpx`) | MPL-2.0 | Unmodified; source <https://github.com/certifi/python-certifi> |
 | `pywebpush`, `py-vapid` | Web Push delivery | MPL-2.0 | Unmodified; sources on PyPI and GitHub (`web-push-libs`) |
@@ -38,6 +38,8 @@ Licence texts: LGPL-3.0 (<https://www.gnu.org/licenses/lgpl-3.0.txt>), MPL-2.0 (
 
 Public notice text (for a page such as `barrels.gd/legal` or the footer of the docs site, owner to approve where it goes): "Barrels software uses open-source components under their own licences, including psycopg and libvips (GNU Lesser General Public License 3.0), pyphen, certifi, pywebpush and lightningcss (Mozilla Public License), and caniuse-lite data (CC BY 4.0). They are used unmodified. Their source code and licences are at the links above."
 
+Checked and not needing a notice: `cartopy` (used by `gnc-collector`, `geonetcast` and `notebooks`; metadata of the installed 0.25.0 and 0.26.0 says BSD-3-Clause, not LGPL). The scan covered every workspace member that ships (`fast-back`, `gms-ingest`, `wxwatch`, `sutron-collector`, `gnc-collector`), reading licences from every installed `.venv` in the main checkout. `psycopg-binary` is installed only on some platforms (marker in `uv.lock`) and carries the same LGPL-3.0 licence as `psycopg`.
+
 ## Needs the owner's decision
 
 | Item | Licence | Why it matters | Suggested decision |
@@ -49,7 +51,7 @@ Public notice text (for a page such as `barrels.gd/legal` or the footer of the d
 | `argparse` 2.0.1 and 3.0.4, `sanitize-filename`, `truncate-utf8-bytes`, `utf8-byte-length`, `@content-collections/mdx` | Python-2.0, PSF-2.0, WTFPL variants, no licence field | Permissive or public-domain style; `@content-collections/mdx` declares no licence (to confirm; it builds content at build time only). | Accept; confirm the last one |
 | Packages not installed locally (`dexie`, `zxing-wasm`, `barcode-detector`, `workbox-*`, `@emnapi/runtime`, `fsevents`, `@types/emscripten`, `@isaacs/nonrecursive-glob-match`) | Believed MIT, Apache-2.0 or BSD | Could not be read from `node_modules` | Confirm after `pnpm install` |
 
-No dependency is AGPL, GPL or SSPL.
+Among the packages whose licence could be read, none is AGPL, GPL or SSPL; the unread ones are listed above.
 
 ### Vendored code
 
