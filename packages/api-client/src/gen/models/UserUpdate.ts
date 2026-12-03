@@ -3,15 +3,15 @@
  * Do not edit manually.
  */
 
+import type { StaffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 import type { Title } from "./Title.js";
-import type { UserPublicPropertiesCmsAccessEnum } from "./UserPublicPropertiesCmsAccessEnum.js";
 
 export type UserUpdate = {
   /**
    * @default 'none'
    * @type string | undefined
    */
-  cms_access?: UserPublicPropertiesCmsAccessEnum;
+  cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   email?: string | null;
   username?: string | null;
   title?: Title | null;

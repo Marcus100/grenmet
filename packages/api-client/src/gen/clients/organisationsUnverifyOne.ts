@@ -11,7 +11,7 @@ import type {
 } from "../models/OrganisationsUnverifyOne.js";
 
 /**
- * @description Superuser only. Clears verified_at and records the reason. 409 when the organisation is not verified.
+ * @description Superuser only. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.
  * @summary Remove an organisation's verification
  * {@link /api/v1/organisations/:organisation_id/unverify}
  */

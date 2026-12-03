@@ -79,13 +79,15 @@ export function Header({ alerts, green }: HeaderProps) {
                 status sits here instead — it is never hidden. */}
             <WithStatus
               alerts={alerts}
-              fallback={<CheckingStatusPill className="flex h-11 xl:hidden" />}
+              fallback={
+                <CheckingStatusPill className="flex h-11 lg:min-w-44 xl:hidden" />
+              }
               green={green}
             >
               {(result, outlook) => (
                 <WarningStatusPill
                   alerts={result}
-                  className="flex h-11 xl:hidden"
+                  className="flex h-11 lg:min-w-44 xl:hidden"
                   green={outlook}
                   wordsFrom="lg"
                 />
@@ -124,14 +126,14 @@ export function Header({ alerts, green }: HeaderProps) {
             <WithStatus
               alerts={alerts}
               fallback={
-                <CheckingStatusPill className="flex lg:hidden xl:flex" />
+                <CheckingStatusPill className="flex lg:hidden xl:flex xl:min-w-44" />
               }
               green={green}
             >
               {(result, outlook) => (
                 <WarningStatusPill
                   alerts={result}
-                  className="flex lg:hidden xl:flex"
+                  className="flex lg:hidden xl:flex xl:min-w-44"
                   green={outlook}
                   wordsFrom="xl"
                 />
