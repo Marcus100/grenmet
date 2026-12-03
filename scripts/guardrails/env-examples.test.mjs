@@ -159,6 +159,19 @@ const BLANK_LINE = /^([A-Z][A-Z0-9_]*)=\s*$/gmu;
 // "" and createEnv would throw at module load.
 const NEEDS_VALUE = /(?:_URL|_URI|_HOPS|_CUTOVER)$/u;
 
+// createEnv with emptyStringAsUndefined turns a blank into "unset", so it is safe.
+function treatsBlankAsUnset(appDirectory) {
+  return ["env.ts", "src/env.ts", "src/lib/env.ts"].some((path) => {
+    try {
+      return readFileSync(join(appDirectory, path), "utf8").includes(
+        "emptyStringAsUndefined: true"
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 test("no example env file leaves a URL or number variable blank (#2370)", () => {
   const blanks = [];
   for (const group of ["apps/web", "apps/pwa"]) {
@@ -170,6 +183,7 @@ test("no example env file leaves a URL or number variable blank (#2370)", () => 
       } catch {
         continue;
       }
+      if (treatsBlankAsUnset(join(REPO_ROOT, group, app))) continue;
       for (const match of text.matchAll(BLANK_LINE)) {
         if (NEEDS_VALUE.test(match[1]))
           blanks.push(`${group}/${app}: ${match[1]}`);
