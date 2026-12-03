@@ -17,5 +17,5 @@ export const bookingClaimableSchema = z
     business_slug: z.string(),
   })
   .describe(
-    "A past booking the caller can claim: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
+    "A booking the caller can claim, past or upcoming: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
   );
