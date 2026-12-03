@@ -962,28 +962,30 @@ async def test_delegated_user_manager_is_never_asked_on_user_writes(
 ) -> None:
     """A ``user.manage`` holder who is not a superuser keeps today's behaviour: the
     name edit works and anything more is the usual 403, never ``step_up_required``."""
+    from src.auth.models import RoleAssignmentScope
+    from src.auth.permissions import seed_permissions_and_roles_async
+    from tests.factories import assign_role, make_department, make_employee
+
+    await seed_permissions_and_roles_async(db_async)
     manager = await make_admin(db_async, app_name="hr", superuser=False)
-    role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
-    role.permissions.append(
-        Permission(
-            key="user.manage",
-            action="manage",
-            entity="user",
-            access="all",
-            description="Manage user accounts",
-        )
-    )
-    await db_async.refresh(manager.user, attribute_names=["roles"])
-    manager.user.roles.append(role)
-    db_async.add(role)
-    db_async.add(manager.user)
-    await db_async.commit()
+    role = await db_async.scalar(select(Role).where(Role.name == "department-manager"))
+    assert role is not None
+    department = await make_department(db_async, "step-up-delegated")
     target = await make_user(db_async)
+    await make_employee(db_async, user=manager.user, department_id=department.id)
+    await make_employee(db_async, user=target, department_id=department.id)
+    await assign_role(
+        db_async,
+        user=manager.user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
     url = f"/api/v1/auth/users/{target.id}"
     renamed = await async_client.patch(
         url, json={"first_name": "Renamed"}, headers=manager.headers
     )
-    assert not _needs_step_up(renamed), renamed.text
+    assert renamed.status_code == 200, renamed.text
     deactivated = await async_client.patch(
         url, json={"is_active": False}, headers=manager.headers
     )
@@ -1105,6 +1107,66 @@ UNGATED_SUPERUSER_WRITES = {
     ("POST", "/api/v1/webhooks-out/admin/endpoints/{}/disable"),
 }
 
+#: Superuser or admin write routes the widened scan (#2448) found that the access
+#: rule leaves ungated, each with the reason. Routes found ungated that are worth an
+#: owner decision are listed on #2448 (product access, access reviews).
+WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
+    (
+        "DELETE",
+        "/api/v1/auth/users/me",
+    ): "deletes the caller's own account; never another person's access",
+    (
+        "POST",
+        "/api/v1/auth/users",
+    ): "creates an ordinary account with no roles and never a superuser (403); grants no access by itself",
+    (
+        "POST",
+        "/api/v1/auth/access-reviews/{}",
+    ): "records a retain or revoke review of one assignment, self-review refused; revoking only removes access (owner decision on #2448)",
+    (
+        "PUT",
+        "/api/v1/hr/setup/product-access/{}",
+    ): "sets which GMS grades may use an authored product; changes who can open it, so an owner decision on #2448",
+    (
+        "POST",
+        "/api/v1/hr/setup/organisation",
+    ): "seeds the GAA structure; its description says it never changes staff or access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/workflows/{}",
+    ): "future approval stages only; existing instance snapshots are kept",
+    (
+        "POST",
+        "/api/v1/hr/setup/catalogue",
+    ): "creates missing reference data (grades, policies, workflow templates); no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/balances/import",
+    ): "imports leave balances inside the caller's organisation; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/approve-registration",
+    ): "staff approval by an HR setup manager: the existing HR approval, gated by hr.setup.manage",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/balance",
+    ): "adjusts one leave balance; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/offboard",
+    ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
+    ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
+    ("PUT", "/api/v1/hr/setup/policies/{}"): "leave policy configuration; no access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/staff/{}",
+    ): "edits one staff record inside the caller's organisation; role changes go through the gated role routes",
+    (
+        "POST",
+        "/api/v1/utils/test-email/",
+    ): "sends one test email to the superuser's chosen address; changes nothing",
+}
+
 _GUARDED_MODULES = {
     "organisations",
     "printix",
@@ -1113,6 +1175,34 @@ _GUARDED_MODULES = {
     "auth",
     "webhooks_out",
     "rewards",
+    "hr",
+    "baseline",  # the /hr/setup routes
+    "payments",
+    "feature_flags",
+    "cms",
+    "content_distribution",
+    "utils",
+}
+#: Body fields that assign a record to an organisation. A write route that takes one
+#: and is a superuser or admin route is a grant unless it says otherwise.
+_ORGANISATION_FIELDS = {
+    "organisation_id",
+    "owner_organisation_id",
+    "organiser_organisation",
+    "organiser_organisation_id",
+    "member_organisation_id",
+    "tenant_id",
+}
+#: Routes that take an organisation field, are not step-up gated, and why that is fine.
+ORGANISATION_FIELD_UNGATED: dict[tuple[str, str], str] = {
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/balances/import",
+    ): "HR leave balances for an organisation the caller manages; no access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/staff/{}",
+    ): "staff record edit in the caller's organisation (hr.setup.manage); no access",
 }
 _SUPERUSER_DEPENDENCIES = {
     "get_current_active_superuser",
@@ -1123,33 +1213,70 @@ _SUPERUSER_DEPENDENCIES = {
 }
 
 
-def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
-    """A new superuser write in these modules must use the step-up gate or be added to
-    ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) with a reason.
-
-    The scope is deliberate: only the seven modules in ``_GUARDED_MODULES``, and only
-    routes with a superuser dependency or an ``/admin`` path. Inline ``is_superuser``
-    checks and other modules (hr, payments admin, feature_flags, cms,
-    content_distribution) are not seen; widening it is tracked in #2448, which also covers route bodies that carry an
-    ``organisation_id`` (a creation that assigns an organisation is a grant)."""
+def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
+    """Every write route in the guarded modules that is a superuser or admin route,
+    with the organisation fields its body carries: a superuser dependency, an
+    ``/admin`` or ``/hr/setup`` path, or an inline ``is_superuser`` check."""
     from src.main import app
 
-    gated = _gated_routes()
-    found: set[tuple[str, str]] = set()
+    found: dict[tuple[str, str], set[str]] = {}
     for path, route in _api_routes(app.routes, ""):
         module = route.endpoint.__module__.split(".")[1:2]
         if not module or module[0] not in _GUARDED_MODULES:
             continue
-        superuser = bool(_gate_names(route.dependant) & _SUPERUSER_DEPENDENCIES)
-        if not (superuser or "/admin" in path):
+        try:
+            source = inspect.getsource(route.endpoint)
+        except OSError, TypeError:
+            source = ""
+        if not (
+            _gate_names(route.dependant) & _SUPERUSER_DEPENDENCIES
+            or "/admin" in path
+            or "/hr/setup" in path
+            or "is_superuser" in source
+        ):
             continue
-        found |= {
-            (method, _template(path))
-            for method in route.methods or ()
-            if method not in {"GET", "HEAD", "OPTIONS"}
-        }
+        body_field = getattr(route, "body_field", None)
+        model = getattr(getattr(body_field, "field_info", None), "annotation", None)
+        if getattr(model, "model_fields", None) is None:
+            model = getattr(body_field, "type_", None)
+        fields = set(getattr(model, "model_fields", {})) & _ORGANISATION_FIELDS
+        for method in route.methods or ():
+            if method not in {"GET", "HEAD", "OPTIONS"}:
+                found[(method, _template(path))] = fields
+    return found
+
+
+def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
+    """A new superuser or admin write in the guarded modules (superuser dependency,
+    ``/admin`` or ``/hr/setup`` path, or an inline ``is_superuser`` check) must use the
+    step-up gate or be added to ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) or
+    ``WIDENED_UNGATED_WRITES`` with a reason (#2448)."""
+    gated = _gated_routes()
+    found = set(_admin_write_routes())
     assert found, "no superuser write routes found"
-    assert sorted(found - gated - UNGATED_SUPERUSER_WRITES) == []
+    allowed = UNGATED_SUPERUSER_WRITES | set(WIDENED_UNGATED_WRITES)
+    assert sorted(found - gated - allowed) == []
     # An allowlist entry that is gone or now gated is stale: keep it honest.
-    assert sorted(UNGATED_SUPERUSER_WRITES - found) == []
-    assert sorted(UNGATED_SUPERUSER_WRITES & gated) == []
+    assert sorted(allowed - found) == []
+    assert sorted(allowed & gated) == []
+    assert all(WIDENED_UNGATED_WRITES.values())
+
+
+def test_admin_writes_with_an_organisation_field_are_gated_or_allowlisted() -> None:
+    """A creation that assigns an organisation is a grant (printix event create was
+    one): a superuser or admin write whose body has an organisation field is gated, or
+    listed in ``ORGANISATION_FIELD_UNGATED`` with a reason (#2448).
+
+    Detection reads plain single-model request bodies only (not several body
+    parameters or nested models), and the inline ``is_superuser`` detection in
+    ``_admin_write_routes`` is textual (the endpoint's source contains the word)."""
+    gated = _gated_routes()
+    # The detection must see a known gated route that carries the field, or this test
+    # could pass for the wrong reason.
+    known = ("POST", "/api/v1/printix/admin/events")
+    assert _admin_write_routes()[known] == {"organisation_id"}
+    assert known in gated
+    with_field = {key for key, fields in _admin_write_routes().items() if fields}
+    assert sorted(with_field - gated - set(ORGANISATION_FIELD_UNGATED)) == []
+    assert sorted(set(ORGANISATION_FIELD_UNGATED) - with_field) == []
+    assert sorted(set(ORGANISATION_FIELD_UNGATED) & gated) == []
