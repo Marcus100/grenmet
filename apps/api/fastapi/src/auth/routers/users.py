@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
-from src.auth import app_service, email_change, service, step_up
+from src.auth import app_service, breached_passwords, email_change, service, step_up
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
@@ -131,6 +131,7 @@ async def create_user(
     user = await service.get_user_by_email(session=session, email=user_in.email)
     if user:
         raise AppException(ERROR_USER_EXISTS, 400)
+    await breached_passwords.refuse_if_breached(user_in.password)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
         # Send after the reply: the account is already committed, so a mail

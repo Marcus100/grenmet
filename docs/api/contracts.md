@@ -645,6 +645,8 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 | `/auth/modern/security*` | `/auth/users/me/security*` |
 | `GET /2fa/status`, `POST /2fa/{setup,activate,disable}` | `GET /auth/users/me/security/2fa`, `POST /auth/users/me/security/2fa/{setup,activate,disable}` |
 
+**Breached passwords (#2422).** Every route that sets a new password (`POST /auth/users` for an admin-created account, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, and the set-password step of the sign-in setup, activation and email-verification links) answers 400 with "This password has appeared in a known data breach. Choose a different password." when the password is listed in a breach. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
+
 ### App-scoped sign-in (ADR-0016)
 
 **Joining apps (16 October 2026).** Every app with sign-in asks "Join <app>?"

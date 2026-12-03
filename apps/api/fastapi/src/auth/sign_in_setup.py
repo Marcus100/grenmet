@@ -43,6 +43,7 @@ from src.audit.models import AuditEntry
 from src.auth import (
     app_service,
     assignments,
+    breached_passwords,
     email_cards,
     modern_service,
     privileged_mfa,
@@ -391,6 +392,8 @@ async def revoke(session: AsyncSession, actor: User, user_id: uuid.UUID) -> None
 
 async def confirm(session: AsyncSession, body: ActivationConfirm) -> None:
     """Spend the link and set the person's password. Every refusal is the same message."""
+    # Before the link is spent, so a refused password keeps the link usable.
+    await breached_passwords.refuse_if_breached(body.new_password)
     user_id = await session.scalar(
         select(AuthChallenge.user_id).where(
             AuthChallenge.token_hash == modern_service.digest(body.token),

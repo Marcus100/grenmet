@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import service
+from src.auth import breached_passwords, service
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -203,6 +203,8 @@ async def email_confirm(
     request: Request, session: SessionDep, body: EmailConfirm
 ) -> Message:
     _ = request
+    # Before the link is spent, so a refused password keeps the link usable.
+    await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):

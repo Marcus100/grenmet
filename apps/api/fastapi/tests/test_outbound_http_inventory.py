@@ -111,6 +111,7 @@ INVENTORY: dict[str, str] = {
     "turnstile.py": CONFIG,  # Cloudflare Turnstile
     "email.py": CONFIG,  # EMAIL_RENDER_URL (the auth web app)
     "operational_metrics.py": CONFIG,  # WORKER_HEARTBEAT_URL
+    "auth/breached_passwords.py": CONFIG,  # Pwned Passwords range API (fixed host, #2422)
     "payments/providers/stripe.py": CONFIG,
     "payments/providers/wipay.py": CONFIG,
     "content_distribution/meta_graph.py": CONFIG,  # graph.facebook.com

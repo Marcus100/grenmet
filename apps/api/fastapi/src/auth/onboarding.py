@@ -16,6 +16,7 @@ from starlette.requests import Request
 from src.audit import registry
 from src.audit import service as audit
 from src.auth import (
+    breached_passwords,
     email_verification,
     modern_service,
     placeholders,
@@ -288,6 +289,8 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     if link_purpose == sign_in_setup.PURPOSE:
         await sign_in_setup.confirm(session, body)
         return
+    # Before the link is spent, so a refused password keeps the link usable.
+    await breached_passwords.refuse_if_breached(body.new_password)
     # Lock the account before its challenge, matching issuance/revocation lock order.
     user_id = await session.scalar(
         select(AuthChallenge.user_id).where(

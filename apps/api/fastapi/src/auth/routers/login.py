@@ -17,7 +17,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from starlette.requests import Request
 
-from src.auth import apps, modern_service, service, step_up
+from src.auth import apps, breached_passwords, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.config import auth_settings
 from src.auth.console_keys import console_keys_of
@@ -632,6 +632,8 @@ async def reset_password(
     Reset password.
     """
     _ = request
+    # Before the link is spent, so a refused password keeps the link usable.
+    await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await modern_service.consume(session, body.token, "password-reset")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
