@@ -365,6 +365,16 @@ ROUTES = [
     ),
     ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
     ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
+    (
+        "POST",
+        "/api/v1/printix/admin/events",
+        {
+            "name": "Gala",
+            "event_date": "2030-01-01",
+            "closes_at": "2030-01-01T23:00:00Z",
+            "organisation_id": ORG,
+        },
+    ),
     ("POST", f"/api/v1/printix/admin/events/{ID}/pairings", {"gate": "A"}),
     (
         "POST",
@@ -693,6 +703,7 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/printix/admin/organisations/{}/members"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
     ("PATCH", "/api/v1/events/moderation/organisers/{}"),
+    ("POST", "/api/v1/printix/admin/events"),
     ("POST", "/api/v1/printix/admin/events/{}/pairings"),
     ("POST", "/api/v1/printix/admin/events/{}/organisation"),
     ("PATCH", "/api/v1/auth/users/{}"),
@@ -1015,6 +1026,52 @@ async def test_gms_portal_session_always_needs_step_up_to_delete_a_user(
     assert _needs_step_up(response), response.text
 
 
+_EVENT = {
+    "name": "Gala",
+    "event_date": "2030-01-01",
+    "closes_at": "2030-01-01T23:00:00Z",
+}
+
+
+async def test_printix_event_create_with_an_organisation_needs_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events",
+        json={**_EVENT, "organisation_id": ORG},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize("extra", [{}, {"organisation_id": None}])
+async def test_printix_event_create_without_an_organisation_needs_no_step_up(
+    async_client, db_async: AsyncSession, extra: dict[str, Any]
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events", json={**_EVENT, **extra}, headers=admin.headers
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_stepped_up_printix_event_create_with_an_organisation_works(
+    async_client, db_async: AsyncSession
+) -> None:
+    from tests.organisations.support import make_org
+
+    org = await make_org(db_async, "Gala Co")
+    admin = await make_admin(db_async, stepped_up=True)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events",
+        json={**_EVENT, "organisation_id": org.id},
+        headers=admin.headers,
+    )
+    assert response.status_code != 403, response.text
+    assert not _needs_step_up(response), response.text
+
+
 async def test_pairing_revoke_stays_open_without_step_up(
     async_client, db_async: AsyncSession
 ) -> None:
@@ -1034,7 +1091,6 @@ UNGATED_SUPERUSER_WRITES = {
     ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
     ("POST", "/api/v1/auth/onboarding/{}/resend-verification"),
     ("POST", "/api/v1/auth/password/recovery/preview"),
-    ("POST", "/api/v1/printix/admin/events"),
     ("POST", "/api/v1/printix/admin/events/{}/close"),
     ("POST", "/api/v1/printix/admin/events/{}/tickets/import"),
     ("POST", "/api/v1/printix/admin/pairings/{}/revoke"),
@@ -1072,7 +1128,8 @@ def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
     The scope is deliberate: only the seven modules in ``_GUARDED_MODULES``, and only
     routes with a superuser dependency or an ``/admin`` path. Inline ``is_superuser``
     checks and other modules (hr, payments admin, feature_flags, cms,
-    content_distribution) are not seen; widening it is tracked in #2448."""
+    content_distribution) are not seen; widening it is tracked in #2448, which also covers route bodies that carry an
+    ``organisation_id`` (a creation that assigns an organisation is a grant)."""
     from src.main import app
 
     gated = _gated_routes()

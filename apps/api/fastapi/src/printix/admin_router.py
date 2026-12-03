@@ -13,8 +13,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 
+from src.auth import step_up
 from src.auth.models import User
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, TokenDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.organisations import members as org_members
@@ -59,13 +60,24 @@ _FIND_OR_CONFLICT = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
     summary="Create a Printix event",
     description=(
         "Creates an open event with a name, a date and the time it closes at the "
-        "gate. The close time must be in the future and not before the event date."
+        "gate. The close time must be in the future and not before the event date. "
+        "Sending an `organisation_id` (not null) gives that organisation's organisers "
+        "the event, so it needs a fresh step-up (403 `step_up_required`); without one "
+        "it does not."
     ),
     responses=_UNAUTHENTICATED,
 )
 async def create_event_endpoint(
-    *, session: SessionDep, admin: PrintixAdmin, body: PrintixEventCreate
+    *,
+    session: SessionDep,
+    admin: PrintixAdmin,
+    token: TokenDep,
+    body: PrintixEventCreate,
 ) -> Any:
+    if body.organisation_id is not None:
+        # ADR-0070 access rule: assigning an organisation gives its organisers the
+        # event, the same as POST /events/{id}/organisation.
+        await step_up.require_step_up(session, admin, token)
     event = await service.create_event(
         session,
         name=body.name,

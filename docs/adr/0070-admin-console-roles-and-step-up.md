@@ -157,6 +157,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
 | `POST`, `PATCH`, `DELETE /organisations/{id}/admin/members...` | Adding, re-roling or removing a member grants or removes access to the business's data. |
 | `PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members` | Printix access gives a person the gate and organiser tools. |
+| `POST /printix/admin/events` that sends an `organisation_id` (not null) | Creating an event for an organisation gives its organisers the event, the same grant as the route below. Creation without an organisation stays ungated. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
 | `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). The GMS portal's own session keeps its temporary exemption only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send); password, email, username and `is_superuser` need a real step-up, and `DELETE` always does (#2274 removes the rest). |
@@ -173,7 +174,7 @@ Left ungated, with the reason:
 - Organisation site update (`PATCH /organisations/admin/sites/{id}`): already gated when it sets a Turnstile secret; other fields are plain edits.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
   organiser unverified, so it grants nothing.
-- Printix event create and close, ticket import, void and unvoid, and pairing revoke:
+- Printix event create (ungated only when it assigns no organisation), event close, ticket import, void and unvoid, and pairing revoke:
   event-day operations with no console screen, bounded to one event; a pairing is revoked
   in an emergency, when a code prompt must not slow the response. Revisit if a console
   screen is added.
