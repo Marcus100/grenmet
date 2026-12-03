@@ -141,8 +141,9 @@ async def create_app_subscription_checkout(
         "organisation's studio plan page. Cancelling stops at the end of the paid "
         "period. 409 when the organisation has no billing account yet; 502 when the "
         "Stripe call fails (when Stripe rejects the portal configuration, the "
-        "gateway finds or creates it and retries once; any other failure is not "
-        "retried); 503 when billing is not configured or the Stripe "
+        "gateway finds or creates it and retries once; no other gateway retry "
+        "exists, though the Stripe client itself retries connection errors and "
+        "retryable server errors); 503 when billing is not configured or the Stripe "
         "key does not match the billing mode. Organisation "
         "admins and owners only, signed in with an account or the bookings studio "
         "session."
@@ -155,8 +156,8 @@ async def create_app_subscription_checkout(
         **CONFLICT,
         502: {
             "description": (
-                "Stripe call failed: Stripe refused the request, or returned a "
-                "session without a URL"
+                "Stripe call failed: Stripe refused the request, could not be reached "
+                "(connection failure), or returned a session without a URL"
             )
         },
         503: {
