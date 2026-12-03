@@ -261,3 +261,23 @@ test("packages/auth reads the process environment only in its env helper", () =>
   );
   assert.deepEqual(readers, ["packages/auth/src/server/env.ts"]);
 });
+
+test("a secret's default is never printed, even from a fallback literal", () => {
+  const text = renderEnvReference({
+    rows: [
+      {
+        name: "SHOP_API_SECRET",
+        group: "web",
+        reader: "shop",
+        source: "apps/web/shop/src/env.ts",
+        secret: true,
+        required: false,
+        default: '"abc-fallback"',
+      },
+    ],
+    startupRequired: new Set(),
+    deployRequired: new Set(),
+  });
+  assert.ok(text.includes("`SHOP_API_SECRET`"));
+  assert.ok(!text.includes("abc-fallback"));
+});
