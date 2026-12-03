@@ -91,7 +91,8 @@ def missing_secret_settings() -> list[str]:
     Names only, never values. The sign-in code check is on exactly when its own
     secret (AUTH_TURNSTILE_SECRET_KEY) is set, so it cannot be on without one and
     is not listed here."""
-    if turnstile_settings.TURNSTILE_SECRET_KEY:
+    # A secret that is only whitespace is no secret: the check would send an empty key.
+    if (turnstile_settings.TURNSTILE_SECRET_KEY or "").strip():
         return []
     reasons: list[str] = []
     if turnstile_settings.TURNSTILE_ENABLED:

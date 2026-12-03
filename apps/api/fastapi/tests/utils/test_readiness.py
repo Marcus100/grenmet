@@ -279,6 +279,20 @@ async def test_turnstile_secret_is_required_when_its_switch_is_on(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("turnstile_switches")
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"], ids=["empty", "spaces", "tabs"])
+async def test_a_blank_turnstile_secret_counts_as_missing(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, blank: str
+) -> None:
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_ENABLED", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", blank)
+    response = Response()
+    body = await ready(db_async, response)
+    assert response.status_code == 503, body
+    assert "TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY" in body["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("turnstile_switches")
 async def test_missing_turnstile_secret_keeps_liveness_true(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
