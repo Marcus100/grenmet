@@ -15,6 +15,9 @@
 // - A name in any of those files must still be read: by an app env module, by a
 //   direct process.env read in app or package source, by the API settings, in
 //   REQUIRED_SECRETS, or by a compose file. Otherwise it is stale.
+// Limit: the stale check is global, not per app. A name another app or the API
+// still reads is not reported as stale in an example that does not list it as
+// its own; the missing check is per app.
 // Reads come from scripts/docs/env-reference.mjs, so the two never disagree.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
