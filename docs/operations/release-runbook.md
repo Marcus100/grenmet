@@ -423,6 +423,15 @@ a settings change reaches browsers within a minute.
 Rollback is a redeploy of the previous release's images. It never rebuilds and it
 never undoes database migrations.
 
+**Rolling back across the admin console roles flag (ADR-0070, #2436).** While the
+`admin-console-roles` flag is on, people who are not superusers hold `barrels-admin`
+sessions. A release without the refresh recheck would let such a session, issued and
+not revoked, rotate and renew. Before rolling back to that release, end every
+`barrels-admin` session of a non-superuser (set `revoked_at` on the rows of
+the `session` table with `app_name = 'barrels-admin'` whose user is not a superuser), or
+turn the flag off first and wait one access-token lifetime
+(`SESSION_ACCESS_TOKEN_EXPIRE_MINUTES`, 15 minutes by default) before the rollback.
+
 If promotion cannot run because the dev images for the tree are missing, the
 staging pipeline dispatches **Dev Images** for that dev commit itself and waits
 up to 45 minutes. To do it by hand: dispatch **Dev Images** (`dev-images.yml`)
