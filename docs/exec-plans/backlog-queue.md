@@ -196,7 +196,8 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [ ] #1314 on-site push agent (ADR reusing ADR-0060), then #1315 setup codes: XL, split.
 - [ ] #913 CAP to WIS2, after #928. **(owner: droplet and station ID)** Also #914 CAP signing. **(owner: certificate)**
 - [ ] #1310 automatic value checks. **(owner: Met office thresholds)**
-- [x] #619 SURFACE and 78958 identifier: owner decision 29 Nov 2026, eRegister publishes 78958 (#2221). #1313 the AWS CSV comparison is still open. **(owner: GMS answers)**
+- [x] #619 SURFACE and 78958 identifier: owner decision 29 Nov 2026, eRegister publishes 78958 (#2221).
+- [ ] #1313 the AWS CSV comparison is still open. **(owner: GMS answers)**
 - [ ] #918 CAP desk acceptance, and #1918 the escalations 404. **(owner: sign-in run)**
 
 ## Wave 7: airport operations programme (#1873, ADR-0067)
