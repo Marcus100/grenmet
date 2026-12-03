@@ -145,6 +145,16 @@ describe("Header with a streamed warning feed", () => {
     expect(screen.queryByText("View alerts")).not.toBeInTheDocument();
   });
 
+  it("reserves the answer's width while checking, so the bar does not shift", () => {
+    const pending = new Promise<AlertsResult>(() => undefined);
+    render(<Header alerts={pending} green={NO_GREEN} />);
+    const widths = screen
+      .getAllByText("Checking warnings…")
+      .map((word) => word.closest("a")?.className ?? "");
+    expect(widths.some((name) => name.includes("xl:min-w-44"))).toBe(true);
+    expect(widths.some((name) => name.includes("lg:min-w-44"))).toBe(true);
+  });
+
   it("swaps in the feed's answer when it arrives", async () => {
     const alerts = Promise.resolve(ACTIVE);
     await act(() => {
