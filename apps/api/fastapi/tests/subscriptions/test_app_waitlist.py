@@ -1,11 +1,9 @@
 """Notify-me sign-up for coming-soon Barrels apps (#2475).
 
-The app ids and names the API accepts are read from the shared catalogue
-(packages/ui/src/lib/app-status.ts and app-catalogue.ts). The parity tests fail
-when the Python list drifts from those files.
+The app-id parity with the shared catalogue is checked by a repository guardrail
+test (app-waitlist-parity), not here.
 """
 
-import pathlib
 import re
 import uuid
 from urllib.parse import parse_qs, urlparse
@@ -22,10 +20,6 @@ from src.subscriptions import app_waitlist, service
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
-
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[5]
-STATUS_TS = REPO_ROOT / "packages/ui/src/lib/app-status.ts"
-CATALOGUE_TS = REPO_ROOT / "packages/ui/src/lib/app-catalogue.ts"
 
 _URL = "/api/v1/subscriptions/public/apps"
 # The sign-up cap per address, across apps, per hour (service.APP_NOTICE_EMAIL_LIMIT).
@@ -51,40 +45,6 @@ def _fresh_sign_up_cap(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _address() -> str:
     return f"reader-{uuid.uuid4().hex[:10]}@example.com"
-
-
-def _parse_statuses(text: str) -> dict[str, str]:
-    return dict(re.findall(r'^\s+"?([a-z0-9-]+)"?: "(live|soon|hidden)",$', text, re.M))
-
-
-def _parse_names(text: str) -> dict[str, str]:
-    names: dict[str, str] = {}
-    block = re.compile(r'^  "?([a-z0-9-]+)"?: \{$(.*?)^  \},?$', re.M | re.S)
-    for match in block.finditer(text):
-        name = re.search(r'name: "([^"]+)"', match.group(2))
-        if name:
-            names[match.group(1)] = name.group(1)
-    return names
-
-
-def test_catalogue_parser_sees_every_entry() -> None:
-    # Guards the regexes: a silent parse failure would make the parity test vacuous.
-    statuses = _parse_statuses(STATUS_TS.read_text(encoding="utf-8"))
-    names = _parse_names(CATALOGUE_TS.read_text(encoding="utf-8"))
-    assert len(statuses) > 30
-    assert {i for i, s in statuses.items() if s == "soon"} <= set(names)
-
-
-def test_coming_soon_ids_match_the_catalogue() -> None:
-    statuses = _parse_statuses(STATUS_TS.read_text(encoding="utf-8"))
-    soon = {app_id for app_id, status in statuses.items() if status == "soon"}
-    assert set(app_waitlist.COMING_SOON_APP_NAMES) == soon
-
-
-def test_coming_soon_names_match_the_catalogue() -> None:
-    names = _parse_names(CATALOGUE_TS.read_text(encoding="utf-8"))
-    for app_id, name in app_waitlist.COMING_SOON_APP_NAMES.items():
-        assert names[app_id] == name, app_id
 
 
 def test_list_key_is_prefixed_and_fits_the_list_key_pattern() -> None:
