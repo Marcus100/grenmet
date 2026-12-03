@@ -56,6 +56,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # A plain DROP INDEX is fine here: a downgrade is a maintenance step, and tests
-    # call this function outside an Alembic transaction, where autocommit_block fails.
-    op.drop_index(op.f(INDEX), table_name="contact", schema="org", if_exists=True)
+    # A plain DROP INDEX, not CONCURRENTLY: tests call this function outside an
+    # Alembic transaction, where autocommit_block asserts. It takes a brief exclusive
+    # lock on org.contact, so the wait is bounded: a rollback that cannot get the lock
+    # in 5 seconds fails fast instead of queueing readers and writers behind it.
+    bind = op.get_bind()
+    bind.exec_driver_sql("SET lock_timeout = '5s'")
+    try:
+        op.drop_index(op.f(INDEX), table_name="contact", schema="org", if_exists=True)
+    finally:
+        bind.exec_driver_sql("RESET lock_timeout")
