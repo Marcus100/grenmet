@@ -1263,8 +1263,17 @@ def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
 def test_admin_writes_with_an_organisation_field_are_gated_or_allowlisted() -> None:
     """A creation that assigns an organisation is a grant (printix event create was
     one): a superuser or admin write whose body has an organisation field is gated, or
-    listed in ``ORGANISATION_FIELD_UNGATED`` with a reason (#2448)."""
+    listed in ``ORGANISATION_FIELD_UNGATED`` with a reason (#2448).
+
+    Detection reads plain single-model request bodies only (not several body
+    parameters or nested models), and the inline ``is_superuser`` detection in
+    ``_admin_write_routes`` is textual (the endpoint's source contains the word)."""
     gated = _gated_routes()
+    # The detection must see a known gated route that carries the field, or this test
+    # could pass for the wrong reason.
+    known = ("POST", "/api/v1/printix/admin/events")
+    assert _admin_write_routes()[known] == {"organisation_id"}
+    assert known in gated
     with_field = {key for key, fields in _admin_write_routes().items() if fields}
     assert sorted(with_field - gated - set(ORGANISATION_FIELD_UNGATED)) == []
     assert sorted(set(ORGANISATION_FIELD_UNGATED) - with_field) == []
