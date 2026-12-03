@@ -92,8 +92,13 @@ Constraints:
 5. **A schema or database per tenant.** Migrations, backups and reports multiply
    per business. Rejected.
 6. **A separate `BYPASSRLS` login for the worker instead of a bypass setting.**
-   Stronger (the API login could then never bypass), but a second login, pool and
-   secret. Kept as the hardening step after step 3, not needed for the pilot.
+   Stronger for the worker (the API login could then never run a sweep as a
+   bypass), but a second login, pool and secret. It moves only the worker: the
+   public token lookup still needs an API-side mechanism (keep the API bypass
+   policy, or a `SECURITY DEFINER` lookup function that returns the minimal row).
+   It does not stop tenant spoofing: a bug or injected SQL on the API login can still
+   set `app.organisation_id`. It is bypass hardening only. Kept as the hardening step
+   after step 3, not needed for the pilot.
 
 ## Decision
 
@@ -213,6 +218,15 @@ Tests connect as a superuser, which skips policies, so row-level security tests:
 setting off while a table is enabled does not roll back: with no tenant set, the
 policies hide every row.
 
+`DISABLE ROW LEVEL SECURITY` takes an `ACCESS EXCLUSIVE` lock and can wait behind a
+long transaction, and every query on the table then queues behind the waiting
+statement. The rollback runs with a bounded `lock_timeout` (the value is an
+operator choice, set in the runbook, not fixed here). Before retrying after a
+timeout, find the blockers (`pg_stat_activity` joined to `pg_locks`, or
+`pg_blocking_pids(<pid>)`), let a short one finish or end a stuck one with
+`pg_cancel_backend` (then `pg_terminate_backend` if it ignores that), and run the
+statement again.
+
 ### 10. What this does and does not protect (qualifications)
 
 - It stops a query that forgets its tenant filter, for the runtime login only. It
@@ -263,8 +277,24 @@ policies hide every row.
   two organisations (contact merge, Barrels admin screens) does each side in its
   own transaction with its own tenant, or uses `ADMIN` bypass with the reason
   logged; a single transaction never holds two tenants.
-- Every bypass is logged in the audit domain (an `rls_bypass` event with reason,
-  actor or job name and request id), not only a log line. Owner decision below.
+- Every bypass is logged, and recorded in the audit domain (an `rls_bypass` entry
+  with reason, job name, organisation id when known and request id; no personal
+  data) through the audit service on the caller's own session: no second
+  connection. It is recorded once per worker job and once per successful public
+  lookup (a junk token writes nothing; a tampered signed link is refused before
+  any bypass). **Auditing is best effort, not a guarantee:** the row commits with
+  the caller's transaction, so a read-only request that never commits (the public
+  GET) leaves only the log line, and a failed audit write fails the transaction.
+  Owner decision below.
+- A bypass cannot start inside a savepoint (`begin_nested`): rolling the savepoint
+  back could undo the reset and leave the bypass on in Postgres while the session
+  believes it ended. `bypass` raises if entered in one. An error inside a bypass
+  resets it (or, when the transaction is aborted or the task cancelled, the
+  rollback clears the transaction-local setting); a cleanup error never replaces
+  the original exception.
+- With the flag off the code is a no-op: the `after_begin` listener is registered
+  (importing `database.py` registers it) but returns before any query, so a
+  transaction issues no extra statement; a test asserts it.
 - Listener tests under async: autobegin on first use, commit then re-read in a new
   transaction, and `session.refresh` after a commit, each asserting the tenant
   setting is present in the new transaction.
@@ -289,6 +319,16 @@ cost of `set_config`.
 
 ### 14. Step 3 gates (the owner sees these before accepting)
 
+**The pilot PR (#2194 step 2) must not be deployed with the flag on.** Only the
+tenant wiring and unswitched policies ship; the path inventory is not complete, so
+turning the flag on, or enabling the tables, is blocked until these gates pass:
+
+- [ ] path inventory complete (item 4 below);
+- [ ] the NOBYPASSRLS CI job (item 3) is a required check;
+- [ ] a soak of the wiring with the tables not enabled (item 1);
+- [ ] EXPLAIN evidence and the startup check (item 5).
+
+
 1. **Expand then contract.** Release A ships the tenant wiring with
    `DB_RLS_TENANT_CONTEXT_ENABLED=true` and the tables not yet enabled; soak on
    staging and production. Only then release B ships the enabling migration
@@ -304,7 +344,13 @@ cost of `set_config`.
 3. **A CI job as the runtime role.** The test suite runs as a superuser and skips
    every policy. Before step 3, a CI job runs the whole Bookings and contacts
    suites with the app connected as a `NOBYPASSRLS` non-owner role and row-level
-   security enabled on the pilot tables.
+   security enabled on the pilot tables. Pilot design: the tests in
+   `tests/bookings/test_row_level_security.py` already switch the policies on and act
+   as such a role; the job runs the same way for the whole suites, by setting
+   `POSTGRES_USER` to a non-owner `NOBYPASSRLS` login that the migration owner has
+   granted the runtime privileges (as `infra/postgres/grant-api-runtime.sh` does) and
+   enabling row-level security on the pilot tables before the run. A new workflow
+   under `.github` is owner-merge, so it ships as its own change, not in the pilot PR.
 4. **Complete path inventory** for each pilot table, beyond the list in decision 9:
    `bookings/references.py`, `acuity_import.py` and `seed.py` (each opens
    `async_session_factory` outside the request dependency); the roughly 78 session
