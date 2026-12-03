@@ -58,7 +58,7 @@ describe("ProfileChecklist", () => {
     expect(row(3)).toHaveTextContent("Photo (to do)");
     expect(
       within(row(3)).getByRole("link", { name: "Add a photo" })
-    ).toHaveAttribute("href", "#profile-photo");
+    ).toHaveAttribute("href", "/profile#profile-photo");
   });
 
   it("shows the value and a change action on each finished row", () => {
@@ -84,22 +84,26 @@ describe("ProfileChecklist", () => {
     expect(screen.queryByText(VERIFY_WORD)).toBeNull();
   });
 
-  it("stays on the page and says the profile is complete", () => {
-    render(
+  it("renders nothing once every step is done", () => {
+    const { container } = render(
       <ProfileChecklist
         hasPhoto
         profile={{ ...NAMED, phone: "+14734401234" }}
       />
     );
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Profile complete" })
-    ).toBeInTheDocument();
-    expect(screen.getByText(ALL_DONE)).toBeInTheDocument();
-    expect(rows()).toHaveLength(4);
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText(ALL_DONE)).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("offers a photo change on the Personal info page while a step is left", () => {
+    render(<ProfileChecklist hasPhoto profile={NAMED} />);
+
+    expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
     expect(
       within(row(3)).getByRole("link", { name: "Change photo" })
-    ).toHaveAttribute("href", "#profile-photo");
+    ).toHaveAttribute("href", "/profile#profile-photo");
   });
 
   it("does not count a photo that could not be checked", () => {

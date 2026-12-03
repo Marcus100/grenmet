@@ -54,8 +54,10 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 ```text
 src/app/
-  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, card groups (every row links to its page; a row without `href` would show "Coming soon"), then the checklist, photo, Appearance (theme) and details; name, email, "Finish your profile" checklist, photo upload/replace/remove (server reads, client photo mutations)
-  profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`
+  page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, "Finish your profile" only while a step is left (#2476), then the card groups (every row links to its page; a row without `href` would show "Coming soon"). Nothing is filled in here; `LegacyHomeAnchor` sends the old `/#profile-photo` and `/#appearance` links on
+  profile/page.tsx             ← Personal info (#2476): photo upload/replace/remove (`#profile-photo`), then Details rows (name, email, phone, username, member since) with their edit links, the staff request or note; `?saved=` line after a save; each read on its own (`loading.tsx`)
+  profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`, then `/profile?saved=…`
+  appearance/page.tsx          ← Appearance (#2476): the theme choice (`ThemeChoice`); a "Data & privacy" row beside notification preferences
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
   security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
@@ -73,6 +75,7 @@ src/app/
   account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
   auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. If ending the sessions fails (anything but a 401), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
+  bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
   signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
   api/[...path]/route.ts       ← same-origin proxy to /api/v1/* (session → bearer)
@@ -82,7 +85,7 @@ src/app/
 
 ## Finish your profile
 
-`ProfileChecklist` (email, name, phone, photo; `src/lib/profile-checklist.ts`) reads `GET /auth/users/me/profile`; the API decides `name_is_placeholder`. The phone is a contact number (`user.contact_phone`), not the sign-in number; the UI says nothing about verification. Actions report failures with no typed value. States and copy: `docs/design/account.md`.
+`ProfileChecklist` (email, name, phone, photo; `src/lib/profile-checklist.ts`; home only, renders nothing when complete) reads `GET /auth/users/me/profile`; the API decides `name_is_placeholder`. The phone is a contact number (`user.contact_phone`), not the sign-in number; the UI says nothing about verification. Actions report failures with no typed value. States and copy: `docs/design/account.md`.
 
 ## My bookings (ADR-0058, slice 1)
 
@@ -114,14 +117,16 @@ src/app/
 
 ## Shell and theme (#2313)
 
-- `AccountShell` (`components/account-shell.tsx`): header (mark, app launcher,
+- `AccountShell` (`components/account-shell.tsx`): header (Bands lockup `BarrelsLockup` + "account", app launcher,
   `AvatarMenu` with Theme and sign-out), left `AccountNav` from `lg` (icon tile
   per section, filled active pill, Privacy/Terms/Help at the bottom), and an
-  "Account home" link instead of a sidebar on phones. Sections live in
-  `lib/account-sections.ts` (nav, phone card groups, search index).
+  "Account home" link instead of a sidebar on phones (`backToHome`; off only on
+  home). Sections live in `lib/account-sections.ts` (nav, phone card groups,
+  search index, moved-link constants): `home` is `/`, `profile` is Personal info.
 - Home search is client-side over `SEARCH_INDEX` (`lib/account-search.ts`).
-- Theme: `ThemeProvider` in `layout.tsx` and `ThemeChoice`/`ThemeMenuItems`
-  from `@barrelsgd/ui` (next-themes, localStorage `theme`, default System).
+- Theme: `ThemeProvider` in `layout.tsx` and `ThemeChoice` (`/appearance`) and
+  `ThemeMenuItems` (avatar menu) from `@barrelsgd/ui` (next-themes, localStorage
+  `theme`, default System).
 - Icons come from `@barrelsgd/ui/lib/icons` (this app has no lucide dependency).
 - `AccountPage` is async (reads the session unless `identity` is passed), so
   page tests mock `@/components/account-page`.

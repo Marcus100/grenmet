@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import {
+  type RefObject,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { verifyStepUpAction } from "@/app/(console)/step-up-actions";
 import {
   STEP_UP_CODE_PATTERN,
@@ -43,21 +50,40 @@ function restoreFocus(opener: Element | null) {
   heading.focus();
 }
 
-/** One attempt's form. Remounted per attempt, so its result starts empty. */
-function StepUpCodeForm({ onDismiss }: { readonly onDismiss: () => void }) {
+/**
+ * One attempt's form. Remounted per attempt, so its result starts empty. The
+ * opener lives in `StepUpForm`, which outlives each attempt: it is set only to
+ * an element outside this form, never the body. Under React StrictMode the
+ * mount effect runs twice and the second run finds the code input; a remount
+ * for a second refusal may find the body. Both keep the opener already known.
+ */
+function StepUpCodeForm({
+  onDismiss,
+  opener,
+}: {
+  readonly onDismiss: () => void;
+  readonly opener: RefObject<HTMLElement | null>;
+}) {
   const [state, action, pending] = useActionState<StepUpFormState, FormData>(
     verifyStepUpAction,
     STEP_UP_IDLE
   );
   const input = useRef<HTMLInputElement>(null);
-  const opener = useRef<Element | null>(null);
+  const section = useRef<HTMLElement>(null);
   const headingId = useId();
   const hintId = useId();
 
   useEffect(() => {
-    opener.current = document.activeElement;
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !section.current?.contains(active)
+    ) {
+      opener.current = active;
+    }
     input.current?.focus();
-  }, []);
+  }, [opener]);
 
   const message = stepUpMessage(state);
   const verified = state.outcome === "verified";
@@ -71,6 +97,7 @@ function StepUpCodeForm({ onDismiss }: { readonly onDismiss: () => void }) {
     <section
       aria-labelledby={headingId}
       className="grid max-w-md gap-2 rounded-md border p-3 text-sm"
+      ref={section}
     >
       <h2 className="font-semibold" id={headingId}>
         Confirm with your authenticator
@@ -128,6 +155,8 @@ export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
     dismissed: false,
     generation: 0,
   });
+  // Where Cancel sends focus. Kept across attempts, so a remount cannot lose it.
+  const opener = useRef<HTMLElement | null>(null);
   if (current.attempt !== attempt) {
     setCurrent({
       attempt,
@@ -142,5 +171,11 @@ export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
     onCancel?.();
   }
 
-  return <StepUpCodeForm key={current.generation} onDismiss={dismiss} />;
+  return (
+    <StepUpCodeForm
+      key={current.generation}
+      onDismiss={dismiss}
+      opener={opener}
+    />
+  );
 }

@@ -1,5 +1,5 @@
 // Shared by every auth form so fields, labels and buttons read as one system.
-// Barrels platform look: navy `primary` for the one main action, `ring` for focus.
+// Barrels Plain skin: blue `primary` for the one main action, `ring` for focus.
 
 // 16px on phones: iOS Safari zooms the page on focus for smaller text.
 export const inputClass =

@@ -15,7 +15,9 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   toggles, members and change history; `/organisations/new` creates one. They are
   plain forms posting to server actions (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Disclosures are native `<details>`; no client state.
+  a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
+  writes and moderation approve need step-up (ADR-0070 access rule): a 403
+  `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`. Disclosures are native `<details>`; no client state.
   Never fake data.
 - **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
   "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
@@ -84,6 +86,7 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   Stripe adapter is test mode only with no live card rail; do not remove it
   before the ADR-0027 gate. Backend: `src/payments/AGENTS.md`.
 - **Superusers (ADR-0059).** `/superusers` (nav link "Superusers") invites a superuser by email and lists open invitations with Revoke (confirmed). Forms post to `app/(console)/superusers/actions.ts`; invite success clears the form, refusals keep it. 403 means set up or sign in again with the authenticator (not reported); `?notice=` codes are fixed (`superuserNoticeFor`). Backend: `apps/api/fastapi/src/auth/AGENTS.md`.
+- **Key-aware console (ADR-0070 step 5).** `getStaffGate` admits a superuser, or an active holder of `app.barrels-admin.access` (keys from `GET /auth/staff/me`, only read for non-superusers). `src/lib/console-access.ts` maps each section to its key; the sidebar, overview shortcuts, `requireGate(path)` and `getSectionGate(path)` use it. Display only: FastAPI re-checks every call. Organisations, moderation and payments are superuser-only until their API routes take a key (follow-up #2442); bookings listings map to `bookings.listing.approve`, which no console role seed carries yet (a role-seed gap, so superuser-only for now).
 - **Audit log (ADR-0070).** `/audit` lists `GET /audit/admin/entries` (`audit.entries.read`); render changes exactly as the API masks them.
 - Backend logic stays in FastAPI. This app validates, proxies and renders; it
   has no database access and no business rules.

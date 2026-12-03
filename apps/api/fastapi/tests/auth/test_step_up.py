@@ -291,10 +291,13 @@ async def test_a_new_sign_in_starts_without_a_step_up(db_async: AsyncSession) ->
 # --- the protected routes --------------------------------------------------
 
 ID = uuid.UUID(int=1)
+ORG = "org_00000000000000000000000000000001"
+REASON = "Checked with the business"
 ROUTES = [
     ("POST", "/api/v1/feature-flags/admin", {"key": "x"}),
     ("PATCH", f"/api/v1/feature-flags/admin/{ID}", {}),
     ("DELETE", f"/api/v1/feature-flags/admin/{ID}", None),
+    ("PUT", "/api/v1/hr/setup/product-access/marine", {"grade_ids": []}),
     (
         "POST",
         "/api/v1/auth/superuser-invitations",
@@ -330,6 +333,58 @@ ROUTES = [
     ("POST", "/api/v1/auth/role-assignments", {}),
     ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
     ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
+    # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
+    # verification, members and Printix access.
+    ("PUT", f"/api/v1/organisations/{ORG}/apps/bookings", {"enabled": True}),
+    ("PATCH", f"/api/v1/organisations/{ORG}", {"status": "suspended"}),
+    ("POST", f"/api/v1/organisations/{ORG}/verify", {"reason": REASON}),
+    ("POST", f"/api/v1/organisations/{ORG}/unverify", {"reason": REASON}),
+    (
+        "POST",
+        f"/api/v1/organisations/{ORG}/admin/members",
+        {"email": "a@b.co", "role": "member", "reason": REASON},
+    ),
+    (
+        "PATCH",
+        f"/api/v1/organisations/{ORG}/admin/members/{ID}",
+        {"role": "member", "reason": REASON},
+    ),
+    (
+        "DELETE",
+        f"/api/v1/organisations/{ORG}/admin/members/{ID}",
+        {"reason": REASON},
+    ),
+    (
+        "PUT",
+        f"/api/v1/printix/admin/organisations/{ORG}/members/{ID}/access",
+        {"access": "gate_lead", "reason": REASON},
+    ),
+    (
+        "POST",
+        f"/api/v1/printix/admin/organisations/{ORG}/members",
+        {"email": "a@b.co", "access": "gate_lead", "reason": REASON},
+    ),
+    ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
+    ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
+    (
+        "POST",
+        "/api/v1/printix/admin/events",
+        {
+            "name": "Gala",
+            "event_date": "2030-01-01",
+            "closes_at": "2030-01-01T23:00:00Z",
+            "organisation_id": ORG,
+        },
+    ),
+    ("POST", f"/api/v1/printix/admin/events/{ID}/pairings", {"gate": "A"}),
+    (
+        "POST",
+        f"/api/v1/printix/admin/events/{ID}/organisation",
+        {"organisation_id": None},
+    ),
+    ("PATCH", f"/api/v1/auth/users/{ID}", {"is_active": False}),
+    ("PATCH", f"/api/v1/auth/users/{ID}", {"cms_access": "writer"}),
+    ("DELETE", f"/api/v1/auth/users/{ID}", None),
 ]
 
 
@@ -366,6 +421,77 @@ async def test_site_update_without_a_secret_needs_no_step_up(
         headers=admin.headers,
     )
     assert response.json().get("code") != "step_up_required"
+
+
+async def test_organisation_edit_without_a_status_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Names, slugs and kinds are plain edits (ADR-0070 section 3, access rule)."""
+    admin = await make_admin(db_async)
+    response = await async_client.patch(
+        f"/api/v1/organisations/{ORG}",
+        json={"name": "Renamed"},
+        headers=admin.headers,
+    )
+    assert response.json().get("code") != "step_up_required"
+    assert response.status_code == 404, response.text
+
+
+async def test_organisation_create_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/organisations",
+        json={"name": "Plain Edits Ltd", "kind": "business"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_moderation_reject_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """A rejection keeps an organiser unverified: it grants nothing."""
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        f"/api/v1/admin/moderation/organisers/{ORG}/reject",
+        json={"reason": REASON},
+        headers=admin.headers,
+    )
+    assert response.json().get("code") != "step_up_required"
+
+
+async def test_a_step_up_lets_an_entitlement_change_through(
+    async_client, db_async: AsyncSession
+) -> None:
+    from tests.organisations.support import make_org
+
+    admin = await make_admin(db_async, stepped_up=True)
+    organisation = await make_org(db_async, "Entitled Ltd")
+    organisation_id = organisation.id
+    response = await async_client.put(
+        f"/api/v1/organisations/{organisation_id}/apps/bookings",
+        json={"enabled": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_a_stale_step_up_refuses_an_entitlement_change(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    monkeypatch.setattr(auth_settings, "AUTH_STEP_UP_MAX_AGE_MINUTES", 1)
+    later = utc_now() + timedelta(minutes=2)
+    monkeypatch.setattr(step_up, "utc_now", lambda: later)
+    response = await async_client.put(
+        f"/api/v1/organisations/{ORG}/apps/bookings",
+        json={"enabled": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json().get("code") == "step_up_required"
 
 
 # Console routes (/auth/admin) use the full gate; this list is the shared role routes.
@@ -506,7 +632,10 @@ def _gates_inline(route: Any) -> bool:
         source = inspect.getsource(route.endpoint)
     except OSError, TypeError:
         return False
-    return "step_up.require_step_up(" in source
+    return (
+        "step_up.require_step_up(" in source
+        or "step_up.require_step_up_on_console(" in source
+    )
 
 
 def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None:
@@ -564,14 +693,37 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/auth/role-assignments"),
     ("PATCH", "/api/v1/auth/role-assignments/{}"),
     ("DELETE", "/api/v1/auth/role-assignments/{}"),
+    ("PUT", "/api/v1/organisations/{}/apps/{}"),
+    ("PATCH", "/api/v1/organisations/{}"),
+    ("POST", "/api/v1/organisations/{}/verify"),
+    ("POST", "/api/v1/organisations/{}/unverify"),
+    ("POST", "/api/v1/organisations/{}/admin/members"),
+    ("PATCH", "/api/v1/organisations/{}/admin/members/{}"),
+    ("DELETE", "/api/v1/organisations/{}/admin/members/{}"),
+    ("PUT", "/api/v1/printix/admin/organisations/{}/members/{}/access"),
+    ("POST", "/api/v1/printix/admin/organisations/{}/members"),
+    ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
+    ("PATCH", "/api/v1/events/moderation/organisers/{}"),
+    ("POST", "/api/v1/printix/admin/events"),
+    ("POST", "/api/v1/printix/admin/events/{}/pairings"),
+    ("POST", "/api/v1/printix/admin/events/{}/organisation"),
+    ("PATCH", "/api/v1/auth/users/{}"),
+    ("DELETE", "/api/v1/auth/users/{}"),
+    ("POST", "/api/v1/auth/access-reviews/{}"),
+    ("PUT", "/api/v1/hr/setup/product-access/{}"),
 ]
+
+
+#: Routes whose handler delegates the step-up call to a service function the source
+#: scan cannot see. The tests at the end of this file exercise each one for real.
+GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
 
 
 def _gated_routes() -> set[tuple[str, str]]:
     from src.main import app
 
     gates = {"get_step_up_superuser", "require_console_step_up"}
-    return {
+    return GATED_IN_SERVICE | {
         (method, _template(path))
         for path, route in _api_routes(app.routes, "")
         if _gate_names(route.dependant) & gates or _gates_inline(route)
@@ -598,6 +750,112 @@ def test_every_write_route_under_auth_admin_is_gated() -> None:
     }
     assert writes, "no /auth/admin write routes found"
     assert sorted(writes - gated) == []
+
+
+async def _console_role(db: AsyncSession) -> Role:
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    await seed_permissions_and_roles_async(db)
+    role = await db.scalar(select(Role).where(Role.name == "console-staff"))
+    assert role is not None
+    return role
+
+
+def _needs_step_up(response: Any) -> bool:
+    return response.status_code == 403 and response.json().get("code") == (
+        "step_up_required"
+    )
+
+
+async def test_gms_portal_session_gets_no_exemption_for_console_roles(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The portal's own session skips step-up on the legacy role routes (#2274), but
+    not when the write names a console-* role or sets ``app.barrels-admin.access``."""
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    console = await _console_role(db_async)
+    ordinary = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(ordinary)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=console.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db_async.add(held)
+    await db_async.commit()
+    h = admin.headers
+
+    refused = [
+        await async_client.post(
+            "/api/v1/auth/role-assignments",
+            json={"user_id": str(target.id), "role_id": str(console.id)},
+            headers=h,
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/role-assignments/{held.id}",
+            json={"scope": "SELF"},
+            headers=h,
+        ),
+        await async_client.delete(
+            f"/api/v1/auth/role-assignments/{held.id}", headers=h
+        ),
+        await async_client.post(
+            "/api/v1/auth/roles", json={"name": "console-extra"}, headers=h
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/roles/{console.id}", json={"description": "x"}, headers=h
+        ),
+        await async_client.patch(
+            f"/api/v1/auth/roles/{ordinary.id}",
+            json={"name": "console-sneaky"},
+            headers=h,
+        ),
+        await async_client.delete(f"/api/v1/auth/roles/{console.id}", headers=h),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{console.id}",
+            json={"permission_keys": []},
+            headers=h,
+        ),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{ordinary.id}",
+            json={"permission_keys": ["app.barrels-admin.access"]},
+            headers=h,
+        ),
+    ]
+    assert [r.status_code for r in refused] == [403] * len(refused)
+    assert all(_needs_step_up(r) for r in refused), [r.text for r in refused]
+
+    # The same session still edits an ordinary role without step-up.
+    allowed = [
+        await async_client.patch(
+            f"/api/v1/auth/roles/{ordinary.id}", json={"description": "ok"}, headers=h
+        ),
+        await async_client.put(
+            f"/api/v1/hr/setup/roles/{ordinary.id}",
+            json={"permission_keys": []},
+            headers=h,
+        ),
+    ]
+    assert [r.status_code for r in allowed] == [200, 200], [r.text for r in allowed]
+    assert allowed[0].json()["description"] == "ok"
+
+
+async def test_a_stepped_up_console_session_may_change_console_roles(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, stepped_up=True)
+    response = await async_client.patch(
+        f"/api/v1/auth/roles/{console.id}",
+        json={"description": "Console staff"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] == "Console staff"
 
 
 async def test_permission_create_needs_the_admin_console_step_up_on_every_session(
@@ -631,3 +889,466 @@ async def test_permission_create_still_refuses_a_non_superuser(
     )
     assert response.status_code == 403, response.text
     assert response.json().get("code") != "step_up_required"
+
+
+async def test_organisation_status_null_and_name_with_status_are_gated(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Sending ``status`` at all (even null) or beside a name edit needs step-up."""
+    admin = await make_admin(db_async)
+    for body in ({"status": None}, {"name": "Renamed", "status": "suspended"}):
+        response = await async_client.patch(
+            f"/api/v1/organisations/{ORG}", json=body, headers=admin.headers
+        )
+        assert _needs_step_up(response), (body, response.text)
+
+
+async def test_superuser_name_edit_of_a_user_needs_no_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"first_name": "Renamed"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"is_active": False},
+        {"cms_access": "writer"},
+        {"email": "moved@example.com"},
+        {"is_superuser": False},
+        {"first_name": "Renamed", "is_active": False},
+    ],
+)
+async def test_superuser_privilege_edit_of_a_user_needs_step_up(
+    async_client, db_async: AsyncSession, body: dict[str, Any]
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}", json=body, headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
+async def test_stepped_up_superuser_can_deactivate_and_delete_a_user(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    patched = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": False},
+        headers=admin.headers,
+    )
+    assert patched.status_code == 200, patched.text
+    deleted = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert deleted.status_code == 200, deleted.text
+
+
+async def test_unstepped_superuser_delete_of_a_user_is_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    target = await make_user(db_async)
+    response = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
+async def test_delegated_user_manager_is_never_asked_on_user_writes(
+    async_client, db_async: AsyncSession
+) -> None:
+    """A ``user.manage`` holder who is not a superuser keeps today's behaviour: the
+    name edit works and anything more is the usual 403, never ``step_up_required``."""
+    from src.auth.models import RoleAssignmentScope
+    from src.auth.permissions import seed_permissions_and_roles_async
+    from tests.factories import assign_role, make_department, make_employee
+
+    await seed_permissions_and_roles_async(db_async)
+    manager = await make_admin(db_async, app_name="hr", superuser=False)
+    role = await db_async.scalar(select(Role).where(Role.name == "department-manager"))
+    assert role is not None
+    department = await make_department(db_async, "step-up-delegated")
+    target = await make_user(db_async)
+    await make_employee(db_async, user=manager.user, department_id=department.id)
+    await make_employee(db_async, user=target, department_id=department.id)
+    await assign_role(
+        db_async,
+        user=manager.user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
+    url = f"/api/v1/auth/users/{target.id}"
+    renamed = await async_client.patch(
+        url, json={"first_name": "Renamed"}, headers=manager.headers
+    )
+    assert renamed.status_code == 200, renamed.text
+    deactivated = await async_client.patch(
+        url, json={"is_active": False}, headers=manager.headers
+    )
+    assert deactivated.status_code == 403
+    assert not _needs_step_up(deactivated), deactivated.text
+    deleted = await async_client.delete(url, headers=manager.headers)
+    assert deleted.status_code == 403
+    assert not _needs_step_up(deleted), deleted.text
+
+
+@pytest.mark.parametrize(
+    ("body", "needs"),
+    [
+        ({"is_active": False}, False),
+        ({"cms_access": "writer"}, False),
+        ({"first_name": "Renamed", "is_active": True}, False),
+        ({"password": "a-long-enough-pass-1"}, True),
+        ({"email": "moved@example.com"}, True),
+        ({"username": "moved-name"}, True),
+        ({"is_active": False, "email": "moved@example.com"}, True),
+    ],
+)
+async def test_gms_portal_exemption_covers_only_its_own_user_fields(
+    async_client, db_async: AsyncSession, body: dict[str, Any], needs: bool
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}", json=body, headers=admin.headers
+    )
+    assert _needs_step_up(response) is needs, response.text
+
+
+async def test_gms_portal_session_always_needs_step_up_to_delete_a_user(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    response = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
+_EVENT = {
+    "name": "Gala",
+    "event_date": "2030-01-01",
+    "closes_at": "2030-01-01T23:00:00Z",
+}
+
+
+async def test_printix_event_create_with_an_organisation_needs_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events",
+        json={**_EVENT, "organisation_id": ORG},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize("extra", [{}, {"organisation_id": None}])
+async def test_printix_event_create_without_an_organisation_needs_no_step_up(
+    async_client, db_async: AsyncSession, extra: dict[str, Any]
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events", json={**_EVENT, **extra}, headers=admin.headers
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_stepped_up_printix_event_create_with_an_organisation_works(
+    async_client, db_async: AsyncSession
+) -> None:
+    from tests.organisations.support import make_org
+
+    org = await make_org(db_async, "Gala Co")
+    admin = await make_admin(db_async, stepped_up=True)
+    response = await async_client.post(
+        "/api/v1/printix/admin/events",
+        json={**_EVENT, "organisation_id": org.id},
+        headers=admin.headers,
+    )
+    assert response.status_code != 403, response.text
+    assert not _needs_step_up(response), response.text
+
+
+async def test_pairing_revoke_stays_open_without_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Revoking a gate pairing is an emergency action (ADR-0070 section 3)."""
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        f"/api/v1/printix/admin/pairings/{ID}/revoke", headers=admin.headers
+    )
+    assert not _needs_step_up(response), response.text
+
+
+#: Superuser write routes the access rule leaves ungated, mirroring the "left
+#: ungated" list in ADR-0070 section 3. Each needs a reason there.
+UNGATED_SUPERUSER_WRITES = {
+    ("POST", "/api/v1/organisations"),
+    ("POST", "/api/v1/admin/moderation/organisers/{}/reject"),
+    ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
+    ("POST", "/api/v1/auth/onboarding/{}/resend-verification"),
+    ("POST", "/api/v1/auth/password/recovery/preview"),
+    ("POST", "/api/v1/printix/admin/events/{}/close"),
+    ("POST", "/api/v1/printix/admin/events/{}/tickets/import"),
+    ("POST", "/api/v1/printix/admin/pairings/{}/revoke"),
+    ("POST", "/api/v1/printix/admin/tickets/{}/unvoid"),
+    ("POST", "/api/v1/printix/admin/tickets/{}/void"),
+    ("POST", "/api/v1/bookings/admin/businesses/{}/listing/approve"),
+    ("POST", "/api/v1/bookings/admin/businesses/{}/listing/withdraw"),
+    ("POST", "/api/v1/rewards/admin/adjustments"),
+    ("POST", "/api/v1/rewards/admin/flags/{}/resolve"),
+    ("POST", "/api/v1/webhooks-out/admin/endpoints/{}/disable"),
+}
+
+#: Superuser or admin write routes the widened scan (#2448) found that the access
+#: rule leaves ungated, each with the reason. Routes found ungated that are worth an
+#: owner decision are listed on #2448 (product access, access reviews).
+WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
+    (
+        "DELETE",
+        "/api/v1/auth/users/me",
+    ): "deletes the caller's own account; never another person's access",
+    (
+        "POST",
+        "/api/v1/auth/users",
+    ): "superuser only. It accepts a password chosen by the creating superuser (a credential that superuser knows), for an account with no roles and never a superuser (403); every grant of access is a separate, gated role write (decided in #2469: documented, not gated)",
+    (
+        "POST",
+        "/api/v1/hr/setup/organisation",
+    ): "seeds the GAA structure; its description says it never changes staff or access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/workflows/{}",
+    ): "future approval stages only; existing instance snapshots are kept",
+    (
+        "POST",
+        "/api/v1/hr/setup/catalogue",
+    ): "creates missing reference data (grades, policies, workflow templates); no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/balances/import",
+    ): "imports leave balances inside the caller's organisation; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/approve-registration",
+    ): "a delegated HR action: an hr.setup.manage holder (never asked for step-up by design) lifts registration_pending and grants only the staff role; the superuser path is accepted too because gating superusers would lock them out of the HR app, which cannot step up (decided in #2469)",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/balance",
+    ): "adjusts one leave balance; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/{}/offboard",
+    ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
+    ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
+    ("PUT", "/api/v1/hr/setup/policies/{}"): "leave policy configuration; no access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/staff/{}",
+    ): "a delegated HR action: its body (StaffInput) can set department and grade, which feed product access and department-scoped roles, but not email, roles or permissions; the policy that maps grades to products is gated, and the HR app cannot step up, so it stays ungated (decided in #2469)",
+    (
+        "POST",
+        "/api/v1/utils/test-email/",
+    ): "sends one test email to the superuser's chosen address; changes nothing",
+}
+
+_GUARDED_MODULES = {
+    "organisations",
+    "printix",
+    "events",
+    "bookings",
+    "auth",
+    "webhooks_out",
+    "rewards",
+    "hr",
+    "baseline",  # the /hr/setup routes
+    "payments",
+    "feature_flags",
+    "cms",
+    "content_distribution",
+    "utils",
+}
+#: Body fields that assign a record to an organisation. A write route that takes one
+#: and is a superuser or admin route is a grant unless it says otherwise.
+_ORGANISATION_FIELDS = {
+    "organisation_id",
+    "owner_organisation_id",
+    "organiser_organisation",
+    "organiser_organisation_id",
+    "member_organisation_id",
+    "tenant_id",
+}
+#: Routes that take an organisation field, are not step-up gated, and why that is fine.
+ORGANISATION_FIELD_UNGATED: dict[tuple[str, str], str] = {
+    (
+        "POST",
+        "/api/v1/hr/setup/staff/balances/import",
+    ): "HR leave balances for an organisation the caller manages; no access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/staff/{}",
+    ): "organisation_id only names the organisation whose HR setup the caller manages (the service checks it against the staff member's department organisation); see its reason in WIDENED_UNGATED_WRITES",
+}
+_SUPERUSER_DEPENDENCIES = {
+    "get_current_active_superuser",
+    "get_current_mfa_superuser",
+    "get_step_up_superuser",
+    "require_printix_admin",
+    "require_printix_grant_admin",
+}
+
+
+def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
+    """Every write route in the guarded modules that is a superuser or admin route,
+    with the organisation fields its body carries: a superuser dependency, an
+    ``/admin`` or ``/hr/setup`` path, or an inline ``is_superuser`` check."""
+    from src.main import app
+
+    found: dict[tuple[str, str], set[str]] = {}
+    for path, route in _api_routes(app.routes, ""):
+        module = route.endpoint.__module__.split(".")[1:2]
+        if not module or module[0] not in _GUARDED_MODULES:
+            continue
+        try:
+            source = inspect.getsource(route.endpoint)
+        except OSError, TypeError:
+            source = ""
+        if not (
+            _gate_names(route.dependant) & _SUPERUSER_DEPENDENCIES
+            or "/admin" in path
+            or "/hr/setup" in path
+            or "is_superuser" in source
+        ):
+            continue
+        body_field = getattr(route, "body_field", None)
+        model = getattr(getattr(body_field, "field_info", None), "annotation", None)
+        if getattr(model, "model_fields", None) is None:
+            model = getattr(body_field, "type_", None)
+        fields = set(getattr(model, "model_fields", {})) & _ORGANISATION_FIELDS
+        for method in route.methods or ():
+            if method not in {"GET", "HEAD", "OPTIONS"}:
+                found[(method, _template(path))] = fields
+    return found
+
+
+def test_every_superuser_write_route_is_gated_or_explicitly_ungated() -> None:
+    """A new superuser or admin write in the guarded modules (superuser dependency,
+    ``/admin`` or ``/hr/setup`` path, or an inline ``is_superuser`` check) must use the
+    step-up gate or be added to ``UNGATED_SUPERUSER_WRITES`` (and the ADR list) or
+    ``WIDENED_UNGATED_WRITES`` with a reason (#2448)."""
+    gated = _gated_routes()
+    found = set(_admin_write_routes())
+    assert found, "no superuser write routes found"
+    allowed = UNGATED_SUPERUSER_WRITES | set(WIDENED_UNGATED_WRITES)
+    assert sorted(found - gated - allowed) == []
+    # An allowlist entry that is gone or now gated is stale: keep it honest.
+    assert sorted(allowed - found) == []
+    assert sorted(allowed & gated) == []
+    assert all(WIDENED_UNGATED_WRITES.values())
+
+
+def test_admin_writes_with_an_organisation_field_are_gated_or_allowlisted() -> None:
+    """A creation that assigns an organisation is a grant (printix event create was
+    one): a superuser or admin write whose body has an organisation field is gated, or
+    listed in ``ORGANISATION_FIELD_UNGATED`` with a reason (#2448).
+
+    Detection reads plain single-model request bodies only (not several body
+    parameters or nested models), and the inline ``is_superuser`` detection in
+    ``_admin_write_routes`` is textual (the endpoint's source contains the word)."""
+    gated = _gated_routes()
+    # The detection must see a known gated route that carries the field, or this test
+    # could pass for the wrong reason.
+    known = ("POST", "/api/v1/printix/admin/events")
+    assert _admin_write_routes()[known] == {"organisation_id"}
+    assert known in gated
+    with_field = {key for key, fields in _admin_write_routes().items() if fields}
+    assert sorted(with_field - gated - set(ORGANISATION_FIELD_UNGATED)) == []
+    assert sorted(set(ORGANISATION_FIELD_UNGATED) - with_field) == []
+    assert sorted(set(ORGANISATION_FIELD_UNGATED) & gated) == []
+
+
+async def _review_target(db: AsyncSession, role_name: str = "staff"):
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    await _console_role(db)
+    role = await db.scalar(select(Role).where(Role.name == role_name))
+    assert role is not None
+    target = await make_user(db)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=role.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db.add(held)
+    await db.commit()
+    return held
+
+
+def _review_body(decision: str) -> dict[str, str]:
+    return {"decision": decision, "reason": "Quarterly access review"}
+
+
+async def test_access_review_revoke_needs_step_up_but_retain_does_not(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    held = await _review_target(db_async)
+    url = f"/api/v1/auth/access-reviews/{held.id}"
+    refused = await async_client.post(
+        url, json=_review_body("REVOKE"), headers=admin.headers
+    )
+    assert _needs_step_up(refused), refused.text
+    retained = await async_client.post(
+        url, json=_review_body("RETAIN"), headers=admin.headers
+    )
+    assert retained.status_code == 201, retained.text
+    stepped = await make_admin(db_async, stepped_up=True)
+    revoked = await async_client.post(
+        url, json=_review_body("REVOKE"), headers=stepped.headers
+    )
+    assert revoked.status_code == 201, revoked.text
+
+
+async def test_access_review_revoke_of_a_console_role_has_no_portal_exemption(
+    async_client, db_async: AsyncSession
+) -> None:
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    ordinary = await _review_target(db_async)
+    console = await _review_target(db_async, "console-staff")
+    allowed = await async_client.post(
+        f"/api/v1/auth/access-reviews/{ordinary.id}",
+        json=_review_body("REVOKE"),
+        headers=portal.headers,
+    )
+    assert allowed.status_code == 201, allowed.text
+    refused = await async_client.post(
+        f"/api/v1/auth/access-reviews/{console.id}",
+        json=_review_body("REVOKE"),
+        headers=portal.headers,
+    )
+    assert _needs_step_up(refused), refused.text
+
+
+async def test_product_access_policy_write_needs_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    url = "/api/v1/hr/setup/product-access/marine"
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    exempt = await async_client.put(url, json={"grade_ids": []}, headers=portal.headers)
+    assert exempt.status_code == 200, exempt.text

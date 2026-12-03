@@ -6,15 +6,14 @@
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
-once CI is green and the review is clean. The `dev → staging` PR has one rule
-(owner, 29 Nov 2026, replacing the 14 Nov "only when the owner asks" rule): the
-Scrum Master (the coordinating agent session) opens it, with a recap, at the
-09:00 and 17:00 cuts while `promote-staging.yml` is off, or when the owner asks
-for a release on request (`docs/scrum.md` → Daily release train; owner, 2 Dec
-2026). Agents keep landing work on `dev` and do not open the promotion PR after
-ordinary merges. Staging is checked the same evening and the owner makes the go
-or no-go call from 21:00 every night (owner, 1 and 2 Dec 2026). The
-owner merges into `staging` (agents do not arm auto-merge). Main merges and
+once CI is green and the review is clean. The `dev → staging` PR is automatic
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:00
+and 17:00 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+train). Agents never open, edit or merge it by hand while that is on, and do
+not arm auto-merge; a manual cut (section 2) happens only when the owner asks
+with the automation off or held. Staging is checked the same evening and the
+owner makes the go or no-go call from 21:00 every night (owner, 1 and 2 Dec
+2026); automatic rollback is on. Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
@@ -137,12 +136,13 @@ skip.
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
-  `docs/operations/staging-promotion-automation.md`. The steps below apply when
-  the automation is off.
-- The Scrum Master opens the promotion PR at the 09:00 and 17:00 cuts, or when
-  the owner asks for a release on request (`docs/scrum.md`), and creates or
-  updates it with a recap. Agents do not open it on their own after ordinary
-  merges into `dev`. Reuse an open PR.
+  `docs/operations/staging-promotion-automation.md`. The steps below apply
+  only to a manual cut, which happens only when the owner asks, with the
+  automation off or held.
+- When the owner asks for a manual cut, the Scrum Master opens or updates the
+  promotion PR with a recap (`docs/scrum.md`). Agents never open or merge the
+  staging PR while the automation is on, nor after ordinary merges into `dev`.
+  Reuse an open PR.
 - Review the entire promotion diff; exclude unrelated or unfinished work.
 - The owner merges the PR into `staging`. Agents do not merge it or arm
   auto-merge (the owner may arm it:
@@ -285,6 +285,15 @@ The gate reads
 live in the `production-backup` environment, so confirm the `production`
 deploy environment can resolve them before relying on `enforce`.
 
+**Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
+`backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
+dump is older it dispatches Database Backup and opens (or comments on) an issue. It
+needs `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY`,
+`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION` in the
+`production-backup` environment; without them it warns that it could not verify.
+Manual fix when a deploy stops at the gate: `gh workflow run backup-database.yml
+--ref main`, wait for it to pass, then re-run the failed deploy jobs.
+
 What it does not prove: that a dump restores (the restore drill does), that the
 backup contains the data about to be migrated, that the CMS database or object
 files are covered, or that the dump timestamp is UTC (the nightly job names files
@@ -423,6 +432,20 @@ a settings change reaches browsers within a minute.
 Rollback is a redeploy of the previous release's images. It never rebuilds and it
 never undoes database migrations.
 
+**Rolling back across the admin console roles flag (ADR-0070, #2436).** Required
+before ANY rollback of the API image below the admission release. A non-superuser
+who held a console role has a `barrels-admin` session, and the older release's
+refresh does not re-check admission: it rotates and renews any session that is
+issued and not revoked, including a dormant one whose browser sat idle during the
+rollback. Waiting does not help, so revoke them first. In one transaction run
+`UPDATE session SET revoked_at = now() WHERE app_name = 'barrels-admin' AND revoked_at IS NULL AND user_id IN (SELECT id FROM "user" WHERE NOT is_superuser)`
+(`user` is a reserved word, so quote it), check the row count, which then counts
+live sessions, and commit; also revoke the live `barrels-admin` sessions of every
+user who held a console role, whatever their current status. This is needed even if the
+`admin-console-roles` flag was never turned on, whenever any console role holder ever
+signed in. Turning the flag off is an additional step, never a substitute: it stops
+new admissions but does not revoke an issued session.
+
 If promotion cannot run because the dev images for the tree are missing, the
 staging pipeline dispatches **Dev Images** for that dev commit itself and waits
 up to 45 minutes. To do it by hand: dispatch **Dev Images** (`dev-images.yml`)
@@ -487,9 +510,9 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
-redeploy the previous release (issue #2338). It is **off** until the owner sets
-the repository variable `AUTO_ROLLBACK_ENABLED` to `true`
-(`gh variable set AUTO_ROLLBACK_ENABLED --body true`). To turn it off, delete the
+redeploy the previous release (issue #2338). It is **on**: the owner set the
+repository variable `AUTO_ROLLBACK_ENABLED` to `true` on 2 Dec 2026
+(`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
 variable or set it to anything else; a failed release then waits for a person,
 as before.
 

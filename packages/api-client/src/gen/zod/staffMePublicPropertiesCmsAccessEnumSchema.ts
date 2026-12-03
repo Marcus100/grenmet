@@ -5,6 +5,6 @@
 
 import * as z from "zod";
 
-export const userPublicPropertiesCmsAccessEnumSchema = z
+export const staffMePublicPropertiesCmsAccessEnumSchema = z
   .enum(["none", "writer", "publisher"])
   .default("none");

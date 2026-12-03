@@ -17,9 +17,23 @@ from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
 from src.rate_limit import limiter
 from src.utils.query_types import SqlDatetime, SqlText
 
-from . import derive, entries, metar, public, qc, registry, rules, sends, stations
+from . import (
+    crosscheck,
+    derive,
+    entries,
+    metar,
+    public,
+    qc,
+    registry,
+    rules,
+    sends,
+    stations,
+)
 from .dependencies import PublicRegisterSession, RegisterSession
 from .schemas import (
+    AwcCrosscheckList,
+    AwcCrosscheckRead,
+    AwcFailureRead,
     BufrOverrideRequest,
     EregisterValidationError,
     ObservationSend,
@@ -944,3 +958,46 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/awc-crosscheck",
+    response_model=AwcCrosscheckList,
+    summary="List METAR cross-check results against the Aviation Weather Center",
+    description="Advisory only. For each station and UTC hour, the observer's METAR is compared with the Aviation Weather Center report for that hour (free public data, fetched every 30 minutes by the worker). `match`, `mismatch` (with each element that differs, both values shown), `missing_gms` (no observer METAR) or `missing_awc` (no AWC report yet). Filter by `outcome` and a UTC time range (`observed_from` inclusive, `observed_to` exclusive), newest hours first, with `limit`/`offset` paging. `last_failure` is the latest fetch that produced no payload. Never changes an observation or a send. Requires the register access keys.",
+    responses=REGISTER_RESPONSES,
+)
+async def list_awc_crosscheck(
+    user: BrowserUser,
+    session: RegisterSession,
+    response: Response,
+    outcome: Annotated[
+        str | None,
+        Query(pattern="^(match|mismatch|missing_gms|missing_awc)$"),
+    ] = None,
+    observed_from: Annotated[
+        SqlDatetime | None,
+        Query(description="Only hours at or after this UTC time (inclusive)."),
+    ] = None,
+    observed_to: Annotated[
+        SqlDatetime | None,
+        Query(description="Only hours before this UTC time (exclusive)."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+) -> AwcCrosscheckList:
+    _require_register_access(user)
+    response.headers["Cache-Control"] = "private, no-store"
+    rows, total, failure = await crosscheck.list_results(
+        session,
+        outcome=outcome,
+        observed_from=observed_from,
+        observed_to=observed_to,
+        limit=limit,
+        offset=offset,
+    )
+    return AwcCrosscheckList(
+        results=[AwcCrosscheckRead.model_validate(row) for row in rows],
+        total=total,
+        last_failure=AwcFailureRead.model_validate(failure) if failure else None,
+    )

@@ -52,7 +52,7 @@ export function authGetStaffMeQueryOptions(
 }
 
 /**
- * @description Return the current user if the access token passes the staff gate (approval and privileged two-step verification).
+ * @description Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.
  * @summary Check the staff gate
  * {@link /api/v1/auth/staff/me}
  */

@@ -21,6 +21,15 @@ The emailed sign-in code start (``POST /auth/email-code/start``, issue #959)
 has its own switch: ``AUTH_TURNSTILE_SECRET_KEY`` set means enforce with that
 secret, unset means no check. ``TURNSTILE_ENABLED`` never turns it on, so the
 public forms and sign-in can be enabled separately.
+
+The Events ticket claim (``POST /events/listings/{slug}/orders``, issue #2349)
+has its own switch too: ``EVENTS_TURNSTILE_ENABLED`` true means enforce with the
+platform ``TURNSTILE_SECRET_KEY`` (503 while unset), false (default) means no
+check. ``TURNSTILE_ENABLED`` never turns it on, so the Events site can wait until
+its Cloudflare widget lists the events hostname. The token must also have been
+solved on one of ``EVENTS_TURNSTILE_HOSTNAMES`` (Cloudflare's ``hostname``), so a
+token from another site that shares the platform key is refused; an answer with
+no hostname is refused too.
 """
 
 import logging
@@ -54,12 +63,43 @@ class TurnstileSettings(BaseSettings):
     # Sign-in code start only; pairs with the auth app's
     # NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY. Unset: no check.
     AUTH_TURNSTILE_SECRET_KEY: str | None = None
+    # Events ticket claim only (#2349); verifies with TURNSTILE_SECRET_KEY and
+    # pairs with the events app's NEXT_PUBLIC_TURNSTILE_SITE_KEY. False: no check.
+    EVENTS_TURNSTILE_ENABLED: bool = False
+    # Comma-separated hostnames an Events claim token may have been solved on.
+    EVENTS_TURNSTILE_HOSTNAMES: str = "events.barrels.gd,events.staging.barrels.gd"
+
+    @property
+    def events_turnstile_hostnames(self) -> frozenset[str]:
+        """The Events allowlist as lower-case hostnames."""
+        return frozenset(
+            entry.strip().lower()
+            for entry in self.EVENTS_TURNSTILE_HOSTNAMES.split(",")
+            if entry.strip()
+        )
 
 
 turnstile_settings = TurnstileSettings()
 
 # Test seam: an httpx transport (e.g. MockTransport) used instead of the network.
 _transport: httpx.AsyncBaseTransport | None = None
+
+
+def missing_secret_settings() -> list[str]:
+    """Readiness: one reason per Turnstile switch that is on but has no secret.
+
+    Names only, never values. The sign-in code check is on exactly when its own
+    secret (AUTH_TURNSTILE_SECRET_KEY) is set, so it cannot be on without one and
+    is not listed here."""
+    # A secret that is only whitespace is no secret: the check would send an empty key.
+    if (turnstile_settings.TURNSTILE_SECRET_KEY or "").strip():
+        return []
+    reasons: list[str] = []
+    if turnstile_settings.TURNSTILE_ENABLED:
+        reasons.append("TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY")
+    if turnstile_settings.EVENTS_TURNSTILE_ENABLED:
+        reasons.append("EVENTS_TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY")
+    return reasons
 
 
 class VerificationFailedError(AppException):
@@ -101,12 +141,28 @@ class FixedPolicy:
 
     mode: str
     secret: str | None = None
+    #: When set, the token must have been solved on one of these hostnames
+    #: (Cloudflare's ``hostname``); a missing or other hostname is REJECTED.
+    hostnames: frozenset[str] | None = None
 
 
 def auth_turnstile_policy() -> FixedPolicy:
     """The sign-in code start's policy: enforce with its secret, or off."""
     secret = turnstile_settings.AUTH_TURNSTILE_SECRET_KEY
     return FixedPolicy("enforce", secret) if secret else FixedPolicy("off")
+
+
+def events_turnstile_policy() -> FixedPolicy:
+    """The Events ticket claim's policy: enforce with the platform secret, or off.
+
+    Enforce without ``TURNSTILE_SECRET_KEY`` fails closed with 503."""
+    if not turnstile_settings.EVENTS_TURNSTILE_ENABLED:
+        return FixedPolicy("off")
+    return FixedPolicy(
+        "enforce",
+        turnstile_settings.TURNSTILE_SECRET_KEY,
+        turnstile_settings.events_turnstile_hostnames,
+    )
 
 
 class TurnstileOutcome(Enum):
@@ -119,13 +175,17 @@ class TurnstileOutcome(Enum):
 
 
 async def _siteverify(
-    token: str | None, remote_ip: str | None, secret: str
+    token: str | None,
+    remote_ip: str | None,
+    secret: str,
+    hostnames: frozenset[str] | None = None,
 ) -> TurnstileOutcome:
     """Ask Cloudflare and classify the answer. Never raises.
 
     UNREACHABLE: a transport error (connect, timeout), HTTP 5xx or 429.
-    REJECTED: any other non-2xx answer, a malformed body, or ``success`` not true.
-    PASSED: a 2xx answer whose JSON says ``success: true``."""
+    REJECTED: any other non-2xx answer, a malformed body, ``success`` not true,
+    or, with ``hostnames``, a ``hostname`` that is missing or not listed.
+    PASSED: a 2xx answer whose JSON says ``success: true`` (on a listed host)."""
     data = {"secret": secret, "response": token or ""}
     if remote_ip:
         data["remoteip"] = remote_ip
@@ -151,6 +211,9 @@ async def _siteverify(
         return TurnstileOutcome.REJECTED
     provider_health.record_success("turnstile", "siteverify")
     passed = isinstance(body, dict) and body.get("success") is True
+    if passed and hostnames is not None:
+        host = body.get("hostname")
+        passed = isinstance(host, str) and host.lower() in hostnames
     return TurnstileOutcome.PASSED if passed else TurnstileOutcome.REJECTED
 
 
@@ -201,7 +264,8 @@ async def check_turnstile(
         return TurnstileOutcome.PASSED
     if not token:
         return TurnstileOutcome.REJECTED
-    return await _siteverify(token, visitor_ip(request), secret)
+    hostnames = policy.hostnames if isinstance(policy, FixedPolicy) else None
+    return await _siteverify(token, visitor_ip(request), secret, hostnames)
 
 
 async def require_turnstile(

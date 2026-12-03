@@ -10,6 +10,7 @@ describe("AccountNav", () => {
       links.map((link) => [link.textContent, link.getAttribute("href")])
     ).toEqual([
       ["Home", "/"],
+      ["Personal info", "/profile"],
       ["Security", "/security"],
       ["Apps", "/apps"],
       ["Access", "/access"],
@@ -32,5 +33,14 @@ describe("AccountNav", () => {
     expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current"
     );
+  });
+
+  it("marks Personal info on the profile pages, not Home", () => {
+    render(<AccountNav current="profile" />);
+    expect(screen.getByRole("link", { name: "Personal info" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(screen.getAllByRole("link", { current: "page" })).toHaveLength(1);
   });
 });

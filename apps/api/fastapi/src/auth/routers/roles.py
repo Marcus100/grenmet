@@ -8,13 +8,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from src.auth import service
+from src.auth import service, step_up
 from src.auth.constants import ERROR_ROLE_IN_USE, ERROR_ROLE_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.schemas import RoleCreate, RolePublic, RoleUpdate
 from src.dependencies import (
     CurrentUser,
     SessionDep,
+    StepUpTokenDep,
     get_current_user_manager,
     require_console_step_up,
 )
@@ -89,7 +90,16 @@ async def read_role(session: SessionDep, role_id: uuid.UUID) -> Any:
         status.HTTP_201_CREATED: {"description": "Role created"},
     },
 )
-async def create_role(*, session: SessionDep, role_in: RoleCreate) -> Any:
+async def create_role(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: StepUpTokenDep,
+    role_in: RoleCreate,
+) -> Any:
+    await step_up.require_step_up_for_console_roles(
+        session, current_user, token, role_names=[role_in.name]
+    )
     return await service.create_role(session=session, role_in=role_in)
 
 
@@ -108,8 +118,20 @@ async def create_role(*, session: SessionDep, role_in: RoleCreate) -> Any:
     },
 )
 async def update_role(
-    *, session: SessionDep, role_id: uuid.UUID, role_in: RoleUpdate
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: StepUpTokenDep,
+    role_id: uuid.UUID,
+    role_in: RoleUpdate,
 ) -> Any:
+    await step_up.require_step_up_for_console_roles(
+        session,
+        current_user,
+        token,
+        role_ids=[role_id],
+        role_names=[role_in.name],
+    )
     role = await service.get_role(session=session, role_id=role_id)
     if not role:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
@@ -134,7 +156,16 @@ async def update_role(
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
     },
 )
-async def delete_role(*, session: SessionDep, role_id: uuid.UUID) -> None:
+async def delete_role(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: StepUpTokenDep,
+    role_id: uuid.UUID,
+) -> None:
+    await step_up.require_step_up_for_console_roles(
+        session, current_user, token, role_ids=[role_id]
+    )
     role = await service.get_role(session=session, role_id=role_id)
     if not role:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)

@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import service
+from src.auth import breached_passwords, service
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -95,6 +95,19 @@ async def consume(session: AsyncSession, token: str, purpose: str) -> AuthChalle
         raise AppException("Link expired or already used. Request a new link.", 400)
     await session.delete(challenge)
     await session.flush()
+    return challenge
+
+
+async def peek(session: AsyncSession, token: str, purpose: str) -> AuthChallenge:
+    """Check that a link is usable, without spending it. Same refusal as ``consume``."""
+    challenge = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == digest(token),
+            AuthChallenge.purpose == purpose,
+        )
+    )
+    if challenge is None or challenge.expires_at < utc_now():
+        raise AppException("Link expired or already used. Request a new link.", 400)
     return challenge
 
 
@@ -203,6 +216,9 @@ async def email_confirm(
     request: Request, session: SessionDep, body: EmailConfirm
 ) -> Message:
     _ = request
+    # A made-up or spent link makes no outbound call; a refused password keeps the link.
+    await peek(session, body.token, "email")
+    await breached_passwords.refuse_if_breached(body.new_password)
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):

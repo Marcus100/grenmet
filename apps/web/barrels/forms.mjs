@@ -1,9 +1,18 @@
-// Contact and newsletter forms for barrels.gd. Progressive enhancement: the
-// pages work as static HTML, and without JavaScript the forms are not sent
-// (CSP form-action 'none', plus a noscript notice). Plain fetch to FastAPI.
+// Contact, newsletter and Notify me forms for barrels.gd. Progressive
+// enhancement: the pages work as static HTML, and without JavaScript the forms
+// are not sent (CSP form-action 'none', plus a noscript notice). Plain fetch to
+// FastAPI. Notify me (#2495) opens an inline form on a coming-soon card; the
+// build leaves those forms out when no Turnstile site key is set.
 // The only third-party script is Cloudflare Turnstile, loaded on pages with
 // a form and only when a site key was configured at build time.
 
+import {
+  awaitingToken,
+  NOTIFY_SUCCESS,
+  notifyResultText,
+  notifyRoute,
+  withToken,
+} from "./form-logic.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
 // Production API. Local preview talks to a locally running FastAPI.
@@ -31,8 +40,10 @@ const MESSAGES = {
     "We could not reach the server. Check your connection and try again.",
 };
 
-// Error text by HTTP status; 400 is a failed Turnstile check.
+// Error text by HTTP status; 400 is a failed Turnstile check, 0 means no
+// response at all (a network failure).
 const ERROR_BY_STATUS = {
+  0: MESSAGES.network,
   400: MESSAGES.verificationFailed,
   422: MESSAGES.rejected,
   429: MESSAGES.rateLimited,
@@ -52,6 +63,13 @@ const STATUS_TEXT = {
   invalid:
     "This link is invalid or has expired. Subscribe again to get a new link.",
 };
+
+// The default result line: a 202 shows the API's message (or the fallback),
+// any other status shows its fixed sentence.
+const apiResultText = (success) => (code, data) =>
+  code === 202
+    ? (data.message ?? success)
+    : (ERROR_BY_STATUS[code] ?? MESSAGES.failed);
 
 function problemWith(field) {
   const value = field.value.trim();
@@ -96,46 +114,99 @@ function loadTurnstile() {
 
 // Adds the Turnstile widget (explicit render, interaction-only) before the
 // submit button. Without a site key nothing is rendered and no token is sent.
-function setupTurnstile(form) {
+// A deferred form (Notify me, hidden until opened) renders it when start() runs.
+function setupTurnstile(form, { deferred = false } = {}) {
   const state = {
     token: "",
     widget: undefined,
     enabled: Boolean(TURNSTILE_SITE_KEY),
-  };
-  if (!state.enabled) return state;
-  const container = document.createElement("div");
-  form.querySelector('button[type="submit"]').before(container);
-  loadTurnstile()
-    .then((turnstile) => {
-      state.widget = turnstile.render(container, {
-        sitekey: TURNSTILE_SITE_KEY,
-        appearance: "interaction-only",
-        callback: (token) => {
-          state.token = token;
-        },
-        "error-callback": () => {
+    started: false,
+    start() {
+      if (!state.enabled || state.started) return;
+      state.started = true;
+      const container = document.createElement("div");
+      form.querySelector('button[type="submit"]').before(container);
+      loadTurnstile()
+        .then((turnstile) => {
+          state.widget = turnstile.render(container, {
+            sitekey: TURNSTILE_SITE_KEY,
+            appearance: "interaction-only",
+            callback: (token) => {
+              state.token = token;
+            },
+            "error-callback": () => {
+              state.token = "";
+            },
+            "expired-callback": () => {
+              state.token = "";
+            },
+          });
+        })
+        .catch(() => {
           state.token = "";
-        },
-        "expired-callback": () => {
-          state.token = "";
-        },
-      });
-    })
-    .catch(() => {
+        });
+    },
+    reset() {
       state.token = "";
-    });
-  state.reset = () => {
-    state.token = "";
-    if (state.widget !== undefined) window.turnstile?.reset(state.widget);
+      if (state.widget !== undefined) window.turnstile?.reset(state.widget);
+    },
   };
+  if (!deferred) state.start();
   return state;
 }
 
-function setupForm(form, { url, body, success }) {
-  const turnstile = setupTurnstile(form);
+// Posts JSON. Resolves to the HTTP status (0 when there was no response) and,
+// for a 202, the parsed body.
+async function postJson(url, payload) {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data =
+      response.status === 202 ? await response.json().catch(() => ({})) : {};
+    return { code: response.status, data };
+  } catch {
+    return { code: 0, data: {} };
+  }
+}
+
+// Options: url, body (form to payload), success (the honeypot line and the
+// default 202 fallback), resultText (status, body to the result line; defaults
+// to the API message), deferred (Turnstile starts on start()) and focusStatus
+// (move focus to the result line). Returns { start } for a deferred widget.
+function setupForm(
+  form,
+  {
+    url,
+    body,
+    success,
+    resultText = apiResultText(success),
+    deferred = false,
+    focusStatus = false,
+  }
+) {
+  const turnstile = setupTurnstile(form, { deferred });
   const status = form.querySelector(".form-status");
+  const report = (text, tone) => {
+    setStatus(status, text, tone);
+    if (focusStatus) status.focus();
+  };
   const button = form.querySelector('button[type="submit"]');
   const fields = [...form.querySelectorAll("[data-validate]")];
+
+  // One attempt: post the JSON, report the result, then fetch a fresh token.
+  const send = async (payload) => {
+    button.disabled = true;
+    setStatus(status, MESSAGES.sending, "");
+    const { code, data } = await postJson(url, payload);
+    if (code === 202) form.reset();
+    report(resultText(code, data), code === 202 ? "success" : "error");
+    // Tokens are single-use: fetch a fresh one after every attempt.
+    turnstile.reset();
+    button.disabled = false;
+  };
 
   for (const field of fields) {
     field.addEventListener("blur", () => {
@@ -167,42 +238,14 @@ function setupForm(form, { url, body, success }) {
       return;
     }
 
-    if (turnstile.enabled && !turnstile.token) {
+    if (awaitingToken(turnstile.enabled, turnstile.token)) {
       setStatus(status, MESSAGES.verifying, "error");
       return;
     }
 
-    button.disabled = true;
-    setStatus(status, MESSAGES.sending, "");
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          turnstile.enabled
-            ? { ...body(form), turnstile_token: turnstile.token }
-            : body(form)
-        ),
-      });
-      if (response.status === 202) {
-        const data = await response.json().catch(() => ({}));
-        form.reset();
-        setStatus(status, data.message ?? success, "success");
-      } else {
-        setStatus(
-          status,
-          ERROR_BY_STATUS[response.status] ?? MESSAGES.failed,
-          "error"
-        );
-      }
-    } catch {
-      setStatus(status, MESSAGES.network, "error");
-    } finally {
-      // Tokens are single-use: fetch a fresh one after every attempt.
-      turnstile.reset?.();
-      button.disabled = false;
-    }
+    await send(withToken(body(form), turnstile.enabled, turnstile.token));
   });
+  return { start: turnstile.start };
 }
 
 const value = (form, name) => form.elements.namedItem(name)?.value.trim() ?? "";
@@ -233,4 +276,48 @@ if (statusText) {
   const result = new URLSearchParams(location.search).get("result");
   if (result && Object.hasOwn(STATUS_TEXT, result))
     statusText.textContent = STATUS_TEXT[result];
+}
+
+// Notify me (#2495): each coming-soon card's link toggles its inline form. The
+// link keeps its newsletter href, so without JavaScript it still goes there.
+// Opening starts the Turnstile widget and moves focus to the email field. A
+// second click, Close or Escape closes the form and returns focus to the link.
+// Nothing is sent until the form submits.
+for (const form of document.querySelectorAll("form[data-notify-form]")) {
+  const id = form.dataset.notifyForm;
+  const opener = document.getElementById(`notify-open-${id}`);
+  const email = form.querySelector('input[name="email"]');
+  const close = form.querySelector("[data-notify-close]");
+  if (!(opener && email && close)) continue;
+  const { start } = setupForm(form, {
+    url: notifyRoute(API_ORIGIN, id),
+    success: NOTIFY_SUCCESS,
+    resultText: notifyResultText,
+    deferred: true,
+    focusStatus: true,
+    body: (current) => ({ email: value(current, "email") }),
+  });
+  const show = (open) => {
+    form.hidden = !open;
+    opener.setAttribute("aria-expanded", String(open));
+  };
+  const hide = () => {
+    show(false);
+    opener.focus();
+  };
+  opener.addEventListener("click", (event) => {
+    // Never follow the newsletter link here: the form is the action.
+    event.preventDefault();
+    if (!form.hidden) {
+      hide();
+      return;
+    }
+    show(true);
+    start();
+    email.focus();
+  });
+  close.addEventListener("click", hide);
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hide();
+  });
 }

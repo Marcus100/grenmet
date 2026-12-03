@@ -17,8 +17,13 @@ const NEWSLETTER_DIGEST_FROM_VARS =
   /^\s+NEWSLETTER_DIGEST_ENABLED: \$\{\{ vars\.NEWSLETTER_DIGEST_ENABLED \}\}$/mu;
 const SELF_SIGNUP_FROM_VARS =
   /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
+const EVENTS_TURNSTILE_FROM_VARS =
+  /^\s+EVENTS_TURNSTILE_ENABLED: \$\{\{ vars\.EVENTS_TURNSTILE_ENABLED \}\}$/mu;
 const BILLING_LIVE_FROM_VARS =
   /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{\{ vars\.BILLING_STRIPE_LIVE_ENABLED \|\| 'false' \}\}$/mu;
+const PEPPER_RENDERED = /^EMAIL_HASH_PEPPER=".+"$/mu;
+const PEPPER_REQUIRED = /EMAIL_HASH_PEPPER is required/u;
+const WIPAY_FROM_SECRETS = /secrets\.PAYMENTS_WIPAY_/u;
 const BILLING_LIVE_IN_COMPOSE =
   /^\s+BILLING_STRIPE_LIVE_ENABLED: \$\{BILLING_STRIPE_LIVE_ENABLED:-false\}$/gmu;
 
@@ -211,6 +216,7 @@ test("staging and production pass integrations to the intended services", () => 
         SENTRY_CRONS_ENABLED: "true",
         NEWSLETTER_DIGEST_ENABLED: "true",
         BOOKINGS_SELF_SIGNUP_ENABLED: "true",
+        EVENTS_TURNSTILE_ENABLED: "true",
         AUTH_PRIVILEGED_MFA_MODE: "enforce",
         AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([
           `${Buffer.alloc(32, 3).toString("base64url")}=`,
@@ -419,6 +425,24 @@ test("staging and production pass integrations to the intended services", () => 
             name
           );
       }
+      // The Events claim bot check is an API route: only the api service reads it,
+      // and the events site gets the public site key its widget needs.
+      assert.equal(
+        model.services.api.environment.EVENTS_TURNSTILE_ENABLED,
+        "true"
+      );
+      for (const [name, service] of Object.entries(model.services)) {
+        if (name !== "api")
+          assert.equal(
+            service.environment?.EVENTS_TURNSTILE_ENABLED,
+            undefined,
+            name
+          );
+      }
+      assert.ok(
+        "NEXT_PUBLIC_TURNSTILE_SITE_KEY" in
+          model.services["web-events"].environment
+      );
       // Business self sign-up is an API route: only the api service reads it.
       assert.equal(
         model.services.api.environment.BOOKINGS_SELF_SIGNUP_ENABLED,
@@ -946,7 +970,9 @@ test("the live switch refuses anything but true or false", () => {
     });
     assert.notEqual(result.status, 0, value);
     assert.ok(
-      result.stderr.includes("BILLING_STRIPE_LIVE_ENABLED must be true or false"),
+      result.stderr.includes(
+        "BILLING_STRIPE_LIVE_ENABLED must be true or false"
+      ),
       result.stderr
     );
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
@@ -1170,10 +1196,61 @@ test("TRUSTED_WEB_SECRET is required, at least 32 characters and distinct, witho
 test("EMAIL_HASH_PEPPER is required, so the deploy stops before the API refuses to start", () => {
   const ok = renderWith({});
   assert.equal(ok.result.status, 0, ok.result.stderr);
-  assert.match(ok.rendered, /^EMAIL_HASH_PEPPER=".+"$/mu);
+  assert.match(ok.rendered, PEPPER_RENDERED);
   const { result } = renderWith({ EMAIL_HASH_PEPPER: "" });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /EMAIL_HASH_PEPPER is required/u);
+  assert.match(result.stderr, PEPPER_REQUIRED);
+});
+
+test("independent secrets must not share a value, and the error never echoes it", () => {
+  const shared = "shared-DO_NOT_ECHO-0123456789abcdefghijklmnop";
+  const fernet = `${Buffer.alloc(32, 7).toString("base64url")}=`;
+  const ok = renderWith({
+    CMS_DISTRIBUTION_SECRET: `${shared}-cms`,
+    AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+    ORG_SECRET_ENCRYPTION_KEYS: JSON.stringify([
+      `${Buffer.alloc(32, 9).toString("base64url")}=`,
+    ]),
+  });
+  assert.equal(ok.result.status, 0, ok.result.stderr);
+  for (const [change, named] of [
+    [{ PAYLOAD_SECRET: shared, SECRET_KEY: shared }, "PAYLOAD_SECRET"],
+    [{ EMAIL_HASH_PEPPER: shared, SECRET_KEY: shared }, "EMAIL_HASH_PEPPER"],
+    [
+      { EMAIL_HASH_PEPPER: shared, PAYLOAD_SECRET: shared },
+      "EMAIL_HASH_PEPPER",
+    ],
+    [
+      { CMS_DISTRIBUTION_SECRET: shared, PAYLOAD_SECRET: shared },
+      "CMS_DISTRIBUTION_SECRET",
+    ],
+    [
+      { WXWATCH_INGEST_TOKEN: shared, MONITORING_PROBE_TOKEN: shared },
+      "MONITORING_PROBE_TOKEN",
+    ],
+    [
+      { PAYLOAD_SECRET: shared, CMS_SSO_CLIENT_SECRET: shared },
+      "CMS_SSO_CLIENT_SECRET",
+    ],
+    [
+      {
+        AUTH_TOTP_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+        ORG_SECRET_ENCRYPTION_KEYS: JSON.stringify([fernet]),
+      },
+      "ORG_SECRET_ENCRYPTION_KEYS",
+    ],
+    [
+      { PAYSLIP_HMAC_KEYS: `k1:${shared}`, SECRET_KEY: shared },
+      "PAYSLIP_HMAC_KEYS",
+    ],
+  ]) {
+    const { result } = renderWith(change);
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(named), result.stderr);
+    assert.ok(result.stderr.includes("must differ"), result.stderr);
+    assert.equal(result.stderr.includes("DO_NOT_ECHO"), false);
+    assert.equal(result.stderr.includes(fernet), false);
+  }
 });
 
 test("TRUSTED_WEB_SECRET reaches the API and the visitor-forwarding web hosts only, from deploy.yml", () => {
@@ -1509,6 +1586,71 @@ test("the business self sign-up switch refuses anything but true or false", () =
     const { result } = render({ BOOKINGS_SELF_SIGNUP_ENABLED: value });
     assert.notEqual(result.status, 0, value);
     assert.ok(result.stderr.includes("BOOKINGS_SELF_SIGNUP_ENABLED"));
+  }
+});
+
+test("the Events Turnstile switch renders true only for true, false when unset or empty", () => {
+  for (const [value, expected] of [
+    [undefined, "false"],
+    ["", "false"],
+    ["false", "false"],
+    ["true", "true"],
+  ]) {
+    const { result, output } = render({ EVENTS_TURNSTILE_ENABLED: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "EVENTS_TURNSTILE_ENABLED"),
+      `EVENTS_TURNSTILE_ENABLED="${expected}"`,
+      String(value)
+    );
+  }
+});
+
+test("the Events Turnstile switch refuses anything but true or false", () => {
+  for (const value of ["yes", "1", "TRUE", "on", " true"]) {
+    const { result } = render({ EVENTS_TURNSTILE_ENABLED: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("EVENTS_TURNSTILE_ENABLED"));
+  }
+});
+
+test("deploy.yml passes the Events Turnstile switch from the GitHub environment", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, EVENTS_TURNSTILE_FROM_VARS);
+});
+
+test("the Events Turnstile hostnames are optional and kept as clean hostnames", () => {
+  for (const [value, expected] of [
+    [undefined, ""],
+    ["", ""],
+    ["events.barrels.gd", "events.barrels.gd"],
+    [
+      "events.barrels.gd, events.staging.barrels.gd",
+      "events.barrels.gd,events.staging.barrels.gd",
+    ],
+  ]) {
+    const { result, output } = render({ EVENTS_TURNSTILE_HOSTNAMES: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "EVENTS_TURNSTILE_HOSTNAMES"),
+      `EVENTS_TURNSTILE_HOSTNAMES="${expected}"`,
+      String(value)
+    );
+  }
+});
+
+test("the Events Turnstile hostnames refuse anything but hostnames", () => {
+  for (const value of [
+    "https://events.barrels.gd",
+    "events.barrels.gd/x",
+    "Events.Barrels.gd",
+    "events",
+    "events.barrels.gd,,x.gd",
+    "*.barrels.gd",
+  ]) {
+    const { result } = render({ EVENTS_TURNSTILE_HOSTNAMES: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("EVENTS_TURNSTILE_HOSTNAMES"));
   }
 });
 
@@ -1956,7 +2098,7 @@ test("deploy.yml passes the WiPay settings from GitHub variables, never from sec
       `${name} is not passed from vars`
     );
   }
-  assert.doesNotMatch(workflow, /secrets\.PAYMENTS_WIPAY_/u);
+  assert.doesNotMatch(workflow, WIPAY_FROM_SECRETS);
 });
 
 const CAP_DESK_CUTOVER_FROM_VARS =

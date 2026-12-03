@@ -23,6 +23,7 @@ vi.mock("./delete-account-form", () => ({
   DeleteAccountForm: () => <form aria-label="Delete form" />,
 }));
 
+import { ReauthNotice } from "@/components/reauth-notice";
 import DeleteAccountPage from "./page";
 
 const EVERY_SIGN_IN = /Every sign-in on every device/u;
@@ -57,6 +58,18 @@ describe("DeleteAccountPage", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not sign you out everywhere. Try again."
+    );
+  });
+
+  it("renders the notice exactly as the shared ReauthNotice does", async () => {
+    const { container } = render(
+      await DeleteAccountPage({
+        searchParams: Promise.resolve({ notice: "sign-out-failed" }),
+      })
+    );
+    const shared = render(<ReauthNotice value="sign-out-failed" />);
+    expect(container.querySelector('[role="alert"]')?.outerHTML).toBe(
+      shared.container.innerHTML
     );
   });
 

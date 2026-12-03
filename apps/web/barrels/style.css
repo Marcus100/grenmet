@@ -1,3 +1,12 @@
+/* Manrope, shipped with the site (SIL Open Font License: fonts/). One variable
+   file covers the weights in use: 400, 500, 600 and 800. */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+}
 * {
   box-sizing: border-box;
 }
@@ -11,6 +20,10 @@ body {
     var(--line-height-heading-md),
     env(safe-area-inset-top, 0px)
   );
+  padding-right: max(
+    clamp(var(--line-height-body-base), 4vw, 3rem),
+    env(safe-area-inset-right, 0px)
+  );
   padding-bottom: max(
     var(--line-height-heading-md),
     env(safe-area-inset-bottom, 0px)
@@ -21,16 +34,13 @@ body {
     clamp(var(--line-height-body-base), 4vw, 3rem),
     env(safe-area-inset-left, 0px)
   );
-  padding-right: max(
-    clamp(var(--line-height-body-base), 4vw, 3rem),
-    env(safe-area-inset-right, 0px)
-  );
   margin: 0;
-  font-family: var(--brand-font-sans);
+  font-family: var(--barrels-font-sans);
   font-size: var(--font-size-body-base);
+  font-weight: var(--barrels-weight-regular);
   line-height: var(--line-height-body-base);
-  color: var(--brand-text-inverse);
-  background: var(--brand-text-primary);
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
 }
 /* One centred column for the header, the page and the footer. */
 .site-header,
@@ -47,15 +57,21 @@ footer {
   gap: var(--line-height-body-base);
 }
 header {
-  font-weight: 600;
+  font-weight: var(--barrels-weight-semibold);
+}
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: var(--barrels-tracking-heading);
 }
 .location,
 footer,
 .byline {
-  color: var(--brand-border);
+  color: var(--barrels-muted);
 }
 .location {
-  font-weight: 400;
+  font-weight: var(--barrels-weight-regular);
 }
 main {
   flex: 1;
@@ -64,7 +80,8 @@ main {
 }
 .eyebrow {
   font-size: var(--font-size-body);
-  color: var(--brand-accent);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-link);
 }
 h1 {
   margin-block: var(--line-height-body-base);
@@ -73,7 +90,7 @@ h1 {
     8vw,
     calc(var(--font-size-heading-lg) * 3)
   );
-  font-weight: 600;
+  font-weight: var(--barrels-weight-heading);
   line-height: 1;
   text-wrap: balance;
 }
@@ -89,10 +106,16 @@ a {
   text-underline-offset: 0.3em;
 }
 a:hover {
-  color: var(--brand-accent);
+  color: var(--barrels-link);
+  text-decoration-thickness: 0.14em;
+}
+/* Links in the page body are the link blue; header and footer links stay
+   quiet and turn blue on hover. */
+main a {
+  color: var(--barrels-link);
 }
 a:focus-visible {
-  outline: medium solid var(--brand-accent);
+  outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
 }
 footer {
@@ -104,7 +127,35 @@ footer {
   justify-content: space-between;
 }
 .brand {
+  gap: 0;
   padding-block: 0;
+  text-decoration: none;
+}
+/* The lockup: the Bands mark, then the word. The outer bars take the text
+   colour and the middle bar the brand blue, so both follow the theme. */
+.brand-mark {
+  width: var(--line-height-nav);
+  height: var(--line-height-nav);
+  margin-right: var(--font-size-micro);
+}
+.brand-mark-bar {
+  fill: currentColor;
+}
+.brand-mark-band {
+  fill: var(--barrels-blue);
+}
+.wordmark {
+  font-size: var(--font-size-nav);
+  font-weight: var(--barrels-weight-heading);
+  line-height: var(--line-height-nav);
+  letter-spacing: var(--barrels-tracking-wordmark);
+}
+.brand-divider {
+  margin-inline: var(--font-size-caption);
+  color: var(--barrels-muted);
+}
+.brand:hover {
+  color: inherit;
 }
 .nav-list {
   display: flex;
@@ -118,8 +169,8 @@ footer {
   position: absolute;
   left: var(--line-height-body-base);
   padding: var(--line-height-caption) var(--line-height-body-base);
-  color: var(--brand-text-primary);
-  background: var(--brand-text-inverse);
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue);
   transform: translateY(-200%);
 }
 .skip-link:focus {
@@ -131,26 +182,27 @@ footer {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--line-height-body-base);
 }
-/* Reading measure for running text; the headline and grids use the full
-   container width. */
-.hero > .lead,
-.section > p,
-.section > .subhead {
-  max-width: calc(var(--line-height-heading-lg) * 18);
-}
 .section {
   margin-top: calc(var(--line-height-heading-lg) * 2);
 }
 .section h2 {
   margin: 0;
   font-size: var(--font-size-heading-md);
-  font-weight: 600;
+  font-weight: var(--barrels-weight-heading);
   line-height: var(--line-height-heading-md);
 }
 .lead {
   font-size: var(--font-size-heading-sm);
   line-height: var(--line-height-heading-sm);
-  color: var(--brand-text-inverse);
+  color: var(--barrels-muted);
+}
+/* Desktop steps the lead up one size (the rest of the desktop rules are at
+   the end of the file). */
+@media (min-width: 64rem) {
+  .lead {
+    font-size: var(--font-size-heading-base);
+    line-height: var(--line-height-heading-base);
+  }
 }
 .actions {
   display: flex;
@@ -163,33 +215,34 @@ button {
   display: inline-flex;
   padding: var(--line-height-caption) var(--line-height-heading-lg);
   font: inherit;
-  font-weight: 600;
-  color: var(--brand-text-primary);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-on-blue);
   text-decoration: none;
   cursor: pointer;
-  background: var(--brand-text-inverse);
+  background: var(--barrels-blue);
   border: 0;
   border-radius: var(--line-height-heading-lg);
 }
 .button-link:hover,
 button:hover {
-  color: var(--brand-text-primary);
-  background: var(--brand-accent);
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue-hover);
 }
+/* The one blue is for the main action; a second action is an outline. */
 .button-link-quiet {
-  color: inherit;
+  color: var(--barrels-ink);
   background: transparent;
   border: thin solid currentColor;
 }
 .button-link-quiet:hover {
-  color: var(--brand-text-primary);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
 }
 button:disabled {
   cursor: progress;
   opacity: 0.6;
 }
-/* Light panels on the dark page. Every panel sets its own dark text colour,
-   because the body text is inverse. */
+/* Mist panels on the page ground. Every panel sets its own text colour. */
 /* Grids: 1 column on phones, 2 from 40rem, 3 from 64rem. The four-item lists
    (.cards-four) go to 4 columns from 80rem so each row is complete. */
 .cards {
@@ -223,9 +276,9 @@ button:disabled {
   gap: var(--line-height-caption);
   align-content: start;
   padding: var(--line-height-body-base);
-  color: var(--brand-text-primary);
-  background: var(--brand-surface-panel);
-  border: thin solid var(--brand-border);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
   border-radius: calc(var(--radius) * 3);
 }
 .card h2,
@@ -233,45 +286,43 @@ button:disabled {
 .card h4 {
   margin: 0;
   font-size: var(--font-size-heading-sm);
-  font-weight: 600;
+  font-weight: var(--barrels-weight-heading);
   line-height: var(--line-height-heading-sm);
 }
 .card p {
   margin: 0;
-  color: var(--brand-text-secondary);
+  color: var(--barrels-muted);
 }
-/* Links on a light panel keep dark text on hover and a dark focus ring:
-   the page-wide accent colour would fail contrast here. */
+/* Links on a panel are the link blue, which meets AA on mist too. */
 .card a {
   justify-self: start;
   padding-inline: 0;
-  font-weight: 600;
-  color: var(--brand-text-primary);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-link);
 }
 .card a:hover {
-  color: var(--brand-text-primary);
-  text-decoration: underline;
+  color: var(--barrels-link);
   background: transparent;
 }
 .card a:focus-visible {
-  outline-color: var(--brand-primary);
+  outline-color: var(--barrels-focus);
 }
 .status {
   justify-self: start;
   padding: 0 var(--line-height-caption);
   font-size: var(--font-size-caption);
-  font-weight: 600;
+  font-weight: var(--barrels-weight-semibold);
   line-height: var(--line-height-heading-md);
   border-radius: var(--line-height-heading-lg);
 }
 .card .status-live {
-  color: var(--brand-text-inverse);
-  background: var(--brand-primary);
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue);
 }
 .card .status-soon {
-  color: var(--brand-text-primary);
-  background: var(--brand-surface-muted);
-  border: thin solid var(--brand-border);
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-line);
 }
 .chips {
   display: flex;
@@ -283,26 +334,35 @@ button:disabled {
 }
 .chips li {
   padding: var(--line-height-caption) var(--line-height-body-base);
-  color: var(--brand-text-inverse);
-  border: thin solid var(--brand-border);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
   border-radius: var(--line-height-heading-lg);
 }
 .subhead {
   margin: calc(var(--line-height-heading-lg) * 2) 0 0;
   font-size: var(--font-size-heading-sm);
-  font-weight: 600;
+  font-weight: var(--barrels-weight-heading);
   line-height: var(--line-height-heading-sm);
-  color: var(--brand-accent);
+  color: var(--barrels-ink);
 }
 .subhead + .cards {
   margin-top: var(--line-height-body-base);
 }
+/* Reading measure for running text; the headline and grids use the full
+   container width. It follows the plain .lead and .subhead rules so
+   selectors stay in rising order of specificity. */
+.hero > .lead,
+.section > p,
+.section > .subhead {
+  max-width: calc(var(--line-height-heading-lg) * 18);
+}
 .suited {
   font-size: var(--font-size-body-sm);
-  color: var(--brand-text-secondary);
+  color: var(--barrels-muted);
 }
 .suited span {
-  font-weight: 600;
+  font-weight: var(--barrels-weight-semibold);
 }
 .form {
   display: grid;
@@ -314,7 +374,7 @@ button:disabled {
   gap: var(--line-height-caption);
 }
 .field label {
-  font-weight: 600;
+  font-weight: var(--barrels-weight-semibold);
 }
 .field input,
 .field textarea {
@@ -322,36 +382,36 @@ button:disabled {
   min-height: 44px;
   padding: var(--line-height-caption) var(--line-height-body-base);
   font: inherit;
-  color: var(--brand-text-primary);
-  background: var(--brand-surface-secondary);
-  border: thin solid var(--brand-border);
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-field-line);
   border-radius: var(--radius);
 }
 .field input[aria-invalid="true"],
 .field textarea[aria-invalid="true"] {
-  border-color: var(--status-negative);
+  border-color: var(--barrels-negative);
 }
 .field input:focus-visible,
 .field textarea:focus-visible,
 button:focus-visible {
-  outline: medium solid var(--brand-accent);
+  outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
 }
 .hint,
 .form-note {
   margin: 0;
   font-size: var(--font-size-body-sm);
-  color: var(--brand-border);
+  color: var(--barrels-muted);
 }
-/* Messages sit on the navy page: the text is white (AA), and a coloured rule
+/* Messages sit on the page ground: the text is ink (AA), and a coloured rule
    carries the tone. The message text itself says what happened. */
 .error {
   padding-left: var(--line-height-caption);
   margin: 0;
   font-size: var(--font-size-body-sm);
-  font-weight: 600;
-  color: var(--brand-text-inverse);
-  border-left: medium solid var(--status-negative);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-ink);
+  border-left: medium solid var(--barrels-negative);
 }
 .form-status {
   min-height: 1lh;
@@ -360,11 +420,18 @@ button:focus-visible {
 .form-status.success,
 .form-status.error {
   padding-left: var(--line-height-caption);
-  color: var(--brand-text-inverse);
-  border-left: medium solid var(--status-positive);
+  color: var(--barrels-ink);
+  border-left: medium solid var(--barrels-positive);
 }
 .form-status.error {
-  border-left-color: var(--status-negative);
+  border-left-color: var(--barrels-negative);
+}
+/* The result line takes focus after a submit (Notify me, #2495). It is not
+   interactive and gets focus from script, so the ring shows on any focus, in
+   both themes, rather than only after a keyboard interaction. */
+.form-status:focus {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: var(--font-size-caption);
 }
 /* Honeypot: off-screen for people, present in the DOM for bots. */
 .hp {
@@ -386,7 +453,7 @@ button:focus-visible {
     );
   }
   .location,
-  .brand > span[aria-hidden] {
+  .brand-divider {
     display: none;
   }
 }
@@ -395,17 +462,17 @@ button:focus-visible {
   position: fixed;
   bottom: calc(var(--line-height-body-base) + env(safe-area-inset-bottom, 0px));
   left: calc(var(--line-height-body-base) + env(safe-area-inset-left, 0px));
-  color: var(--brand-text-primary);
-  background: var(--brand-surface);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
   box-shadow: var(--brand-shadow-card);
 }
 .privacy-card {
   right: calc(var(--line-height-body-base) + env(safe-area-inset-right, 0px));
   max-width: calc(var(--line-height-heading-lg) * 12);
   padding: var(--line-height-body-base);
-  color: var(--brand-text-inverse);
-  background: var(--brand-text-primary);
-  border: thin solid var(--brand-border);
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-line);
   border-radius: calc(var(--radius) * 3);
 }
 .privacy-card[hidden],
@@ -444,8 +511,8 @@ button:focus-visible {
 }
 .privacy-actions button {
   padding-block: var(--line-height-caption);
-  color: var(--brand-text-primary);
-  background: var(--brand-text-inverse);
+  color: var(--barrels-ground);
+  background: var(--barrels-ink);
   border-radius: var(--line-height-heading-lg);
 }
 .privacy-actions button:disabled {
@@ -455,23 +522,30 @@ button:focus-visible {
 .privacy-open {
   padding: var(--font-size-caption) var(--line-height-body-base);
   font-size: var(--font-size-caption);
+  border: thin solid var(--barrels-field-line);
   border-radius: var(--line-height-heading-lg);
+}
+.privacy-open:hover {
+  color: var(--barrels-ink);
+  background: var(--barrels-line);
 }
 .privacy-actions button:focus-visible,
 .privacy-open:focus-visible {
-  outline: medium solid var(--brand-accent);
+  outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
 }
 /* Keep the footer clear of the fixed privacy button. */
 body:has(.privacy-open:not([hidden])) {
   /* The button itself rises by the bottom inset, so the clearance adds it. */
   padding-bottom: calc(
-    var(--line-height-heading-lg) * 3 + env(safe-area-inset-bottom, 0px)
+    var(--line-height-heading-lg) *
+    3 +
+    env(safe-area-inset-bottom, 0px)
   );
 }
 
 #analytics-decline {
-  color: inherit;
+  color: var(--barrels-ink);
   background: transparent;
   border: thin solid currentColor;
 }
@@ -490,11 +564,11 @@ body:has(.privacy-open:not([hidden])) {
    widths step the type up through the existing scale; no new colours. */
 @media (min-width: 64rem) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "eyebrow eyebrow"
       "title title"
       "lead actions";
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: calc(var(--line-height-heading-lg) * 2);
     align-items: end;
   }
@@ -511,10 +585,6 @@ body:has(.privacy-open:not([hidden])) {
     grid-area: actions;
     justify-self: end;
   }
-  .lead {
-    font-size: var(--font-size-heading-base);
-    line-height: var(--line-height-heading-base);
-  }
   .section h2 {
     font-size: var(--font-size-heading-lg);
     line-height: var(--line-height-heading-lg);
@@ -526,5 +596,221 @@ body:has(.privacy-open:not([hidden])) {
   footer {
     font-size: var(--font-size-body-sm);
     line-height: var(--line-height-body-sm);
+  }
+}
+/* The store home (#2475, layout C): search, one featured card, live apps as
+   rows, coming-soon cards. App tiles carry the colour; tile colours follow
+   the launcher's choice per app, mapped onto the lane tokens. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.store-search {
+  display: grid;
+  gap: var(--line-height-caption);
+  max-width: 32rem;
+}
+.store-search label {
+  font-weight: var(--barrels-weight-semibold);
+}
+.store-search input {
+  padding: var(--line-height-caption) var(--line-height-body-base);
+  font: inherit;
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-field-line);
+  border-radius: var(--line-height-heading-lg);
+}
+.store-search input:focus-visible {
+  outline: 2px solid var(--barrels-focus);
+  outline-offset: 2px;
+}
+.hero > .store-search {
+  grid-column: 1 / -1;
+}
+.no-match {
+  margin: 0;
+  font-weight: var(--barrels-weight-semibold);
+}
+.empty {
+  margin: 0;
+  color: var(--barrels-muted);
+}
+.app-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--line-height-heading-lg) * 2);
+  height: calc(var(--line-height-heading-lg) * 2);
+  border-radius: calc(var(--radius) * 3);
+}
+.app-tile svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app-tile-blue {
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue);
+}
+.app-tile-green {
+  color: var(--barrels-on-blue);
+  background: var(--barrels-positive);
+}
+.app-tile-red {
+  color: var(--barrels-on-blue);
+  background: var(--barrels-negative);
+}
+.app-tile-ink {
+  color: var(--barrels-ground);
+  background: var(--barrels-ink);
+}
+.app-tile-mist,
+.app-tile-neutral {
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+}
+.featured-card {
+  display: grid;
+  gap: var(--line-height-caption);
+  padding: var(--line-height-heading-lg);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+  border-radius: calc(var(--radius) * 4);
+}
+.featured-card h3 {
+  margin: 0;
+  font-size: var(--font-size-heading-md);
+  font-weight: var(--barrels-weight-heading);
+  line-height: var(--line-height-heading-md);
+  letter-spacing: var(--barrels-tracking-heading);
+}
+.featured-card p {
+  margin: 0;
+}
+.featured-card .eyebrow {
+  color: var(--barrels-link);
+}
+.store-group {
+  display: grid;
+  gap: var(--line-height-caption);
+}
+.store-group h3 {
+  margin: var(--line-height-body-base) 0 0;
+  font-size: var(--font-size-body-base);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-muted);
+}
+.app-rows,
+.soon-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--line-height-caption);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.app-row {
+  display: flex;
+  gap: var(--line-height-body-base);
+  align-items: center;
+  padding: var(--line-height-caption) 0;
+  color: var(--barrels-ink);
+  border-bottom: thin solid var(--barrels-line);
+}
+.app-text {
+  flex: 1;
+  min-width: 0;
+}
+.app-row h4,
+.soon-card h4 {
+  margin: 0;
+  font-size: var(--font-size-body-base);
+  font-weight: var(--barrels-weight-heading);
+}
+.app-row p,
+.soon-card p {
+  margin: 0;
+  color: var(--barrels-muted);
+}
+.app-row .app-action {
+  flex: none;
+  padding-inline: var(--line-height-body-base);
+}
+.soon-card {
+  display: grid;
+  gap: var(--line-height-caption);
+  align-content: start;
+  justify-items: start;
+  padding: var(--line-height-body-base);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+  border-radius: calc(var(--radius) * 3);
+}
+.soon-card .status-soon {
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-line);
+}
+.soon-card .button-link-quiet:hover {
+  background: var(--barrels-ground);
+}
+/* Notify me (#2495): the inline form on a coming-soon card, opened by its link.
+   Its own display rule would override [hidden], so the hidden state is explicit. */
+.notify-form {
+  display: grid;
+  gap: var(--line-height-caption);
+  width: 100%;
+  color: var(--barrels-ink);
+}
+.notify-form .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line-height-caption);
+}
+.notify-form .form-note,
+.notify-form .form-status {
+  color: var(--barrels-muted);
+}
+.notify-form .form-status.success,
+.notify-form .form-status.error {
+  color: var(--barrels-ink);
+}
+.app-row[hidden],
+.soon-card[hidden],
+.store-group[hidden],
+.no-match[hidden],
+.notify-form[hidden] {
+  display: none;
+}
+.business {
+  padding: var(--line-height-heading-lg);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border-radius: calc(var(--radius) * 4);
+}
+@media (min-width: 40rem) {
+  .soon-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .app-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: calc(var(--line-height-heading-lg) * 2);
+  }
+  .soon-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

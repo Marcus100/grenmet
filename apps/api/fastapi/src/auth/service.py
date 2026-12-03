@@ -7,7 +7,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import placeholders
+from src.auth import breached_passwords, placeholders
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.assignments import (
     audit_assignment,
@@ -349,6 +349,7 @@ async def update_password(
         raise AppException("Incorrect password", 400)
     if current_password == new_password:
         raise AppException("New password must be different from current password", 400)
+    await breached_passwords.refuse_if_breached(new_password)
     await set_password(session=session, user=user, new_password=new_password)
 
 

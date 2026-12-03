@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -32,10 +32,11 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 const API = "http://localhost:8000/api/v1";
+const DONE_COUNT = /of 4 done/u;
 const PROFILE = {
   email: "kezia@example.com",
   first_name: "kezia",
@@ -53,30 +54,48 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const USER = {
-  created_at: "2026-10-07T08:00:00Z",
-  email: "kezia@example.com",
-  first_name: "kezia",
-  full_name: "kezia",
-  id: "11111111-1111-4111-8111-111111111111",
-  last_name: "",
-  registration_pending: false,
-  updated_at: "2026-10-07T08:00:00Z",
-  username: "kezia",
-};
-
 function serve(profile: Response, photo: Response): void {
   server.use(
     http.get(`${API}/auth/users/me/profile`, () => profile),
-    http.get(`${API}/auth/users/me`, () => HttpResponse.json(USER)),
     http.get(`${API}/profile-images/me`, () => photo)
   );
 }
 
 const NO_PHOTO = () => HttpResponse.json({ detail: "none" }, { status: 404 });
 
+const COMPLETE = {
+  ...PROFILE,
+  first_name: "Kezia",
+  last_name: "Mitchell",
+  name_is_placeholder: false,
+  phone: "+14734401234",
+};
+const PHOTO = () =>
+  HttpResponse.json({
+    sizes: [256],
+    updated_at: "2026-11-01T10:00:00Z",
+    user_id: "11111111-1111-4111-8111-111111111111",
+    version: "v7",
+  });
+
+const CARD_GROUPS = [
+  "Personal info",
+  "Security & sign-in",
+  "Bookings & tickets",
+  "Organisations & roles",
+  "Data & privacy",
+];
+const PERSONAL_INFO_ROW = /^Personal info/u;
+const APPEARANCE_ROW = /^Appearance/u;
+
+function headings(): (string | null)[] {
+  return screen
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent);
+}
+
 describe("AccountHomePage", () => {
-  it("puts the checklist above the photo and hides a made-up name", async () => {
+  it("shows the remaining steps above the cards while the profile is incomplete", async () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
 
     render(await AccountHomePage());
@@ -85,29 +104,55 @@ describe("AccountHomePage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "kezia@example.com" })
     ).toBeInTheDocument();
-    const headings = screen
-      .getAllByRole("heading", { level: 2 })
-      .map((heading) => heading.textContent);
-    expect(headings).toEqual([
-      "Personal info",
-      "Security & sign-in",
-      "Bookings & tickets",
-      "Organisations & roles",
-      "Data & privacy",
-      "Finish your profile",
-      "Profile photo",
-      "Appearance",
-      "Details",
-    ]);
+    expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
     expect(screen.getByText("1 of 4 done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add your name" })).toHaveAttribute(
+      "href",
+      "/profile/name"
+    );
+    expect(
+      screen.getByRole("link", { name: "Add a phone number" })
+    ).toHaveAttribute("href", "/profile/phone");
     expect(screen.getByRole("link", { name: "Add a photo" })).toHaveAttribute(
       "href",
-      "#profile-photo"
+      "/profile#profile-photo"
     );
-    // Home: edit-photo badge, search, shortcut chips and every row a link.
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("shows no checklist once the profile is complete", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Kezia Mitchell" })
+    ).toBeInTheDocument();
+    expect(headings()).toEqual(CARD_GROUPS);
+    expect(screen.queryByText("Profile complete")).toBeNull();
+    expect(screen.queryByText(DONE_COUNT)).toBeNull();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the hero, search, shortcuts and cards, and nothing to fill in", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
+
+    render(await AccountHomePage());
+
+    // The edit-photo badge and the Personal info row open the new page.
     expect(screen.getByRole("link", { name: "Edit photo" })).toHaveAttribute(
       "href",
-      "/#profile-photo"
+      "/profile#profile-photo"
+    );
+    expect(
+      within(screen.getByRole("region", { name: "Personal info" })).getByRole(
+        "link",
+        { name: PERSONAL_INFO_ROW }
+      )
+    ).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: APPEARANCE_ROW })).toHaveAttribute(
+      "href",
+      "/appearance"
     );
     expect(
       screen.getAllByRole("searchbox", { name: "Search your Barrels account" })
@@ -125,56 +170,70 @@ describe("AccountHomePage", () => {
     }
     expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
-    expect(document.getElementById("profile-photo")).toContainElement(
-      screen.getByRole("heading", { level: 2, name: "Profile photo" })
-    );
-    expect(reportError).not.toHaveBeenCalled();
+
+    // Moved off home (#2476): the photo editor, the theme and the details.
+    expect(document.getElementById("profile-photo")).toBeNull();
+    expect(document.getElementById("appearance")).toBeNull();
+    expect(screen.queryByLabelText("Upload photo")).toBeNull();
+    expect(screen.queryByLabelText("Replace photo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Light" })).toBeNull();
+    expect(screen.queryByText("Member since")).toBeNull();
+    expect(screen.queryByText("Username")).toBeNull();
   });
 
-  it("says what was saved from a fixed code and echoes nothing else", async () => {
-    serve(
-      HttpResponse.json({
-        ...PROFILE,
-        first_name: "Kezia",
-        last_name: "Mitchell",
-        name_is_placeholder: false,
-      }),
-      NO_PHOTO()
-    );
+  it("marks Home in the navigation and lists Personal info beside it", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(
-      await AccountHomePage({
-        searchParams: Promise.resolve({ saved: "name" }),
-      })
-    );
+    render(await AccountHomePage());
 
-    expect(screen.getByRole("status")).toHaveTextContent("Name saved.");
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Kezia Mitchell" })
-    ).toBeInTheDocument();
-    cleanup();
-
-    serve(HttpResponse.json(PROFILE), NO_PHOTO());
-    render(
-      await AccountHomePage({
-        searchParams: Promise.resolve({ saved: "<b>anything</b>" }),
-      })
+    const nav = within(screen.getByRole("navigation", { name: "Account" }));
+    expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "aria-current",
+      "page"
     );
+    expect(nav.getByRole("link", { name: "Personal info" })).toHaveAttribute(
+      "href",
+      "/profile"
+    );
+    // The home page itself offers no "Account home" link back to itself.
+    expect(screen.queryByRole("link", { name: "Account home" })).toBeNull();
+  });
+
+  it("no longer shows a saved line: that belongs to Personal info", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(screen.queryByText("Name saved.")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("reports a profile that cannot be read and still shows the photo block", async () => {
+  it("keeps the checklist when the photo could not be checked", async () => {
+    serve(
+      HttpResponse.json(COMPLETE),
+      HttpResponse.json({ detail: "boom" }, { status: 500 })
+    );
+
+    render(await AccountHomePage());
+
+    expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
+    expect(
+      screen.getByText("We could not check your photo just now.")
+    ).toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      "account-profile-photo"
+    );
+  });
+
+  it("reports a profile that cannot be read and still shows the cards", async () => {
     serve(HttpResponse.json({ detail: "boom" }, { status: 500 }), NO_PHOTO());
 
     render(await AccountHomePage());
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "We could not load your profile just now."
-    );
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Profile photo" })
-    ).toBeInTheDocument();
+    // Whether anything is left to do is unknown, so no checklist is shown.
+    expect(headings()).toEqual(CARD_GROUPS);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
       "account-profile"

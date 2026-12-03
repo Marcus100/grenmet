@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  SunMoon,
   Ticket,
   Trash2,
   UserRound,
@@ -20,7 +21,14 @@ import {
 
 /** The account's top-level sections, in navigation order. */
 export const ACCOUNT_SECTIONS = [
-  { href: "/", icon: Home, label: "Home", section: "profile", tone: "primary" },
+  { href: "/", icon: Home, label: "Home", section: "home", tone: "primary" },
+  {
+    href: "/profile",
+    icon: UserRound,
+    label: "Personal info",
+    section: "profile",
+    tone: "info",
+  },
   {
     href: "/security",
     icon: ShieldCheck,
@@ -80,6 +88,27 @@ export const ACCOUNT_SECTIONS = [
 
 export type AccountSection = (typeof ACCOUNT_SECTIONS)[number]["section"];
 
+/** The "Personal info" page: photo, name, email, phone, username, member since. */
+export const PERSONAL_INFO_HREF = "/profile";
+
+/** The id of the photo block on the "Personal info" page. */
+export const PROFILE_PHOTO_ANCHOR = "profile-photo";
+
+/** The photo block, from any page. */
+export const PROFILE_PHOTO_HREF = `${PERSONAL_INFO_HREF}#${PROFILE_PHOTO_ANCHOR}`;
+
+/** The theme choice. It sits with the other preferences, beside notifications. */
+export const APPEARANCE_HREF = "/appearance";
+
+/**
+ * Places that used to be on the home page, by their old `/#…` fragment. The
+ * home page sends an old link on (`LegacyHomeAnchor`), so bookmarks keep working.
+ */
+export const LEGACY_HOME_ANCHORS: Readonly<Record<string, string>> = {
+  appearance: APPEARANCE_HREF,
+  [PROFILE_PHOTO_ANCHOR]: PROFILE_PHOTO_HREF,
+};
+
 /** Where the footer links go. The pages live on the Barrels company site. */
 export const FOOTER_LINKS = [
   { href: "https://barrels.gd/privacy", label: "Privacy" },
@@ -134,9 +163,9 @@ export function accountGroups(
       label: "Personal info",
       rows: [
         {
-          href: "/#profile-photo",
+          href: PERSONAL_INFO_HREF,
           icon: UserRound,
-          summary: "Your name, phone number and photo",
+          summary: "Your photo, name, email and phone number",
           title: "Personal info",
           tone: "primary",
         },
@@ -237,6 +266,13 @@ export function accountGroups(
           title: "Notification preferences",
           tone: "info",
         },
+        {
+          href: APPEARANCE_HREF,
+          icon: SunMoon,
+          summary: "Light, dark, or follow this device",
+          title: "Appearance",
+          tone: "neutral",
+        },
       ],
     },
   ];
@@ -260,8 +296,9 @@ export interface SearchEntry {
 
 export const SEARCH_INDEX: readonly SearchEntry[] = [
   {
-    href: "/",
-    keywords: "profile name phone photo picture avatar details username",
+    href: PERSONAL_INFO_HREF,
+    keywords:
+      "profile name email phone photo picture avatar details username member since",
     title: "Personal info",
   },
   {
@@ -275,7 +312,7 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     title: "Change your phone number",
   },
   {
-    href: "/#profile-photo",
+    href: PROFILE_PHOTO_HREF,
     keywords: "profile photo picture avatar upload",
     title: "Profile photo",
   },
@@ -341,8 +378,8 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     title: "Delete my account",
   },
   {
-    href: "/#appearance",
-    keywords: "theme dark light mode appearance",
-    title: "Theme: light, dark or system",
+    href: APPEARANCE_HREF,
+    keywords: "theme dark light mode appearance preferences",
+    title: "Appearance: light, dark or system",
   },
 ];

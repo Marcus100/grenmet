@@ -20,6 +20,7 @@ import {
   parseStatus,
 } from "@/lib/organisation-form";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // Server actions only validate and proxy to FastAPI, which re-checks that the
 // caller is a superuser and owns every business rule.
@@ -39,10 +40,14 @@ async function perform(
   success: NoticeCode,
   run: () => Promise<unknown>
 ): Promise<never> {
-  let notice: NoticeCode = success;
+  let notice: NoticeCode | typeof STEP_UP_NOTICE = success;
   try {
     await run();
   } catch (error) {
+    // ADR-0070: the page shows the code form; the action is not repeated for them.
+    if (stepUpRequired(error)) {
+      redirect(`${detailPath(id)}?notice=${STEP_UP_NOTICE}`);
+    }
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     notice = noticeForStatus(error.status);

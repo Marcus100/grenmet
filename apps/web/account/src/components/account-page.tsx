@@ -73,6 +73,7 @@ export async function AccountPage({
   }
   return (
     <AccountShell
+      backToHome
       current={current}
       email={session.email}
       name={session.name}

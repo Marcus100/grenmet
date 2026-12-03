@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import test, { before } from "node:test";
 import { NOINDEX_ROBOTS } from "./build.mjs";
+import {
+  awaitingToken,
+  NOTIFY_SUCCESS,
+  notifyResultText,
+  notifyRoute,
+  withToken,
+} from "./form-logic.mjs";
 
-// Every test below reads dist/, so build it first (with no Turnstile key, the
-// default state) instead of relying on a previous run having left it behind.
+// Every test below reads dist/, so build it first. A test key is used so the
+// Notify me forms are built; the no-key build is tested on its own.
+const BUILD = new URL("./build.mjs", import.meta.url).pathname;
+const TEST_SITE_KEY = "0xTESTKEY";
+const buildWith = (key) => execFileSync("node", [BUILD, key]);
 before(() => {
-  execFileSync("node", [new URL("./build.mjs", import.meta.url).pathname, ""]);
+  buildWith(TEST_SITE_KEY);
 });
 
 const HIDDEN_PRIVACY_CARD = /<section[^>]*hidden[^>]*id="analytics-settings"/su;
@@ -28,11 +38,8 @@ const NEWSLETTER_LABEL = /<label for="newsletter-email">/u;
 const GOOGLE_TAG_MANAGER = /googletagmanager/iu;
 const CLOUDFLARE_CHALLENGES = /challenges\.cloudflare\.com/iu;
 const NOT_FOUND_TITLE = /<h1>Page not found<\/h1>/u;
-const COMING_SOON_LIST =
-  /<h[23][^>]*id="(?:soon-products|soon-title)"[^>]*>Coming soon<\/h[23]>[\s\S]*?<\/ul>/u;
-const HREF_ATTRIBUTE = /href=/u;
 const COMING_SOON_LINE =
-  /Coming soon \(no public site yet\): Barrels Business/u;
+  /Coming soon \(no public site yet\): .*Barrels Business/u;
 const BABYDOLL_NAME = /babydoll/iu;
 const CONTACT_FIELD = /"(telephone|email|address)"/u;
 const TITLE_TAG = /<title>([^<]+)<\/title>/u;
@@ -42,8 +49,8 @@ const DESCRIPTION_TAG_LONG =
   /<meta\s+content="[^"]{40,}"\s+name="description"/u;
 const VAGUE_LINK = /<a[^>]*>\s*(here|click here|read more|more)\s*<\/a>/iu;
 const CARD_RULE = /\.card \{[^}]*\}/u;
-const TEXT_PRIMARY_DECL = /color: var\(--brand-text-primary\)/u;
-const PANEL_BG_DECL = /background: var\(--brand-surface-panel\)/u;
+const TEXT_PRIMARY_DECL = /color: var\(--barrels-ink\)/u;
+const PANEL_BG_DECL = /background: var\(--barrels-mist\)/u;
 const CANONICAL_LINK = /<link href="([^"]+)" rel="canonical">/u;
 
 // Module-level patterns for the layout and legal-page checks.
@@ -61,7 +68,7 @@ const PADDING_BOTTOM_HEADING =
 const PADDING_TOP_BODY =
   /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
 const PADDING_BOTTOM_PRIVACY =
-  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\) \* 3 \+ env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*3\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
 const LEGAL_H1 = /<h1>(Terms of service|Privacy policy)<\/h1>/u;
 const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
@@ -70,7 +77,7 @@ const TRAILING_SLASH = /\/$/u;
 const PAGES = [
   "index.html",
   "services/index.html",
-  "products/index.html",
+  "work-with-us/index.html",
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
@@ -149,8 +156,8 @@ test("every page is built from the shared partials and exists in dist", () => {
   }
 });
 
-test("home page says who Barrels is and keeps the client boundary accurate", () => {
-  const html = read("index.html");
+test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
+  const html = read("work-with-us/index.html");
   assert.ok(html.includes("software-led technology company"));
   assert.ok(html.includes("Grenada Airports Authority"));
   assert.ok(html.includes("Grenada Meteorological Service"));
@@ -317,7 +324,7 @@ test("no third-party script is loaded by the forms or the status page", () => {
   }
 });
 
-test("all stylesheet tokens resolve from the shared foundation", () => {
+test("all stylesheet tokens resolve from the shared foundation or the Barrels lane", () => {
   const css = read("style.css");
   const tokens = read("tokens.css");
   for (const [, token] of css.matchAll(CSS_VARIABLE))
@@ -378,6 +385,11 @@ test("CSP allows the cookieless Cloudflare Web Analytics beacon the edge injects
     ),
     "connect-src allows the beacon endpoint"
   );
+  // The beacon posts to the same-origin path /cdn-cgi/rum.
+  assert.ok(
+    directiveSources(csp, "connect-src").includes("'self'"),
+    "connect-src allows same-origin /cdn-cgi/rum"
+  );
 });
 
 test("CSP allows Cloudflare Turnstile for scripts, frames and connections only", () => {
@@ -404,7 +416,7 @@ test("CSP allows Cloudflare Turnstile for scripts, frames and connections only",
 test("forms send a Turnstile token only when a site key is configured", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes('from "./turnstile-config.mjs"'));
-  assert.ok(forms.includes("turnstile_token"));
+  assert.ok(read("form-logic.mjs").includes("turnstile_token"));
   const turnstileScripts = (forms.match(URL_IN_TEXT) ?? [])
     .filter((candidate) => URL.canParse(candidate))
     .map((candidate) => new URL(candidate))
@@ -424,24 +436,20 @@ test("forms send a Turnstile token only when a site key is configured", () => {
 });
 
 test("the site key is written at build time and defaults to none", () => {
-  const build = (key) =>
-    execFileSync("node", [
-      new URL("./build.mjs", import.meta.url).pathname,
-      key,
-    ]);
   try {
-    build("0xTESTKEY");
+    buildWith("0xTESTKEY");
     assert.equal(
       read("turnstile-config.mjs"),
       'export const TURNSTILE_SITE_KEY = "0xTESTKEY";\n'
     );
+    buildWith("");
+    assert.equal(
+      read("turnstile-config.mjs"),
+      'export const TURNSTILE_SITE_KEY = "";\n'
+    );
   } finally {
-    build("");
+    buildWith(TEST_SITE_KEY);
   }
-  assert.equal(
-    read("turnstile-config.mjs"),
-    'export const TURNSTILE_SITE_KEY = "";\n'
-  );
 });
 
 test("Cloudflare Pages serves the same response headers as vercel.json", () => {
@@ -465,83 +473,525 @@ test("unknown paths get a real not-found page, not the homepage", () => {
   assert.ok(html.includes('content="noindex"'), "kept out of search results");
 });
 
-// Product links: parsed hosts, never substring matches.
-const LIVE_PRODUCT_HOSTS = [
-  "events.barrels.gd",
-  "bookings.barrels.gd",
-  "signal.barrels.gd",
-  "elections.barrels.gd",
-];
-// Hosts that are not Barrels products: the apex, and the Babydoll client site
-// named in "Our work" (an approved client example, not a product link).
-const NON_PRODUCT_HOSTS = [
-  "barrels.gd",
-  "www.barrels.gd",
-  "babydollbeautybar.com",
-];
-const COMING_SOON = [
-  "Barrels Business",
-  "Barrels Shop",
-  "Barrels Jobs",
-  "Barrels Education",
-];
-test("product links on the home page and products page are exactly the four live hosts", () => {
-  for (const page of ["index.html", "products/index.html"]) {
-    const html = read(page);
-    const found = hostsIn(html).filter((host) => host.endsWith(".barrels.gd"));
-    const products = found.filter((host) => !NON_PRODUCT_HOSTS.includes(host));
-    assert.deepEqual(
-      [...new Set(products)].sort(),
-      [...LIVE_PRODUCT_HOSTS].sort(),
-      page
-    );
-    for (const host of LIVE_PRODUCT_HOSTS)
-      assert.ok(
-        html.includes(`href="https://${host}/"`),
-        `${page} links ${host}`
-      );
+// The store home is built from the shared app catalogue (#2475).
+const {
+  EMPTY_MESSAGE,
+  NOTIFY_HREF,
+  SELF_ID,
+  assertStoreCatalogue,
+  launcherTiles,
+  loadCatalogue,
+  renderStore,
+} = await import("./store.build.mjs");
+const appCatalogue = await loadCatalogue();
+const storeApps = appCatalogue.apps.filter((app) => app.id !== SELF_ID);
+const LIVE_ROW = /<li class="app-row" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
+const SOON_CARD =
+  /<li class="soon-card" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
+const APP_ID_ATTRIBUTE = /data-app-id="([\w-]+)"/gu;
+const REDIRECT_PRODUCTS = /^\/products \/ 301$/mu;
+const REDIRECT_PRODUCTS_SLASH = /^\/products\/ \/ 301$/mu;
+const STORE_ONE_COLUMN = /\.app-rows,\n\.soon-cards \{[^}]*minmax\(0, 1fr\)/u;
+const STORE_HIDDEN_RULE = /\.app-row\[hidden\],\n\.soon-card\[hidden\]/u;
+const NO_LIVE_ERROR = /no live apps/u;
+const FEATURED_ERROR = /featured app/u;
+const HTTPS_ERROR = /not https/u;
+const ROW_LINK =
+  /<a class="button-link app-action" href="([^"]+)">(Open|Get)</u;
+
+test("every live app is a row that opens its own address (Get for a phone app)", () => {
+  const html = read("index.html");
+  const rows = new Map(
+    [...html.matchAll(LIVE_ROW)].map(([row, id]) => [id, row])
+  );
+  const live = storeApps.filter((app) => app.status === "live");
+  assert.ok(live.length >= 10, "the catalogue has live apps");
+  assert.deepEqual([...rows.keys()].sort(), live.map((app) => app.id).sort());
+  for (const app of live) {
+    const [, href, verb] = rows.get(app.id).match(ROW_LINK) ?? [];
+    if (!app.url) {
+      assert.ok(!rows.get(app.id).includes("href="), `${app.id} no guess`);
+      continue;
+    }
+    assert.equal(href, app.url, `${app.id} links its url`);
+    assert.equal(verb, app.kind === "pwa" ? "Get" : "Open", `${app.id} verb`);
   }
+  assert.ok(
+    rows.get("printix").includes(">Get<"),
+    "Printix, a phone app, says Get"
+  );
+  assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
 
-test("coming-soon products are labelled and carry no links", () => {
-  for (const page of ["index.html", "products/index.html"]) {
-    const html = read(page);
-    const section = html.match(COMING_SOON_LIST)?.[0];
-    assert.ok(section, `${page} has a coming-soon list`);
-    assert.equal(
-      (section.match(/status-soon/gu) ?? []).length,
-      4,
-      `${page} four coming-soon items`
+test("every coming-soon app is a card with Notify me and no app link", () => {
+  const html = read("index.html");
+  const cards = new Map(
+    [...html.matchAll(SOON_CARD)].map(([card, id]) => [id, card])
+  );
+  const soon = storeApps.filter((app) => app.status === "soon");
+  assert.ok(soon.length >= 20, "the catalogue has coming-soon apps");
+  assert.deepEqual([...cards.keys()].sort(), soon.map((app) => app.id).sort());
+  for (const [id, card] of cards) {
+    assert.ok(card.includes(`href="${NOTIFY_HREF}"`), id);
+    assert.ok(card.includes(">Notify me<span"), `${id} Notify me label`);
+    assert.equal((card.match(/href=/gu) ?? []).length, 1, `${id} one link`);
+  }
+  assert.ok(html.includes('id="newsletter"'), "Notify me lands on the sign-up");
+});
+
+// Notify me (#2495). The rules live in form-logic.mjs and the markup comes from
+// renderStore; both are pure, so they are tested directly. The DOM wiring in
+// forms.mjs is checked by its structure here and by the browser run (not in CI).
+const SOON_APPS = storeApps.filter((app) => app.status === "soon");
+const OPENING_TAG = /^<[^>]+>/u;
+const HIDDEN_ATTRIBUTE = /\shidden[\s>]/u;
+const FEATURED_CARD = /<article class="featured-card"[\s\S]*?<\/article>/u;
+const SCRIPT_TAG = /<script/iu;
+const ABOUT_NAME = /about ([^<]+)<\/span>/u;
+const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
+const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
+const LIGHT_FOCUS = /--barrels-focus: #0a66ff;/u;
+const DARK_FOCUS = /--barrels-focus: #4d94ff;/u;
+const TOGGLE_LINK =
+  /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
+const NOTIFY_FAILURES = [
+  [0, "We could not reach the server. Check your connection and try again."],
+  [400, "Verification failed. Please try again."],
+  [404, "This app is not taking sign-ups right now."],
+  [422, "Enter a valid email address and try again."],
+  [429, "Too many attempts from this connection. Wait a minute and try again."],
+  [500, "We could not send this right now. Please try again later."],
+];
+
+// One form, from its opening tag to </form>.
+const notifyForm = (html, id) => {
+  const start = html.indexOf(
+    `<form class="notify-form" data-notify-form="${id}"`
+  );
+  assert.ok(start >= 0, `${id} has a Notify me form`);
+  return html.slice(start, html.indexOf("</form>", start) + "</form>".length);
+};
+
+test("each coming-soon app has a Notify me form with a labelled email field and named buttons", () => {
+  const html = read("index.html");
+  for (const app of SOON_APPS) {
+    const { id } = app;
+    const form = notifyForm(html, id);
+    const opening = form.match(OPENING_TAG)?.[0] ?? "";
+    assert.match(opening, HIDDEN_ATTRIBUTE, `${id} form starts hidden`);
+    assert.ok(opening.includes(`id="notify-${id}"`), `${id} form id`);
+    assert.ok(opening.includes("novalidate"), `${id} validated in JS`);
+    assert.ok(
+      form.includes(`<label for="notify-${id}-email">Email address</label>`),
+      `${id} visible email label`
+    );
+    const field =
+      form.match(
+        new RegExp(`<input [^>]*id="notify-${id}-email"[^>]*>`, "u")
+      )?.[0] ?? "";
+    for (const part of [
+      'type="email"',
+      'name="email"',
+      "required",
+      'maxlength="254"',
+      'autocomplete="email"',
+      "data-validate",
+    ])
+      assert.ok(field.includes(part), `${id} field has ${part}`);
+    assert.ok(
+      form.includes(`id="notify-${id}-email-error"`),
+      `${id} error line`
     );
     assert.ok(
-      !HREF_ATTRIBUTE.test(section),
-      `${page} coming-soon items have no link`
+      form.includes(`aria-describedby="notify-${id}-note"`),
+      `${id} described`
     );
-    for (const name of COMING_SOON)
-      assert.ok(
-        section.includes(
-          `<h${page.startsWith("products") ? 3 : 4}>${name}</h${page.startsWith("products") ? 3 : 4}>`
-        ),
-        `${page} lists ${name}`
-      );
+    assert.ok(form.includes(`id="notify-${id}-note"`), `${id} described note`);
+    // The buttons name the app, so two forms never share an accessible name.
+    assert.ok(
+      form.includes(
+        `<button type="submit">Notify me<span class="visually-hidden"> about ${app.name}</span></button>`
+      ),
+      `${id} submit names the app`
+    );
+    assert.ok(
+      form.includes(
+        `<button class="button-link-quiet" data-notify-close type="button">Close<span class="visually-hidden"> notify form for ${app.name}</span></button>`
+      ),
+      `${id} close names the app`
+    );
+    assert.ok(form.includes(`id="notify-${id}-status"`), `${id} result line`);
+    assert.ok(form.includes('role="status"'), `${id} result announced`);
+    assert.ok(form.includes('aria-live="polite"'), `${id} polite region`);
+    assert.ok(form.includes('tabindex="-1"'), `${id} result can take focus`);
+    assert.ok(!form.includes("<a "), `${id} form has no link`);
+  }
+  const names = SOON_APPS.map(
+    ({ id }) => notifyForm(html, id).match(ABOUT_NAME)?.[1]
+  );
+  assert.equal(
+    new Set(names).size,
+    SOON_APPS.length,
+    "submit names are unique"
+  );
+});
+
+test("each Notify me link controls its own form and starts collapsed", () => {
+  const html = read("index.html");
+  const links = [...html.matchAll(TOGGLE_LINK)];
+  assert.equal(
+    links.length,
+    SOON_APPS.length,
+    "one toggle per coming-soon app"
+  );
+  for (const [, controls, opener, href, openerId] of links) {
+    assert.equal(
+      controls,
+      opener,
+      "aria-controls names the form of the same app"
+    );
+    assert.equal(openerId, opener, "the link id matches its app");
+    assert.equal(href, NOTIFY_HREF, "no-JS href is the newsletter anchor");
+    assert.ok(
+      html.includes(`id="notify-${controls}"`),
+      `${controls} form exists`
+    );
+  }
+  assert.ok(html.includes('id="newsletter"'), "the no-JS target exists");
+});
+
+test("live apps and the featured card have no Notify me form", () => {
+  const html = read("index.html");
+  const live = [...html.matchAll(LIVE_ROW)].map(([row]) => row);
+  assert.ok(live.length > 0, "positive control: live rows exist");
+  for (const row of live) assert.ok(!row.includes("notify"), "live row");
+  const featured = html.match(FEATURED_CARD)?.[0];
+  assert.ok(featured, "featured card exists");
+  assert.ok(!featured.includes("notify"), "featured card");
+});
+
+test("Notify me markup carries no inline style, script or event handler", () => {
+  const html = read("index.html");
+  for (const { id } of SOON_APPS) {
+    const card =
+      html.match(
+        new RegExp(
+          `<li class="soon-card" data-app-id="${id}"[\\s\\S]*?</li>`,
+          "u"
+        )
+      )?.[0] ?? "";
+    assert.ok(card.includes("notify-form"), `${id} card has the form`);
+    assert.ok(!STYLE_ATTRIBUTE.test(card), `${id} inline style`);
+    assert.ok(!EVENT_ATTRIBUTE.test(card), `${id} inline handler`);
+    assert.ok(!SCRIPT_TAG.test(card), `${id} inline script`);
   }
 });
 
-test("header links to the services and products pages on every page", () => {
+// The exact CSP source tokens Notify me relies on (no substring matching: a
+// lookalike host such as api.barrels.gd.example must fail).
+const API_SOURCE = "https://api.barrels.gd";
+const TURNSTILE_SOURCE = "https://challenges.cloudflare.com";
+test("Notify me needs no new CSP host: Turnstile and the API are already the only origins", () => {
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  assert.deepEqual(directiveSources(csp, "frame-src"), [TURNSTILE_SOURCE]);
+  const connect = new Set(directiveSources(csp, "connect-src"));
+  assert.ok(connect.has(API_SOURCE), "connect-src allows the API origin");
+  assert.ok(connect.has(TURNSTILE_SOURCE), "connect-src allows Turnstile");
+  assert.ok(new Set(directiveSources(csp, "script-src")).has(TURNSTILE_SOURCE));
+  for (const name of ["script-src", "frame-src", "connect-src"])
+    for (const source of directiveSources(csp, name)) {
+      assert.ok(!source.includes("*"), `${name} has no wildcard: ${source}`);
+      // Keywords such as 'self' are not URLs; every host source must be https.
+      if (!source.startsWith("'"))
+        assert.equal(
+          new URL(source).protocol,
+          "https:",
+          `${name} ${source} is https`
+        );
+    }
+});
+
+test("the notify route takes the app id in the path, never the address", () => {
+  for (const { id } of SOON_APPS)
+    assert.equal(
+      notifyRoute("https://api.barrels.gd", id),
+      `https://api.barrels.gd/api/v1/subscriptions/public/apps/${id}/notify`
+    );
+  // An id is encoded, so it cannot add a path segment or a query.
+  assert.equal(
+    notifyRoute("https://api.barrels.gd", "a/b?c=d"),
+    "https://api.barrels.gd/api/v1/subscriptions/public/apps/a%2Fb%3Fc%3Dd/notify"
+  );
+});
+
+test("the JSON body carries the address, and the token only when Turnstile is on", () => {
+  const payload = { email: "person@example.com" };
+  assert.deepEqual(withToken(payload, true, "tok-1"), {
+    email: "person@example.com",
+    turnstile_token: "tok-1",
+  });
+  const plain = withToken(payload, false, "");
+  assert.deepEqual(plain, { email: "person@example.com" });
+  assert.ok(!("turnstile_token" in plain), "no token key without Turnstile");
+});
+
+test("a 202 shows the same confirmation whatever the server's own message says", () => {
+  assert.equal(
+    NOTIFY_SUCCESS,
+    "Check your email to confirm. Follow the link in the email to finish."
+  );
+  assert.equal(notifyResultText(202), NOTIFY_SUCCESS);
+  // The reply body is never read for the text: an extra argument changes nothing.
+  assert.equal(
+    notifyResultText(202, { message: "If this address can be subscribed" }),
+    NOTIFY_SUCCESS
+  );
+});
+
+test("each failure status maps to its fixed sentence, and none echoes the address", () => {
+  for (const [status, text] of NOTIFY_FAILURES) {
+    assert.equal(notifyResultText(status), text, `status ${status}`);
+    assert.notEqual(text, NOTIFY_SUCCESS, `status ${status} is not a success`);
+    assert.ok(!text.includes("@"), `status ${status} carries no address`);
+  }
+  // Anything unexpected falls back to the generic failure, never a blank line.
+  assert.equal(
+    notifyResultText(418),
+    "We could not send this right now. Please try again later."
+  );
+});
+
+test("the result line shows a focus ring in both themes", () => {
+  const css = read("style.css");
+  const ring = css.match(FORM_STATUS_FOCUS)?.[0] ?? "";
+  assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
+  assert.ok(!ring.includes("outline: none"), "the ring is not removed");
+  // The focus token is set in light and dark, so the ring meets contrast in both.
+  const brand = readFileSync(new URL("./brand.css", import.meta.url), "utf8");
+  assert.match(brand, LIGHT_FOCUS);
+  assert.match(brand, DARK_FOCUS);
+});
+
+test("the token gate waits only when Turnstile is on and no token is held", () => {
+  assert.equal(awaitingToken(true, ""), true);
+  assert.equal(awaitingToken(true, "tok"), false);
+  assert.equal(awaitingToken(false, ""), false);
+  assert.equal(awaitingToken(false, "tok"), false);
+});
+
+test("with a site key the store renders forms; without one it renders links only", () => {
+  const withKey = renderStore(appCatalogue, launcherTiles(), { notify: true });
+  const withoutKey = renderStore(appCatalogue, launcherTiles(), {
+    notify: false,
+  });
+  assert.equal(
+    (withKey.match(/<form class="notify-form"/gu) ?? []).length,
+    SOON_APPS.length
+  );
+  assert.equal(
+    (withKey.match(/aria-controls="notify-/gu) ?? []).length,
+    SOON_APPS.length
+  );
+  // Without a key: no form, no toggle attributes, and every card still links
+  // to the newsletter, so no card looks like it can take an attempt it cannot send.
+  assert.ok(!withoutKey.includes("notify-form"), "no form");
+  assert.ok(!withoutKey.includes("data-notify-open"), "no toggle");
+  assert.ok(!withoutKey.includes("aria-controls"), "no dangling aria-controls");
+  assert.ok(!withoutKey.includes("aria-expanded"), "no expanded state");
+  assert.equal(
+    (
+      withoutKey.match(
+        /<a class="button-link button-link-quiet" href="#newsletter">Notify me/gu
+      ) ?? []
+    ).length,
+    SOON_APPS.length,
+    "each card links to the newsletter"
+  );
+});
+
+test("the build warns, not fails, without a site key, and the keyed build warns about nothing", () => {
+  try {
+    const keyless = spawnSync("node", [BUILD, ""], { encoding: "utf8" });
+    assert.equal(keyless.status, 0, "a keyless build still succeeds");
+    assert.match(keyless.stderr, EMPTY_KEY_WARNING);
+    assert.ok(
+      !read("index.html").includes("notify-form"),
+      "no forms in the keyless build"
+    );
+    const keyed = spawnSync("node", [BUILD, TEST_SITE_KEY], {
+      encoding: "utf8",
+    });
+    assert.equal(keyed.status, 0);
+    assert.ok(!keyed.stderr.includes("is empty"), "no warning with a key");
+    assert.ok(
+      read("index.html").includes("notify-form"),
+      "forms in the keyed build"
+    );
+  } finally {
+    buildWith(TEST_SITE_KEY);
+  }
+});
+
+test("forms.mjs wires the toggle: aria-expanded, focus on open, return on close, Escape", () => {
+  const forms = read("forms.mjs");
+  assert.ok(forms.includes('opener.setAttribute("aria-expanded"'));
+  assert.ok(forms.includes("form.hidden = !open"), "one place shows and hides");
+  assert.ok(forms.includes("if (!form.hidden)"), "a second click closes");
+  assert.ok(forms.includes("email.focus()"), "focus goes to the email field");
+  assert.ok(forms.includes("opener.focus()"), "focus returns to the link");
+  assert.ok(forms.includes("status.focus()"), "a result takes focus");
+  assert.ok(forms.includes('event.key === "Escape"'), "Escape closes");
+  assert.ok(
+    forms.includes("event.preventDefault();"),
+    "the link never navigates"
+  );
+  assert.ok(
+    forms.includes("notifyRoute(API_ORIGIN, id)"),
+    "posts to the route helper"
+  );
+});
+
+test("Notify me starts its Turnstile widget on open, and only when a site key is set", () => {
+  const forms = read("forms.mjs");
+  assert.ok(forms.includes("if (!state.enabled || state.started) return;"));
+  assert.ok(forms.includes("if (!deferred) state.start();"));
+  assert.ok(forms.includes('from "./turnstile-config.mjs"'));
+});
+
+test("only catalogue apps appear: no hidden or unlisted id is in the built site", () => {
+  const listed = new Set(appCatalogue.apps.map((app) => app.id));
+  const hidden = Object.entries(appCatalogue.status)
+    .filter(([, status]) => status === "hidden")
+    .map(([id]) => id);
+  assert.ok(hidden.length > 0, "positive control: hidden ids exist");
+  for (const page of PAGES) {
+    const html = read(page);
+    for (const [, id] of html.matchAll(APP_ID_ATTRIBUTE))
+      assert.ok(listed.has(id), `${page} shows unlisted ${id}`);
+    for (const id of hidden)
+      assert.ok(!html.includes(`data-app-id="${id}"`), `${page} hides ${id}`);
+  }
+});
+
+test("the store shows featured, available, coming soon and business sections", () => {
+  const html = read("index.html");
+  for (const heading of [
+    "Featured",
+    "Available now",
+    "Coming soon",
+    "Put your business on Barrels",
+  ])
+    assert.ok(html.includes(`>${heading}</h2>`), heading);
+  assert.ok(html.includes("Know before you step outside"));
+  assert.ok(html.includes('href="/work-with-us/">Work with us'));
+  assert.ok(html.includes('id="store-search-input"'), "search entry");
+  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
+  for (const { id } of appCatalogue.categories)
+    assert.ok(html.includes(`data-category="${id}"`), `${id} group`);
+});
+
+test("empty sections stay on the page with a plain message", () => {
+  const empty = renderStore(
+    { apps: [], categories: appCatalogue.categories },
+    {}
+  );
+  for (const heading of ["Featured", "Available now", "Coming soon"])
+    assert.ok(empty.includes(`>${heading}</h2>`), `${heading} kept`);
+  assert.equal((empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length, 3);
+  // A category with no live apps keeps its heading in the built page.
+  const html = read("index.html");
+  assert.ok(html.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+});
+
+test("tile colours are read from the launcher, not silently neutral", () => {
+  const tiles = launcherTiles();
+  assert.equal(
+    tiles.printix,
+    "green",
+    "printix is the launcher's success tile"
+  );
+  assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
+  const html = read("index.html");
+  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
+  assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
+});
+
+test("the build refuses a catalogue with no live apps, no featured app or a non-https url", () => {
+  const featured = appCatalogue.apps.find((app) => app.id === "weather");
+  assert.doesNotThrow(() => assertStoreCatalogue(appCatalogue));
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.status !== "live"),
+      }),
+    NO_LIVE_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.id !== "weather"),
+      }),
+    FEATURED_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: [
+          ...appCatalogue.apps,
+          { ...featured, id: "events", url: "http://events.example" },
+        ],
+      }),
+    HTTPS_ERROR
+  );
+});
+
+test("search hides unmatched groups and says when a section has no match", () => {
+  const html = read("index.html");
+  assert.equal(
+    (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
+      .length,
+    2
+  );
+  const script = read("store.mjs");
+  assert.ok(script.includes("group.hidden"), "groups hide during a search");
+  assert.ok(script.includes('".no-match"'), "no-match line toggles");
+});
+
+test("old products address redirects to the store home", () => {
+  const redirects = read("_redirects");
+  assert.match(redirects, REDIRECT_PRODUCTS);
+  assert.match(redirects, REDIRECT_PRODUCTS_SLASH);
+  assert.ok(
+    !existsSync(new URL("./dist/products/index.html", import.meta.url))
+  );
+});
+
+test("header and footer link to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);
     assert.ok(html.includes('href="/services/"'), `${page} links services`);
-    assert.ok(html.includes('href="/products/"'), `${page} links products`);
+    assert.ok(
+      html.includes('href="/work-with-us/"'),
+      `${page} links work with us`
+    );
+    assert.ok(!html.includes('href="/products/"'), `${page} old products link`);
   }
 });
 
-test("only the home page names a client by brand (Babydoll, owner-approved)", () => {
+test("only the store and work with us pages name a client by brand (Babydoll, owner-approved)", () => {
+  const naming = ["index.html", "work-with-us/index.html"];
   for (const page of PAGES) {
     const named = BABYDOLL_NAME.test(read(page));
-    assert.equal(named, page === "index.html", `${page} client naming`);
+    assert.equal(named, naming.includes(page), `${page} client naming`);
   }
   assert.ok(
-    mentionsHost(read("index.html"), "babydollbeautybar.com"),
+    mentionsHost(read("work-with-us/index.html"), "babydollbeautybar.com"),
     "Babydoll links to its site"
   );
 });
@@ -552,7 +1002,7 @@ const jsonLd = (page) =>
   [...read(page).matchAll(JSON_LD)].map(([, body]) => JSON.parse(body));
 
 test("structured data parses and describes the company and services", () => {
-  const [home] = jsonLd("index.html");
+  const [home] = jsonLd("work-with-us/index.html");
   const graph = home["@graph"];
   const org = graph.find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
@@ -627,7 +1077,7 @@ test("headings never skip a level, and links say where they go", () => {
   }
 });
 
-test("every light panel sets its own dark text colour (known .package regression)", () => {
+test("every panel sets its own text colour (known .package regression)", () => {
   const css = read("style.css");
   const card = css.match(CARD_RULE)?.[0];
   assert.ok(card, ".card rule exists");
@@ -635,9 +1085,15 @@ test("every light panel sets its own dark text colour (known .package regression
   assert.match(card, PANEL_BG_DECL);
 });
 
-// WCAG 2.x contrast. Pairs are token names from tokens.css; each rule states
-// the minimum (4.5 for body-size text, 3 for large text and focus rings).
+// WCAG 2.x contrast. Pairs are Barrels lane token names (brand.css, appended
+// to tokens.css); each rule states the minimum (4.5 for body-size text, 3 for
+// large text, focus rings and field borders). Every pair is checked in the
+// light theme and in the dark theme.
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
+const DARK_BLOCK =
+  /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
+const LANE_BLOCK =
+  /\/\* Barrels lane tokens[\s\S]*?\*\/\s*:root \{([\s\S]*?)\}/u;
 const srgbChannel = (value) => {
   const channel = value / 255;
   return channel <= 0.039_28
@@ -654,72 +1110,126 @@ const contrast = (a, b) => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 };
-
-test("text and focus pairs meet WCAG AA", () => {
-  const tokens = Object.fromEntries(
-    [...read("tokens.css").matchAll(TOKEN_VALUE)].map(([, name, value]) => [
+const hexTokens = (block) =>
+  Object.fromEntries(
+    [...block.matchAll(TOKEN_VALUE)].map(([, name, value]) => [
       name,
-      value,
+      value.toLowerCase(),
     ])
   );
-  const pairs = [
-    ["page and lead text", "brand-text-inverse", "brand-text-primary", 4.5],
-    [
-      "eyebrow and subheading accent",
-      "brand-accent",
-      "brand-text-primary",
-      4.5,
-    ],
-    [
-      "notes, hints and location label",
-      "brand-border",
-      "brand-text-primary",
-      4.5,
-    ],
-    ["chip text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["message and error text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["button label", "brand-text-primary", "brand-text-inverse", 4.5],
-    ["button hover", "brand-text-primary", "brand-accent", 4.5],
-    ["quiet button text", "brand-text-inverse", "brand-text-primary", 4.5],
-    [
-      "panel heading and body text",
-      "brand-text-primary",
-      "brand-surface-panel",
-      4.5,
-    ],
-    [
-      "panel description and suited-to text",
-      "brand-text-secondary",
-      "brand-surface-panel",
-      4.5,
-    ],
-    ["panel link hover", "brand-text-primary", "brand-surface-panel", 4.5],
-    ["panel focus ring", "brand-primary", "brand-surface-panel", 3],
-    ["live status pill", "brand-text-inverse", "brand-primary", 4.5],
-    [
-      "coming-soon status pill",
-      "brand-text-primary",
-      "brand-surface-muted",
-      4.5,
-    ],
-    ["form field text", "brand-text-primary", "brand-surface-secondary", 4.5],
-    ["page focus ring", "brand-accent", "brand-text-primary", 3],
-    ["field invalid border", "status-negative", "brand-surface-secondary", 3],
-    ["privacy card text", "brand-text-inverse", "brand-text-primary", 4.5],
-    ["privacy open button", "brand-text-primary", "brand-surface", 4.5],
-  ];
-  for (const [label, foreground, background, minimum] of pairs) {
-    const ratio = contrast(tokens[foreground], tokens[background]);
-    assert.ok(
-      ratio >= minimum,
-      `${label}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`
-    );
-  }
-  // Positive control: the contrast function separates light from dark.
-  assert.ok(contrast("#ffffff", "#111827") > 15);
+// The lane's light tokens, and the dark theme: light values overridden by the
+// prefers-color-scheme block.
+const laneThemes = () => {
+  const tokens = read("tokens.css");
+  const light = hexTokens(tokens.match(LANE_BLOCK)?.[1] ?? "");
+  const darkOverrides = hexTokens(tokens.match(DARK_BLOCK)?.[1] ?? "");
+  return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
+};
+
+test("the Barrels lane tokens carry the decided brand colours, light and dark", () => {
+  const { light, darkOverrides } = laneThemes();
+  assert.deepEqual(
+    {
+      ground: light["barrels-ground"],
+      ink: light["barrels-ink"],
+      muted: light["barrels-muted"],
+      mist: light["barrels-mist"],
+      line: light["barrels-line"],
+      blue: light["barrels-blue"],
+      link: light["barrels-link"],
+    },
+    {
+      ground: "#ffffff",
+      ink: "#111111",
+      muted: "#5c5c5c",
+      mist: "#f5f5f5",
+      line: "#e3e3e3",
+      blue: "#0a66ff",
+      link: "#0a57d6",
+    }
+  );
+  assert.equal(darkOverrides["barrels-ground"], "#0d0d0f");
+  assert.equal(darkOverrides["barrels-ink"], "#ffffff");
+  assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
+  assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
+  // Every colour token has a dark value: none is left at its light value by
+  // omission.
+  for (const name of Object.keys(light))
+    assert.ok(name in darkOverrides, `${name} has a dark value`);
+  const tokens = read("tokens.css");
+  assert.ok(tokens.includes('--barrels-font-sans: "Manrope",'));
+  assert.ok(tokens.includes("--barrels-weight-heading: 800;"));
+  assert.ok(tokens.includes("--barrels-tracking-wordmark: -0.045em;"));
+});
+
+test("light is the default and dark follows the device", () => {
+  const tokens = read("tokens.css");
+  assert.match(tokens, DARK_BLOCK, "dark values sit in a device media query");
   assert.ok(
-    contrast("#cc0033", "#111827") < 4.5,
-    "red text on navy is too low for body text"
+    !tokens.includes("prefers-color-scheme: light"),
+    "light needs no media query: it is the default"
+  );
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(
+      html.includes('<meta content="light dark" name="color-scheme">'),
+      `${page} declares both colour schemes, light first`
+    );
+    assert.ok(!html.includes('<meta content="dark" name="color-scheme">'));
+  }
+});
+
+test("text and focus pairs meet WCAG AA in the light and the dark theme", () => {
+  const themes = laneThemes();
+  const pairs = [
+    ["page text", "barrels-ink", "barrels-ground", 4.5],
+    ["lead, notes, hints and footer", "barrels-muted", "barrels-ground", 4.5],
+    ["eyebrow and body links", "barrels-link", "barrels-ground", 4.5],
+    ["main button label", "barrels-on-blue", "barrels-blue", 4.5],
+    ["main button hover", "barrels-on-blue", "barrels-blue-hover", 4.5],
+    ["quiet button text", "barrels-ink", "barrels-ground", 4.5],
+    ["quiet button hover", "barrels-ink", "barrels-mist", 4.5],
+    ["panel heading and chip text", "barrels-ink", "barrels-mist", 4.5],
+    ["panel description", "barrels-muted", "barrels-mist", 4.5],
+    ["panel link", "barrels-link", "barrels-mist", 4.5],
+    ["live status pill", "barrels-on-blue", "barrels-blue", 4.5],
+    ["coming-soon status pill", "barrels-ink", "barrels-ground", 4.5],
+    ["privacy accept button", "barrels-ground", "barrels-ink", 4.5],
+    ["privacy open button", "barrels-ink", "barrels-mist", 4.5],
+    ["privacy open button hover", "barrels-ink", "barrels-line", 4.5],
+    ["page focus ring", "barrels-focus", "barrels-ground", 3],
+    ["panel focus ring", "barrels-focus", "barrels-mist", 3],
+    ["form field border", "barrels-field-line", "barrels-ground", 3],
+    ["field invalid border", "barrels-negative", "barrels-ground", 3],
+    ["error rule", "barrels-negative", "barrels-ground", 3],
+    ["success rule", "barrels-positive", "barrels-ground", 3],
+    ["logo middle bar", "barrels-blue", "barrels-ground", 3],
+    ["blue app tile glyph", "barrels-on-blue", "barrels-blue", 3],
+    ["green app tile glyph", "barrels-on-blue", "barrels-positive", 3],
+    ["red app tile glyph", "barrels-on-blue", "barrels-negative", 3],
+    ["ink app tile glyph", "barrels-ground", "barrels-ink", 3],
+    ["mist app tile glyph", "barrels-ink", "barrels-mist", 3],
+    ["store row button", "barrels-on-blue", "barrels-blue", 4.5],
+    ["empty-section message", "barrels-muted", "barrels-ground", 4.5],
+  ];
+  for (const theme of ["light", "dark"]) {
+    const tokens = themes[theme];
+    for (const [label, foreground, background, minimum] of pairs) {
+      assert.ok(tokens[foreground], `${theme}: ${foreground} is defined`);
+      assert.ok(tokens[background], `${theme}: ${background} is defined`);
+      const ratio = contrast(tokens[foreground], tokens[background]);
+      assert.ok(
+        ratio >= minimum,
+        `${theme} ${label}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`
+      );
+    }
+  }
+  // Positive controls: the contrast function separates light from dark, and
+  // catches the pair the dark theme must avoid (white on the lifted blue).
+  assert.ok(contrast("#ffffff", "#111111") > 15);
+  assert.ok(
+    contrast("#ffffff", "#4d94ff") < 4.5,
+    "white on the dark-theme blue is too low for a button label"
   );
 });
 
@@ -731,7 +1241,7 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
   assert.deepEqual(locs, [
     "https://barrels.gd/",
     "https://barrels.gd/services/",
-    "https://barrels.gd/products/",
+    "https://barrels.gd/work-with-us/",
     "https://barrels.gd/contact/",
     "https://barrels.gd/terms/",
     "https://barrels.gd/privacy/",
@@ -758,7 +1268,7 @@ test("llms.txt maps the indexable pages, live products and services from the pag
   ].map(([, url]) => url);
   for (const url of sitemap) assert.ok(links.includes(url), `${url} listed`);
   for (const host of ["events", "bookings", "signal", "elections"])
-    assert.ok(links.includes(`https://${host}.barrels.gd/`), `${host} listed`);
+    assert.ok(links.includes(`https://${host}.barrels.gd`), `${host} listed`);
   assert.ok(!llms.includes("subscribe"), "noindex pages stay out");
   const services = [
     ...read("services/index.html").matchAll(
@@ -810,10 +1320,10 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }));
   const panelText = rules.find((rule) => rule.selector === ".card p");
   assert.ok(panelText, ".card p rule exists");
-  assert.ok(panelText.body.includes("var(--brand-text-secondary)"));
+  assert.ok(panelText.body.includes("var(--barrels-muted)"));
   for (const [name, colour] of [
-    [".card .status-live", "var(--brand-text-inverse)"],
-    [".card .status-soon", "var(--brand-text-primary)"],
+    [".card .status-live", "var(--barrels-on-blue)"],
+    [".card .status-soon", "var(--barrels-ink)"],
   ]) {
     const pill = rules.find((rule) => rule.selector === name);
     assert.ok(pill, `${name} rule exists`);
@@ -825,8 +1335,8 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }
 });
 
-test("the same services in the same order on the home chips, home JSON-LD and services page", () => {
-  const home = read("index.html");
+test("the same services in the same order on the work with us chips, its JSON-LD and services page", () => {
+  const home = read("work-with-us/index.html");
   const chips = [
     ...(home.match(CHIPS_LIST)?.[1] ?? "").matchAll(CHIP_ITEM),
   ].map(([, name]) => name);
@@ -834,7 +1344,7 @@ test("the same services in the same order on the home chips, home JSON-LD and se
     name.replace(PARENTHETICAL, "")
   );
   assert.deepEqual(chips, short, "home chips follow the services order");
-  const [homeGraph] = jsonLd("index.html");
+  const [homeGraph] = jsonLd("work-with-us/index.html");
   const org = homeGraph["@graph"].find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
   );
@@ -892,6 +1402,281 @@ test("every page links the favicon, and the built site ships it as an ICO", () =
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0]);
 });
 
+// Brand foundation (#2475): the Bands mark, the lockup, the icons and Manrope.
+const BRAND_SVGS = [
+  "favicon.svg",
+  "brand/mark.svg",
+  "brand/mark-dark.svg",
+  "brand/mark-white.svg",
+  "brand/lockup.svg",
+  "brand/lockup-dark.svg",
+  "brand/app-icon.svg",
+];
+const SVG_ACTIVE_CONTENT =
+  /<(?:script|style|foreignObject|image|use)\b|\sstyle=|\son[a-z]+=|href=/iu;
+const SVG_FILL = /fill="(#[0-9A-Fa-f]{6})"/gu;
+const BAND_GEOMETRY = [
+  'height="10" rx="5" width="28" x="10" y="6" />',
+  'height="10" rx="5" width="38" x="5" y="19" />',
+  'height="10" rx="5" width="28" x="10" y="32" />',
+];
+const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
+const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
+const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
+const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
+const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: currentColor;/u;
+const MARK_BAND_RULE = /\.brand-mark-band \{\s*fill: var\(--barrels-blue\);/u;
+const WORDMARK_RULE =
+  /\.wordmark \{[^}]*font-weight: var\(--barrels-weight-heading\);[^}]*letter-spacing: var\(--barrels-tracking-wordmark\);/u;
+const fillsOf = (svg) =>
+  [...svg.matchAll(SVG_FILL)].map(([, fill]) => fill.toUpperCase());
+
+test("the built site ships the logo files, each a self-contained SVG", () => {
+  for (const file of BRAND_SVGS) {
+    const svg = read(file);
+    assert.ok(
+      svg.startsWith("<svg") &&
+        svg.includes('xmlns="http://www.w3.org/2000/svg"'),
+      `${file} is an SVG`
+    );
+    assert.ok(svg.includes("<title>Barrels</title>"), `${file} has a title`);
+    // The CSP (style-src 'self', default-src 'none') also applies to an SVG
+    // opened on its own, so the files carry no style, script or reference.
+    assert.doesNotMatch(svg, SVG_ACTIVE_CONTENT, `${file} active content`);
+    // No live text: the word is outlined, so no font is needed to draw it.
+    assert.ok(!svg.includes("<text"), `${file} has no live text`);
+    for (const bar of BAND_GEOMETRY)
+      assert.ok(svg.includes(bar), `${file} keeps the Bands geometry: ${bar}`);
+  }
+});
+
+test("the Bands mark uses the decided colours on light, dark and blue", () => {
+  assert.deepEqual(fillsOf(read("brand/mark.svg")), [
+    "#111111",
+    "#0A66FF",
+    "#111111",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/mark-dark.svg")), [
+    "#FFFFFF",
+    "#4D94FF",
+    "#FFFFFF",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/mark-white.svg")), [
+    "#FFFFFF",
+    "#FFFFFF",
+    "#FFFFFF",
+  ]);
+  // Lockups: the mark, then the outlined word in the outer-bar colour.
+  assert.deepEqual(fillsOf(read("brand/lockup.svg")), [
+    "#111111",
+    "#0A66FF",
+    "#111111",
+    "#111111",
+  ]);
+  assert.deepEqual(fillsOf(read("brand/lockup-dark.svg")), [
+    "#FFFFFF",
+    "#4D94FF",
+    "#FFFFFF",
+    "#FFFFFF",
+  ]);
+  // App icon: a full-bleed blue square (maskable) with an all-white mark,
+  // scaled to sit inside the central safe zone (radius 40% of the icon).
+  const icon = read("brand/app-icon.svg");
+  assert.ok(icon.includes('<rect fill="#0A66FF" height="512" width="512" />'));
+  assert.deepEqual(fillsOf(icon).slice(1), ["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
+  const [, dx, dy, scale] = icon.match(ICON_TRANSFORM).map(Number);
+  const corners = [
+    [10, 6],
+    [38, 6],
+    [5, 19],
+    [43, 29],
+    [10, 42],
+    [38, 42],
+  ];
+  for (const [x, y] of corners) {
+    const distance = Math.hypot(dx + x * scale - 256, dy + y * scale - 256);
+    assert.ok(distance <= 0.4 * 512, `corner ${x},${y} is in the safe zone`);
+  }
+});
+
+test("every page links the SVG favicon and the touch icon, and both ship", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(
+      html.includes(
+        '<link href="/favicon.svg" rel="icon" type="image/svg+xml">'
+      ),
+      `${page} links /favicon.svg`
+    );
+    assert.ok(
+      html.includes(
+        '<link href="/apple-touch-icon.png" rel="apple-touch-icon">'
+      ),
+      `${page} links the touch icon`
+    );
+  }
+  const png = readFileSync(
+    new URL("./dist/apple-touch-icon.png", import.meta.url)
+  );
+  // PNG signature, then the IHDR width and height: 180 by 180.
+  assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  assert.equal(png.readUInt32BE(16), 180);
+  assert.equal(png.readUInt32BE(20), 180);
+});
+
+test("Manrope is self-hosted: one local file, allowed by the CSP, no font host", () => {
+  const css = read("style.css");
+  assert.ok(css.includes('font-family: "Manrope";'));
+  assert.ok(css.includes('src: url("/fonts/manrope-latin-wght.woff2")'));
+  assert.ok(css.includes("font-display: swap;"));
+  assert.ok(css.includes("font-family: var(--barrels-font-sans);"));
+  const font = readFileSync(
+    new URL("./dist/fonts/manrope-latin-wght.woff2", import.meta.url)
+  );
+  // WOFF2 signature "wOF2".
+  assert.equal(font.subarray(0, 4).toString("latin1"), "wOF2");
+  assert.ok(
+    read("fonts/manrope-LICENSE.txt").includes("SIL Open Font License")
+  );
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  assert.deepEqual(
+    directiveSources(csp, "font-src"),
+    ["'self'"],
+    "fonts load from this site only"
+  );
+  assert.deepEqual(directiveSources(csp, "style-src"), ["'self'"]);
+  for (const text of [css, ...PAGES.map((page) => read(page))])
+    for (const host of ["fonts.googleapis.com", "fonts.gstatic.com"])
+      assert.ok(!mentionsHost(text, host), `no font host ${host}`);
+  for (const page of PAGES)
+    assert.ok(
+      read(page).includes('href="/fonts/manrope-latin-wght.woff2"'),
+      `${page} preloads the font`
+    );
+});
+
+// Layout shift (#2312): content that arrives late must not move the text around
+// it. Every <img> must declare its size. The site has no <img> today: the logo
+// and the app tiles are inline SVG. Zero images is therefore the expected count,
+// and the check passes because nothing lacks a size, not because the list is
+// empty by accident: the markup checks below fail if the logo or tiles vanish.
+const IMG_TAG = /<img\b[^>]*>/giu;
+const ATTR_WIDTH = /\swidth="\d+"/u;
+const ATTR_HEIGHT = /\sheight="\d+"/u;
+const BRAND_MARK = 'class="brand-mark"';
+const APP_TILE = 'class="app-tile ';
+const COMMENT = /\/\*[\s\S]*?\*\//gu;
+const RUN_OF_SPACE = /\s+/gu;
+// Innermost blocks only: a prelude, then declarations with no braces inside.
+// An @media wrapper is therefore skipped and the rules inside it are still read.
+const RULE = /([^{}]+)\{([^{}]*)\}/gu;
+
+// Declarations ({ prop, value }) of every rule whose selector list names this
+// exact selector, including copies inside @media blocks.
+function declarationsFor(css, selector) {
+  const found = [];
+  for (const [, prelude, body] of css.replace(COMMENT, "").matchAll(RULE)) {
+    const names = prelude
+      .split(",")
+      .map((part) => part.trim().replace(RUN_OF_SPACE, " "));
+    if (!names.includes(selector)) continue;
+    for (const declaration of body.split(";")) {
+      const at = declaration.indexOf(":");
+      if (at === -1) continue;
+      found.push({
+        prop: declaration.slice(0, at).trim().toLowerCase(),
+        value: declaration.slice(at + 1).trim(),
+      });
+    }
+  }
+  return found;
+}
+
+// Whether a rule set reserves its own box: a real `width` (not min-width or
+// max-width) and either a `height` or an aspect-ratio.
+function reservesBox(declarations) {
+  const has = (prop) => declarations.some((d) => d.prop === prop);
+  return has("width") && (has("height") || has("aspect-ratio"));
+}
+
+test("every image declares its size, and inline logos and tiles reserve their box in CSS", () => {
+  const css = read("style.css");
+  const missing = [];
+  for (const page of PAGES)
+    for (const tag of read(page).match(IMG_TAG) ?? [])
+      if (!(ATTR_WIDTH.test(tag) && ATTR_HEIGHT.test(tag)))
+        missing.push(`${page}: ${tag}`);
+  assert.deepEqual(missing, [], "every <img> has width and height");
+
+  for (const page of PAGES)
+    assert.ok(read(page).includes(BRAND_MARK), `${page} has the logo`);
+
+  const shown = storeApps.filter(
+    (app) => app.status === "live" || app.status === "soon"
+  ).length;
+  const tiles = read("index.html").split(APP_TILE).length - 1;
+  assert.ok(
+    tiles >= shown,
+    `store home shows a tile for each of ${shown} listed apps (found ${tiles})`
+  );
+
+  for (const selector of [".brand-mark", ".app-tile", ".app-tile svg"])
+    assert.ok(
+      reservesBox(declarationsFor(css, selector)),
+      `${selector} reserves its width and height (or aspect-ratio) in CSS`
+    );
+});
+
+test("the header shows the lockup: the Bands mark, then the word Barrels", () => {
+  const css = read("style.css");
+  for (const page of PAGES) {
+    const header = read(page).match(SITE_HEADER)?.[0];
+    assert.ok(header, `${page} header`);
+    assert.ok(header.includes('viewBox="0 0 48 48"'), `${page} mark`);
+    assert.equal(
+      (header.match(MARK_BAR_CLASS) ?? []).length,
+      2,
+      `${page} two outer bars`
+    );
+    assert.equal(
+      (header.match(MARK_BAND_CLASS) ?? []).length,
+      1,
+      `${page} one middle bar`
+    );
+    // Decorative inside the home link: the word carries the name.
+    assert.ok(header.includes('aria-hidden="true"'), `${page} mark is hidden`);
+    assert.ok(
+      header.includes('<span class="wordmark">Barrels</span'),
+      `${page} wordmark`
+    );
+    assert.ok(header.includes("Grenada, West Indies"), `${page} location`);
+  }
+  // The bars follow the theme: outer bars the text colour, middle the blue.
+  assert.match(css, MARK_BAR_RULE);
+  assert.match(css, MARK_BAND_RULE);
+  assert.match(css, WORDMARK_RULE);
+});
+
+test("keyboard focus stays visible on links, buttons and fields", () => {
+  const css = read("style.css");
+  const focusRules = [
+    ...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/gu),
+  ];
+  assert.ok(focusRules.length >= 4, "focus rules exist");
+  for (const [, selector, body] of focusRules)
+    assert.ok(
+      body.includes("var(--barrels-focus)"),
+      `${selector.trim()} draws the focus ring in the focus colour`
+    );
+  assert.ok(!css.includes("outline: none"), "no rule removes the outline");
+  assert.ok(!css.includes("outline: 0"), "no rule removes the outline");
+});
+
 test("security headers: HSTS without subdomains or preload, frame and permissions limits", () => {
   const config = JSON.parse(
     readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
@@ -934,13 +1719,10 @@ test("layout is responsive: centred column, stepped grids and a full-width hero"
     assert.match(read(page), VIEWPORT_COVER, `${page} covers safe areas`);
 });
 
-test("four-item lists use the four-column grid on the home and products pages", () => {
-  for (const page of ["index.html", "products/index.html"]) {
-    const lists = [
-      ...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu),
-    ];
-    assert.equal(lists.length, 2, `${page} has two four-item lists`);
-  }
+test("store rows and cards step up from one column on phones", () => {
+  const css = read("style.css");
+  assert.match(css, STORE_ONE_COLUMN);
+  assert.match(css, STORE_HIDDEN_RULE);
 });
 
 // Notches and home indicators: with viewport-fit=cover the top and bottom

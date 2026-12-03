@@ -11,8 +11,11 @@ authenticator, not proof of holding it now. A wrong code counts on the same per-
 factor lockout as sign-in (``lockout.factor_lockout``), so the two share one budget.
 """
 
+import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import totp
@@ -20,8 +23,8 @@ from src.auth.account_security import record_factor_failure, record_security
 from src.auth.config import auth_settings
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
+from src.auth.models import Permission, Role, RolePermissionLink, User
 from src.auth.models import Session as LoginSession
-from src.auth.models import User
 from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
 from src.auth.sessions import is_session_active
 from src.auth.superuser_mfa import has_authenticator
@@ -31,6 +34,8 @@ from src.utils.datetime import utc_now
 #: Stable ``code`` in the 403 body when a protected action needs a fresh step-up.
 STEP_UP_REQUIRED_CODE = "step_up_required"
 STEP_UP_APP_KEY = "barrels-admin"
+CONSOLE_ACCESS_KEY = "app.barrels-admin.access"
+CONSOLE_ROLE_PREFIX = "console-"
 AUDIT_STEP_UP = "step_up"
 AUDIT_STEP_UP_FAILED = "step_up_failed"
 
@@ -107,20 +112,26 @@ GMS_PORTAL_APP_KEY = "gaa-admin"
 
 
 async def require_step_up_on_console(
-    session: AsyncSession, user: User, token: str
+    session: AsyncSession,
+    user: User,
+    token: str,
+    *,
+    allow_gms_portal: bool = True,
 ) -> None:
     """Step-up for a superuser's role writes, except the GMS portal's own session.
 
     A delegated non-superuser manager (``user.manage``) is never asked: those routes
     keep their permission checks (ADR-0070 section 6). A superuser on any other
     session, or with a token that has no session (``POST /auth/token``), cannot step
-    up and gets 403 ``step_up_required``.
+    up and gets 403 ``step_up_required``. ``allow_gms_portal=False`` removes the
+    portal exception (see ``require_step_up_for_console_roles``).
     TODO(#2274, ADR-0070 step 6): delete the GMS portal exception."""
     if not user.is_superuser:
         return
     login_session = await _login_session(session, token)
     if (
-        login_session is not None
+        allow_gms_portal
+        and login_session is not None
         and login_session.app_name == GMS_PORTAL_APP_KEY
         and login_session.user_id == user.id
         and is_session_active(login_session)
@@ -129,6 +140,54 @@ async def require_step_up_on_console(
     if login_session is None or login_session.app_name != STEP_UP_APP_KEY:
         raise StepUpRequiredError()
     await require_step_up(session, user, token)
+
+
+def is_console_role_name(name: str | None) -> bool:
+    return name is not None and name.startswith(CONSOLE_ROLE_PREFIX)
+
+
+async def is_console_role(session: AsyncSession, role_id: uuid.UUID) -> bool:
+    """Whether a role is a ``console-*`` role or carries the console access key."""
+    name = await session.scalar(select(Role.name).where(Role.id == role_id))
+    if is_console_role_name(name):
+        return True
+    return bool(
+        await session.scalar(
+            select(RolePermissionLink.role_id)
+            .join(Permission, Permission.id == RolePermissionLink.permission_id)
+            .where(
+                RolePermissionLink.role_id == role_id,
+                Permission.key == CONSOLE_ACCESS_KEY,
+            )
+            .limit(1)
+        )
+    )
+
+
+async def require_step_up_for_console_roles(
+    session: AsyncSession,
+    user: User,
+    token: str,
+    *,
+    role_ids: Sequence[uuid.UUID] = (),
+    role_names: Sequence[str | None] = (),
+    permission_keys: Sequence[str] = (),
+) -> None:
+    """Real step-up, with no GMS portal exception, when the write touches console access.
+
+    The legacy role and role-assignment routes skip step-up for a superuser's own
+    GMS portal session (temporary, #2274). That must not reach the console: a write is
+    protected when it names a ``console-*`` role or one that carries
+    ``app.barrels-admin.access``, or sets that key on a role. Call it from the handler
+    before the write, with every role the write touches (the new name and key list of
+    an edit, the stored role of an assignment)."""
+    protected = (
+        any(is_console_role_name(name) for name in role_names)
+        or CONSOLE_ACCESS_KEY in permission_keys
+        or any([await is_console_role(session, role_id) for role_id in role_ids])
+    )
+    if protected:
+        await require_step_up_on_console(session, user, token, allow_gms_portal=False)
 
 
 async def verify_step_up(

@@ -47,7 +47,7 @@ export function utilsReadyQueryOptions(
 }
 
 /**
- * @description Readiness probe; returns 200 if the app can reach the database, 503 otherwise.
+ * @description Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.
  * @summary Readiness
  * {@link /api/v1/utils/ready/}
  */

@@ -113,6 +113,7 @@ describe("TicketClaim", () => {
     expect(claimTickets).toHaveBeenCalledWith(
       "free-night",
       [{ tierId: "tier-1", quantity: 2 }],
+      undefined,
       undefined
     );
     expect(await screen.findByText(CLAIMED_TEXT)).toBeInTheDocument();

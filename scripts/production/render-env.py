@@ -270,6 +270,51 @@ def storage_notice(used):
     )
 
 
+# Independent signing, encryption and shared-header secrets. Each guards a
+# different trust boundary, so one leaked value must never unlock another.
+# Database passwords are left out: they are per-role credentials, not keys.
+DISTINCT_SECRETS = (
+    "SECRET_KEY",
+    "PAYLOAD_SECRET",
+    "TRUSTED_WEB_SECRET",
+    "EMAIL_HASH_PEPPER",
+    "CMS_DISTRIBUTION_SECRET",
+    "EMAIL_RENDER_SECRET",
+    "RESEND_WEBHOOK_SECRET",
+    "WXWATCH_INGEST_TOKEN",
+    "MONITORING_PROBE_TOKEN",
+)
+DISTINCT_KEY_LISTS = ("AUTH_TOTP_ENCRYPTION_KEYS", "ORG_SECRET_ENCRYPTION_KEYS")
+
+
+def require_distinct_secrets(values, environment):
+    """Refuse a value reused across independent secrets.
+
+    Values are compared in memory only; the error names the two settings and
+    never echoes a value.
+    """
+    owners = {}
+
+    def claim(name, value):
+        if not value:
+            return
+        other = owners.get(value)
+        if other is not None and other != name:
+            raise ValueError(f"{name} must differ from {other} (independent secrets must not share a value)")
+        owners.setdefault(value, name)
+
+    for name in DISTINCT_SECRETS:
+        claim(name, values.get(name, ""))
+    for name in values:
+        if name.endswith("_SSO_CLIENT_SECRET"):
+            claim(name, values[name])
+    for name in DISTINCT_KEY_LISTS:
+        for key in json.loads(values.get(name) or "[]"):
+            claim(name, key)
+    for item in (values.get("PAYSLIP_HMAC_KEYS") or "").split(","):
+        claim("PAYSLIP_HMAC_KEYS", item.partition(":")[2])
+
+
 def render(config, environment, notices=None):
     required = REQUIRED_SECRETS
     values = {}
@@ -312,6 +357,7 @@ def render(config, environment, notices=None):
     )
     # Payroll payslip signing keys (docs/env.md): a dedicated secret, API only.
     values["PAYSLIP_HMAC_KEYS"] = payslip_hmac_keys(environment)
+    require_distinct_secrets(values, environment)
     # The payments core runs in Stripe TEST mode only (ADR-0027): a live key must
     # never reach a deployment until the owner approves a live rail.
     stripe_key = values["PAYMENTS_STRIPE_SECRET_KEY"]
@@ -365,6 +411,22 @@ def render(config, environment, notices=None):
     if self_signup_enabled not in {"", "true", "false"}:
         raise ValueError("BOOKINGS_SELF_SIGNUP_ENABLED must be true or false")
     values["BOOKINGS_SELF_SIGNUP_ENABLED"] = "true" if self_signup_enabled == "true" else "false"
+    # Events ticket claim bot check (#2349). Off unless the GitHub environment
+    # variable says true; the owner turns it on only once the Cloudflare site key
+    # allows the events hostname, else every claim is refused.
+    events_turnstile_enabled = environment.get("EVENTS_TURNSTILE_ENABLED", "")
+    if events_turnstile_enabled not in {"", "true", "false"}:
+        raise ValueError("EVENTS_TURNSTILE_ENABLED must be true or false")
+    values["EVENTS_TURNSTILE_ENABLED"] = "true" if events_turnstile_enabled == "true" else "false"
+    # Optional: hostnames an Events claim token may be solved on. Empty keeps the
+    # API default (the production and staging Events hosts).
+    events_hostnames = environment.get("EVENTS_TURNSTILE_HOSTNAMES", "").strip()
+    if events_hostnames:
+        hosts = [entry.strip() for entry in events_hostnames.split(",")]
+        if not all(re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", host) for host in hosts):
+            raise ValueError("EVENTS_TURNSTILE_HOSTNAMES must be lower-case hostnames separated by commas")
+        events_hostnames = ",".join(hosts)
+    values["EVENTS_TURNSTILE_HOSTNAMES"] = events_hostnames
     values.update(wipay_settings(environment))
     values.update(cloudflare_edge(environment, values))
     values["TELEMETRY_WORKER_HEARTBEAT_URL"] = environment.get("TELEMETRY_WORKER_HEARTBEAT_URL", "")

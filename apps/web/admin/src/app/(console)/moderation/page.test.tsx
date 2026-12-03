@@ -18,9 +18,13 @@ vi.mock("@/app/(console)/moderation/actions", () => ({
   approveAction: () => Promise.resolve({}),
   rejectAction: () => Promise.resolve({}),
 }));
+vi.mock("@/app/(console)/step-up-actions", () => ({
+  verifyStepUpAction: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   notFound: nav.notFound,
   unstable_rethrow: () => undefined,
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 const { default: QueuePage } = await import("./page");
@@ -115,6 +119,20 @@ describe("moderation pages", () => {
         .queryAllByRole("status")
         .some((el) => (el.textContent ?? "").includes("Rejected."))
     ).toBe(false);
+  });
+
+  it("shows the authenticator code form after a refused approval (ADR-0070)", async () => {
+    api.getVerificationCase.mockResolvedValue(detail);
+    render(
+      await CasePage({
+        params: Promise.resolve({ id: "org_1" }),
+        searchParams: Promise.resolve({ notice: "step-up-required" }),
+      })
+    );
+    expect(
+      screen.getByRole("heading", { name: "Confirm with your authenticator" })
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Authenticator code")).toBeTruthy();
   });
 
   it("404s a malformed id without calling the API", async () => {

@@ -20,6 +20,7 @@ from src.auth.policy import require_permission
 from src.dependencies import (
     CurrentUser,
     OwnAccountAnyUser,
+    RateLimitedOwnAccountUser,
     SessionDep,
     TokenDep,
     optional_account,
@@ -41,7 +42,7 @@ from src.organisations.dependencies import (
 )
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 from src.turnstile import (
     TurnstileOutcome,
     VerificationFailedError,
@@ -54,6 +55,7 @@ from src.utils.datetime import utc_now
 from . import (
     availability,
     calendar_feed,
+    claims,
     customers,
     deposit_payments,
     external_calendar,
@@ -76,6 +78,9 @@ from .schemas import (
     BookingBusinessSignupStatus,
     BookingCalendarFeedLink,
     BookingCalendarFeedStatus,
+    BookingClaimableList,
+    BookingClaimCreate,
+    BookingClaimResult,
     BookingClosureCreate,
     BookingClosureCreated,
     BookingClosurePublic,
@@ -147,6 +152,7 @@ from .schemas import (
     ExternalCalendarFeedUpdate,
 )
 from .templates import STARTER_TEMPLATES
+from .tenancy import with_tenant
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -395,18 +401,104 @@ async def list_my_bookings(
     )
 
 
+@router.get(
+    "/me/claimable",
+    response_model=BookingClaimableList,
+    summary="Guest bookings I can claim",
+    description=(
+        "Bookings made under the signed-in person's VERIFIED account email address "
+        "(past or upcoming: there is no time filter) whose business record of them is not linked to any account (ADR-0058 "
+        "decision 1). Matching is the exact address only, never name or phone. A "
+        "record that is erased, unlinked by an email change, left by a deleted "
+        "account or held by another account is not listed. Newest first; page with "
+        "`page` and `size`. Needs the account app's session or an account token "
+        "with the usual MFA rules. 403 `email_verification_required` while the "
+        "email is unverified. Returns no email addresses."
+    ),
+    operation_id="bookingsListClaimable",
+    responses={
+        **AUTHENTICATED,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute", key_func=account_address)
+async def list_claimable(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountUser,
+    pagination: PaginationDep,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    rows, total = await claims.list_claimable(
+        session, current_user, pagination=pagination
+    )
+    return BookingClaimableList(
+        data=rows, count=total, page=pagination.page, size=pagination.size
+    )
+
+
+@router.post(
+    "/me/claim",
+    response_model=BookingClaimResult,
+    summary="Claim guest bookings",
+    description=(
+        "Links the business contacts behind the chosen bookings to the signed-in "
+        "account, so they appear in `GET /bookings/me/bookings`. Only a contact "
+        "whose address is the account's verified email can be linked; a contact "
+        "that is erased, unlinked by an email change, left by a deleted account or "
+        "held by another account is refused, never merged or relinked. The answer "
+        "has one outcome per distinct booking id, in first-occurrence order (a "
+        "repeated id answers once: `[A, B, A]` returns two results), each "
+        "`claimed`, `already_claimed` or "
+        "`not_claimable`; a refusal gives no reason and an unknown id answers the "
+        "same, so nothing about other people is revealed. Idempotent: claiming "
+        "twice changes nothing the second time. Claiming one booking links the "
+        "business's record, so its other bookings under the same address follow. "
+        "Audited. 403 `email_verification_required` while the email is unverified."
+    ),
+    operation_id="bookingsClaimGuestBookings",
+    responses={
+        **AUTHENTICATED,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def claim_guest_bookings(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountUser,
+    payload: BookingClaimCreate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    result = await claims.claim(session, current_user, payload.booking_ids)
+    await session.commit()
+    return result
+
+
 # Organisation routes require the "bookings" entitlement (org.organisation_app).
+# Each organisation alias also makes the organisation the transaction tenant for
+# row-level security (``tenancy.with_tenant``, ADR-0071; off unless enabled).
 BookingsOrgMember = Annotated[
-    OrgContext, Depends(require_org_app("bookings", session_app="bookings"))
+    OrgContext,
+    Depends(with_tenant(require_org_app("bookings", session_app="bookings"))),
 ]
 BookingsOrgAdmin = Annotated[
     OrgContext,
-    Depends(require_org_app("bookings", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_app("bookings", MembershipRole.ADMIN, session_app="bookings")
+        )
+    ),
 ]
 # Organisation reads also accept an API key with `bookings.read` (PF5, ADR-0029),
 # e.g. a kiosk or partner site; the user path behaves as BookingsOrgMember.
 BookingsOrgRead = Annotated[
-    OrgAccess, Depends(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    OrgAccess,
+    Depends(
+        with_tenant(org_or_key("bookings", "bookings.read", session_app="bookings"))
+    ),
 ]
 
 # Studio actions also accept an API key with `bookings.write` (PF5); the member
@@ -414,11 +506,13 @@ BookingsOrgRead = Annotated[
 BookingsOrgWrite = Annotated[
     OrgAccess,
     Depends(
-        org_or_key(
-            "bookings",
-            "bookings.write",
-            MembershipRole.ADMIN,
-            session_app="bookings",
+        with_tenant(
+            org_or_key(
+                "bookings",
+                "bookings.write",
+                MembershipRole.ADMIN,
+                session_app="bookings",
+            )
         )
     ),
 ]
@@ -426,7 +520,11 @@ BookingsOrgWrite = Annotated[
 # Money routes also need the organisation's `payments` entitlement.
 PaymentsEntitled = Annotated[
     OrgContext,
-    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")
+        )
+    ),
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -437,7 +535,11 @@ WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 # hold it; a plain member needs a grant). Session only, no API key.
 OrgDepositManager = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.deposits.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.deposits.manage", session_app="bookings")
+        )
+    ),
 ]
 DEPOSIT_RECEIVED_ERRORS = {
     **WRITE_ERRORS,
@@ -2402,15 +2504,27 @@ WaitlistLeaveToken = Annotated[
 #: permission, and switch it on or off with the settings permission (permissions.py).
 WaitlistRead = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.agenda.read", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.agenda.read", session_app="bookings")
+        )
+    ),
 ]
 WaitlistManage = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.bookings.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.bookings.manage", session_app="bookings")
+        )
+    ),
 ]
 WaitlistSettingsManage = Annotated[
     OrgContext,
-    Depends(require_org_permission("bookings.settings.manage", session_app="bookings")),
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.settings.manage", session_app="bookings")
+        )
+    ),
 ]
 
 

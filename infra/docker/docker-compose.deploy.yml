@@ -253,6 +253,13 @@ services:
       TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       AUTH_TURNSTILE_SECRET_KEY: ${AUTH_TURNSTILE_SECRET_KEY:-}
+      # Events ticket claim bot check (#2349). Off unless the GitHub environment
+      # variable EVENTS_TURNSTILE_ENABLED is true (render-env.py); it uses
+      # TURNSTILE_SECRET_KEY and needs web-events' NEXT_PUBLIC_TURNSTILE_SITE_KEY.
+      EVENTS_TURNSTILE_ENABLED: ${EVENTS_TURNSTILE_ENABLED:-false}
+      # Hosts a claim token may be solved on; empty keeps the API default
+      # (events.barrels.gd and events.staging.barrels.gd).
+      EVENTS_TURNSTILE_HOSTNAMES: ${EVENTS_TURNSTILE_HOSTNAMES:-}
       EMAIL_HASH_PEPPER: ${EMAIL_HASH_PEPPER:-}
       EREGISTER_OBS_RECIPIENTS: ${EREGISTER_OBS_RECIPIENTS:-}
       EREGISTER_SEND_REQUIRE_ACCEPTED: ${EREGISTER_SEND_REQUIRE_ACCEPTED:-}
@@ -620,6 +627,10 @@ services:
       MBIA_APP_URL: https://mbia.${BASE_DOMAIN}
       EVENTS_APP_URL: https://events.${BASE_DOMAIN}
       ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
+      # "true" only when the account app's sign-in secret is set, so auth sends
+      # people to account.* only while that app can finish a sign-in (#2307).
+      # Auth reads this flag, never the secret.
+      ACCOUNT_SSO_ENABLED: ${ACCOUNT_SSO_CLIENT_SECRET:+true}
       AUTH_API_V1_STR: /api/v1
       # Sign-in returns only to exact origins (ADR-0043 decision 5); a leading-dot
       # entry such as ".${BASE_DOMAIN}" is ignored. The *_APP_URL values above are

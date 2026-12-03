@@ -8,6 +8,8 @@ Amended by [ADR-0042](0042-agents-merge-into-dev.md) (2026-10-20): decisions 1 a
 
 Amended by owner decision, 21 Nov 2026 (noted 24 Nov 2026): decision 4 no longer applies to agent-rule files. An agent may merge a PR into `dev` that changes skills, role briefs, `docs/agents/`, the root `AGENTS.md` or the guardrail tests when the PR body carries a clean security-review line and a clean Codex-review line for the exact head; `.claude/hooks/block-dangerous-git.mjs` checks both. Enforcement files (hooks, settings, `.codex/`, CI workflows, rulesets, `.husky/`, the root `package.json`, the lockfile and the guardrail scripts) are still merged by the owner, and agents still never edit hooks, settings or Codex rules (root `AGENTS.md`, Git section).
 
+Amended 3 Dec 2026 (owner decision, #2474): the Codex-review line is no longer required. A cross-family review is advisory everywhere, including `risk:high`, and never gates a merge. An agent merges an agent-rules PR into `dev` once CI is green and the body carries `Security review: no open findings (<reviewer>, <full sha>)`; enforcement files stay owner-merge. Staging promotion is automatic and daily (`promote-staging.yml`); the owner approves each nightly production release.
+
 ## Context
 
 Barrels Grenada builds software for clients, including a public repository that holds client-facing systems. Clients are trusting AI-built software, so the owner needs to be able to say that a person decided every change that reached a shared branch, and to show how that is enforced. The rules are spread across `AGENTS.md`, [routines.md](../agents/routines.md), [factory.md](../agents/factory.md) and [workflow.md](../agents/workflow.md).

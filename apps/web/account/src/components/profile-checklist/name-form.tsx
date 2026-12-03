@@ -74,7 +74,7 @@ export function NameForm({ firstName, lastName }: NameFormProps) {
         </Button>
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href="/"
+          href="/profile"
         >
           Cancel
         </Link>

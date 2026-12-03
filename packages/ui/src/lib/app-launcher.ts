@@ -15,6 +15,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
+import { appStatus } from "./app-status";
 
 /**
  * The one map of Barrels apps for the shared launcher: app key (as the
@@ -146,6 +147,21 @@ export interface LauncherAccountApp {
 /** Address of each app, from the host's own env. An app with none is not shown. */
 export type LauncherUrls = Partial<Readonly<Record<string, string>>>;
 
+/** The colour, icon and label of an app the launcher knows, by its id. */
+export function launcherAppMeta(id: string): LauncherAppMeta | undefined {
+  return isLauncherAppKey(id) ? LAUNCHER_APPS[id] : undefined;
+}
+
+/**
+ * Whether the app catalogue lets the launcher advertise a public app: only
+ * apps the owner chose to show. A hidden, coming-soon or unknown app gets no
+ * tile.
+ * Staff tiles do not pass through here: they follow membership alone.
+ */
+export function isListedInLauncher(key: LauncherAppKey): boolean {
+  return appStatus(key) === "live";
+}
+
 /** Shown when there is no session or the API call failed. */
 export const FALLBACK_APP_KEYS = [
   "account",
@@ -160,7 +176,10 @@ function tilesFor(
   const tiles: LauncherTile[] = [];
   for (const key of keys) {
     const href = urls[key];
-    if (href && isLauncherAppKey(key)) {
+    if (!(href && isLauncherAppKey(key))) {
+      continue;
+    }
+    if (LAUNCHER_APPS[key].staff || isListedInLauncher(key)) {
       tiles.push({ href, key });
     }
   }
@@ -183,8 +202,10 @@ export function fallbackLauncherGroups(
 /**
  * Group the apps for the panel. "Your apps": Account first, then every app the
  * person joined. "More from Barrels": public self-service apps not joined.
- * Staff apps appear only when joined (the API gives staff access to people who
- * may use them), so a customer never sees them. `null` (no session, or the
+ * A public app gets a tile only when the app catalogue lists it as live
+ * (`./app-status`). Staff apps appear only when joined (the API gives staff
+ * access to people who may use them), so a customer never sees them; the
+ * catalogue status does not change that either way. `null` (no session, or the
  * call failed) gives the static public list.
  */
 export function buildLauncherGroups(

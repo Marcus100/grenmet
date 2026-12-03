@@ -41,7 +41,7 @@ const RE_COULD_NOT_REACH_THIS_CALENDAR = /could not reach this calendar/u;
 const RE_NOT_A_CALENDAR = /not a calendar/u;
 const RE_LAST_READ_FAILED = /last read failed/u;
 const RE_REPEATING_EVENTS_AFTER_THE_FIRST_3 =
-  /Repeating events after the first/u;
+  /Some repeating events could not be read in full/u;
 const RE_SECRET_TOKEN = /secret-token/u;
 const RE_FEED = /\/feed/u;
 const RE_YOU_CAN_REFRESH_IT_AGAIN =
@@ -238,7 +238,7 @@ describe("feed status", () => {
     const { unmount } = section({ feed: feed({ recurring_skipped: 3 }) });
     expect(
       screen.getByText(
-        "Repeating events after the first are not blocked yet; block them with time off."
+        "Some repeating events could not be read in full, so some of their later times may not block slots. Block them with time off."
       )
     ).toBeInTheDocument();
     unmount();

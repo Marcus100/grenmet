@@ -1231,6 +1231,13 @@ export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSe
 export type { AviationRevisionRead } from "./AviationRevisionRead.js";
 export type { AviationValidationRequest } from "./AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./AviationValidationResponse.js";
+export type { AwcCrosscheckList } from "./AwcCrosscheckList.js";
+export type { AwcCrosscheckRead } from "./AwcCrosscheckRead.js";
+export type { AwcCrosscheckReadPropertiesOutcomeEnum } from "./AwcCrosscheckReadPropertiesOutcomeEnum.js";
+export { awcCrosscheckReadPropertiesOutcomeEnum } from "./AwcCrosscheckReadPropertiesOutcomeEnum.js";
+export type { AwcFailureRead } from "./AwcFailureRead.js";
+export type { AwcFailureReadPropertiesOutcomeEnum } from "./AwcFailureReadPropertiesOutcomeEnum.js";
+export { awcFailureReadPropertiesOutcomeEnum } from "./AwcFailureReadPropertiesOutcomeEnum.js";
 export type { BadgeKey } from "./BadgeKey.js";
 export { badgeKey } from "./BadgeKey.js";
 export type { BadgePublic } from "./BadgePublic.js";
@@ -1474,6 +1481,13 @@ export type { BookingBusinessType } from "./BookingBusinessType.js";
 export { bookingBusinessType } from "./BookingBusinessType.js";
 export type { BookingCalendarFeedLink } from "./BookingCalendarFeedLink.js";
 export type { BookingCalendarFeedStatus } from "./BookingCalendarFeedStatus.js";
+export type { BookingClaimable } from "./BookingClaimable.js";
+export type { BookingClaimableList } from "./BookingClaimableList.js";
+export type { BookingClaimCreate } from "./BookingClaimCreate.js";
+export type { BookingClaimItem } from "./BookingClaimItem.js";
+export type { BookingClaimOutcome } from "./BookingClaimOutcome.js";
+export { bookingClaimOutcome } from "./BookingClaimOutcome.js";
+export type { BookingClaimResult } from "./BookingClaimResult.js";
 export type { BookingClosureAffected } from "./BookingClosureAffected.js";
 export type { BookingClosureCreate } from "./BookingClosureCreate.js";
 export type { BookingClosureCreated } from "./BookingClosureCreated.js";
@@ -1632,6 +1646,17 @@ export type {
   BookingsCancelStudioBookingStatus409,
   BookingsCancelStudioBookingStatus422,
 } from "./BookingsCancelStudioBooking.js";
+export type {
+  BookingsClaimGuestBookingsBody,
+  BookingsClaimGuestBookingsOptions,
+  BookingsClaimGuestBookingsResponse,
+  BookingsClaimGuestBookingsResponses,
+  BookingsClaimGuestBookingsStatus200,
+  BookingsClaimGuestBookingsStatus401,
+  BookingsClaimGuestBookingsStatus403,
+  BookingsClaimGuestBookingsStatus422,
+  BookingsClaimGuestBookingsStatus429,
+} from "./BookingsClaimGuestBookings.js";
 export type {
   BookingsClearProviderOfferHeaders,
   BookingsClearProviderOfferOptions,
@@ -2116,6 +2141,17 @@ export type {
   BookingsListBusinessTemplatesStatus403,
   BookingsListBusinessTemplatesStatus422,
 } from "./BookingsListBusinessTemplates.js";
+export type {
+  BookingsListClaimableOptions,
+  BookingsListClaimableQuery,
+  BookingsListClaimableResponse,
+  BookingsListClaimableResponses,
+  BookingsListClaimableStatus200,
+  BookingsListClaimableStatus401,
+  BookingsListClaimableStatus403,
+  BookingsListClaimableStatus422,
+  BookingsListClaimableStatus429,
+} from "./BookingsListClaimable.js";
 export type {
   BookingsListClosuresHeaders,
   BookingsListClosuresOptions,
@@ -4144,6 +4180,16 @@ export type {
   EregisterGetStationSettingsStatus422,
 } from "./EregisterGetStationSettings.js";
 export type {
+  EregisterListAwcCrosscheckOptions,
+  EregisterListAwcCrosscheckQuery,
+  EregisterListAwcCrosscheckResponse,
+  EregisterListAwcCrosscheckResponses,
+  EregisterListAwcCrosscheckStatus200,
+  EregisterListAwcCrosscheckStatus401,
+  EregisterListAwcCrosscheckStatus403,
+  EregisterListAwcCrosscheckStatus422,
+} from "./EregisterListAwcCrosscheck.js";
+export type {
   EregisterListObservationSendsOptions,
   EregisterListObservationSendsPath,
   EregisterListObservationSendsResponse,
@@ -4412,11 +4458,13 @@ export type {
   EventsClaimTicketsResponse,
   EventsClaimTicketsResponses,
   EventsClaimTicketsStatus201,
+  EventsClaimTicketsStatus400,
   EventsClaimTicketsStatus401,
   EventsClaimTicketsStatus404,
   EventsClaimTicketsStatus409,
   EventsClaimTicketsStatus422,
   EventsClaimTicketsStatus429,
+  EventsClaimTicketsStatus503,
 } from "./EventsClaimTickets.js";
 export type {
   EventsCloseTillBody,
@@ -11321,6 +11369,9 @@ export type { StaffCard } from "./StaffCard.js";
 export type { StaffCreate } from "./StaffCreate.js";
 export type { StaffEventRow } from "./StaffEventRow.js";
 export type { StaffInput } from "./StaffInput.js";
+export type { StaffMePublic } from "./StaffMePublic.js";
+export type { StaffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
+export { staffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 export type { StaffOrganiserRow } from "./StaffOrganiserRow.js";
 export type { StaffSetup } from "./StaffSetup.js";
 export type { StaffUpdate } from "./StaffUpdate.js";
@@ -11666,6 +11717,17 @@ export type {
   SubscriptionsGetPreferencesStatus400,
   SubscriptionsGetPreferencesStatus422,
 } from "./SubscriptionsGetPreferences.js";
+export type {
+  SubscriptionsNotifyWhenAppOpensBody,
+  SubscriptionsNotifyWhenAppOpensOptions,
+  SubscriptionsNotifyWhenAppOpensPath,
+  SubscriptionsNotifyWhenAppOpensResponse,
+  SubscriptionsNotifyWhenAppOpensResponses,
+  SubscriptionsNotifyWhenAppOpensStatus202,
+  SubscriptionsNotifyWhenAppOpensStatus400,
+  SubscriptionsNotifyWhenAppOpensStatus404,
+  SubscriptionsNotifyWhenAppOpensStatus422,
+} from "./SubscriptionsNotifyWhenAppOpens.js";
 export type {
   SubscriptionsSendNewsletterTestBody,
   SubscriptionsSendNewsletterTestOptions,
@@ -12089,8 +12151,6 @@ export type { UserDeleteMe } from "./UserDeleteMe.js";
 export type { UserProfilePublic } from "./UserProfilePublic.js";
 export type { UserProfileUpdateMe } from "./UserProfileUpdateMe.js";
 export type { UserPublic } from "./UserPublic.js";
-export type { UserPublicPropertiesCmsAccessEnum } from "./UserPublicPropertiesCmsAccessEnum.js";
-export { userPublicPropertiesCmsAccessEnum } from "./UserPublicPropertiesCmsAccessEnum.js";
 export type { UserRegister } from "./UserRegister.js";
 export type { UserRoleAssignmentCreate } from "./UserRoleAssignmentCreate.js";
 export type { UserRoleAssignmentPublic } from "./UserRoleAssignmentPublic.js";

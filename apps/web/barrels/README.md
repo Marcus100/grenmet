@@ -19,5 +19,8 @@ property in the service catalogue and verify provider settings before enabling
 collection. Unknown preview origins remain disabled. No remote analytics
 script loads until the visitor accepts, and collection stops on withdrawal.
 
-The build copies the shared UI root tokens into the output instead of maintaining
-a second palette. Edit `index.html` and `style.css`, not the generated output.
+The build writes `tokens.css` from the shared UI root tokens (spacing and the
+type scale) followed by the Barrels lane's own colour and type tokens in
+`brand.css` (light, and dark by device setting). The logo files are in `brand/`,
+Manrope is self-hosted from `fonts/`. Edit the pages, `brand.css` and
+`style.css`, not the generated output.

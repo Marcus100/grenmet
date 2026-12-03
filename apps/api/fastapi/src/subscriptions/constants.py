@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from . import app_waitlist
+
 
 @dataclass(frozen=True)
 class MailingList:
@@ -17,6 +19,13 @@ MAILING_LISTS: dict[str, MailingList] = {
     # Daily climate digest (src/worker/newsletter_digest.py, 07:30 Grenada time).
     "gms-newsletter": MailingList(key="gms-newsletter", name="GMS climate newsletter"),
 }
+# Notify-me list of each coming-soon Barrels app (src/subscriptions/app_waitlist.py).
+MAILING_LISTS.update(
+    {
+        key: MailingList(key=key, name=name)
+        for key, (_, name) in app_waitlist.mailing_lists().items()
+    }
+)
 
 # Mailing list that receives published CAP alerts (email and web push).
 CAP_ALERTS_LIST_KEY = "gms-alerts"

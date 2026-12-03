@@ -25,6 +25,10 @@ export const env = createEnv({
     // link; development falls back to the local ports in docs/ports.md.
     // The account app (ADR-0057): old auth account pages redirect here.
     ACCOUNT_APP_URL: z.string().url().optional(),
+    // Whether account sign-in is configured (#2307). Not a secret: the deploy
+    // compose sets it to "true" only when ACCOUNT_SSO_CLIENT_SECRET is set.
+    // Unset or empty: on in development only; "false" or "0" forces it off.
+    ACCOUNT_SSO_ENABLED: z.string().optional(),
     ADMIN_APP_URL: z.string().url().optional(),
     BARRELS_ADMIN_APP_URL: z.string().url().optional(),
     MBIA_APP_URL: z.string().url().optional(),
@@ -59,6 +63,7 @@ export const env = createEnv({
     AUTH_VISITOR_PROXY_HOPS: process.env.AUTH_VISITOR_PROXY_HOPS,
     EMAIL_RENDER_SECRET: process.env.EMAIL_RENDER_SECRET,
     ACCOUNT_APP_URL: process.env.ACCOUNT_APP_URL,
+    ACCOUNT_SSO_ENABLED: process.env.ACCOUNT_SSO_ENABLED,
     ADMIN_APP_URL: process.env.ADMIN_APP_URL,
     BARRELS_ADMIN_APP_URL: process.env.BARRELS_ADMIN_APP_URL,
     MBIA_APP_URL: process.env.MBIA_APP_URL,

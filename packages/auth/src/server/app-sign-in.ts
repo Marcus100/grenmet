@@ -10,6 +10,7 @@ import {
 import { noticeCookieName } from "./account-routes";
 import { authApiFetch, writeSessionCookieOnResponse } from "./auth-api-fetch";
 import { getRequestOrigin, getSafeLocalReturnTo } from "./auth-redirect";
+import { isProductionRuntime } from "./env";
 
 /**
  * Single sign-on through auth.barrels.gd (ADR-0017). Mount `startAppSignIn`
@@ -31,8 +32,7 @@ function stateCookieOptions(maxAge: number) {
     path: "/auth",
     // Lax: the callback is a top-level navigation back from auth.
     sameSite: "lax" as const,
-    // biome-ignore lint/style/noProcessEnv: shared package, no app env.ts available
-    secure: process.env.NODE_ENV === "production",
+    secure: isProductionRuntime(),
   };
 }
 

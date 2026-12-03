@@ -767,7 +767,7 @@ test("owner paths pass for ordinary files and stop on owner-merge files", () => 
   const rules = data({ files: [{ filename: "docs/agents/workflow.md" }] });
   const outcome = checkOwnerPaths(rules);
   assert.equal(outcome.status, "OWNER-MERGE");
-  assert.ok(outcome.details.some((line) => line.includes("Codex review")));
+  assert.ok(outcome.details.some((line) => line.includes("Security review")));
   const renamedOut = data({
     files: [
       { filename: "docs/hooks.mjs", previous_filename: ".claude/hooks/x.mjs" },
