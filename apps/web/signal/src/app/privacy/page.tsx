@@ -44,7 +44,10 @@ export default function PrivacyPage() {
           How long we keep it
         </h2>
         <ul className="list-disc space-y-1 pl-6">
-          <li>A subscription you never confirm is deleted 7 days after the last confirmation email.</li>
+          <li>
+            A subscription you never confirm is deleted 7 days after the last
+            confirmation email.
+          </li>
           <li>
             If you unsubscribe, we delete your address and keep only a one-way
             code of it, so we can honour your choice and never email you again
