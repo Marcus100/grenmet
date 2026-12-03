@@ -43,6 +43,7 @@ from src.audit.models import AuditEntry
 from src.auth import (
     app_service,
     assignments,
+    breached_passwords,
     email_cards,
     modern_service,
     privileged_mfa,
@@ -399,6 +400,8 @@ async def confirm(session: AsyncSession, body: ActivationConfirm) -> None:
     )
     if user_id is None:
         raise AppException(_INVALID_LINK, 400)
+    # After the token lookup (no outbound call for a made-up link), before the link is spent.
+    await breached_passwords.refuse_if_breached(body.new_password)
     user = await _locked_target(session, user_id)
     if user is None:
         raise AppException(_INVALID_LINK, 400)

@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
-from src.auth import app_service, email_change, service, step_up
+from src.auth import app_service, breached_passwords, email_change, service, step_up
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
@@ -131,6 +131,7 @@ async def create_user(
     user = await service.get_user_by_email(session=session, email=user_in.email)
     if user:
         raise AppException(ERROR_USER_EXISTS, 400)
+    await breached_passwords.refuse_if_breached(user_in.password)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
         # Send after the reply: the account is already committed, so a mail
@@ -534,6 +535,9 @@ async def update_user(
         )
         if existing_user and existing_user.id != user_id:
             raise AppException(ERROR_USER_EXISTS, 409)
+    if "password" in user_in.model_fields_set and user_in.password:
+        # Before any change in this request, so a refused password changes nothing.
+        await breached_passwords.refuse_if_breached(user_in.password)
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)

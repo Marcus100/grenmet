@@ -48,6 +48,9 @@ class AuthConfig(BaseSettings):
     GOOGLE_REDIRECT_URI: str = ""
     AUTH_FRONTEND_URL: str = "http://localhost:3000"
     ALLOW_PUBLIC_SIGNUP: bool = True
+    # Refuse a new password found in a known breach (src/auth/breached_passwords.py,
+    # #2422). Unset: on in production only, off in local and staging.
+    BREACH_CHECK_ENABLED: bool | None = None
     # App-scoped sign-in (src/auth/apps.py). Each self-service app has its own
     # sign-in pages, session cookie and Google redirect; see ADR-0016.
     EVENTS_APP_URL: str = "http://localhost:3009"

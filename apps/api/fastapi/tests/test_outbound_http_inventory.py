@@ -111,6 +111,11 @@ INVENTORY: dict[str, str] = {
     "turnstile.py": CONFIG,  # Cloudflare Turnstile
     "email.py": CONFIG,  # EMAIL_RENDER_URL (the auth web app)
     "operational_metrics.py": CONFIG,  # WORKER_HEARTBEAT_URL
+    # Host api.pwnedpasswords.com, GET /range/{5 hex chars} of a new password's SHA-1
+    # (k-anonymity, #2422). Fixed host; no redirects; environment proxies ignored.
+    "auth/breached_passwords.py": (
+        "fixed host api.pwnedpasswords.com: breached-password range query (#2422)"
+    ),
     "payments/providers/stripe.py": CONFIG,
     "payments/providers/wipay.py": CONFIG,
     "content_distribution/meta_graph.py": CONFIG,  # graph.facebook.com

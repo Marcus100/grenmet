@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-318 variables.
+319 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -81,6 +81,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | api: bookings | no | no | `false` |
 | `BOOKINGS_SESSION_COOKIE_NAME` | web: bookings | no | no | `"bookings_session"` |
 | `BOOKINGS_SSO_CLIENT_SECRET` | api: auth; web: bookings | yes | no | hidden (secret) |
+| `BREACH_CHECK_ENABLED` | api: auth | no | no | unset |
 | `BROWSER_SESSION_COOKIE_NAME` | api: auth | no | no | `"admin_session"` |
 | `CAMS_DATASET_ID` | api: environmental | no | no | `"cams-global-atmospheric-composition-forecasts"` |
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
