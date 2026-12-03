@@ -526,10 +526,208 @@ test("every coming-soon app is a card with Notify me and no app link", () => {
   assert.ok(soon.length >= 20, "the catalogue has coming-soon apps");
   assert.deepEqual([...cards.keys()].sort(), soon.map((app) => app.id).sort());
   for (const [id, card] of cards) {
-    assert.ok(card.includes(`href="${NOTIFY_HREF}">Notify me`), id);
+    assert.ok(card.includes(`href="${NOTIFY_HREF}"`), id);
+    assert.ok(card.includes(">Notify me<span"), `${id} Notify me label`);
     assert.equal((card.match(/href=/gu) ?? []).length, 1, `${id} one link`);
   }
   assert.ok(html.includes('id="newsletter"'), "Notify me lands on the sign-up");
+});
+
+// Notify me (#2495): the inline form on each coming-soon card. Its markup lives
+// in the card; the slice below is one form, from its opening tag to </form>.
+const notifyForm = (html, id) => {
+  const start = html.indexOf(
+    `<form class="notify-form" data-notify-form="${id}"`
+  );
+  assert.ok(start >= 0, `${id} has a Notify me form`);
+  return html.slice(start, html.indexOf("</form>", start) + "</form>".length);
+};
+const OPENING_TAG = /^<[^>]+>/u;
+const HIDDEN_ATTRIBUTE = /\shidden[\s>]/u;
+const FEATURED_CARD = /<article class="featured-card"[\s\S]*?<\/article>/u;
+const SCRIPT_TAG = /<script/iu;
+const NOTIFY_URL_TEMPLATE = /const notifyUrl = \(appId\) =>\s*`([^`]*)`;/u;
+const ORIGIN_PLACEHOLDER = /^\$\{API_ORIGIN\}/u;
+const APP_ID_PLACEHOLDER_ROUTE = /\$\{encodeURIComponent\(appId\)\}\/notify$/u;
+const CONSOLE_CALL = /console\./u;
+
+test("each coming-soon app has its own Notify me form with a labelled email field", () => {
+  const html = read("index.html");
+  const soon = storeApps.filter((app) => app.status === "soon");
+  for (const { id } of soon) {
+    const form = notifyForm(html, id);
+    const opening = form.match(OPENING_TAG)?.[0] ?? "";
+    assert.match(opening, HIDDEN_ATTRIBUTE, `${id} form starts hidden`);
+    assert.ok(opening.includes(`id="notify-${id}"`), `${id} form id`);
+    assert.ok(opening.includes("novalidate"), `${id} form is validated in JS`);
+    assert.ok(
+      form.includes(`<label for="notify-${id}-email">Email address</label>`),
+      `${id} visible email label`
+    );
+    const field =
+      form.match(
+        new RegExp(`<input [^>]*id="notify-${id}-email"[^>]*>`, "u")
+      )?.[0] ?? "";
+    assert.ok(field.includes('type="email"'), `${id} email type`);
+    assert.ok(field.includes('name="email"'), `${id} field name`);
+    assert.ok(field.includes("required"), `${id} required`);
+    assert.ok(field.includes('maxlength="254"'), `${id} length limit`);
+    assert.ok(field.includes('autocomplete="email"'), `${id} autocomplete`);
+    assert.ok(field.includes("data-validate"), `${id} validated in place`);
+    assert.ok(
+      form.includes(`id="notify-${id}-email-error"`),
+      `${id} error line`
+    );
+    assert.ok(
+      form.includes(`aria-describedby="notify-${id}-note"`),
+      `${id} described`
+    );
+    assert.ok(form.includes(`id="notify-${id}-note"`), `${id} described note`);
+    assert.ok(
+      form.includes('<button type="submit">Notify me</button>'),
+      `${id} submit`
+    );
+    assert.ok(form.includes('data-notify-close type="button"'), `${id} close`);
+    assert.ok(form.includes(`id="notify-${id}-status"`), `${id} result line`);
+    assert.ok(form.includes('role="status"'), `${id} result announced`);
+    assert.ok(form.includes('aria-live="polite"'), `${id} polite region`);
+    assert.ok(form.includes('tabindex="-1"'), `${id} result can take focus`);
+    assert.ok(!form.includes("<a "), `${id} form has no link`);
+  }
+});
+
+test("each Notify me link keeps the newsletter href and names its own form", () => {
+  const html = read("index.html");
+  const soon = storeApps.filter((app) => app.status === "soon");
+  for (const { id } of soon) {
+    const opener = html.match(
+      new RegExp(
+        `<a class="button-link button-link-quiet" data-notify-open="${id}" href="([^"]+)" id="notify-open-${id}">`,
+        "u"
+      )
+    );
+    assert.ok(opener, `${id} opener`);
+    // Without JavaScript the link is the newsletter fallback, never a dead hash.
+    assert.equal(opener[1], NOTIFY_HREF, `${id} no-JS href`);
+  }
+  assert.ok(html.includes('id="newsletter"'), "the no-JS target exists");
+  assert.equal(
+    (html.match(/data-notify-open="/gu) ?? []).length,
+    soon.length,
+    "one opener per coming-soon app"
+  );
+  assert.equal(
+    (html.match(/<form class="notify-form"/gu) ?? []).length,
+    soon.length,
+    "one form per coming-soon app"
+  );
+});
+
+test("live apps and the featured card have no Notify me form", () => {
+  const html = read("index.html");
+  const live = [...html.matchAll(LIVE_ROW)].map(([row]) => row);
+  assert.ok(live.length > 0, "positive control: live rows exist");
+  for (const row of live) assert.ok(!row.includes("notify"), "live row");
+  const featured = html.match(FEATURED_CARD)?.[0];
+  assert.ok(featured, "featured card exists");
+  assert.ok(!featured.includes("notify"), "featured card");
+});
+
+test("Notify me markup carries no inline style, script or event handler", () => {
+  const html = read("index.html");
+  for (const { id } of storeApps.filter((app) => app.status === "soon")) {
+    const card =
+      html.match(
+        new RegExp(
+          `<li class="soon-card" data-app-id="${id}"[\\s\\S]*?</li>`,
+          "u"
+        )
+      )?.[0] ?? "";
+    assert.ok(card.includes("notify-form"), `${id} card has the form`);
+    assert.ok(!STYLE_ATTRIBUTE.test(card), `${id} inline style`);
+    assert.ok(!EVENT_ATTRIBUTE.test(card), `${id} inline handler`);
+    assert.ok(!SCRIPT_TAG.test(card), `${id} inline script`);
+  }
+});
+
+test("Notify me needs no new CSP host: Turnstile and the API are already the only origins", () => {
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  // frame-src is exactly the Turnstile host: the widget is the only frame.
+  assert.deepEqual(directiveSources(csp, "frame-src"), [
+    "https://challenges.cloudflare.com",
+  ]);
+  assert.ok(
+    directiveSources(csp, "connect-src").includes("https://api.barrels.gd"),
+    "connect-src allows the API origin"
+  );
+  assert.ok(
+    directiveSources(csp, "connect-src").includes(
+      "https://challenges.cloudflare.com"
+    ),
+    "connect-src allows Turnstile"
+  );
+  for (const name of ["script-src", "frame-src", "connect-src"])
+    for (const source of directiveSources(csp, name))
+      assert.ok(!source.includes("*"), `${name} has no wildcard: ${source}`);
+  // The API origin the form posts to is the one forms.mjs names.
+  const forms = read("forms.mjs");
+  assert.ok(forms.includes('"https://api.barrels.gd"'));
+});
+
+test("forms.mjs posts Notify me to the per-app route with the address in the body only", () => {
+  const forms = read("forms.mjs");
+  const template = forms.match(NOTIFY_URL_TEMPLATE);
+  assert.ok(template, "notifyUrl is API_ORIGIN plus a route");
+  const route = template[1];
+  assert.match(route, ORIGIN_PLACEHOLDER, "origin from the typed config");
+  assert.ok(route.includes("/api/v1/subscriptions/public/apps/"));
+  assert.match(route, APP_ID_PLACEHOLDER_ROUTE, "app id is encoded");
+  assert.ok(!route.includes("email"), "no address in the URL");
+  assert.ok(
+    forms.includes('body: (current) => ({ email: value(current, "email") })')
+  );
+  // The 202 text is the same for every address state, whatever the API says.
+  assert.ok(forms.includes("Check your email to confirm"));
+  assert.ok(forms.includes("fixedSuccess: true"));
+  assert.ok(
+    forms.includes("deferred: true"),
+    "Turnstile starts when the form opens"
+  );
+  assert.ok(
+    forms.includes('404: "This app is not taking sign-ups right now."')
+  );
+  assert.ok(forms.includes("422:"), "validation has its own message");
+  assert.ok(!CONSOLE_CALL.test(forms), "nothing is logged");
+});
+
+test("opening Notify me moves focus, Escape or Close returns it, and the click never navigates", () => {
+  const forms = read("forms.mjs");
+  assert.ok(
+    forms.includes("form.dataset.notifyForm") ||
+      forms.includes("data-notify-form")
+  );
+  assert.ok(
+    forms.includes("event.preventDefault();\n    form.hidden = false;")
+  );
+  assert.ok(forms.includes("email.focus()"), "focus goes to the email field");
+  assert.ok(forms.includes("opener.focus()"), "focus returns to the link");
+  assert.ok(
+    forms.includes("status.focus()") || forms.includes("status.focus();"),
+    "a result takes focus"
+  );
+  assert.ok(forms.includes('event.key === "Escape"'), "Escape closes");
+});
+
+test("Notify me starts its Turnstile widget on open, and only when a site key is set", () => {
+  const forms = read("forms.mjs");
+  assert.ok(forms.includes("if (!state.enabled || state.started) return;"));
+  assert.ok(forms.includes("if (!deferred) state.start();"));
+  assert.ok(forms.includes('from "./turnstile-config.mjs"'));
 });
 
 test("only catalogue apps appear: no hidden or unlisted id is in the built site", () => {

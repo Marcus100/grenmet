@@ -68,7 +68,19 @@ card with Read more, Accept and Deny. Center it on desktop; keep it within the
 mobile viewport. Browser opt-out disables analytics without counting as an
 explicit saved choice. The footer keeps the author's personal site link.
 
-**Next.** App pages and a real Notify me (slice 3) follow in #2475.
+**Notify me (#2495).** Each coming-soon card's "Notify me" link opens an inline
+form in the card: a visible "Email address" label, the Turnstile check (it
+appears only when the form opens), a "Notify me" submit and a "Close" button.
+Focus moves to the email field on open, returns to the link on Close or Escape,
+and the result line takes focus and is announced politely. Every 202 shows the
+same line, "Check your email to confirm. Follow the link in the email to
+finish."; 404, 422, 429 and a dropped connection each have their own sentence,
+and no message repeats the address. The form and its messages use the same
+`--barrels-*` tokens in both themes, and the form fits a 360 px phone. Without
+JavaScript the link goes to the newsletter sign-up on the same page, and nothing
+is sent.
+
+**Next.** App pages follow in #2475.
 
 Source: `apps/web/barrels/` (`brand.css` for tokens, `style.css` for use). No
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard

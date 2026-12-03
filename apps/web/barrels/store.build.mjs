@@ -104,8 +104,9 @@ export const FEATURED = {
   headline: "Know before you step outside",
 };
 export const EMPTY_MESSAGE = "Nothing here yet";
-// Notify me has no API yet (slice 3 of #2475): it takes people to the
-// newsletter sign-up on this page, the only sign-up the site has.
+// Notify me (#2475, #2495). Without JavaScript the link takes people to the
+// newsletter sign-up on this page. With JavaScript forms.mjs opens the inline
+// Notify me form on the card instead; the link is the no-JS fallback only.
 export const NOTIFY_HREF = "#newsletter";
 
 /** Fail the build on a catalogue the store cannot show honestly. */
@@ -143,13 +144,32 @@ ${
 }
 </li>`;
 };
-const soonCard = (app, label, tiles) =>
-  `<li class="soon-card" data-app-id="${escapeHtml(app.id)}" data-search="${searchText(app, label)}">
+// The inline Notify me form (#2495). It starts hidden; forms.mjs shows it when
+// the link is followed with JavaScript. The address is posted in the JSON body
+// only, never in a URL. Its status line is the live region for the result.
+const soonCard = (app, label, tiles) => {
+  const id = escapeHtml(app.id);
+  const name = escapeHtml(app.name);
+  return `<li class="soon-card" data-app-id="${id}" data-search="${searchText(app, label)}">
 ${tile(app, tiles)}
-<h4>${escapeHtml(app.name)}</h4>${summary(app)}
+<h4>${name}</h4>${summary(app)}
 <p class="status status-soon">Coming soon</p>
-<a class="button-link button-link-quiet" href="${NOTIFY_HREF}">Notify me<span class="visually-hidden"> about ${escapeHtml(app.name)}</span></a>
+<a class="button-link button-link-quiet" data-notify-open="${id}" href="${NOTIFY_HREF}" id="notify-open-${id}">Notify me<span class="visually-hidden"> about ${name}</span></a>
+<form class="notify-form" data-notify-form="${id}" hidden id="notify-${id}" novalidate>
+<div class="field">
+<label for="notify-${id}-email">Email address</label>
+<input autocomplete="email" aria-describedby="notify-${id}-note" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
+<p class="error" hidden id="notify-${id}-email-error"></p>
+</div>
+<p class="form-note" id="notify-${id}-note">We send a confirmation link first. Every email we send has an unsubscribe link.</p>
+<div class="form-actions">
+<button type="submit">Notify me</button>
+<button class="button-link-quiet" data-notify-close type="button">Close</button>
+</div>
+<p aria-live="polite" class="form-status" id="notify-${id}-status" role="status" tabindex="-1"></p>
+</form>
 </li>`;
+};
 
 // One group per catalogue category, in catalogue order. A category with no
 // apps in this section still shows, with a plain message (owner rule, 3 Dec:
@@ -207,7 +227,7 @@ ${emptyOr(
 <section aria-labelledby="soon-title" class="section" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
 <p class="no-match" hidden>No apps match</p>
-<p>Not ready yet. Notify me signs you up to our newsletter, where each app is announced when it opens.</p>
+<p>Not ready yet. Notify me gets you an email when each app opens.</p>
 ${emptyOr(
   soon,
   groups(

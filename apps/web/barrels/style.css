@@ -759,10 +759,32 @@ body:has(.privacy-open:not([hidden])) {
 .soon-card .button-link-quiet:hover {
   background: var(--barrels-ground);
 }
+/* Notify me (#2495): the inline form on a coming-soon card, opened by its link.
+   Its own display rule would override [hidden], so the hidden state is explicit. */
+.notify-form {
+  display: grid;
+  gap: var(--line-height-caption);
+  width: 100%;
+  color: var(--barrels-ink);
+}
+.notify-form .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line-height-caption);
+}
+.notify-form .form-note,
+.notify-form .form-status {
+  color: var(--barrels-muted);
+}
+.notify-form .form-status.success,
+.notify-form .form-status.error {
+  color: var(--barrels-ink);
+}
 .app-row[hidden],
 .soon-card[hidden],
 .store-group[hidden],
-.no-match[hidden] {
+.no-match[hidden],
+.notify-form[hidden] {
   display: none;
 }
 .business {
