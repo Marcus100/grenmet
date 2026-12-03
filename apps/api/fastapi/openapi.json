@@ -118618,7 +118618,8 @@
                 "type": "null"
               }
             ],
-            "title": "Category"
+            "title": "Category",
+            "description": "A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API still accepts null on a listing that has no category; do not rely on it."
           },
           "parish": {
             "$ref": "#/components/schemas/GroupDetailPropertiesParishEnum"

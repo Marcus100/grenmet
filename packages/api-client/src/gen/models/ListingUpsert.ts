@@ -35,6 +35,9 @@ export type ListingUpsert = {
    * @type string | undefined
    */
   description?: string;
+  /**
+   * @description A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API still accepts null on a listing that has no category; do not rely on it.
+   */
   category?: GroupDetailPropertiesCategoryEnum | null;
   parish: GroupDetailPropertiesParishEnum;
   /**
