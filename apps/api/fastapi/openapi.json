@@ -418,7 +418,7 @@
           "login"
         ],
         "summary": "Check the staff gate",
-        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification).",
+        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.",
         "operationId": "authGetStaffMe",
         "responses": {
           "200": {
@@ -426,7 +426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserPublic"
+                  "$ref": "#/components/schemas/StaffMePublic"
                 }
               }
             }
@@ -1469,7 +1469,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. Setting it to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -1556,7 +1556,7 @@
           "users"
         ],
         "summary": "Delete user by ID",
-        "description": "Delete a global account by ID (superuser only). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
+        "description": "Delete a global account by ID (superuser only, with a fresh step-up on every session, the GMS portal's included: 403 `step_up_required`). The account is anonymised, not removed. The last active superuser cannot be deleted (409).",
         "operationId": "authDeleteUser",
         "security": [
           {
@@ -2340,7 +2340,7 @@
           "permissions"
         ],
         "summary": "Create permission",
-        "description": "Create a permission (superuser only).",
+        "description": "Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).",
         "operationId": "authCreatePermission",
         "security": [
           {
@@ -12868,6 +12868,196 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/bookings/me/claimable": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Past guest bookings I can claim",
+        "description": "Bookings made with the signed-in person's VERIFIED account email address whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.",
+        "operationId": "bookingsListClaimable",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingClaimableList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingslistclaimable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/me/claim": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Claim past guest bookings",
+        "description": "Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per booking id (`claimed`, `already_claimed`, `not_claimable`); a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.",
+        "operationId": "bookingsClaimGuestBookings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingClaimCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingClaimResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsclaimguestbookings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/bookings/org/profile": {
@@ -42236,7 +42426,7 @@
           "organisations"
         ],
         "summary": "Edit an organisation",
-        "description": "Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. 409 when the slug is taken.",
+        "description": "Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.",
         "operationId": "organisationsUpdateOne",
         "security": [
           {
@@ -42334,7 +42524,7 @@
           "organisations"
         ],
         "summary": "Verify an organisation",
-        "description": "Superuser only. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser. 409 when already verified or suspended.",
+        "description": "Superuser only. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.",
         "operationId": "organisationsVerifyOne",
         "security": [
           {
@@ -42432,7 +42622,7 @@
           "organisations"
         ],
         "summary": "Remove an organisation's verification",
-        "description": "Superuser only. Clears verified_at and records the reason. 409 when the organisation is not verified.",
+        "description": "Superuser only. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.",
         "operationId": "organisationsUnverifyOne",
         "security": [
           {
@@ -42530,7 +42720,7 @@
           "organisations"
         ],
         "summary": "Enable or disable an app for an organisation",
-        "description": "Superuser only. Sets the organisation's entitlement to a registered app. 422 when the app key is not in the app registry.",
+        "description": "Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.",
         "operationId": "organisationsSetApp",
         "security": [
           {
@@ -42731,7 +42921,7 @@
           "organisations"
         ],
         "summary": "Add a member to any organisation (audited)",
-        "description": "Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. 409 when already a member.",
+        "description": "Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. Needs a fresh step-up (403 `step_up_required`). 409 when already a member.",
         "operationId": "organisationsAddMemberAdmin",
         "security": [
           {
@@ -42829,7 +43019,7 @@
           "organisations"
         ],
         "summary": "Change any member's role (audited)",
-        "description": "Superuser with an enrolled authenticator changes a member's role. A reason is required. 409 when it would leave the organisation without an owner.",
+        "description": "Superuser with an enrolled authenticator changes a member's role. A reason is required. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.",
         "operationId": "organisationsUpdateMemberAdmin",
         "security": [
           {
@@ -42934,7 +43124,7 @@
           "organisations"
         ],
         "summary": "Remove any member (audited)",
-        "description": "Superuser with an enrolled authenticator ends a membership. A reason is required in the body. 409 when it would leave the organisation without an owner.",
+        "description": "Superuser with an enrolled authenticator ends a membership. A reason is required in the body. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.",
         "operationId": "organisationsDeleteMemberAdmin",
         "security": [
           {
@@ -69338,7 +69528,7 @@
           "events"
         ],
         "summary": "Verify an organiser",
-        "description": "MFA superuser only (a staff session, not an Events token). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.",
+        "description": "MFA superuser only (a staff session, not an Events token) with a fresh step-up (403 `step_up_required`). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.",
         "operationId": "eventsReviewOrganiser",
         "security": [
           {
@@ -69636,7 +69826,7 @@
           "events-moderation"
         ],
         "summary": "Approve an organiser",
-        "description": "MFA superuser only. Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
+        "description": "MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
         "operationId": "eventsApproveOrganiser",
         "security": [
           {
@@ -76612,7 +76802,7 @@
           "printix-admin"
         ],
         "summary": "Create a Printix event",
-        "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date.",
+        "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.",
         "operationId": "printixCreateEvent",
         "security": [
           {
@@ -76764,7 +76954,7 @@
           "printix-admin"
         ],
         "summary": "Set the organisation that owns a Printix event",
-        "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here.",
+        "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "printixSetEventOrganisation",
         "security": [
           {
@@ -77465,7 +77655,7 @@
           "printix-admin"
         ],
         "summary": "Create a gate pairing",
-        "description": "Creates a pairing for one gate of one event. The response carries the secret once; it is not stored and never returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set.",
+        "description": "Creates a pairing for one gate of one event. The response carries the secret once; it is not stored and never returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs a fresh step-up (403 `step_up_required`); revoking a pairing does not.",
         "operationId": "printixCreatePairing",
         "security": [
           {
@@ -77828,7 +78018,7 @@
           "printix-admin"
         ],
         "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on.",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "printixAddMember",
         "security": [
           {
@@ -77926,7 +78116,7 @@
           "printix-admin"
         ],
         "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target.",
+        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "printixSetMemberAccess",
         "security": [
           {
@@ -93980,6 +94170,154 @@
         ],
         "title": "BookingCalendarFeedStatus",
         "description": "Whether the business has a calendar feed. The URL is never shown again."
+      },
+      "BookingClaimCreate": {
+        "properties": {
+          "booking_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Booking Ids",
+            "description": "Bookings from `GET /bookings/me/claimable`. Claiming a booking links the business's record of the caller to the account, so every booking the business holds under the same address then appears in My bookings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "booking_ids"
+        ],
+        "title": "BookingClaimCreate"
+      },
+      "BookingClaimItem": {
+        "properties": {
+          "booking_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booking Id"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/BookingClaimOutcome",
+            "description": "`claimed`: linked now. `already_claimed`: the account already held it, nothing changed. `not_claimable`: refused, with no reason given: not the caller's verified address, erased, or held by another account; an unknown id answers the same."
+          }
+        },
+        "type": "object",
+        "required": [
+          "booking_id",
+          "outcome"
+        ],
+        "title": "BookingClaimItem"
+      },
+      "BookingClaimOutcome": {
+        "type": "string",
+        "enum": [
+          "claimed",
+          "already_claimed",
+          "not_claimable"
+        ],
+        "title": "BookingClaimOutcome"
+      },
+      "BookingClaimResult": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BookingClaimItem"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "One entry per requested booking id, in request order."
+          },
+          "claimed": {
+            "type": "integer",
+            "title": "Claimed",
+            "description": "How many requested bookings were linked now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "claimed"
+        ],
+        "title": "BookingClaimResult"
+      },
+      "BookingClaimable": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "service_name": {
+            "type": "string",
+            "title": "Service Name"
+          },
+          "business_name": {
+            "type": "string",
+            "title": "Business Name"
+          },
+          "business_slug": {
+            "type": "string",
+            "title": "Business Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "starts_at",
+          "ends_at",
+          "service_name",
+          "business_name",
+          "business_slug"
+        ],
+        "title": "BookingClaimable",
+        "description": "A past booking the caller can claim: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
+      },
+      "BookingClaimableList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BookingClaimable"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "BookingClaimableList"
       },
       "BookingClosureAffected": {
         "properties": {
@@ -141702,6 +142040,130 @@
         ],
         "title": "StaffInput"
       },
+      "StaffMePublic": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "is_superuser": {
+            "type": "boolean",
+            "title": "Is Superuser",
+            "default": false
+          },
+          "cms_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
+          "registration_pending": {
+            "type": "boolean",
+            "title": "Registration Pending",
+            "default": false
+          },
+          "staff_access_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Access Requested At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "console_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Console Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "username",
+          "first_name",
+          "last_name",
+          "id",
+          "created_at",
+          "updated_at",
+          "full_name",
+          "console_keys"
+        ],
+        "title": "StaffMePublic",
+        "description": "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
+      },
       "StaffOrganiserRow": {
         "properties": {
           "organiser_id": {
@@ -150327,7 +150789,7 @@
             "default": false
           },
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "registration_pending": {
             "type": "boolean",
@@ -150667,7 +151129,7 @@
       "UserUpdate": {
         "properties": {
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "email": {
             "anyOf": [
@@ -153973,6 +154435,15 @@
           "online_ledger_mismatch"
         ]
       },
+      "StaffMePublicPropertiesCmsAccessEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "writer",
+          "publisher"
+        ],
+        "default": "none"
+      },
       "StationCreatePropertiesSourceKindEnum": {
         "type": "string",
         "enum": [
@@ -154071,15 +154542,6 @@
           "out_of_area",
           "duplicate"
         ]
-      },
-      "UserPublicPropertiesCmsAccessEnum": {
-        "type": "string",
-        "enum": [
-          "none",
-          "writer",
-          "publisher"
-        ],
-        "default": "none"
       },
       "VerificationCaseOwnerPropertiesRoleEnum": {
         "type": "string",

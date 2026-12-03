@@ -3,8 +3,8 @@
  * Do not edit manually.
  */
 
+import type { StaffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 import type { Title } from "./Title.js";
-import type { UserPublicPropertiesCmsAccessEnum } from "./UserPublicPropertiesCmsAccessEnum.js";
 
 export type UserPublic = {
   /**
@@ -32,7 +32,7 @@ export type UserPublic = {
    * @default 'none'
    * @type string | undefined
    */
-  cms_access?: UserPublicPropertiesCmsAccessEnum;
+  cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   /**
    * @default false
    * @type boolean | undefined

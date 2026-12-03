@@ -11,7 +11,7 @@ import type {
 } from "../models/PrintixSetEventOrganisation.js";
 
 /**
- * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here.
+ * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set the organisation that owns a Printix event
  * {@link /api/v1/printix/admin/events/:event_id/organisation}
  */

@@ -19,25 +19,33 @@ from src.exceptions import AuthorizationError
 # has not enrolled an authenticator. Account security stays reachable to enrol.
 ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required"
 
-# Anyone who can manage users or approve/publish CAP warnings is privileged.
+# Anyone who can manage users or approve/publish CAP warnings is privileged, and so is
+# every holder of the admin console access key (the console-* roles, ADR-0070): the key
+# is held by people whose tokens reach routes that check only a key, so every token of a
+# holder (account session, app session or one with no session) is MFA-checked, not only
+# their barrels-admin sessions.
 PRIVILEGED_PERMISSION_KEYS = (
     "user.manage",
     "cap.alert.approve",
     "cap.alert.publish",
     "cap.alert.publish_emergency",
     "cap.library.manage",
+    "app.barrels-admin.access",
 )
 
 
 async def is_privileged(session: AsyncSession, user: User) -> bool:
     if user.is_superuser:
         return True
-    for key in PRIVILEGED_PERMISSION_KEYS:
-        if await service.has_effective_permission(
-            session=session, user=user, permission_key=key
-        ):
-            return True
-    return False
+    from src.auth.access import effective_roles
+
+    # One role lookup for every key (all are global keys, none organisation-bound).
+    held = {
+        permission.key.lower()
+        for role in await effective_roles(session, user)
+        for permission in role.permissions
+    }
+    return any(key in held for key in PRIVILEGED_PERMISSION_KEYS)
 
 
 async def is_enrolment_privileged(session: AsyncSession, user: User) -> bool:
@@ -111,6 +119,36 @@ async def require_mfa_session(
         )
 
 
+async def _is_console_session(
+    session: AsyncSession,
+    *,
+    login_session: LoginSession | None,
+    token: str | None,
+    target_app: str | None,
+) -> bool:
+    """Whether the sign-in is for an app admitted by access key (the admin console).
+
+    Every console role holder is privileged (ADR-0070): admission to such an app is
+    only ever given to a superuser or a holder of its access key, so a session of the
+    app, or a handoff to it, stands for that. Looks at nothing else, so a plain
+    request of a non-console person costs no extra query.
+    """
+    app_key = target_app
+    if app_key is None and login_session is None and token is not None:
+        try:
+            session_id = session_id_from_token(token)
+        except SignInAgainError:
+            return False
+        if session_id is not None:
+            login_session = await session.get(LoginSession, session_id)
+    if app_key is None and login_session is not None:
+        app_key = login_session.app_name
+    if app_key is None:
+        return False
+    app = apps.find_app(app_key)
+    return app is not None and app.access_key is not None
+
+
 async def require_privileged_mfa(
     session: AsyncSession,
     user: User,
@@ -118,10 +156,18 @@ async def require_privileged_mfa(
     token: str | None = None,
     login_session: LoginSession | None = None,
     app_key: str | None = None,
+    target_app: str | None = None,
 ) -> None:
+    """Refuse a privileged person whose session did not pass the authenticator.
+
+    ``target_app`` is the app a handoff is for, when ``login_session`` is the account
+    session that starts it. A session of an app admitted by access key (the admin
+    console), or a handoff to one, counts as privileged for every holder."""
     if auth_settings.AUTH_PRIVILEGED_MFA_MODE != "enforce":
         return
-    if not await is_privileged(session, user):
+    if not await is_privileged(session, user) and not await _is_console_session(
+        session, login_session=login_session, token=token, target_app=target_app
+    ):
         return
     await require_mfa_session(
         session, user, token=token, login_session=login_session, app_key=app_key

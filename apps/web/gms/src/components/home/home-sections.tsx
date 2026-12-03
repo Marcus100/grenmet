@@ -12,7 +12,9 @@ import { WeatherNow } from "@/components/home/weather-now";
 function Loading({ title }: { title: string }) {
   return (
     <HomeSection kicker="Loading" title={title}>
-      <p aria-busy="true" role="status">
+      {/* Tall enough to hold the cards that replace it, so the sections and
+          the footer below do not jump when they arrive (#2444). */}
+      <p aria-busy="true" className="min-h-96" role="status">
         Loading…
       </p>
     </HomeSection>

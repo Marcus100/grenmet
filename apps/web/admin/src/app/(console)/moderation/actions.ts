@@ -13,6 +13,7 @@ import {
 import { parseOrganisationId } from "@/lib/organisation-form";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 
 // Re-check the staff gate, validate the path id and reason, proxy to FastAPI
 // (which re-checks superuser + authenticator and owns every state rule). A
@@ -44,6 +45,11 @@ async function decide(
   try {
     await decideVerificationCase(gate.accessToken, id, decision, parsed.value);
   } catch (error) {
+    // ADR-0070: approving verifies the organisation, so it needs a step-up. The
+    // case page shows the code form; the reason is typed again after it.
+    if (stepUpRequired(error)) {
+      redirect(`${casePath(id)}?notice=${STEP_UP_NOTICE}`);
+    }
     if (!isAuthApiError(error)) throw error;
     if (error.status === 401) redirect("/signin?sign_in=expired");
     const mapped = moderationNoticeForError(error.status, error.detail);

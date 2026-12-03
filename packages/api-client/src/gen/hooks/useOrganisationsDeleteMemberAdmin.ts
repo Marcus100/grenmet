@@ -61,7 +61,7 @@ export function organisationsDeleteMemberAdminMutationOptions<
 }
 
 /**
- * @description Superuser with an enrolled authenticator ends a membership. A reason is required in the body. 409 when it would leave the organisation without an owner.
+ * @description Superuser with an enrolled authenticator ends a membership. A reason is required in the body. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Remove any member (audited)
  * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */

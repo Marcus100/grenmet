@@ -2,9 +2,14 @@ import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ createPayout: vi.fn() }));
+const draft = vi.hoisted(() => ({
+  clearPayoutDraft: vi.fn(),
+  savePayoutDraft: vi.fn(),
+}));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 
 vi.mock("@/lib/payments-api", () => api);
+vi.mock("@/lib/payout-draft", () => draft);
 vi.mock("@/lib/report-error", () => report);
 vi.mock("@/lib/staff-gate", () => ({
   requireGate: () =>
@@ -17,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { recordPayoutAction } = await import("./actions");
+const { proposePayoutAction, recordPayoutAction } = await import("./actions");
 
 const GOOD = {
   organisation_id: "org_1",
@@ -100,5 +105,55 @@ describe("recordPayoutAction", () => {
       expect.any(AuthApiError),
       "admin-payments"
     );
+  });
+});
+
+describe("proposePayoutAction", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("keeps a valid proposal server-side and opens the review without the values in the address", async () => {
+    const url = await redirected(
+      proposePayoutAction(
+        form({
+          organisation_id: "org_1",
+          amount: "12.50",
+          reference: "TT-1",
+          note: "Paid early",
+        })
+      )
+    );
+    expect(url).toBe("/payments?payout=review#payout-heading");
+    expect(draft.savePayoutDraft).toHaveBeenCalledWith({
+      organisationId: "org_1",
+      amountMinor: 1250,
+      reference: "TT-1",
+      note: "Paid early",
+    });
+  });
+
+  it("refuses an invalid proposal and keeps nothing", async () => {
+    const url = await redirected(
+      proposePayoutAction(
+        form({ organisation_id: "org_1", amount: "0", reference: "TT-1" })
+      )
+    );
+    expect(url).toBe("/payments?notice=payout-invalid#payout-heading");
+    expect(draft.savePayoutDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("the payout draft after recording", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is cleared once the payout is recorded", async () => {
+    api.createPayout.mockResolvedValue({});
+    await redirected(recordPayoutAction(form(GOOD)));
+    expect(draft.clearPayoutDraft).toHaveBeenCalledOnce();
+  });
+
+  it("is cleared when the API refuses the payout", async () => {
+    api.createPayout.mockRejectedValue(new AuthApiError(409, "too large"));
+    await redirected(recordPayoutAction(form(GOOD)));
+    expect(draft.clearPayoutDraft).toHaveBeenCalledOnce();
   });
 });

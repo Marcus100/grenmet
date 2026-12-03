@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Path, Query, Request, Response, status
 
 from src import idempotency
-from src.dependencies import MfaAdminUser
+from src.dependencies import StepUpAdminUser
 from src.models import ApiError, Message
 from src.openapi_responses import UNAUTHENTICATED, RateLimitedBody
 from src.rate_limit import limiter
@@ -1281,7 +1281,8 @@ async def list_pending_organisers(
     status_code=status.HTTP_200_OK,
     summary="Verify an organiser",
     description=(
-        "MFA superuser only (a staff session, not an Events token). Approve or "
+        "MFA superuser only (a staff session, not an Events token) with a fresh "
+        "step-up (403 `step_up_required`). Approve or "
         "withdraw approval of an organiser account through the same path as "
         "`/admin/moderation/organisers`. 409 for a rejected organiser, which "
         "must be resubmitted first."
@@ -1297,7 +1298,7 @@ async def list_pending_organisers(
 async def review_organiser(
     *,
     session: EventsSession,
-    admin: MfaAdminUser,
+    admin: StepUpAdminUser,
     organiser_id: uuid.UUID,
     body: schemas.OrganiserReview,
 ) -> schemas.OrganiserPublic:

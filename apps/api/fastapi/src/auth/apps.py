@@ -24,8 +24,11 @@ from typing import TYPE_CHECKING, Literal
 
 from src.auth.config import auth_settings
 from src.exceptions import AppException
+from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
     from src.auth.models import User
 
 SignInMethod = Literal["email_code", "password", "google", "phone"]
@@ -51,6 +54,13 @@ class AppDefinition:
     scope: Scope = "app"
     #: Staff-scope apps only: also require ``is_superuser`` (Barrels control plane).
     superuser_only: bool = False
+    #: Staff-scope apps with ``superuser_only``: the permission key whose holders are
+    #: also admitted (ADR-0070 step 5), while ``access_flag`` is on. Superusers are
+    #: always admitted. None keeps the app superuser-only.
+    access_key: str | None = None
+    #: Feature flag that switches ``access_key`` admission on. Off, or unknown, the
+    #: app is superuser-only exactly as before.
+    access_flag: str | None = None
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
@@ -66,9 +76,43 @@ class AppDefinition:
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
 
-    def allows(self, user: User) -> bool:
-        """Whether this app's own rule admits an otherwise staff-eligible user."""
-        return user.is_superuser or not self.superuser_only
+    async def admits(self, *, session: AsyncSession, user: User) -> bool:
+        """Whether this app's own rule admits an otherwise staff-eligible user.
+
+        A superuser is always admitted. A ``superuser_only`` app admits no one else,
+        unless ``access_key`` and ``access_flag`` are set and the flag is on: then an
+        active holder of the key, through ``effective_roles`` (live assignments and
+        plain links, so ended employment ends it), is admitted too. The account gate
+        (``is_staff_eligible``) and the authenticator rules are separate checks.
+        """
+        if user.is_superuser or not self.superuser_only:
+            return True
+        if self.access_key is None or self.access_flag is None or not user.is_active:
+            return False
+        from src.feature_flags import service as flag_service
+
+        if not await flag_service.is_enabled(session, self.access_flag):
+            return False
+        from src.auth.access import effective_roles
+
+        wanted = self.access_key.lower()
+        return any(
+            permission.key.lower() == wanted
+            for role in await effective_roles(session, user)
+            for permission in role.permissions
+        )
+
+    def authenticator_required_of(self, user: User) -> bool:
+        """Whether this person must have an enrolled authenticator to use the app.
+
+        ``require_authenticator`` for everyone, and every non-superuser admitted
+        through ``access_key`` (a console role holder, ADR-0070). Superusers of such
+        an app keep the privileged-MFA rule (``privileged_mfa.require_privileged_mfa``)
+        they have always had, so the flag-off path is unchanged.
+        """
+        return self.require_authenticator or (
+            self.access_key is not None and not user.is_superuser
+        )
 
     @property
     def access_permission(self) -> str:
@@ -127,8 +171,9 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.CMS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="app",
     )
-    # Barrels control plane: staff-scope token (superuser routes keep working),
-    # but only superusers may sign in (apps/web/admin).
+    # Barrels control plane: staff-scope token (superuser routes keep working).
+    # Superusers sign in; so do holders of ``app.barrels-admin.access`` (the console-*
+    # roles) while the ``admin-console-roles`` flag is on (ADR-0070 step 5, apps/web/admin).
     barrels_admin = AppDefinition(
         key="barrels-admin",
         label="Barrels admin",
@@ -140,6 +185,9 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.BARRELS_ADMIN_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
         superuser_only=True,
+        access_key="app.barrels-admin.access",
+        access_flag=ADMIN_CONSOLE_ROLES,
+        privileged_members=True,
     )
     # CAP warning desk (apps/web/cap, pages under /desk). Staff tokens keep every
     # /api/v1/cap/* permission check unchanged; the desk itself asks for
