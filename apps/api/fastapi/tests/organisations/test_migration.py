@@ -45,6 +45,17 @@ def rehearsal_engine(test_database):
         # The same lock the bootstrap holds while it clones the template.
         admin.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
         try:
+            if not admin.execute(
+                "SELECT 1 FROM pg_database WHERE datname = %s", (template,)
+            ).fetchone():
+                # The suite drops the shared template only after the last worker's
+                # database is gone (conftest ``_cleanup_test_database``, under this
+                # lock), so while this worker runs the template exists. If it does
+                # not, something else removed it: fail loudly, never skip.
+                pytest.fail(
+                    f"The shared template database {template} is missing; the "
+                    "migration rehearsal cannot clone it"
+                )
             admin.execute(
                 psycopg.sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
                     psycopg.sql.Identifier(name), psycopg.sql.Identifier(template)
