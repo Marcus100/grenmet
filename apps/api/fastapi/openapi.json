@@ -153956,7 +153956,8 @@
           "timeout",
           "rate_limited",
           "http_error",
-          "malformed"
+          "malformed",
+          "internal_error"
         ]
       },
       "BalanceImportRowPropertiesStatusEnum": {

@@ -34,6 +34,8 @@ OUTCOME_TIMEOUT = "timeout"
 OUTCOME_RATE_LIMITED = "rate_limited"
 OUTCOME_HTTP_ERROR = "http_error"
 OUTCOME_MALFORMED = "malformed"
+# A failure inside this module that is not one of the above (kept as a record).
+OUTCOME_INTERNAL_ERROR = "internal_error"
 
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
 _VISIBILITY = re.compile(r"^(\d{4}|CAVOK)$")
@@ -58,35 +60,55 @@ class AwcReport:
 
 
 def make_client() -> httpx.AsyncClient:
+    """A client that ignores proxy and netrc environment settings and never redirects."""
     return httpx.AsyncClient(
         timeout=awc_settings.TIMEOUT_SECONDS,
         follow_redirects=False,
+        trust_env=False,
         headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
     )
 
 
 async def fetch_payload(client: httpx.AsyncClient, station: str, hours: int) -> str:
-    """The raw JSON text of the METARs for one station (``[]`` when there are none)."""
+    """The raw JSON text of the METARs for one station (``[]`` when there are none).
+
+    The body is streamed and counted: reading stops, and the request is abandoned, as
+    soon as it passes ``MAX_BYTES``, so an oversized response is never held in memory.
+    """
     url = f"{awc_settings.BASE_URL}/metar"
     try:
-        response = await client.get(
+        async with client.stream(
+            "GET",
             url,
             params={"ids": station, "format": "json", "hours": hours},
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-        )
+        ) as response:
+            if response.status_code == 429:
+                raise AwcFetchError(OUTCOME_RATE_LIMITED, "HTTP 429")
+            if response.status_code == 204:
+                return "[]"
+            if response.status_code != 200:
+                raise AwcFetchError(OUTCOME_HTTP_ERROR, f"HTTP {response.status_code}")
+            declared = response.headers.get("content-length")
+            if (
+                declared is not None
+                and declared.isdigit()
+                and int(declared) > MAX_BYTES
+            ):
+                raise AwcFetchError(OUTCOME_MALFORMED, "payload too large")
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > MAX_BYTES:
+                    raise AwcFetchError(OUTCOME_MALFORMED, "payload too large")
     except httpx.TimeoutException as exc:
         raise AwcFetchError(OUTCOME_TIMEOUT, type(exc).__name__) from exc
     except httpx.HTTPError as exc:
         raise AwcFetchError(OUTCOME_HTTP_ERROR, type(exc).__name__) from exc
-    if response.status_code == 429:
-        raise AwcFetchError(OUTCOME_RATE_LIMITED, "HTTP 429")
-    if response.status_code == 204:
-        return "[]"
-    if response.status_code != 200:
-        raise AwcFetchError(OUTCOME_HTTP_ERROR, f"HTTP {response.status_code}")
-    if len(response.content) > MAX_BYTES:
-        raise AwcFetchError(OUTCOME_MALFORMED, "payload too large")
-    return response.text
+    try:
+        return body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise AwcFetchError(OUTCOME_MALFORMED, "not UTF-8") from exc
 
 
 def _parse_time(value: object) -> datetime:
@@ -94,15 +116,29 @@ def _parse_time(value: object) -> datetime:
         raise AwcFetchError(OUTCOME_MALFORMED, "reportTime is not text")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
+        if parsed.tzinfo is None:
+            raise AwcFetchError(OUTCOME_MALFORMED, "reportTime has no time zone")
+        # Converting an extreme time (year 1 or 9999 at an offset) overflows.
+        return parsed.astimezone(UTC)
+    except (ValueError, OverflowError, OSError) as exc:
         raise AwcFetchError(OUTCOME_MALFORMED, "reportTime is not a time") from exc
-    if parsed.tzinfo is None:
-        raise AwcFetchError(OUTCOME_MALFORMED, "reportTime has no time zone")
-    return parsed.astimezone(UTC)
 
 
 def parse_payload(text: str, station: str) -> list[AwcReport]:
-    """Routine METARs for ``station``, one per UTC hour (the first, newest, wins)."""
+    """Routine METARs for ``station``, one per UTC hour (the first, newest, wins).
+
+    Any failure on untrusted input, including deep nesting (RecursionError) and
+    out-of-range times (OverflowError), is returned as ``AwcFetchError``.
+    """
+    try:
+        return _parse(text, station)
+    except AwcFetchError:
+        raise
+    except (RecursionError, OverflowError, ValueError, TypeError, KeyError) as exc:
+        raise AwcFetchError(OUTCOME_MALFORMED, type(exc).__name__) from exc
+
+
+def _parse(text: str, station: str) -> list[AwcReport]:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as exc:

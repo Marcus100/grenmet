@@ -625,7 +625,9 @@ class AwcCrosscheckRead(BaseModel):
 class AwcFailureRead(BaseModel):
     station_icao: str
     failed_at: UtcDateTime
-    outcome: Literal["timeout", "rate_limited", "http_error", "malformed"]
+    outcome: Literal[
+        "timeout", "rate_limited", "http_error", "malformed", "internal_error"
+    ]
     detail: str | None = None
 
 

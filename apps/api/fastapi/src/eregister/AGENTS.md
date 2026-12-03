@@ -112,5 +112,7 @@ Every check group depends on the constants and the framework, so move those two 
 - Advisory only: it writes `awc_crosscheck` (one row per station and UTC hour, upserted: `match`, `mismatch` with each differing element, `missing_gms`, `missing_awc`) and `awc_fetch_failure` (timeout, rate limit, HTTP error, malformed). It never changes an observation, state, send or gate. Failures log at INFO so they do not alert.
 - Read by `GET /eregister/awc-crosscheck` (register access). Worker job `crosscheck_awc_metars` at :07 and :37. Redis caches the raw payload for `AWC_CACHE_SECONDS`.
 - Only TGPY is compared; TGPZ has no register station. TAF is not compared: nothing in the system records an issued TAF (aviation drafts are saved, never transmitted).
+- Foreign key: `awc_crosscheck.gms_observation_id` references `register_observations(id)` with the default RESTRICT. Any future purge or delete of `register_observations` must delete the matching `awc_crosscheck` rows first, in the same transaction.
+- Failure rows (`awc_fetch_failure`) are pruned after 30 days by the cross-check job (`FAILURE_RETENTION_DAYS`).
 - Tests: `tests/test_eregister_awc_crosscheck.py` (HTTP mocked).
 

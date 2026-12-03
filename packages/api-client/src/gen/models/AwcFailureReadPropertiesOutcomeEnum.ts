@@ -8,6 +8,7 @@ export const awcFailureReadPropertiesOutcomeEnum = {
   rate_limited: "rate_limited",
   http_error: "http_error",
   malformed: "malformed",
+  internal_error: "internal_error",
 } as const;
 
 export type AwcFailureReadPropertiesOutcomeEnum =

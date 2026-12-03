@@ -53,7 +53,7 @@ def upgrade() -> None:
           outcome text NOT NULL,
           detail text,
           CONSTRAINT awc_fetch_failure_outcome CHECK (
-            outcome IN ('timeout', 'rate_limited', 'http_error', 'malformed')
+            outcome IN ('timeout', 'rate_limited', 'http_error', 'malformed', 'internal_error')
           )
         )
         """

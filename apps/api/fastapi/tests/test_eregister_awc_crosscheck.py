@@ -4,8 +4,9 @@ The AWC HTTP calls are mocked (httpx.MockTransport); the register database is re
 """
 
 import json
+import uuid
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -219,10 +220,17 @@ async def test_failures_are_classified_and_never_follow_redirects(
     assert raised.value.outcome == outcome
 
 
-def test_the_default_client_does_not_follow_redirects() -> None:
+def test_the_default_client_ignores_the_environment_and_never_redirects() -> None:
     client = awc.make_client()
     assert client.follow_redirects is False
+    assert client.trust_env is False
     assert client.timeout.read == awc_settings.TIMEOUT_SECONDS
+
+
+def test_proxy_variables_are_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.invalid:3128")
+    monkeypatch.setenv("HTTP_PROXY", "http://proxy.invalid:3128")
+    assert awc.make_client().trust_env is False
 
 
 # --- database cross-check --------------------------------------------------------
@@ -498,3 +506,140 @@ async def test_a_database_failure_is_skipped_quietly_and_never_raises(
     async with client:
         stored = await crosscheck.run(register=register_session, client=client, now=NOW)
     assert stored == 0
+
+
+# --- hardening: untrusted input, bounded reads, retention, quiet failures ---------
+
+
+def _nested(depth: int) -> str:
+    return "[" * depth + "]" * depth
+
+
+def test_a_deeply_nested_payload_is_malformed_not_a_crash() -> None:
+    with pytest.raises(awc.AwcFetchError) as raised:
+        awc.parse_payload(_nested(200_000), "TGPY")
+    assert raised.value.outcome == "malformed"
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        "0001-01-01T00:00:00+14:00",  # converts to UTC before year 1
+        "9999-12-31T23:59:59-05:00",  # converts to UTC after year 9999
+        "2023-03-30T12:00:00+99:00",  # offset out of range
+    ],
+)
+def test_an_extreme_report_time_is_malformed_not_an_overflow(stamp: str) -> None:
+    with pytest.raises(awc.AwcFetchError) as raised:
+        awc.parse_payload(_payload({**_report(), "reportTime": stamp}), "TGPY")
+    assert raised.value.outcome == "malformed"
+
+
+class _Chunks(httpx.AsyncByteStream):
+    """A streamed body that counts how many chunks were actually read."""
+
+    def __init__(self, chunks: list[bytes]) -> None:
+        self.chunks = chunks
+        self.sent = 0
+
+    async def __aiter__(self) -> AsyncGenerator[bytes]:
+        for chunk in self.chunks:
+            self.sent += 1
+            yield chunk
+
+
+async def test_an_oversized_stream_is_abandoned_once_it_passes_the_cap() -> None:
+    # Three chunks of 1.5 MB: the cap (2 MB) is passed on the second chunk.
+    body = _Chunks([b"x" * 1_500_000] * 3)
+    client, _ = _client(lambda _r: httpx.Response(200, stream=body))
+    async with client:
+        with pytest.raises(awc.AwcFetchError) as raised:
+            await awc.fetch_payload(client, "TGPY", 3)
+    assert raised.value.outcome == "malformed"
+    assert body.sent == 2
+
+
+async def test_a_declared_oversized_body_is_refused_before_any_read() -> None:
+    body = _Chunks([b"[]"])
+    client, _ = _client(
+        lambda _r: httpx.Response(
+            200, headers={"content-length": "3000000"}, stream=body
+        )
+    )
+    async with client:
+        with pytest.raises(awc.AwcFetchError) as raised:
+            await awc.fetch_payload(client, "TGPY", 3)
+    assert raised.value.outcome == "malformed"
+    assert body.sent == 0
+
+
+async def test_a_body_under_the_cap_is_read_in_full() -> None:
+    body = _Chunks([b"[", b"]"])
+    client, _ = _client(lambda _r: httpx.Response(200, stream=body))
+    async with client:
+        assert await awc.fetch_payload(client, "TGPY", 3) == "[]"
+    assert body.sent == 2
+
+
+@pytest.mark.usefixtures("staff_client")
+async def test_failure_rows_older_than_the_retention_window_are_pruned(
+    register_session: AsyncSession,
+) -> None:
+    old = NOW - timedelta(days=crosscheck.FAILURE_RETENTION_DAYS + 10)
+    recent = NOW - timedelta(days=1)
+    for at in (old, recent):
+        await register_session.execute(
+            text(
+                "INSERT INTO awc_fetch_failure (id, station_icao, failed_at, outcome, detail)"
+                " VALUES (:id, 'TGPY', :at, 'timeout', 'old')"
+            ),
+            {"id": uuid.uuid4(), "at": at},
+        )
+    await register_session.commit()
+    client, _ = _client(lambda _r: httpx.Response(204))
+    async with client:
+        await crosscheck.run(register=register_session, client=client, now=NOW)
+    remaining = await register_session.scalars(
+        text("SELECT failed_at FROM awc_fetch_failure")
+    )
+    kept = [row.astimezone(UTC) for row in remaining]
+    assert kept == [recent]
+
+
+@pytest.mark.usefixtures("staff_client")
+async def test_an_unexpected_error_is_recorded_as_internal_and_never_raises(
+    register_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(*_args: Any, **_kwargs: Any) -> dict:
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(crosscheck, "_gms_texts", broken)
+    client, _ = _client(_ok(_payload(_report())))
+    async with client:
+        stored = await crosscheck.run(register=register_session, client=client, now=NOW)
+    assert stored == 0
+    assert await _failures(register_session) == ["internal_error"]
+    detail = await register_session.scalar(text("SELECT detail FROM awc_fetch_failure"))
+    assert detail == "RuntimeError"
+
+
+async def test_the_worker_job_swallows_an_unexpected_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.eregister import database as register_database
+    from src.worker import main as worker
+
+    class Session:
+        async def __aenter__(self) -> Session:
+            return self
+
+        async def __aexit__(self, *_exc: object) -> bool:
+            return False
+
+    async def broken(**_kwargs: Any) -> int:
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(register_database, "create_session", lambda: Session())
+    monkeypatch.setattr(crosscheck, "run", broken)
+    assert await worker.crosscheck_awc_metars({}) == 0

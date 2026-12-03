@@ -10,4 +10,5 @@ export const awcFailureReadPropertiesOutcomeEnumSchema = z.enum([
   "rate_limited",
   "http_error",
   "malformed",
+  "internal_error",
 ]);

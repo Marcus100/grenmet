@@ -1073,11 +1073,18 @@ async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
     from src.eregister import crosscheck
     from src.eregister import database as register_database
 
-    register = register_database.create_session()
-    if register is None:
+    try:
+        register = register_database.create_session()
+        if register is None:
+            return 0
+        async with register:
+            return await crosscheck.run(register=register, redis=ctx.get("redis"))
+    except Exception as exc:  # advisory: never fail the job or alert (#2424)
+        logger.info(
+            "AWC METAR cross-check job skipped",
+            extra={"area": "worker", "error_type": type(exc).__name__},
+        )
         return 0
-    async with register:
-        return await crosscheck.run(register=register, redis=ctx.get("redis"))
 
 
 @monitored(

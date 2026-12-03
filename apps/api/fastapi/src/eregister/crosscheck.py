@@ -19,10 +19,10 @@ from typing import Any
 import httpx
 from redis.exceptions import RedisError
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import awc
+from .awc import OUTCOME_INTERNAL_ERROR
 from .config import awc_settings
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,10 @@ _FAILURE = text(
     VALUES (:id, :station, :failed_at, :outcome, :detail)
     """
 )
+
+# Failure rows are diagnostics only; keep a month so the table cannot grow without bound.
+FAILURE_RETENTION_DAYS = 30
+_PRUNE_FAILURES = text("DELETE FROM awc_fetch_failure WHERE failed_at < :cutoff")
 
 
 def window(now: datetime, hours: int) -> tuple[datetime, datetime]:
@@ -214,24 +218,51 @@ async def _check_station(
     return stored
 
 
-async def _quietly(check: Awaitable[int], register: AsyncSession, station: str) -> int:
-    """An advisory check never raises: a failure is logged at INFO and skipped."""
+async def _rollback(register: AsyncSession) -> None:
+    try:
+        await register.rollback()
+    except Exception:  # the session may already be unusable; nothing more to do
+        logger.info("AWC register rollback failed", extra={"area": "eregister"})
+
+
+async def _quietly(
+    check: Awaitable[int], register: AsyncSession, station: str, now: datetime
+) -> int:
+    """An advisory check never raises: any failure is logged (type name only) and skipped.
+
+    The check runs against untrusted input and a shared database; a failure of any kind
+    must not escape the worker job. When the database is usable, a failure row is kept.
+    """
     try:
         return await check
-    except (SQLAlchemyError, RedisError, httpx.HTTPError, OSError, ValueError) as exc:
-        try:
-            await register.rollback()
-        except SQLAlchemyError:
-            pass
+    except Exception as exc:
+        await _rollback(register)
+        error_type = type(exc).__name__
         logger.info(
             "AWC METAR cross-check skipped",
-            extra={
-                "area": "eregister",
-                "error_type": type(exc).__name__,
-                "station": station,
-            },
+            extra={"area": "eregister", "error_type": error_type, "station": station},
         )
+        try:
+            await _record_failure(
+                register,
+                station,
+                now,
+                awc.AwcFetchError(OUTCOME_INTERNAL_ERROR, error_type),
+            )
+        except Exception:  # the failure row is best effort
+            await _rollback(register)
         return 0
+
+
+async def _prune_failures(register: AsyncSession, now: datetime) -> None:
+    """Drop failure rows older than the retention window (one bounded DELETE)."""
+    cutoff = now - timedelta(days=FAILURE_RETENTION_DAYS)
+    try:
+        await register.execute(_PRUNE_FAILURES, {"cutoff": cutoff})
+        await register.commit()
+    except Exception:  # pruning is housekeeping; the next run tries again
+        await _rollback(register)
+        logger.info("AWC failure prune skipped", extra={"area": "eregister"})
 
 
 async def run(
@@ -256,7 +287,9 @@ async def run(
                 ),
                 register,
                 station,
+                moment,
             )
+        await _prune_failures(register, moment)
     finally:
         if owned:
             await http.aclose()
