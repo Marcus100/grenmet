@@ -25,6 +25,9 @@
   --account-link: #0a57d6;
   --account-positive: #00843d;
   --account-negative: #cc0033;
+  /* Amber for the password meter and warning tiles: 3:1 non-text contrast on
+     ground and mist (the shared --status-warning #ff9900 is 2.14:1 on white). */
+  --account-warning: #b36b00;
   --account-on-status: #ffffff;
   --account-font-sans:
     var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
@@ -48,6 +51,7 @@
   --destructive-foreground: var(--account-on-status);
   --success: var(--account-positive);
   --success-foreground: var(--account-on-status);
+  --warning: var(--account-warning);
   --info: var(--account-link);
   --info-foreground: var(--account-on-blue);
   --primary-soft: var(--account-mist);
@@ -77,6 +81,7 @@
   --account-link: #4d94ff;
   --account-positive: #3ecf7a;
   --account-negative: #ff6b81;
+  --account-warning: #ffb020;
   --account-on-status: #0d0d0f;
 
   --popover: var(--account-mist);

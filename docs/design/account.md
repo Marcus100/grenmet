@@ -75,10 +75,25 @@ skin only: same pages, layout and components.
 
 Source of truth: `apps/web/account/src/app/globals.css`. It defines
 account-scoped `--account-*` tokens (ground, ink, muted, mist, line, field-line,
-blue, on-blue, link, positive, negative, on-status, font-sans) and remaps this
-app's shadcn semantic layer (`--background`, `--primary`, `--ring`, …) onto them
-in `:root` and `.dark`. The shared `@barrelsgd/ui` globals are unchanged, so no
-other app moves. `src/app/plain-skin.test.ts` checks the values and WCAG AA.
+blue, on-blue, link, positive, negative, warning, on-status, font-sans) and
+remaps this app's shadcn semantic layer (`--background`, `--primary`, `--ring`,
+`--warning`, …) onto them in `:root` and `.dark`. The shared `@barrelsgd/ui`
+globals are unchanged (`--status-warning` stays `#ff9900`), so no other app
+moves. `src/app/plain-skin.test.ts` checks the cascade order (the skin `:root`
+after every shared `@import`, `.dark` after `:root`), the values and WCAG AA.
+
+**Warning (#2489).** `--account-warning` is `#b36b00` in light (4.18:1 on
+`#FFFFFF`, 3.84:1 on mist `#f5f5f5`) and `#ffb020` in dark (10.62:1 on
+`#0D0D0F`). Both are amber and clear the 3:1 non-text bar (WCAG 1.4.11). The
+password-strength meter (`src/components/password-field.tsx`, `bg-warning` on
+step 2 "Fair") and the warning icon tile tone use it. The shared `#ff9900` is
+2.14:1 on white and fails, so the account app never uses it for a meter or
+indicator.
+
+**Password strength.** The meter is decorative (`aria-hidden`). Its text is the
+cue: "Use at least 12 characters." below 12 characters, then "Strength: Weak",
+"Fair", "Good" or "Strong", visible and linked to the field with
+`aria-describedby`, so colour is never the only cue.
 Light and dark; the theme follows the device by default and can be set to Light, Dark or System from the avatar menu or the Appearance page (`/appearance`, #2313, #2476).
 
 Do not use the GMS `--gm-*` palette. A Barrels product must not inherit the
@@ -203,7 +218,9 @@ menu offers the same choice on every page).
 Light: ink/paper 18.88, muted/paper 6.69, muted/surface 6.13, link/paper
 6.27, white on blue 4.82, negative/paper 5.81, positive/paper 4.81. Dark:
 ink/paper 19.42, muted/paper 11.73, blue/paper 6.47, negative/paper 7.09,
-positive/paper 9.63. Small text uses ink
+positive/paper 9.63. Non-text (3:1): blue/paper, field-line/paper, and
+warning/paper 4.18 (light), warning/mist 3.84 (light), warning/paper 10.62
+(dark). Small text uses ink
 or muted only. `plain-skin.test.ts` recomputes these.
 
 ## States

@@ -1049,6 +1049,7 @@ Totals: 785 paths and 951 operations.
 | GET | `/api/v1/subscriptions/confirm` | — | no | Confirm a subscription | `subscriptionsConfirmSubscription` |
 | GET | `/api/v1/subscriptions/preferences` | — | no | List the mailing lists behind an emailed link | `subscriptionsGetPreferences` |
 | POST | `/api/v1/subscriptions/preferences/unsubscribe` | — | no | Stop one mailing list from an emailed link | `subscriptionsUnsubscribeOneList` |
+| POST | `/api/v1/subscriptions/public/apps/{app_id}/notify` | public | no | Notify me when a coming-soon app opens | `subscriptionsNotifyWhenAppOpens` |
 | POST | `/api/v1/subscriptions/public/{site_key}` | public | no | Subscribe to a site's mailing list | `subscriptionsSubscribeToSite` |
 | GET | `/api/v1/subscriptions/unsubscribe` | — | no | Open the unsubscribe page | `subscriptionsUnsubscribe` |
 | POST | `/api/v1/subscriptions/unsubscribe` | — | no | Unsubscribe from a mailing list | `subscriptionsStopSubscription` |

@@ -11773,6 +11773,17 @@ export {
   subscriptionsGetPreferencesStatus422Schema,
 } from "./subscriptionsGetPreferencesSchema.js";
 export {
+  subscriptionsNotifyWhenAppOpensBodySchema,
+  subscriptionsNotifyWhenAppOpensErrorSchema,
+  subscriptionsNotifyWhenAppOpensPathAppIdSchema,
+  subscriptionsNotifyWhenAppOpensPathSchema,
+  subscriptionsNotifyWhenAppOpensResponseSchema,
+  subscriptionsNotifyWhenAppOpensStatus202Schema,
+  subscriptionsNotifyWhenAppOpensStatus400Schema,
+  subscriptionsNotifyWhenAppOpensStatus404Schema,
+  subscriptionsNotifyWhenAppOpensStatus422Schema,
+} from "./subscriptionsNotifyWhenAppOpensSchema.js";
+export {
   subscriptionsSendNewsletterTestBodySchema,
   subscriptionsSendNewsletterTestErrorSchema,
   subscriptionsSendNewsletterTestResponseSchema,

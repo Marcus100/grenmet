@@ -4344,6 +4344,11 @@ export {
   useSubscriptionsGetPreferences,
 } from "./useSubscriptionsGetPreferences.js";
 export {
+  subscriptionsNotifyWhenAppOpensMutationKey,
+  subscriptionsNotifyWhenAppOpensMutationOptions,
+  useSubscriptionsNotifyWhenAppOpens,
+} from "./useSubscriptionsNotifyWhenAppOpens.js";
+export {
   subscriptionsSendNewsletterTestMutationKey,
   subscriptionsSendNewsletterTestMutationOptions,
   useSubscriptionsSendNewsletterTest,

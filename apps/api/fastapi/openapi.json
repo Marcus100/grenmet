@@ -49691,7 +49691,7 @@
           "utils"
         ],
         "summary": "Readiness",
-        "description": "Readiness probe; returns 200 if the app can reach the database, 503 otherwise.",
+        "description": "Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.",
         "operationId": "utilsReady",
         "responses": {
           "200": {
@@ -49719,7 +49719,7 @@
             }
           },
           "503": {
-            "description": "Database unreachable or schema out of date",
+            "description": "Database unreachable, schema out of date, or a Turnstile secret missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -51991,6 +51991,80 @@
               "type": "string",
               "maxLength": 40,
               "title": "Site Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteSubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscribeAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscriptions/public/apps/{app_id}/notify": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "summary": "Notify me when a coming-soon app opens",
+        "description": "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.",
+        "operationId": "subscriptionsNotifyWhenAppOpens",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "App Id"
             }
           }
         ],
