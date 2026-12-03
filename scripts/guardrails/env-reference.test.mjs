@@ -281,3 +281,25 @@ test("a secret's default is never printed, even from a fallback literal", () => 
   assert.ok(text.includes("`SHOP_API_SECRET`"));
   assert.ok(!text.includes("abc-fallback"));
 });
+
+test("parse_source reads unparenthesised except tuples and keeps line numbers", () => {
+  const script = [
+    "import importlib.util, sys",
+    `spec = importlib.util.spec_from_file_location("env_settings", ${JSON.stringify(EXTRACTOR)})`,
+    "mod = importlib.util.module_from_spec(spec)",
+    "spec.loader.exec_module(mod)",
+    'bare = "try:\\n    pass\\nexcept ValueError, TypeError:\\n    x = 1\\n"',
+    'plain = "try:\\n    pass\\nexcept (ValueError, TypeError):\\n    x = 1\\n"',
+    "for source in (bare, plain):",
+    '    tree = mod.parse_source(source, "t.py")',
+    "    assert tree.body[0].handlers[0].body[0].lineno == 4",
+    "try:",
+    '    mod.parse_source("try:\\n    pass\\nexcept A, B as e:\\n    pass\\n", "t.py")',
+    "except SyntaxError:",
+    '    print("raised")',
+  ].join("\n");
+  const output = execFileSync("python3", ["-I", "-c", script], {
+    encoding: "utf8",
+  });
+  assert.equal(output.trim(), "raised");
+});

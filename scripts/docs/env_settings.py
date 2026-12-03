@@ -3,8 +3,8 @@
 
 Static: the source is parsed with ``ast`` and never imported, so no settings are
 built and no environment is needed. Standard library only, so it runs with
-Python 3.12+ (CI's runner Python included; 3.10 cannot parse the API source); API source in Python 3.14
-syntax (unparenthesised ``except`` tuples) is read through ``parse_source``.
+Python 3.12+ (CI's runner Python; 3.10 cannot parse the API source). Python 3.14
+``except A, B:`` syntax in that source is read through ``parse_source``.
 
     python3 -I scripts/docs/env_settings.py <repository root>
 
