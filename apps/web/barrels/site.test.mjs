@@ -1229,6 +1229,35 @@ test("Manrope is self-hosted: one local file, allowed by the CSP, no font host",
     );
 });
 
+// Layout shift (#2312): an image that arrives late must not push the text
+// around it, so every <img> declares its size and every inline icon is sized
+// by the stylesheet, which loads before first paint.
+const IMG_TAG = /<img\b[^>]*>/giu;
+const ATTR_WIDTH = /\swidth="\d+"/u;
+const ATTR_HEIGHT = /\sheight="\d+"/u;
+const SIZED_RULES = [".brand-mark", ".app-tile", ".app-tile svg"];
+
+// The declarations inside the first rule for an exact selector, or "".
+const ruleBody = (css, selector) => {
+  const start = css.indexOf(`${selector} {`);
+  if (start === -1) return "";
+  return css.slice(start, css.indexOf("}", start));
+};
+
+test("images declare width and height and inline icons are sized in CSS", () => {
+  const css = read("style.css");
+  for (const page of PAGES)
+    for (const tag of read(page).match(IMG_TAG) ?? []) {
+      assert.match(tag, ATTR_WIDTH, `${page} image without width: ${tag}`);
+      assert.match(tag, ATTR_HEIGHT, `${page} image without height: ${tag}`);
+    }
+  for (const selector of SIZED_RULES) {
+    const body = ruleBody(css, selector);
+    assert.match(body, /\bwidth:/u, `${selector} has a width in CSS`);
+    assert.match(body, /\bheight:/u, `${selector} has a height in CSS`);
+  }
+});
+
 test("the header shows the lockup: the Bands mark, then the word Barrels", () => {
   const css = read("style.css");
   for (const page of PAGES) {
