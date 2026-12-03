@@ -132,3 +132,27 @@ test("staging is reported as not checked, not as fresh evidence", () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, STAGING_NOTE);
 });
+
+test("the 20 hour freshness limit used by the daytime alert flags a 21 hour dump", () => {
+  const keys = keysFor(21);
+  assert.equal(runGate({ keys }).status, 0);
+  assert.equal(
+    runGate({ keys, env: { DEPLOY_BACKUP_MAX_AGE_HOURS: "20" } }).status,
+    10
+  );
+});
+
+test("the stale alert workflow runs the gate at 20 hours and the backup has a fallback cron", async () => {
+  const { readFileSync } = await import("node:fs");
+  const alert = readFileSync(
+    new URL("../../.github/workflows/backup-stale-alert.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(alert, /DEPLOY_BACKUP_MAX_AGE_HOURS: "20"/u);
+  assert.match(alert, /gh workflow run backup-database\.yml --ref main/u);
+  const backup = readFileSync(
+    new URL("../../.github/workflows/backup-database.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(backup, /cron: "0 14 \* \* \*"/u);
+});
