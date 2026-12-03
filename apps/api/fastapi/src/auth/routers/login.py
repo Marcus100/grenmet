@@ -20,6 +20,7 @@ from starlette.requests import Request
 from src.auth import apps, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.config import auth_settings
+from src.auth.console_keys import console_keys_of
 from src.auth.constants import (
     ERROR_INACTIVE_USER,
     ERROR_INCORRECT_CREDENTIALS,
@@ -55,6 +56,7 @@ from src.auth.schemas import (
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
+    StaffMePublic,
     StepUpPublic,
     StepUpRequest,
     UserPublic,
@@ -512,16 +514,29 @@ async def logout_all_sessions(
 
 @router.get(
     "/staff/me",
-    response_model=UserPublic,
+    response_model=StaffMePublic,
     summary="Check the staff gate",
-    description="Return the current user if the access token passes the staff gate (approval and privileged two-step verification).",
+    description=(
+        "Return the current user if the access token passes the staff gate (approval "
+        "and privileged two-step verification), with the admin console permission "
+        "keys they hold (`console_keys`; a superuser holds all of them). The admin "
+        "app uses the keys to show each page only to the people whose key opens it; "
+        "every console route still checks its own permission."
+    ),
     responses={**AUTHENTICATED},
 )
 async def read_staff_me(current_user: CurrentUser) -> Any:
     """
-    Return the current staff user.
+    Return the current staff user and their console keys.
     """
-    return current_user
+    return StaffMePublic.model_validate(
+        {
+            **UserPublic.model_validate(
+                current_user, from_attributes=True
+            ).model_dump(),
+            "console_keys": console_keys_of(current_user),
+        }
+    )
 
 
 @router.post(

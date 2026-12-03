@@ -2,12 +2,13 @@ import { Card } from "@barrelsgd/ui/components/ui/card";
 import { ArrowRight } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { CONSOLE_NAV } from "@/components/console-nav";
+import { visibleNav } from "@/components/console-nav";
 import { PageHeader } from "@/components/page-header";
 import { StaffOnly } from "@/components/staff-only";
 import { StatusCard } from "@/components/status-card";
 import { listOrganisations } from "@/lib/api";
 import { getAuthConfig } from "@/lib/auth-config";
+import { accessForPath, canOpen, HEALTH_KEY } from "@/lib/console-access";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
@@ -42,24 +43,27 @@ export default async function OverviewPage() {
   const gate = await requireGate("/");
   if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
 
+  const seesOrganisations = canOpen(gate, accessForPath("/organisations"));
+  // Health is shown, and fetched, only for a superuser or a holder of the health key.
+  const seesHealth = canOpen(gate, HEALTH_KEY);
   const [liveness, readiness, count] = await Promise.all([
-    probeApi(apiUrl("/utils/health-check/")),
-    probeApi(apiUrl("/utils/ready/")),
-    organisationCount(gate.accessToken),
+    seesHealth ? probeApi(apiUrl("/utils/health-check/")) : null,
+    seesHealth ? probeApi(apiUrl("/utils/ready/")) : null,
+    seesOrganisations ? organisationCount(gate.accessToken) : null,
   ]);
 
   const cards = [
-    mapLiveness(liveness),
-    mapReadiness(readiness),
-    workerCard(),
+    ...(liveness && readiness
+      ? [mapLiveness(liveness), mapReadiness(readiness), workerCard()]
+      : []),
     releaseCard(env.NEXT_PUBLIC_RELEASE),
-    organisationsCard(count),
+    ...(seesOrganisations ? [organisationsCard(count)] : []),
   ];
 
   return (
     <>
       <PageHeader
-        description="Platform health, read from the API. Nothing here changes anything."
+        description="What this console shows you, read from the API. Nothing here changes anything."
         title="Overview"
       />
       <section
@@ -75,7 +79,8 @@ export default async function OverviewPage() {
           Go to
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {CONSOLE_NAV.flatMap((group) => group.items)
+          {visibleNav(gate)
+            .flatMap((group) => group.items)
             .filter((item) => item.href !== "/")
             .map((item) => {
               const Icon = item.icon;

@@ -1,7 +1,7 @@
 import { isAuthApiError } from "@barrelsgd/auth";
 import { fetchInvoicePdf } from "@/lib/billing-api";
 import { parseId } from "@/lib/invoice-form";
-import { getStaffGate } from "@/lib/staff-gate";
+import { getSectionGate } from "@/lib/staff-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export async function GET(
 ): Promise<Response> {
   const id = parseId((await params).id);
   if (!id) return new Response("Not found", { status: 404 });
-  const gate = await getStaffGate();
+  const gate = await getSectionGate("/invoices");
   if (gate.status !== "staff") {
     return new Response("Forbidden", { status: 403 });
   }

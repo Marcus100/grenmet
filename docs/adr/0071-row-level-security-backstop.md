@@ -14,8 +14,8 @@ before then.
 Tenant isolation is application code today. Every service filters by
 `organisation_id` (a business is an organisation, ADR-0022), and one forgotten
 filter would show one business's clients to another. Supabase builds on Postgres
-row-level security, where the database refuses another tenant's rows even when the
-query forgets to ask. We want that as a second line of defence, not as a
+row-level security, where the database can refuse another tenant's rows when the
+query forgets to ask (qualifications under Decision 10). We want that as a second line of defence, not as a
 replacement for the filters.
 
 Constraints:
@@ -122,13 +122,14 @@ organisation is resolved. The public create flow sets it from the slug's profile
 
 ### 3. Policies fail closed and read the setting once
 
-Every tenant table gets two permissive policies, `TO PUBLIC` (the runtime login's
-name is configurable):
+Every tenant table gets two permissive policies, `TO PUBLIC`: they apply to every role that is not exempt from row-level
+security (the table owner, superusers and `BYPASSRLS` roles are exempt), not to one
+named runtime login:
 
 ```sql
 CREATE POLICY tenant_isolation ON <table> AS PERMISSIVE FOR ALL TO PUBLIC
-  USING (organisation_id = (SELECT current_setting('app.organisation_id', true)))
-  WITH CHECK (organisation_id = (SELECT current_setting('app.organisation_id', true)));
+  USING (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), '')))
+  WITH CHECK (organisation_id = (SELECT NULLIF(current_setting('app.organisation_id', true), '')));
 CREATE POLICY audited_bypass ON <table> AS PERMISSIVE FOR ALL TO PUBLIC
   USING ((SELECT current_setting('app.rls_bypass', true)) = 'on')
   WITH CHECK ((SELECT current_setting('app.rls_bypass', true)) = 'on');
@@ -192,7 +193,7 @@ Tests connect as a superuser, which skips policies, so row-level security tests:
 1. **This record.**
 2. **Tests-only pilot** (#2194): policies on `bookings.customer` and
    `bookings.customer_note_version`, created but not enabled; the tenant wiring
-   behind `DB_RLS_BOOKINGS_ENABLED` (default false); the tests above. No change in
+   behind `DB_RLS_TENANT_CONTEXT_ENABLED` (default false); the tests above. No change in
    any environment.
 3. **Owner decision: staging, then production.** Before it, every remaining path
    that touches the pilot tables sets a tenant or a bypass:
@@ -202,7 +203,7 @@ Tests connect as a superuser, which skips policies, so row-level security tests:
      `contacts/references.py`, `contacts/erasure_backfill.py`);
    - the deposit outbox handler and expiry job (`deposits.py`), the calendar feed
      (`calendar_feed.py`), the Acuity import and the Babydoll seed.
-   Then: forward `DB_RLS_BOOKINGS_ENABLED=true` to the API and worker on staging, a
+   Then: forward `DB_RLS_TENANT_CONTEXT_ENABLED=true` to the API and worker on staging, a
    migration that enables row-level security on the two tables, a staging soak,
    then production the same way.
 4. **More tables:** commerce, payments, rewards, then HR, each with its own path
@@ -212,6 +213,120 @@ Tests connect as a superuser, which skips policies, so row-level security tests:
 setting off while a table is enabled does not roll back: with no tenant set, the
 policies hide every row.
 
+### 10. What this does and does not protect (qualifications)
+
+- It stops a query that forgets its tenant filter, for the runtime login only. It
+  is not a defence against SQL injection or a bug that sets `app.rls_bypass` or
+  `app.organisation_id` itself: injected SQL can change the settings. App-level
+  audit of bypass use cannot stop that either. Option 6 (a separate `BYPASSRLS`
+  login for the worker, no bypass policy for the API login) is the real fix.
+- Superusers, `BYPASSRLS` roles and the table owner skip the policies.
+- **Which environments enforce it.** Production and staging connect the API,
+  worker and outbox as `app_runtime` (`FASTAPI_DB_USER` in
+  `infra/docker/production.env` and `staging.env`, used by the api and worker
+  services in `infra/docker/docker-compose.deploy.yml`; created `NOSUPERUSER ...
+  NOBYPASSRLS` by `infra/postgres/grant-api-runtime.sh`, which refuses a runtime
+  login equal to `POSTGRES_USER`). Local development, the devcontainer and CI
+  connect as `POSTGRES_USER`, a superuser, and do not enforce anything.
+- **Startup check.** When `DB_RLS_TENANT_CONTEXT_ENABLED` is on, startup runs
+  `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user` and
+  checks table ownership of the pilot tables; if the login is a superuser, has
+  `BYPASSRLS` or owns a pilot table it logs an error (and refuses to start where
+  `ENVIRONMENT` is staging or production), because the backstop would silently
+  do nothing.
+  The check looks at `current_user` only: `SET ROLE` or membership in a
+  `BYPASSRLS` role is an edge case it does not cover. After step 3, add a check
+  with `pg_has_role(current_user, <role>, 'USAGE')` over `BYPASSRLS` and owner
+  roles, and a `pg_class` query that `relrowsecurity` is true (and
+  `relforcerowsecurity` as decided) on every pilot table.
+
+### 11. Bypass specification
+
+- `bypass` restores `app.rls_bypass` to its previous value and clears the value in
+  `session.info` on every exit, including an exception. A bypass set inside a
+  rolled-back savepoint reverts with it, which fails closed.
+- Open step 3 choice, hardening the bypass. Replacing the literal `on` with another
+  value held in a database-level setting is NOT sound: such a setting is only a
+  default, any session can `SET` a custom `app.*` setting (they are not
+  privileged), and the runtime login can read it with `SHOW` or
+  `current_setting`. A bug or injected SQL can therefore read and override both the
+  value and the bypass. A different literal only stops copy-pasted injected SQL and
+  is not a boundary. The sound alternatives are a `BYPASSRLS` worker login
+  (option 6) or a bypass check through a `SECURITY DEFINER` function that the API
+  login cannot call. The pilot uses `on`; the choice stays open for step 3.
+- The public token flow bypasses for the lookup only, selecting by token alone and
+  returning a minimal row (organisation id and booking id), then leaves the
+  bypass and sets the found booking's organisation as tenant. Both are never live
+  together. The route is unauthenticated, so the bypassed read must not return
+  anything the caller could not already use with the token.
+- `set_tenant` called twice replaces the tenant; it does not error. Work that spans
+  two organisations (contact merge, Barrels admin screens) does each side in its
+  own transaction with its own tenant, or uses `ADMIN` bypass with the reason
+  logged; a single transaction never holds two tenants.
+- Every bypass is logged in the audit domain (an `rls_bypass` event with reason,
+  actor or job name and request id), not only a log line. Owner decision below.
+- Listener tests under async: autobegin on first use, commit then re-read in a new
+  transaction, and `session.refresh` after a commit, each asserting the tenant
+  setting is present in the new transaction.
+
+### 12. Failure modes
+
+Reads of a hidden row return nothing. Writes are different: an INSERT or UPDATE
+that violates `WITH CHECK` raises `new row violates row-level security policy`
+(SQLSTATE 42501). In the API that is a 500; in the worker and outbox it is a failed
+job that retries and could loop. Handlers on enabled tables must run with a tenant
+or a bypass. The pilot tests assert this write failure and its error, and the
+worker path tests assert a job without context fails once and is not retried
+forever.
+
+### 13. Performance
+
+Two permissive policies are OR'd, so the policy expression cannot drive an index
+scan. The application's own `WHERE organisation_id = :id` uses the tenant index and
+the policy is a per-row filter on top. Step 3 requires `EXPLAIN (ANALYZE)` on the
+pilot tables' main queries with the policies on, and a measured per-transaction
+cost of `set_config`.
+
+### 14. Step 3 gates (the owner sees these before accepting)
+
+1. **Expand then contract.** Release A ships the tenant wiring with
+   `DB_RLS_TENANT_CONTEXT_ENABLED=true` and the tables not yet enabled; soak on
+   staging and production. Only then release B ships the enabling migration
+   (`ENABLE ROW LEVEL SECURITY`). The flag name says "tenant context", not
+   "RLS": turning it off is not a rollback, because with a table enabled and no
+   tenant set every row is hidden.
+2. **Rollback.** The enabling migration's downgrade is
+   `ALTER TABLE ... DISABLE ROW LEVEL SECURITY`. It is not backward-compatible with
+   the previous app version: an image older than release A on an enabled table
+   reads nothing. Rolling the image back below release A (the automatic rollback
+   switched on 2 December can do this) must run that downgrade first; the release
+   runbook and the rollback script get that step before step 3 ships.
+3. **A CI job as the runtime role.** The test suite runs as a superuser and skips
+   every policy. Before step 3, a CI job runs the whole Bookings and contacts
+   suites with the app connected as a `NOBYPASSRLS` non-owner role and row-level
+   security enabled on the pilot tables.
+4. **Complete path inventory** for each pilot table, beyond the list in decision 9:
+   `bookings/references.py`, `acuity_import.py` and `seed.py` (each opens
+   `async_session_factory` outside the request dependency); the roughly 78 session
+   sites in `worker/main.py`; account deletion and erasure in auth (they reach
+   customers through contacts); list, report, CSV and analytics queries that join
+   the pilot tables; backup and restore drills (they run as the owner or through
+   `pg_dump`, so they skip the policies; confirmed per drill). A guard test greps
+   that every `async_session_factory()` use outside `get_db` names a tenant or a
+   `BypassReason`.
+5. `EXPLAIN` evidence (decision 13) and the startup check (decision 10).
+
+## Owner decisions
+
+1. Accept step 3 (staging then production) and its gates above.
+2. Whether bypass events are written to the audit domain (recommended) or only
+   logged.
+3. Whether the worker needs a separate `BYPASSRLS` login (option 6) before
+   production.
+4. Which `me` routes (`/me/bookings`, `/me/businesses/{slug}/choices`) get
+   account-keyed policies and which use the bypass.
+5. The flag name `DB_RLS_TENANT_CONTEXT_ENABLED` and the required downgrade.
+
 ## Consequences
 
 - A forgotten filter on an enabled table returns nothing instead of another
@@ -219,7 +334,7 @@ policies hide every row.
 - Every path that touches an enabled table must set a tenant or name a bypass;
   forgetting is a visible failure (empty results) rather than a silent leak. Step 3
   needs a path inventory per table.
-- One extra round trip per transaction on organisation routes while the setting is
+- One extra round trip per transaction (decision 13) on organisation routes while the setting is
   on.
 - Tests of tenant isolation need the role switch; tests that connect as the
   superuser keep seeing everything.

@@ -5,10 +5,12 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { userPublicSchema } from "./userPublicSchema.js";
+import { staffMePublicSchema } from "./staffMePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authGetStaffMeStatus200Schema = userPublicSchema;
+export const authGetStaffMeStatus200Schema = staffMePublicSchema.describe(
+  "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
+);
 
 export const authGetStaffMeStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."

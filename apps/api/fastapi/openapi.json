@@ -418,7 +418,7 @@
           "login"
         ],
         "summary": "Check the staff gate",
-        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification).",
+        "description": "Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.",
         "operationId": "authGetStaffMe",
         "responses": {
           "200": {
@@ -426,7 +426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserPublic"
+                  "$ref": "#/components/schemas/StaffMePublic"
                 }
               }
             }
@@ -12868,6 +12868,196 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/bookings/me/claimable": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Past guest bookings I can claim",
+        "description": "Bookings made with the signed-in person's VERIFIED account email address whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.",
+        "operationId": "bookingsListClaimable",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingClaimableList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingslistclaimable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/me/claim": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Claim past guest bookings",
+        "description": "Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per booking id (`claimed`, `already_claimed`, `not_claimable`); a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.",
+        "operationId": "bookingsClaimGuestBookings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingClaimCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingClaimResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingsclaimguestbookings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/bookings/org/profile": {
@@ -93961,6 +94151,154 @@
         "title": "BookingCalendarFeedStatus",
         "description": "Whether the business has a calendar feed. The URL is never shown again."
       },
+      "BookingClaimCreate": {
+        "properties": {
+          "booking_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Booking Ids",
+            "description": "Bookings from `GET /bookings/me/claimable`. Claiming a booking links the business's record of the caller to the account, so every booking the business holds under the same address then appears in My bookings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "booking_ids"
+        ],
+        "title": "BookingClaimCreate"
+      },
+      "BookingClaimItem": {
+        "properties": {
+          "booking_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booking Id"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/BookingClaimOutcome",
+            "description": "`claimed`: linked now. `already_claimed`: the account already held it, nothing changed. `not_claimable`: refused, with no reason given: not the caller's verified address, erased, or held by another account; an unknown id answers the same."
+          }
+        },
+        "type": "object",
+        "required": [
+          "booking_id",
+          "outcome"
+        ],
+        "title": "BookingClaimItem"
+      },
+      "BookingClaimOutcome": {
+        "type": "string",
+        "enum": [
+          "claimed",
+          "already_claimed",
+          "not_claimable"
+        ],
+        "title": "BookingClaimOutcome"
+      },
+      "BookingClaimResult": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BookingClaimItem"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "One entry per requested booking id, in request order."
+          },
+          "claimed": {
+            "type": "integer",
+            "title": "Claimed",
+            "description": "How many requested bookings were linked now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "claimed"
+        ],
+        "title": "BookingClaimResult"
+      },
+      "BookingClaimable": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "service_name": {
+            "type": "string",
+            "title": "Service Name"
+          },
+          "business_name": {
+            "type": "string",
+            "title": "Business Name"
+          },
+          "business_slug": {
+            "type": "string",
+            "title": "Business Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "starts_at",
+          "ends_at",
+          "service_name",
+          "business_name",
+          "business_slug"
+        ],
+        "title": "BookingClaimable",
+        "description": "A past booking the caller can claim: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
+      },
+      "BookingClaimableList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BookingClaimable"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "BookingClaimableList"
+      },
       "BookingClosureAffected": {
         "properties": {
           "id": {
@@ -141670,6 +142008,130 @@
         ],
         "title": "StaffInput"
       },
+      "StaffMePublic": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "is_superuser": {
+            "type": "boolean",
+            "title": "Is Superuser",
+            "default": false
+          },
+          "cms_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
+          "registration_pending": {
+            "type": "boolean",
+            "title": "Registration Pending",
+            "default": false
+          },
+          "staff_access_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Access Requested At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "console_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Console Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "username",
+          "first_name",
+          "last_name",
+          "id",
+          "created_at",
+          "updated_at",
+          "full_name",
+          "console_keys"
+        ],
+        "title": "StaffMePublic",
+        "description": "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
+      },
       "StaffOrganiserRow": {
         "properties": {
           "organiser_id": {
@@ -150295,7 +150757,7 @@
             "default": false
           },
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "registration_pending": {
             "type": "boolean",
@@ -150635,7 +151097,7 @@
       "UserUpdate": {
         "properties": {
           "cms_access": {
-            "$ref": "#/components/schemas/UserPublicPropertiesCmsAccessEnum"
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "email": {
             "anyOf": [
@@ -153941,6 +154403,15 @@
           "online_ledger_mismatch"
         ]
       },
+      "StaffMePublicPropertiesCmsAccessEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "writer",
+          "publisher"
+        ],
+        "default": "none"
+      },
       "StationCreatePropertiesSourceKindEnum": {
         "type": "string",
         "enum": [
@@ -154039,15 +154510,6 @@
           "out_of_area",
           "duplicate"
         ]
-      },
-      "UserPublicPropertiesCmsAccessEnum": {
-        "type": "string",
-        "enum": [
-          "none",
-          "writer",
-          "publisher"
-        ],
-        "default": "none"
       },
       "VerificationCaseOwnerPropertiesRoleEnum": {
         "type": "string",

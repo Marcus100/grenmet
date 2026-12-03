@@ -634,6 +634,11 @@ export {
   useBookingsCancelStudioBooking,
 } from "./useBookingsCancelStudioBooking.js";
 export {
+  bookingsClaimGuestBookingsMutationKey,
+  bookingsClaimGuestBookingsMutationOptions,
+  useBookingsClaimGuestBookings,
+} from "./useBookingsClaimGuestBookings.js";
+export {
   bookingsClearProviderOfferMutationKey,
   bookingsClearProviderOfferMutationOptions,
   useBookingsClearProviderOffer,
@@ -823,6 +828,11 @@ export {
   bookingsListBusinessTemplatesQueryOptions,
   useBookingsListBusinessTemplates,
 } from "./useBookingsListBusinessTemplates.js";
+export {
+  bookingsListClaimableQueryKey,
+  bookingsListClaimableQueryOptions,
+  useBookingsListClaimable,
+} from "./useBookingsListClaimable.js";
 export {
   bookingsListClosuresQueryKey,
   bookingsListClosuresQueryOptions,

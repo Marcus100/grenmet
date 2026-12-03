@@ -28,7 +28,7 @@ import { EllipsisVertical, LogOut } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CONSOLE_NAV, isNavItemActive } from "./console-nav";
+import { isNavItemActive, visibleNav } from "./console-nav";
 
 function ConsoleUser({
   email,
@@ -95,9 +95,13 @@ function ConsoleUser({
 
 export function ConsoleSidebar({
   email,
+  isSuperuser,
+  keys,
   name,
 }: {
   readonly email: string;
+  readonly isSuperuser: boolean;
+  readonly keys: readonly string[];
   readonly name: string;
 }) {
   const pathname = usePathname();
@@ -123,7 +127,7 @@ export function ConsoleSidebar({
       </SidebarHeader>
       <SidebarContent className="[scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]">
         <nav aria-label="Console">
-          {CONSOLE_NAV.map((group) => (
+          {visibleNav({ isSuperuser, keys }).map((group) => (
             <SidebarGroup key={group.label}>
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
               <SidebarGroupContent>

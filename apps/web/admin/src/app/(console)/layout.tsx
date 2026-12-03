@@ -37,7 +37,12 @@ export default async function ConsoleLayout({
         } as React.CSSProperties
       }
     >
-      <ConsoleSidebar email={gate.email} name={gate.name} />
+      <ConsoleSidebar
+        email={gate.email}
+        isSuperuser={gate.isSuperuser}
+        keys={gate.keys}
+        name={gate.name}
+      />
       <SidebarInset className="min-w-0 overflow-x-hidden peer-data-[variant=inset]:border">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6">
           <SidebarTrigger className="-ml-1" />

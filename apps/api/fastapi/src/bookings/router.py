@@ -20,6 +20,7 @@ from src.auth.policy import require_permission
 from src.dependencies import (
     CurrentUser,
     OwnAccountAnyUser,
+    RateLimitedOwnAccountUser,
     SessionDep,
     TokenDep,
     optional_account,
@@ -41,7 +42,7 @@ from src.organisations.dependencies import (
 )
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 from src.turnstile import (
     TurnstileOutcome,
     VerificationFailedError,
@@ -54,6 +55,7 @@ from src.utils.datetime import utc_now
 from . import (
     availability,
     calendar_feed,
+    claims,
     customers,
     deposit_payments,
     external_calendar,
@@ -76,6 +78,9 @@ from .schemas import (
     BookingBusinessSignupStatus,
     BookingCalendarFeedLink,
     BookingCalendarFeedStatus,
+    BookingClaimableList,
+    BookingClaimCreate,
+    BookingClaimResult,
     BookingClosureCreate,
     BookingClosureCreated,
     BookingClosurePublic,
@@ -394,6 +399,80 @@ async def list_my_bookings(
         page=pagination.page,
         size=pagination.size,
     )
+
+
+@router.get(
+    "/me/claimable",
+    response_model=BookingClaimableList,
+    summary="Past guest bookings I can claim",
+    description=(
+        "Bookings made with the signed-in person's VERIFIED account email address "
+        "whose business record of them is not linked to any account (ADR-0058 "
+        "decision 1). Matching is the exact address only, never name or phone. A "
+        "record that is erased, unlinked by an email change, left by a deleted "
+        "account or held by another account is not listed. Newest first; page with "
+        "`page` and `size`. Needs the account app's session or an account token "
+        "with the usual MFA rules. 403 `email_verification_required` while the "
+        "email is unverified. Returns no email addresses."
+    ),
+    operation_id="bookingsListClaimable",
+    responses={
+        **AUTHENTICATED,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute", key_func=account_address)
+async def list_claimable(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountUser,
+    pagination: PaginationDep,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    rows, total = await claims.list_claimable(
+        session, current_user, pagination=pagination
+    )
+    return BookingClaimableList(
+        data=rows, count=total, page=pagination.page, size=pagination.size
+    )
+
+
+@router.post(
+    "/me/claim",
+    response_model=BookingClaimResult,
+    summary="Claim past guest bookings",
+    description=(
+        "Links the business contacts behind the chosen bookings to the signed-in "
+        "account, so they appear in `GET /bookings/me/bookings`. Only a contact "
+        "whose address is the account's verified email can be linked; a contact "
+        "that is erased, unlinked by an email change, left by a deleted account or "
+        "held by another account is refused, never merged or relinked. The answer "
+        "has one outcome per booking id (`claimed`, `already_claimed`, "
+        "`not_claimable`); a refusal gives no reason and an unknown id answers the "
+        "same, so nothing about other people is revealed. Idempotent: claiming "
+        "twice changes nothing the second time. Claiming one booking links the "
+        "business's record, so its other bookings under the same address follow. "
+        "Audited. 403 `email_verification_required` while the email is unverified."
+    ),
+    operation_id="bookingsClaimGuestBookings",
+    responses={
+        **AUTHENTICATED,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def claim_guest_bookings(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountUser,
+    payload: BookingClaimCreate,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    result = await claims.claim(session, current_user, payload.booking_ids)
+    await session.commit()
+    return result
 
 
 # Organisation routes require the "bookings" entitlement (org.organisation_app).

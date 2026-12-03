@@ -703,3 +703,92 @@ async def test_admission_reads_roles_through_user_role_assignment(
     await db_async.commit()
     assert await admin.admits(session=db_async, user=live)
     assert not await admin.admits(session=db_async, user=ended)
+
+
+STAFF_ME = "/api/v1/auth/staff/me"
+
+
+async def test_staff_me_lists_the_keys_of_a_holder(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    """A role holder gets exactly the console keys their role carries, sorted."""
+    await flag_on(db_async)
+    holder = await person(db_async, role="console-staff")
+    headers = await _bearer(db_async, holder, kind="barrels-admin", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    keys = response.json()["console_keys"]
+    assert keys == sorted(keys)
+    assert "moderation.organisers.read" in keys
+    assert "billing.invoice.read" in keys
+    assert "feature_flags.manage" not in keys
+    assert "audit.entries.read" not in keys
+
+
+async def test_staff_me_gives_a_superuser_every_console_key(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    from src.auth.console_keys import CONSOLE_KEYS
+
+    superuser = await person(db_async, superuser=True)
+    headers = await _bearer(db_async, superuser, kind="barrels-admin", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["console_keys"] == sorted(CONSOLE_KEYS)
+
+
+async def test_staff_me_has_no_console_keys_for_a_plain_staff_account(
+    async_client: Any, db_async: AsyncSession
+) -> None:
+    """Non-console role keys are not console keys; the list never leaks them."""
+    plain = await person(db_async, role="staff")
+    headers = await _bearer(db_async, plain, kind="account", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["console_keys"] == []
+
+
+@pytest.mark.parametrize("flag", ["off", "on"])
+async def test_staff_me_keys_describe_the_person_not_the_flag(
+    async_client: Any, db_async: AsyncSession, flag: str
+) -> None:
+    """Flag off or on, a holder gets exactly their role's keys, never another's."""
+    await flag_on(db_async)
+    await flag_set(db_async, enabled=flag == "on")
+    holder = await person(db_async, role="console-staff")
+    headers = await _bearer(db_async, holder, kind="account", mfa=True)
+
+    response = await async_client.get(STAFF_ME, headers=headers)
+
+    assert response.status_code == 200, response.text
+    keys = response.json()["console_keys"]
+    assert "billing.invoice.read" in keys
+    assert "billing.manage" not in keys
+
+
+def test_every_admin_section_key_is_a_real_permission() -> None:
+    """The admin app's section map (console-access.ts) must name real keys, so a
+    misspelled or invented key fails here instead of hiding a section forever."""
+    import re
+    from pathlib import Path
+
+    from src.auth.permissions import PERMISSIONS
+
+    source = (
+        Path(__file__).resolve().parents[5] / "apps/web/admin/src/lib/console-access.ts"
+    ).read_text()
+    entries = re.findall(r'\[\s*"/[^"]*",\s*"([^"]+)",?\s*\]', source)
+    block = source.split("SECTION_ACCESS", 1)[1].split("];", 1)[0]
+    assert len(entries) == len(re.findall(r'"/[a-z/-]*"', block)), "unparsed entry"
+    keys = set(entries)
+    keys.add(re.search(r'HEALTH_KEY\s*=\s*"([^"]+)"', source).group(1))
+    keys.add(re.search(r'CONSOLE_ACCESS_KEY\s*=\s*"([^"]+)"', source).group(1))
+    keys -= {"any", "superuser"}
+    assert keys, "no section keys found: the pattern no longer matches the file"
+    assert keys <= {permission.key for permission in PERMISSIONS}
