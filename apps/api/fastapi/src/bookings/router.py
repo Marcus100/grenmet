@@ -403,10 +403,10 @@ async def list_my_bookings(
 @router.get(
     "/me/claimable",
     response_model=BookingClaimableList,
-    summary="Past guest bookings I can claim",
+    summary="Guest bookings I can claim",
     description=(
-        "Bookings made with the signed-in person's VERIFIED account email address "
-        "whose business record of them is not linked to any account (ADR-0058 "
+        "Bookings made under the signed-in person's VERIFIED account email address "
+        "(past or upcoming: there is no time filter) whose business record of them is not linked to any account (ADR-0058 "
         "decision 1). Matching is the exact address only, never name or phone. A "
         "record that is erased, unlinked by an email change, left by a deleted "
         "account or held by another account is not listed. Newest first; page with "
@@ -440,15 +440,17 @@ async def list_claimable(
 @router.post(
     "/me/claim",
     response_model=BookingClaimResult,
-    summary="Claim past guest bookings",
+    summary="Claim guest bookings",
     description=(
         "Links the business contacts behind the chosen bookings to the signed-in "
         "account, so they appear in `GET /bookings/me/bookings`. Only a contact "
         "whose address is the account's verified email can be linked; a contact "
         "that is erased, unlinked by an email change, left by a deleted account or "
         "held by another account is refused, never merged or relinked. The answer "
-        "has one outcome per booking id (`claimed`, `already_claimed`, "
-        "`not_claimable`); a refusal gives no reason and an unknown id answers the "
+        "has one outcome per distinct booking id, in first-occurrence order (a "
+        "repeated id answers once: `[A, B, A]` returns two results), each "
+        "`claimed`, `already_claimed` or "
+        "`not_claimable`; a refusal gives no reason and an unknown id answers the "
         "same, so nothing about other people is revealed. Idempotent: claiming "
         "twice changes nothing the second time. Claiming one booking links the "
         "business's record, so its other bookings under the same address follow. "
