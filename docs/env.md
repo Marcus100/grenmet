@@ -182,6 +182,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 | `TRANSPORT_DB_USER` | Database user for transport |
 | `TRANSPORT_DB_PASSWORD` | Password for the transport DB user |
 | `EREGISTER_DB_NAME` / `EREGISTER_DB_USER` / `EREGISTER_DB_PASSWORD` | Database, user and password for the eRegister manual observation register |
+| `AWC_CROSSCHECK_ENABLED` | Advisory METAR cross-check against the Aviation Weather Center (#2424). Default `true`; `false` stops the worker job and every request. Results never change an official product |
+| `AWC_BASE_URL`, `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` | Free keyless AWC data API base (default `https://aviationweather.gov/api/data`), request timeout (default 10 s), Redis cache of the payload (default 600 s) and hours requested per run (default 3) |
 | `CMS_DB_NAME` / `CMS_DB_USER` / `CMS_DB_PASSWORD` | Database, user and password for the Payload CMS (defaults `gms_cms` / `gms_cms` / `changethis`; created by `infra/postgres/init-cms.sh`) |
 | `ADMINER_DESIGN` | Adminer UI theme (e.g. `pepa-linha-dark`) |
 
@@ -1088,6 +1090,10 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 ### eRegister send actions
 
 `EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says.
+
+`AWC_CROSSCHECK_ENABLED` (default `true`) turns on the advisory METAR cross-check of the observer's METAR against the Aviation Weather Center data API (`AWC_BASE_URL`, default `https://aviationweather.gov/api/data`, free and keyless; `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` tune it). The worker asks once every 30 minutes at :07 and :37 and never retries within a run. A failed fetch is recorded, not alerted. Results are shown only to register staff and never change an observation.
+
+**Deployment note (#2424).** Production and staging must allow outbound HTTPS (443) to `aviationweather.gov`. Without it the job still runs, but every fetch is recorded quietly in `awc_fetch_failure` as `http_error` or `timeout` and no comparison is stored; nothing alerts. The kill switch is `AWC_CROSSCHECK_ENABLED=false`, which stops the job and every request. Failure rows older than 30 days are pruned by the same job.
 
 "Send last obs" writes a csv2bufr CSV for wis2box and needs one drop target, read by the API (to validate) and the worker (to transfer):
 

@@ -1064,6 +1064,29 @@ async def fetch_air_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
+@monitored(schedule="7,37 * * * *", checkin_margin=10, max_runtime=5)
+async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
+    """Advisory METAR cross-check against the Aviation Weather Center (#2424).
+
+    Quiet on failure: the fetch is recorded in awc_fetch_failure, never alerted.
+    """
+    from src.eregister import crosscheck
+    from src.eregister import database as register_database
+
+    try:
+        register = register_database.create_session()
+        if register is None:
+            return 0
+        async with register:
+            return await crosscheck.run(register=register, redis=ctx.get("redis"))
+    except Exception as exc:  # advisory: never fail the job or alert (#2424)
+        logger.info(
+            "AWC METAR cross-check job skipped",
+            extra={"area": "worker", "error_type": type(exc).__name__},
+        )
+        return 0
+
+
 @monitored(
     schedule=f"{guidance_settings.POLL_MINUTE} * * * *",
     checkin_margin=10,
@@ -1150,6 +1173,7 @@ class WorkerSettings:
         fetch_marine_environment,
         fetch_air_environment,
         fetch_model_guidance,
+        crosscheck_awc_metars,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
     ]
@@ -1306,6 +1330,9 @@ class WorkerSettings:
             run_at_startup=False,
             timeout=3600,
         ),
+        # Advisory METAR cross-check against the Aviation Weather Center (#2424), at
+        # :07 and :37 so it sees each hour's report once AWC has posted it.
+        cron(crosscheck_awc_metars, minute={7, 37}, run_at_startup=False, timeout=60),
         # Schedules listed in domain manifests (ADR-0031).
         *(
             cron(function, **job.cron)
