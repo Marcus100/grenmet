@@ -25,7 +25,7 @@ export const listingUpsertSchema = z.object({
     .union([groupDetailPropertiesCategoryEnumSchema, z.null()])
     .optional()
     .describe(
-      "A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API still accepts null on a listing that has no category; do not rely on it."
+      "A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API currently accepts null and clears the category; do not rely on it."
     ),
   parish: groupDetailPropertiesParishEnumSchema,
   venue: z.string().min(2).max(160),

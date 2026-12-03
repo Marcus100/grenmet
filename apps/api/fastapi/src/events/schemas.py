@@ -359,8 +359,8 @@ class ListingUpsert(BaseModel):
         description=(
             "A listing's category can be changed but not cleared (owner decision, "
             "29 Nov 2026): send a category to change it and omit the field to keep "
-            "the current one. Do not send null. The API still accepts null on a "
-            "listing that has no category; do not rely on it."
+            "the current one. Do not send null. The API currently accepts null and "
+            "clears the category; do not rely on it."
         ),
     )
     parish: Parish
