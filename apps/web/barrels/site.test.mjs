@@ -28,11 +28,8 @@ const NEWSLETTER_LABEL = /<label for="newsletter-email">/u;
 const GOOGLE_TAG_MANAGER = /googletagmanager/iu;
 const CLOUDFLARE_CHALLENGES = /challenges\.cloudflare\.com/iu;
 const NOT_FOUND_TITLE = /<h1>Page not found<\/h1>/u;
-const COMING_SOON_LIST =
-  /<h[23][^>]*id="(?:soon-products|soon-title)"[^>]*>Coming soon<\/h[23]>[\s\S]*?<\/ul>/u;
-const HREF_ATTRIBUTE = /href=/u;
 const COMING_SOON_LINE =
-  /Coming soon \(no public site yet\): Barrels Business/u;
+  /Coming soon \(no public site yet\): .*Barrels Business/u;
 const BABYDOLL_NAME = /babydoll/iu;
 const CONTACT_FIELD = /"(telephone|email|address)"/u;
 const TITLE_TAG = /<title>([^<]+)<\/title>/u;
@@ -70,7 +67,7 @@ const TRAILING_SLASH = /\/$/u;
 const PAGES = [
   "index.html",
   "services/index.html",
-  "products/index.html",
+  "work-with-us/index.html",
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
@@ -149,8 +146,8 @@ test("every page is built from the shared partials and exists in dist", () => {
   }
 });
 
-test("home page says who Barrels is and keeps the client boundary accurate", () => {
-  const html = read("index.html");
+test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
+  const html = read("work-with-us/index.html");
   assert.ok(html.includes("software-led technology company"));
   assert.ok(html.includes("Grenada Airports Authority"));
   assert.ok(html.includes("Grenada Meteorological Service"));
@@ -470,83 +467,200 @@ test("unknown paths get a real not-found page, not the homepage", () => {
   assert.ok(html.includes('content="noindex"'), "kept out of search results");
 });
 
-// Product links: parsed hosts, never substring matches.
-const LIVE_PRODUCT_HOSTS = [
-  "events.barrels.gd",
-  "bookings.barrels.gd",
-  "signal.barrels.gd",
-  "elections.barrels.gd",
-];
-// Hosts that are not Barrels products: the apex, and the Babydoll client site
-// named in "Our work" (an approved client example, not a product link).
-const NON_PRODUCT_HOSTS = [
-  "barrels.gd",
-  "www.barrels.gd",
-  "babydollbeautybar.com",
-];
-const COMING_SOON = [
-  "Barrels Business",
-  "Barrels Shop",
-  "Barrels Jobs",
-  "Barrels Education",
-];
-test("product links on the home page and products page are exactly the four live hosts", () => {
-  for (const page of ["index.html", "products/index.html"]) {
+// The store home is built from the shared app catalogue (#2475).
+const {
+  EMPTY_MESSAGE,
+  NOTIFY_HREF,
+  SELF_ID,
+  assertStoreCatalogue,
+  launcherTiles,
+  loadCatalogue,
+  renderStore,
+} = await import("./store.build.mjs");
+const appCatalogue = await loadCatalogue();
+const storeApps = appCatalogue.apps.filter((app) => app.id !== SELF_ID);
+const LIVE_ROW = /<li class="app-row" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
+const SOON_CARD =
+  /<li class="soon-card" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
+const APP_ID_ATTRIBUTE = /data-app-id="([\w-]+)"/gu;
+const REDIRECT_PRODUCTS = /^\/products \/ 301$/mu;
+const REDIRECT_PRODUCTS_SLASH = /^\/products\/ \/ 301$/mu;
+const STORE_ONE_COLUMN = /\.app-rows,\n\.soon-cards \{[^}]*minmax\(0, 1fr\)/u;
+const STORE_HIDDEN_RULE = /\.app-row\[hidden\],\n\.soon-card\[hidden\]/u;
+const NO_LIVE_ERROR = /no live apps/u;
+const FEATURED_ERROR = /featured app/u;
+const HTTPS_ERROR = /not https/u;
+const ROW_LINK =
+  /<a class="button-link app-action" href="([^"]+)">(Open|Get)</u;
+
+test("every live app is a row that opens its own address (Get for a phone app)", () => {
+  const html = read("index.html");
+  const rows = new Map(
+    [...html.matchAll(LIVE_ROW)].map(([row, id]) => [id, row])
+  );
+  const live = storeApps.filter((app) => app.status === "live");
+  assert.ok(live.length >= 10, "the catalogue has live apps");
+  assert.deepEqual([...rows.keys()].sort(), live.map((app) => app.id).sort());
+  for (const app of live) {
+    const [, href, verb] = rows.get(app.id).match(ROW_LINK) ?? [];
+    if (!app.url) {
+      assert.ok(!rows.get(app.id).includes("href="), `${app.id} no guess`);
+      continue;
+    }
+    assert.equal(href, app.url, `${app.id} links its url`);
+    assert.equal(verb, app.kind === "pwa" ? "Get" : "Open", `${app.id} verb`);
+  }
+  assert.ok(
+    rows.get("printix").includes(">Get<"),
+    "Printix, a phone app, says Get"
+  );
+  assert.ok(!rows.has(SELF_ID), "the store does not list itself");
+});
+
+test("every coming-soon app is a card with Notify me and no app link", () => {
+  const html = read("index.html");
+  const cards = new Map(
+    [...html.matchAll(SOON_CARD)].map(([card, id]) => [id, card])
+  );
+  const soon = storeApps.filter((app) => app.status === "soon");
+  assert.ok(soon.length >= 20, "the catalogue has coming-soon apps");
+  assert.deepEqual([...cards.keys()].sort(), soon.map((app) => app.id).sort());
+  for (const [id, card] of cards) {
+    assert.ok(card.includes(`href="${NOTIFY_HREF}">Notify me`), id);
+    assert.equal((card.match(/href=/gu) ?? []).length, 1, `${id} one link`);
+  }
+  assert.ok(html.includes('id="newsletter"'), "Notify me lands on the sign-up");
+});
+
+test("only catalogue apps appear: no hidden or unlisted id is in the built site", () => {
+  const listed = new Set(appCatalogue.apps.map((app) => app.id));
+  const hidden = Object.entries(appCatalogue.status)
+    .filter(([, status]) => status === "hidden")
+    .map(([id]) => id);
+  assert.ok(hidden.length > 0, "positive control: hidden ids exist");
+  for (const page of PAGES) {
     const html = read(page);
-    const found = hostsIn(html).filter((host) => host.endsWith(".barrels.gd"));
-    const products = found.filter((host) => !NON_PRODUCT_HOSTS.includes(host));
-    assert.deepEqual(
-      [...new Set(products)].sort(),
-      [...LIVE_PRODUCT_HOSTS].sort(),
-      page
-    );
-    for (const host of LIVE_PRODUCT_HOSTS)
-      assert.ok(
-        html.includes(`href="https://${host}/"`),
-        `${page} links ${host}`
-      );
+    for (const [, id] of html.matchAll(APP_ID_ATTRIBUTE))
+      assert.ok(listed.has(id), `${page} shows unlisted ${id}`);
+    for (const id of hidden)
+      assert.ok(!html.includes(`data-app-id="${id}"`), `${page} hides ${id}`);
   }
 });
 
-test("coming-soon products are labelled and carry no links", () => {
-  for (const page of ["index.html", "products/index.html"]) {
-    const html = read(page);
-    const section = html.match(COMING_SOON_LIST)?.[0];
-    assert.ok(section, `${page} has a coming-soon list`);
-    assert.equal(
-      (section.match(/status-soon/gu) ?? []).length,
-      4,
-      `${page} four coming-soon items`
-    );
-    assert.ok(
-      !HREF_ATTRIBUTE.test(section),
-      `${page} coming-soon items have no link`
-    );
-    for (const name of COMING_SOON)
-      assert.ok(
-        section.includes(
-          `<h${page.startsWith("products") ? 3 : 4}>${name}</h${page.startsWith("products") ? 3 : 4}>`
-        ),
-        `${page} lists ${name}`
-      );
-  }
+test("the store shows featured, available, coming soon and business sections", () => {
+  const html = read("index.html");
+  for (const heading of [
+    "Featured",
+    "Available now",
+    "Coming soon",
+    "Put your business on Barrels",
+  ])
+    assert.ok(html.includes(`>${heading}</h2>`), heading);
+  assert.ok(html.includes("Know before you step outside"));
+  assert.ok(html.includes('href="/work-with-us/">Work with us'));
+  assert.ok(html.includes('id="store-search-input"'), "search entry");
+  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
+  for (const { id } of appCatalogue.categories)
+    assert.ok(html.includes(`data-category="${id}"`), `${id} group`);
 });
 
-test("header links to the services and products pages on every page", () => {
+test("empty sections stay on the page with a plain message", () => {
+  const empty = renderStore(
+    { apps: [], categories: appCatalogue.categories },
+    {}
+  );
+  for (const heading of ["Featured", "Available now", "Coming soon"])
+    assert.ok(empty.includes(`>${heading}</h2>`), `${heading} kept`);
+  assert.equal((empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length, 3);
+  // A category with no live apps keeps its heading in the built page.
+  const html = read("index.html");
+  assert.ok(html.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+});
+
+test("tile colours are read from the launcher, not silently neutral", () => {
+  const tiles = launcherTiles();
+  assert.equal(
+    tiles.printix,
+    "green",
+    "printix is the launcher's success tile"
+  );
+  assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
+  const html = read("index.html");
+  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
+  assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
+});
+
+test("the build refuses a catalogue with no live apps, no featured app or a non-https url", () => {
+  const featured = appCatalogue.apps.find((app) => app.id === "weather");
+  assert.doesNotThrow(() => assertStoreCatalogue(appCatalogue));
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.status !== "live"),
+      }),
+    NO_LIVE_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: appCatalogue.apps.filter((app) => app.id !== "weather"),
+      }),
+    FEATURED_ERROR
+  );
+  assert.throws(
+    () =>
+      assertStoreCatalogue({
+        apps: [
+          ...appCatalogue.apps,
+          { ...featured, id: "events", url: "http://events.example" },
+        ],
+      }),
+    HTTPS_ERROR
+  );
+});
+
+test("search hides unmatched groups and says when a section has no match", () => {
+  const html = read("index.html");
+  assert.equal(
+    (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
+      .length,
+    2
+  );
+  const script = read("store.mjs");
+  assert.ok(script.includes("group.hidden"), "groups hide during a search");
+  assert.ok(script.includes('".no-match"'), "no-match line toggles");
+});
+
+test("old products address redirects to the store home", () => {
+  const redirects = read("_redirects");
+  assert.match(redirects, REDIRECT_PRODUCTS);
+  assert.match(redirects, REDIRECT_PRODUCTS_SLASH);
+  assert.ok(
+    !existsSync(new URL("./dist/products/index.html", import.meta.url))
+  );
+});
+
+test("header and footer link to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);
     assert.ok(html.includes('href="/services/"'), `${page} links services`);
-    assert.ok(html.includes('href="/products/"'), `${page} links products`);
+    assert.ok(
+      html.includes('href="/work-with-us/"'),
+      `${page} links work with us`
+    );
+    assert.ok(!html.includes('href="/products/"'), `${page} old products link`);
   }
 });
 
-test("only the home page names a client by brand (Babydoll, owner-approved)", () => {
+test("only the store and work with us pages name a client by brand (Babydoll, owner-approved)", () => {
+  const naming = ["index.html", "work-with-us/index.html"];
   for (const page of PAGES) {
     const named = BABYDOLL_NAME.test(read(page));
-    assert.equal(named, page === "index.html", `${page} client naming`);
+    assert.equal(named, naming.includes(page), `${page} client naming`);
   }
   assert.ok(
-    mentionsHost(read("index.html"), "babydollbeautybar.com"),
+    mentionsHost(read("work-with-us/index.html"), "babydollbeautybar.com"),
     "Babydoll links to its site"
   );
 });
@@ -557,7 +671,7 @@ const jsonLd = (page) =>
   [...read(page).matchAll(JSON_LD)].map(([, body]) => JSON.parse(body));
 
 test("structured data parses and describes the company and services", () => {
-  const [home] = jsonLd("index.html");
+  const [home] = jsonLd("work-with-us/index.html");
   const graph = home["@graph"];
   const org = graph.find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
@@ -759,6 +873,13 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     ["error rule", "barrels-negative", "barrels-ground", 3],
     ["success rule", "barrels-positive", "barrels-ground", 3],
     ["logo middle bar", "barrels-blue", "barrels-ground", 3],
+    ["blue app tile glyph", "barrels-on-blue", "barrels-blue", 3],
+    ["green app tile glyph", "barrels-on-blue", "barrels-positive", 3],
+    ["red app tile glyph", "barrels-on-blue", "barrels-negative", 3],
+    ["ink app tile glyph", "barrels-ground", "barrels-ink", 3],
+    ["mist app tile glyph", "barrels-ink", "barrels-mist", 3],
+    ["store row button", "barrels-on-blue", "barrels-blue", 4.5],
+    ["empty-section message", "barrels-muted", "barrels-ground", 4.5],
   ];
   for (const theme of ["light", "dark"]) {
     const tokens = themes[theme];
@@ -789,7 +910,7 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
   assert.deepEqual(locs, [
     "https://barrels.gd/",
     "https://barrels.gd/services/",
-    "https://barrels.gd/products/",
+    "https://barrels.gd/work-with-us/",
     "https://barrels.gd/contact/",
     "https://barrels.gd/terms/",
     "https://barrels.gd/privacy/",
@@ -816,7 +937,7 @@ test("llms.txt maps the indexable pages, live products and services from the pag
   ].map(([, url]) => url);
   for (const url of sitemap) assert.ok(links.includes(url), `${url} listed`);
   for (const host of ["events", "bookings", "signal", "elections"])
-    assert.ok(links.includes(`https://${host}.barrels.gd/`), `${host} listed`);
+    assert.ok(links.includes(`https://${host}.barrels.gd`), `${host} listed`);
   assert.ok(!llms.includes("subscribe"), "noindex pages stay out");
   const services = [
     ...read("services/index.html").matchAll(
@@ -883,8 +1004,8 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }
 });
 
-test("the same services in the same order on the home chips, home JSON-LD and services page", () => {
-  const home = read("index.html");
+test("the same services in the same order on the work with us chips, its JSON-LD and services page", () => {
+  const home = read("work-with-us/index.html");
   const chips = [
     ...(home.match(CHIPS_LIST)?.[1] ?? "").matchAll(CHIP_ITEM),
   ].map(([, name]) => name);
@@ -892,7 +1013,7 @@ test("the same services in the same order on the home chips, home JSON-LD and se
     name.replace(PARENTHETICAL, "")
   );
   assert.deepEqual(chips, short, "home chips follow the services order");
-  const [homeGraph] = jsonLd("index.html");
+  const [homeGraph] = jsonLd("work-with-us/index.html");
   const org = homeGraph["@graph"].find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
   );
@@ -1195,13 +1316,10 @@ test("layout is responsive: centred column, stepped grids and a full-width hero"
     assert.match(read(page), VIEWPORT_COVER, `${page} covers safe areas`);
 });
 
-test("four-item lists use the four-column grid on the home and products pages", () => {
-  for (const page of ["index.html", "products/index.html"]) {
-    const lists = [
-      ...read(page).matchAll(/<ul [^>]*class="cards cards-four"/gu),
-    ];
-    assert.equal(lists.length, 2, `${page} has two four-item lists`);
-  }
+test("store rows and cards step up from one column on phones", () => {
+  const css = read("style.css");
+  assert.match(css, STORE_ONE_COLUMN);
+  assert.match(css, STORE_HIDDEN_RULE);
 });
 
 // Notches and home indicators: with viewport-fit=cover the top and bottom
