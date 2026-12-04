@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from src.auth import admin_service, service, step_up
+from src.auth import service, step_up
 from src.auth.constants import ERROR_ROLE_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.schemas import RoleCreate, RolePublic, RoleUpdate
@@ -169,6 +169,5 @@ async def delete_role(
     role = await service.get_role(session=session, role_id=role_id)
     if not role:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
-    # Same guard as the admin route (#2512): plain links and every assignment count.
-    await admin_service.ensure_role_deletable(session, role_id)
+    # service.delete_role runs the same guard as the admin route (#2512).
     await service.delete_role(session=session, db_role=role)
