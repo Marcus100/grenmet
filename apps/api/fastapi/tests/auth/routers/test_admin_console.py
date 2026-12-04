@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import Role, UserRoleAssignment, UserRoleLink
+from src.auth.models import Role, User, UserRoleAssignment, UserRoleLink
 from src.auth.permissions import (
     ALL_PERMISSION_KEYS,
     DEFAULT_ROLES,
@@ -697,6 +697,133 @@ async def test_role_holders_skip_ended_employment_with_future_end_date(
     body = resp.json()
     assert body["count"] == 2
     assert str(ids[2]) not in {h["user_id"] for h in body["data"]}
+
+
+async def _ended_holder_setup(db: AsyncSession, role_name: str):
+    """Role held by one live link plus one assignment that is not in effect."""
+    from src.hr.models import Department, Organisation
+
+    role = await db.scalar(select(Role).where(Role.name == role_name))
+    org = await db.scalar(select(Organisation))
+    department = Department(
+        organisation_id=org.id,
+        code=f"d{uuid.uuid4().hex[:6]}",
+        id=f"d{uuid.uuid4().hex[:6]}",
+        name="Not in effect test",
+    )
+    db.add(department)
+    live = await make_user(db)
+    hidden = await make_user(db)
+    await db.flush()
+    db.add(UserRoleLink(user_id=live.id, role_id=role.id))
+    ids = (role.id, hidden.id, org.id, department.id)
+    return ids
+
+
+async def _holder_views(async_client, db: AsyncSession, role_id):
+    headers = await _plain_superuser(db)
+    listed = (
+        await async_client.get(f"{BASE}/roles/{role_id}/holders", headers=headers)
+    ).json()
+    shown = (await async_client.get(f"{BASE}/roles/{role_id}", headers=headers)).json()
+    return listed, shown
+
+
+async def test_holder_count_matches_list_for_ended_employment(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from src.hr.models import EmploymentRecord, EmploymentStatus
+    from src.utils.datetime import utc_now
+
+    role_id, hidden_id, org_id, dept_id = await _ended_holder_setup(
+        db_async, "console-staff"
+    )
+    db_async.add(
+        UserRoleAssignment(
+            user_id=hidden_id,
+            role_id=role_id,
+            organisation_id=org_id,
+            effective_to=utc_now() + timedelta(days=30),
+        )
+    )
+    db_async.add(
+        EmploymentRecord(
+            organisation_id=org_id,
+            department_id=dept_id,
+            user_id=hidden_id,
+            employee_number=f"E-{uuid.uuid4().hex[:8]}",
+            position="Officer",
+            status=EmploymentStatus.TERMINATED,
+        )
+    )
+    await db_async.commit()
+    listed, shown = await _holder_views(async_client, db_async, role_id)
+    assert listed["count"] == 1
+    assert shown["holder_count"] == listed["count"]
+
+
+async def test_holder_count_and_list_skip_deactivated_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    role_id, hidden_id, org_id, _ = await _ended_holder_setup(db_async, "console-staff")
+    hidden = await db_async.get(User, hidden_id)
+    hidden.is_active = False
+    db_async.add(
+        UserRoleAssignment(user_id=hidden_id, role_id=role_id, organisation_id=org_id)
+    )
+    await db_async.commit()
+    listed, shown = await _holder_views(async_client, db_async, role_id)
+    assert listed["count"] == 1
+    assert shown["holder_count"] == 1
+
+
+async def test_holder_count_and_list_skip_authority_role_without_appointment(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.auth.models import RoleAssignmentScope
+
+    role_id, hidden_id, org_id, dept_id = await _ended_holder_setup(
+        db_async, "department-manager"
+    )
+    db_async.add(
+        UserRoleAssignment(
+            user_id=hidden_id,
+            role_id=role_id,
+            organisation_id=org_id,
+            department_id=dept_id,
+            scope=RoleAssignmentScope.DEPARTMENT,
+        )
+    )
+    await db_async.commit()
+    listed, shown = await _holder_views(async_client, db_async, role_id)
+    assert listed["count"] == 1
+    assert shown["holder_count"] == 1
+
+
+async def test_role_delete_refusal_names_inactive_assignments(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    from src.auth.constants import ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS
+
+    _, headers = await mfa_admin()
+    role = Role(name=f"inactive-{uuid.uuid4().hex[:6]}", description="x")
+    db_async.add(role)
+    other = await make_user(db_async)
+    other.is_active = False
+    from src.hr.models import Organisation
+
+    org = await db_async.scalar(select(Organisation))
+    await db_async.flush()
+    db_async.add(
+        UserRoleAssignment(user_id=other.id, role_id=role.id, organisation_id=org.id)
+    )
+    role_id = role.id
+    await db_async.commit()
+    resp = await async_client.delete(f"{BASE}/roles/{role_id}", headers=headers)
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS
 
 
 async def test_person_flag_off_and_on_admission(
