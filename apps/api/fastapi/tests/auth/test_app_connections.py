@@ -286,3 +286,136 @@ async def test_connections_are_private_to_each_person(async_client, db_async, se
     assert _by_key(await _list(async_client, secret_b))["events"]["joined"] is True
     listed_a = _by_key(await _list(async_client, secret_a))["events"]
     assert listed_a["connected_at"] is None
+
+
+async def _open_connections(db_async, email: str, app_key: str = "events") -> int:
+    user = await _user(db_async, email)
+    return await db_async.scalar(
+        select(func.count())
+        .select_from(AppConnection)
+        .where(
+            AppConnection.user_id == user.id,
+            AppConnection.app_key == app_key,
+            AppConnection.removed_at.is_(None),
+        )
+    )
+
+
+async def test_account_deletion_closes_every_open_connection(db_async, seeded):
+    _ = seeded
+    await _account_session(db_async, email="deleted@example.com")
+    user = await _user(db_async, "deleted@example.com")
+    user_id = user.id
+    await app_service.ensure_member(db_async, user, get_app("events"), source="store")
+    assert await _open_connections(db_async, "deleted@example.com") == 1
+
+    await service.delete_user(session=db_async, user=user)
+
+    # Deletion anonymises the email, so look the person up by id from here on.
+    open_rows = await db_async.scalar(
+        select(func.count())
+        .select_from(AppConnection)
+        .where(AppConnection.user_id == user_id, AppConnection.removed_at.is_(None))
+    )
+    assert open_rows == 0
+    links = await db_async.scalar(
+        select(func.count())
+        .select_from(UserRoleLink)
+        .where(UserRoleLink.user_id == user_id)
+    )
+    assert links == 0
+
+
+async def test_removing_the_last_assignment_closes_the_connection(db_async, seeded):
+    _ = seeded
+    from src.auth.schemas import UserRoleAssignmentCreate
+
+    await _account_session(db_async, email="assigned@example.com")
+    user = await _user(db_async, "assigned@example.com")
+    await app_service.ensure_member(db_async, user, get_app("events"), source="store")
+    role_id = await db_async.scalar(select(Role.id).where(Role.name == "events-member"))
+    assignment = await service.create_user_role_assignment(
+        session=db_async,
+        assignment_in=UserRoleAssignmentCreate(user_id=user.id, role_id=role_id),
+    )
+    assert await _open_connections(db_async, "assigned@example.com") == 1
+
+    await service.delete_user_role_assignment(
+        session=db_async, db_assignment=assignment
+    )
+
+    assert await _open_connections(db_async, "assigned@example.com") == 0
+    assert not await _has_role(db_async, "assigned@example.com", "events-member")
+
+
+async def test_access_review_revoke_closes_the_connection(
+    db_async, seeded, monkeypatch
+):
+    _ = seeded
+    from cryptography.fernet import Fernet
+
+    from src.auth import access, step_up
+    from src.auth.schemas import ReviewInput
+    from tests.auth.test_step_up import _review_target, make_admin
+
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+
+    async def _no_step_up(*_args, **_kwargs):
+        # The step-up gate has its own tests; this one checks the revoke transaction.
+        return None
+
+    monkeypatch.setattr(step_up, "require_step_up_on_console", _no_step_up)
+    monkeypatch.setattr(step_up, "require_step_up_for_console_roles", _no_step_up)
+    admin = await make_admin(db_async)
+    held = await _review_target(db_async, role_name="events-member")
+    target = await db_async.get(User, held.user_id)
+    target_email = target.email
+    role_id = await db_async.scalar(select(Role.id).where(Role.name == "events-member"))
+    db_async.add(UserRoleLink(user_id=target.id, role_id=role_id))
+    db_async.add(
+        AppConnection(
+            user_id=target.id,
+            app_key="events",
+            connected_at=utc_now(),
+            removed_at=None,
+            source="store",
+        )
+    )
+    await db_async.commit()
+    assert await _open_connections(db_async, target_email) == 1
+
+    await access.review(
+        db_async,
+        admin.user,
+        held.id,
+        ReviewInput.model_validate(
+            {"decision": "REVOKE", "reason": "Quarterly review"}
+        ),
+        token="test-token",
+    )
+
+    assert await _open_connections(db_async, target_email) == 0
+
+
+async def test_eligible_without_a_default_link_writes_no_connection(db_async, seeded):
+    _ = seeded
+    from src.auth.schemas import UserRoleAssignmentCreate
+
+    await _account_session(db_async, email="orgonly@example.com")
+    user = await _user(db_async, "orgonly@example.com")
+    role_id = await db_async.scalar(select(Role.id).where(Role.name == "events-member"))
+    # An assignment makes the person eligible without the default-role link.
+    await service.create_user_role_assignment(
+        session=db_async,
+        assignment_in=UserRoleAssignmentCreate(user_id=user.id, role_id=role_id),
+    )
+    link = await db_async.get(UserRoleLink, (user.id, role_id))
+    if link is not None:
+        await db_async.delete(link)
+        await db_async.commit()
+
+    await app_service.ensure_member(db_async, user, get_app("events"))
+
+    assert await _open_connections(db_async, "orgonly@example.com") == 0

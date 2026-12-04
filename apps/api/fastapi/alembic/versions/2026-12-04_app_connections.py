@@ -78,3 +78,8 @@ def upgrade() -> None:
     )
     # Reads the frozen constant above; inserts only, no existing row is changed.
     op.execute(BACKFILL_SQL)  # migration-safety: no destructive ops
+
+
+def downgrade() -> None:
+    op.drop_index("uq_app_connection_open", table_name="app_connection")
+    op.drop_table("app_connection")

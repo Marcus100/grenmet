@@ -261,7 +261,18 @@ async def ensure_member(
         CONNECTION_ACCOUNT if app.key == ACCOUNT_APP_KEY else CONNECTION_SIGN_IN
     )
     if await service.is_eligible_for_app(session=session, user=user, app_key=app.key):
-        await _connect(session, user, app, connection_source)
+        # Organisation or staff access alone is not a connection: only a person who
+        # holds this app's default-role link is connected to it (ADR-0072).
+        role_id = await session.scalar(
+            select(Role.id).where(Role.name == app.default_role)
+        )
+        link = (
+            None
+            if role_id is None
+            else await session.get(UserRoleLink, (user.id, role_id))
+        )
+        if link is not None:
+            await _connect(session, user, app, connection_source)
         await session.commit()
         return
     if not app.self_signup:
