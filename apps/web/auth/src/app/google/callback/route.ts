@@ -2,8 +2,22 @@ import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import {
+  classifyGoogleFailure,
+  failureForOutcome,
+  type GoogleSignInFailure,
+} from "@/lib/google-failure";
 import { googleComplete, modernCookieOptions } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
+
+/** The styled page that explains the failure and offers the next steps. */
+const FAILURE_PAGE = "/google/sign-in-failed";
+
+function failureRedirect(reason: GoogleSignInFailure): NextResponse {
+  const destination = new URL(FAILURE_PAGE, env.AUTH_APP_URL);
+  destination.searchParams.set("reason", reason);
+  return NextResponse.redirect(destination);
+}
 
 export async function GET(request: NextRequest) {
   const jar = await cookies();
@@ -11,11 +25,9 @@ export async function GET(request: NextRequest) {
   jar.delete("google_binding");
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
+  // Cancelled or expired: an expected outcome, so nothing is reported.
   if (!(binding && code && state)) {
-    return new NextResponse(
-      "Google sign-in was cancelled or expired. Start again.",
-      { status: 400 }
-    );
+    return failureRedirect("failed");
   }
   try {
     const result = await googleComplete({
@@ -28,10 +40,10 @@ export async function GET(request: NextRequest) {
     destination.searchParams.set("mfa", result.requires_totp ? "1" : "0");
     return NextResponse.redirect(destination);
   } catch (error) {
-    reportError(error, "auth-google");
-    return new NextResponse(
-      "Google sign-in failed. If you don't have a Barrels account yet, create one first; otherwise start again or sign in with your email.",
-      { status: 400 }
-    );
+    const outcome = classifyGoogleFailure(error);
+    if (outcome === "unexpected") {
+      reportError(error, "auth-google");
+    }
+    return failureRedirect(failureForOutcome(outcome));
   }
 }
