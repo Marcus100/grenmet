@@ -5,9 +5,12 @@ import { ResponseError } from "@barrelsgd/api-client";
  * Google identity or email. Copied from `google_complete` in
  * `apps/api/fastapi/src/auth/modern_service.py`. The API has no error code for
  * this case, so the stable text is the only way to tell it apart from the other
- * 403s (email mismatch, domain not managed by Google). If the API wording
- * changes, the callback falls back to the generic failure page and the test in
- * `google-failure.test.ts` fails.
+ * 403s (email mismatch, domain not managed by Google).
+ *
+ * Both sides pin the same sentence: the API test
+ * `test_google_without_matching_account_returns_the_pinned_detail` in
+ * `apps/api/fastapi/tests/auth/test_modern_auth.py` asserts the API still sends
+ * it. If the wording changes, change both in the same PR.
  */
 export const NO_ACCOUNT_DETAIL =
   "Ask your administrator to activate your staff account first.";

@@ -22,10 +22,13 @@ vi.mock("@/lib/modern-auth", () => ({
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
-import { NO_ACCOUNT_DETAIL } from "@/lib/google-failure";
 import { googleComplete } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
 import { GET } from "./route";
+
+// The sentence the API sends. The API test pins it on the API side.
+const NO_ACCOUNT_DETAIL =
+  "Ask your administrator to activate your staff account first.";
 
 const CALLBACK = "http://0.0.0.0:3000/google/callback?code=code&state=state";
 
@@ -46,6 +49,10 @@ function redirectTarget(response: Response): URL {
   return new URL(value ?? "");
 }
 
+function expectBindingCleared() {
+  expect(mockCookies.delete).toHaveBeenCalledWith("google_binding");
+}
+
 beforeEach(() => {
   mockCookies.get.mockReturnValue({ value: "binding" });
 });
@@ -59,6 +66,7 @@ it("redirects Google completion to the public auth host", async () => {
   );
   expect(googleComplete).toHaveBeenCalledOnce();
   expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
 });
 
 it("sends a cancelled or expired attempt to the styled failure page, unreported", async () => {
@@ -73,6 +81,7 @@ it("sends a cancelled or expired attempt to the styled failure page, unreported"
   expect(target.searchParams.get("reason")).toBe("failed");
   expect(googleComplete).not.toHaveBeenCalled();
   expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
 });
 
 it("tells a person with no matching account apart, and does not report it", async () => {
@@ -84,6 +93,7 @@ it("tells a person with no matching account apart, and does not report it", asyn
   expect(target.pathname).toBe("/google/sign-in-failed");
   expect(target.searchParams.get("reason")).toBe("no-account");
   expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
 });
 
 it("treats another 403 as a generic failure, not as no account", async () => {
@@ -96,6 +106,7 @@ it("treats another 403 as a generic failure, not as no account", async () => {
   const response = await GET(new NextRequest(CALLBACK));
   expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
   expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
 });
 
 it("treats an API 400 (for example a browser mismatch) as a generic failure, unreported", async () => {
@@ -105,6 +116,7 @@ it("treats an API 400 (for example a browser mismatch) as a generic failure, unr
   const response = await GET(new NextRequest(CALLBACK));
   expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
   expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
 });
 
 it("reports an unexpected server failure and still shows the page", async () => {
@@ -113,6 +125,7 @@ it("reports an unexpected server failure and still shows the page", async () => 
   const response = await GET(new NextRequest(CALLBACK));
   expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
   expect(reportError).toHaveBeenCalledWith(boom, "auth-google");
+  expectBindingCleared();
 });
 
 it("reports a network or other non-API error", async () => {
@@ -121,6 +134,7 @@ it("reports a network or other non-API error", async () => {
   const response = await GET(new NextRequest(CALLBACK));
   expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
   expect(reportError).toHaveBeenCalledWith(network, "auth-google");
+  expectBindingCleared();
 });
 
 it("puts only the fixed reason in the redirect, never API text or the email", async () => {
@@ -132,4 +146,5 @@ it("puts only the fixed reason in the redirect, never API text or the email", as
   expect([...target.searchParams.keys()]).toEqual(["reason"]);
   expect(target.href).not.toContain("activate");
   expect(target.href).not.toContain("@");
+  expectBindingCleared();
 });

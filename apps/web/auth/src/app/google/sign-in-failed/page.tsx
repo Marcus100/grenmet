@@ -44,8 +44,8 @@ const GOOGLE: Action = {
 
 const COPY: Record<GoogleSignInFailure, { title: string; body: string }> = {
   "no-account": {
-    title: "We could not find a Barrels account for that Google email",
-    body: "Google sign-in works for an existing Barrels account. Create one with your email, or sign in with your email if you already have one.",
+    title: "No active Barrels account matches that Google email",
+    body: "Google sign-in only works for an active Barrels account. Create one with your email, or sign in with your email if you already have one.",
   },
   failed: {
     title: "Google sign-in did not complete",

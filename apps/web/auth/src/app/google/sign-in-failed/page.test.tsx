@@ -31,7 +31,7 @@ describe("Google sign-in failed page", () => {
     await renderReason("no-account");
     expect(
       screen.getByRole("heading", {
-        name: "We could not find a Barrels account for that Google email",
+        name: "No active Barrels account matches that Google email",
       })
     ).toBeInTheDocument();
     expect(actionLabels()).toEqual([
