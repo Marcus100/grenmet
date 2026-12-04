@@ -4,7 +4,10 @@
  */
 
 /**
- * @description Replaces the settings. The rate is in basis points (1500 is 15%).
+ * @description Replaces the whole settings record (a full replacement, not a patch).
+ *
+ * An omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted
+ * ``vat_registration_number`` clears it. Send the current values to keep them.
  * @type object
  */
 export type VatSettingsUpdate = {

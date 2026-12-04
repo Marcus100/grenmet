@@ -185,3 +185,26 @@ async def test_a_favourite_position_must_be_positive(
         json={"position": 0},
     )
     assert resp.status_code == 422
+
+
+async def test_an_omitted_rate_and_number_reset_to_the_defaults(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """PUT replaces the whole record: omitted fields take their defaults."""
+    owner, org = await entitled_org(db_async, "Replace Settings Co")
+    headers = org_headers(owner, org)
+    await async_client.put(
+        SETTINGS_URL,
+        headers=headers,
+        json={
+            "vat_registered": True,
+            "standard_rate_bp": 1000,
+            "vat_registration_number": "VAT-9",
+        },
+    )
+    resp = await async_client.put(
+        SETTINGS_URL, headers=headers, json={"vat_registered": True}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["standard_rate_bp"] == 1500
+    assert resp.json()["vat_registration_number"] is None

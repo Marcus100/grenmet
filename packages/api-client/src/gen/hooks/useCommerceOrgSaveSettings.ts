@@ -53,7 +53,7 @@ export function commerceOrgSaveSettingsMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Replaces VAT registration, the standard rate (basis points) and the registration number. Receipts show VAT only while registered.
+ * @description Replaces the whole settings record: VAT registration, the standard rate (basis points) and the registration number. A full replacement, not a patch: an omitted standard rate resets to 1500 (15%), and an omitted registration number clears it. Receipts show VAT only while registered.
  * @summary Save commerce settings
  * {@link /api/v1/commerce/org/settings}
  */

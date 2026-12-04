@@ -72,6 +72,7 @@ footer,
 }
 .location {
   font-weight: var(--barrels-weight-regular);
+  white-space: nowrap;
 }
 main {
   flex: 1;
@@ -131,15 +132,16 @@ footer {
   padding-block: 0;
   text-decoration: none;
 }
-/* The lockup: the Bands mark, then the word. The outer bars take the text
-   colour and the middle bar the brand blue, so both follow the theme. */
+/* The lockup: the Bands mark, then the word. The outer bars take the lane's
+   mark token (ink on light, white on dark) and the middle bar the brand blue,
+   so both follow the device theme. */
 .brand-mark {
   width: var(--line-height-nav);
   height: var(--line-height-nav);
   margin-right: var(--font-size-micro);
 }
 .brand-mark-bar {
-  fill: currentColor;
+  fill: var(--barrels-mark-bar);
 }
 .brand-mark-band {
   fill: var(--barrels-blue);
@@ -452,6 +454,10 @@ button:focus-visible {
       env(safe-area-inset-bottom, 0px)
     );
   }
+}
+/* Below 48rem (768px) the place name and its divider step aside, so the
+   lockup and the nav keep their room. */
+@media (max-width: 48rem) {
   .location,
   .brand-divider {
     display: none;
@@ -621,7 +627,12 @@ body:has(.privacy-open:not([hidden])) {
   padding: var(--line-height-caption) var(--line-height-body-base);
   font: inherit;
   color: var(--barrels-ink);
-  background: var(--barrels-ground);
+  /* appearance: none stops iOS and desktop browsers from drawing their own
+     white search field, so the brand colours apply in both themes. */
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: light dark;
+  background-color: var(--barrels-ground);
   border: thin solid var(--barrels-field-line);
   border-radius: var(--line-height-heading-lg);
 }

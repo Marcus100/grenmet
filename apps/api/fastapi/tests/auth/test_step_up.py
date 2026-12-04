@@ -294,6 +294,7 @@ ID = uuid.UUID(int=1)
 ORG = "org_00000000000000000000000000000001"
 REASON = "Checked with the business"
 ROUTES = [
+    ("POST", "/api/v1/subscriptions/admin/app-open/hr", {"dry_run": True}),
     ("POST", "/api/v1/feature-flags/admin", {"key": "x"}),
     ("PATCH", f"/api/v1/feature-flags/admin/{ID}", {}),
     ("DELETE", f"/api/v1/feature-flags/admin/{ID}", None),

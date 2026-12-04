@@ -4394,6 +4394,11 @@ export {
   useSubscriptionsNotifyWhenAppOpens,
 } from "./useSubscriptionsNotifyWhenAppOpens.js";
 export {
+  subscriptionsSendAppOpenMutationKey,
+  subscriptionsSendAppOpenMutationOptions,
+  useSubscriptionsSendAppOpen,
+} from "./useSubscriptionsSendAppOpen.js";
+export {
   subscriptionsSendNewsletterTestMutationKey,
   subscriptionsSendNewsletterTestMutationOptions,
   useSubscriptionsSendNewsletterTest,

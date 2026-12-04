@@ -7,7 +7,7 @@ counting a product with its own barcode, unique per organisation) and
 changed or deleted, and ``commerce.price`` is untouched.
 
 Revision ID: commerceunits20261203
-Revises: babydollsiteurl20261203
+Revises: appopennotified20261203
 """
 
 import sqlalchemy as sa
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "commerceunits20261203"
-down_revision = "babydollsiteurl20261203"
+down_revision = "appopennotified20261203"
 branch_labels = None
 depends_on = None
 

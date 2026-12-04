@@ -480,8 +480,10 @@ async def get_settings(*, session: SessionDep, org: CommerceSeller) -> Any:
     status_code=status.HTTP_200_OK,
     summary="Save commerce settings",
     description=(
-        "Replaces VAT registration, the standard rate (basis points) and the "
-        "registration number. Receipts show VAT only while registered."
+        "Replaces the whole settings record: VAT registration, the standard rate "
+        "(basis points) and the registration number. A full replacement, not a "
+        "patch: an omitted standard rate resets to 1500 (15%), and an omitted "
+        "registration number clears it. Receipts show VAT only while registered."
     ),
     operation_id="commerceOrgSaveSettings",
     responses={**AUTHENTICATED, **BAD_REQUEST},

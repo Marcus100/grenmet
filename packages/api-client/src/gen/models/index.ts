@@ -85,6 +85,8 @@ export type { AppHandoffStart } from "./AppHandoffStart.js";
 export type { AppIdentityPublic } from "./AppIdentityPublic.js";
 export type { AppJoinResult } from "./AppJoinResult.js";
 export type { AppLeaveResult } from "./AppLeaveResult.js";
+export type { AppOpenRequest } from "./AppOpenRequest.js";
+export type { AppOpenResult } from "./AppOpenResult.js";
 export type { AppOptionPublic } from "./AppOptionPublic.js";
 export type { AppPasswordLogin } from "./AppPasswordLogin.js";
 export type { AppPhoneCodeStart } from "./AppPhoneCodeStart.js";
@@ -11848,6 +11850,18 @@ export type {
   SubscriptionsNotifyWhenAppOpensStatus404,
   SubscriptionsNotifyWhenAppOpensStatus422,
 } from "./SubscriptionsNotifyWhenAppOpens.js";
+export type {
+  SubscriptionsSendAppOpenBody,
+  SubscriptionsSendAppOpenOptions,
+  SubscriptionsSendAppOpenPath,
+  SubscriptionsSendAppOpenResponse,
+  SubscriptionsSendAppOpenResponses,
+  SubscriptionsSendAppOpenStatus200,
+  SubscriptionsSendAppOpenStatus401,
+  SubscriptionsSendAppOpenStatus403,
+  SubscriptionsSendAppOpenStatus409,
+  SubscriptionsSendAppOpenStatus422,
+} from "./SubscriptionsSendAppOpen.js";
 export type {
   SubscriptionsSendNewsletterTestBody,
   SubscriptionsSendNewsletterTestOptions,

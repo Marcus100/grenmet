@@ -47,7 +47,7 @@ export const commerceOrgSaveSettingsErrorSchema = z.union([
 
 export const commerceOrgSaveSettingsBodySchema =
   vatSettingsUpdateSchema.describe(
-    "Replaces the settings. The rate is in basis points (1500 is 15%)."
+    "Replaces the whole settings record (a full replacement, not a patch).\n\nAn omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted\n``vat_registration_number`` clears it. Send the current values to keep them."
   );
 
 export const commerceOrgSaveSettingsHeadersSchema = z.object({

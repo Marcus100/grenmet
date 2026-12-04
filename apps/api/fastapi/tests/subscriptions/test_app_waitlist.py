@@ -23,7 +23,7 @@ from src.utils.email_hash import hash_email
 
 _URL = "/api/v1/subscriptions/public/apps"
 # The sign-up cap per address, across apps, per hour (service.APP_NOTICE_EMAIL_LIMIT).
-_CAP = 10
+_CAP = 3
 
 
 @pytest.fixture(autouse=True)

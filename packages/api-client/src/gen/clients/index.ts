@@ -877,6 +877,7 @@ export { storesUpdateRequisition } from "./storesUpdateRequisition.js";
 export { subscriptionsConfirmSubscription } from "./subscriptionsConfirmSubscription.js";
 export { subscriptionsGetPreferences } from "./subscriptionsGetPreferences.js";
 export { subscriptionsNotifyWhenAppOpens } from "./subscriptionsNotifyWhenAppOpens.js";
+export { subscriptionsSendAppOpen } from "./subscriptionsSendAppOpen.js";
 export { subscriptionsSendNewsletterTest } from "./subscriptionsSendNewsletterTest.js";
 export { subscriptionsStopSubscription } from "./subscriptionsStopSubscription.js";
 export { subscriptionsSubscribe } from "./subscriptionsSubscribe.js";

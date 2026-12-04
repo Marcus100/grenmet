@@ -258,6 +258,35 @@ async def _render_outbound(row: OutboundEmail) -> tuple[str, str, str | None]:
     )
 
 
+def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> bool:
+    """Settle an unsent mail as skipped and clear what it holds: its address becomes
+    ``placeholder`` and its content goes. Used when the reason to send has gone (a
+    subscriber unsubscribed after queueing, #2495). Only rows ``is_unsent`` names
+    (pending, or failed with a retry scheduled) change; a sent, skipped or final row
+    is left as it is and False is returned. The caller commits."""
+    if not is_unsent(mail):
+        return False
+    mail.status = OutboundEmailStatus.SKIPPED.value
+    mail.last_error = reason
+    mail.to_email = placeholder
+    mail.props = {}
+    mail.html = None
+    mail.next_retry_at = None
+    return True
+
+
+async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
+    """A "now open" mail (#2495) whose subscriber unsubscribed or was erased since it
+    was queued. Checked at send time, not at queue time."""
+    key = getattr(row, "dedupe_key", None) or ""
+    if not key.startswith("app-open:"):
+        return False
+    # Local import: the subscriptions domain imports this module.
+    from src.subscriptions import app_open
+
+    return not await app_open.still_wanted(session, key)
+
+
 async def send_outbound_row(
     session: AsyncSession,
     row: OutboundEmail,
@@ -286,6 +315,8 @@ async def send_outbound_row(
         session=session, email=row.to_email
     ):
         skip_reason = "Address is on the suppression list"
+    elif await _no_longer_wanted(session, row):
+        skip_reason = "No longer subscribed to this list"
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
@@ -329,6 +360,8 @@ async def _deliver_outbound(
         session=session, email=row.to_email
     ):
         skip_reason = "Address is on the suppression list"
+    elif await _no_longer_wanted(session, row):
+        skip_reason = "No longer subscribed to this list"
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
