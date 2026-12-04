@@ -81,7 +81,10 @@ and variables, Actions, Variables): `off` runs every check as before; `shadow`
 (the default when the variable is unset, empty or unknown) also runs every check
 and only records what selection would have skipped, in each run's job summary
 and as the `ci-selection` artifact of the Browser journeys run (PR number, head
-sha, per-group decisions); `on` applies the selection. Roll out in this order:
+sha, per-group decisions); `on` applies the selection. One exception in
+`shadow` (#2623): a diff that selects nothing (only the docs row above, not an
+empty diff) skips the selected checks already, as the image and suite selection
+in `select-images.mjs` always has; it leaves no shadow record. Roll out in this order:
 
 1. Leave the variable unset (shadow) and merge this change.
 2. After one week of pull requests into `dev`, run

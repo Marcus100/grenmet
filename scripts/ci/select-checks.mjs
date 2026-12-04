@@ -23,7 +23,9 @@ export const MAX_PATHS = 2000;
 //   on     pull requests into dev run only the selected checks
 export const ROLLOUTS = ["off", "shadow", "on"];
 export const normalizeRollout = (value) => {
-  const text = String(value ?? "").trim().toLowerCase();
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return ROLLOUTS.includes(text) ? text : "shadow";
 };
 
@@ -58,7 +60,8 @@ const apiReadsPath =
   /^(packages\/gms\/|apps\/web\/(bookings|hr)\/src\/app\/|apps\/web\/gms\/src\/lib\/metpy-heat-index\.fixture\.json$|apps\/web\/gaa-admin\/src\/components\/wxproducts\/metpy-humidity\.fixture\.json$|apps\/web\/gaa-admin\/drizzle\/|apps\/web\/cms\/src\/lib\/social-distribution\.ts$)/u;
 // Web tests read API sources and the committed contract (parity tests under
 // apps/web/**/*.parity.test.ts and the generated client).
-const webReadsPath = /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
+const webReadsPath =
+  /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
 
 const docsOnlyPrefix =
   /^(docs\/|\.claude\/|\.agents\/|\.codex\/|\.devcontainer\/|\.vscode\/)/u;
@@ -114,10 +117,7 @@ function classify(path) {
     flags.apiContract = true;
     // The journeys run the API from source; web tests read its sources and
     // contract, and the generated client feeds every app.
-    if (
-      webReadsPath.test(path) ||
-      path.startsWith("packages/api-client/")
-    ) {
+    if (webReadsPath.test(path) || path.startsWith("packages/api-client/")) {
       flags.webtests = true;
       flags.journeys = true;
     }
@@ -181,15 +181,25 @@ function narrow(paths, { mode, baseRef, labels }) {
 }
 
 /**
+ * True when a narrowed decision for a non-empty diff selects no group and no
+ * CodeQL language (documentation and agent configuration only).
+ */
+export const nothingSelected = (decision) =>
+  !decision.full &&
+  decision.reason === "path map" &&
+  GROUPS.every((group) => !decision[group]) &&
+  decision.codeql.length === 0;
+
+/**
  * Checks a diff needs.
  *
  * `paths` are the changed files; `mode` is the image-selection mode (only
  * "affected" narrows), `baseRef` the pull request's target branch, `labels`
  * its label names and `rollout` the CI_PATH_SELECTION switch (default
  * shadow). Returns booleans per group plus `codeql`, the CodeQL languages to
- * analyse, and `reason`. Under `off` and `shadow` the returned groups are all
- * true; in shadow, `would` carries what `on` would have selected for a pull
- * request into dev.
+ * analyse, and `reason`. Under `off` the returned groups are all true; under
+ * `shadow` too, except for a diff that selects nothing (#2623); in shadow,
+ * `would` carries what `on` would have selected for a pull request into dev.
  */
 export function selectChecks(
   paths,
@@ -197,8 +207,18 @@ export function selectChecks(
 ) {
   const level = normalizeRollout(rollout);
   const decision = narrow(paths, { mode, baseRef, labels });
-  if (level === "on" || (mode !== "affected" || baseRef !== "dev"))
+  if (level === "on" || mode !== "affected" || baseRef !== "dev")
     return { ...decision, rollout: level };
+  // A diff that selects nothing (documentation and agent configuration only)
+  // skips the heavy checks in shadow mode too (#2623): select-images.mjs
+  // already skips every suite and image for it in any rollout. Only `off`
+  // keeps running everything.
+  if (level === "shadow" && nothingSelected(decision))
+    return {
+      ...decision,
+      reason: `${decision.reason}: no code changed`,
+      rollout: level,
+    };
   const effective = fullSelection(
     level === "off"
       ? "CI_PATH_SELECTION=off"
