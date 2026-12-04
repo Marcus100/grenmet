@@ -311,6 +311,9 @@ def link_host_allowed(link: str | None) -> bool:
         or parts.password is not None
     ):
         return False
+    if parts.netloc.endswith(":"):
+        # An empty port (``paypal.me:/x``) is still a port the URL names.
+        return False
     # Only the default https door: a port of another number reaches a different service
     # on the listed name, and an address literal is never a listed provider host.
     if port not in (None, 443):
@@ -727,10 +730,11 @@ class BookingProfilePublic(BookingProfileUpdate):
     payment_link_host_allowed: bool = Field(
         default=True,
         description=(
-            "False when the stored payment link is on no accepted provider (it was saved "
-            "before the allowlist, or the list changed). The link is kept and is still "
-            "offered to customers; the business should replace it. True when there is "
-            "no link or it is on the list."
+            "False when the stored payment link fails the accepted-provider check (it was "
+            "saved before the allowlist, the list changed, or it is not https on the "
+            "default port). The link is kept for Studio, but customers are never offered "
+            "it: the deposit is taken another way until the business replaces it. True "
+            "when there is no link or it passes the check."
         ),
     )
 
@@ -2602,3 +2606,14 @@ class ExternalCalendarFeedPublic(BaseModel):
         )
     )
     created_at: UtcDateTime
+
+
+def customer_payment_link(link: str | None) -> str | None:
+    """The business's stored deposit link when it still passes ``link_host_allowed``,
+    else None. Every customer-facing read of the link goes through this (the route, the
+    checkout that is offered, the summaries and the emails), so a stored link that fell
+    off the allowlist or was never valid acts as no link. Studio still reads the stored
+    value and its ``payment_link_host_allowed`` flag (#2579 security review)."""
+    if not link or not link_host_allowed(link):
+        return None
+    return link
