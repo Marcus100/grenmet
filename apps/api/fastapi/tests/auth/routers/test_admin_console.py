@@ -765,7 +765,7 @@ async def test_holder_count_matches_list_for_ended_employment(
 
 
 async def test_holder_count_and_list_skip_deactivated_account(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     role_id, hidden_id, org_id, _ = await _ended_holder_setup(db_async, "console-staff")
     hidden = await db_async.get(User, hidden_id)

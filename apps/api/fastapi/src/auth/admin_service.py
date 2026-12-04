@@ -38,8 +38,8 @@ from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
     ERROR_ROLE_ASSIGNMENT_NOT_FOUND,
     ERROR_ROLE_IN_USE,
-    ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS,
     ERROR_ROLE_NOT_FOUND,
+    ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS,
     ERROR_USER_NOT_FOUND,
 )
 from src.auth.email_verification import require_verified_or_admin_activated
@@ -152,7 +152,7 @@ async def _role_public(
         rows = await session.execute(
             select(counts.c.role_id, func.count()).group_by(counts.c.role_id)
         )
-        holders = {role_id: count for role_id, count in rows.all()}
+        holders = {row[0]: row[1] for row in rows.all()}
     return [
         AdminRolePublic(
             id=role.id,
