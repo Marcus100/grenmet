@@ -10,6 +10,8 @@ import {
   NOTIFY_SUCCESS,
   notifyResultText,
   notifyRoute,
+  STATUS_TEXT,
+  statusPageText,
   withToken,
 } from "./form-logic.mjs";
 
@@ -313,9 +315,51 @@ test("subscription status page maps the API result values", () => {
   const html = read("subscribe/status/index.html");
   assert.ok(html.includes('id="status-text"'));
   assert.ok(html.includes('content="noindex"'));
-  const forms = read("forms.mjs");
+  const logic = read("form-logic.mjs");
   for (const result of ["confirmed", "unsubscribed", "invalid"])
-    assert.ok(forms.includes(`${result}:`), `status text for ${result}`);
+    assert.ok(logic.includes(`${result}:`), `status text for ${result}`);
+  assert.ok(html.includes('id="status-eyebrow"'));
+  assert.ok(read("forms.mjs").includes('from "./app-names.mjs"'));
+});
+
+// #2645: a confirmed Notify me sign-up names the app from the catalogue.
+const NAMES = { automotive: "Automotive" };
+const statusFor = (query) =>
+  statusPageText(new URLSearchParams(query), NAMES);
+
+test("status page names the app for a confirmed Notify me sign-up", () => {
+  assert.deepEqual(statusFor("result=confirmed&list=app-open&app=automotive"), {
+    eyebrow: "Notify me",
+    text: "You're on the list for Automotive. We'll email you once, when it opens.",
+  });
+});
+
+test("status page keeps the newsletter wording for the newsletter", () => {
+  assert.deepEqual(statusFor("result=confirmed"), {
+    eyebrow: "Newsletter",
+    text: STATUS_TEXT.confirmed,
+  });
+  assert.equal(statusFor("result=bogus"), null);
+});
+
+test("status page never echoes an unknown app value", () => {
+  for (const query of [
+    "result=confirmed&list=app-open&app=%3Cb%3Eevil",
+    "result=confirmed&list=app-open&app=toString",
+    "result=confirmed&list=newsletter&app=automotive",
+  ]) {
+    const status = statusFor(query);
+    assert.equal(status.text, STATUS_TEXT.confirmed, query);
+    assert.equal(status.eyebrow, "Newsletter", query);
+  }
+});
+
+test("build writes catalogue app names for the status page", async () => {
+  const { APP_NAMES } = await import(
+    new URL("dist/app-names.mjs", import.meta.url).href
+  );
+  assert.equal(typeof APP_NAMES, "object");
+  assert.equal(APP_NAMES.automotive, "Automotive");
 });
 
 test("no third-party script is loaded by the forms or the status page", () => {
