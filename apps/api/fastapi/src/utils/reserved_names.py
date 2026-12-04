@@ -107,6 +107,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "events",
         "hr",
         "shop",
+        "shopkeeper",
         "signal",
         "elections",
         "gmsdash",
