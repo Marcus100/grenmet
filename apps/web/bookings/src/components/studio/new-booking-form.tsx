@@ -39,7 +39,8 @@ import { rotatesKey } from "@/lib/studio-view";
 import { useHydrated } from "@/lib/use-hydrated";
 import { matchesServiceSearch } from "@/lib/walk-in-times";
 
-const SELECT = "w-full [&_select]:h-11";
+const SELECT =
+  "w-full [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm";
 const INPUT = "h-11";
 const CHIP =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-4 font-medium";
