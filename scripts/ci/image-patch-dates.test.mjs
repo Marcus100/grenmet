@@ -292,6 +292,7 @@ const FLOORED = [
   "    && apt-get clean",
   "",
 ].join("\n");
+const INVALID_FLOOR = /Invalid floor/u;
 const RAISED_SSL = /libssl3t64\)" ge '3\.5\.10-1~deb13u1'/u;
 const KEPT_ZLIB = /zlib1g\)" ge '1:1\.3\.dfsg\+really1\.3\.1-1\+deb13u1'/u;
 
@@ -433,5 +434,21 @@ describe("version floors (issue #2622)", () => {
         env,
       })
     );
+  });
+
+  it("treats a backslash or other regex characters in a name as data", () => {
+    for (const name of ["libssl3t64\\", "lib.*", "a\\)"]) {
+      assert.throws(
+        () => raiseFloors(FLOORED, [{ package: name, version: "9" }]),
+        {
+          message: INVALID_FLOOR,
+        }
+      );
+    }
+    // A dot in a real name matches only itself, not any character.
+    const text = FLOORED.replace("zlib1g)", "libx.y)");
+    const result = raiseFloors(text, [{ package: "libxzy", version: "9" }]);
+    assert.deepEqual(result.missing, ["libxzy"]);
+    assert.equal(result.text, text);
   });
 });

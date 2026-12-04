@@ -276,6 +276,9 @@ export function compareDebianVersions(a, b) {
  * Never lowers a floor. Packages without a floor line are returned in
  * `missing`: the upgrade still fixes them, and a person decides on a new line.
  */
+const FLOOR_LINE =
+  /(dpkg-query -W -f='\$\{Version\}' )([^)\s]+)(\)" ge ')([^']+)(')/gu;
+
 export function raiseFloors(text, floors) {
   let next = text;
   const raised = [];
@@ -284,19 +287,24 @@ export function raiseFloors(text, floors) {
     if (!(PACKAGE.test(name) && VERSION.test(version))) {
       throw new Error(`Invalid floor ${name} ${version}`);
     }
-    const escaped = name.replace(/[.+]/gu, "\\$&");
-    const line = new RegExp(
-      `(dpkg-query -W -f='\\$\\{Version\\}' ${escaped}\\)" ge ')([^']+)(')`,
-      "u"
+    // Fixed pattern, compared by name: no RegExp is built from data.
+    let found = false;
+    next = next.replace(
+      FLOOR_LINE,
+      (whole, head, pkg, middle, current, tail) => {
+        if (pkg !== name) {
+          return whole;
+        }
+        found = true;
+        if (compareDebianVersions(version, current) <= 0) {
+          return whole;
+        }
+        raised.push(`${name} ${current} -> ${version}`);
+        return `${head}${pkg}${middle}${version}${tail}`;
+      }
     );
-    const match = line.exec(next);
-    if (!match) {
+    if (!found) {
       missing.push(name);
-      continue;
-    }
-    if (compareDebianVersions(version, match[2]) > 0) {
-      next = next.replace(line, `$1${version}$3`);
-      raised.push(`${name} ${match[2]} -> ${version}`);
     }
   }
   return { text: next, raised, missing };
