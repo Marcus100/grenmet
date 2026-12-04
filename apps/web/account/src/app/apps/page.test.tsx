@@ -47,6 +47,9 @@ vi.mock("@/components/settings-rows", () => ({
 
 import AppsPage from "./page";
 
+const SOURCE_AFTER_DATE = /2026 \w/u;
+const JOINED_DATE = /Joined \w+ \d/u;
+
 async function show(params: Record<string, string> = {}) {
   render(await AppsPage({ searchParams: Promise.resolve(params) }));
 }
@@ -195,5 +198,62 @@ describe("/apps", () => {
     document.body.innerHTML = "";
     await show({ notice: "<script>alert(1)</script>" });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows when and how each app was joined, in Grenada time", async () => {
+    const base = {
+      joined: true,
+      can_join: true,
+      pending: false,
+      can_leave: true,
+    };
+    listAccountApps.mockResolvedValue([
+      {
+        ...base,
+        key: "a",
+        label: "A",
+        connected_at: "2026-12-02T02:00:00Z",
+        source: "sign_in",
+      },
+      {
+        ...base,
+        key: "b",
+        label: "B",
+        connected_at: "2026-11-05T12:00:00Z",
+        source: "store",
+      },
+      {
+        ...base,
+        key: "c",
+        label: "C",
+        connected_at: "2026-11-05T12:00:00Z",
+        source: "invite",
+      },
+      {
+        ...base,
+        key: "d",
+        label: "D",
+        connected_at: "2026-11-05T12:00:00Z",
+        source: "account",
+      },
+      {
+        ...base,
+        key: "e",
+        label: "E",
+        connected_at: "2026-11-05T12:00:00Z",
+        source: "backfill",
+      },
+      { ...base, key: "f", label: "F", connected_at: null, source: null },
+    ]);
+    await show();
+    const text = (name: string) => screen.getByTestId(name).textContent ?? "";
+    // 02:00 UTC on 2 December is still 1 December in Grenada (UTC-4).
+    expect(text("A")).toContain("Joined December 1, 2026 when you signed in");
+    expect(text("B")).toContain("Joined November 5, 2026 from the store");
+    expect(text("C")).toContain("Joined November 5, 2026 by invitation");
+    expect(text("D")).toContain("Joined November 5, 2026 from your account");
+    expect(text("E")).toContain("Joined November 5, 2026");
+    expect(text("E")).not.toMatch(SOURCE_AFTER_DATE);
+    expect(text("F")).not.toMatch(JOINED_DATE);
   });
 });

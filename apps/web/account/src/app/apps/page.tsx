@@ -8,6 +8,7 @@ import {
 } from "@/components/settings-rows";
 import { listAccountApps } from "@/lib/account-apps";
 import { getAuthConfig } from "@/lib/auth-config";
+import { formatDate } from "@/lib/format-date";
 import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
@@ -48,6 +49,23 @@ function badge(app: AccountApp): {
   if (app.joined) return { label: "Joined", tone: "on" };
   if (app.pending) return { label: "Waiting for approval", tone: "neutral" };
   return { label: "Not joined", tone: "off" };
+}
+
+// How a connection was made, in plain words. "backfill" (an old connection
+// recorded later) has no wording.
+const SOURCE_WORDS: Readonly<Record<string, string>> = {
+  sign_in: "when you signed in",
+  store: "from the store",
+  invite: "by invitation",
+  account: "from your account",
+};
+
+/** "Joined 1 December 2026 from the store", or null with no date. */
+function joinedLine(app: AccountApp): string | null {
+  if (!app.connected_at) return null;
+  const date = formatDate(app.connected_at, "America/Grenada");
+  const words = app.source ? SOURCE_WORDS[app.source] : undefined;
+  return words ? `Joined ${date} ${words}` : `Joined ${date}`;
 }
 
 interface PageProps {
@@ -94,7 +112,16 @@ export default async function AppsPage({ searchParams }: PageProps) {
                   </form>
                 ) : null
               }
-              description={describe(app)}
+              description={
+                joinedLine(app) ? (
+                  <>
+                    {describe(app)}
+                    <span className="block">{joinedLine(app)}</span>
+                  </>
+                ) : (
+                  describe(app)
+                )
+              }
               key={app.key}
               title={app.label}
             >
