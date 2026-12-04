@@ -60,7 +60,7 @@ describe("Google sign-in failed page", () => {
     ).toHaveAttribute("href", "/");
     expect(
       screen.getByRole("link", { name: "Sign in with email" })
-    ).toHaveAttribute("href", "/?method=password");
+    ).toHaveAttribute("href", "/");
     expect(
       screen.getByRole("link", { name: "Try Google again" })
     ).toHaveAttribute("href", "/google/start");

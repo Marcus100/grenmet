@@ -31,7 +31,8 @@ const CREATE: Action = {
   variant: "default",
 };
 const SIGN_IN: Action = {
-  href: "/?method=password",
+  // The email-first screen signs in a passwordless person too; the password form is not the default.
+  href: "/",
   label: "Sign in with email",
   variant: "outline",
 };
@@ -70,8 +71,10 @@ export default async function GoogleSignInFailedPage({
   searchParams,
 }: PageProps) {
   const params = await searchParams;
-  const raw = Array.isArray(params.reason) ? params.reason[0] : params.reason;
-  const reason = parseGoogleFailure(raw ?? null);
+  // A repeated `reason` is not one of ours: the generic page.
+  const reason = parseGoogleFailure(
+    typeof params.reason === "string" ? params.reason : null
+  );
   const copy = COPY[reason];
 
   return (
