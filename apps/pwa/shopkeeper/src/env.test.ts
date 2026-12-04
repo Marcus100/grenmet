@@ -9,9 +9,9 @@ describe("parseEnv", () => {
     expect(parseEnv({ SITE_URL: "not a url" }).SITE_URL).toBe(SITE);
   });
 
-  it("keeps only the origin of a given address", () => {
+  it("keeps the public address fixed whatever the build says", () => {
     expect(parseEnv({ SITE_URL: "https://example.com/path" }).SITE_URL).toBe(
-      "https://example.com"
+      SITE
     );
   });
 

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-323 variables.
+322 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -286,7 +286,6 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |
 | `SIGNAL_SESSION_COOKIE_NAME` | web: signal | no | no | `"signal_session"` |
 | `SIGNAL_SSO_CLIENT_SECRET` | api: auth; web: signal | yes | no | hidden (secret) |
-| `SITE_URL` | pwa: shopkeeper | no | no | see `apps/pwa/shopkeeper/src/env.ts` |
 | `SKIP_ENV_VALIDATION` | web: account, admin, bookings, cap, docs, elections, events, gmsdash, hr | no | no | unset |
 | `SMTP_HOST` | api: email_config | no | no | unset |
 | `SMTP_PASSWORD` | api: email_config | yes | no | hidden (secret) |

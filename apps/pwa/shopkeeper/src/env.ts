@@ -35,13 +35,13 @@ export function apiOriginOf(value: string | undefined): string | null {
 export interface AppEnv {
   /** Origin of the FastAPI service, or null when not connected. */
   readonly API_URL: string | null;
-  /** Public origin of the app, used for page metadata. */
+  /** Public origin of the app, used for page metadata. Fixed: not configurable. */
   readonly SITE_URL: string;
 }
 
 export function parseEnv(source: Record<string, string | undefined>): AppEnv {
   return {
-    SITE_URL: originOf(source.SITE_URL, DEFAULT_SITE_URL),
+    SITE_URL: originOf(undefined, DEFAULT_SITE_URL),
     API_URL: apiOriginOf(source.API_URL),
   };
 }
@@ -49,6 +49,5 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
 // Next.js inlines NEXT_PUBLIC_ values only when they are read by this exact
 // property access, so the name must stay literal here.
 export const env = parseEnv({
-  SITE_URL: process.env.SITE_URL,
   API_URL: process.env.NEXT_PUBLIC_API_URL,
 });
