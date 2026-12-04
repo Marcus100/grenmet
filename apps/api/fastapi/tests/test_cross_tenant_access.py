@@ -16,6 +16,7 @@ route in these domains fails ``test_every_route_is_covered`` until it has a case
 or an allowlist entry. Never allowlist a route to make the matrix pass.
 """
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -40,14 +41,16 @@ from src.bookings.models import (
     GalleryPhoto,
     WaitlistEntry,
 )
+from src.commerce.constants import APP_KEY as COMMERCE_APP
 from src.config import settings
 from src.contacts import service as contacts_service
 from src.events import dependencies as events_deps
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.main import app
+from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
-from src.organisations.models import MembershipRole
+from src.organisations.models import MembershipRole, OrganisationApp
 from src.rate_limit import limiter
 from src.rewards import gamification, social
 from src.rewards import service as rewards_service
@@ -56,6 +59,7 @@ from src.rewards.models_gamification import CheckIn, Trail
 from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
 from src.utils.datetime import utc_now
+from src.webhooks_out import delivery, ssrf
 from tests.bookings.test_bookings_api import _booking, _configure
 from tests.events import conftest as events_conftest
 from tests.events.support import OVERRIDDEN, SessionFactory
@@ -68,11 +72,25 @@ from tests.organisations.support import headers_for, make_org
 events_db = events_conftest.events_db
 
 API = settings.API_V1_STR
-DOMAINS = ("bookings", "events", "rewards", "contacts", "payments", "hr")
 ZONES = ("me", "org")
 REFUSED = {403, 404}
 #: Entitlements both organisations hold, so B is refused for the record, not the app.
-APPS = ("bookings", "payments", "contacts", "rewards", "events")
+APPS = ("bookings", "payments", "contacts", "rewards", "events", "webhooks")
+#: Domains with ``me``/``org`` routes the matrix does not walk yet, and why. Every
+#: other domain is walked, so a new domain fails ``test_every_route_is_covered``
+#: until it has cases or an entry here (#2381). Shrink this; never grow it to pass.
+PENDING_DOMAINS: dict[str, str] = {
+    "auth": "#2381 next slice: the caller's own sessions and security records",
+    "cases": "#2381 next slice: programme-scoped case records",
+    "incidents": "#2381 next slice",
+    "opslog": "#2381 next slice",
+    "printix": "#2381 next slice",
+    "profile-images": "#2381 next slice: the parameter is a user id",
+}
+#: The pinned pending set: changing ``PENDING_DOMAINS`` needs an edit here as well.
+EXPECTED_PENDING = frozenset(
+    {"auth", "cases", "incidents", "opslog", "printix", "profile-images"}
+)
 
 Params = dict[str, str]
 Auth = Literal["org", "account", "events", "hr"]
@@ -111,6 +129,10 @@ class Case:
     auth: Auth = "org"
     #: False only where the owner's own call would reach the network.
     control: bool = True
+    #: False where A's own call is refused for a business reason (a state
+    #: conflict or rule), not for access: the control then only rules out
+    #: 401, 403, 404 and 5xx instead of requiring a 2xx.
+    control_ok: bool = True
 
 
 #: (method, path) of in-scope routes the matrix does not generate, and why.
@@ -508,26 +530,143 @@ def _totp_keys(w: World) -> None:
     )
 
 
+async def _org_member(w: World) -> str:
+    """A's person joins A's organisation as a member; returns the membership id."""
+    membership = await org_service.add_member(
+        w.db,
+        organisation_id=w.a.org_id,
+        user_id=w.a.person.id,
+        role=MembershipRole.MEMBER,
+    )
+    await w.db.commit()
+    return str(membership.id)
+
+
+async def organisations_membership(w: World) -> Params:
+    return {"membership_id": await _org_member(w)}
+
+
+async def organisations_grant(w: World) -> Params:
+    membership_id = await _org_member(w)
+    response = await w.client.post(
+        f"{API}/organisations/org/members/{membership_id}/grants",
+        headers=_headers(w.a, "org"),
+        json={"role_key": "events-door"},
+    )
+    assert response.status_code == 201, response.text
+    return {"membership_id": membership_id, "grant_id": response.json()["id"]}
+
+
+async def organisations_api_key(w: World) -> Params:
+    response = await w.client.post(
+        f"{API}/organisations/org/api-keys",
+        headers=_headers(w.a, "org"),
+        json={"name": "Matrix kiosk", "scopes": ["bookings.read"]},
+    )
+    assert response.status_code == 201, response.text
+    return {"key_id": response.json()["id"]}
+
+
+def _no_network(w: World) -> None:
+    """Webhook hosts resolve to a public address and deliveries are answered here."""
+
+    async def resolve(_: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    w.monkeypatch.setattr(ssrf, "resolve_host", resolve)
+    w.monkeypatch.setattr(
+        delivery,
+        "_client",
+        lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200)),
+            follow_redirects=False,
+        ),
+    )
+
+
+async def webhooks_endpoint(w: World) -> Params:
+    _secret_keys(w)
+    _no_network(w)
+    response = await w.client.post(
+        f"{API}/webhooks-out/org/endpoints",
+        headers=_headers(w.a, "org"),
+        json={
+            "url": "https://hooks.example.com/matrix",
+            "event_types": ["booking.created"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return {"endpoint_id": response.json()["id"]}
+
+
+MATRIX_BARCODE = "5000112637922"
+
+
+async def commerce_product(w: World) -> Params:
+    """A product of A with one unit carrying ``MATRIX_BARCODE``; both tenants hold
+    Commerce (written directly: it is not in the entitlement catalogue)."""
+    for tenant in (w.a, w.b):
+        w.db.add(
+            OrganisationApp(
+                organisation_id=tenant.org_id, app_key=COMMERCE_APP, enabled=True
+            )
+        )
+    await w.db.commit()
+    created = await w.client.post(
+        f"{API}/commerce/org/products",
+        headers=_headers(w.a, "org"),
+        json={"name": "Matrix milk", "base_unit": "each"},
+    )
+    assert created.status_code == 201, created.text
+    product_id = created.json()["id"]
+    unit = await w.client.post(
+        f"{API}/commerce/org/products/{product_id}/units",
+        headers=_headers(w.a, "org"),
+        json={
+            "id": str(uuid.uuid4()),
+            "name": "Matrix case",
+            "units_per_unit": 12,
+            "barcode": MATRIX_BARCODE,
+        },
+    )
+    assert unit.status_code == 201, unit.text
+    return {"product_id": product_id, "barcode": MATRIX_BARCODE}
+
+
 # --- the matrix ------------------------------------------------------------------------
 
-LATER = (utc_now().replace(microsecond=0) + timedelta(days=9)).isoformat()
+LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
 REASON = {"reason": "Matrix probe"}
 B = "/bookings/org/bookings/{booking_id}"
 P = "/bookings/org/providers/{provider_id}"
 C = "/contacts/org/contacts/{contact_id}"
 EO = "/events/org"
 PI = "/payments/org/intents/{intent_id}"
+WE = "/webhooks-out/org/endpoints/{endpoint_id}"
+CP = "/commerce/org/products/{product_id}"
 
 CASES: list[Case] = [
     # bookings
     Case("GET", B, bookings_booking),
     Case("POST", f"{B}/cancel", bookings_booking, REASON),
     Case("POST", f"{B}/complete", bookings_booking),
-    Case("POST", f"{B}/confirm", bookings_booking),
-    Case("POST", f"{B}/decline", bookings_booking, REASON),
-    Case("POST", f"{B}/deposit-received", bookings_booking, {"method": "cash"}),
-    Case("DELETE", f"{B}/deposit-received", bookings_booking),
-    Case("POST", f"{B}/manual-deposit", bookings_booking, {"method": "cash"}),
+    Case("POST", f"{B}/confirm", bookings_booking, control_ok=False),
+    Case("POST", f"{B}/decline", bookings_booking, REASON, control_ok=False),
+    Case(
+        "POST",
+        f"{B}/deposit-received",
+        bookings_booking,
+        {"method": "cash"},
+        control_ok=False,
+    ),
+    Case("DELETE", f"{B}/deposit-received", bookings_booking, control_ok=False),
+    Case(
+        "POST",
+        f"{B}/manual-deposit",
+        bookings_booking,
+        {"method": "cash"},
+        control_ok=False,
+    ),
     Case("POST", f"{B}/no-show", bookings_booking),
     Case("POST", f"{B}/reschedule", bookings_booking, {"starts_at": LATER}),
     Case("DELETE", "/bookings/org/closures/{closure_id}", bookings_closure),
@@ -607,7 +746,13 @@ CASES: list[Case] = [
     # events
     Case("GET", "/events/me/orders/{order_id}", events_order, auth="events"),
     Case("GET", "/events/me/tickets/{ticket_id}", events_ticket, auth="events"),
-    Case("POST", "/events/me/tickets/{ticket_id}/cancel", events_ticket, auth="events"),
+    Case(
+        "POST",
+        "/events/me/tickets/{ticket_id}/cancel",
+        events_ticket,
+        auth="events",
+        control_ok=False,
+    ),
     Case("GET", f"{EO}/events/{{listing_id}}/attendees", events_listing),
     Case(
         "POST",
@@ -629,6 +774,7 @@ CASES: list[Case] = [
         f"{EO}/orders/{{order_id}}/refunds",
         events_order,
         {"reason": "Matrix probe"},
+        control_ok=False,
     ),
     # hr
     Case(
@@ -645,6 +791,7 @@ CASES: list[Case] = [
         f"{PI}/refunds",
         payments_intent,
         {"amount_minor": 100, "reason": "Matrix probe"},
+        control_ok=False,
     ),
     Case(
         "POST",
@@ -656,6 +803,7 @@ CASES: list[Case] = [
             "refunded_on": date.today().isoformat(),
             "reason": "Matrix probe",
         },
+        control_ok=False,
     ),
     # rewards
     Case(
@@ -682,6 +830,52 @@ CASES: list[Case] = [
         {"label": "Stop", "required_check_in": False},
     ),
     Case("GET", "/rewards/org/venues/{venue_id}/qr-token", rewards_venue),
+    # organisations
+    Case("POST", "/organisations/org/api-keys/{key_id}/revoke", organisations_api_key),
+    Case(
+        "POST", "/organisations/org/api-keys/{key_id}/rotate", organisations_api_key, {}
+    ),
+    Case("POST", "/organisations/org/grants/{grant_id}/revoke", organisations_grant),
+    Case(
+        "GET", "/organisations/org/members/{membership_id}/grants", organisations_grant
+    ),
+    Case(
+        "POST",
+        "/organisations/org/members/{membership_id}/grants",
+        organisations_membership,
+        {"role_key": "events-door"},
+    ),
+    Case(
+        "GET",
+        "/organisations/org/members/{membership_id}/issued-grants",
+        organisations_membership,
+    ),
+    # webhooks_out
+    Case("DELETE", WE, webhooks_endpoint),
+    Case("PATCH", WE, webhooks_endpoint, {"description": "Taken over"}),
+    Case("GET", f"{WE}/deliveries", webhooks_endpoint),
+    Case("POST", f"{WE}/rotate-secret", webhooks_endpoint),
+    Case("POST", f"{WE}/test", webhooks_endpoint),
+    # commerce
+    Case("GET", "/commerce/org/barcodes/{barcode}", commerce_product),
+    Case("GET", CP, commerce_product),
+    Case("PATCH", CP, commerce_product, {"zero_rated": True}),
+    Case("PUT", f"{CP}/favourite", commerce_product, {"position": 1}),
+    Case("DELETE", f"{CP}/favourite", commerce_product),
+    Case("GET", f"{CP}/prices", commerce_product),
+    Case("POST", f"{CP}/prices", commerce_product, {"amount_minor": 100}),
+    Case("GET", f"{CP}/units", commerce_product),
+    Case(
+        "POST",
+        f"{CP}/units",
+        commerce_product,
+        lambda _: {
+            "id": str(uuid.uuid4()),
+            "name": "Taken over",
+            "units_per_unit": 6,
+            "barcode": None,
+        },
+    ),
 ]
 
 
@@ -693,20 +887,21 @@ def _segments(path: str) -> list[str]:
 
 
 def _in_scope(path: str) -> bool:
-    """``/api/v1/<domain>/.../{me|org}/...{param}`` for a domain in ``DOMAINS``."""
+    """``/api/v1/<domain>/.../{me|org}/...{param}`` outside ``PENDING_DOMAINS``."""
     if not path.startswith(f"{API}/") or "{" not in path:
         return False
     segments = _segments(path.removeprefix(API))
-    return segments[0] in DOMAINS and any(s in ZONES for s in segments[1:])
+    return segments[0] not in PENDING_DOMAINS and any(s in ZONES for s in segments[1:])
 
 
-def _routes() -> set[tuple[str, str]]:
+def _api_paths() -> set[tuple[str, str]]:
+    """Every (method, path) of the API, the path relative to the API prefix."""
     found = set()
     for context in iter_route_contexts(app.routes):
         path = context.path_format
         if not isinstance(context.original_route, APIRoute) or path is None:
             continue
-        if not _in_scope(path):
+        if not path.startswith(f"{API}/"):
             continue
         found.update(
             (method, path.removeprefix(API))
@@ -714,6 +909,10 @@ def _routes() -> set[tuple[str, str]]:
             if method not in {"HEAD", "OPTIONS"}
         )
     return found
+
+
+def _routes() -> set[tuple[str, str]]:
+    return {(m, p) for m, p in _api_paths() if _in_scope(API + p)}
 
 
 def test_every_route_is_covered() -> None:
@@ -728,6 +927,21 @@ def test_every_route_is_covered() -> None:
     assert stale == [], f"cases or allowlist entries for missing routes: {stale}"
     assert both == [], f"routes both generated and allowlisted: {both}"
     assert all(reason.strip() for reason in ALLOWED.values())
+
+
+def test_pending_domains_still_have_routes() -> None:
+    """The pending set is pinned, cites an issue, is live and has no cases."""
+    assert frozenset(PENDING_DOMAINS) == EXPECTED_PENDING
+    uncited = [d for d, why in PENDING_DOMAINS.items() if not re.search(r"#\d+", why)]
+    assert uncited == [], f"pending reasons must cite an issue (#N): {uncited}"
+    domains = {
+        _segments(path)[0]
+        for _, path in _api_paths()
+        if "{" in path and any(s in ZONES for s in _segments(path)[1:])
+    }
+    assert sorted(set(PENDING_DOMAINS) - domains) == []
+    cased = sorted({_segments(c.path)[0] for c in CASES} & set(PENDING_DOMAINS))
+    assert cased == [], f"pending domains that already have cases: {cased}"
 
 
 # --- the probe -------------------------------------------------------------------------
@@ -791,3 +1005,8 @@ async def test_another_tenant_is_refused(
             f"{case.path}: {own.status_code} {own.text[:300]}"
         )
         assert own.status_code < 500, own.text[:300]
+        if case.control_ok:
+            assert own.status_code < 300, (
+                f"control: A's own {case.method} {case.path} did not succeed: "
+                f"{own.status_code} {own.text[:300]}"
+            )
