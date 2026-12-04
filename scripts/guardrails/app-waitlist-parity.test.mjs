@@ -186,7 +186,11 @@ const INSTALLS = ["open", "pwa"];
 // of them must remove it from this set (checked below).
 export const UNLISTED_SELF_SERVICE = new Set(["cms", "gmsdash", "mbia"]);
 
-const ENTRY_BODY = /^ {2}"?([a-z0-9-]+)"?: \{$(.*?)^ {2}\},?$/gmsu;
+// A listed app's registry key equals its catalogue id, except for these
+// (catalogue id -> registry key). Anything else is a swapped binding.
+export const AUTH_KEY_ALIASES = new Map([["shop-keeper", "shopkeeper"]]);
+
+const ENTRY_BODY = DETAILS_BLOCK;
 const AUDIENCES_FIELD = /audiences: \[([^\]]*)\]/u;
 const QUOTED = /"([^"]+)"/gu;
 const INSTALL_FIELD = /install: "([^"]+)"/u;
@@ -265,6 +269,7 @@ export function parityProblems({
   waitlistPy,
   hasPwaManifest,
   unlisted = UNLISTED_SELF_SERVICE,
+  aliases = AUTH_KEY_ALIASES,
 }) {
   const problems = [];
   const statuses = parseStatuses(statusTs);
@@ -289,6 +294,12 @@ export function parityProblems({
     }
     if (linked.has(key)) {
       problems.push(`authKey "${key}" is used by ${linked.get(key)} and ${id}`);
+    }
+    const expectedKey = aliases.get(id) ?? id;
+    if (key !== expectedKey) {
+      problems.push(
+        `${id} authKey "${key}" must be "${expectedKey}" (swapped binding?)`
+      );
     }
     linked.set(key, id);
   }
@@ -354,6 +365,9 @@ export function parityProblems({
     if (linked.has(key)) {
       problems.push(`${key} is unlisted but has a catalogue entry`);
     }
+    if (details.has(key)) {
+      problems.push(`unlisted ${key} has catalogue details`);
+    }
   }
   for (const [id, status] of statuses) {
     if (status === "soon" && !notifyIds.has(id)) {
@@ -392,6 +406,9 @@ function editEntry(text, id, from, to) {
 const STATUS_EVENTS_LIVE = /^(\s+events): "live",$/mu;
 const MAP_DOCS = /^(\s+docs): "docs",$/mu;
 const MAP_EVENTS = /^(\s+events): "events",$/mu;
+const MAP_BOOKINGS = /^(\s+bookings): "bookings",$/mu;
+const MAP_HR = /^(\s+hr): "hr",$/mu;
+const CATALOGUE_DOCS = /^ {2}docs: \{$/mu;
 const REGISTRY_HR = /key="hr",/u;
 const STATUS_DOCS_LINE = /^\s+docs: "docs",\n/mu;
 const WAITLIST_HR = /^\s+"hr": "HR",\n/mu;
@@ -508,6 +525,34 @@ const FIXTURES = [
       statusTs: editText(s.statusTs, MAP_EVENTS, '$1: "events-typo",'),
     }),
     expect: /events authKey "events-typo" is not a registry key/u,
+  },
+  {
+    name: "two apps with swapped authKeys",
+    edit: (s) => ({
+      ...s,
+      statusTs: editText(
+        editText(s.statusTs, MAP_BOOKINGS, '$1: "docs",'),
+        MAP_DOCS,
+        '$1: "bookings",'
+      ),
+    }),
+    expect: /bookings authKey "docs" must be "bookings"/u,
+  },
+  {
+    name: "an app bound to another app's registry key",
+    edit: (s) => ({
+      ...s,
+      statusTs: editText(s.statusTs, MAP_HR, '$1: "gaa-admin",'),
+    }),
+    expect: /hr authKey "gaa-admin" must be "hr"/u,
+  },
+  {
+    name: "an unlisted app given catalogue details without an authKey",
+    edit: (s) => ({
+      ...s,
+      catalogueTs: editText(s.catalogueTs, CATALOGUE_DOCS, "  mbia: {"),
+    }),
+    expect: /unlisted mbia has catalogue details/u,
   },
   {
     name: "a registration the parser cannot read",
