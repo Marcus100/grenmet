@@ -1,5 +1,6 @@
 """Request/response shapes for app-scoped sign-in (src/auth/apps.py)."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import EmailStr, Field
@@ -89,6 +90,10 @@ class AccountSessionRequest(BaseModel):
     session_token: str = Field(min_length=1, max_length=500)
 
 
+#: How an app connection was made (ADR-0072); the same values as the table check.
+ConnectionSource = Literal["sign_in", "store", "invite", "account", "backfill"]
+
+
 class AccountAppPublic(BaseModel):
     key: str
     label: str
@@ -101,6 +106,11 @@ class AccountAppPublic(BaseModel):
     pending: bool = False
     #: Whether the person may leave themselves (self sign-up apps).
     can_leave: bool
+    #: When the current connection opened (ADR-0072). Null when no connection is
+    #: open, for example when access comes from an organisation role.
+    connected_at: datetime | None = None
+    #: How the current connection was made. Null when no connection is open.
+    source: ConnectionSource | None = None
 
 
 class AppJoinResult(BaseModel):

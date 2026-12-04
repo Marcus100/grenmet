@@ -278,8 +278,13 @@ async def revoke_user_app_sessions(
     session: AsyncSession,
     user_id: uuid.UUID,
     app_key: str,
+    commit: bool = True,
 ) -> int:
-    """Revoke a user's active sessions in one app, leaving the rest alone."""
+    """Revoke a user's active sessions in one app, leaving the rest alone.
+
+    ``commit=False`` leaves the commit to the caller, so the revoke can share a
+    transaction with other writes (Leave, ADR-0072 decision 1).
+    """
     result = await session.execute(
         select(AuthSession).where(
             AuthSession.user_id == user_id,
@@ -294,7 +299,7 @@ async def revoke_user_app_sessions(
         db_session.updated_at = now
         session.add(db_session)
         revoked += 1
-    if revoked:
+    if revoked and commit:
         await session.commit()
     return revoked
 

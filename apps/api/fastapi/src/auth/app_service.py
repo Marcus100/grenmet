@@ -11,12 +11,13 @@ import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta
-from typing import NoReturn
+from typing import NoReturn, cast
 from urllib.parse import urlencode
 
 import httpx
 import jwt
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
@@ -38,6 +39,7 @@ from src.auth.app_schemas import (
     AppPasswordLogin,
     AppPhoneCodeStart,
     AppPhoneCodeVerify,
+    ConnectionSource,
 )
 from src.auth.apps import (
     AppDefinition,
@@ -61,7 +63,7 @@ from src.auth.lockout import (
     reset_sign_in,
     sign_in_locked,
 )
-from src.auth.models import Role, User, UserRoleLink
+from src.auth.models import AppConnection, Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
 from src.auth.modern_schemas import (
@@ -201,15 +203,66 @@ async def _create_member(
     return user
 
 
+#: ``AppConnection.source`` values (ADR-0072 decision 1). ``invite`` is reserved for
+#: organisation invitations and is not written yet.
+CONNECTION_SIGN_IN = "sign_in"
+CONNECTION_STORE = "store"
+CONNECTION_ACCOUNT = "account"
+
+
+def _self_service(app: AppDefinition) -> bool:
+    """Apps people join and leave themselves, as opposed to staff-granted ones."""
+    return app.scope == "app" and app.self_signup
+
+
+async def _connect(
+    session: AsyncSession, user: User, app: AppDefinition, source: str
+) -> None:
+    """Open a connection for a self-service app unless one is already open.
+
+    ``ON CONFLICT`` on the partial unique index makes this race-free. Does not
+    commit: the caller writes the role link and this row in one transaction.
+    """
+    if not _self_service(app):
+        return
+    await session.execute(
+        pg_insert(AppConnection)
+        .values(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            app_key=app.key,
+            connected_at=utc_now(),
+            removed_at=None,
+            source=source,
+        )
+        .on_conflict_do_nothing(
+            index_elements=[AppConnection.user_id, AppConnection.app_key],
+            index_where=AppConnection.removed_at.is_(None),
+        )
+    )
+
+
 async def ensure_member(
-    session: AsyncSession, user: User, app: AppDefinition, *, auto_grant: bool = False
+    session: AsyncSession,
+    user: User,
+    app: AppDefinition,
+    *,
+    auto_grant: bool = False,
+    source: str | None = None,
 ) -> None:
     """Grant the app's default role on first sign-in when self sign-up is open.
 
     ``auto_grant`` marks a grant that replaces a skipped Join prompt (the app has
     ``join_prompt`` off). Only a newly created link is audited, in the same commit.
+    The connection record (ADR-0072) is opened in that same commit, with ``source``
+    (the account app defaults to ``account``, any other sign-in to ``sign_in``).
     """
+    connection_source = source or (
+        CONNECTION_ACCOUNT if app.key == ACCOUNT_APP_KEY else CONNECTION_SIGN_IN
+    )
     if await service.is_eligible_for_app(session=session, user=user, app_key=app.key):
+        await _connect(session, user, app, connection_source)
+        await session.commit()
         return
     if not app.self_signup:
         raise AppException("Ask the team to give you access to this app.", 403)
@@ -221,6 +274,7 @@ async def ensure_member(
         session.add(UserRoleLink(user_id=user.id, role_id=role_id))
         if auto_grant:
             await _record_auto_grant(session, user, app)
+    await _connect(session, user, app, connection_source)
     await session.commit()
 
 
@@ -892,7 +946,13 @@ async def handoff_start(
             raise AppException(f"Join {app.label} to continue.", 409)
         if not app.join_prompt and not _may_self_grant(user):
             raise AppException("This account can't sign in to this app.", 403)
-        await ensure_member(session, user, app, auto_grant=not app.join_prompt)
+        await ensure_member(
+            session,
+            user,
+            app,
+            auto_grant=not app.join_prompt,
+            source=CONNECTION_STORE if body.join else None,
+        )
         if not await service.is_eligible_for_app(
             session=session, user=user, app_key=app.key
         ):
@@ -1071,11 +1131,6 @@ async def account_email_code_verify(
     )
 
 
-def _self_service(app: AppDefinition) -> bool:
-    """Apps people join and leave themselves, as opposed to staff-granted ones."""
-    return app.scope == "app" and app.self_signup
-
-
 def _can_join(app: AppDefinition) -> bool:
     """Self-service apps join instantly; staff apps take an access request."""
     return _self_service(app) or (app.scope == "staff" and not app.superuser_only)
@@ -1098,12 +1153,24 @@ async def list_account_apps(
     _, user = await _account_session_user(
         session, session_token, allow_account_app=True
     )
+    open_connections = {
+        connection.app_key: connection
+        for connection in (
+            await session.scalars(
+                select(AppConnection).where(
+                    AppConnection.user_id == user.id,
+                    AppConnection.removed_at.is_(None),
+                )
+            )
+        ).all()
+    }
     apps: list[AccountAppPublic] = []
     for app in registered_apps():
         # The account app is the page itself, not one of the apps it lists.
         if app.key == ACCOUNT_APP_KEY:
             continue
         joined = await _uses_app(session, user, app)
+        connection = open_connections.get(app.key)
         apps.append(
             AccountAppPublic(
                 key=app.key,
@@ -1115,6 +1182,10 @@ async def list_account_apps(
                 and user.registration_pending
                 and user.staff_access_requested_at is not None,
                 can_leave=_self_service(app) and app.key != ACCOUNT_APP_KEY,
+                connected_at=connection.connected_at if connection else None,
+                source=cast(ConnectionSource, connection.source)
+                if connection
+                else None,
             )
         )
     return apps
@@ -1144,7 +1215,7 @@ async def join_account_app(
         return AppJoinResult(joined=False, pending=True)
     if not _self_service(app):
         raise AppException("Ask the team to give you access to this app.", 403)
-    await ensure_member(session, user, app)
+    await ensure_member(session, user, app, source=CONNECTION_STORE)
     return AppJoinResult(joined=True)
 
 
@@ -1164,13 +1235,25 @@ async def leave_account_app(
         raise AppException("Your Barrels account can't be left from here.", 403)
     if not _self_service(app):
         raise AppException("Access to this app is managed by your administrators.", 403)
+    # The connection, the role link and the sessions change in one transaction.
+    await session.execute(
+        update(AppConnection)
+        .where(
+            AppConnection.user_id == user.id,
+            AppConnection.app_key == app.key,
+            AppConnection.removed_at.is_(None),
+        )
+        .values(removed_at=utc_now())
+    )
     role_id = await session.scalar(select(Role.id).where(Role.name == app.default_role))
     if role_id is not None:
         link = await session.get(UserRoleLink, (user.id, role_id))
         if link is not None:
             await session.delete(link)
-            await session.commit()
-    await revoke_user_app_sessions(session=session, user_id=user.id, app_key=app.key)
+    await revoke_user_app_sessions(
+        session=session, user_id=user.id, app_key=app.key, commit=False
+    )
+    await session.commit()
     logger.info("User left app", extra={"user_id": str(user.id), "app": app.key})
     still = await service.is_eligible_for_app(
         session=session, user=user, app_key=app.key

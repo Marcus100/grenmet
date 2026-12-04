@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 
 export const accountAppPublicSchema = z.object({
   key: z.string(),
@@ -12,4 +13,8 @@ export const accountAppPublicSchema = z.object({
   can_join: z.boolean(),
   pending: z.boolean().optional().default(false),
   can_leave: z.boolean(),
+  connected_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  source: z
+    .union([accountAppPublicPropertiesSourceAnyOfEnumSchema, z.null()])
+    .optional(),
 });
