@@ -16,7 +16,12 @@ from typing import Annotated
 from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials
 
-from src.commerce.constants import CATALOGUE_MANAGE_KEY, SELL_KEY, SHOPKEEPER_APP
+from src.commerce.constants import (
+    CATALOGUE_MANAGE_KEY,
+    SELL_KEY,
+    SETTINGS_MANAGE_KEY,
+    SHOPKEEPER_APP,
+)
 from src.dependencies import SessionDep, TokenDep
 from src.organisations import grants, service
 from src.organisations.dependencies import (
@@ -94,4 +99,7 @@ def require_commerce_permission(
 CommerceSeller = Annotated[OrgContext, Depends(require_commerce_permission(SELL_KEY))]
 CommerceCatalogueManager = Annotated[
     OrgContext, Depends(require_commerce_permission(CATALOGUE_MANAGE_KEY))
+]
+CommerceSettingsManager = Annotated[
+    OrgContext, Depends(require_commerce_permission(SETTINGS_MANAGE_KEY))
 ]

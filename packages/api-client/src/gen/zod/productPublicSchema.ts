@@ -14,5 +14,7 @@ export const productPublicSchema = z.object({
     "The unit a product is counted in. Quantities arrive with the stock slice."
   ),
   current_price: z.union([pricePublicSchema, z.null()]),
+  zero_rated: z.boolean(),
+  favourite_position: z.union([z.int(), z.null()]),
   created_at: z.iso.datetime(),
 });

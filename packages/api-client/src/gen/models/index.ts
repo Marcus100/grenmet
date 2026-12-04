@@ -1249,6 +1249,7 @@ export type { BalanceImportRow } from "./BalanceImportRow.js";
 export type { BalanceImportRowPropertiesStatusEnum } from "./BalanceImportRowPropertiesStatusEnum.js";
 export { balanceImportRowPropertiesStatusEnum } from "./BalanceImportRowPropertiesStatusEnum.js";
 export type { BalanceInput } from "./BalanceInput.js";
+export type { BarcodeLookupPublic } from "./BarcodeLookupPublic.js";
 export type { BaseUnit } from "./BaseUnit.js";
 export { baseUnit } from "./BaseUnit.js";
 export type {
@@ -3734,6 +3735,22 @@ export type {
   CommerceOrgAddPriceStatus422,
 } from "./CommerceOrgAddPrice.js";
 export type {
+  CommerceOrgAddUnitBody,
+  CommerceOrgAddUnitHeaders,
+  CommerceOrgAddUnitOptions,
+  CommerceOrgAddUnitPath,
+  CommerceOrgAddUnitResponse,
+  CommerceOrgAddUnitResponses,
+  CommerceOrgAddUnitStatus200,
+  CommerceOrgAddUnitStatus201,
+  CommerceOrgAddUnitStatus400,
+  CommerceOrgAddUnitStatus401,
+  CommerceOrgAddUnitStatus403,
+  CommerceOrgAddUnitStatus404,
+  CommerceOrgAddUnitStatus409,
+  CommerceOrgAddUnitStatus422,
+} from "./CommerceOrgAddUnit.js";
+export type {
   CommerceOrgCreateProductBody,
   CommerceOrgCreateProductHeaders,
   CommerceOrgCreateProductOptions,
@@ -3760,6 +3777,29 @@ export type {
   CommerceOrgGetProductStatus422,
 } from "./CommerceOrgGetProduct.js";
 export type {
+  CommerceOrgGetSettingsHeaders,
+  CommerceOrgGetSettingsOptions,
+  CommerceOrgGetSettingsResponse,
+  CommerceOrgGetSettingsResponses,
+  CommerceOrgGetSettingsStatus200,
+  CommerceOrgGetSettingsStatus401,
+  CommerceOrgGetSettingsStatus403,
+  CommerceOrgGetSettingsStatus404,
+  CommerceOrgGetSettingsStatus422,
+} from "./CommerceOrgGetSettings.js";
+export type {
+  CommerceOrgListFavouritesHeaders,
+  CommerceOrgListFavouritesOptions,
+  CommerceOrgListFavouritesQuery,
+  CommerceOrgListFavouritesResponse,
+  CommerceOrgListFavouritesResponses,
+  CommerceOrgListFavouritesStatus200,
+  CommerceOrgListFavouritesStatus401,
+  CommerceOrgListFavouritesStatus403,
+  CommerceOrgListFavouritesStatus404,
+  CommerceOrgListFavouritesStatus422,
+} from "./CommerceOrgListFavourites.js";
+export type {
   CommerceOrgListPricesHeaders,
   CommerceOrgListPricesOptions,
   CommerceOrgListPricesPath,
@@ -3784,6 +3824,81 @@ export type {
   CommerceOrgListProductsStatus404,
   CommerceOrgListProductsStatus422,
 } from "./CommerceOrgListProducts.js";
+export type {
+  CommerceOrgListUnitsHeaders,
+  CommerceOrgListUnitsOptions,
+  CommerceOrgListUnitsPath,
+  CommerceOrgListUnitsQuery,
+  CommerceOrgListUnitsResponse,
+  CommerceOrgListUnitsResponses,
+  CommerceOrgListUnitsStatus200,
+  CommerceOrgListUnitsStatus401,
+  CommerceOrgListUnitsStatus403,
+  CommerceOrgListUnitsStatus404,
+  CommerceOrgListUnitsStatus422,
+} from "./CommerceOrgListUnits.js";
+export type {
+  CommerceOrgLookupBarcodeHeaders,
+  CommerceOrgLookupBarcodeOptions,
+  CommerceOrgLookupBarcodePath,
+  CommerceOrgLookupBarcodeResponse,
+  CommerceOrgLookupBarcodeResponses,
+  CommerceOrgLookupBarcodeStatus200,
+  CommerceOrgLookupBarcodeStatus401,
+  CommerceOrgLookupBarcodeStatus403,
+  CommerceOrgLookupBarcodeStatus404,
+  CommerceOrgLookupBarcodeStatus422,
+} from "./CommerceOrgLookupBarcode.js";
+export type {
+  CommerceOrgRemoveFavouriteHeaders,
+  CommerceOrgRemoveFavouriteOptions,
+  CommerceOrgRemoveFavouritePath,
+  CommerceOrgRemoveFavouriteResponse,
+  CommerceOrgRemoveFavouriteResponses,
+  CommerceOrgRemoveFavouriteStatus200,
+  CommerceOrgRemoveFavouriteStatus401,
+  CommerceOrgRemoveFavouriteStatus403,
+  CommerceOrgRemoveFavouriteStatus404,
+  CommerceOrgRemoveFavouriteStatus422,
+} from "./CommerceOrgRemoveFavourite.js";
+export type {
+  CommerceOrgSaveSettingsBody,
+  CommerceOrgSaveSettingsHeaders,
+  CommerceOrgSaveSettingsOptions,
+  CommerceOrgSaveSettingsResponse,
+  CommerceOrgSaveSettingsResponses,
+  CommerceOrgSaveSettingsStatus200,
+  CommerceOrgSaveSettingsStatus400,
+  CommerceOrgSaveSettingsStatus401,
+  CommerceOrgSaveSettingsStatus403,
+  CommerceOrgSaveSettingsStatus422,
+} from "./CommerceOrgSaveSettings.js";
+export type {
+  CommerceOrgSetFavouriteBody,
+  CommerceOrgSetFavouriteHeaders,
+  CommerceOrgSetFavouriteOptions,
+  CommerceOrgSetFavouritePath,
+  CommerceOrgSetFavouriteResponse,
+  CommerceOrgSetFavouriteResponses,
+  CommerceOrgSetFavouriteStatus200,
+  CommerceOrgSetFavouriteStatus401,
+  CommerceOrgSetFavouriteStatus403,
+  CommerceOrgSetFavouriteStatus404,
+  CommerceOrgSetFavouriteStatus422,
+} from "./CommerceOrgSetFavourite.js";
+export type {
+  CommerceOrgUpdateProductBody,
+  CommerceOrgUpdateProductHeaders,
+  CommerceOrgUpdateProductOptions,
+  CommerceOrgUpdateProductPath,
+  CommerceOrgUpdateProductResponse,
+  CommerceOrgUpdateProductResponses,
+  CommerceOrgUpdateProductStatus200,
+  CommerceOrgUpdateProductStatus401,
+  CommerceOrgUpdateProductStatus403,
+  CommerceOrgUpdateProductStatus404,
+  CommerceOrgUpdateProductStatus422,
+} from "./CommerceOrgUpdateProduct.js";
 export type { ConnectFeePublic } from "./ConnectFeePublic.js";
 export type { ConnectionCreate } from "./ConnectionCreate.js";
 export type { ConnectionPublic } from "./ConnectionPublic.js";
@@ -5271,6 +5386,7 @@ export type { ExternalCalendarFeedPublic } from "./ExternalCalendarFeedPublic.js
 export type { ExternalCalendarFeedUpdate } from "./ExternalCalendarFeedUpdate.js";
 export type { FactorCategory } from "./FactorCategory.js";
 export { factorCategory } from "./FactorCategory.js";
+export type { FavouriteSet } from "./FavouriteSet.js";
 export type {
   FeatureCreateFlagBody,
   FeatureCreateFlagOptions,
@@ -9616,6 +9732,7 @@ export type { PaginatedResponseOrgOrderRow } from "./PaginatedResponseOrgOrderRo
 export type { PaginatedResponsePermissionPublic } from "./PaginatedResponsePermissionPublic.js";
 export type { PaginatedResponsePricePublic } from "./PaginatedResponsePricePublic.js";
 export type { PaginatedResponseProductPublic } from "./PaginatedResponseProductPublic.js";
+export type { PaginatedResponseProductUnitPublic } from "./PaginatedResponseProductUnitPublic.js";
 export type { PaginatedResponseRolePublic } from "./PaginatedResponseRolePublic.js";
 export type { PaginatedResponseStaffEventRow } from "./PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./PaginatedResponseStaffOrganiserRow.js";
@@ -10461,6 +10578,9 @@ export type { ProductHistory } from "./ProductHistory.js";
 export type { ProductHistoryEntry } from "./ProductHistoryEntry.js";
 export type { ProductPreviewBody } from "./ProductPreviewBody.js";
 export type { ProductPublic } from "./ProductPublic.js";
+export type { ProductUnitCreate } from "./ProductUnitCreate.js";
+export type { ProductUnitPublic } from "./ProductUnitPublic.js";
+export type { ProductUpdate } from "./ProductUpdate.js";
 export type { ProductWriteBody } from "./ProductWriteBody.js";
 export type { ProfAppointmentType } from "./ProfAppointmentType.js";
 export { profAppointmentType } from "./ProfAppointmentType.js";
@@ -12212,6 +12332,8 @@ export type {
 export type { ValidationErrorItem } from "./ValidationErrorItem.js";
 export type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 export type { VapidPublicKey } from "./VapidPublicKey.js";
+export type { VatSettingsPublic } from "./VatSettingsPublic.js";
+export type { VatSettingsUpdate } from "./VatSettingsUpdate.js";
 export type { VerificationApproval } from "./VerificationApproval.js";
 export type { VerificationCase } from "./VerificationCase.js";
 export type { VerificationCaseDetail } from "./VerificationCaseDetail.js";

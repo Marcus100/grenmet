@@ -38,6 +38,8 @@ const PRODUCT_PAGE = {
       id: "9f1e2d3c-4b5a-4698-8a7b-6c5d4e3f2a1b",
       name: "Milk 1L",
       base_unit: "each",
+      zero_rated: false,
+      favourite_position: null,
       current_price: {
         id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
         product_id: "9f1e2d3c-4b5a-4698-8a7b-6c5d4e3f2a1b",
