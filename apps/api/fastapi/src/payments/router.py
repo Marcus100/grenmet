@@ -381,7 +381,7 @@ async def start_wipay_test_checkout(
     return result
 
 
-# --- provider callbacks ---------------------------------------------------------------
+# --- Stripe Connect ---------------------------------------------------------------------
 
 
 @router.post(
@@ -704,6 +704,7 @@ async def admin_set_platform_fee(
         session,
         organisation_id=organisation_id,
         fee_bps=payload.platform_fee_bps,
+        actor=current_user,
     )
     await session.commit()
     return connect_accounts.fee_public(row)
