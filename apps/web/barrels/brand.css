@@ -9,6 +9,7 @@
   --barrels-mist: #f5f5f5;
   --barrels-line: #e3e3e3;
   --barrels-field-line: #767676;
+  --barrels-mark-bar: #111111;
   --barrels-blue: #0a66ff;
   --barrels-blue-hover: #0a57d6;
   --barrels-on-blue: #ffffff;
@@ -32,6 +33,7 @@
     --barrels-mist: #1a1a1d;
     --barrels-line: #2e2e33;
     --barrels-field-line: #8a8a8a;
+    --barrels-mark-bar: #ffffff;
     --barrels-blue: #4d94ff;
     --barrels-blue-hover: #77aeff;
     --barrels-on-blue: #0d0d0f;

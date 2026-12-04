@@ -403,11 +403,19 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
     no cap and no required authenticator. The control plane alone adds the enrolment
     rule for holders of its access key (ADR-0070), which a superuser already follows."""
     for app in apps.all_apps():
-        if app.key == "printix":
+        if app.key in {"printix", "shopkeeper"}:
             continue
         assert app.max_session_hours is None, app.key
         assert app.require_authenticator is False, app.key
         assert app.privileged_members is (app.key == "barrels-admin"), app.key
+
+
+def test_shopkeeper_has_the_session_cap_and_email_code_only():
+    shopkeeper = apps.get_app("shopkeeper")
+    assert shopkeeper.max_session_hours == 12
+    assert shopkeeper.require_authenticator is False
+    assert shopkeeper.methods == frozenset({"email_code"})
+    assert shopkeeper.sso is False
 
 
 def test_printix_has_the_three_safeguards_switched_on():

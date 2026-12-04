@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/marcus100/base/node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM ghcr.io/marcus100/base/node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS base
 # Bump this date when Alpine publishes a fix: BuildKit would otherwise reuse the cached
 # `apk upgrade` layer and keep shipping the old packages (musl 1.2.6-r2, 2026-11-07).
-ARG ALPINE_PATCH_DATE=2026-12-01
+ARG ALPINE_PATCH_DATE=2026-12-04
 RUN echo "Alpine patch date ${ALPINE_PATCH_DATE}" && apk upgrade --no-cache
 
 # Applications and migrations run directly with Node; keep package managers in builders.
@@ -29,6 +29,7 @@ COPY apps/web/cap/package.json apps/web/cap/
 COPY apps/web/cms/package.json apps/web/cms/
 COPY apps/web/commit/package.json apps/web/commit/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
+COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/

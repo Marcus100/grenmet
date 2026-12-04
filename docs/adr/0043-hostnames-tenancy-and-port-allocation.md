@@ -12,7 +12,8 @@ allocates port 3042. ADR-0063 (21 Nov 2026) adds the `shopkeeper` host on port
 3043 and, by owner exception to decision 7 ("retired hosts are never reassigned"), brings
 back the retired `salesbus` host for the Salesbus app on port 3030; `sales`
 stays retired. `docs/ports.md` reserves the two ports; the hosts and reserved
-names move there when each app is built.
+names move there when each app is built. Built in dev (3 Dec 2026, #2522): the
+`shopkeeper` host on port 3043, browser-only, not deployed.
 
 ## Context
 
@@ -106,7 +107,8 @@ and AGENTS.md files and are not worth renumbering (ports are an internal detail)
      superuser console, `apps/web/admin`, port 3012), `gms` (Met office staff
      portal, today's gaa-admin, port 3001).
    - Product hosts: `bookings`, `events`, `hr`, `shop`, `signal`, `elections`,
-     `gmsdash`, `cap`, `weather`, `docs`, `cms`, `mbia`. `shop` is the
+     `gmsdash`, `cap`, `weather`, `docs`, `cms`, `mbia`, `shopkeeper` (ADR-0063,
+     dev only). `shop` is the
      merchant-facing shopkeeping/stores app (port 3008).
    - Reserved, not built (sector products): `education`, `automotive`,
      `delivery`, `bus`, `park`, `taxi`, `homegrown`, one port each in 3035-3041,

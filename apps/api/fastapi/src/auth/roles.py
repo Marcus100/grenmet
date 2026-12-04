@@ -5,19 +5,24 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.constants import ERROR_ROLE_IN_USE, ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS
 from src.auth.models import (
     Permission,
     Role,
     User,
     UserRoleAssignment,
+    UserRoleLink,
 )
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
+from src.auth.policy import assignment_in_effect_clause
 from src.auth.schemas import (
     PermissionCreate,
     PermissionUpdate,
     RoleCreate,
     RoleUpdate,
 )
+from src.exceptions import AppException
+from src.utils.datetime import utc_now
 
 
 # Role management
@@ -97,8 +102,53 @@ async def count_role_assignments_for_role(
     return result.scalar() or 0
 
 
+async def ensure_role_deletable(session: AsyncSession, role_id: uuid.UUID) -> None:
+    """Refuse while any plain link or organisation assignment still holds the role,
+    even one not in effect (ended employment); the message says which.
+
+    Shared by the admin and legacy delete routes through ``delete_role`` (#2512).
+    """
+    links = (
+        await session.scalar(
+            select(func.count())
+            .select_from(UserRoleLink)
+            .where(UserRoleLink.role_id == role_id)
+        )
+        or 0
+    )
+    assigned = (
+        await session.scalar(
+            select(func.count())
+            .select_from(UserRoleAssignment)
+            .where(UserRoleAssignment.role_id == role_id)
+        )
+        or 0
+    )
+    if links + assigned == 0:
+        return
+    now = utc_now()
+    live_assigned = (
+        await session.scalar(
+            select(func.count())
+            .select_from(UserRoleAssignment)
+            .where(
+                UserRoleAssignment.role_id == role_id,
+                UserRoleAssignment.effective_from <= now,
+                UserRoleAssignment.effective_to.is_(None)
+                | (UserRoleAssignment.effective_to > now),
+                assignment_in_effect_clause(),
+            )
+        )
+        or 0
+    )
+    if links + live_assigned == 0:
+        raise AppException(ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS, 400)
+    raise AppException(ERROR_ROLE_IN_USE, 400)
+
+
 async def delete_role(*, session: AsyncSession, db_role: Role) -> None:
-    """Delete a role. Callers must ensure no assignments reference it."""
+    """Delete a role. Refuses while any plain link or assignment still holds it."""
+    await ensure_role_deletable(session, db_role.id)
     # Clear the role_permission link rows explicitly — the FK has no cascade.
     await session.refresh(db_role, attribute_names=["permissions"])
     db_role.permissions.clear()

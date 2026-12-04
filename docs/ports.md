@@ -82,7 +82,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
-| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper, `apps/pwa/shopkeeper`, ADR-0063) | Reserved (product, not built; the host and reserved name land with the app) |
+| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Built, dev only; not deployed |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
 | 3061 | `@barrelsgd/web-janitor` (janitor PWA) | Reserved (client) |
 | 3062 | `@barrelsgd/web-gaa-bus` (bus PWA) | Reserved (client) |
@@ -203,6 +203,7 @@ the Status says so.
 | `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
 | `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
+| `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Built, dev only; not deployed. Redirects to the homepage at the Cloudflare edge until the owner adds the Pages project, DNS record and allowlist entry |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
@@ -300,7 +301,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
-- **Product and client hosts:** bookings, events, hr, shop, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, salesbus, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

@@ -680,3 +680,41 @@ async def test_a_booking_in_another_currency_never_routes_to_wipay_after_a_profi
         await deposit_payments.deposit_route(db_async, profile, currency="XCD")
         is deposit_payments.BookingDepositRoute.WIPAY
     )
+
+
+@pytest.mark.usefixtures("wipay_env")
+async def test_a_refused_refund_with_no_deposit_queues_no_email(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1671 round 3: the key never falls back to a shared value. With no deposit
+    intent there is no refused refund to report, so nothing is queued (and no key
+    ending in ``:none`` can dedupe a later, real refusal away)."""
+    from src.bookings import deposit_payments, public
+    from src.bookings.models import Booking
+    from src.outbox import Outbox
+
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=None)
+    await _enable_wipay(async_client, studio)
+    receipt = await _book_deposit(async_client, studio, db=db_async)
+    booking_id = receipt["booking"]["id"]
+    booking = await db_async.get(Booking, uuid.UUID(booking_id))
+    assert booking is not None
+
+    async def no_deposit(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(deposit_payments, "find_deposit", no_deposit)
+    managed = await public.load_by_id(db_async, booking.id, studio.org_id)
+    await public.refund_refused_notice(db_async, managed, "cancelled")
+    await db_async.commit()
+    queued = list(
+        await db_async.scalars(
+            select(Outbox.dedupe_key).where(
+                Outbox.organisation_id == studio.org_id,
+                Outbox.dedupe_key.like(f"booking-refund-refused:{booking_id}%"),
+            )
+        )
+    )
+    assert queued == []

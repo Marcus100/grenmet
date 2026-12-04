@@ -9,7 +9,10 @@
  * has (`./app-launcher`), kept so it is plain why they get no public tile.
  * Never add an id here just to hide it.
  *
- * Ids and statuses only: this file ships to the browser with the launcher.
+ * Ids, statuses and registry keys only: this file ships to the browser with the
+ * launcher, so it must not carry names, summaries or addresses (those are in
+ * `./app-catalogue`). The registry keys (`APP_AUTH_KEYS`) are the public keys of
+ * `apps/api/fastapi/src/auth/apps.py`, nothing more.
  * Details of the apps that may be listed live in `./app-catalogue`.
  */
 
@@ -70,4 +73,32 @@ export function isAppId(id: string): id is AppId {
 /** The status of an id. `undefined` (not in the map) means not listed. */
 export function appStatus(id: string): AppStatus | undefined {
   return isAppId(id) ? APP_STATUS[id] : undefined;
+}
+
+/**
+ * The registry key (`apps/api/fastapi/src/auth/apps.py`) of each listed app
+ * that signs people in (ADR-0072 decision 4). Catalogue ids are never renamed;
+ * this map is the one place the id and the registry key are joined. Only listed
+ * apps appear: a hidden or unknown id is never mapped here.
+ */
+export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
+  events: "events",
+  printix: "printix",
+  bookings: "bookings",
+  "shop-keeper": "shopkeeper",
+  weather: "weather",
+  hr: "hr",
+  account: "account",
+  signal: "signal",
+  docs: "docs",
+};
+
+/** The registry key of a listed app id, or `undefined` if it has none. */
+export function authKeyOf(id: string): string | undefined {
+  return Object.entries(APP_AUTH_KEYS).find(([appId]) => appId === id)?.[1];
+}
+
+/** The listed app id whose registry key is this one, or `undefined`. */
+export function appIdForAuthKey(authKey: string): string | undefined {
+  return Object.entries(APP_AUTH_KEYS).find(([, key]) => key === authKey)?.[0];
 }

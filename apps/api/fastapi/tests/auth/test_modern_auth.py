@@ -178,6 +178,42 @@ async def test_linked_google_identity_cannot_verify_changed_email(
     assert user.email_verified_at is None
 
 
+# The web callback (apps/web/auth/src/lib/google-failure.ts, NO_ACCOUNT_DETAIL)
+# matches this exact sentence to show the "no account" page. If this text changes,
+# change the web constant in the same PR.
+NO_ACCOUNT_DETAIL = "Ask your administrator to activate your staff account first."
+
+
+@pytest.mark.asyncio
+async def test_google_without_matching_account_returns_the_pinned_detail(
+    async_client, db_async, monkeypatch
+):
+    state = await modern.issue(
+        db_async,
+        "google",
+        data={"binding": "a" * 64, "nonce": "nonce", "verifier": "verifier"},
+    )
+    await db_async.commit()
+    monkeypatch.setattr(modern, "google_ready", lambda: None)
+
+    async def claims(*_args):
+        return {
+            "sub": "unknown-google-subject",
+            "email": "nobody@example.com",
+            "hd": "example.com",
+            "email_verified": True,
+            "nonce": "nonce",
+        }
+
+    monkeypatch.setattr(modern, "google_claims", claims)
+    response = await async_client.post(
+        "/api/v1/auth/google/complete",
+        json={"state": state, "code": "code", "browser_binding": "a" * 64},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == NO_ACCOUNT_DETAIL
+
+
 @pytest.mark.asyncio
 async def test_google_mfa_failure_consumes_login_challenge(async_client, db_async):
     from src.auth.models import User

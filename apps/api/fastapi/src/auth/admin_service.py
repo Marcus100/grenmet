@@ -37,7 +37,6 @@ from src.auth.admin_schemas import (
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
     ERROR_ROLE_ASSIGNMENT_NOT_FOUND,
-    ERROR_ROLE_IN_USE,
     ERROR_ROLE_NOT_FOUND,
     ERROR_USER_NOT_FOUND,
 )
@@ -48,7 +47,12 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import active_assignments_of, require_permission
+from src.auth.policy import (
+    active_assignments_of,
+    assignment_in_effect_clause,
+    require_permission,
+)
+from src.auth.roles import ensure_role_deletable
 from src.auth.schemas import RoleCreate, RoleUpdate, UserRoleAssignmentCreate
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
@@ -123,19 +127,31 @@ async def _audit(
 async def _role_public(
     session: AsyncSession, roles: Sequence[Role]
 ) -> list[AdminRolePublic]:
-    """Holder count = plain links + organisation assignments, the same total that
-    blocks deleting the role."""
+    """Holder count = plain links + assignments in effect: the same total the
+    holders list returns (#2335). Deleting the role is stricter and also counts
+    assignments that are not in effect."""
     ids = [role.id for role in roles]
     holders: dict[uuid.UUID, int] = {}
     if ids:
-        for model in (UserRoleLink, UserRoleAssignment):
-            rows = await session.execute(
-                select(model.role_id, func.count())
-                .where(model.role_id.in_(ids))
-                .group_by(model.role_id)
+        now = utc_now()
+        counts = (
+            select(UserRoleLink.role_id.label("role_id"))
+            .where(UserRoleLink.role_id.in_(ids))
+            .union_all(
+                select(UserRoleAssignment.role_id).where(
+                    UserRoleAssignment.role_id.in_(ids),
+                    UserRoleAssignment.effective_from <= now,
+                    UserRoleAssignment.effective_to.is_(None)
+                    | (UserRoleAssignment.effective_to > now),
+                    assignment_in_effect_clause(),
+                )
             )
-            for role_id, count in rows.all():
-                holders[role_id] = holders.get(role_id, 0) + count
+            .subquery()
+        )
+        rows = await session.execute(
+            select(counts.c.role_id, func.count()).group_by(counts.c.role_id)
+        )
+        holders = {row[0]: row[1] for row in rows.all()}
     return [
         AdminRolePublic(
             id=role.id,
@@ -231,22 +247,6 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
         changes={"name": (name, None)},
     )
     await session.commit()
-
-
-async def ensure_role_deletable(session: AsyncSession, role_id: uuid.UUID) -> None:
-    """Refuse while any plain link or organisation assignment still holds the role."""
-    links = await session.scalar(
-        select(func.count())
-        .select_from(UserRoleLink)
-        .where(UserRoleLink.role_id == role_id)
-    )
-    assigned = await session.scalar(
-        select(func.count())
-        .select_from(UserRoleAssignment)
-        .where(UserRoleAssignment.role_id == role_id)
-    )
-    if (links or 0) + (assigned or 0) > 0:
-        raise AppException(ERROR_ROLE_IN_USE, 400)
 
 
 # Plain role links -------------------------------------------------------------
@@ -609,6 +609,8 @@ async def list_role_holders(
         UserRoleAssignment.effective_from <= now,
         UserRoleAssignment.effective_to.is_(None)
         | (UserRoleAssignment.effective_to > now),
+        # Same rule as active_assignments_of: ended employment is not in effect.
+        assignment_in_effect_clause(),
     )
     held = union_all(links, assigned).subquery()
     total = await session.scalar(select(func.count()).select_from(held)) or 0

@@ -29,9 +29,10 @@ export interface StudioNavigationInput {
 
 /**
  * The studio's one navigation config: the sidebar, the search palette and the
- * phone tab bar all read it. Agenda, Services and People are the tab bar's
- * three destinations (the kit adds "More" for the rest). Already filtered by
- * role, so nothing is offered that the person cannot use.
+ * phone tab bar all read it. The tab bar (phones only; the sidebar stays from
+ * md up) takes the items flagged `tab` in this order, at most four: Agenda,
+ * New booking, Services, Customers. The kit adds "More" for the rest. Already
+ * filtered by role, so nothing is offered that the person cannot use.
  */
 export function studioNavigation({
   canManage,
@@ -67,6 +68,7 @@ export function studioNavigation({
           url: `${base}/bookings/new`,
           icon: <CalendarPlus />,
           requires: MANAGE,
+          tab: true,
         },
         {
           id: "waitlist",
@@ -92,13 +94,13 @@ export function studioNavigation({
           title: "People",
           url: `${base}/people`,
           icon: <Users />,
-          tab: true,
         },
         {
           id: "customers",
           title: "Customers",
           url: `${base}/customers`,
           icon: <BookUser />,
+          tab: true,
         },
         {
           id: "settings",

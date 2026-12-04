@@ -38,7 +38,7 @@ export default function RootLayout({
   // sets display attributes on <html> before hydration.
   return (
     <html className={inter.variable} lang="en" suppressHydrationWarning>
-      <body className="bg-background text-foreground min-h-screen font-sans antialiased">
+      <body className="bg-background text-foreground min-h-dvh font-sans antialiased">
         <PublicEnvScript />
         <RootSkipLink />
         {children}

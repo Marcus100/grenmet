@@ -9,6 +9,7 @@ blocking slots. Its address is secret: responses show the host only.
 
 import asyncio
 import logging
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -1309,3 +1310,26 @@ async def test_one_failed_store_does_not_stop_the_other_feeds(
         .where(ExternalBusyPeriod.feed_id == uuid.UUID(second.json()["id"]))
     )
     assert stored == 1, "the other feed is still processed and stored"
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_feed_parsing_runs_off_the_event_loop_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Recurrence expansion is CPU-bound: it must not block the event loop (#2473)."""
+    _routed_client(
+        monkeypatch, {SECRET_PATH: _ics((_stamp(utc_at(10)), _stamp(utc_at(11))))}
+    )
+    original = external_calendar._read_busy
+    threads: list[int] = []
+
+    def read(body: bytes, zone_name: str, now: datetime) -> Any:
+        threads.append(threading.get_ident())
+        return original(body, zone_name, now)
+
+    monkeypatch.setattr(external_calendar, "_read_busy", read)
+    outcome = await external_calendar.read_target(
+        URL, "America/Grenada", utc_now()
+    )
+    assert outcome.error is None and outcome.reading is not None
+    assert threads and threads[0] != threading.get_ident()

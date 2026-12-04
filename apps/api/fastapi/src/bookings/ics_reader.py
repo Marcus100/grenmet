@@ -14,13 +14,15 @@ Rules:
 - ``DTSTART``/``DTEND`` may be UTC (``Z``), local with a ``TZID`` (converted from that
   zone, or the business zone if the zone is unknown), floating (the business zone),
   or all-day ``DATE`` (the local days, end exclusive).
-- ``DURATION`` may stand in for ``DTEND``. Its day and week parts are applied to the
-  wall clock in the event's zone before conversion, so a day across a daylight-saving
-  change is still one day; its time part is exact. With neither, an all-day event is
-  one day and a timed event has no end, so it is unusable (counted as invalid).
+- ``DURATION`` may stand in for ``DTEND``. Its day and week parts are nominal: each
+  occurrence applies them to its own wall clock in the event's zone, so a day across a
+  daylight-saving change is still one day and keeps its local end time. Its time part
+  is exact, and so is ``DTEND`` minus ``DTSTART``. With neither, an all-day event is
+  one nominal day and a timed event has no end, so it is unusable (counted as invalid).
 - ``TRANSP:TRANSPARENT`` and ``STATUS:CANCELLED`` events are not busy.
 - A recurring event (``RRULE`` and ``RDATE``, minus ``EXDATE``) is expanded inside the
-  window by ``ics_recurrence``. Each occurrence blocks for the event's length. A series
+  window by ``ics_recurrence``. Each occurrence blocks for the event's length. An
+  ``RDATE`` period blocks for its own end or duration, not the series' length. A series
   the reader cannot expand in full (an unsupported rule, a bound hit, or the feed's
   budget of ``MAX_RECURRING_OCCURRENCES`` spent) still blocks its first occurrence and
   whatever it did expand, and is counted in ``recurring_skipped``, which Studio
@@ -42,6 +44,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from src.utils.timezones import local_to_utc
 
 from . import ics_recurrence
+from .ics_recurrence import Length
 
 Interval = tuple[datetime, datetime]
 
@@ -193,7 +196,14 @@ def _duration(value: str) -> _Duration | None:
     )
 
 
-def _span(props: dict[str, _Prop], business: ZoneInfo) -> Interval | None:
+def _span(
+    props: dict[str, _Prop], business: ZoneInfo
+) -> tuple[Interval, Length] | None:
+    """The first occurrence as ``(start, end)`` and the length every occurrence keeps.
+
+    Days are nominal (per occurrence, in the event's zone); clock time and DTEND minus
+    DTSTART are exact.
+    """
     start_prop = props.get("DTSTART")
     if start_prop is None:
         return None
@@ -204,24 +214,27 @@ def _span(props: dict[str, _Prop], business: ZoneInfo) -> Interval | None:
         end_parsed = _moment(props["DTEND"], business)
         if end_parsed is None:
             return None
-        end = end_parsed.utc
+        if start.all_day and end_parsed.all_day:
+            # Whole days: the day count is nominal, like a DURATION of days.
+            days = (end_parsed.local.date() - start.local.date()).days
+            length = Length(days=days)
+        else:
+            length = Length(clock=end_parsed.utc - start.utc)
     elif "DURATION" in props:
         span = _duration(props["DURATION"].value)
         if span is None or span.negative:
             return None
-        # Days move the wall clock in the event's zone (DST-correct); the clock part
-        # is exact elapsed time.
-        base_local = start.local + timedelta(days=span.days)
-        base = local_to_utc(base_local.date(), base_local.time(), start.zone)
-        end = base + span.clock
+        length = Length(days=span.days, clock=span.clock)
     elif start.all_day:
-        next_day = start.local.date() + timedelta(days=1)
-        end = local_to_utc(next_day, time(0), start.zone)
+        length = Length(days=1)
     else:
         return None
+    end = ics_recurrence.end_of(
+        start.local.date(), start.local.time(), start.zone, length
+    )
     if end <= start.utc:
         return None
-    return start.utc, end
+    return (start.utc, end), length
 
 
 def _keep(
@@ -234,10 +247,7 @@ def _keep(
 
 
 def _repeat_values(prop: _Prop, zone: ZoneInfo) -> list[_Moment] | None:
-    """The moments of an RDATE or EXDATE line, or None when one value does not parse.
-
-    A ``PERIOD`` value keeps its start only; the event's own length applies to it.
-    """
+    """The moments of an EXDATE line, or None when one value does not parse."""
     moments: list[_Moment] = []
     for part in prop.value.split(","):
         moment = _moment(_Prop(prop.params, part.split("/", 1)[0].strip()), zone)
@@ -247,13 +257,67 @@ def _repeat_values(prop: _Prop, zone: ZoneInfo) -> list[_Moment] | None:
     return moments
 
 
+def _period_end(
+    value: str, params: dict[str, str], start: datetime, dtstart: _Moment
+) -> datetime | None:
+    """The end of an RDATE PERIOD: its own end instant, or its own duration after the
+    period start (RFC 5545 3.8.5.2). None when it is unreadable or does not run
+    forward, so the series is then reported incomplete."""
+    if not value:
+        return None
+    span = _duration(value)
+    if span is not None:
+        if span.negative:
+            return None
+        if span.days:
+            # Nominal days: move the period's own wall clock in the event's zone.
+            local_start = start.replace(tzinfo=_UTC).astimezone(dtstart.zone)
+            target = local_start.replace(tzinfo=None) + timedelta(days=span.days)
+            end = local_to_utc(target.date(), target.time(), dtstart.zone) + span.clock
+        else:
+            end = start + span.clock
+    else:
+        end_moment = _moment(_Prop(params, value), dtstart.zone)
+        if end_moment is None or end_moment.all_day:
+            return None
+        end = end_moment.utc
+    return end if end > start else None
+
+
+def _rdate_values(
+    prop: _Prop, dtstart: _Moment
+) -> list[tuple[datetime, datetime | None]] | None:
+    """Each RDATE value as ``(start, explicit end or None)``, naive UTC, or None when
+    one value does not parse. A date-only value takes DTSTART's wall-clock time."""
+    values: list[tuple[datetime, datetime | None]] = []
+    for part in prop.value.split(","):
+        head, slash, tail = part.partition("/")
+        moment = _moment(_Prop(prop.params, head.strip()), dtstart.zone)
+        if moment is None:
+            return None
+        if moment.all_day:
+            start = local_to_utc(
+                moment.local.date(), dtstart.local.time(), dtstart.zone
+            )
+        else:
+            start = moment.utc
+        if not slash:
+            values.append((start, None))
+            continue
+        end = _period_end(tail.strip(), prop.params, start, dtstart)
+        if end is None:
+            return None
+        values.append((start, end))
+    return values
+
+
 def _expand_series(
     props: dict[str, _Prop],
     repeats: dict[str, list[_Prop]],
     *,
     zone: ZoneInfo,
-    first: datetime,
-    duration: timedelta,
+    first: Interval,
+    length: Length,
     window: Interval,
     budget: int,
     period_budget: int,
@@ -268,13 +332,13 @@ def _expand_series(
             repeats,
             zone=zone,
             first=first,
-            duration=duration,
+            length=length,
             window=window,
             budget=budget,
             period_budget=period_budget,
         )
     except OverflowError, ValueError:
-        return ics_recurrence.Expansion(starts=[first], complete=False)
+        return ics_recurrence.Expansion(occurrences=[first], complete=False)
 
 
 def _expand_series_unguarded(
@@ -282,8 +346,8 @@ def _expand_series_unguarded(
     repeats: dict[str, list[_Prop]],
     *,
     zone: ZoneInfo,
-    first: datetime,
-    duration: timedelta,
+    first: Interval,
+    length: Length,
     window: Interval,
     budget: int,
     period_budget: int,
@@ -294,23 +358,19 @@ def _expand_series_unguarded(
     """
     dtstart = _moment(props["DTSTART"], zone)
     if dtstart is None:  # _span already parsed DTSTART, so this cannot happen
-        return ics_recurrence.Expansion(starts=[first], complete=False)
+        return ics_recurrence.Expansion(occurrences=[first], complete=False)
     readable = True
     rdates: list[datetime] = []
+    rdate_ends: dict[datetime, datetime] = {}
     for prop in repeats.get("RDATE", []):
-        moments = _repeat_values(prop, dtstart.zone)
-        if moments is None:
+        values = _rdate_values(prop, dtstart)
+        if values is None:
             readable = False
             continue
-        for moment in moments:
-            if moment.all_day:
-                rdates.append(
-                    local_to_utc(
-                        moment.local.date(), dtstart.local.time(), dtstart.zone
-                    )
-                )
-            else:
-                rdates.append(moment.utc)
+        for start, end in values:
+            rdates.append(start)
+            if end is not None:
+                rdate_ends[start] = end
     exdates: set[datetime] = set()
     exdate_days: set[date] = set()
     for prop in repeats.get("EXDATE", []):
@@ -326,12 +386,13 @@ def _expand_series_unguarded(
     expansion = ics_recurrence.expand(
         start=dtstart.local,
         zone=dtstart.zone,
-        first_utc=first,
+        first_utc=first[0],
         rule=props["RRULE"].value if "RRULE" in props else None,
         rdates=rdates,
         exdates=exdates,
         exdate_days=exdate_days,
-        duration=duration,
+        length=length,
+        rdate_ends=rdate_ends,
         window_start=window[0],
         window_end=window[1],
         budget=budget,
@@ -365,16 +426,16 @@ def _finish(
     if props.get("STATUS", _Prop({}, "")).value.upper() == "CANCELLED":
         return
     try:
-        span = _span(props, zone)
+        found = _span(props, zone)
     except OverflowError, ValueError:
         # A date outside what Python can represent: treated as unusable below.
-        span = None
-    if span is None:
+        found = None
+    if found is None:
         # An event the reader cannot use (impossible date, missing or reversed end):
         # counted, so a bad date never hides a busy time silently (#2202).
         counts[1] += 1
         return
-    start, end = span
+    (start, end), length = found
     window = (window_start, window_end)
     if "RRULE" not in props and "RDATE" not in repeats:
         _keep(busy, start, end, window)
@@ -383,18 +444,18 @@ def _finish(
         props,
         repeats,
         zone=zone,
-        first=start,
-        duration=end - start,
+        first=(start, end),
+        length=length,
         window=window,
         budget=budget[0],
         period_budget=periods[0],
     )
     if not expansion.complete:
         counts[0] += 1
-    budget[0] = max(0, budget[0] - len(expansion.starts))
+    budget[0] = max(0, budget[0] - len(expansion.occurrences))
     periods[0] = max(0, periods[0] - expansion.periods)
-    for occurrence in expansion.starts:
-        _keep(busy, occurrence, occurrence + (end - start), window)
+    for occurrence_start, occurrence_end in expansion.occurrences:
+        _keep(busy, occurrence_start, occurrence_end, window)
 
 
 def read_busy(

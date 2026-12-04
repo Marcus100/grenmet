@@ -136,7 +136,7 @@ export function StudioPlainFrame({
   userName,
 }: Readonly<{ children: React.ReactNode; userName?: string }>) {
   return (
-    <div className="bg-ground min-h-screen">
+    <div className="bg-ground min-h-dvh">
       <StudioSkipLink />
       {userName ? (
         <header className="border-border bg-background border-b">

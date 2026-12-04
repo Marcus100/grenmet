@@ -92,6 +92,9 @@ class AuthConfig(BaseSettings):
     # Printix scanner and organiser app (ADR-0061): browser-only, no client secret,
     # so it never takes part in single sign-on. Sign-in is from its own pages.
     PRINTIX_APP_URL: str = "https://scan.barrels.gd"
+    # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
+    # sign-in, 12-hour session cap. Its own pages, never single sign-on.
+    SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
     # One-time codes by SMS/WhatsApp. "disabled" until a provider is chosen
     # (every message costs money); "console" logs codes for local development.
     PHONE_OTP_PROVIDER: Literal["disabled", "console"] = "disabled"

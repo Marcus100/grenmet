@@ -395,9 +395,11 @@ async def _end_access_links(
     session: AsyncSession, user_id: uuid.UUID, now: datetime
 ) -> None:
     """Remove plain role links and end live role assignments (history stays)."""
+    from src.auth import app_connections
     from src.auth.models import UserRoleAssignment, UserRoleLink
 
     await session.execute(delete(UserRoleLink).where(UserRoleLink.user_id == user_id))
+    await app_connections.close_all(session, user_id=user_id, now=now)
     await session.execute(
         update(UserRoleAssignment)
         .where(

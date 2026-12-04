@@ -1,7 +1,6 @@
 /**
- * Content-Security-Policy builder for the Next.js apps (Report-Only on `docs`,
- * `signal`, `bookings`, `account`, `mbia`, `elections`, `babydoll`, `admin`,
- * `auth`, `cap`, `cms`, `events`, `gaa-admin`, `gms` and `gmsdash`).
+ * Content-Security-Policy builder for the Next.js apps. Every app sends the
+ * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
  * every host, so this module only produces the CSP headers (and the
@@ -289,7 +288,11 @@ export function sentryReporting(
  * Report-Only header. Add an app here only after its report window is clean
  * (docs/security.md).
  */
-export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>(["admin"]);
+export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  "admin",
+  "account",
+  "auth",
+]);
 
 export interface CspOptions {
   app: CspApp;

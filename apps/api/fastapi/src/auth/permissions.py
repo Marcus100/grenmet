@@ -325,9 +325,15 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "Create products and set their prices for the organisation (organisation-bound, ADR-0063)",
         binding="organisation",
     ),
+    PermissionDef(
+        "commerce.settings.manage",
+        "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
     # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
     # in to the Printix app; the two organisation keys are held per organisation.
     PermissionDef("app.printix.access", "Sign in to Printix"),
+    PermissionDef("app.shopkeeper.access", "Sign in to Shop Keeper"),
     PermissionDef(
         "printix.events.manage",
         "Printix: set up events, import tickets, void and restore tickets, close events and read them",
@@ -977,6 +983,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "printix-member": (
         "Printix app member: sign in to Printix; organisation roles are separate",
         ("app.printix.access",),
+    ),
+    # Shop Keeper app access (ADR-0063). Not self-service: a Barrels admin grants it.
+    "shopkeeper-member": (
+        "Shop Keeper app member: sign in to Shop Keeper; business roles are separate",
+        ("app.shopkeeper.access",),
     ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",

@@ -33,7 +33,7 @@ def _expand(
         rdates=[],
         exdates=set(),
         exdate_days=exdate_days or set(),
-        duration=timedelta(hours=1),
+        length=ics_recurrence.Length(clock=timedelta(hours=1)),
         window_start=window_start,
         window_end=window_end,
         budget=budget,

@@ -143,12 +143,7 @@ src/app/
 
 - Everything on the #2272 move list is built and `auth` redirects its old paths.
   Delete my account and notification preferences shipped in slice 4.
-- Content-Security-Policy enforcement: `img-src` and `connect-src` list the API
-  origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE` in
-  `packages/ui/src/lib/content-security-policy.ts`, #1622). The policy stays
-  Report-Only until a clean report window. Before enforcing, confirm that the
-  deployed `STORAGE_ENDPOINT_URL` is `https://nyc3.digitaloceanspaces.com`
-  (owner: the secret is not readable by agents).
+- Content-Security-Policy: this app enforces its policy (`ENFORCED_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set in `next.config.ts`), with the Report-Only header kept for reports. `img-src` and `connect-src` list the API origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE`, #1622). The enforcement depends on the deployed `STORAGE_ENDPOINT_URL` being `https://nyc3.digitaloceanspaces.com` (owner: the secret is not readable by agents). Do not add a third-party origin without listing it there; see `docs/security.md`.
 - Go-live leftovers (#1335, ADR-0057 step 5): sign-in was reported live on
   production (2 Dec 2026 audit, not re-verified). The audit did not confirm these,
   so check before relying on them: the Cloudflare origin-secret rule for the
