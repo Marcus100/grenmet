@@ -201,6 +201,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef("workflow.instance.view", "View workflow instances"),
     # Platform — mailing lists
     PermissionDef(
+        "subscriptions.read",
+        "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)",
+    ),
+    PermissionDef(
         "newsletter.send_test",
         "Send a test copy of the GMS climate newsletter to one confirmed address",
     ),
