@@ -9,18 +9,64 @@ out of (see ``constants.APP_KEY``).
 """
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import replace
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header
+from fastapi.security import HTTPAuthorizationCredentials
 
-from src.commerce.constants import CATALOGUE_MANAGE_KEY, SELL_KEY, SETTINGS_MANAGE_KEY
-from src.dependencies import SessionDep
-from src.organisations import grants
-from src.organisations.dependencies import OrgContext, get_org_context
+from src.commerce.constants import (
+    CATALOGUE_MANAGE_KEY,
+    SELL_KEY,
+    SETTINGS_MANAGE_KEY,
+    SHOPKEEPER_APP,
+)
+from src.dependencies import SessionDep, TokenDep
+from src.organisations import grants, service
+from src.organisations.dependencies import (
+    ORGANISATION_HEADER,
+    OrgContext,
+    bound_organisation,
+    resolve_org_caller,
+    resolve_org_context,
+)
 from src.organisations.exceptions import OrganisationPermissionError
 
 logger = logging.getLogger(__name__)
+
+
+async def get_commerce_org_context(
+    session: SessionDep,
+    token: TokenDep,
+    organisation: Annotated[
+        str | None,
+        Header(
+            alias=ORGANISATION_HEADER,
+            description=(
+                "Id of the organisation the request acts for. The caller must be "
+                "an active member, signed in with an account or the Shop Keeper app."
+            ),
+        ),
+    ] = None,
+) -> AsyncGenerator[OrgContext]:
+    """``get_org_context`` that also admits a Shop Keeper app session (ADR-0063).
+
+    An app session is refused unless the organisation is entitled to the Shop Keeper
+    app as well as to commerce (checked after membership, so outsiders learn nothing).
+    Any other app's token stays 401 (``resolve_org_caller``). Account sessions behave
+    as before.
+    """
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    user, token_app = await resolve_org_caller(session, credentials, SHOPKEEPER_APP)
+    context = await resolve_org_context(session, user, organisation)
+    if token_app is not None:
+        await service.require_app_enabled(
+            session, organisation_id=context.organisation_id, app_key=token_app
+        )
+    context = replace(context, session_app=token_app)
+    with bound_organisation(context.organisation.id):
+        yield context
 
 
 def require_commerce_permission(
@@ -31,7 +77,7 @@ def require_commerce_permission(
 
     async def dependency(
         session: SessionDep,
-        context: Annotated[OrgContext, Depends(get_org_context)],
+        context: Annotated[OrgContext, Depends(get_commerce_org_context)],
     ) -> OrgContext:
         if not await grants.has_org_permission(
             session, membership=context.membership, permission_key=permission_key

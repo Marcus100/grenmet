@@ -3710,6 +3710,16 @@ export type { ClockSiteIssued } from "./ClockSiteIssued.js";
 export type { ClockSitePublic } from "./ClockSitePublic.js";
 export type { ClockSitesPublic } from "./ClockSitesPublic.js";
 export type {
+  CommerceListMyOrganisationsOptions,
+  CommerceListMyOrganisationsResponse,
+  CommerceListMyOrganisationsResponses,
+  CommerceListMyOrganisationsStatus200,
+  CommerceListMyOrganisationsStatus401,
+  CommerceListMyOrganisationsStatus403,
+  CommerceListMyOrganisationsStatus422,
+} from "./CommerceListMyOrganisations.js";
+export type { CommerceMyOrganisation } from "./CommerceMyOrganisation.js";
+export type {
   CommerceOrgAddPriceBody,
   CommerceOrgAddPriceHeaders,
   CommerceOrgAddPriceOptions,

@@ -21,6 +21,13 @@
   - Owners and admins hold them implicitly. No role bundle grants them yet.
 - Access uses `grants.has_org_permission` (`dependencies.py`), which also requires the `commerce` entitlement row. `commerce` is not in `entitlements.PRODUCTS` (ADR-0029). Only a direct `org.organisation_app` row enables an organisation today.
 - Writes that create something require `Idempotency-Key` (ADR-0026). Units also take a client ID.
+- **Shop Keeper app sessions (slice 9):** `get_commerce_org_context` (`dependencies.py`)
+  admits an account session, or a `shopkeeper` app session (`app.shopkeeper.access`). An app
+  session also needs the organisation entitled to `shopkeeper` (`org.organisation_app`), or it is
+  refused with 403. Any other app's token is 401.
+- `GET /api/v1/commerce/me/organisations` (`me_router.py`, `commerceListMyOrganisations`): the
+  caller's own active memberships in active organisations entitled to commerce, with the role.
+  An app session sees only organisations also entitled to `shopkeeper`. Names no other organisation.
 - VAT: `vat.py` is pure integer arithmetic. Line VAT is round(price x rate / (1 + rate)), half up. Receipts show none unless registered and not zero-rated. Receipts do not exist yet (#2517).
 
 ## Invariants
@@ -41,4 +48,4 @@ Stock ledger, till sessions, sales and receipts, credit, devices, links and trad
 - Duplicate favourite positions are allowed (the grid breaks ties by name).
 
 ## Tests
-`tests/commerce/`: routes and price rules (`test_catalogue_routes.py`), units and barcodes (`test_units_barcodes.py`), favourites and settings (`test_favourites_and_settings.py`), key enforcement (`test_permissions.py`), VAT arithmetic and property tests (`test_vat.py`), tenancy inventory and a cross-organisation case per `/commerce/org` operation (`test_tenancy.py`; add a row to `OPERATIONS` for each new route), trigger and erasure cascade (`test_price_append_only.py`).
+`tests/commerce/`: routes and price rules (`test_catalogue_routes.py`), units and barcodes (`test_units_barcodes.py`), favourites and settings (`test_favourites_and_settings.py`), key enforcement (`test_permissions.py`), VAT arithmetic and property tests (`test_vat.py`), tenancy inventory and a cross-organisation case per `/commerce/org` operation (`test_tenancy.py`; add a row to `OPERATIONS` for each new route), trigger and erasure cascade (`test_price_append_only.py`), the picker and app-session rules (`test_shop_session.py`).

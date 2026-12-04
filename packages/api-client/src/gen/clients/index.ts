@@ -278,6 +278,7 @@ export { casesUpdateCase } from "./casesUpdateCase.js";
 export { casesUpdateContributingFactor } from "./casesUpdateContributingFactor.js";
 export { casesUpdateInvestigation } from "./casesUpdateInvestigation.js";
 export { casesWaiveInvestigation } from "./casesWaiveInvestigation.js";
+export { commerceListMyOrganisations } from "./commerceListMyOrganisations.js";
 export { commerceOrgAddPrice } from "./commerceOrgAddPrice.js";
 export { commerceOrgAddUnit } from "./commerceOrgAddUnit.js";
 export { commerceOrgCreateProduct } from "./commerceOrgCreateProduct.js";

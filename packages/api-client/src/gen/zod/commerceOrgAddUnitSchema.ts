@@ -15,7 +15,7 @@ export const commerceOrgAddUnitHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null()])
   .optional()
   .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
+    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
   );
 
 export const commerceOrgAddUnitHeaderIdempotencyKeySchema = z
@@ -79,7 +79,7 @@ export const commerceOrgAddUnitHeadersSchema = z.object({
     .union([z.string(), z.null()])
     .optional()
     .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
+      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
     ),
   "Idempotency-Key": z
     .union([z.string().max(255), z.null()])

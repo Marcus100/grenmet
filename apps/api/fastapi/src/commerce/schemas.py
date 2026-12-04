@@ -26,6 +26,7 @@ from src.commerce.constants import (
     Currency,
 )
 from src.models import BaseModel, UtcDateTime
+from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
 
 #: A price may start up to a year back (late entry of a price change) or five
@@ -163,6 +164,14 @@ class ProductPublic(BaseModel):
     #: NULL when the product is not a favourite.
     favourite_position: int | None
     created_at: UtcDateTime
+
+
+class CommerceMyOrganisation(BaseModel):
+    """An organisation the caller belongs to and may use commerce in (the picker)."""
+
+    id: str
+    name: str
+    role: MembershipRole
 
 
 class BarcodeLookupPublic(BaseModel):

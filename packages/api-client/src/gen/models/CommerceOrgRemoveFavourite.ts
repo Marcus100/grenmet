@@ -18,7 +18,7 @@ export type CommerceOrgRemoveFavouritePath = {
 
 export type CommerceOrgRemoveFavouriteHeaders = {
   /**
-   * @description Id of the organisation the request acts for. The caller must be an active member.
+   * @description Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.
    */
   "X-Barrels-Organisation"?: string | null;
 };

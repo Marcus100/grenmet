@@ -25,6 +25,7 @@ from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
 ORG_PREFIX = "/api/v1/commerce/org"
+ME_PREFIX = "/api/v1/commerce/me"
 PRODUCT_ID = "{product_id}"
 VICTIM_PRODUCT_PATH = f"{ORG_PREFIX}/products/{PRODUCT_ID}"
 BARCODE = "{barcode}"
@@ -32,14 +33,16 @@ VICTIM_BARCODE = "5000112637922"
 VICTIM_UNIT_ID = "0b6f7a52-6a0e-4b8e-9f63-2f0c5e7d1a11"
 BARCODE_PATH = f"{ORG_PREFIX}/barcodes/{BARCODE}"
 
-#: Every /commerce/org operation -> a valid body for writes (None for reads).
-#: Adding a route without a row here fails test_every_org_operation_is_covered.
+#: Every /commerce/org and /commerce/me operation -> a valid body for writes (None for
+#: reads). Adding a route without a row here fails test_every_org_operation_is_covered.
+#: The /commerce/me rows name no organisation, so the header case below skips them.
 OPERATIONS: dict[tuple[str, str], dict[str, Any] | None] = {
     ("get", f"{ORG_PREFIX}/products"): None,
     ("post", f"{ORG_PREFIX}/products"): {"name": "Harness", "base_unit": "each"},
     ("get", VICTIM_PRODUCT_PATH): None,
     ("get", f"{VICTIM_PRODUCT_PATH}/prices"): None,
     ("post", f"{VICTIM_PRODUCT_PATH}/prices"): {"amount_minor": 100},
+    ("get", f"{ME_PREFIX}/organisations"): None,
     ("patch", VICTIM_PRODUCT_PATH): {"zero_rated": True},
     ("get", f"{VICTIM_PRODUCT_PATH}/units"): None,
     ("post", f"{VICTIM_PRODUCT_PATH}/units"): {
@@ -54,6 +57,9 @@ OPERATIONS: dict[tuple[str, str], dict[str, Any] | None] = {
     ("get", f"{ORG_PREFIX}/favourites"): None,
     ("get", f"{ORG_PREFIX}/settings"): None,
     ("put", f"{ORG_PREFIX}/settings"): {"vat_registered": False},
+}
+ORG_OPERATIONS = {
+    key: body for key, body in OPERATIONS.items() if key[1].startswith(ORG_PREFIX)
 }
 
 
@@ -74,7 +80,7 @@ def test_every_org_operation_is_covered() -> None:
     found = {
         (method, path)
         for path, item in spec["paths"].items()
-        if path.startswith(ORG_PREFIX)
+        if path.startswith((ORG_PREFIX, ME_PREFIX))
         for method in item
         if method in {"get", "post", "put", "patch", "delete"}
     }
@@ -124,7 +130,7 @@ async def test_other_organisations_product_answers_404(
     assert resp.status_code == 404, f"{method} {url}: {resp.status_code} {resp.text}"
 
 
-@pytest.mark.parametrize(("method", "path"), list(OPERATIONS))
+@pytest.mark.parametrize(("method", "path"), list(ORG_OPERATIONS))
 async def test_naming_another_organisation_in_the_header_answers_404(
     method: str,
     path: str,

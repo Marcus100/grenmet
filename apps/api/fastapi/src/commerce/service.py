@@ -19,7 +19,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 
 from src.commerce import schemas
-from src.commerce.constants import DEFAULT_STANDARD_RATE_BP, Currency
+from src.commerce.constants import APP_KEY, DEFAULT_STANDARD_RATE_BP, Currency
 from src.commerce.exceptions import (
     BarcodeNotFoundError,
     BarcodeTakenError,
@@ -29,6 +29,13 @@ from src.commerce.exceptions import (
     ProductNotFoundError,
 )
 from src.commerce.models import OrganisationSettings, Price, Product, ProductUnit
+from src.organisations.models import (
+    Membership,
+    MembershipStatus,
+    OrganisationApp,
+    OrganisationStatus,
+    PlatformOrganisation,
+)
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
@@ -195,6 +202,41 @@ async def list_prices(
         .limit(page.limit)
     )
     return list(result.all()), int(total or 0)
+
+
+async def list_my_organisations(
+    session: AsyncSession, user_id: uuid.UUID, *, app_key: str | None
+) -> list[tuple[PlatformOrganisation, str]]:
+    """The organisations the user is an active member of, entitled to commerce, with
+    the user's role. ``app_key`` (a Shop Keeper app session) also requires the
+    organisation to be entitled to that app. Filtered in SQL, sorted by name."""
+    query = (
+        select(PlatformOrganisation, Membership.role)
+        .join(Membership, Membership.organisation_id == PlatformOrganisation.id)
+        .join(
+            OrganisationApp,
+            (OrganisationApp.organisation_id == PlatformOrganisation.id)
+            & (OrganisationApp.app_key == APP_KEY)
+            & OrganisationApp.enabled.is_(True),
+        )
+        .where(
+            Membership.user_id == user_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
+        )
+    )
+    if app_key is not None:
+        app_entitlement = aliased(OrganisationApp)
+        query = query.join(
+            app_entitlement,
+            (app_entitlement.organisation_id == PlatformOrganisation.id)
+            & (app_entitlement.app_key == app_key)
+            & app_entitlement.enabled.is_(True),
+        )
+    rows = await session.execute(
+        query.order_by(PlatformOrganisation.name, PlatformOrganisation.id)
+    )
+    return [(organisation, role) for organisation, role in rows.all()]
 
 
 async def set_zero_rated(
