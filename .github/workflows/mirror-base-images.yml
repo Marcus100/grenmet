@@ -120,50 +120,159 @@ jobs:
       # This job holds the write token and runs no repository code. The plan is
       # data, re-validated here: sources must be Docker Hub, targets must be under
       # <owner>/base/.
+      #
+      # Docker Hub counts every manifest GET against the account's pull limit
+      # (issue #2509: "429 Too Many Requests ... pull rate limit for Docker
+      # Personal" with the login in place), but not HEAD requests. So the step:
+      # - copies pinned digests first (builds need them; floating tags only feed
+      #   Dependabot and `bump`);
+      # - reads a floating tag's upstream digest with HEAD and skips the copy when
+      #   the mirror already holds it (issue #2019: unchanged images cost nothing);
+      # - retries a failed copy a bounded number of times with backoff, but stops
+      #   calling Docker Hub after a 429, since the limit window is hours long;
+      # - ends with one error per pinned digest it could not mirror, naming the
+      #   image and the fix. A floating tag it could not refresh is a warning.
       - name: Copy images by digest
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          COPY_ATTEMPTS: "3"
+          COPY_BACKOFF_SECONDS: "20"
         run: |
           set -euo pipefail
           owner="${OWNER,,}"
           source_re='^docker\.io/[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})$'
           target_re="^ghcr\\.io/${owner}/base/[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\$"
-          rows="$(jq -r '.[] | [.kind, .source, .target, (.digest // "")] | @tsv' <<<"$OPERATIONS")"
-          failed=0
+          accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+          rows="$(jq -r 'sort_by(.kind != "pinned") | .[] | [.kind, .source, .target, (.digest // "")] | @tsv' <<<"$OPERATIONS")"
+          limited=""
+          errors=()
+          warnings=()
           : > "$RUNNER_TEMP/targets.txt"
+
+          digest_of() {
+            docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null || true
+          }
+
+          # The digest a Docker Hub tag points at, read with HEAD so it does not
+          # count as a pull. Prints nothing when Docker Hub does not answer.
+          hub_digest() {
+            local reference="${1#docker.io/}" repository tag token headers
+            repository="${reference%:*}"
+            tag="${reference##*:}"
+            token="$(printf 'user = "%s:%s"\n' "$DOCKERHUB_USERNAME" "$DOCKERHUB_TOKEN" |
+              curl -fsS --retry 2 -K - "https://auth.docker.io/token?service=registry.docker.io&scope=repository:${repository}:pull" |
+              jq -r '.token // empty')" || return 0
+            [ -n "$token" ] || return 0
+            headers="$(curl -fsSI --retry 2 -H "Authorization: Bearer ${token}" -H "Accept: ${accept}" \
+              "https://registry-1.docker.io/v2/${repository}/manifests/${tag}")" || return 0
+            awk 'tolower($1) == "ratelimit-remaining:" { print $2 }' <<<"${headers//$'\r'/}" > "$RUNNER_TEMP/hub-remaining"
+            awk 'tolower($1) == "docker-content-digest:" { print $2 }' <<<"${headers//$'\r'/}"
+          }
+
+          # Returns 0 when copied, 2 on a Docker Hub pull limit, 1 otherwise.
+          copy() {
+            local attempt output
+            for ((attempt = 1; attempt <= COPY_ATTEMPTS; attempt++)); do
+              # Copying an image index with no changes keeps its digest, which is
+              # what keeps the pins in the Dockerfiles valid.
+              if output="$(docker buildx imagetools create --tag "$2" "$1" 2>&1)"; then
+                return 0
+              fi
+              printf '%s\n' "$output" >&2
+              if grep -qiE 'toomanyrequests|429 Too Many Requests' <<<"$output"; then
+                return 2
+              fi
+              if ((attempt < COPY_ATTEMPTS)); then
+                echo "retry    $2 in $((attempt * COPY_BACKOFF_SECONDS))s (attempt $((attempt + 1)) of ${COPY_ATTEMPTS})"
+                sleep "$((attempt * COPY_BACKOFF_SECONDS))"
+              fi
+            done
+            return 1
+          }
+
+          problem() {  # kind, message
+            if [ "$1" = pinned ]; then errors+=("$2"); else warnings+=("$2"); fi
+          }
+
           while IFS=$'\t' read -r kind source target digest; do
             [[ "$source" =~ $source_re ]] || { echo "::error::Refusing source $source"; exit 1; }
             [[ "$target" =~ $target_re ]] || { echo "::error::Refusing target $target"; exit 1; }
-            echo "$target" >> "$RUNNER_TEMP/targets.txt"
+            have="$(digest_of "$target")"
             if [ "$kind" = pinned ]; then
               want="$digest"
-              have="$(docker buildx imagetools inspect "$target" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
-              if [ "$have" = "$want" ]; then
-                echo "present  $target"
-                continue
-              fi
+            elif [ -n "$limited" ]; then
+              want=""
             else
-              want="$(docker buildx imagetools inspect "$source" --format '{{.Manifest.Digest}}')"
+              want="$(hub_digest "$source")"
+              # HEAD unavailable: fall back to a GET, which counts as a pull.
+              [ -n "$want" ] || want="$(digest_of "$source")"
             fi
-            # Copying an image index with no changes keeps its digest, which is
-            # what keeps the pins in the Dockerfiles valid.
-            docker buildx imagetools create --tag "$target" "$source"
-            got="$(docker buildx imagetools inspect "$target" --format '{{.Manifest.Digest}}')"
+            if [ -n "$want" ] && [ "$have" = "$want" ]; then
+              echo "$target" >> "$RUNNER_TEMP/targets.txt"
+              echo "present  $target"
+              continue
+            fi
+            if [ -n "$limited" ]; then
+              problem "$kind" "$source -> $target: not copied, Docker Hub pull limit reached earlier in this run"
+              continue
+            fi
+            if [ -z "$want" ]; then
+              problem "$kind" "$source -> $target: Docker Hub did not return a digest for the tag"
+              continue
+            fi
+            status=0
+            copy "$source" "$target" || status=$?
+            if [ "$status" = 2 ]; then
+              limited="$source"
+              problem "$kind" "$source -> $target: Docker Hub answered 429 Too Many Requests (pull limit of the logged-in account)"
+              continue
+            elif [ "$status" != 0 ]; then
+              problem "$kind" "$source -> $target: copy failed after ${COPY_ATTEMPTS} attempts (see the log above)"
+              continue
+            fi
+            got="$(digest_of "$target")"
             if [ "$got" != "$want" ]; then
-              echo "::error::$target is $got, expected $want"
-              failed=1
+              # A changed digest means the copy altered the image: always an error.
+              errors+=("$target is ${got:-missing}, expected $want")
             else
+              echo "$target" >> "$RUNNER_TEMP/targets.txt"
               echo "copied   $target $got"
             fi
           done <<<"$rows"
-          exit "$failed"
+
+          if [ -s "$RUNNER_TEMP/hub-remaining" ]; then
+            echo "Docker Hub pulls left (count;w=window in seconds): $(cat "$RUNNER_TEMP/hub-remaining")"
+          fi
+          fix="Fix: re-run this workflow (Actions > Mirror base images > Re-run failed jobs) once the Docker Hub limit window has passed (the 'Docker Hub pulls left' log line shows the window; it can be hours), or wait for the nightly run at 04:23 UTC. Builds that pin a missing digest fail with 'manifest unknown' until it is mirrored."
+          if [ -z "$limited" ]; then
+            fix="Fix: re-run this workflow once; if it fails again, open an issue with this log (docs/operations/ci-base-images.md, 'When the mirror is stale or broken')."
+          fi
+          if [ "${#errors[@]}" -gt 0 ] || [ "${#warnings[@]}" -gt 0 ]; then
+            {
+              echo "### Not mirrored"
+              for line in "${errors[@]}"; do echo "- error: $line"; done
+              for line in "${warnings[@]}"; do echo "- warning (floating tag, refreshed next run): $line"; done
+              echo
+              echo "$fix"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          for line in "${warnings[@]}"; do echo "::warning title=Mirror tag not refreshed::$line"; done
+          for line in "${errors[@]}"; do echo "::error title=Base image not mirrored::$line. $fix"; done
+          [ "${#errors[@]}" -eq 0 ]
       # New GHCR packages start private, and GitHub has no API to publish a package
       # of a personal account. Private packages cannot be pulled anonymously, so this
       # fails the run until the owner has made each package public (once per package).
+      # It also runs after a failed copy, for the targets the copy step did mirror
+      # (only those are in targets.txt).
       - name: Verify the packages are public
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           accept='application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json'
           private=()
           declare -A seen=()
+          [ -f "$RUNNER_TEMP/targets.txt" ] || { echo "The copy step did not run; nothing to verify."; exit 0; }
           while read -r target; do
             repository="${target%:*}"
             repository="${repository#ghcr.io/}"
