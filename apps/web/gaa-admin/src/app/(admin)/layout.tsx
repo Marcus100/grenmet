@@ -3,7 +3,7 @@ import { SessionUserProvider } from "@barrelsgd/auth";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getAuthConfig } from "@/lib/auth-config";
-import { profileImageUrl } from "@/lib/profile-image";
+import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
 import {
   authApiFetch,
@@ -26,6 +26,7 @@ export default async function AdminLayout({
   }
 
   let user: SessionUserPublic | undefined;
+  let avatar: string | undefined;
   let mfaDetail: string | undefined;
   try {
     const response = await exchangeSessionForAccessToken(sessionToken);
@@ -34,6 +35,11 @@ export default async function AdminLayout({
       accessToken: response.access_token,
     });
     user = response.user;
+    avatar = await ownProfileImageUrl(
+      response.user.id,
+      response.access_token,
+      authApiFetch
+    );
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.
     if (
@@ -76,7 +82,7 @@ export default async function AdminLayout({
     <SessionUserProvider user={user}>
       <AppShell
         user={{
-          avatar: profileImageUrl(user.id),
+          avatar,
           email: user.email,
           name: user.full_name ?? user.email,
         }}
