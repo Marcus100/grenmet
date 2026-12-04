@@ -634,6 +634,44 @@ Checked against the migration and the model on `dev` (revision, columns, `downgr
 and the status values above). The four behaviours of the old code are as reported by
 the review of #1953 and were not re-run against an old image.
 
+### Reverting the WiPay migrations (payments)
+
+Migrations `paymentswipay20261121` (WiPay provider, merchant accounts, provider checks)
+and `paymentswipaypin20261129` (the configuration pin) add the WiPay schema. Their `downgrade()`
+does not drop or narrow recorded work: before any DDL it counts WiPay payments, WiPay
+ledger entries, merchant accounts and booking payment links (`bookings.profile`
+`deposit_payment_link`). If any count is above zero it stops with
+`Downgrade refused, nothing was changed. Found: ...` and the transaction rolls back, so
+the database is left as it was. The rehearsal is `tests/payments/test_wipay_migration_rollback.py`.
+
+With no WiPay data the downgrade runs and restores the narrower provider checks, so the
+previous image runs against the schema again.
+
+**If a WiPay payment exists, do not force the downgrade.** Dropping `provider_environment`,
+`merchant_config_version` and the merchant table would erase the record of what was
+charged, under which configuration and to which business. Prefer a forward fix over a
+schema rollback. Operator procedure:
+
+1. Rehearse on staging: `alembic downgrade paymentswipay20261121` (this runs the pin
+   downgrade). With WiPay rows present it must stop with the refusal above.
+2. Count the data in production before any rollback:
+
+   ```sql
+   SELECT
+     (SELECT count(*) FROM payments.intent WHERE provider = 'wipay') AS wipay_payments,
+     (SELECT count(*) FROM payments.ledger_entry WHERE provider = 'wipay') AS wipay_ledger,
+     (SELECT count(*) FROM payments.merchant_account) AS merchant_accounts,
+     (SELECT count(*) FROM bookings.profile WHERE deposit_payment_link IS NOT NULL) AS payment_links;
+   ```
+
+3. If any count is above zero, tell the owner. Reconcile the rows by hand, or archive them
+   after a verified backup, and only then run the downgrade with the owner's go-ahead.
+   A payment made under an older merchant configuration answers 409 and is never checked
+   with the new secrets (docs/env.md, `PAYMENTS_WIPAY_RESPONSE_URL`).
+
+Checked against the two migrations on `dev` (the guard and the counts) and the rehearsal
+test. Not run against a production database.
+
 ### CMS migrations (Payload, database `gms_cms`)
 
 The `cms-migrate` service runs the Payload migrations in

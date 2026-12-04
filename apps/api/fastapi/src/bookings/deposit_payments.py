@@ -65,6 +65,7 @@ from .schemas import (
     BookingPaymentKind,
     BookingPaymentStatus,
     BookingPaymentSummary,
+    customer_payment_link,
 )
 
 logger = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ async def deposit_route(
         return BookingDepositRoute.WIPAY
     if stripe_available():
         return BookingDepositRoute.STRIPE_TEST
-    if profile.deposit_payment_link:
+    if customer_payment_link(profile.deposit_payment_link):
         return BookingDepositRoute.PAYMENT_LINK
     return BookingDepositRoute.NONE
 
@@ -674,7 +675,7 @@ async def start_deposit(
             actor=None,
             payload=_payload(booking, ProviderKey.MANUAL, customer_email, title),
         )
-        return profile.deposit_payment_link
+        return customer_payment_link(profile.deposit_payment_link)
     if route is BookingDepositRoute.NONE:
         # Asked for an online deposit with no rail (the rail changed after the amount was
         # set): fail the booking. No manual intent is silently created in its place.
@@ -740,8 +741,8 @@ def _summary(
         if intent is not None and intent.provider in ONLINE_PROVIDERS:
             link = checkout_url
         else:
-            # The business's own payment link, when it has one (manual intent).
-            link = payment_link
+            # The business's own payment link, when it passes the check (manual intent).
+            link = customer_payment_link(payment_link)
     else:
         status = BookingPaymentStatus.UNPAID
     return BookingPaymentSummary(

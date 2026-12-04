@@ -1,7 +1,10 @@
 """The business's deposit payment link on the provider allowlist (#1671 item 1). A new
 link on any other host is refused with a 422 that names the accepted providers. A
 stored link that is no longer listed is kept, flagged on the Studio profile, and never
-offered to a customer as the deposit checkout."""
+offered to a customer as the deposit checkout. Every customer-facing read goes through
+``customer_payment_link``, so a stored link that fails the check acts as no link."""
+
+import uuid
 
 import httpx
 import pytest
@@ -9,10 +12,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import deposit_payments
-from src.bookings.models import BookingProfile
-from src.bookings.schemas import link_host_allowed, normalise_payment_link
+from src.bookings.models import Booking, BookingProfile
+from src.bookings.schemas import (
+    customer_payment_link,
+    link_host_allowed,
+    normalise_payment_link,
+)
+from src.outbox import Outbox
 from src.payments.config import payments_settings
-from tests.bookings.test_deposits import _deposit_studio
+from tests.bookings.test_deposits import _book_deposit, _deposit_studio
 from tests.bookings.test_public_bookings import API, Studio, _studio
 
 ALLOWED = "https://paypal.me/salon"
@@ -159,11 +167,12 @@ async def test_re_sending_the_stored_off_list_link_is_kept_but_a_new_one_is_refu
     assert changed.status_code == 422, changed.text
 
 
-async def test_a_stored_link_off_the_list_is_still_the_deposit_checkout(
+async def test_a_stored_link_off_the_list_is_not_the_deposit_route(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    """Live businesses keep working: a link saved before the allowlist is still offered to
-    customers. Only the Studio flag (payment_link_host_allowed) shows it is off the list."""
+    """A link saved before it fell off the allowlist is not offered to customers (the
+    security review of #2579): the route falls through to none, and only the Studio flag
+    (payment_link_host_allowed) shows the business the link needs replacing."""
     studio = await _deposit_studio(db_async, async_client, deposit_payment_link=ALLOWED)
     await _store_link(db_async, studio.org_id, STORED_OFF_LIST)
     profile = await db_async.scalar(
@@ -171,7 +180,7 @@ async def test_a_stored_link_off_the_list_is_still_the_deposit_checkout(
     )
     assert profile is not None
     route = await deposit_payments.deposit_route(db_async, profile)
-    assert route is deposit_payments.BookingDepositRoute.PAYMENT_LINK
+    assert route is deposit_payments.BookingDepositRoute.NONE
     response = await async_client.get(f"{API}/org/profile", headers=studio.headers)
     assert response.json()["payment_link_host_allowed"] is False
 
@@ -249,3 +258,143 @@ def test_the_host_check_refuses_parser_differentials(link: str) -> None:
 )
 def test_the_host_check_accepts_the_listed_host_in_any_case(link: str) -> None:
     assert link_host_allowed(link) is True
+
+
+# --- ports and IP literals (#1671 item 1): the listed name on any other door -------
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://paypal.me:8443/salon",  # a port other than the default 443
+        "https://paypal.com:80/pay",
+        "https://paypal.me:0/salon",
+    ],
+)
+def test_a_non_default_port_is_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+def test_the_default_https_port_is_accepted() -> None:
+    assert link_host_allowed("https://paypal.me:443/salon") is True
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://203.0.113.5/pay",  # an IPv4 literal
+        "https://2130706433/pay",  # a single number inet_aton reads as an address
+        "https://[2001:db8::1]/pay",  # an IPv6 literal
+        "https://user@203.0.113.5/pay",
+    ],
+)
+def test_an_ip_literal_is_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+# --- the security review of #2579: a stored link that fails the check is no link ---------
+
+#: Stored links (saved before the check, or edited in the database) that must never reach
+#: a customer: a wrong port, an address, a name removed from the list, plain http, an
+#: empty port, a suffix trick, a punycode look-alike.
+STORED_BAD = [
+    "https://paypal.me:8443/salon",
+    "https://203.0.113.5/salon",
+    "https://removed.example.test/salon",
+    "http://paypal.me/salon",
+    "https://paypal.me:/salon",
+    "https://evilpaypal.com/salon",
+    "https://2130706433/salon",
+    "https://xn--pypal-4ve.com/salon",
+]
+
+
+@pytest.mark.parametrize("link", STORED_BAD)
+def test_customer_payment_link_refuses_a_stored_link_off_the_check(link: str) -> None:
+    assert customer_payment_link(link) is None
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://paypal.me/salon",
+        "https://PayPal.ME/salon",
+        "https://paypal.me:443/salon",  # the default https port
+        "https://www.paypal.com/pay",  # a true subdomain of a listed host
+        "https://gdsb.wipayfinancial.com/pay",
+    ],
+)
+def test_customer_payment_link_returns_a_link_that_passes(link: str) -> None:
+    assert customer_payment_link(link) == link
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://paypal.me./salon",  # trailing dot
+        "https://0x7f.1/pay",  # hex
+        "https://0177.0.0.1/pay",  # octal
+        "https://3232235777/pay",  # decimal
+        "https://paypal.me:443:443/x",  # a doubled port
+    ],
+)
+def test_numeric_and_dotted_hosts_are_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+@pytest.mark.parametrize("link", STORED_BAD)
+async def test_a_stored_link_off_the_check_is_no_deposit_route(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, link: str
+) -> None:
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=ALLOWED)
+    await _store_link(db_async, studio.org_id, link)
+    profile = await db_async.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == studio.org_id)
+    )
+    assert profile is not None
+    route = await deposit_payments.deposit_route(db_async, profile)
+    assert route is deposit_payments.BookingDepositRoute.NONE
+
+
+@pytest.mark.parametrize("link", STORED_BAD[:3])
+async def test_a_stored_bad_link_is_not_in_the_booking_creation_response(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, link: str
+) -> None:
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=ALLOWED)
+    await _store_link(db_async, studio.org_id, link)
+    # With no online route the booking takes no deposit, so no email proof is asked.
+    body = await _book_deposit(async_client, studio, db=db_async, verify=False)
+    assert link not in str(body)
+    assert body["booking"]["payment"] is None
+    assert body.get("checkout_url") is None
+
+
+@pytest.mark.parametrize("link", STORED_BAD[:3])
+async def test_a_stored_bad_link_is_in_no_summary_and_no_email(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, link: str
+) -> None:
+    """Booked while the link was good (a checkout), then the link falls off the list: the
+    manage summary, the owing list and every email carry no trace of it."""
+    studio = await _deposit_studio(db_async, async_client, deposit_payment_link=ALLOWED)
+    receipt = await _book_deposit(async_client, studio, db=db_async)
+    booking = await db_async.get(Booking, uuid.UUID(receipt["booking"]["id"]))
+    assert booking is not None
+    before = await deposit_payments.payment_summaries(db_async, [booking])
+    assert before[booking.id] is not None
+    assert before[booking.id].checkout_url == ALLOWED  # the good link is offered
+    await _store_link(db_async, studio.org_id, link)
+    after = await deposit_payments.payment_summaries(db_async, [booking])
+    assert after[booking.id] is not None
+    assert after[booking.id].checkout_url is None
+    single = await deposit_payments.payment_summary(
+        db_async, booking, payment_link=link
+    )
+    assert single is not None
+    assert single.checkout_url is None
+    outbox = list(
+        await db_async.scalars(
+            select(Outbox).where(Outbox.organisation_id == studio.org_id)
+        )
+    )
+    assert outbox, "the booking should have queued mail"
+    assert all(link not in str(row.payload) for row in outbox)
