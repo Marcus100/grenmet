@@ -27,7 +27,7 @@
     "@fullcalendar/react": "catalog:",
     "@sentry/nextjs": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
-    "@tanstack/react-form": "^1.33.5",
+    "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@turf/boolean-point-in-polygon": "catalog:",
