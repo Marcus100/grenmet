@@ -58,7 +58,7 @@ This site takes no bookings and has no server code: it is a static export
   `ONLINE_BOOKING_URL` in `src/data/site.ts` when it is set, else the Acuity page
   (`BOOKING_URL`). Both open in a new tab. Since 4 Dec 2026 `ONLINE_BOOKING_URL`
   is temporarily the Acuity scheduling page (owner); it returns to
-  `https://bookings.barrels.gd/babydoll-beauty-bar` later. The remaining
+  `https://bookings.barrels.gd/babydoll-beauty-bar` at the January 2027 relaunch. The remaining
   go-live steps are in `docs/operations/babydoll-cutover.md`.
 - **Old addresses:** `/book` redirects to the booking page and `/booking/*` to
   `/contact`, in `public/_redirects` (Cloudflare Pages) and `vercel.json`

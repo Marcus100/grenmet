@@ -7,7 +7,7 @@ export const BOOKING_URL = "https://babydollgnd.as.me";
 /**
  * Where every Book button goes. Temporarily the studio's Acuity scheduling
  * page (owner, 4 Dec 2026); it goes back to the studio's page on the Barrels
- * bookings site (https://bookings.barrels.gd/babydoll-beauty-bar) later. If it is ever set to null, every Book button opens the
+ * bookings site (https://bookings.barrels.gd/babydoll-beauty-bar) at the January 2027 relaunch. If it is ever set to null, every Book button opens the
  * Acuity page above instead. This site itself takes no bookings: it is static.
  * When you change it, also change the /book redirect in public/_redirects and
  * vercel.json, which point at the same address.
