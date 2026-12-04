@@ -143,6 +143,7 @@ jobs:
           owner="${OWNER,,}"
           source_re='^docker\.io/[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})$'
           target_re="^ghcr\\.io/${owner}/base/[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\$"
+          digest_re='^sha256:[0-9a-f]{64}$'
           accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
           rows="$(jq -r 'sort_by(.kind != "pinned") | .[] | [.kind, .source, .target, (.digest // "")] | @tsv' <<<"$OPERATIONS")"
           limited=""
@@ -164,10 +165,17 @@ jobs:
               curl -fsS --retry 2 -K - "https://auth.docker.io/token?service=registry.docker.io&scope=repository:${repository}:pull" |
               jq -r '.token // empty')" || return 0
             [ -n "$token" ] || return 0
-            headers="$(curl -fsSI --retry 2 -H "Authorization: Bearer ${token}" -H "Accept: ${accept}" \
+            # The bearer token goes on stdin too, so it never shows in the process list.
+            headers="$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
+              curl -fsSI --retry 2 -K - -H "Accept: ${accept}" \
               "https://registry-1.docker.io/v2/${repository}/manifests/${tag}")" || return 0
             awk 'tolower($1) == "ratelimit-remaining:" { print $2 }' <<<"${headers//$'\r'/}" > "$RUNNER_TEMP/hub-remaining"
             awk 'tolower($1) == "docker-content-digest:" { print $2 }' <<<"${headers//$'\r'/}"
+          }
+
+          # Prints its argument only when it is a well-formed sha256 digest.
+          valid_digest() {
+            if [[ "$1" =~ $digest_re ]]; then printf '%s' "$1"; fi
           }
 
           # Returns 0 when copied, 2 on a Docker Hub pull limit, 1 otherwise.
@@ -200,13 +208,14 @@ jobs:
             [[ "$target" =~ $target_re ]] || { echo "::error::Refusing target $target"; exit 1; }
             have="$(digest_of "$target")"
             if [ "$kind" = pinned ]; then
+              [[ "$digest" =~ $digest_re ]] || { echo "::error::Refusing digest $digest for $source"; exit 1; }
               want="$digest"
             elif [ -n "$limited" ]; then
               want=""
             else
-              want="$(hub_digest "$source")"
-              # HEAD unavailable: fall back to a GET, which counts as a pull.
-              [ -n "$want" ] || want="$(digest_of "$source")"
+              want="$(valid_digest "$(hub_digest "$source")")"
+              # HEAD unavailable or malformed: fall back to a GET, which counts as a pull.
+              [ -n "$want" ] || want="$(valid_digest "$(digest_of "$source")")"
             fi
             if [ -n "$want" ] && [ "$have" = "$want" ]; then
               echo "$target" >> "$RUNNER_TEMP/targets.txt"

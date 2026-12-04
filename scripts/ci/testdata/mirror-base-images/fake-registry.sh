@@ -6,6 +6,7 @@
 #   $STATE/limit/<key>  copying this source answers 429 Too Many Requests
 #   $STATE/flaky/<key>  copying this source fails this many more times
 #   $STATE/mutate/<key> copying this source stores this digest instead
+#   $STATE/badhead/<key> HEAD for this tag answers this Docker-Content-Digest
 #   $STATE/calls        one line per registry call, for the assertions
 set -u
 key() { printf '%s' "$1" | tr '/:@' '___'; }
@@ -26,8 +27,9 @@ if [ "$(basename "$0")" = curl ]; then
     https://registry-1.docker.io/v2/*)
       path="${url#https://registry-1.docker.io/v2/}"
       reference="docker.io/${path%/manifests/*}:${path##*/manifests/}"
-      echo "head $reference" >> "$STATE/calls"
+      echo "head $reference args=$* stdin=$(cat)" >> "$STATE/calls"
       digest="$(digest_for "$reference")" || exit 22
+      [ -f "$STATE/badhead/$(key "$reference")" ] && digest="$(cat "$STATE/badhead/$(key "$reference")")"
       [ -n "$digest" ] || exit 22
       printf 'HTTP/1.1 200 OK\r\ndocker-content-digest: %s\r\nratelimit-remaining: 87;w=21600\r\n\r\n' "$digest"
       ;;

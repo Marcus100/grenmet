@@ -33,6 +33,7 @@ const RUN_START = "        run: |\n";
 const STEP_INDENT = 10;
 const HUB_USER = "hub-test-user-01";
 const HUB_SECRET = "hub-test-token-01";
+const HUB_BEARER = "fake-hub-bearer-01";
 
 const OLD = `sha256:${"a".repeat(64)}`;
 const NEW = `sha256:${"b".repeat(64)}`;
@@ -47,6 +48,7 @@ const TAG_WARNING =
   /::warning title=Mirror tag not refreshed::docker\.io\/library\/node:24-alpine -> .*429 Too Many Requests/u;
 const REFUSED_SOURCE = /::error::Refusing source ghcr\.io\/evil\/node:24/u;
 const REFUSED_TARGET = /::error::Refusing target ghcr\.io\/someone\/node:24/u;
+const REFUSED_DIGEST = /::error::Refusing digest sha256:nothex/u;
 const PULLS_LEFT =
   /Docker Hub pulls left \(count;w=window in seconds\): 87;w=21600/u;
 const DIGEST_CHANGED =
@@ -101,13 +103,13 @@ function track(name, tag) {
  */
 function run(
   operations,
-  { refs = {}, limit = [], flaky = {}, mutate = {} } = {}
+  { refs = {}, limit = [], flaky = {}, mutate = {}, badhead = {} } = {}
 ) {
   const root = mkdtempSync(join(tmpdir(), "mirror-base-images-"));
   const state = join(root, "state");
   const bin = join(root, "bin");
   const temp = join(root, "runner-temp");
-  for (const directory of ["ref", "limit", "flaky", "mutate"]) {
+  for (const directory of ["ref", "limit", "flaky", "mutate", "badhead"]) {
     mkdirSync(join(state, directory), { recursive: true });
   }
   mkdirSync(bin);
@@ -124,6 +126,9 @@ function run(
   }
   for (const [source, times] of Object.entries(flaky)) {
     writeFileSync(join(state, "flaky", key(source)), `${times}\n`);
+  }
+  for (const [reference, value] of Object.entries(badhead)) {
+    writeFileSync(join(state, "badhead", key(reference)), `${value}\n`);
   }
   for (const [source, digest] of Object.entries(mutate)) {
     writeFileSync(join(state, "mutate", key(source)), `${digest}\n`);
@@ -177,7 +182,11 @@ test("an unchanged mirror makes no Docker Hub pulls (#2019)", {
   });
   assert.equal(result.status, 0, result.output);
   assert.deepEqual(hubGets(result.calls), [], result.calls.join("\n"));
-  assert.ok(result.calls.includes("head docker.io/library/node:24-alpine"));
+  assert.ok(
+    result.calls.some((call) =>
+      call.startsWith("head docker.io/library/node:24-alpine ")
+    )
+  );
   assert.deepEqual(result.targets.sort(), [node.target, python.target].sort());
   assert.match(result.output, PULLS_LEFT);
 });
@@ -208,6 +217,11 @@ test("Docker Hub is authenticated with the secrets, passed on stdin and not as a
   const [args, stdin] = token.split(" stdin=");
   assert.ok(!args.includes(HUB_SECRET));
   assert.ok(stdin.includes(`${HUB_USER}:${HUB_SECRET}`));
+  const head = result.calls.find((call) => call.startsWith("head "));
+  assert.ok(head, result.calls.join("\n"));
+  const [headArgs, headStdin] = head.split(" stdin=");
+  assert.ok(!headArgs.includes(HUB_BEARER));
+  assert.ok(headStdin.includes(`Authorization: Bearer ${HUB_BEARER}`));
 });
 
 test("pinned digests are copied before floating tags", {
@@ -290,6 +304,29 @@ test("a copy whose digest differs from the source is always an error", {
   assert.equal(result.status, 1);
   assert.match(result.output, DIGEST_CHANGED);
   assert.deepEqual(result.targets, []);
+});
+
+test("a malformed Docker-Content-Digest is ignored and read with a GET", {
+  skip: !hasJq && "jq is not installed",
+}, () => {
+  const node = track("node", "24-alpine");
+  const result = run([node], {
+    refs: { "docker.io/library/node:24-alpine": NEW, [node.target]: NEW },
+    badhead: { "docker.io/library/node:24-alpine": "sha256:../../evil" },
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.ok(result.calls.includes(`inspect ${node.source}`));
+  assert.deepEqual(result.targets, [node.target]);
+});
+
+test("a malformed plan digest is refused", {
+  skip: !hasJq && "jq is not installed",
+}, () => {
+  const python = { ...pinned("python", PINNED), digest: "sha256:nothex" };
+  const result = run([python]);
+  assert.equal(result.status, 1);
+  assert.match(result.output, REFUSED_DIGEST);
+  assert.deepEqual(hubGets(result.calls), []);
 });
 
 test("the source and target allowlists still refuse anything outside them", {
