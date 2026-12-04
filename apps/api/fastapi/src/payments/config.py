@@ -7,17 +7,23 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _LABEL = re.compile(r"[a-z0-9-]{1,63}")
+_HAS_LETTER = re.compile(r"[a-z]")
 _MAX_HOSTNAME = 253
 
 
 def is_plain_hostname(name: str) -> bool:
-    """A DNS name of at least two labels, each 1 to 63 of ``a-z 0-9 -``, at most 253 in
-    all. Checked label by label, with no nested repetition, so the time it takes grows
-    with the length of the name (a long run of hyphens is not a slow match)."""
+    """A DNS name of at least two labels, each 1 to 63 of ``a-z 0-9 -``, the last with a
+    letter (so no IP address), at most 253 in all. Checked label by label, with no
+    nested repetition, so the time it takes grows with the length of the name (a long
+    run of hyphens is not a slow match)."""
     if not name or len(name) > _MAX_HOSTNAME:
         return False
     labels = name.split(".")
-    return len(labels) >= 2 and all(_LABEL.fullmatch(label) for label in labels)
+    if len(labels) < 2 or not all(_LABEL.fullmatch(label) for label in labels):
+        return False
+    # The top-level label names a registry, so it has a letter: an all-digit name is an
+    # IPv4 address or a number a resolver reads as one (``127.1``, ``2130706433``).
+    return _HAS_LETTER.search(labels[-1]) is not None
 
 
 class PaymentsConfig(BaseSettings):

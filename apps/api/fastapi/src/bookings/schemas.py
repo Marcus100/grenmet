@@ -300,7 +300,22 @@ def link_host_allowed(link: str | None) -> bool:
         # Browsers read a backslash as a slash, and strip or split on control
         # characters, so the host they reach can differ from the one checked (#2145).
         return False
-    return host_is_listed(urlsplit(link).hostname, payments_settings.payment_link_hosts)
+    try:
+        parts = urlsplit(link)
+        port = parts.port
+    except ValueError:
+        return False
+    if (
+        parts.scheme != "https"
+        or parts.username is not None
+        or parts.password is not None
+    ):
+        return False
+    # Only the default https door: a port of another number reaches a different service
+    # on the listed name, and an address literal is never a listed provider host.
+    if port not in (None, 443):
+        return False
+    return host_is_listed(parts.hostname, payments_settings.payment_link_hosts)
 
 
 def normalise_payment_link(value: object) -> str | None:

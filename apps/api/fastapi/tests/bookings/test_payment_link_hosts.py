@@ -249,3 +249,35 @@ def test_the_host_check_refuses_parser_differentials(link: str) -> None:
 )
 def test_the_host_check_accepts_the_listed_host_in_any_case(link: str) -> None:
     assert link_host_allowed(link) is True
+
+
+# --- ports and IP literals (#1671 item 1): the listed name on any other door -------
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://paypal.me:8443/salon",  # a port other than the default 443
+        "https://paypal.com:80/pay",
+        "https://paypal.me:0/salon",
+    ],
+)
+def test_a_non_default_port_is_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
+
+
+def test_the_default_https_port_is_accepted() -> None:
+    assert link_host_allowed("https://paypal.me:443/salon") is True
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://203.0.113.5/pay",  # an IPv4 literal
+        "https://2130706433/pay",  # a single number inet_aton reads as an address
+        "https://[2001:db8::1]/pay",  # an IPv6 literal
+        "https://user@203.0.113.5/pay",
+    ],
+)
+def test_an_ip_literal_is_refused(link: str) -> None:
+    assert link_host_allowed(link) is False
