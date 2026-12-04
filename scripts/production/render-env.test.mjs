@@ -2138,3 +2138,41 @@ test("the CAP desk cutover refuses anything but true or false, without echoing i
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
   }
 });
+
+test("Cloudflare Turnstile test keys are refused in production and allowed in staging", () => {
+  const testKeys = {
+    TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+    AUTH_TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
+    NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY: "3x00000000000000000000FF",
+  };
+  for (const [key, value] of Object.entries(testKeys)) {
+    for (const environment of ["staging", "production"]) {
+      const directory = mkdtempSync(join(tmpdir(), "turnstile-test-key-"));
+      try {
+        const { env, config, destination } = fixture(directory);
+        writeFileSync(
+          config,
+          readFileSync(config, "utf8").replace(
+            "ENVIRONMENT=staging",
+            `ENVIRONMENT=${environment}`
+          )
+        );
+        const result = spawnSync(
+          "python3",
+          ["scripts/production/render-env.py", config, destination],
+          { env: { ...env, [key]: value }, encoding: "utf8" }
+        );
+        if (environment === "staging") {
+          assert.equal(result.status, 0, result.stderr);
+        } else {
+          assert.notEqual(result.status, 0);
+          assert.ok(result.stderr.includes(`${key} is a Cloudflare`));
+          assert.ok(!result.stderr.includes(value));
+        }
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  }
+});
