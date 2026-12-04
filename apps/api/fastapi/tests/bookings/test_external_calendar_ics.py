@@ -676,3 +676,170 @@ def test_an_rdate_outside_the_representable_range_does_not_abort_the_read() -> N
     assert reading.recurring_skipped == 1
     assert reading.busy[0] == (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))
     assert reading.busy[-1] == (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))
+
+
+NEW_YORK = ZoneInfo("America/New_York")
+DST_WINDOW = (datetime(2026, 3, 1), datetime(2026, 4, 1))
+
+
+def _read_new_york(*events: str):
+    """A feed read in New York time, over the March 2026 daylight-saving change."""
+    return ics_reader.read_busy(
+        _calendar(*events),
+        zone=NEW_YORK,
+        window_start=DST_WINDOW[0],
+        window_end=DST_WINDOW[1],
+    )
+
+
+def test_rdate_period_keeps_its_own_end() -> None:
+    # The extra occurrence runs 13:00 to 17:00 UTC, not for the series' one hour.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE;VALUE=PERIOD:20261210T130000Z/20261210T170000Z",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 12, 10, 13), datetime(2026, 12, 10, 17)) in reading.busy
+
+
+def test_rdate_period_with_a_duration_keeps_that_length() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE;VALUE=PERIOD:20261210T130000Z/PT2H30M",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 12, 10, 13), datetime(2026, 12, 10, 15, 30)) in reading.busy
+
+
+def test_rdate_period_with_a_nominal_day_ends_at_the_same_local_time() -> None:
+    # 7 March 09:00 to 8 March 09:00 New York is 23 hours; the period is one day.
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260301T090000",
+            "DTEND;TZID=America/New_York:20260301T100000",
+            "RDATE;TZID=America/New_York;VALUE=PERIOD:20260307T090000/P1D",
+        ),
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)) in reading.busy
+
+
+def test_rdate_period_that_ends_before_it_starts_marks_the_series_incomplete() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE;VALUE=PERIOD:20261210T130000Z/20261210T120000Z",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_rdate_period_with_an_unreadable_end_marks_the_series_incomplete() -> None:
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE;VALUE=PERIOD:20261210T130000Z/PTXH",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 1
+    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+
+
+def test_a_nominal_day_duration_ends_each_occurrence_at_the_same_local_time() -> None:
+    # Issue example: the 8 March occurrence ends 9 March at 09:00 New York time, not
+    # at 08:00, which a reused 23-hour span would give.
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260307T090000",
+            "DURATION:P1D",
+            "RRULE:FREQ=DAILY;COUNT=3",
+        ),
+    )
+    assert reading.recurring_skipped == 0
+    assert reading.busy == [
+        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)),
+        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 13)),
+        (datetime(2026, 3, 9, 13), datetime(2026, 3, 10, 13)),
+    ]
+
+
+def test_a_nominal_week_duration_ends_each_occurrence_at_the_same_local_time() -> None:
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260301T090000",
+            "DURATION:P1W",
+            "RRULE:FREQ=WEEKLY;COUNT=2",
+        ),
+    )
+    assert reading.busy == [
+        (datetime(2026, 3, 1, 14), datetime(2026, 3, 8, 13)),
+        (datetime(2026, 3, 8, 13), datetime(2026, 3, 15, 13)),
+    ]
+
+
+def test_exact_hours_stay_exact_across_a_daylight_saving_change() -> None:
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260307T090000",
+            "DURATION:PT24H",
+            "RRULE:FREQ=DAILY;COUNT=2",
+        ),
+    )
+    assert reading.busy == [
+        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 14)),
+        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 13)),
+    ]
+
+
+def test_a_dtend_difference_stays_exact_across_a_daylight_saving_change() -> None:
+    # DTEND minus DTSTART is 23 elapsed hours, and every occurrence keeps that length.
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260307T090000",
+            "DTEND;TZID=America/New_York:20260308T090000",
+            "RRULE:FREQ=DAILY;COUNT=2",
+        ),
+    )
+    assert reading.busy == [
+        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)),
+        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 12)),
+    ]
+
+
+def test_an_all_day_series_ends_each_day_at_local_midnight() -> None:
+    # 8 March 2026 is a 23-hour local day in New York (the clocks change at 02:00).
+    reading = _read_new_york(
+        _event("DTSTART;VALUE=DATE:20260307", "RRULE:FREQ=DAILY;COUNT=2"),
+    )
+    assert reading.busy == [
+        (datetime(2026, 3, 7, 5), datetime(2026, 3, 8, 5)),
+        (datetime(2026, 3, 8, 5), datetime(2026, 3, 9, 4)),
+    ]
+
+
+def test_an_all_day_dtend_counts_nominal_days_across_a_daylight_saving_change() -> None:
+    reading = _read_new_york(
+        _event(
+            "DTSTART;VALUE=DATE:20260307",
+            "DTEND;VALUE=DATE:20260309",
+            "RRULE:FREQ=DAILY;COUNT=2",
+        ),
+    )
+    assert reading.busy[1] == (datetime(2026, 3, 8, 5), datetime(2026, 3, 10, 4))

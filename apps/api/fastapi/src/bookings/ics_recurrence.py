@@ -17,6 +17,11 @@ Expansion works on wall-clock days in the event's own zone, so a weekly 10:00 ev
 stays at 10:00 local across a daylight-saving change. Occurrences are reported as
 naive UTC, the same shape as a booking's blocked range.
 
+Each occurrence has its own end. A ``Length`` has nominal days (DURATION days and
+weeks, all-day defaults) applied to the wall clock of each occurrence's own day, and
+an exact clock part. An ``RDATE`` period may carry its own end, which ``rdate_ends``
+supplies.
+
 Bounds, so a hostile or huge feed cannot run long or flood the table:
 
 - ``MAX_PERIODS`` caps the periods walked for one series;
@@ -30,7 +35,7 @@ that began years ago costs no more than the window itself.
 import re
 from calendar import isleap, monthrange
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from src.utils.timezones import local_to_utc
@@ -61,16 +66,42 @@ class Rule:
 
 
 @dataclass(frozen=True)
-class Expansion:
-    """Occurrence starts (naive UTC) inside the window, and whether all of them were
-    found. ``complete`` is False when the rule is unsupported, a bound was hit, or the
-    budget ran out. The first occurrence is always in ``starts`` when it falls inside
-    the window, even then. ``periods`` is how many periods were walked, so the caller
-    can share one walk budget across a feed."""
+class Length:
+    """How long one occurrence lasts: ``days`` nominal calendar days, applied to the
+    wall clock in the event's zone, then ``clock`` of exact elapsed time."""
 
-    starts: list[datetime]
+    days: int = 0
+    clock: timedelta = timedelta(0)
+
+
+def end_of(day: date, at: time, zone: ZoneInfo, length: Length) -> datetime:
+    """The end of an occurrence that starts at wall clock ``day`` ``at`` in ``zone``,
+    as naive UTC. The nominal days move the wall clock, so across a daylight-saving
+    change the end keeps its local time; the clock part is exact."""
+    target = datetime.combine(day, at) + timedelta(days=length.days)
+    return local_to_utc(target.date(), target.time(), zone) + length.clock
+
+
+def local_day(moment: datetime, zone: ZoneInfo) -> date:
+    """The local calendar day in ``zone`` of a naive-UTC instant."""
+    return moment.replace(tzinfo=UTC).astimezone(zone).date()
+
+
+@dataclass(frozen=True)
+class Expansion:
+    """Occurrences as ``(start, end)`` naive UTC pairs inside the window, and whether
+    all of them were found. ``complete`` is False when the rule is unsupported, a bound
+    was hit, or the budget ran out. The first occurrence is always in ``occurrences``
+    when it falls inside the window, even then. ``periods`` is how many periods were
+    walked, so the caller can share one walk budget across a feed."""
+
+    occurrences: list[tuple[datetime, datetime]]
     complete: bool
     periods: int = 0
+
+    @property
+    def starts(self) -> list[datetime]:
+        return [start for start, _ in self.occurrences]
 
 
 def _until(value: str, zone: ZoneInfo) -> datetime | None:
@@ -198,20 +229,23 @@ def expand(
     rdates: list[datetime],
     exdates: set[datetime],
     exdate_days: set[date],
-    duration: timedelta,
+    length: Length,
+    rdate_ends: dict[datetime, datetime] | None = None,
     window_start: datetime,
     window_end: datetime,
     budget: int,
     period_budget: int = MAX_PERIODS,
 ) -> Expansion:
-    """Occurrence starts of one event inside ``[window_start, window_end)``.
+    """Occurrences of one event inside ``[window_start, window_end)``.
 
     ``start`` is DTSTART as a naive wall clock in ``zone`` (a date at midnight for an
     all-day event); ``first_utc`` is the same instant as naive UTC. ``rdates`` and
     ``exdates`` are naive UTC; ``exdate_days`` holds the days named by date-only
-    EXDATE values. ``duration`` is the length of each occurrence. ``budget`` is the
-    number of occurrences this series may add to the window; ``period_budget`` caps
-    the periods walked (the feed shares one budget across its series).
+    EXDATE values. ``length`` is the length of each occurrence, computed from its own
+    day; ``rdate_ends`` gives the explicit end of an RDATE period, keyed by its start.
+    ``budget`` is the number of occurrences this series may add to the window;
+    ``period_budget`` caps the periods walked (the feed shares one budget across its
+    series).
     """
     parsed = None
     complete = True
@@ -221,16 +255,18 @@ def expand(
             complete = False
     time_of_day = start.time()
     first_day = start.date()
+    explicit_ends = rdate_ends or {}
 
     def excluded(occurrence: datetime, day: date) -> bool:
         return occurrence in exdates or day in exdate_days
 
-    def in_window(occurrence: datetime) -> bool:
-        return occurrence < window_end and occurrence + duration > window_start
+    def in_window(occurrence: datetime, end: datetime) -> bool:
+        return occurrence < window_end and end > window_start
 
-    found: set[datetime] = {first_utc}
+    first_end = end_of(first_day, time_of_day, zone, length)
+    found: dict[datetime, datetime] = {first_utc: first_end}
     taken = (
-        1 if in_window(first_utc) else 0
+        1 if in_window(first_utc, first_end) else 0
     )  # occurrences inside the window, for budget
     periods = 0
     try:
@@ -238,7 +274,7 @@ def expand(
             generated = 1  # DTSTART is the first occurrence and counts toward COUNT
             # Walk from just before the window: an occurrence that starts before it can
             # still run into it, so look back by the event's length as well.
-            lookback = timedelta(days=2) + duration
+            lookback = timedelta(days=2 + length.days) + length.clock
             window_day = (window_start - lookback).date()
             if parsed.count is None:
                 k = max(
@@ -267,24 +303,32 @@ def expand(
                     if occurrence >= window_end:
                         stop = True
                         break
-                    if not in_window(occurrence) or excluded(occurrence, day):
+                    end = end_of(day, time_of_day, zone, length)
+                    if not in_window(occurrence, end) or excluded(occurrence, day):
                         continue
                     if taken >= budget:
                         complete = False
                         stop = True
                         break
-                    found.add(occurrence)
+                    found[occurrence] = end
                     taken += 1
                 k += 1
         for extra in rdates:
-            if not in_window(extra) or excluded(extra, extra.date()):
+            extra_day = local_day(extra, zone)
+            if extra in explicit_ends:
+                end = explicit_ends[extra]
+            else:
+                end = end_of(extra_day, time_of_day, zone, length)
+            if not in_window(extra, end) or excluded(extra, extra_day):
                 continue
             if extra in found:
+                # The same instant twice: the longer end blocks the whole time.
+                found[extra] = max(found[extra], end)
                 continue
             if taken >= budget:
                 complete = False
                 break
-            found.add(extra)
+            found[extra] = end
             taken += 1
     except OverflowError, ValueError:
         # Dates past what Python can represent (a huge INTERVAL, the year 9999 edge):
@@ -293,6 +337,8 @@ def expand(
     # An excluded DTSTART is removed only when the series was read in full. An
     # incomplete series keeps its first occurrence blocking, the conservative choice.
     if complete and (first_utc in exdates or first_day in exdate_days):
-        found.discard(first_utc)
-    starts = sorted(occurrence for occurrence in found if in_window(occurrence))
-    return Expansion(starts=starts, complete=complete, periods=periods)
+        found.pop(first_utc, None)
+    occurrences = sorted(
+        (start, end) for start, end in found.items() if in_window(start, end)
+    )
+    return Expansion(occurrences=occurrences, complete=complete, periods=periods)
