@@ -292,7 +292,6 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "admin",
   "account",
   "auth",
-  "bookings",
 ]);
 
 export interface CspOptions {

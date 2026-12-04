@@ -169,16 +169,13 @@ describe("bookings policy", () => {
     );
   });
 
-  it("enforces and keeps Report-Only in production, absent in development", () => {
+  it("is Report-Only in production and absent in development", () => {
     expect(
       contentSecurityPolicyHeaders({
         app: "bookings",
         isProduction: true,
       }).map((h) => h.key)
-    ).toEqual([
-      "Content-Security-Policy",
-      "Content-Security-Policy-Report-Only",
-    ]);
+    ).toEqual(["Content-Security-Policy-Report-Only"]);
     expect(
       contentSecurityPolicyHeaders({ app: "bookings", isProduction: false })
     ).toEqual([]);
@@ -595,13 +592,8 @@ describe("the enforcing apps send an enforcing policy", () => {
       .filter((directive) => !directive.startsWith("report-"))
       .join("; ");
 
-  it("lists admin, account, auth and bookings in ENFORCED_APPS", () => {
-    expect([...ENFORCED_APPS].sort()).toEqual([
-      "account",
-      "admin",
-      "auth",
-      "bookings",
-    ]);
+  it("lists admin, account and auth in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS].sort()).toEqual(["account", "admin", "auth"]);
   });
 
   it("sends an enforcing CSP and keeps Report-Only with reporting", () => {
@@ -675,14 +667,14 @@ describe("the enforcing apps send an enforcing policy", () => {
 const WILDCARD_SOURCE = /(^|\s)\*(\s|;|$)/u;
 const SCHEME_ONLY_SOURCE = /https?:(\s|;|$)/u;
 
-describe("account, auth and bookings enforce the same policy as their Report-Only header", () => {
+describe("account and auth enforce the same policy as their Report-Only header", () => {
   const withoutReporting = (policy: string) =>
     policy
       .split("; ")
       .filter((directive) => !directive.startsWith("report-"))
       .join("; ");
 
-  it.each(["account", "auth", "bookings"] as const)(
+  it.each(["account", "auth"] as const)(
     "%s sends an enforcing CSP first, then Report-Only with reporting",
     (app) => {
       const headers = contentSecurityPolicyHeaders({
@@ -713,7 +705,7 @@ describe("account, auth and bookings enforce the same policy as their Report-Onl
     }
   );
 
-  it.each(["account", "auth", "bookings"] as const)(
+  it.each(["account", "auth"] as const)(
     "%s enforces with no unsafe-eval and no wildcard source",
     (app) => {
       const enforcing =
@@ -728,7 +720,7 @@ describe("account, auth and bookings enforce the same policy as their Report-Onl
     }
   );
 
-  it.each(["account", "auth", "bookings"] as const)(
+  it.each(["account", "auth"] as const)(
     "%s does not enforce outside production",
     (app) => {
       expect(
@@ -736,6 +728,42 @@ describe("account, auth and bookings enforce the same policy as their Report-Onl
       ).toEqual([]);
     }
   );
+});
+
+describe("enforced account and auth directives", () => {
+  const enforcing = (app: "account" | "auth") =>
+    directivesOf(
+      contentSecurityPolicyHeaders({ app, dsn: DSN, isProduction: true })[0]
+        ?.value ?? ""
+    );
+
+  it.each(["account", "auth"] as const)(
+    "%s keeps frame-ancestors 'self', object-src 'none' and base-uri 'self'",
+    (app) => {
+      const policy = enforcing(app);
+      expect(policy["frame-ancestors"]).toEqual(["'self'"]);
+      expect(policy["object-src"]).toEqual(["'none'"]);
+      expect(policy["base-uri"]).toEqual(["'self'"]);
+    }
+  );
+
+  it("auth allows Turnstile in script-src and frame-src when enforcing", () => {
+    const policy = enforcing("auth");
+    expect(policy["script-src"]).toContain(TURNSTILE);
+    expect(policy["frame-src"]).toContain(TURNSTILE);
+    expect(policy["connect-src"]).toContain(TURNSTILE);
+  });
+
+  it("account allows the API origins and the object store in img-src when enforcing", () => {
+    const policy = enforcing("account");
+    for (const origin of [
+      "https://api.barrels.gd",
+      "https://api.staging.barrels.gd",
+      OBJECT_STORE,
+    ]) {
+      expect(policy["img-src"]).toContain(origin);
+    }
+  });
 });
 
 describe("the other apps stay Report-Only", () => {
