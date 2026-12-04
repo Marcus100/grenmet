@@ -48,7 +48,7 @@ vi.mock("@/components/settings-rows", () => ({
 import AppsPage from "./page";
 
 const SOURCE_AFTER_DATE = /2026 \w/u;
-const JOINED_DATE = /Joined \w+ \d/u;
+const JOINED_DATE = /Joined \d/u;
 
 async function show(params: Record<string, string> = {}) {
   render(await AppsPage({ searchParams: Promise.resolve(params) }));
@@ -248,11 +248,11 @@ describe("/apps", () => {
     await show();
     const text = (name: string) => screen.getByTestId(name).textContent ?? "";
     // 02:00 UTC on 2 December is still 1 December in Grenada (UTC-4).
-    expect(text("A")).toContain("Joined December 1, 2026 when you signed in");
-    expect(text("B")).toContain("Joined November 5, 2026 from the store");
-    expect(text("C")).toContain("Joined November 5, 2026 by invitation");
-    expect(text("D")).toContain("Joined November 5, 2026 from your account");
-    expect(text("E")).toContain("Joined November 5, 2026");
+    expect(text("A")).toContain("Joined 1 December 2026 when you signed in");
+    expect(text("B")).toContain("Joined 5 November 2026 from the store");
+    expect(text("C")).toContain("Joined 5 November 2026 by invitation");
+    expect(text("D")).toContain("Joined 5 November 2026 from your account");
+    expect(text("E")).toContain("Joined 5 November 2026");
     expect(text("E")).not.toMatch(SOURCE_AFTER_DATE);
     expect(text("F")).not.toMatch(JOINED_DATE);
   });

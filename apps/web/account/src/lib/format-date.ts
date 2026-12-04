@@ -3,7 +3,7 @@
  * Pass `timeZone` (such as "America/Grenada") to read the day in that zone.
  */
 export function formatDate(value: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("en-GB", {
     dateStyle: "long",
     timeZone,
   }).format(new Date(value));
