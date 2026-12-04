@@ -23,7 +23,9 @@ export const MAX_PATHS = 2000;
 //   on     pull requests into dev run only the selected checks
 export const ROLLOUTS = ["off", "shadow", "on"];
 export const normalizeRollout = (value) => {
-  const text = String(value ?? "").trim().toLowerCase();
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return ROLLOUTS.includes(text) ? text : "shadow";
 };
 
@@ -58,15 +60,32 @@ const apiReadsPath =
   /^(packages\/gms\/|apps\/web\/(bookings|hr)\/src\/app\/|apps\/web\/gms\/src\/lib\/metpy-heat-index\.fixture\.json$|apps\/web\/gaa-admin\/src\/components\/wxproducts\/metpy-humidity\.fixture\.json$|apps\/web\/gaa-admin\/drizzle\/|apps\/web\/cms\/src\/lib\/social-distribution\.ts$)/u;
 // Web tests read API sources and the committed contract (parity tests under
 // apps/web/**/*.parity.test.ts and the generated client).
-const webReadsPath = /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
+const webReadsPath =
+  /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
 
-const docsOnlyPrefix =
-  /^(docs\/|\.claude\/|\.agents\/|\.codex\/|\.devcontainer\/|\.vscode\/)/u;
-const docsOnlyFile = /^(\.gitignore|LICENSE[^/]*|CODEOWNERS)$/u;
-const markdown = /\.(md|mdx)$/u;
-// Nested Markdown stays code where a suite reads it: the API tree (kept
-// conservative) and the Commit blog posts (the app's tests read them).
-const markdownIsCode = /^(apps\/api\/fastapi\/|apps\/web\/commit\/content\/)/u;
+// Only Markdown counts as documentation under the agent and editor folders:
+// hooks, settings, devcontainer and task files and skill scripts there change
+// how agents and checks run, so they select everything (#2623 review).
+const agentConfigPrefix =
+  /^(\.claude\/|\.agents\/|\.codex\/|\.devcontainer\/|\.vscode\/)/u;
+const docsOnlyFile = /^LICENSE[^/]*$/u;
+const markdown = /\.md$/u;
+const mdx = /\.mdx$/u;
+const rootMarkdown = /^[^/]+\.md$/u;
+// App content folders are rendered by the apps: any file there is code.
+const appContent = /^apps\/web\/[^/]+\/src\/content\//u;
+
+/** True for a path that only documentation reads (selects nothing). */
+function docsOnly(path) {
+  // Scripts and guardrail tests read JSON and other data under docs/.
+  if (path.startsWith("docs/")) return markdown.test(path) || mdx.test(path);
+  if (agentConfigPrefix.test(path)) return markdown.test(path);
+  // Root-level Markdown and LICENSE files only. Nested Markdown elsewhere
+  // (apps/, packages/, scripts/, infra/ ...) may be read by a test or an app,
+  // so it is code (#2623 review): an allowlist, not a denylist.
+  return docsOnlyFile.test(path) || rootMarkdown.test(path);
+}
+
 // docs/ports.md is read by tests/test_reserved_names.py.
 const testedDoc = /^docs\/ports\.md$/u;
 
@@ -92,13 +111,15 @@ function classify(path) {
     flags.storage = true;
     return flags;
   }
+  if (docsOnly(path)) return flags;
+  // Agent and editor configuration and app content select everything; .mdx
+  // outside docs/ is code (apps render it), except the Commit posts below.
+  if (agentConfigPrefix.test(path) || appContent.test(path)) return null;
   if (
-    (docsOnlyPrefix.test(path) ||
-      docsOnlyFile.test(path) ||
-      markdown.test(path)) &&
-    !markdownIsCode.test(path)
+    (markdown.test(path) || mdx.test(path)) &&
+    !path.startsWith("apps/web/commit/content/")
   )
-    return flags;
+    return null;
   if (path.startsWith("apps/web/commit/content/")) {
     flags.webtests = true;
     return flags;
@@ -114,10 +135,7 @@ function classify(path) {
     flags.apiContract = true;
     // The journeys run the API from source; web tests read its sources and
     // contract, and the generated client feeds every app.
-    if (
-      webReadsPath.test(path) ||
-      path.startsWith("packages/api-client/")
-    ) {
+    if (webReadsPath.test(path) || path.startsWith("packages/api-client/")) {
       flags.webtests = true;
       flags.journeys = true;
     }
@@ -181,15 +199,25 @@ function narrow(paths, { mode, baseRef, labels }) {
 }
 
 /**
+ * True when a narrowed decision for a non-empty diff selects no group and no
+ * CodeQL language (documentation and agent configuration only).
+ */
+export const nothingSelected = (decision) =>
+  !decision.full &&
+  decision.reason === "path map" &&
+  GROUPS.every((group) => !decision[group]) &&
+  decision.codeql.length === 0;
+
+/**
  * Checks a diff needs.
  *
  * `paths` are the changed files; `mode` is the image-selection mode (only
  * "affected" narrows), `baseRef` the pull request's target branch, `labels`
  * its label names and `rollout` the CI_PATH_SELECTION switch (default
  * shadow). Returns booleans per group plus `codeql`, the CodeQL languages to
- * analyse, and `reason`. Under `off` and `shadow` the returned groups are all
- * true; in shadow, `would` carries what `on` would have selected for a pull
- * request into dev.
+ * analyse, and `reason`. Under `off` the returned groups are all true; under
+ * `shadow` too, except for a diff that selects nothing (#2623); in shadow,
+ * `would` carries what `on` would have selected for a pull request into dev.
  */
 export function selectChecks(
   paths,
@@ -197,8 +225,18 @@ export function selectChecks(
 ) {
   const level = normalizeRollout(rollout);
   const decision = narrow(paths, { mode, baseRef, labels });
-  if (level === "on" || (mode !== "affected" || baseRef !== "dev"))
+  if (level === "on" || mode !== "affected" || baseRef !== "dev")
     return { ...decision, rollout: level };
+  // A diff that selects nothing (documentation and agent configuration only)
+  // skips the heavy checks in shadow mode too (#2623): select-images.mjs
+  // already skips every suite and image for it in any rollout. Only `off`
+  // keeps running everything.
+  if (level === "shadow" && nothingSelected(decision))
+    return {
+      ...decision,
+      reason: `${decision.reason}: no code changed`,
+      rollout: level,
+    };
   const effective = fullSelection(
     level === "off"
       ? "CI_PATH_SELECTION=off"
