@@ -1,0 +1,58 @@
+---
+title: A security pass, a Google-style account site and daily releases
+summary: Version 1.18.0 adds a second check before high-impact admin actions, locks sign-in after repeated failures, refuses weak server secrets, gives the account site a new home page and preferences, and moves Barrels to a daily release train.
+date: 2026-12-02
+release: 1.18.0
+---
+
+Version 1.18.0 carries 43 pull requests merged after v1.17.0. Most of it is
+security and the account site.
+
+### Security and access
+
+- **A second check for big actions:** the most powerful admin actions now ask
+  for a fresh verification code first, including creating permissions and
+  drafting payouts.
+- **Sign-in limits:** sign-in locks after five failed attempts from one
+  address, and account recovery is capped.
+- **No weak secrets:** the API refuses to start outside a developer machine if
+  a secret is missing or weak.
+- **Logged-out requests refused:** a test now proves every non-public route
+  refuses a request without a sign-in, and another proves one person or
+  organisation cannot read another's data.
+- **Safer outbound calls:** every address a user chooses for the server to call
+  follows one shared rule, and push notification hosts are checked again at
+  send time.
+- **Upload limits:** each account has daily limits on uploads and signed links,
+  and every uploader shows the limit when it is reached.
+- A dependency was updated for a published security advisory.
+
+### The account site
+
+- A new home page, navigation and theme choice in the style of a Google
+  Account, with a shared app launcher.
+- Organisation screens moved here from the sign-in site.
+- **Notification preferences** and **delete my account** pages. Deleting an
+  account, or opening a page for staff, asks for a fresh sign-in.
+- Former staff keep their account when their employment ends.
+- An invitation link survives an expired sign-in.
+- Ten pages show a loading outline instead of a blank space.
+
+### Bookings and more
+
+- The slot picker keeps its height while times load, and the waitlist says
+  plainly when a day is closed.
+- Notifications settings list only what a person can actually receive.
+- The admin console has roles and people screens.
+- The developer docs site became a static site on Cloudflare Pages, with
+  sign-in removed.
+
+### Daily releases
+
+Barrels now releases every day: two staging cuts and a nightly production run.
+A release that fails its checks in production is rolled back automatically.
+
+### A rollback note
+
+Both database changes are additive, so v1.17.0 should still run on the new
+schema.

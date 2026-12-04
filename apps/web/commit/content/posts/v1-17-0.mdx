@@ -1,0 +1,56 @@
+---
+title: Self-managed subscriptions, booking stores for everyone and a new account site
+summary: Version 1.17.0 lets businesses manage their Barrels subscription themselves, opens self-serve booking stores to any business, moves account management to account.barrels.gd and publishes terms of service and a privacy policy.
+date: 2026-12-02
+release: 1.17.0
+---
+
+Version 1.17.0 carries the work merged after v1.16.0. It is mostly about
+billing, accounts and privacy.
+
+### Billing
+
+- **Manage your own subscription:** in Studio, Plan & billing → Manage billing
+  opens the Stripe customer portal, where a business can change its card, read
+  its invoices and cancel. Cancelling always keeps access to the end of the
+  paid month.
+- **Booking stores for any business:** any business can now open its own
+  booking store, with a 30-day trial and then EC$30 a month.
+
+### Accounts
+
+- **account.barrels.gd:** security, password, sessions, roles, connected apps,
+  rewards, tickets and the account home page moved here from the sign-in site.
+  Old links redirect.
+- **Terms and privacy:** the terms of service and privacy policy are published
+  at barrels.gd/terms and barrels.gd/privacy.
+
+### Payments
+
+- **WiPay refunds:** refunds made in the WiPay dashboard are now recorded in
+  the ledger.
+- **Refunds cannot be confused:** a refund's retry key is tied to its amount,
+  so a retry can never apply a different sum.
+
+### Security and privacy
+
+- **Stolen sessions end:** if a rotated session secret is used again, the whole
+  sign-in session ends.
+- **Erasure fixes:** requests to erase a person, and merges of duplicate
+  contacts, now reach every record they should.
+
+### Bookings
+
+- Manage links work only for the business they belong to.
+- The waitlist refuses days the business is closed.
+
+### Reliability
+
+Web images got an OpenSSL fix, releases retry a tag that was only just written,
+and dependencies were updated.
+
+### A rollback note
+
+This release adds four database changes, all additive. Rolling back below them
+is refused while WiPay dashboard refunds exist, so recorded payments are never
+lost.

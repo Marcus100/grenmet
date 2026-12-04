@@ -1,0 +1,59 @@
+---
+title: The Barrels store, a new look and breached passwords refused
+summary: Version 1.19.0 turns barrels.gd into a store of Barrels apps in the new Plain brand, gives the account site the same look and a Personal info page, lets guests claim past bookings, and refuses passwords known from data breaches.
+date: 2026-12-03
+release: 1.19.0
+---
+
+Version 1.19.0 carries the work merged after v1.18.0. It brings a new look to
+barrels.gd and the account site, more sign-in hardening and fixes across
+Bookings and Events.
+
+### The Barrels store
+
+- **A new brand:** barrels.gd has the Plain brand, with a new logo and the
+  Manrope typeface.
+- **A store home:** the home page lists Barrels apps, and the company
+  information moved to Work with us. The store and the app launcher share one
+  catalogue.
+- **Notify me:** apps that are coming soon have a Notify me button to sign up
+  for news when they open.
+- Images and icons no longer make the page jump while it loads.
+
+### Account
+
+- The account site uses the same Plain look.
+- A **Personal info** page holds your photo, details and theme.
+- The password strength meter has enough contrast to read.
+- **Claim past bookings:** guest bookings made with an email you have verified
+  can be added to your account.
+
+### Security and sign-in
+
+- **Breached passwords refused:** a new password is checked against the Pwned
+  Passwords list, without sending the password itself, and refused if it has
+  appeared in a breach.
+- More admin actions that change access ask for a fresh verification code.
+- The admin console shows each person only the sections they may use.
+- Buying event tickets starts with the Turnstile bot check.
+- A deploy stops if one value is reused across separate secrets, and a server
+  reports itself not ready if a bot-check secret is missing.
+
+### Bookings and Events
+
+- Recurring events in an imported outside calendar now block their slots.
+- The Babydoll Beauty Bar site points at its live domain.
+
+### Weather
+
+The weather page no longer shifts its footer and status while it loads.
+
+### Reliability
+
+Production alerts us, and retries, when a backup goes stale. The privacy policy
+gained a data inventory and vendor list, and third-party notices are published.
+
+### A rollback note
+
+This release adds four database changes, all additive. Nothing is deleted or
+renamed.
