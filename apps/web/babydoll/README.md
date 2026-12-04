@@ -11,8 +11,8 @@ pnpm --filter @barrelsgd/web-babydoll test
 pnpm --filter @barrelsgd/web-babydoll build
 ```
 
-Content lives in `src/data/site.ts`. Book buttons open the studio's page on the
-Barrels bookings site (`https://bookings.barrels.gd/babydoll-beauty-bar`); this
+Content lives in `src/data/site.ts`. Book buttons open the studio's Acuity
+scheduling page for now (owner, 4 Dec 2026), not the Barrels bookings site; this
 site has no backend.
 
 ## Hosting
