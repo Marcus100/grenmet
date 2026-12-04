@@ -71,11 +71,8 @@ const agentConfigPrefix =
 const docsOnlyFile = /^LICENSE[^/]*$/u;
 const markdown = /\.md$/u;
 const mdx = /\.mdx$/u;
-// Nested Markdown stays code where a suite or app reads it: the API tree (kept
-// conservative), the Commit blog posts (the app's tests read them) and app
-// content folders (the apps render them).
-const markdownIsCode =
-  /^(apps\/api\/fastapi\/|apps\/web\/commit\/content\/|apps\/web\/[^/]+\/src\/content\/)/u;
+const rootMarkdown = /^[^/]+\.md$/u;
+// App content folders are rendered by the apps: any file there is code.
 const appContent = /^apps\/web\/[^/]+\/src\/content\//u;
 
 /** True for a path that only documentation reads (selects nothing). */
@@ -83,8 +80,10 @@ function docsOnly(path) {
   // Scripts and guardrail tests read JSON and other data under docs/.
   if (path.startsWith("docs/")) return markdown.test(path) || mdx.test(path);
   if (agentConfigPrefix.test(path)) return markdown.test(path);
-  if (docsOnlyFile.test(path)) return true;
-  return markdown.test(path) && !markdownIsCode.test(path);
+  // Root-level Markdown and LICENSE files only. Nested Markdown elsewhere
+  // (apps/, packages/, scripts/, infra/ ...) may be read by a test or an app,
+  // so it is code (#2623 review): an allowlist, not a denylist.
+  return docsOnlyFile.test(path) || rootMarkdown.test(path);
 }
 
 // docs/ports.md is read by tests/test_reserved_names.py.
@@ -116,7 +115,10 @@ function classify(path) {
   // Agent and editor configuration and app content select everything; .mdx
   // outside docs/ is code (apps render it), except the Commit posts below.
   if (agentConfigPrefix.test(path) || appContent.test(path)) return null;
-  if (mdx.test(path) && !path.startsWith("apps/web/commit/content/"))
+  if (
+    (markdown.test(path) || mdx.test(path)) &&
+    !path.startsWith("apps/web/commit/content/")
+  )
     return null;
   if (path.startsWith("apps/web/commit/content/")) {
     flags.webtests = true;

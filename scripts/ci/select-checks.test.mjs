@@ -41,12 +41,7 @@ const table = [
     [],
     [],
   ],
-  [
-    "agent skills and nested AGENTS.md",
-    [".claude/skills/x/SKILL.md", "apps/web/gms/AGENTS.md"],
-    [],
-    [],
-  ],
+  ["agent skills", [".claude/skills/x/SKILL.md", ".vscode/README.md"], [], []],
   ["blog post", ["apps/web/commit/content/posts/v1-5-0.mdx"], ["webtests"], []],
   [
     "one web app",
@@ -565,5 +560,24 @@ test("only Markdown under docs/ is docs-only; data files there select everything
     );
   }
   for (const path of ["docs/a.md", "docs/b.mdx"])
+    assert.deepEqual(picked(pr([path])), [], path);
+});
+
+test("Markdown outside docs/, the agent folders and the root runs everything (#2623 review)", () => {
+  for (const path of [
+    "apps/web/elections/public/images/CREDITS.md",
+    "packages/ui/README.md",
+    "scripts/x.md",
+    "apps/web/gms/AGENTS.md",
+    "infra/notes.md",
+  ]) {
+    assert.deepEqual(picked(pr([path])), ALL, path);
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  for (const path of ["docs/a.md", "README.md", "AGENTS.md", "LICENSE"])
     assert.deepEqual(picked(pr([path])), [], path);
 });
