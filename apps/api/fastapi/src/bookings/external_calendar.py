@@ -398,7 +398,10 @@ async def read_target(url: str, zone_name: str, now: datetime) -> ReadOutcome:
     try:
         async with client() as http:
             body = await _fetch_body(url, http)
-        return ReadOutcome(_read_busy(body, zone_name, now), None)
+        # Parsing and recurrence expansion are CPU-bound (bounded by the feed byte
+        # cap and MAX_FEED_PERIODS): run them in a worker thread, off the loop.
+        reading = await asyncio.to_thread(_read_busy, body, zone_name, now)
+        return ReadOutcome(reading, None)
     except FeedFetchError as exc:
         return ReadOutcome(None, exc.code)
     except Exception as exc:
