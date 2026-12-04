@@ -11,7 +11,7 @@ export function StaffAccess({ requestedAt }: { requestedAt: string | null }) {
     <SettingsSection title="Staff access">
       {requestedAt ? (
         <SettingsRow
-          description={`Requested ${formatDate(requestedAt)}. An administrator will link your employee record and approve it.`}
+          description={`Requested ${formatDate(requestedAt, "America/Grenada")}. An administrator will link your employee record and approve it.`}
           title="Request sent"
         />
       ) : (

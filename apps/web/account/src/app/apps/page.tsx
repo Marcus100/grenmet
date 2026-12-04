@@ -8,6 +8,7 @@ import {
 } from "@/components/settings-rows";
 import { listAccountApps } from "@/lib/account-apps";
 import { getAuthConfig } from "@/lib/auth-config";
+import { formatDate } from "@/lib/format-date";
 import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
@@ -50,6 +51,23 @@ function badge(app: AccountApp): {
   return { label: "Not joined", tone: "off" };
 }
 
+// How a connection was made, in plain words. "backfill" (an old connection
+// recorded later) has no wording.
+const SOURCE_WORDS: Readonly<Record<string, string>> = {
+  sign_in: "when you signed in",
+  store: "from the store",
+  invite: "by invitation",
+  account: "from your account",
+};
+
+/** "Joined 1 December 2026 from the store", or null with no date. */
+function joinedLine(app: AccountApp): string | null {
+  if (!app.connected_at) return null;
+  const date = formatDate(app.connected_at, "America/Grenada");
+  const words = app.source ? SOURCE_WORDS[app.source] : undefined;
+  return words ? `Joined ${date} ${words}` : `Joined ${date}`;
+}
+
 interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
@@ -80,6 +98,7 @@ export default async function AppsPage({ searchParams }: PageProps) {
         {apps.map((app) => {
           const canLeave = app.joined && app.can_leave;
           const canJoin = !(app.joined || app.pending) && app.can_join;
+          const joined = joinedLine(app);
           return (
             <SettingsRow
               action={
@@ -94,7 +113,16 @@ export default async function AppsPage({ searchParams }: PageProps) {
                   </form>
                 ) : null
               }
-              description={describe(app)}
+              description={
+                joined ? (
+                  <>
+                    {describe(app)}
+                    <span className="block">{joined}</span>
+                  </>
+                ) : (
+                  describe(app)
+                )
+              }
               key={app.key}
               title={app.label}
             >
