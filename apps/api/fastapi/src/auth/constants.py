@@ -63,6 +63,10 @@ MAX_EMAIL_LENGTH = 255
 ERROR_PERMISSION_NOT_FOUND = "Permission not found"
 ERROR_ROLE_NOT_FOUND = "Role not found"
 ERROR_ROLE_IN_USE = "Role is still assigned to one or more users"
+ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS = (
+    "Role still has assignments that are not in effect (ended employment, "
+    "deactivated account or no live appointment); they must be removed first"
+)
 ERROR_ROLE_ASSIGNMENT_NOT_FOUND = "Role assignment not found"
 
 # Default pagination values
