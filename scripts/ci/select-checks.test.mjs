@@ -513,3 +513,39 @@ test("a change in packages/ui selects every web app (#2623)", () => {
   assert.deepEqual(picked(pr(paths)), ["storage", "webtests", "journeys"]);
   assert.equal(selectJobs(paths).webtests, true);
 });
+
+test("agent and editor config, CODEOWNERS, .gitignore and app .mdx select everything (#2623 review)", () => {
+  for (const path of [
+    ".claude/hooks/block-dangerous-git.mjs",
+    ".claude/settings.json",
+    ".codex/config.toml",
+    ".agents/skills/x/run.sh",
+    ".agents/skills/x/tool.py",
+    ".devcontainer/devcontainer.json",
+    ".vscode/tasks.json",
+    ".claude/skills/x/page.mdx",
+    "CODEOWNERS",
+    ".gitignore",
+    "apps/web/docs/src/content/guide.mdx",
+    "apps/web/docs/src/content/notes.md",
+    "apps/web/gms/page.mdx",
+  ]) {
+    const selection = pr([path]);
+    assert.equal(selection.full, true, path);
+    assert.deepEqual(picked(selection), ALL, path);
+    // The shadow default does not treat them as docs-only either.
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  // Markdown there, docs/**/*.mdx and LICENSE stay docs-only.
+  for (const path of [
+    ".claude/skills/x/SKILL.md",
+    ".vscode/README.md",
+    "docs/a.mdx",
+    "LICENSE",
+  ])
+    assert.deepEqual(picked(pr([path])), [], path);
+});

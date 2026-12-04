@@ -53,7 +53,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 
 | Changed path | Runs (besides the always-on checks) |
 | --- | --- |
-| docs: `docs/**`, any `*.md`/`*.mdx`, `.claude/**`, `.agents/**`, `.codex/**`, `.devcontainer/**`, `.vscode/**`, `.gitignore`, `LICENSE*` | nothing extra |
+| docs: `docs/**`, `*.md` elsewhere (only `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`), `LICENSE*`; not `apps/web/*/src/content/**`, other `*.mdx`, agent or editor config, `CODEOWNERS` or `.gitignore`, which select everything | nothing extra |
 | `apps/web/commit/content/**` | web tests (the app's tests read the posts) |
 | `apps/web/**`, `apps/pwa/**`, `packages/**` | web tests, browser journeys, CodeQL JavaScript; core storage integration when `apps/web/cms/**` or `packages/**` |
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |

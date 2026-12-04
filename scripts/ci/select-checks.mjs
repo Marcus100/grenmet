@@ -63,13 +63,29 @@ const apiReadsPath =
 const webReadsPath =
   /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
 
-const docsOnlyPrefix =
-  /^(docs\/|\.claude\/|\.agents\/|\.codex\/|\.devcontainer\/|\.vscode\/)/u;
-const docsOnlyFile = /^(\.gitignore|LICENSE[^/]*|CODEOWNERS)$/u;
-const markdown = /\.(md|mdx)$/u;
-// Nested Markdown stays code where a suite reads it: the API tree (kept
-// conservative) and the Commit blog posts (the app's tests read them).
-const markdownIsCode = /^(apps\/api\/fastapi\/|apps\/web\/commit\/content\/)/u;
+// Only Markdown counts as documentation under the agent and editor folders:
+// hooks, settings, devcontainer and task files and skill scripts there change
+// how agents and checks run, so they select everything (#2623 review).
+const agentConfigPrefix =
+  /^(\.claude\/|\.agents\/|\.codex\/|\.devcontainer\/|\.vscode\/)/u;
+const docsOnlyFile = /^LICENSE[^/]*$/u;
+const markdown = /\.md$/u;
+const mdx = /\.mdx$/u;
+// Nested Markdown stays code where a suite or app reads it: the API tree (kept
+// conservative), the Commit blog posts (the app's tests read them) and app
+// content folders (the apps render them).
+const markdownIsCode =
+  /^(apps\/api\/fastapi\/|apps\/web\/commit\/content\/|apps\/web\/[^/]+\/src\/content\/)/u;
+const appContent = /^apps\/web\/[^/]+\/src\/content\//u;
+
+/** True for a path that only documentation reads (selects nothing). */
+function docsOnly(path) {
+  if (path.startsWith("docs/")) return true;
+  if (agentConfigPrefix.test(path)) return markdown.test(path);
+  if (docsOnlyFile.test(path)) return true;
+  return markdown.test(path) && !markdownIsCode.test(path);
+}
+
 // docs/ports.md is read by tests/test_reserved_names.py.
 const testedDoc = /^docs\/ports\.md$/u;
 
@@ -95,13 +111,12 @@ function classify(path) {
     flags.storage = true;
     return flags;
   }
-  if (
-    (docsOnlyPrefix.test(path) ||
-      docsOnlyFile.test(path) ||
-      markdown.test(path)) &&
-    !markdownIsCode.test(path)
-  )
-    return flags;
+  if (docsOnly(path)) return flags;
+  // Agent and editor configuration and app content select everything; .mdx
+  // outside docs/ is code (apps render it), except the Commit posts below.
+  if (agentConfigPrefix.test(path) || appContent.test(path)) return null;
+  if (mdx.test(path) && !path.startsWith("apps/web/commit/content/"))
+    return null;
   if (path.startsWith("apps/web/commit/content/")) {
     flags.webtests = true;
     return flags;
