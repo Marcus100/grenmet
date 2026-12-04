@@ -35,10 +35,10 @@ that began years ago costs no more than the window itself.
 import re
 from calendar import isleap, monthrange
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from src.utils.timezones import local_to_utc
+from src.utils.timezones import local_to_utc, utc_to_local
 
 #: Periods walked for one series (about 55 years of daily events). Reaching it marks
 #: the series incomplete.
@@ -80,11 +80,6 @@ def end_of(day: date, at: time, zone: ZoneInfo, length: Length) -> datetime:
     change the end keeps its local time; the clock part is exact."""
     target = datetime.combine(day, at) + timedelta(days=length.days)
     return local_to_utc(target.date(), target.time(), zone) + length.clock
-
-
-def local_day(moment: datetime, zone: ZoneInfo) -> date:
-    """The local calendar day in ``zone`` of a naive-UTC instant."""
-    return moment.replace(tzinfo=UTC).astimezone(zone).date()
 
 
 @dataclass(frozen=True)
@@ -314,11 +309,16 @@ def expand(
                     taken += 1
                 k += 1
         for extra in rdates:
-            extra_day = local_day(extra, zone)
+            # An RDATE keeps its own wall-clock time, not DTSTART's. Its nominal days
+            # move that wall clock; a clock-only length is exact elapsed time.
+            extra_local = utc_to_local(extra, zone).replace(tzinfo=None)
+            extra_day = extra_local.date()
             if extra in explicit_ends:
                 end = explicit_ends[extra]
+            elif length.days:
+                end = end_of(extra_day, extra_local.time(), zone, length)
             else:
-                end = end_of(extra_day, time_of_day, zone, length)
+                end = extra + length.clock
             if not in_window(extra, end) or excluded(extra, extra_day):
                 continue
             if extra in found:

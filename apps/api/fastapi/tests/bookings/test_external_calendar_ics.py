@@ -843,3 +843,96 @@ def test_an_all_day_dtend_counts_nominal_days_across_a_daylight_saving_change() 
         ),
     )
     assert reading.busy[1] == (datetime(2026, 3, 8, 5), datetime(2026, 3, 10, 4))
+
+
+def _read_new_york_autumn(*events: str):
+    """A feed read in New York time, over the November 2026 clock change."""
+    return ics_reader.read_busy(
+        _calendar(*events),
+        zone=NEW_YORK,
+        window_start=datetime(2026, 10, 1),
+        window_end=datetime(2026, 12, 1),
+    )
+
+
+def test_rdate_at_another_time_of_day_keeps_its_own_time_for_a_dtend_event() -> None:
+    # The extra session is 15:00 to 16:00 UTC; DTSTART's 13:00 must not move it.
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DTEND:20261205T140000Z",
+                "RDATE:20261210T150000Z",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 12, 10, 15), datetime(2026, 12, 10, 16)) in reading.busy
+
+
+def test_rdate_at_another_time_of_day_keeps_its_own_time_for_a_nominal_day() -> None:
+    # One day from 15:00 UTC on 10 December ends at 15:00 UTC on 11 December (24 hours).
+    reading = _read(
+        _calendar(
+            _event(
+                "DTSTART:20261205T130000Z",
+                "DURATION:P1D",
+                "RDATE:20261210T150000Z",
+            ),
+        )
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 12, 10, 15), datetime(2026, 12, 11, 15)) in reading.busy
+
+
+def test_rdate_across_spring_forward_keeps_its_local_end_time() -> None:
+    # 7 March 15:00 New York time (EST) to 8 March 15:00 (EDT) is 23 hours.
+    reading = _read_new_york(
+        _event(
+            "DTSTART;TZID=America/New_York:20260301T090000",
+            "DURATION:P1D",
+            "RDATE;TZID=America/New_York:20260307T150000",
+        ),
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 3, 7, 20), datetime(2026, 3, 8, 19)) in reading.busy
+
+
+def test_rdate_across_fall_back_keeps_its_local_end_time() -> None:
+    # 31 October 15:00 New York time (EDT) to 1 November 15:00 (EST) is 25 hours.
+    reading = _read_new_york_autumn(
+        _event(
+            "DTSTART;TZID=America/New_York:20261001T090000",
+            "DURATION:P1D",
+            "RDATE;TZID=America/New_York:20261031T150000",
+        ),
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 10, 31, 19), datetime(2026, 11, 1, 20)) in reading.busy
+
+
+def test_a_daily_occurrence_across_fall_back_is_twenty_five_hours() -> None:
+    # 31 October 09:00 EDT to 1 November 09:00 EST: a nominal day is 25 elapsed hours.
+    reading = _read_new_york_autumn(
+        _event(
+            "DTSTART;TZID=America/New_York:20261031T090000",
+            "DURATION:P1D",
+            "RRULE:FREQ=DAILY;COUNT=2",
+        ),
+    )
+    assert reading.busy == [
+        (datetime(2026, 10, 31, 13), datetime(2026, 11, 1, 14)),
+        (datetime(2026, 11, 1, 14), datetime(2026, 11, 2, 14)),
+    ]
+
+
+def test_an_rdate_period_across_fall_back_is_twenty_five_hours() -> None:
+    reading = _read_new_york_autumn(
+        _event(
+            "DTSTART;TZID=America/New_York:20261001T090000",
+            "DTEND;TZID=America/New_York:20261001T100000",
+            "RDATE;TZID=America/New_York;VALUE=PERIOD:20261031T090000/P1D",
+        ),
+    )
+    assert reading.recurring_skipped == 0
+    assert (datetime(2026, 10, 31, 13), datetime(2026, 11, 1, 14)) in reading.busy
