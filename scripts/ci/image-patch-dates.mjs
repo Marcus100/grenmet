@@ -10,9 +10,11 @@
 //   image-patch-dates.mjs check                     every date valid, one per family
 //   image-patch-dates.mjs bump <YYYY-MM-DD> [family] set the date (alpine | debian | all)
 //   image-patch-dates.mjs plan <key>=<trivy.json>... which Dockerfiles a bump fixes
+//   image-patch-dates.mjs floors <plan.json>         raise Debian version floors (issue #2622)
 //   image-patch-dates.mjs targets tags <tag>...      scan matrix: every image at each tag
 //   image-patch-dates.mjs targets digests "<list>"   scan matrix: promoted digests
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluate } from "./check-vulnerabilities.mjs";
 import { imageRepositories, parseDigests } from "./promote-images.mjs";
@@ -127,17 +129,185 @@ export function osFamily(target) {
 export function planFixes(scans, images = releaseImages()) {
   const bump = new Set();
   const unfixable = [];
+  const floors = new Map();
   for (const { key, blocked } of scans) {
     for (const finding of blocked) {
       const path = images.get(key)?.dockerfile;
-      if (path && osFamily(finding.target)) {
+      const family = osFamily(finding.target);
+      if (path && family) {
         bump.add(path);
+        if (family === "debian") {
+          addFloor(floors, path, finding);
+        }
       } else {
         unfixable.push({ key, ...finding });
       }
     }
   }
-  return { bump: [...bump].sort(), unfixable };
+  return {
+    bump: [...bump].sort(),
+    floors: [...floors.values()].sort((a, b) =>
+      `${a.dockerfile}\t${a.package}`.localeCompare(
+        `${b.dockerfile}\t${b.package}`
+      )
+    ),
+    unfixable,
+  };
+}
+
+const PACKAGE = /^[a-z0-9][a-z0-9.+-]*$/u;
+
+function epochOf(version) {
+  const colon = version.indexOf(":");
+  return colon === -1 ? 0 : Number(version.slice(0, colon));
+}
+
+/**
+ * A floor only when it is sane: a well-formed package and versions, the same
+ * epoch as the installed package, and a fix newer than what is installed.
+ */
+export function floorFor(finding) {
+  const version = firstFixedVersion(finding.fixedVersion);
+  const installed = String(finding.installedVersion ?? "").trim();
+  if (
+    !(version && PACKAGE.test(finding.package ?? "") && VERSION.test(installed))
+  ) {
+    return null;
+  }
+  if (
+    epochOf(version) !== epochOf(installed) ||
+    compareDebianVersions(version, installed) <= 0
+  ) {
+    return null;
+  }
+  return { package: finding.package, version };
+}
+
+function addFloor(floors, path, finding) {
+  const floor = floorFor(finding);
+  if (!floor) {
+    return;
+  }
+  const id = `${path}\t${floor.package}`;
+  const current = floors.get(id);
+  if (!current || compareDebianVersions(floor.version, current.version) > 0) {
+    floors.set(id, { dockerfile: path, ...floor });
+  }
+}
+const VERSION = /^(?:\d+:)?[0-9][A-Za-z0-9.+~-]*$/u;
+
+/** The first version in Trivy's FixedVersion ("1.2-1, 1.3-1"), if well formed. */
+export function firstFixedVersion(value) {
+  const first = String(value ?? "")
+    .split(",")[0]
+    .trim();
+  return VERSION.test(first) ? first : null;
+}
+
+const LETTER = /[A-Za-z]/u;
+const CHUNKS = /(\D*)(\d*)/gu;
+
+/** dpkg's character order: "~" before the end, letters before other marks. */
+function orderOf(char) {
+  if (char === "~") {
+    return -1;
+  }
+  if (char === undefined) {
+    return 0;
+  }
+  return LETTER.test(char) ? char.charCodeAt(0) : char.charCodeAt(0) + 256;
+}
+
+/** Alternating `[text, number]` chunks, as dpkg walks a version part. */
+function chunks(part) {
+  return [...part.matchAll(CHUNKS)]
+    .filter((match) => match[0] !== "")
+    .map((match) => [match[1], Number(match[2] || "0")]);
+}
+
+function compareText(a, b) {
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = orderOf(a[index]) - orderOf(b[index]);
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  return 0;
+}
+
+function comparePart(a, b) {
+  const left = chunks(a);
+  const right = chunks(b);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const [leftText, leftNumber] = left[index] ?? ["", 0];
+    const [rightText, rightNumber] = right[index] ?? ["", 0];
+    const difference =
+      compareText(leftText, rightText) || leftNumber - rightNumber;
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  return 0;
+}
+
+function splitVersion(version) {
+  const colon = version.indexOf(":");
+  const epoch = colon === -1 ? 0 : Number(version.slice(0, colon));
+  const rest = colon === -1 ? version : version.slice(colon + 1);
+  const dash = rest.lastIndexOf("-");
+  return dash === -1
+    ? { epoch, upstream: rest, revision: "" }
+    : { epoch, upstream: rest.slice(0, dash), revision: rest.slice(dash + 1) };
+}
+
+/** dpkg --compare-versions order: negative, zero or positive. */
+export function compareDebianVersions(a, b) {
+  const left = splitVersion(a);
+  const right = splitVersion(b);
+  return (
+    left.epoch - right.epoch ||
+    comparePart(left.upstream, right.upstream) ||
+    comparePart(left.revision, right.revision)
+  );
+}
+
+/**
+ * Raise the `dpkg --compare-versions … ge '<floor>'` checks in a Dockerfile.
+ * Never lowers a floor. Packages without a floor line are returned in
+ * `missing`: the upgrade still fixes them, and a person decides on a new line.
+ */
+const FLOOR_LINE =
+  /(dpkg-query -W -f='\$\{Version\}' )([^)\s]+)(\)" ge ')([^']+)(')/gu;
+
+export function raiseFloors(text, floors) {
+  let next = text;
+  const raised = [];
+  const missing = [];
+  for (const { package: name, version } of floors) {
+    if (!(PACKAGE.test(name) && VERSION.test(version))) {
+      throw new Error(`Invalid floor ${name} ${version}`);
+    }
+    // Fixed pattern, compared by name: no RegExp is built from data.
+    let found = false;
+    next = next.replace(
+      FLOOR_LINE,
+      (whole, head, pkg, middle, current, tail) => {
+        if (pkg !== name) {
+          return whole;
+        }
+        found = true;
+        if (compareDebianVersions(version, current) <= 0) {
+          return whole;
+        }
+        raised.push(`${name} ${current} -> ${version}`);
+        return `${head}${pkg}${middle}${version}${tail}`;
+      }
+    );
+    if (!found) {
+      missing.push(name);
+    }
+  }
+  return { text: next, raised, missing };
 }
 
 /**
@@ -177,9 +347,9 @@ export function scanTargets({ owner, repository, digests, tags = [] }) {
   return targets;
 }
 
-function readTexts(paths) {
+function readTexts(paths, root = ROOT) {
   return Object.fromEntries(
-    paths.map((path) => [path, readFileSync(`${ROOT}${path}`, "utf8")])
+    paths.map((path) => [path, readFileSync(`${root}${path}`, "utf8")])
   );
 }
 
@@ -189,60 +359,110 @@ function uniqueFiles() {
   ];
 }
 
+/**
+ * The checkout whose Dockerfiles check, bump and floors edit. The workflow
+ * runs this script from a pristine dev checkout and points IMAGE_PATCH_ROOT at
+ * the fix branch's worktree, so no script from that branch ever runs (#2622).
+ */
+export function targetRoot(env = process.env) {
+  const root = env.IMAGE_PATCH_ROOT;
+  return root ? `${resolve(root)}${sep}` : ROOT;
+}
+
 export function run(argv, { log = console.log, env = process.env } = {}) {
   const [command, ...rest] = argv;
+  const root = targetRoot(env);
   if (command === "check") {
-    const errors = checkPatchDates(readTexts(uniqueFiles()));
+    const errors = checkPatchDates(readTexts(uniqueFiles(), root));
     log(
       errors.length ? errors.join("\n") : "Image patch dates are consistent."
     );
     return errors.length ? 1 : 0;
   }
   if (command === "bump") {
-    const [date, family = "all"] = rest;
-    if (!(family === "all" || Object.hasOwn(FAMILIES, family))) {
-      throw new Error(`Unknown family: ${family}`);
-    }
-    for (const [path, text] of Object.entries(readTexts(uniqueFiles()))) {
-      if (family !== "all" && readPatchDate(text)?.family !== family) {
-        continue;
-      }
-      const next = bumpPatchDate(text, date);
-      if (next !== text) {
-        writeFileSync(`${ROOT}${path}`, next);
-        log(`bumped ${path}`);
-      }
-    }
-    return 0;
+    return runBump(rest, { log, root });
   }
   if (command === "plan") {
-    const policy = JSON.parse(
-      readFileSync(
-        `${ROOT}.github/security/vulnerability-exceptions.json`,
-        "utf8"
-      )
-    );
-    const scans = rest.map((pair) => {
-      // Split on the first "=" only: the path may contain more of them.
-      const separator = pair.indexOf("=");
-      const key = pair.slice(0, separator);
-      const reportPath = pair.slice(separator + 1);
-      const scope = releaseImages().get(key)?.scope;
-      if (!(scope && reportPath)) {
-        throw new Error(`Expected <image key>=<trivy report>, got ${pair}`);
-      }
-      const report = JSON.parse(readFileSync(reportPath, "utf8"));
-      return { key, blocked: evaluate(report, policy, scope).blocked };
-    });
-    log(JSON.stringify(planFixes(scans), null, 2));
-    return 0;
+    return runPlan(rest, { log });
+  }
+  if (command === "floors") {
+    return runFloors(rest, { log, root });
   }
   if (command === "targets") {
     return runTargets(rest, { log, env });
   }
   throw new Error(
-    "Usage: image-patch-dates.mjs check | bump <date> | plan | targets"
+    "Usage: image-patch-dates.mjs check | bump <date> | plan | floors <plan.json> | targets"
   );
+}
+
+function runBump([date, family = "all"], { log, root }) {
+  if (!(family === "all" || Object.hasOwn(FAMILIES, family))) {
+    throw new Error(`Unknown family: ${family}`);
+  }
+  for (const [path, text] of Object.entries(readTexts(uniqueFiles(), root))) {
+    if (family !== "all" && readPatchDate(text)?.family !== family) {
+      continue;
+    }
+    const next = bumpPatchDate(text, date);
+    if (next !== text) {
+      writeFileSync(`${root}${path}`, next);
+      log(`bumped ${path}`);
+    }
+  }
+  return 0;
+}
+
+function runPlan(rest, { log }) {
+  const policy = JSON.parse(
+    readFileSync(
+      `${ROOT}.github/security/vulnerability-exceptions.json`,
+      "utf8"
+    )
+  );
+  const scans = rest.map((pair) => {
+    // Split on the first "=" only: the path may contain more of them.
+    const separator = pair.indexOf("=");
+    const key = pair.slice(0, separator);
+    const reportPath = pair.slice(separator + 1);
+    const scope = releaseImages().get(key)?.scope;
+    if (!(scope && reportPath)) {
+      throw new Error(`Expected <image key>=<trivy report>, got ${pair}`);
+    }
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
+    return { key, blocked: evaluate(report, policy, scope).blocked };
+  });
+  log(JSON.stringify(planFixes(scans), null, 2));
+  return 0;
+}
+
+function runFloors([planPath], { log, root }) {
+  const plan = JSON.parse(readFileSync(planPath, "utf8"));
+  const known = new Set(uniqueFiles());
+  const byFile = new Map();
+  for (const floor of plan.floors ?? []) {
+    if (!known.has(floor.dockerfile)) {
+      throw new Error(`Not a release Dockerfile: ${floor.dockerfile}`);
+    }
+    byFile.set(floor.dockerfile, [
+      ...(byFile.get(floor.dockerfile) ?? []),
+      floor,
+    ]);
+  }
+  for (const [path, floors] of byFile) {
+    const before = readFileSync(`${root}${path}`, "utf8");
+    const { text, raised, missing } = raiseFloors(before, floors);
+    if (text !== before) {
+      writeFileSync(`${root}${path}`, text);
+    }
+    for (const item of raised) {
+      log(`raised ${path}: ${item}`);
+    }
+    for (const name of missing) {
+      log(`no floor in ${path} for ${name}`);
+    }
+  }
+  return 0;
 }
 
 function runTargets([mode, ...values], { log, env }) {
