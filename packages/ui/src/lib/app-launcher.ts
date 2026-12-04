@@ -15,8 +15,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { appByAuthKey } from "./app-catalogue";
-import { appStatus } from "./app-status";
+import { appIdForAuthKey, appStatus } from "./app-status";
 
 /**
  * The one map of Barrels apps for the shared launcher, keyed by catalogue id
@@ -24,15 +23,15 @@ import { appStatus } from "./app-status";
  * `launcherKeyForAuthKey` maps that to the id. Colours are existing theme
  * tokens, so both themes work without new variables.
  *
- * Three staff tools (`gmsdash`, `cms`, `cap`) have no catalogue entry, because
- * staff apps are never listed, so their key is their registry key.
+ * Three staff tools (`gmsdash`, `cms`, `cap`) have no catalogue entry, so the
+ * store does not list them and their key is their registry key.
  */
 export interface LauncherAppMeta {
   /** Tailwind classes for the tile: a semantic background and its foreground. */
   readonly colour: string;
   readonly icon: LucideIcon;
   readonly label: string;
-  /** Staff apps are never advertised: shown only to people who joined them. */
+  /** A staff tool is shown only to people who joined it, never advertised. */
   readonly staff: boolean;
 }
 
@@ -160,7 +159,7 @@ export interface LauncherAccountApp {
 export function launcherKeyForAuthKey(
   authKey: string
 ): LauncherAppKey | undefined {
-  const id = appByAuthKey(authKey)?.id ?? authKey;
+  const id = appIdForAuthKey(authKey) ?? authKey;
   return isLauncherAppKey(id) ? id : undefined;
 }
 

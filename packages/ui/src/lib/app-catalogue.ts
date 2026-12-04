@@ -8,14 +8,16 @@
  * none: `DETAILS` is keyed by `PublicAppId`, so giving a hidden or unknown id
  * a name or summary is a type error.
  * Names, summaries and categories are the owner-reviewed list the choices
- * were made on. Plain data only: no icons and no React. Whether an app is a
- * staff tool is the launcher's `staff` flag (`./app-launcher`), not repeated
- * here.
+ * were made on. Plain data only: no icons and no React. An app's audiences say
+ * who it is for. An app with the `staff` audience gets no personal or business
+ * button in the store (the store does not read audiences yet; ADR-0072 slice 5).
+ * Who sees a launcher tile is the launcher's `staff` flag (`./app-launcher`).
  */
 import {
   APP_STATUS,
   type AppId,
   type AppStatus,
+  authKeyOf,
   type PublicAppId,
 } from "./app-status";
 
@@ -51,12 +53,6 @@ export type AppInstall = "open" | "pwa";
 interface AppDetails {
   /** Non-empty, no repeats. Never an empty list (ADR-0072 decision 3). */
   readonly audiences: readonly [AppAudience, ...AppAudience[]];
-  /**
-   * The app's key in the API registry (`src/auth/apps.py`). Left out for an
-   * app that does not sign people in. Catalogue ids are never renamed; this
-   * is the link to the registry (ADR-0072 decision 4).
-   */
-  readonly authKey?: string;
   readonly category: AppCategoryId;
   /** How the app is installed. Must match `kind` where `kind` is set. */
   readonly install: AppInstall;
@@ -77,6 +73,12 @@ interface AppDetails {
 
 /** A live or coming-soon app. There is no such record for a hidden app. */
 export interface CatalogueApp extends AppDetails {
+  /**
+   * The app's key in the API registry (`src/auth/apps.py`), from
+   * `APP_AUTH_KEYS` in `./app-status`. Absent for an app that does not sign
+   * people in. Catalogue ids are never renamed (ADR-0072 decision 4).
+   */
+  readonly authKey?: string;
   readonly id: PublicAppId;
   readonly status: Exclude<AppStatus, "hidden">;
 }
@@ -85,7 +87,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   events: {
     audiences: ["personal", "business"],
     install: "open",
-    authKey: "events",
     publisher: "barrels",
     category: "events",
     kind: "web",
@@ -96,7 +97,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   printix: {
     audiences: ["business"],
     install: "pwa",
-    authKey: "printix",
     publisher: "barrels",
     category: "events",
     kind: "pwa",
@@ -107,7 +107,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   bookings: {
     audiences: ["personal", "business"],
     install: "open",
-    authKey: "bookings",
     publisher: "barrels",
     category: "bookings",
     kind: "web",
@@ -136,7 +135,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   "shop-keeper": {
     audiences: ["business"],
     install: "open",
-    authKey: "shopkeeper",
     publisher: "barrels",
     category: "commerce",
     name: "Shop Keeper",
@@ -185,7 +183,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   weather: {
     audiences: ["personal"],
     install: "open",
-    authKey: "weather",
     publisher: "barrels",
     category: "weather",
     kind: "web",
@@ -252,9 +249,8 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     summary: "Weather data exchange with the world",
   },
   hr: {
-    audiences: ["business"],
+    audiences: ["staff"],
     install: "open",
-    authKey: "hr",
     publisher: "barrels",
     category: "people",
     name: "HR",
@@ -285,9 +281,8 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     summary: "Ask-anything search over documents",
   },
   account: {
-    audiences: ["personal", "business", "staff"],
+    audiences: ["personal", "business"],
     install: "open",
-    authKey: "account",
     publisher: "barrels",
     category: "account",
     kind: "web",
@@ -322,7 +317,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   signal: {
     audiences: ["personal"],
     install: "open",
-    authKey: "signal",
     publisher: "barrels",
     category: "news",
     kind: "web",
@@ -387,7 +381,6 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   docs: {
     audiences: ["business"],
     install: "open",
-    authKey: "docs",
     publisher: "barrels",
     category: "barrels",
     kind: "web",
@@ -406,7 +399,15 @@ const PUBLIC_APPS: readonly CatalogueApp[] = (
   Object.keys(APP_STATUS) as AppId[]
 )
   .filter(isPublicAppId)
-  .map((id) => ({ ...DETAILS[id], id, status: APP_STATUS[id] }));
+  .map((id) => {
+    const authKey = authKeyOf(id);
+    return {
+      ...DETAILS[id],
+      id,
+      status: APP_STATUS[id],
+      ...(authKey === undefined ? {} : { authKey }),
+    };
+  });
 
 /** Live and coming-soon apps, in catalogue order. */
 export function publicApps(): readonly CatalogueApp[] {
@@ -433,9 +434,4 @@ export function appsInCategory(
 /** One live or coming-soon app. A hidden or unknown id gives `undefined`. */
 export function appById(id: string): CatalogueApp | undefined {
   return PUBLIC_APPS.find((app) => app.id === id);
-}
-
-/** The listed app whose registry key (`authKey`) is this one, if any. */
-export function appByAuthKey(authKey: string): CatalogueApp | undefined {
-  return PUBLIC_APPS.find((app) => app.authKey === authKey);
 }
