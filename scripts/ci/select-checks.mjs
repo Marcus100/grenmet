@@ -80,7 +80,8 @@ const appContent = /^apps\/web\/[^/]+\/src\/content\//u;
 
 /** True for a path that only documentation reads (selects nothing). */
 function docsOnly(path) {
-  if (path.startsWith("docs/")) return true;
+  // Scripts and guardrail tests read JSON and other data under docs/.
+  if (path.startsWith("docs/")) return markdown.test(path) || mdx.test(path);
   if (agentConfigPrefix.test(path)) return markdown.test(path);
   if (docsOnlyFile.test(path)) return true;
   return markdown.test(path) && !markdownIsCode.test(path);

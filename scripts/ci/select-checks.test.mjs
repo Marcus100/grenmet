@@ -549,3 +549,21 @@ test("agent and editor config, CODEOWNERS, .gitignore and app .mdx select everyt
   ])
     assert.deepEqual(picked(pr([path])), [], path);
 });
+
+test("only Markdown under docs/ is docs-only; data files there select everything (#2623 review)", () => {
+  for (const path of [
+    "docs/agents/routing.json",
+    "docs/agents/benchmarks/tasks.json",
+    ".claude/X.MD",
+    ".claude/x.md.mjs",
+  ]) {
+    assert.deepEqual(picked(pr([path])), ALL, path);
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  for (const path of ["docs/a.md", "docs/b.mdx"])
+    assert.deepEqual(picked(pr([path])), [], path);
+});
