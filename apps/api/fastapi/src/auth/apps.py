@@ -233,6 +233,21 @@ def _apps() -> dict[str, AppDefinition]:
         require_authenticator=True,
         privileged_members=True,
     )
+    # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
+    # emailed code, sessions last at most 12 hours, and a Barrels admin gives the
+    # shopkeeper-member role (no self sign-up).
+    shopkeeper = AppDefinition(
+        key="shopkeeper",
+        label="Shop Keeper",
+        url=auth_settings.SHOPKEEPER_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="shopkeeper-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        max_session_hours=12,
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -300,6 +315,7 @@ def _apps() -> dict[str, AppDefinition]:
             hr,
             cms,
             printix,
+            shopkeeper,
             *sites,
         )
     }

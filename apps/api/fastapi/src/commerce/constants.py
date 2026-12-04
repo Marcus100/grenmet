@@ -7,6 +7,10 @@ from enum import Enum
 #: ``commerce.write`` API-key scopes (ADR-0029). See ``AGENTS.md``.
 APP_KEY = "commerce"
 
+#: The till app (ADR-0063). Its session may call the commerce routes, but only for an
+#: organisation entitled to this app as well as to commerce (``dependencies.py``).
+SHOPKEEPER_APP = "shopkeeper"
+
 SELL_KEY = "commerce.sell"
 CATALOGUE_MANAGE_KEY = "commerce.catalogue.manage"
 

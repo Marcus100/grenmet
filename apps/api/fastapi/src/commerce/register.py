@@ -7,7 +7,10 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="commerce",
-    mounts=(Mount("commerce.org", "src.commerce.router:router"),),
+    mounts=(
+        Mount("commerce.org", "src.commerce.router:router"),
+        Mount("commerce.me", "src.commerce.me_router:router"),
+    ),
     schemas=("commerce",),
     model_modules=("src.commerce.models",),
 )

@@ -245,6 +245,9 @@ services:
       # Printix scanner and organiser (browser-only, no secret): scan.barrels.gd
       # in production, scan.staging.barrels.gd on staging.
       PRINTIX_APP_URL: https://scan.${BASE_DOMAIN}
+      # Shop Keeper till app (ADR-0063, browser-only): shopkeeper.barrels.gd in
+      # production, shopkeeper.staging.barrels.gd on staging.
+      SHOPKEEPER_APP_URL: https://shopkeeper.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
       MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
