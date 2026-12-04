@@ -82,6 +82,8 @@ export { appHandoffStartSchema } from "./appHandoffStartSchema.js";
 export { appIdentityPublicSchema } from "./appIdentityPublicSchema.js";
 export { appJoinResultSchema } from "./appJoinResultSchema.js";
 export { appLeaveResultSchema } from "./appLeaveResultSchema.js";
+export { appOpenRequestSchema } from "./appOpenRequestSchema.js";
+export { appOpenResultSchema } from "./appOpenResultSchema.js";
 export { appOptionPublicSchema } from "./appOptionPublicSchema.js";
 export { appPasswordLoginSchema } from "./appPasswordLoginSchema.js";
 export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./appPhoneCodeStartPropertiesChannelEnumSchema.js";
@@ -11783,6 +11785,18 @@ export {
   subscriptionsNotifyWhenAppOpensStatus404Schema,
   subscriptionsNotifyWhenAppOpensStatus422Schema,
 } from "./subscriptionsNotifyWhenAppOpensSchema.js";
+export {
+  subscriptionsSendAppOpenBodySchema,
+  subscriptionsSendAppOpenErrorSchema,
+  subscriptionsSendAppOpenPathAppIdSchema,
+  subscriptionsSendAppOpenPathSchema,
+  subscriptionsSendAppOpenResponseSchema,
+  subscriptionsSendAppOpenStatus200Schema,
+  subscriptionsSendAppOpenStatus401Schema,
+  subscriptionsSendAppOpenStatus403Schema,
+  subscriptionsSendAppOpenStatus409Schema,
+  subscriptionsSendAppOpenStatus422Schema,
+} from "./subscriptionsSendAppOpenSchema.js";
 export {
   subscriptionsSendNewsletterTestBodySchema,
   subscriptionsSendNewsletterTestErrorSchema,
