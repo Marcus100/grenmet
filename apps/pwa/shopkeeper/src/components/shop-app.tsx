@@ -89,7 +89,7 @@ export function ShopApp() {
   }
 
   return (
-    <main className="pwa-screen flex min-h-dvh flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
         <p className="text-lg font-semibold">Shop Keeper</p>
         {screen.name === "businesses" || screen.name === "products" ? (
