@@ -1204,6 +1204,7 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     ["error rule", "barrels-negative", "barrels-ground", 3],
     ["success rule", "barrels-positive", "barrels-ground", 3],
     ["logo middle bar", "barrels-blue", "barrels-ground", 3],
+    ["logo outer bars", "barrels-mark-bar", "barrels-ground", 3],
     ["blue app tile glyph", "barrels-on-blue", "barrels-blue", 3],
     ["green app tile glyph", "barrels-on-blue", "barrels-positive", 3],
     ["red app tile glyph", "barrels-on-blue", "barrels-negative", 3],
@@ -1424,7 +1425,7 @@ const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
 const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
 const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
 const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
-const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: currentColor;/u;
+const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: var\(--barrels-mark-bar\);/u;
 const MARK_BAND_RULE = /\.brand-mark-band \{\s*fill: var\(--barrels-blue\);/u;
 const WORDMARK_RULE =
   /\.wordmark \{[^}]*font-weight: var\(--barrels-weight-heading\);[^}]*letter-spacing: var\(--barrels-tracking-wordmark\);/u;
@@ -1660,6 +1661,23 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
   assert.match(css, MARK_BAR_RULE);
   assert.match(css, MARK_BAND_RULE);
   assert.match(css, WORDMARK_RULE);
+});
+
+const LOCATION_NOWRAP = /\.location \{[^}]*white-space: nowrap;/u;
+const LOCATION_HIDDEN_BELOW_48REM =
+  /@media \(max-width: 48rem\) \{\s*\.location,\s*\.brand-divider \{\s*display: none;/u;
+
+test("the header label stays on one line and steps aside below 48rem; the search field uses the brand tokens", () => {
+  const css = read("style.css");
+  assert.match(css, LOCATION_NOWRAP);
+  assert.match(css, LOCATION_HIDDEN_BELOW_48REM);
+  const field = declarationsFor(css, ".store-search input");
+  const value = (prop) => field.find((d) => d.prop === prop)?.value;
+  // Native search styling is off, so the field is not a bare browser box.
+  assert.equal(value("appearance"), "none");
+  assert.equal(value("color-scheme"), "light dark");
+  assert.equal(value("background-color"), "var(--barrels-ground)");
+  assert.equal(value("color"), "var(--barrels-ink)");
 });
 
 test("keyboard focus stays visible on links, buttons and fields", () => {
