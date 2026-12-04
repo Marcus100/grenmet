@@ -1,0 +1,54 @@
+---
+title: A tighter account site, Studio on your phone and the first Shop Keeper screens
+summary: Version 1.20.0 locks down which scripts the account and sign-in sites may run, makes the Bookings Studio fit a phone, starts Shop Keeper, and sends Notify me emails when an app opens.
+date: 2026-12-04
+release: 1.20.0
+---
+
+Version 1.20.0 carries the work merged after v1.19.0. It hardens the account
+and sign-in sites, makes the Bookings Studio comfortable on a phone and lays
+the first stones of Shop Keeper.
+
+### Security and sign-in
+
+- **A strict content security policy** now applies on the account and sign-in
+  sites: the browser runs only the scripts and connections those sites name.
+- A failed Google sign-in now explains what went wrong on a proper page.
+- Removing an old-style role link is refused the same way as any other role
+  change, and people whose employment has ended no longer show as role holders.
+
+### Bookings
+
+- **Studio on your phone:** pages fill the real screen height, clear the notch
+  and the home bar, and stop bouncing when you scroll past the ends. Form
+  fields are large enough that the phone no longer zooms in when you tap them.
+  The bottom bar shows Agenda, New booking, Services, Customers and More.
+- Recurring dates from imported calendars keep their correct end times and days.
+- WiPay payment links that a business has turned off are no longer offered to
+  customers, refund emails are clearer, and a WiPay rollback is safer.
+- Babydoll Beauty Bar's Book buttons open the studio's Acuity scheduling page
+  for now.
+
+### The Barrels store
+
+- **Notify me emails:** when a coming-soon app opens, everyone who asked to be
+  told gets one email.
+- The store and the app launcher read from one catalogue of apps.
+- The logo, header label and search field look right in dark mode.
+
+### Shop Keeper
+
+The first Shop Keeper screens are in: sign in and pick your business. Behind
+them, shops can now record units, barcodes, favourite items and VAT settings.
+Shop Keeper is not open yet.
+
+### Reliability
+
+Base images for every app and the API were refreshed, a library flagged by a
+published security advisory was updated, and our build no longer uses up its
+image download allowance.
+
+### A rollback note
+
+This release adds two database changes, both additive. Nothing is deleted or
+renamed.
