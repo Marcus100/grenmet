@@ -174,7 +174,7 @@ function BlockTimeForm({
           Person
         </Label>
         <NativeSelect
-          className="w-full [&_select]:h-11"
+          className="w-full [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm"
           id={`${ids}-provider`}
           name="providerId"
           onChange={(event) => setProviderId(event.target.value)}

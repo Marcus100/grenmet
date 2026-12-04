@@ -17,6 +17,14 @@
   --color-ground: #fbfbfc;
 }
 
+/* Studio: the page neither bounces past its edges nor pull-to-refreshes (a
+   phone's browser would reload on a pull from the top). Only studio pages carry
+   the marker (`data-studio-frame`, set in studio/layout.tsx). */
+html:has([data-studio-frame]),
+body:has([data-studio-frame]) {
+  overscroll-behavior-y: none;
+}
+
 /* The sticky search pill and the floating bottom bar on the home page must not
    hide a focused control. */
 html {
