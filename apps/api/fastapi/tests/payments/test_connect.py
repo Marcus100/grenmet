@@ -18,7 +18,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth import service as auth_service
 from src.auth.models import User
+from src.config import settings
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.organisations.models import MembershipRole, PlatformOrganisation
 from src.payments.config import payments_settings
@@ -788,29 +790,54 @@ async def test_platform_fee_change_is_audited(
     superuser_token_headers_async: dict[str, str],
 ) -> None:
     org, user = await _org(db_async)
+    superuser = await auth_service.get_user_by_email(
+        session=db_async, email=str(settings.FIRST_SUPERUSER)
+    )
+    assert superuser is not None
     await _ready(async_client, org, user, connect_env)
-    response = await _set_fee(async_client, org, 250, superuser_token_headers_async)
-    assert response.status_code == 200
-    # Setting the same fee again changes nothing and writes no second entry.
-    again = await _set_fee(async_client, org, 250, superuser_token_headers_async)
-    assert again.status_code == 200
-    entries = (
-        (
-            await db_async.execute(
-                select(AuditEntry).where(
-                    AuditEntry.organisation_id == org.id,
-                    AuditEntry.action == "platform_fee_set",
+
+    async def entries() -> list[AuditEntry]:
+        return list(
+            (
+                await db_async.execute(
+                    select(AuditEntry)
+                    .where(
+                        AuditEntry.organisation_id == org.id,
+                        AuditEntry.action == "platform_fee_set",
+                    )
+                    .order_by(AuditEntry.created_at)
                 )
             )
+            .scalars()
+            .all()
         )
-        .scalars()
-        .all()
-    )
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry.entity_type == "payment_connected_account"
-    assert entry.actor_user_id is not None
-    assert entry.actor_user_id != user.id
+
+    def change(entry: AuditEntry) -> tuple[object, object]:
+        assert len(entry.changes) == 1
+        item = entry.changes[0]
+        assert item["field"] == "platform_fee_bps"
+        return item["old"], item["new"]
+
+    assert (
+        await _set_fee(async_client, org, 250, superuser_token_headers_async)
+    ).status_code == 200
+    # Setting the same fee again changes nothing and writes no second entry.
+    assert (
+        await _set_fee(async_client, org, 250, superuser_token_headers_async)
+    ).status_code == 200
+    first = await entries()
+    assert len(first) == 1
+    assert first[0].entity_type == "payment_connected_account"
+    assert first[0].actor_user_id == superuser.id
+    assert change(first[0]) == (0, 250)
+
+    assert (
+        await _set_fee(async_client, org, 300, superuser_token_headers_async)
+    ).status_code == 200
+    both = await entries()
+    assert len(both) == 2
+    assert both[1].actor_user_id == superuser.id
+    assert change(both[1]) == (250, 300)
 
 
 async def test_default_cap_is_zero_so_no_fee_can_be_set(
