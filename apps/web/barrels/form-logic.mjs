@@ -37,3 +37,60 @@ export function withToken(payload, turnstileEnabled, token) {
 export function awaitingToken(turnstileEnabled, token) {
   return turnstileEnabled && !token;
 }
+
+// How long a submit waits for the Turnstile token before giving up (#2644).
+export const TOKEN_WAIT_MS = 15_000;
+
+// Shown while a submit waits for the token, and when the wait fails.
+export const CHECKING_TEXT = "Checking…";
+export const CHECK_FAILED_TEXT =
+  "We could not check this browser. Please try again, or use the newsletter link.";
+
+// Holds the Turnstile token and lets a submit wait for it (#2644). The widget's
+// callbacks call provide(token) and fail(); a submit with no token calls
+// wait(), which resolves to { token } when the callback fires, or to
+// { error: "timeout" | "widget" } after timeoutMs or an error-callback. Timers
+// are injected so node:test can drive them; the browser passes its own.
+export function createTokenGate({
+  timeoutMs = TOKEN_WAIT_MS,
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
+} = {}) {
+  let token = "";
+  let waiters = [];
+  const settle = (result) => {
+    const current = waiters;
+    waiters = [];
+    for (const done of current) done(result);
+  };
+  return {
+    get token() {
+      return token;
+    },
+    provide(next) {
+      token = next;
+      if (next) settle({ token: next });
+    },
+    clear() {
+      token = "";
+    },
+    fail() {
+      token = "";
+      settle({ error: "widget" });
+    },
+    wait() {
+      if (token) return Promise.resolve({ token });
+      return new Promise((resolve) => {
+        const timer = setTimer(() => {
+          waiters = waiters.filter((done) => done !== finish);
+          resolve({ error: "timeout" });
+        }, timeoutMs);
+        const finish = (result) => {
+          clearTimer(timer);
+          resolve(result);
+        };
+        waiters.push(finish);
+      });
+    },
+  };
+}

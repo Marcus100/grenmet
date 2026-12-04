@@ -8,6 +8,9 @@
 
 import {
   awaitingToken,
+  CHECK_FAILED_TEXT,
+  CHECKING_TEXT,
+  createTokenGate,
   NOTIFY_SUCCESS,
   notifyResultText,
   notifyRoute,
@@ -29,7 +32,6 @@ const TURNSTILE_SCRIPT =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 const MESSAGES = {
-  verifying: "Verification is still running. Try again in a moment.",
   verificationFailed: "Verification failed. Please try again.",
   sending: "Sending…",
   rejected: "Check the highlighted fields and try again.",
@@ -116,8 +118,12 @@ function loadTurnstile() {
 // submit button. Without a site key nothing is rendered and no token is sent.
 // A deferred form (Notify me, hidden until opened) renders it when start() runs.
 function setupTurnstile(form, { deferred = false } = {}) {
+  const gate = createTokenGate();
   const state = {
-    token: "",
+    get token() {
+      return gate.token;
+    },
+    wait: () => gate.wait(),
     widget: undefined,
     enabled: Boolean(TURNSTILE_SITE_KEY),
     started: false,
@@ -132,22 +138,22 @@ function setupTurnstile(form, { deferred = false } = {}) {
             sitekey: TURNSTILE_SITE_KEY,
             appearance: "interaction-only",
             callback: (token) => {
-              state.token = token;
+              gate.provide(token);
             },
             "error-callback": () => {
-              state.token = "";
+              gate.fail();
             },
             "expired-callback": () => {
-              state.token = "";
+              gate.clear();
             },
           });
         })
         .catch(() => {
-          state.token = "";
+          gate.fail();
         });
     },
     reset() {
-      state.token = "";
+      gate.clear();
       if (state.widget !== undefined) window.turnstile?.reset(state.widget);
     },
   };
@@ -238,12 +244,24 @@ function setupForm(
       return;
     }
 
-    if (awaitingToken(turnstile.enabled, turnstile.token)) {
-      setStatus(status, MESSAGES.verifying, "error");
-      return;
+    // No token yet (#2644): show a busy state, wait for the widget's callback,
+    // then send on its own. A timeout or a widget error gives a clear message.
+    let token = turnstile.token;
+    if (awaitingToken(turnstile.enabled, token)) {
+      if (button.disabled) return;
+      button.disabled = true;
+      setStatus(status, CHECKING_TEXT, "");
+      const result = await turnstile.wait();
+      button.disabled = false;
+      if (result.error) {
+        report(CHECK_FAILED_TEXT, "error");
+        turnstile.reset();
+        return;
+      }
+      token = result.token;
     }
 
-    await send(withToken(body(form), turnstile.enabled, turnstile.token));
+    await send(withToken(body(form), turnstile.enabled, token));
   });
   return { start: turnstile.start };
 }
