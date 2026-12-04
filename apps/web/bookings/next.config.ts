@@ -11,8 +11,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   reactCompiler: true,
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // Bookings enforces its CSP (ENFORCED_APPS) and keeps the Report-Only header
+  // for reports (docs/security.md). Outside production the helper returns no
+  // headers, and Next rejects an empty rule.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "bookings",
