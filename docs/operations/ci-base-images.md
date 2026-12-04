@@ -2,7 +2,7 @@
 
 **Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/Marcus100/grenmet/issues/816))  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-09
+**Last updated:** 2026-12-04
 
 Docker Hub limits how many images one account (or one runner address) may pull.
 About 15 open pull requests build 13 or more images at once, so CI and staging
@@ -39,6 +39,14 @@ Dockerfiles, compose files, workflows          scripts/ci/base-images.mjs
 - **BuildKit.** `docker/setup-buildx-action` pulls `moby/buildkit` from Docker Hub
   too. The script always mirrors `moby/buildkit:buildx-stable-1` (it is in
   `IMPLICIT_IMAGES`), and workflows point `driver-opts` at the mirror copy.
+- **Docker Hub pulls.** Docker Hub counts every manifest `GET` against the account's
+  pull limit, and a multi-platform image costs one per platform. The copy step reads a
+  floating tag's digest with `HEAD` (free) and skips images the mirror already holds,
+  so a run with no upstream change pulls nothing ([#2019](https://github.com/Marcus100/grenmet/issues/2019)).
+  Pinned digests are copied before floating tags; a failed copy is retried up to three
+  times with backoff, and after a `429` the run stops calling Docker Hub and lists what
+  it did not mirror ([#2509](https://github.com/Marcus100/grenmet/issues/2509)).
+  `scripts/ci/mirror-base-images.test.mjs` runs the step against a fake registry.
 - **Registry login.** The mirror is public, so builds and service containers pull it
   anonymously and need no credentials. Do not add Docker Hub `credentials:` to a
   service that uses the mirror; Docker Hub credentials are rejected by GHCR.
@@ -121,7 +129,9 @@ Pinning something new directly from Docker Hub is only for the paths in
 | --- | --- | --- |
 | `manifest unknown` or `not found` pulling `ghcr.io/marcus100/base/...@sha256:...` | A digest was referenced before it was copied | Run **Mirror base images** (`extra_ref` for a branch that is not on `dev` yet), then re-run the failed job |
 | `denied` or `unauthorized` on an anonymous pull | A package is still private | Make it public (rollout step 2) |
-| Mirror workflow red at "Copy images by digest" | Docker Hub unreachable or a digest differs after copy | Re-run once; if a digest differs, the copy changed the manifest, so stop and open an issue with the log |
+| Mirror workflow red at "Copy images by digest" with `Docker Hub answered 429 Too Many Requests` | The Docker Hub account's pull limit is spent (the login is used; other workflows that log in with the same account draw on the same limit) | Re-run after the limit window (the `Docker Hub pulls left` log line shows it; it can be hours) or let the 04:23 UTC nightly run retry. The error names every pinned digest not yet mirrored |
+| Warning `Mirror tag not refreshed` | A floating tag (for example `24-alpine`) could not be refreshed | Nothing; the next run refreshes it. Only Dependabot and `bump` read floating tags |
+| Mirror workflow red at "Copy images by digest" with `copy failed after 3 attempts` or `expected sha256:...` | Docker Hub unreachable, or a digest differs after copy | Re-run once; if a digest differs, the copy changed the manifest, so stop and open an issue with the log |
 | Mirror workflow red at "Verify the packages are public" | New or reset package | Make the listed packages public |
 | Nightly run stopped | Scheduled workflows are disabled after 60 days without repository activity | Re-enable under Actions, or dispatch it once |
 | Need builds green right now and the mirror is down | | Revert the Dockerfile pull request; Docker Hub pins still work |
