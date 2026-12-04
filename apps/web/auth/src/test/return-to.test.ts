@@ -252,7 +252,10 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
       ...Object.values(STAGING.apps),
       ...STAGING.hosts.split(","),
     ];
-    expect(origins).toHaveLength(14);
+    expect(origins).toHaveLength(15);
+    // The browser-only till app (ADR-0063) signs in here too; name it so the
+    // list cannot lose it without this test noticing.
+    expect(origins).toContain("https://shopkeeper.staging.barrels.gd");
     for (const origin of origins) {
       expect(getSafeReturnTo(`${origin}/start?x=1`)).toBe(
         `${origin}/start?x=1`
