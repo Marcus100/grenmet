@@ -1,9 +1,10 @@
+import { ResponseError } from "@barrelsgd/api-client";
 import { NextRequest } from "next/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mockCookies = {
   delete: vi.fn(),
-  get: vi.fn(() => ({ value: "binding" })),
+  get: vi.fn((): { value: string } | undefined => ({ value: "binding" })),
   set: vi.fn(),
 };
 
@@ -19,19 +20,131 @@ vi.mock("@/lib/modern-auth", () => ({
     .mockResolvedValue({ challenge: "challenge", requires_totp: false }),
   modernCookieOptions: {},
 }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import { googleComplete } from "@/lib/modern-auth";
+import { reportError } from "@/lib/report-error";
 import { GET } from "./route";
+
+// The sentence the API sends. The API test pins it on the API side.
+const NO_ACCOUNT_DETAIL =
+  "Ask your administrator to activate your staff account first.";
+
+const CALLBACK = "http://0.0.0.0:3000/google/callback?code=code&state=state";
+
+/** The error the generated client throws for a non-2xx answer from the API. */
+function apiError(status: number, detail: string) {
+  return new ResponseError({
+    data: { detail },
+    status,
+    statusText: "error",
+    request: new Request("https://api.test/api/v1/auth/google/complete"),
+    response: new Response(null, { status }),
+  });
+}
+
+function redirectTarget(response: Response): URL {
+  const value = response.headers.get("location");
+  expect(value).not.toBeNull();
+  return new URL(value ?? "");
+}
+
+function expectBindingCleared() {
+  expect(mockCookies.delete).toHaveBeenCalledWith("google_binding");
+}
+
+beforeEach(() => {
+  mockCookies.get.mockReturnValue({ value: "binding" });
+});
 
 afterEach(() => vi.clearAllMocks());
 
 it("redirects Google completion to the public auth host", async () => {
-  const request = new NextRequest(
-    "http://0.0.0.0:3000/google/callback?code=code&state=state"
-  );
-  const response = await GET(request);
+  const response = await GET(new NextRequest(CALLBACK));
   expect(response.headers.get("location")).toBe(
     "https://auth.staging.barrels.gd/google/confirm?mfa=0"
   );
   expect(googleComplete).toHaveBeenCalledOnce();
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("sends a cancelled or expired attempt to the styled failure page, unreported", async () => {
+  mockCookies.get.mockReturnValue(undefined);
+  const response = await GET(
+    new NextRequest("http://0.0.0.0:3000/google/callback?code=code")
+  );
+  const target = redirectTarget(response);
+  expect(target.origin + target.pathname).toBe(
+    "https://auth.staging.barrels.gd/google/sign-in-failed"
+  );
+  expect(target.searchParams.get("reason")).toBe("failed");
+  expect(googleComplete).not.toHaveBeenCalled();
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("tells a person with no matching account apart, and does not report it", async () => {
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(403, NO_ACCOUNT_DETAIL)
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  const target = redirectTarget(response);
+  expect(target.pathname).toBe("/google/sign-in-failed");
+  expect(target.searchParams.get("reason")).toBe("no-account");
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("treats another 403 as a generic failure, not as no account", async () => {
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(
+      403,
+      "Use verified email/password; Google must manage this email domain."
+    )
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("treats an API 400 (for example a browser mismatch) as a generic failure, unreported", async () => {
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(400, "Google sign-in browser mismatch")
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("reports an unexpected server failure and still shows the page", async () => {
+  const boom = apiError(500, "Internal error");
+  vi.mocked(googleComplete).mockRejectedValueOnce(boom);
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
+  expect(reportError).toHaveBeenCalledWith(boom, "auth-google");
+  expectBindingCleared();
+});
+
+it("reports a network or other non-API error", async () => {
+  const network = new TypeError("fetch failed");
+  vi.mocked(googleComplete).mockRejectedValueOnce(network);
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
+  expect(reportError).toHaveBeenCalledWith(network, "auth-google");
+  expectBindingCleared();
+});
+
+it("puts only the fixed reason in the redirect, never API text or the email", async () => {
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(403, NO_ACCOUNT_DETAIL)
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  const target = redirectTarget(response);
+  expect([...target.searchParams.keys()]).toEqual(["reason"]);
+  expect(target.href).not.toContain("activate");
+  expect(target.href).not.toContain("@");
+  expectBindingCleared();
 });
