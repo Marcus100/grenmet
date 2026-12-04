@@ -423,6 +423,9 @@ test("daily image scan keeps the fix App token away from repository scripts", ()
   // The token is limited to what the last step needs.
   assert.ok(tokenStep.includes("permission-contents: write"));
   assert.ok(tokenStep.includes("permission-pull-requests: write"));
+  // Issues: write lets the push step comment on the factory-landed issue (#2622).
+  assert.ok(tokenStep.includes("permission-issues: write"));
+  assert.ok(!tokenStep.includes("permission-workflows"));
   // The last step runs only the pushing and PR tools, and is the sole user of the token.
   assert.ok(!REPOSITORY_SCRIPT.test(push));
   assert.equal(fix.match(APP_TOKEN_USE).length, 2);

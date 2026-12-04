@@ -7,9 +7,12 @@ import { describe, it } from "node:test";
 import {
   bumpPatchDate,
   checkPatchDates,
+  compareDebianVersions,
+  firstFixedVersion,
   isValidDate,
   osFamily,
   planFixes,
+  raiseFloors,
   readPatchDate,
   releaseImages,
   run,
@@ -268,5 +271,108 @@ describe("scanTargets", () => {
     assert.throws(() => run(["targets", "digests"], { log, env }), {
       message: "No images to scan",
     });
+  });
+});
+
+const VERSION_FIELD = "$" + "{Version}";
+const floorLine = (pkg, version) =>
+  `    && dpkg --compare-versions "$(dpkg-query -W -f='${VERSION_FIELD}' ${pkg})" ge '${version}' \\`;
+const FLOORED = [
+  "ARG DEBIAN_PATCH_DATE=2026-11-25",
+  "RUN apt-get upgrade -y \\",
+  floorLine("libssl3t64", "3.5.7-1~deb13u3"),
+  floorLine("zlib1g", "1:1.3.dfsg+really1.3.1-1+deb13u1"),
+  "    && apt-get clean",
+  "",
+].join("\n");
+const RAISED_SSL = /libssl3t64\)" ge '3\.5\.10-1~deb13u1'/u;
+const KEPT_ZLIB = /zlib1g\)" ge '1:1\.3\.dfsg\+really1\.3\.1-1\+deb13u1'/u;
+
+describe("version floors (issue #2622)", () => {
+  it("orders versions the way dpkg does", () => {
+    assert.ok(compareDebianVersions("3.5.10-1~deb13u1", "3.5.9-1") > 0);
+    assert.ok(compareDebianVersions("3.5.10-1~deb13u1", "3.5.10-1") < 0);
+    assert.ok(compareDebianVersions("1.0~rc1", "1.0") < 0);
+    assert.ok(compareDebianVersions("1:1.0", "2.0") > 0);
+    assert.ok(compareDebianVersions("1.0a", "1.0+") < 0);
+    assert.equal(
+      compareDebianVersions("2.9.0-1~deb13u1", "2.9.0-1~deb13u1"),
+      0
+    );
+  });
+
+  it("takes the first well-formed fixed version only", () => {
+    assert.equal(
+      firstFixedVersion("3.5.10-1~deb13u1, 3.6.0-1"),
+      "3.5.10-1~deb13u1"
+    );
+    assert.equal(firstFixedVersion("1.0' && curl evil"), null);
+    assert.equal(firstFixedVersion(undefined), null);
+  });
+
+  it("turns Debian findings into one floor per package, highest fix wins", () => {
+    const finding = (pkg, fixed, target = "api (debian 13.1)") => ({
+      vulnerability: "CVE-1",
+      package: pkg,
+      fixedVersion: fixed,
+      target,
+    });
+    const plan = planFixes([
+      {
+        key: "api",
+        blocked: [
+          finding("libssl3t64", "3.5.10-1~deb13u1"),
+          finding("libssl3t64", "3.5.9-1~deb13u1"),
+          finding("openssl", "3.5.10-1~deb13u1"),
+        ],
+      },
+      {
+        key: "web-gms",
+        blocked: [finding("musl", "1.2.5-r1", "x (alpine 3.22.2)")],
+      },
+    ]);
+    assert.deepEqual(plan.floors, [
+      {
+        dockerfile: "apps/api/fastapi/Dockerfile.prod",
+        package: "libssl3t64",
+        version: "3.5.10-1~deb13u1",
+      },
+      {
+        dockerfile: "apps/api/fastapi/Dockerfile.prod",
+        package: "openssl",
+        version: "3.5.10-1~deb13u1",
+      },
+    ]);
+    assert.deepEqual(plan.bump, [
+      "apps/api/fastapi/Dockerfile.prod",
+      "apps/web/gms/Dockerfile",
+    ]);
+  });
+
+  it("raises an existing floor, never lowers one, and lists packages with none", () => {
+    const result = raiseFloors(FLOORED, [
+      { package: "libssl3t64", version: "3.5.10-1~deb13u1" },
+      { package: "zlib1g", version: "1.3" },
+      { package: "openssl", version: "3.5.10-1~deb13u1" },
+    ]);
+    assert.match(result.text, RAISED_SSL);
+    assert.match(result.text, KEPT_ZLIB);
+    assert.deepEqual(result.raised, [
+      "libssl3t64 3.5.7-1~deb13u3 -> 3.5.10-1~deb13u1",
+    ]);
+    assert.deepEqual(result.missing, ["openssl"]);
+    assert.throws(() =>
+      raiseFloors(FLOORED, [{ package: "x", version: "1' ; rm" }])
+    );
+  });
+
+  it("every floor line in the API Dockerfile is readable", () => {
+    const text = readFileSync(
+      new URL("apps/api/fastapi/Dockerfile.prod", ROOT),
+      "utf8"
+    );
+    const result = raiseFloors(text, [{ package: "libssl3t64", version: "0" }]);
+    assert.deepEqual(result.missing, []);
+    assert.equal(result.text, text);
   });
 });
