@@ -15,19 +15,23 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { appStatus } from "./app-status";
+import { appIdForAuthKey, appStatus } from "./app-status";
 
 /**
- * The one map of Barrels apps for the shared launcher: app key (as the
- * account apps API names it) to label, tile colour and icon. Colours are
- * existing theme tokens, so both themes work without new variables.
+ * The one map of Barrels apps for the shared launcher, keyed by catalogue id
+ * (ADR-0072 decision 4). The account apps API names apps by registry key;
+ * `launcherKeyForAuthKey` maps that to the id. Colours are existing theme
+ * tokens, so both themes work without new variables.
+ *
+ * Three staff tools (`gmsdash`, `cms`, `cap`) have no catalogue entry, so the
+ * store does not list them and their key is their registry key.
  */
 export interface LauncherAppMeta {
   /** Tailwind classes for the tile: a semantic background and its foreground. */
   readonly colour: string;
   readonly icon: LucideIcon;
   readonly label: string;
-  /** Staff apps are never advertised: shown only to people who joined them. */
+  /** A staff tool is shown only to people who joined it, never advertised. */
   readonly staff: boolean;
 }
 
@@ -138,10 +142,25 @@ export interface LauncherGroup {
   readonly tiles: readonly LauncherTile[];
 }
 
-/** An entry of the account apps API (`GET /auth/account/apps`), the fields used. */
+/**
+ * An entry of the account apps API (`GET /auth/account/apps`), the fields used.
+ * `key` is the registry key (`src/auth/apps.py`), not the catalogue id.
+ */
 export interface LauncherAccountApp {
   readonly joined: boolean;
   readonly key: string;
+}
+
+/**
+ * The launcher key of a registry key: the catalogue id of the listed app that
+ * carries it through `authKey`, or the registry key itself for a staff tool the
+ * catalogue does not list. `undefined` when the launcher has no tile for it.
+ */
+export function launcherKeyForAuthKey(
+  authKey: string
+): LauncherAppKey | undefined {
+  const id = appIdForAuthKey(authKey) ?? authKey;
+  return isLauncherAppKey(id) ? id : undefined;
 }
 
 /** Address of each app, from the host's own env. An app with none is not shown. */
@@ -215,7 +234,12 @@ export function buildLauncherGroups(
   if (apps === null) {
     return fallbackLauncherGroups(urls);
   }
-  const joined = new Set(apps.filter((app) => app.joined).map((a) => a.key));
+  const joined = new Set(
+    apps
+      .filter((app) => app.joined)
+      .map((app) => launcherKeyForAuthKey(app.key))
+      .filter((key) => key !== undefined)
+  );
   const yours = ["account"];
   const more: string[] = [];
   for (const key of Object.keys(LAUNCHER_APPS)) {
