@@ -57,7 +57,9 @@ export function StatusBadge({
   readonly tone: "on" | "off" | "neutral";
 }) {
   const tones = {
-    on: "border-success/30 bg-success/10 text-success",
+    // Ink text on the green tint: green text on the tint fell below 4.5:1 in
+    // light mode (#2633); the border and tint still carry the colour.
+    on: "border-success/40 bg-success/10 text-foreground",
     off: "border-border bg-muted text-muted-foreground",
     neutral: "border-border text-muted-foreground",
   } as const;
