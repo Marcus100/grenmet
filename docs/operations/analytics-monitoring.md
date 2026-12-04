@@ -176,6 +176,30 @@ production only. Settings and the deploy note are in
 [docs/env.md](../env.md#funnel-analytics-bookings-events-account). This does not
 change the PostHog mappings in the service catalogue, which stay empty.
 
+### Production values the owner sets (#2637)
+
+Names only; values never go in the repository.
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `NEXT_PUBLIC_POSTHOG_KEY` | GitHub `production` environment variable | PostHog project API key (`phc_...`, public by design) |
+| `NEXT_PUBLIC_POSTHOG_HOST` | GitHub `production` environment variable | `https://us.i.posthog.com` |
+
+Then one owner-merge change to `.github/workflows/deploy.yml`: pass both names in
+the env of the step that runs `scripts/production/render-env.py`, next to
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY`. `render-env.py` itself needs no change: it
+already writes both names to the deploy env file and validates the host. Do not
+set them on staging; the code also refuses to send outside production hosts.
+After the next production deploy, `/runtime-env.js` on bookings, events and
+account shows both values, and PostHog Live shows a `page_view` from a business
+booking page. The security policy of the three apps already lists both PostHog
+ingest hosts in `connect-src` (connect only, no script). The list is fixed at
+image build time, so it cannot follow a run-time value; an unused `connect-src`
+entry sends nothing.
+
+GA4 events carry `release` from `NEXT_PUBLIC_RELEASE` (the deployed image tag,
+`SENTRY_RELEASE` in the deploy env), not `unknown`. No owner step.
+
 ## Operational collection
 
 FastAPI request logs now use registered route templates, status and duration;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sanitizeEvent } from "./analytics-policy";
 
 describe("gms counts-only events", () => {
@@ -31,5 +31,36 @@ describe("gms counts-only events", () => {
       sanitizeEvent("elections", "units_switched", { to: "metric" })
     ).toBeNull();
     expect(sanitizeEvent("mbia", "newsletter_signup_submitted", {})).toBeNull();
+  });
+});
+
+describe("GA4 release from NEXT_PUBLIC_RELEASE (#2637)", () => {
+  it("attaches the deployed release instead of unknown", async () => {
+    const { configForOrigin } = await import("./analytics-policy");
+    expect(
+      configForOrigin("gms", "https://weather.barrels.gd", "v1.19.0")?.release
+    ).toBe("v1.19.0");
+  });
+
+  it("falls back to unknown when no release is set", async () => {
+    const { configForOrigin } = await import("./analytics-policy");
+    expect(
+      configForOrigin("gms", "https://weather.barrels.gd", "  ")?.release
+    ).toBe("unknown");
+    expect(
+      configForOrigin("gms", "https://weather.barrels.gd", undefined)?.release
+    ).toBe("unknown");
+  });
+
+  it("reads NEXT_PUBLIC_RELEASE from the public env by default", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RELEASE", "v1.20.0");
+    try {
+      const { configForOrigin } = await import("./analytics-policy");
+      expect(
+        configForOrigin("gms", "https://weather.barrels.gd")?.release
+      ).toBe("v1.20.0");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { readPublicEnv } from "./public-env";
 import catalogue from "./service-catalogue.json";
 
 export type PublicApp =
@@ -31,7 +32,9 @@ const PUBLIC_APPS = new Set([
 ]);
 export function configForOrigin(
   app: string,
-  origin: string
+  origin: string,
+  // The deployed release (NEXT_PUBLIC_RELEASE from /runtime-env.js, #2637).
+  runtimeRelease: string | undefined = readPublicEnv("NEXT_PUBLIC_RELEASE")
 ): AnalyticsConfig | null {
   const service = catalogue.services.find((entry) => entry.id === app);
   if (!(service?.publicAnalytics && PUBLIC_APPS.has(app))) return null;
@@ -53,7 +56,7 @@ export function configForOrigin(
       app: app as PublicApp,
       environment: environment as Environment,
       origin,
-      release: entry.release ?? "unknown",
+      release: runtimeRelease?.trim() || entry.release || "unknown",
       ga4: mapping.ga4,
       posthog: mapping.posthog,
     };

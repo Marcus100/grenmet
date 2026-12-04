@@ -87,3 +87,16 @@ describe("publicEnvResponse", () => {
     expect(await response.text()).toContain('"NEXT_PUBLIC_RELEASE":"abc"');
   });
 });
+
+describe("PostHog values in /runtime-env.js (#2637)", () => {
+  it("serves NEXT_PUBLIC_POSTHOG_KEY and NEXT_PUBLIC_POSTHOG_HOST", () => {
+    const script = publicEnvScript({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_testproject123",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com",
+      POSTHOG_PERSONAL_API_KEY: "never",
+    });
+    expect(script).toContain("phc_testproject123");
+    expect(script).toContain("https://us.i.posthog.com");
+    expect(script).not.toContain("never");
+  });
+});

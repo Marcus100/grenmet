@@ -923,6 +923,9 @@ services:
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
+      # Cookieless funnel analytics (#2637): the PostHog project key is public by design.
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
@@ -1040,6 +1043,9 @@ services:
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
+      # Cookieless funnel analytics (#2637): the PostHog project key is public by design.
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
@@ -1091,6 +1097,9 @@ services:
       # Public settings read at run time: one image serves every environment.
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
+      # Cookieless funnel analytics (#2637): the PostHog project key is public by design.
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-}
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}

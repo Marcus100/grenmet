@@ -49,7 +49,8 @@ and eleven public settings are read when the app runs, not when the image is bui
 - **Proxies.** An app whose proxy guards every path (admin, bookings, gmsdash,
   gaa-admin) must let `/runtime-env.js` through.
 - **Exceptions.** Elections (Cloudflare Pages) is not part of the shared images and keeps
-  build-time settings. PostHog keys (`NEXT_PUBLIC_POSTHOG_*`) are still build-time.
+  build-time settings. `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` are
+  run-time for bookings, events and account (#2637), served through `/runtime-env.js`.
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
@@ -70,6 +71,11 @@ text are never sent.
   secret). **Unset means off.** The value must look like a project key.
 - `NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST`: `https://us.i.posthog.com` (default) or
   `https://eu.i.posthog.com`. Any other host switches collection off.
+- `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST`: the production names
+  (#2637). The funnel module reads them when the `FUNNEL_ANALYTICS` names are
+  unset; the `FUNNEL_ANALYTICS` names win when both are set.
+  `docker-compose.deploy.yml` passes both to web-bookings, web-events and
+  web-account at run time, so no image rebuild is needed.
 - `NEXT_PUBLIC_FUNNEL_ANALYTICS_ENABLED`: the kill switch. `false`, `0`, `off`
   or `no` (any case) turn collection off even when a key is set. Any other value
   leaves it on.
@@ -888,7 +894,18 @@ Add credentials independently to **Settings → Environments → staging / produ
 → Secrets**. Missing optional integrations stay disabled; do not copy production
 credentials into staging.
 
-- PostHog: `NEXT_PUBLIC_POSTHOG_KEY`, optionally `NEXT_PUBLIC_POSTHOG_HOST`. **Not wired today:** `deploy.yml` does not pass either name and `build-web-images.yml` sends no PostHog build argument, so a value stored in GitHub has no effect and deployed web images run with analytics off. Wiring it means adding the build argument (the key is build-time).
+- PostHog (signed-in funnels on bookings, events and account, #2637):
+  `NEXT_PUBLIC_POSTHOG_KEY` (the `phc_` project key, public by design) and
+  `NEXT_PUBLIC_POSTHOG_HOST` (`https://us.i.posthog.com`), as **variables** of the
+  `production` environment only. `render-env.py` already copies both names into
+  the deploy env file and rejects a non-HTTPS host, and `docker-compose.deploy.yml`
+  passes them to the three apps at run time. **Not wired yet:** `deploy.yml` does
+  not pass either name to the render step, so a stored value has no effect until
+  the owner-merge change adds, next to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`:
+  `NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}` and
+  `NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}`. No build argument
+  is needed. The public sites' consent-gated PostHog reads the service catalogue,
+  not these values.
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
