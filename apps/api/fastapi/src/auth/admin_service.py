@@ -48,7 +48,11 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import active_assignments_of, require_permission
+from src.auth.policy import (
+    active_assignments_of,
+    assignment_in_effect_clause,
+    require_permission,
+)
 from src.auth.schemas import RoleCreate, RoleUpdate, UserRoleAssignmentCreate
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
@@ -609,6 +613,8 @@ async def list_role_holders(
         UserRoleAssignment.effective_from <= now,
         UserRoleAssignment.effective_to.is_(None)
         | (UserRoleAssignment.effective_to > now),
+        # Same rule as active_assignments_of: ended employment is not in effect.
+        assignment_in_effect_clause(),
     )
     held = union_all(links, assigned).subquery()
     total = await session.scalar(select(func.count()).select_from(held)) or 0

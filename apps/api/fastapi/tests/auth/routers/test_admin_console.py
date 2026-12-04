@@ -658,6 +658,47 @@ async def test_role_holders_skip_expired_assignments(
     assert resp.json()["count"] == 2
 
 
+async def test_role_holders_skip_ended_employment_with_future_end_date(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """#2335: ended employment is not in effect, even before the assignment ends."""
+    from datetime import timedelta
+
+    from src.hr.models import Department, EmploymentRecord, EmploymentStatus
+    from src.utils.datetime import utc_now
+
+    role_id, ids, org_id = await _holder_setup(db_async)
+    row = await db_async.scalar(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == ids[2])
+    )
+    row.effective_to = utc_now() + timedelta(days=30)
+    department = Department(
+        organisation_id=org_id,
+        code=f"d{uuid.uuid4().hex[:6]}",
+        id=f"d{uuid.uuid4().hex[:6]}",
+        name="Ended holders test",
+    )
+    db_async.add(department)
+    await db_async.flush()
+    db_async.add(
+        EmploymentRecord(
+            organisation_id=org_id,
+            department_id=department.id,
+            user_id=ids[2],
+            employee_number=f"E-{uuid.uuid4().hex[:8]}",
+            position="Officer",
+            status=EmploymentStatus.TERMINATED,
+        )
+    )
+    await db_async.commit()
+    resp = await async_client.get(
+        f"{BASE}/roles/{role_id}/holders", headers=await _plain_superuser(db_async)
+    )
+    body = resp.json()
+    assert body["count"] == 2
+    assert str(ids[2]) not in {h["user_id"] for h in body["data"]}
+
+
 async def test_person_flag_off_and_on_admission(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
