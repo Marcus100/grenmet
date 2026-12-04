@@ -5,6 +5,8 @@ import test, { before } from "node:test";
 import { NOINDEX_ROBOTS } from "./build.mjs";
 import {
   awaitingToken,
+  CHECK_FAILED_TEXT,
+  createTokenGate,
   NOTIFY_SUCCESS,
   notifyResultText,
   notifyRoute,
@@ -1832,4 +1834,86 @@ test("every legal and footer link on the built site points at a page or file tha
       assert.ok(found, `${page} links ${path}, which is not built`);
     }
   }
+});
+
+// #2644: a submit before the Turnstile token arrives waits for it, then sends.
+// Fake timers stand in for setTimeout so the 15 s wait runs instantly.
+const fakeTimers = () => {
+  const pending = new Map();
+  let next = 0;
+  return {
+    setTimer: (fn) => {
+      next += 1;
+      pending.set(next, fn);
+      return next;
+    },
+    clearTimer: (id) => pending.delete(id),
+    fire: () => {
+      for (const [id, fn] of pending) {
+        pending.delete(id);
+        fn();
+      }
+    },
+    get count() {
+      return pending.size;
+    },
+  };
+};
+
+test("token gate: a submit waits for the token, then sends with it", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  assert.equal(timers.count, 1);
+  gate.provide("turnstile-test-token-01");
+  assert.deepEqual(await waiting, { token: "turnstile-test-token-01" });
+  assert.equal(timers.count, 0, "the timeout is cleared");
+  assert.deepEqual(await gate.wait(), { token: "turnstile-test-token-01" });
+});
+
+test("token gate: no token within the wait times out", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  timers.fire();
+  assert.deepEqual(await waiting, { error: "timeout" });
+  gate.provide("turnstile-test-token-02");
+  assert.equal(gate.token, "turnstile-test-token-02");
+});
+
+test("token gate: a widget error ends the wait with a clear message", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  gate.fail();
+  assert.deepEqual(await waiting, { error: "widget" });
+  assert.equal(timers.count, 0);
+  assert.equal(gate.token, "");
+  assert.equal(
+    CHECK_FAILED_TEXT,
+    "We could not check this browser. Please try again, or use the newsletter link."
+  );
+  const forms = read("forms.mjs");
+  assert.ok(!forms.includes("Verification is still running"));
+  assert.ok(forms.includes("turnstile.wait()"));
+});
+
+test("token gate: a failure before submit fails the next wait at once", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  gate.fail();
+  assert.equal(gate.failed, true);
+  assert.deepEqual(await gate.wait(), { error: "widget" });
+  assert.equal(timers.count, 0, "no 15 s wait");
+});
+
+test("token gate: a token or a reset after a failure clears it", async () => {
+  const gate = createTokenGate(fakeTimers());
+  gate.fail();
+  gate.provide("turnstile-test-token-03");
+  assert.equal(gate.failed, false);
+  assert.deepEqual(await gate.wait(), { token: "turnstile-test-token-03" });
+  gate.fail();
+  gate.clear();
+  assert.equal(gate.failed, false);
 });
