@@ -19,9 +19,11 @@ name: Daily image scan
 # lists them. A staging or latest tag that is blocked while dev is clean is
 # fixed by the next promotion, so it opens no PR.
 #
-# Trust boundary: the fix job runs scripts from the dev checkout. Every step
-# that does so has no token in its environment; the GitHub App token exists
-# only in the last step, which runs git and gh and no repository script.
+# Trust boundary: the fix job runs scripts only from a pristine dev checkout,
+# with no write token, and hands a patch plus validated outputs to the publish
+# job. The publish job runs git and gh only; the GitHub App token exists only
+# in its last step. An open fix PR is reused only when it is a same-repository
+# PR by the image-fix App (repository variable IMAGE_FIX_APP_SLUG).
 #
 # Exceptions come from main here (the scan job checks out the default branch),
 # so an exception added on dev applies only after promotion and this run can be
@@ -84,8 +86,12 @@ jobs:
           name: ${{ matrix.target.name }}
           source: remote
 
+  # Prepares the fix with no write token. Scripts run only from a pristine dev
+  # checkout (pristine/); they edit the Dockerfiles of a second checkout (work/)
+  # through IMAGE_PATCH_ROOT, so no script from an open fix branch ever runs.
+  # The result leaves this job only as a patch artifact and validated outputs.
   fix:
-    name: Open a patch-date fix PR
+    name: Prepare a patch-date fix
     needs: [targets, scan]
     # Runs only when a scan blocked; the scan jobs upload their reports first.
     if: ${{ always() && needs.targets.result == 'success' && needs.scan.result == 'failure' }}
@@ -94,10 +100,22 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      branch: ${{ steps.commit.outputs.branch }}
+      today: ${{ steps.commit.outputs.today }}
+      existing: ${{ steps.commit.outputs.existing }}
+      head: ${{ steps.commit.outputs.head }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
           ref: dev
+          path: pristine
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: dev
+          path: work
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -120,25 +138,32 @@ jobs:
             case "$name" in *-dev) devonly+=("${key}=${report}") ;; esac
           done < <(jq -r '.[] | [.key, .name] | @tsv' <<<"$TARGETS")
           [ "${#all[@]}" -gt 0 ] || { echo "::error::No scan reports were uploaded"; exit 1; }
-          node scripts/ci/image-patch-dates.mjs plan "${all[@]}" > plan-all.json
+          node pristine/scripts/ci/image-patch-dates.mjs plan "${all[@]}" > plan-all.json
           if [ "${#devonly[@]}" -gt 0 ]; then
-            node scripts/ci/image-patch-dates.mjs plan "${devonly[@]}" > plan-dev.json
+            node pristine/scripts/ci/image-patch-dates.mjs plan "${devonly[@]}" > plan-dev.json
           else
-            echo '{"bump":[],"unfixable":[]}' > plan-dev.json
+            echo '{"bump":[],"floors":[],"unfixable":[]}' > plan-dev.json
           fi
+          # Scanner text goes into a fenced block with backticks, tildes and
+          # angle brackets removed, so it cannot render as markdown or HTML.
+          {
+            echo "Dev Dockerfiles a patch-date bump fixes:"
+            jq -r '.bump[] | "- " + .' plan-dev.json
+            echo
+            echo "Staging or latest images with OS findings (fixed by the next promotion):"
+            jq -r '.bump[] | "- " + .' plan-all.json
+            echo
+            echo "Findings that need a person:"
+            jq -r '.unfixable[] | "- " + .key + ": " + .vulnerability + " in " + .package + " " + .installedVersion + " (fixed in " + .fixedVersion + ")"' plan-all.json
+          } | tr -d '`~<>' > findings.txt
           {
             echo "### Daily image scan"
             echo
             echo "Scan reports read: ${#all[@]}"
             echo
-            echo "Dev Dockerfiles a patch-date bump fixes:"
-            jq -r '.bump[] | "- `" + . + "`"' plan-dev.json
-            echo
-            echo "Staging or latest images with OS findings (fixed by the next promotion):"
-            jq -r '.bump[] | "- `" + . + "`"' plan-all.json
-            echo
-            echo "Findings that need a person:"
-            jq -r '.unfixable[] | "- " + .key + ": " + .vulnerability + " in " + .package + " " + .installedVersion + " (fixed in " + .fixedVersion + ")"' plan-all.json
+            echo '```text'
+            cat findings.txt
+            echo '```'
           } > summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
           families=()
@@ -150,19 +175,24 @@ jobs:
             echo "unfixable=$(jq '.unfixable | length' plan-all.json)"
           } >> "$GITHUB_OUTPUT"
       # Read-only token (pull-requests: read) and gh only: no repository script.
+      # Matches only a same-repository PR opened by the image-fix App, so a fork
+      # or a person cannot get commits added to their branch.
       - name: Find an open fix PR
         id: open
         if: ${{ steps.plan.outputs.families != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_SLUG: ${{ vars.IMAGE_FIX_APP_SLUG }}
         run: |
-          branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base dev --json headRefName --jq '[.[] | select(.headRefName | startswith("agent/image-patch-")) | .headRefName] | first // ""')
-          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
-          if [ -n "$branch" ]; then
-            echo "::notice::A patch-date fix PR is already open on ${branch}; updating it."
+          branch=""
+          if [ -n "$APP_SLUG" ]; then
+            branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base dev --json headRefName,isCrossRepository,author --jq '[.[] | select(.isCrossRepository == false and .author.login == ("app/" + env.APP_SLUG) and (.headRefName | test("^agent/image-patch-[0-9]{4}-[0-9]{2}-[0-9]{2}$"))) | .headRefName] | first // ""')
+          else
+            echo "::notice::IMAGE_FIX_APP_SLUG is not set; an open fix PR cannot be verified, so a fresh one is prepared."
           fi
-      # No token in this step's environment: it runs repository scripts.
-      - name: Bump patch dates and commit
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+      # No token in this step's environment. Scripts come from pristine/ only.
+      - name: Bump patch dates and raise floors
         id: commit
         if: ${{ steps.plan.outputs.families != '' }}
         env:
@@ -170,37 +200,47 @@ jobs:
           OPEN_BRANCH: ${{ steps.open.outputs.branch }}
         run: |
           today=$(date -u +%F)
-          plan=$(realpath plan-dev.json)
+          tool="$GITHUB_WORKSPACE/pristine/scripts/ci/image-patch-dates.mjs"
+          export IMAGE_PATCH_ROOT="$GITHUB_WORKSPACE/work"
+          allowed='^apps/(api/fastapi/Dockerfile\.prod|web/[a-z0-9-]+/Dockerfile)$'
+          existing=false
+          branch="agent/image-patch-${today}"
           if [ -n "$OPEN_BRANCH" ]; then
-            # Public repository: fetch without a token. The open fix branch gets
-            # a fast-forward commit on top, never a force push.
-            git fetch -q --no-tags origin "refs/heads/${OPEN_BRANCH}:refs/remotes/origin/${OPEN_BRANCH}"
-            git switch -q -c "$OPEN_BRANCH" "origin/${OPEN_BRANCH}"
-            branch="$OPEN_BRANCH"
-            existing=true
-          else
-            branch="agent/image-patch-${today}"
-            git switch -q -c "$branch"
-            existing=false
+            # Public repository: fetch without a token. Reuse the branch only
+            # when it forks from dev and changes release Dockerfiles only.
+            git -C work fetch -q --no-tags origin "refs/heads/${OPEN_BRANCH}:refs/remotes/origin/${OPEN_BRANCH}"
+            if base=$(git -C work merge-base origin/dev "origin/${OPEN_BRANCH}") \
+              && ! git -C work diff --name-only "$base" "origin/${OPEN_BRANCH}" | grep -Ev "$allowed" | grep -q .; then
+              git -C work switch -q --detach "origin/${OPEN_BRANCH}"
+              branch="$OPEN_BRANCH"
+              existing=true
+            else
+              echo "::warning::${OPEN_BRANCH} changes more than release Dockerfiles; preparing a fresh fix PR instead."
+            fi
           fi
           for family in $FAMILIES; do
-            node scripts/ci/image-patch-dates.mjs bump "$today" "$family"
+            node "$tool" bump "$today" "$family"
           done
-          node scripts/ci/image-patch-dates.mjs floors "$plan" | tee floors.txt
-          node scripts/ci/image-patch-dates.mjs check
-          if git diff --quiet; then
+          node "$tool" floors "$GITHUB_WORKSPACE/plan-dev.json" | tr -d '`~<>' | tee floors.txt
+          node "$tool" check
+          if git -C work diff --quiet; then
             echo "::notice::Patch dates and version floors on ${branch} are already current; the next image build picks up the fix."
             exit 0
           fi
-          git config user.name "barrels-image-fix[bot]"
-          git config user.email "image-fix@users.noreply.github.com"
-          git commit -qam "fix(images): bump OS patch dates to ${today}" -m "Daily image scan found fixable OS package vulnerabilities in the dev images (issues #1142, #2622)."
+          if git -C work diff --name-only | grep -Ev "$allowed" | grep -q .; then
+            echo "::error::The fix changed a file that is not a release Dockerfile."
+            exit 1
+          fi
+          git -C work diff > fix.patch
           {
             echo "The daily image scan found fixable high or critical OS package vulnerabilities in the dev images."
             echo "This bumps the patch date so the next build runs a fresh package upgrade, and raises the version floors so the build fails if a fix is missing (issues #1142, #2622)."
             echo
             echo "Version floors:"
-            sed 's/^/- /' floors.txt
+            echo
+            echo '```text'
+            cat floors.txt
+            echo '```'
             echo
             cat summary.md
           } > body.md
@@ -208,52 +248,17 @@ jobs:
             echo "branch=${branch}"
             echo "today=${today}"
             echo "existing=${existing}"
+            echo "head=$(git -C work rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
-      # The App token is limited to the three permissions the last step needs.
-      # The App must not have the "workflows" permission and must not be a
-      # ruleset bypass actor (docs/security.md).
-      - name: Create GitHub App token
-        id: app-token
-        if: ${{ steps.commit.outputs.branch != '' && vars.IMAGE_FIX_APP_ID != '' }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - name: Upload the fix
+        if: ${{ steps.commit.outputs.branch != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          app-id: ${{ vars.IMAGE_FIX_APP_ID }}
-          private-key: ${{ secrets.IMAGE_FIX_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-          permission-issues: write
-      # Only git and gh run here; no script from the repository.
-      - name: Push the branch and open the pull request
-        id: pr
-        if: ${{ steps.app-token.outputs.token != '' }}
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          BRANCH: ${{ steps.commit.outputs.branch }}
-          TODAY: ${{ steps.commit.outputs.today }}
-          EXISTING: ${{ steps.commit.outputs.existing }}
-        run: |
-          if [ "$EXISTING" != "true" ] && git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "::notice::${BRANCH} already exists without an open PR; not opening a second fix PR."
-            exit 0
-          fi
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push origin "$BRANCH"
-          if [ "$EXISTING" = "true" ]; then
-            gh pr comment "$BRANCH" --repo "$GITHUB_REPOSITORY" --body-file body.md
-            url=$(gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          else
-            url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base dev --head "$BRANCH" --title "fix(images): bump OS patch dates to ${TODAY}" --body-file body.md)
-          fi
-          # Phone alert: the owner follows the open factory-landed issue in the
-          # GitHub mobile app (docs/agents/workflow.md, "Phone alert").
-          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory-landed --limit 1 --json number --jq '.[0].number // ""')
-          if [ -n "$issue" ]; then
-            printf 'Daily image scan: fixable high or critical OS package vulnerabilities in the dev images. Fix PR: %s\n' "$url" > alert.md
-            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file alert.md
-          else
-            echo "::warning::No open factory-landed issue, so no phone alert was sent for ${url}."
-          fi
+          name: image-patch-fix
+          path: |
+            fix.patch
+            body.md
+          retention-days: 3
       - name: Report what needs a person
         if: ${{ always() }}
         env:
@@ -280,3 +285,106 @@ jobs:
             status=1
           fi
           exit "$status"
+
+  # Publishes the prepared fix. Runs git and gh only, never a repository
+  # script, in a fresh job: nothing the fix job wrote to $GITHUB_ENV, its
+  # outputs or .git/config reaches here except the outputs validated below.
+  publish:
+    name: Open or update the fix PR
+    needs: fix
+    if: ${{ always() && needs.fix.outputs.branch != '' && vars.IMAGE_FIX_APP_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Validate the fix job's outputs
+        id: check
+        env:
+          BRANCH: ${{ needs.fix.outputs.branch }}
+          TODAY: ${{ needs.fix.outputs.today }}
+          EXISTING: ${{ needs.fix.outputs.existing }}
+          HEAD_SHA: ${{ needs.fix.outputs.head }}
+        run: |
+          [[ "$BRANCH" =~ ^agent/image-patch-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::Bad branch"; exit 1; }
+          [[ "$TODAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::Bad date"; exit 1; }
+          [[ "$EXISTING" =~ ^(true|false)$ ]] || { echo "::error::Bad existing flag"; exit 1; }
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad head"; exit 1; }
+          {
+            echo "branch=${BRANCH}"
+            echo "today=${TODAY}"
+            echo "existing=${EXISTING}"
+            echo "head=${HEAD_SHA}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: ${{ steps.check.outputs.head }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-patch-fix
+          path: ${{ runner.temp }}/fix
+      # Fresh local git config with hooks off, then apply and commit the patch.
+      - name: Apply the fix
+        env:
+          BRANCH: ${{ steps.check.outputs.branch }}
+          TODAY: ${{ steps.check.outputs.today }}
+          FIX: ${{ runner.temp }}/fix
+        run: |
+          git config --local --unset-all core.hooksPath || true
+          git config --local core.hooksPath /dev/null
+          git config --local user.name "barrels-image-fix[bot]"
+          git config --local user.email "image-fix@users.noreply.github.com"
+          allowed='^apps/(api/fastapi/Dockerfile\.prod|web/[a-z0-9-]+/Dockerfile)$'
+          git apply --check "$FIX/fix.patch"
+          git apply "$FIX/fix.patch"
+          if git diff --name-only | grep -Ev "$allowed" | grep -q .; then
+            echo "::error::The patch changes a file that is not a release Dockerfile."
+            exit 1
+          fi
+          git switch -q -c "$BRANCH"
+          git commit -qam "fix(images): bump OS patch dates to ${TODAY}" -m "Daily image scan found fixable OS package vulnerabilities in the dev images (issues #1142, #2622)."
+      # The App token is limited to the three permissions the last step needs.
+      # The App must not have the "workflows" permission and must not be a
+      # ruleset bypass actor (docs/security.md).
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.IMAGE_FIX_APP_ID }}
+          private-key: ${{ secrets.IMAGE_FIX_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      # Only git and gh run here; no script from the repository.
+      - name: Push the branch and open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ steps.check.outputs.branch }}
+          TODAY: ${{ steps.check.outputs.today }}
+          EXISTING: ${{ steps.check.outputs.existing }}
+          BODY: ${{ runner.temp }}/fix/body.md
+        run: |
+          if [ "$EXISTING" != "true" ] && git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "::notice::${BRANCH} already exists without an open fix PR; not opening a second one."
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          # A plain push: an existing branch only fast-forwards.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push origin "HEAD:refs/heads/${BRANCH}"
+          if [ "$EXISTING" = "true" ]; then
+            gh pr comment "$BRANCH" --repo "$GITHUB_REPOSITORY" --body-file "$BODY"
+            url=$(gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          else
+            url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base dev --head "$BRANCH" --title "fix(images): bump OS patch dates to ${TODAY}" --body-file "$BODY")
+          fi
+          # Phone alert: the owner follows the open factory-landed issue in the
+          # GitHub mobile app (docs/agents/workflow.md, "Phone alert").
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory-landed --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$issue" ]; then
+            printf 'Daily image scan: fixable high or critical OS package vulnerabilities in the dev images. Fix PR: %s\n' "$url" > "$RUNNER_TEMP/alert.md"
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/alert.md"
+          else
+            echo "::warning::No open factory-landed issue, so no phone alert was sent for ${url}."
+          fi

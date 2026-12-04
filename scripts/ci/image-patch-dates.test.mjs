@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -9,6 +15,7 @@ import {
   checkPatchDates,
   compareDebianVersions,
   firstFixedVersion,
+  floorFor,
   isValidDate,
   osFamily,
   planFixes,
@@ -314,6 +321,7 @@ describe("version floors (issue #2622)", () => {
     const finding = (pkg, fixed, target = "api (debian 13.1)") => ({
       vulnerability: "CVE-1",
       package: pkg,
+      installedVersion: "3.5.7-1~deb13u3",
       fixedVersion: fixed,
       target,
     });
@@ -374,5 +382,56 @@ describe("version floors (issue #2622)", () => {
     const result = raiseFloors(text, [{ package: "libssl3t64", version: "0" }]);
     assert.deepEqual(result.missing, []);
     assert.equal(result.text, text);
+  });
+
+  it("refuses an absurd floor: other epoch, or not newer than installed", () => {
+    const base = { package: "libssl3t64", installedVersion: "3.5.9-1" };
+    assert.deepEqual(floorFor({ ...base, fixedVersion: "3.5.10-1" }), {
+      package: "libssl3t64",
+      version: "3.5.10-1",
+    });
+    assert.equal(floorFor({ ...base, fixedVersion: "9:3.5.10-1" }), null);
+    assert.equal(floorFor({ ...base, fixedVersion: "3.5.9-1" }), null);
+    assert.equal(floorFor({ ...base, fixedVersion: "3.5.8-1" }), null);
+    assert.equal(
+      floorFor({ ...base, installedVersion: undefined, fixedVersion: "3.6" }),
+      null
+    );
+  });
+
+  it("edits the Dockerfiles under IMAGE_PATCH_ROOT, not its own checkout", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "patch-root-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const api = "apps/api/fastapi/Dockerfile.prod";
+    mkdirSync(join(directory, "apps/api/fastapi"), { recursive: true });
+    writeFileSync(join(directory, api), FLOORED);
+    const plan = join(directory, "plan.json");
+    writeFileSync(
+      plan,
+      JSON.stringify({
+        floors: [
+          {
+            dockerfile: api,
+            package: "libssl3t64",
+            version: "3.5.10-1~deb13u1",
+          },
+        ],
+      })
+    );
+    const lines = [];
+    const env = { IMAGE_PATCH_ROOT: directory };
+    run(["floors", plan], { log: (line) => lines.push(line), env });
+    assert.match(readFileSync(join(directory, api), "utf8"), RAISED_SSL);
+    assert.deepEqual(lines, [
+      `raised ${api}: libssl3t64 3.5.7-1~deb13u3 -> 3.5.10-1~deb13u1`,
+    ]);
+    const own = readFileSync(new URL(api, ROOT), "utf8");
+    assert.ok(!own.includes("3.5.7-1~deb13u3"));
+    assert.throws(() =>
+      run(["floors", join(directory, "missing.json")], {
+        log: () => undefined,
+        env,
+      })
+    );
   });
 });

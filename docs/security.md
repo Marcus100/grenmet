@@ -188,15 +188,24 @@ How the fix job limits the App:
 - The workflow requests a token limited to those two permissions
   (`permission-contents`, `permission-pull-requests`, `permission-issues`), whatever else the
   installation allows.
-- Scripts from the `dev` checkout (`image-patch-dates.mjs`,
-  `check-vulnerabilities.mjs`) run only in steps with no token. The token
-  exists in the last step only, which runs `git push` and `gh` and no
-  repository script. When it updates an open fix pull request, the scripts run
-  on that `agent/image-patch-*` branch, still with no token. Checkouts do not persist credentials.
+- The `fix` job holds no write token. It runs `image-patch-dates.mjs` and
+  `check-vulnerabilities.mjs` only from a pristine `dev` checkout, which edits
+  a second checkout through `IMAGE_PATCH_ROOT`; no script from a fix branch
+  ever runs. It hands over a patch artifact (release Dockerfiles only) and
+  outputs that the `publish` job validates against strict patterns.
+- The `publish` job runs `git` and `gh` only, sets `core.hooksPath=/dev/null`,
+  applies the patch, and creates the App token in its last steps. Checkouts do
+  not persist credentials. Scanner text in the pull request body sits in a
+  fenced block with backticks, tildes and angle brackets removed.
 - It bumps dates only when a `dev` image is blocked by OS packages. A blocked
   `staging` or `latest` tag with a clean `dev` is fixed by the next promotion
-  and opens no pull request. While an `agent/image-patch-*` pull request is
-  open it adds a fast-forward commit to that branch instead of opening another.
+  and opens no pull request. An open `agent/image-patch-*` pull request gets a
+  fast-forward commit instead of a second pull request only when it is from
+  this repository (not a fork), its author is the App named by the repository
+  variable `IMAGE_FIX_APP_SLUG`, and it changes release Dockerfiles only;
+  otherwise a fresh pull request is opened.
+- Floors are refused when the fixed version has another epoch than the
+  installed one or is not newer than it.
 - The scan jobs check out `main`, so exceptions come from
   `.github/security/vulnerability-exceptions.json` on `main`. An exception added
   on `dev` applies to this scan only after promotion, so the daily run can stay

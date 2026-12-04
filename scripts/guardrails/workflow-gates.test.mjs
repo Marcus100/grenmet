@@ -404,32 +404,42 @@ test("auto re-run covers CI and image builds only, with no code from the failed 
 
 const APP_TOKEN_STEP = "      - name: Create GitHub App token";
 const PUSH_STEP = "      - name: Push the branch and open the pull request";
-const REPORT_STEP = "      - name: Report what needs a person";
 const APP_TOKEN_USE = /steps\.app-token\.outputs\.token/gu;
-const REPOSITORY_SCRIPT = /\bnode scripts\//u;
+const ANY_SCRIPT = /\bnode\s/u;
+const BRANCH_SCRIPT = /\bnode (?:scripts|work)\//u;
+const PRISTINE_SCRIPT = /\bnode (?:pristine\/scripts|"\$tool")/u;
 const PERSIST_FALSE = /persist-credentials: false/gu;
 const CHECKOUT = /actions\/checkout@/gu;
 
 test("daily image scan keeps the fix App token away from repository scripts", () => {
   const source = readWorkflow("image-scan-daily.yml");
-  const fix = source.split("\n  fix:\n")[1];
-  const beforeToken = fix.split(APP_TOKEN_STEP)[0];
-  const tokenStep = fix.split(APP_TOKEN_STEP)[1].split(PUSH_STEP)[0];
-  const push = fix.split(PUSH_STEP)[1].split(REPORT_STEP)[0];
-  // Scripts from the dev checkout run only before the token exists.
-  assert.match(beforeToken, REPOSITORY_SCRIPT);
-  assert.ok(!beforeToken.includes("app-token"));
-  assert.ok(!beforeToken.includes("IMAGE_FIX_APP_PRIVATE_KEY"));
+  const fix = source.split("\n  fix:\n")[1].split("\n  publish:\n")[0];
+  const publish = source.split("\n  publish:\n")[1];
+  // Scripts run only in the fix job, only from the pristine dev checkout, and
+  // edit the second checkout through IMAGE_PATCH_ROOT (#2622).
+  assert.match(fix, PRISTINE_SCRIPT);
+  assert.ok(!BRANCH_SCRIPT.test(fix));
+  assert.ok(fix.includes("IMAGE_PATCH_ROOT"));
+  assert.ok(!fix.includes("app-token"));
+  assert.ok(!fix.includes("IMAGE_FIX_APP_PRIVATE_KEY"));
+  // An open fix PR is reused only from this repository and the App's author.
+  assert.ok(fix.includes(".isCrossRepository == false"));
+  assert.ok(fix.includes('.author.login == ("app/" + env.APP_SLUG)'));
+  // The publish job runs no script, validates the fix job's outputs and turns
+  // hooks off before the token exists.
+  assert.ok(!ANY_SCRIPT.test(publish));
+  const beforeToken = publish.split(APP_TOKEN_STEP)[0];
+  assert.ok(beforeToken.includes("Validate the fix job's outputs"));
+  assert.ok(beforeToken.includes("core.hooksPath /dev/null"));
   // The token is limited to what the last step needs.
+  const tokenStep = publish.split(APP_TOKEN_STEP)[1].split(PUSH_STEP)[0];
   assert.ok(tokenStep.includes("permission-contents: write"));
   assert.ok(tokenStep.includes("permission-pull-requests: write"));
   // Issues: write lets the push step comment on the factory-landed issue (#2622).
   assert.ok(tokenStep.includes("permission-issues: write"));
   assert.ok(!tokenStep.includes("permission-workflows"));
-  // The last step runs only the pushing and PR tools, and is the sole user of the token.
-  assert.ok(!REPOSITORY_SCRIPT.test(push));
-  assert.equal(fix.match(APP_TOKEN_USE).length, 2);
-  assert.ok(!fix.split(REPORT_STEP)[1].includes("app-token"));
+  assert.equal(publish.match(APP_TOKEN_USE).length, 1);
+  assert.equal(source.match(APP_TOKEN_USE).length, 1);
   // No checkout persists credentials.
   assert.equal(
     source.match(PERSIST_FALSE).length,
