@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-321 variables.
+323 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
-| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin | no | no | web docs: `"http://localhost:8000"`; web gaa-admin: `""` |
+| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin; pwa: shopkeeper | no | no | web docs: `"http://localhost:8000"`; web gaa-admin: `""`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |
@@ -282,9 +282,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
+| `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |
 | `SIGNAL_SESSION_COOKIE_NAME` | web: signal | no | no | `"signal_session"` |
 | `SIGNAL_SSO_CLIENT_SECRET` | api: auth; web: signal | yes | no | hidden (secret) |
+| `SITE_URL` | pwa: shopkeeper | no | no | see `apps/pwa/shopkeeper/src/env.ts` |
 | `SKIP_ENV_VALIDATION` | web: account, admin, bookings, cap, docs, elections, events, gmsdash, hr | no | no | unset |
 | `SMTP_HOST` | api: email_config | no | no | unset |
 | `SMTP_PASSWORD` | api: email_config | yes | no | hidden (secret) |
