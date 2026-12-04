@@ -34,8 +34,9 @@ export function NobodyDoesNotice({ orgSlug }: { orgSlug: string }) {
   );
 }
 
-export const INPUT = "h-11";
-export const SELECT = "w-full [&_select]:h-11";
+export const INPUT = "h-11 text-base md:text-sm";
+export const SELECT =
+  "w-full [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm";
 
 export function SettingsField({
   children,

@@ -19,8 +19,9 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    // CSP is Report-Only until a clean report window (docs/security.md). Outside
-    // production the helper returns no headers, so the rule is left out.
+    // Auth enforces its CSP (ENFORCED_APPS) and keeps the Report-Only header
+    // for reports (docs/security.md). Outside production the helper returns no
+    // headers, so the rule is left out.
     const csp = contentSecurityPolicyHeaders({
       app: "auth",
       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,

@@ -123,7 +123,7 @@ describe("studio shell", () => {
     );
   });
 
-  it("gives phones a tab bar of Agenda, Services, People and More", () => {
+  it("gives phones a tab bar of Agenda, New booking, Services, Customers and More", () => {
     render(shell({ pendingCount: 2 }));
     const tabs = screen.getByRole("navigation", { name: "Main" });
     expect(
@@ -132,8 +132,9 @@ describe("studio shell", () => {
         .map((link) => link.getAttribute("href"))
     ).toEqual([
       "/studio/sea-salt/agenda",
+      "/studio/sea-salt/bookings/new",
       "/studio/sea-salt/services",
-      "/studio/sea-salt/people",
+      "/studio/sea-salt/customers",
     ]);
     expect(
       within(tabs).getByRole("button", { name: "More" })

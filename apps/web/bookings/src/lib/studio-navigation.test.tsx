@@ -63,10 +63,18 @@ describe("studioNavigation", () => {
     expect(page).toMatchObject({ newTab: true });
   });
 
-  it("offers Agenda, Services and People on the phone tab bar, in that order", () => {
+  it("offers Agenda, New booking, Services and Customers on the phone tab bar", () => {
     expect(
       getTabItems(studioNavigation(OWNER)).map((item) => item.title)
-    ).toEqual(["Agenda", "Services", "People"]);
+    ).toEqual(["Agenda", "New booking", "Services", "Customers"]);
+  });
+
+  it("leaves New booking off the phone tab bar for a member", () => {
+    expect(
+      getTabItems(studioNavigation({ ...OWNER, canManage: false })).map(
+        (item) => item.title
+      )
+    ).toEqual(["Agenda", "Services", "Customers"]);
   });
 
   it("puts the waiting count on Agenda only when there is one", () => {

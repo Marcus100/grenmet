@@ -247,7 +247,7 @@ function DepositForm({
           How was it paid?
         </Label>
         <NativeSelect
-          className="w-full [&_select]:h-11"
+          className="w-full [&_select]:h-11 [&_select]:text-base md:[&_select]:text-sm"
           defaultValue={defaultMethod}
           id={methodId}
           name="method"

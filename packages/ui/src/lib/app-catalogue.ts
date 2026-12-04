@@ -8,14 +8,16 @@
  * none: `DETAILS` is keyed by `PublicAppId`, so giving a hidden or unknown id
  * a name or summary is a type error.
  * Names, summaries and categories are the owner-reviewed list the choices
- * were made on. Plain data only: no icons and no React. Whether an app is a
- * staff tool is the launcher's `staff` flag (`./app-launcher`), not repeated
- * here.
+ * were made on. Plain data only: no icons and no React. An app's audiences say
+ * who it is for. An app with the `staff` audience gets no personal or business
+ * button in the store (the store does not read audiences yet; ADR-0072 slice 5).
+ * Who sees a launcher tile is the launcher's `staff` flag (`./app-launcher`).
  */
 import {
   APP_STATUS,
   type AppId,
   type AppStatus,
+  authKeyOf,
   type PublicAppId,
 } from "./app-status";
 
@@ -41,11 +43,24 @@ export const APP_CATEGORIES = [
 
 export type AppCategoryId = (typeof APP_CATEGORIES)[number]["id"];
 
+/** Who an app is for. A store listing gets one button per audience (ADR-0072). */
+export const APP_AUDIENCES = ["personal", "business", "staff"] as const;
+export type AppAudience = (typeof APP_AUDIENCES)[number];
+
+/** "open" runs in the browser; "pwa" is installed to the phone's home screen. */
+export type AppInstall = "open" | "pwa";
+
 interface AppDetails {
+  /** Non-empty, no repeats. Never an empty list (ADR-0072 decision 3). */
+  readonly audiences: readonly [AppAudience, ...AppAudience[]];
   readonly category: AppCategoryId;
+  /** How the app is installed. Must match `kind` where `kind` is set. */
+  readonly install: AppInstall;
   /** Set only where the repository knows how the app is delivered. */
   readonly kind?: AppKind;
   readonly name: string;
+  /** Barrels publishes every entry (ADR-0072 decision 4). */
+  readonly publisher: "barrels";
   /** One line on what the app is. Left out where none has been written. */
   readonly summary?: string;
   /**
@@ -58,12 +73,21 @@ interface AppDetails {
 
 /** A live or coming-soon app. There is no such record for a hidden app. */
 export interface CatalogueApp extends AppDetails {
+  /**
+   * The app's key in the API registry (`src/auth/apps.py`), from
+   * `APP_AUTH_KEYS` in `./app-status`. Absent for an app that does not sign
+   * people in. Catalogue ids are never renamed (ADR-0072 decision 4).
+   */
+  readonly authKey?: string;
   readonly id: PublicAppId;
   readonly status: Exclude<AppStatus, "hidden">;
 }
 
 const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   events: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "events",
     kind: "web",
     name: "Events",
@@ -71,6 +95,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://events.barrels.gd",
   },
   printix: {
+    audiences: ["business"],
+    install: "pwa",
+    publisher: "barrels",
     category: "events",
     kind: "pwa",
     name: "Printix Scanner",
@@ -78,6 +105,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://scan.barrels.gd",
   },
   bookings: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "bookings",
     kind: "web",
     name: "Bookings",
@@ -85,6 +115,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://bookings.barrels.gd",
   },
   babydoll: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "bookings",
     kind: "web",
     name: "Babydoll Beauty Bar",
@@ -92,41 +125,65 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://babydollbeautybar.com",
   },
   automotive: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "bookings",
     name: "Automotive",
     summary: "Garages and car services",
   },
   "shop-keeper": {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Shop Keeper",
     summary: "Corner-shop sales, stock and credit book",
   },
   salesbus: {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Salesbus",
     summary: "Distributor van orders and deliveries",
   },
   "barrels-shop": {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Barrels Shop",
     summary: "Online shop for merchants",
   },
   homegrown: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Homegrown",
     summary: "Local produce and makers",
   },
   delivery: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Delivery",
     summary: "Local delivery",
   },
   "barrels-business": {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "commerce",
     name: "Barrels Business",
     summary: "One workspace for a business",
   },
   weather: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     kind: "web",
     name: "Weather",
@@ -134,6 +191,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://weather.barrels.gd",
   },
   "alert-hub": {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     kind: "web",
     name: "Alert hub",
@@ -141,56 +201,89 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://cap.barrels.gd",
   },
   "public-guides": {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     name: "Public guides",
     summary: "Preparedness and how-to pages",
   },
   "model-dashboard": {
+    audiences: ["staff"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     name: "Model dashboard",
     summary: "Raw model charts for approved organisations",
   },
   "met-phone-app": {
+    audiences: ["personal"],
+    install: "pwa",
+    publisher: "barrels",
     category: "weather",
     name: "Met Service phone app",
     summary: "Installable public weather app",
   },
   "evidence-library": {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     name: "Evidence library",
     summary: "Met Service reports in one place",
   },
   surface: {
+    audiences: ["staff"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     name: "Climate database (SURFACE)",
     summary: "Climate data for Met Service staff",
   },
   wis2box: {
+    audiences: ["staff"],
+    install: "open",
+    publisher: "barrels",
     category: "weather",
     name: "Data exchange (wis2box)",
     summary: "Weather data exchange with the world",
   },
   hr: {
+    audiences: ["staff"],
+    install: "open",
+    publisher: "barrels",
     category: "people",
     name: "HR",
     summary: "Staff records and leave for any organisation",
   },
   jobs: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "people",
     name: "Barrels Jobs",
     summary: "Jobs board",
   },
   education: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "people",
     name: "Barrels Education",
     summary: "Learning product",
   },
   knowledge: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "people",
     name: "Barrels Knowledge",
     summary: "Ask-anything search over documents",
   },
   account: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "account",
     kind: "web",
     name: "Account",
@@ -198,21 +291,33 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://account.barrels.gd",
   },
   "daily-home": {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "account",
     name: "Barrels daily home",
     summary: "One front door to a person’s activity",
   },
   passport: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "account",
     name: "Barrels Passport",
     summary: "Stamp cards, points and badges",
   },
   community: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "account",
     name: "Community app",
     summary: "Profiles, following and posts",
   },
   signal: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "news",
     kind: "web",
     name: "Signal",
@@ -220,6 +325,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://signal.barrels.gd",
   },
   elections: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "news",
     kind: "web",
     name: "Elections",
@@ -227,16 +335,25 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://elections.barrels.gd",
   },
   streaming: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "news",
     name: "Streaming and media",
     summary: "Local streaming with a creator portal",
   },
   health: {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "health",
     name: "Barrels Health",
     summary: "Clinic software with the medical record",
   },
   "barrels-home": {
+    audiences: ["personal", "business"],
+    install: "open",
+    publisher: "barrels",
     category: "barrels",
     kind: "web",
     name: "Barrels Grenada",
@@ -244,6 +361,9 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://barrels.gd",
   },
   commit: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
     category: "barrels",
     kind: "web",
     name: "Commit",
@@ -251,11 +371,17 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     url: "https://commit.barrels.gd",
   },
   subscriptions: {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "barrels",
     name: "App subscriptions",
     summary: "Plan and billing screens inside each app",
   },
   docs: {
+    audiences: ["business"],
+    install: "open",
+    publisher: "barrels",
     category: "barrels",
     kind: "web",
     name: "Docs",
@@ -273,7 +399,15 @@ const PUBLIC_APPS: readonly CatalogueApp[] = (
   Object.keys(APP_STATUS) as AppId[]
 )
   .filter(isPublicAppId)
-  .map((id) => ({ ...DETAILS[id], id, status: APP_STATUS[id] }));
+  .map((id) => {
+    const authKey = authKeyOf(id);
+    return {
+      ...DETAILS[id],
+      id,
+      status: APP_STATUS[id],
+      ...(authKey === undefined ? {} : { authKey }),
+    };
+  });
 
 /** Live and coming-soon apps, in catalogue order. */
 export function publicApps(): readonly CatalogueApp[] {

@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
+
 export type AccountAppPublic = {
   key: string;
   label: string;
@@ -14,4 +16,6 @@ export type AccountAppPublic = {
    */
   pending?: boolean;
   can_leave: boolean;
+  connected_at?: string | null;
+  source?: AccountAppPublicPropertiesSourceAnyOfEnum | null;
 };

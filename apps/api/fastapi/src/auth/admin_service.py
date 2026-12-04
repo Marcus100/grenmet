@@ -37,9 +37,7 @@ from src.auth.admin_schemas import (
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
     ERROR_ROLE_ASSIGNMENT_NOT_FOUND,
-    ERROR_ROLE_IN_USE,
     ERROR_ROLE_NOT_FOUND,
-    ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS,
     ERROR_USER_NOT_FOUND,
 )
 from src.auth.email_verification import require_verified_or_admin_activated
@@ -54,6 +52,7 @@ from src.auth.policy import (
     assignment_in_effect_clause,
     require_permission,
 )
+from src.auth.roles import ensure_role_deletable
 from src.auth.schemas import RoleCreate, RoleUpdate, UserRoleAssignmentCreate
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
@@ -248,29 +247,6 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
         changes={"name": (name, None)},
     )
     await session.commit()
-
-
-async def ensure_role_deletable(session: AsyncSession, role_id: uuid.UUID) -> None:
-    """Refuse while any plain link or organisation assignment still holds the role,
-    even one not in effect (ended employment); the message says which."""
-    role = await session.scalar(
-        select(Role).options(selectinload(Role.permissions)).where(Role.id == role_id)
-    )
-    links = await session.scalar(
-        select(func.count())
-        .select_from(UserRoleLink)
-        .where(UserRoleLink.role_id == role_id)
-    )
-    assigned = await session.scalar(
-        select(func.count())
-        .select_from(UserRoleAssignment)
-        .where(UserRoleAssignment.role_id == role_id)
-    )
-    if (links or 0) + (assigned or 0) > 0:
-        live = (await _role_public(session, [role])) if role else []
-        if live and live[0].holder_count == 0:
-            raise AppException(ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS, 400)
-        raise AppException(ERROR_ROLE_IN_USE, 400)
 
 
 # Plain role links -------------------------------------------------------------

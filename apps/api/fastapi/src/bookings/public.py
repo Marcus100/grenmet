@@ -648,14 +648,16 @@ async def refund_refused_notice(
     refusal it is (``cancelled``, or ``paid-after-cancel``). The key is the booking, the
     event and the deposit intent, so a retry of the same event queues nothing new while
     a different refusal for the booking still reaches the studio (#1671 item 5)."""
-    mail = build_mail(managed)
     intent = await deposit_payments.find_deposit(session, managed.booking)
-    intent_part = str(intent.id) if intent is not None else "none"
+    if intent is None:
+        # No deposit, so no refused refund to report. A shared fallback key here would let
+        # one refusal dedupe away another, so nothing is queued instead.
+        return
     await queue_studio_email(
         session,
         managed,
-        emails.studio_notice(mail, event="refund"),
-        f"booking-refund-refused:{managed.booking.id}:{event}:{intent_part}",
+        emails.studio_notice(build_mail(managed), event="refund"),
+        f"booking-refund-refused:{managed.booking.id}:{event}:{intent.id}",
     )
 
 

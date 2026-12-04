@@ -20,6 +20,8 @@ export type ProductPublic = {
    */
   base_unit: BaseUnit;
   current_price: PricePublic | null;
+  zero_rated: boolean;
+  favourite_position: number | null;
   /**
    * @description
    * Format: `date-time`

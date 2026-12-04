@@ -32,7 +32,12 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#15006b" };
+// `cover` lets the studio use the whole screen; the admin header and tab bar
+// pad for the safe-area insets (the notch, the home indicator).
+export const viewport: Viewport = {
+  themeColor: "#15006b",
+  viewportFit: "cover",
+};
 
 /**
  * The frame (navigation, header, `main`) belongs to each area: the business
@@ -54,7 +59,10 @@ export default function StudioLayout({
         themeMode={STUDIO_DEFAULTS.theme_mode}
         themePreset={PREFERENCE_DEFAULTS.theme_preset}
       >
-        {children}
+        {/* Marks the studio for the body rule in globals.css (no bounce, no pull-to-refresh). */}
+        <div className="contents" data-studio-frame="">
+          {children}
+        </div>
       </PreferencesStoreProvider>
     </>
   );

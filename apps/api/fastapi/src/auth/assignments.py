@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import app_connections
 from src.auth.email_verification import require_verified_or_admin_activated
 from src.auth.models import (
     Role,
@@ -48,6 +49,9 @@ async def delete_user_role_assignment(
                 UserRoleLink.user_id == db_assignment.user_id,
                 UserRoleLink.role_id == db_assignment.role_id,
             )
+        )
+        await app_connections.close_for_role(
+            session, user_id=db_assignment.user_id, role_id=db_assignment.role_id
         )
     if commit:
         await session.commit()

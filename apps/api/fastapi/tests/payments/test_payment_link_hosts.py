@@ -117,3 +117,21 @@ def test_label_and_length_limits() -> None:
     assert is_plain_hostname(".".join(["a" * 63] * 4)) is False  # over 253 in all
     assert is_plain_hostname("paypal.com.") is False  # an empty last label
     assert is_plain_hostname("paypal") is False  # a single label
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["203.0.113.5", "127.1", "2130706433", "example.123"],
+)
+def test_an_allowlist_entry_cannot_be_an_ip_literal_or_numeric_name(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """A top-level label is never all digits, so an address cannot be allowlisted."""
+    monkeypatch.setenv("PAYMENTS_PAYMENT_LINK_HOSTS", value)
+    with pytest.raises(ValidationError):
+        PaymentsConfig()
+
+
+def test_an_ip_literal_is_not_a_hostname() -> None:
+    assert is_plain_hostname("203.0.113.5") is False
+    assert is_plain_hostname("example.com") is True
