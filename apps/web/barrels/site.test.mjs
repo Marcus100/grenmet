@@ -1897,3 +1897,23 @@ test("token gate: a widget error ends the wait with a clear message", async () =
   assert.ok(!forms.includes("Verification is still running"));
   assert.ok(forms.includes("turnstile.wait()"));
 });
+
+test("token gate: a failure before submit fails the next wait at once", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  gate.fail();
+  assert.equal(gate.failed, true);
+  assert.deepEqual(await gate.wait(), { error: "widget" });
+  assert.equal(timers.count, 0, "no 15 s wait");
+});
+
+test("token gate: a token or a reset after a failure clears it", async () => {
+  const gate = createTokenGate(fakeTimers());
+  gate.fail();
+  gate.provide("turnstile-test-token-03");
+  assert.equal(gate.failed, false);
+  assert.deepEqual(await gate.wait(), { token: "turnstile-test-token-03" });
+  gate.fail();
+  gate.clear();
+  assert.equal(gate.failed, false);
+});

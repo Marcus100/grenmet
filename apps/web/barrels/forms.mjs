@@ -149,12 +149,17 @@ function setupTurnstile(form, { deferred = false } = {}) {
           });
         })
         .catch(() => {
+          // Let a retry load the script and render the widget again.
+          turnstileLoad = undefined;
+          container.remove();
+          state.started = false;
           gate.fail();
         });
     },
     reset() {
       gate.clear();
       if (state.widget !== undefined) window.turnstile?.reset(state.widget);
+      else state.start();
     },
   };
   if (!deferred) state.start();
