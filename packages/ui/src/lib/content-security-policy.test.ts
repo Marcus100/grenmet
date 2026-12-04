@@ -387,7 +387,7 @@ function policyWith(extras: Extras, sentry: boolean): string {
   ].join("; ");
 }
 
-describe("Report-Only policies for admin, auth, cap, cms, events, gaa-admin, gms and gmsdash", () => {
+describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gmsdash", () => {
   it.each(Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[])(
     "%s serialises its exact policy with and without reporting",
     (app) => {
@@ -402,7 +402,7 @@ describe("Report-Only policies for admin, auth, cap, cms, events, gaa-admin, gms
 
   it.each(
     (Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[]).filter(
-      (app) => app !== "admin"
+      (app) => !ENFORCED_APPS.has(app)
     )
   )(
     "%s sends only Report-Only in production and never an enforcing CSP",
@@ -582,7 +582,7 @@ describe("uploaded images and presigned uploads (#1622)", () => {
   });
 });
 
-describe("admin enforces its policy", () => {
+describe("the enforcing apps send an enforcing policy", () => {
   // The enforcing header is the same policy with the reporting directives
   // removed; the Report-Only header keeps them, so each violation is reported
   // once and blocked once.
@@ -592,8 +592,8 @@ describe("admin enforces its policy", () => {
       .filter((directive) => !directive.startsWith("report-"))
       .join("; ");
 
-  it("lists admin, and only admin, in ENFORCED_APPS", () => {
-    expect([...ENFORCED_APPS]).toEqual(["admin"]);
+  it("lists admin, account and auth in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS].sort()).toEqual(["account", "admin", "auth"]);
   });
 
   it("sends an enforcing CSP and keeps Report-Only with reporting", () => {
@@ -663,8 +663,111 @@ describe("admin enforces its policy", () => {
   });
 });
 
+// A bare `*` or a scheme-only source (`https:`) would allow any host.
+const WILDCARD_SOURCE = /(^|\s)\*(\s|;|$)/u;
+const SCHEME_ONLY_SOURCE = /https?:(\s|;|$)/u;
+
+describe("account and auth enforce the same policy as their Report-Only header", () => {
+  const withoutReporting = (policy: string) =>
+    policy
+      .split("; ")
+      .filter((directive) => !directive.startsWith("report-"))
+      .join("; ");
+
+  it.each(["account", "auth"] as const)(
+    "%s sends an enforcing CSP first, then Report-Only with reporting",
+    (app) => {
+      const headers = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      });
+      expect(headers.map((h) => h.key)).toEqual([
+        "Content-Security-Policy",
+        "Content-Security-Policy-Report-Only",
+        "Reporting-Endpoints",
+      ]);
+      const [enforcing, reportOnly] = headers;
+      expect(enforcing?.value).toBe(
+        withoutReporting(
+          buildContentSecurityPolicy({
+            app,
+            dsn: DSN,
+            environment: "production",
+          })
+        )
+      );
+      expect(enforcing?.value).not.toContain("report-");
+      expect(reportOnly?.value).toBe(
+        buildContentSecurityPolicy({ app, dsn: DSN, environment: "production" })
+      );
+    }
+  );
+
+  it.each(["account", "auth"] as const)(
+    "%s enforces with no unsafe-eval and no wildcard source",
+    (app) => {
+      const enforcing =
+        contentSecurityPolicyHeaders({
+          app,
+          dsn: DSN,
+          isProduction: true,
+        })[0]?.value ?? "";
+      expect(enforcing).not.toContain("unsafe-eval");
+      expect(enforcing).not.toMatch(WILDCARD_SOURCE);
+      expect(enforcing).not.toMatch(SCHEME_ONLY_SOURCE);
+    }
+  );
+
+  it.each(["account", "auth"] as const)(
+    "%s does not enforce outside production",
+    (app) => {
+      expect(
+        contentSecurityPolicyHeaders({ app, dsn: DSN, isProduction: false })
+      ).toEqual([]);
+    }
+  );
+});
+
+describe("enforced account and auth directives", () => {
+  const enforcing = (app: "account" | "auth") =>
+    directivesOf(
+      contentSecurityPolicyHeaders({ app, dsn: DSN, isProduction: true })[0]
+        ?.value ?? ""
+    );
+
+  it.each(["account", "auth"] as const)(
+    "%s keeps frame-ancestors 'self', object-src 'none' and base-uri 'self'",
+    (app) => {
+      const policy = enforcing(app);
+      expect(policy["frame-ancestors"]).toEqual(["'self'"]);
+      expect(policy["object-src"]).toEqual(["'none'"]);
+      expect(policy["base-uri"]).toEqual(["'self'"]);
+    }
+  );
+
+  it("auth allows Turnstile in script-src and frame-src when enforcing", () => {
+    const policy = enforcing("auth");
+    expect(policy["script-src"]).toContain(TURNSTILE);
+    expect(policy["frame-src"]).toContain(TURNSTILE);
+    expect(policy["connect-src"]).toContain(TURNSTILE);
+  });
+
+  it("account allows the API origins and the object store in img-src when enforcing", () => {
+    const policy = enforcing("account");
+    for (const origin of [
+      "https://api.barrels.gd",
+      "https://api.staging.barrels.gd",
+      OBJECT_STORE,
+    ]) {
+      expect(policy["img-src"]).toContain(origin);
+    }
+  });
+});
+
 describe("the other apps stay Report-Only", () => {
-  const others = CSP_APPS.filter((app) => app !== "admin");
+  const others = CSP_APPS.filter((app) => !ENFORCED_APPS.has(app));
 
   it.each(others)(
     "%s never sends an enforcing Content-Security-Policy",
