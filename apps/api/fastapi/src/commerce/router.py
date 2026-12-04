@@ -7,13 +7,19 @@ schemas, rules in ``service.py``.
 """
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Path, Response, status
 
 from src import idempotency
 from src.commerce import schemas, service
-from src.commerce.constants import BaseUnit, Currency
+from src.commerce.constants import (
+    BARCODE_MAX_LENGTH,
+    BARCODE_MIN_LENGTH,
+    BARCODE_PATTERN,
+    BaseUnit,
+    Currency,
+)
 from src.commerce.dependencies import (
     CommerceCatalogueManager,
     CommerceSeller,
@@ -346,7 +352,15 @@ async def list_favourites(
         "return the stored unit (200); a different body is refused (409 id_reused)."
     ),
     operation_id="commerceOrgAddUnit",
-    responses=WRITE_ERRORS,
+    responses={
+        **WRITE_ERRORS,
+        status.HTTP_200_OK: {
+            "description": (
+                "The client ID was already used with the same body: the stored unit "
+                "is returned (replay)."
+            )
+        },
+    },
 )
 async def add_unit(
     *,
@@ -426,7 +440,17 @@ async def list_units(
     responses=READ_ERRORS,
 )
 async def lookup_barcode(
-    *, session: SessionDep, org: CommerceSeller, barcode: str
+    *,
+    session: SessionDep,
+    org: CommerceSeller,
+    barcode: Annotated[
+        str,
+        Path(
+            min_length=BARCODE_MIN_LENGTH,
+            max_length=BARCODE_MAX_LENGTH,
+            pattern=BARCODE_PATTERN,
+        ),
+    ],
 ) -> Any:
     row, unit = await service.lookup_barcode(
         session, organisation_id=org.organisation_id, barcode=barcode

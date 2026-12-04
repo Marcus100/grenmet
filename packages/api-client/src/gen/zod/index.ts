@@ -3749,6 +3749,7 @@ export {
   commerceOrgAddUnitPathProductIdSchema,
   commerceOrgAddUnitPathSchema,
   commerceOrgAddUnitResponseSchema,
+  commerceOrgAddUnitStatus200Schema,
   commerceOrgAddUnitStatus201Schema,
   commerceOrgAddUnitStatus400Schema,
   commerceOrgAddUnitStatus401Schema,

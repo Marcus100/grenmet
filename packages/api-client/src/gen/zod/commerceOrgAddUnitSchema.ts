@@ -25,6 +25,8 @@ export const commerceOrgAddUnitHeaderIdempotencyKeySchema = z
     "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
   );
 
+export const commerceOrgAddUnitStatus200Schema = z.unknown();
+
 export const commerceOrgAddUnitStatus201Schema = productUnitPublicSchema;
 
 export const commerceOrgAddUnitStatus400Schema = apiErrorSchema.describe(
@@ -52,8 +54,10 @@ export const commerceOrgAddUnitStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
-export const commerceOrgAddUnitResponseSchema =
-  commerceOrgAddUnitStatus201Schema;
+export const commerceOrgAddUnitResponseSchema = z.union([
+  commerceOrgAddUnitStatus200Schema,
+  commerceOrgAddUnitStatus201Schema,
+]);
 
 export const commerceOrgAddUnitErrorSchema = z.union([
   commerceOrgAddUnitStatus400Schema,

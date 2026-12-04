@@ -28,6 +28,8 @@ export type CommerceOrgAddUnitHeaders = {
   "Idempotency-Key"?: string | null;
 };
 
+export type CommerceOrgAddUnitStatus200 = unknown;
+
 export type CommerceOrgAddUnitStatus201 = ProductUnitPublic;
 
 /**
@@ -76,6 +78,7 @@ export type CommerceOrgAddUnitOptions = {
 };
 
 export type CommerceOrgAddUnitResponses = {
+  "200": CommerceOrgAddUnitStatus200;
   "201": CommerceOrgAddUnitStatus201;
   "400": CommerceOrgAddUnitStatus400;
   "401": CommerceOrgAddUnitStatus401;
@@ -88,4 +91,6 @@ export type CommerceOrgAddUnitResponses = {
 /**
  * @description Union of all possible responses
  */
-export type CommerceOrgAddUnitResponse = CommerceOrgAddUnitStatus201;
+export type CommerceOrgAddUnitResponse =
+  | CommerceOrgAddUnitStatus200
+  | CommerceOrgAddUnitStatus201;

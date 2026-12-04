@@ -22,6 +22,8 @@ UNIT_NAME_MAX_LENGTH = 60
 MAX_UNITS_PER_UNIT = 1_000_000
 BARCODE_MAX_LENGTH = 32
 BARCODE_MIN_LENGTH = 4
+#: Digits and letters, dots and dashes: EAN/UPC codes and shop-made codes alike.
+BARCODE_PATTERN = rf"^[0-9A-Za-z.\-]{{{BARCODE_MIN_LENGTH},{BARCODE_MAX_LENGTH}}}$"
 FAVOURITE_POSITION_MAX = 999
 
 #: VAT rates are basis points (10000 = 100%). Off by default (ADR-0063, section 3).

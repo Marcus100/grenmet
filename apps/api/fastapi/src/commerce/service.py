@@ -251,6 +251,30 @@ async def list_favourites(
     return rows, int(total or 0)
 
 
+#: Constraint names the unit insert can violate (SQLAlchemy naming convention).
+UNIT_ID_CONSTRAINT = "product_unit_pkey"
+UNIT_BARCODE_CONSTRAINT = "product_unit_organisation_id_key"
+UNIT_PRODUCT_CONSTRAINT = "product_unit_product_id_fkey"
+
+
+def _constraint_name(exc: IntegrityError) -> str | None:
+    """The violated constraint, from the driver's error (asyncpg ``constraint_name``)."""
+    cause = exc.orig.__cause__ if exc.orig is not None else None
+    name = getattr(cause, "constraint_name", None)
+    return name if isinstance(name, str) else None
+
+
+async def _product_exists(
+    session: AsyncSession, *, organisation_id: str, product_id: uuid.UUID
+) -> bool:
+    found = await session.scalar(
+        select(Product.id).where(
+            Product.id == product_id, Product.organisation_id == organisation_id
+        )
+    )
+    return found is not None
+
+
 def _same_unit(
     unit: ProductUnit, product_id: uuid.UUID, payload: schemas.ProductUnitCreate
 ) -> bool:
@@ -318,13 +342,18 @@ async def create_unit(
             session.add(unit)
             await session.flush()
     except IntegrityError as exc:
-        # A barcode can be taken between the check and the insert; otherwise the
-        # clash is on the client ID, which belongs to another organisation.
-        if payload.barcode is not None and await _barcode_taken(
-            session, organisation_id=organisation_id, barcode=payload.barcode
-        ):
+        constraint = _constraint_name(exc)
+        if constraint == UNIT_ID_CONSTRAINT:
+            # The client ID is the global primary key: it exists, somewhere.
+            raise ClientIdReusedError() from exc
+        if constraint == UNIT_BARCODE_CONSTRAINT:
             raise BarcodeTakenError() from exc
-        raise ClientIdReusedError() from exc
+        if constraint == UNIT_PRODUCT_CONSTRAINT or not await _product_exists(
+            session, organisation_id=organisation_id, product_id=product_id
+        ):
+            # The product was removed between the check and the insert.
+            raise ProductNotFoundError() from exc
+        raise
     logger.info(
         "Commerce unit added",
         extra={"organisation_id": organisation_id, "user_id": str(actor_id)},

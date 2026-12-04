@@ -13,8 +13,7 @@ from pydantic import (
 )
 
 from src.commerce.constants import (
-    BARCODE_MAX_LENGTH,
-    BARCODE_MIN_LENGTH,
+    BARCODE_PATTERN,
     DEFAULT_STANDARD_RATE_BP,
     FAVOURITE_POSITION_MAX,
     MAX_AMOUNT_MINOR,
@@ -47,13 +46,9 @@ class ProductCreate(BaseModel):
     base_unit: BaseUnit
 
 
-#: Digits and letters, dots and dashes: EAN/UPC codes and shop-made codes alike.
 Barcode = Annotated[
     str,
-    StringConstraints(
-        strip_whitespace=True,
-        pattern=rf"^[0-9A-Za-z.\-]{{{BARCODE_MIN_LENGTH},{BARCODE_MAX_LENGTH}}}$",
-    ),
+    StringConstraints(strip_whitespace=True, pattern=BARCODE_PATTERN),
 ]
 
 UnitName = Annotated[

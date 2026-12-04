@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.commerce import service
 from tests.commerce.support import (
     PRODUCTS_URL,
     create_product,
@@ -248,3 +249,39 @@ async def test_a_malformed_barcode_is_refused(
     product = await create_product(async_client, owner, org, "Bad barcode")
     resp = await _add_unit(async_client, owner, org, product["id"], barcode="12 34")
     assert resp.status_code == 422
+
+
+async def test_a_product_removed_before_the_insert_is_not_found(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
+) -> None:
+    """The product check passes, then the product is gone: a 404, never id_reused."""
+
+    async def product_still_there(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(service, "get_product", product_still_there)
+    owner, org = await entitled_org(db_async, "Vanished Product Co")
+    missing_product = str(uuid.uuid4())
+    resp = await _add_unit(async_client, owner, org, missing_product)
+    assert resp.status_code == 404, resp.text
+    assert "id_reused" not in resp.text
+
+
+async def test_a_barcode_taken_between_check_and_insert_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
+) -> None:
+    """The pre-check misses a concurrent insert; the database's barcode constraint decides."""
+    owner, org = await entitled_org(db_async, "Barcode Race Co")
+    product = await create_product(async_client, owner, org, "Race")
+    code = "7777000011112"
+    assert (
+        await _add_unit(async_client, owner, org, product["id"], barcode=code)
+    ).status_code == 201
+
+    async def pre_check_misses(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(service, "_barcode_taken", pre_check_misses)
+    resp = await _add_unit(async_client, owner, org, product["id"], barcode=code)
+    assert resp.status_code == 409, resp.text
+    assert "already has a unit with that barcode" in resp.text

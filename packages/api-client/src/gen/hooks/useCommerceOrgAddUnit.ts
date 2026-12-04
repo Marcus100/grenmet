@@ -13,6 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgAddUnit } from "../clients/commerceOrgAddUnit.js";
 import type {
   CommerceOrgAddUnitOptions,
+  CommerceOrgAddUnitStatus200,
   CommerceOrgAddUnitStatus201,
   CommerceOrgAddUnitStatus400,
   CommerceOrgAddUnitStatus401,
@@ -32,7 +33,7 @@ export function commerceOrgAddUnitMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = commerceOrgAddUnitMutationKey();
   return mutationOptions<
-    CommerceOrgAddUnitStatus201,
+    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
     ResponseErrorConfig<
       | CommerceOrgAddUnitStatus400
       | CommerceOrgAddUnitStatus401
@@ -65,7 +66,7 @@ export function commerceOrgAddUnitMutationOptions<TContext = unknown>(
 export function useCommerceOrgAddUnit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgAddUnitStatus201,
+      CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
       ResponseErrorConfig<
         | CommerceOrgAddUnitStatus400
         | CommerceOrgAddUnitStatus401
@@ -90,7 +91,7 @@ export function useCommerceOrgAddUnit<TContext>(
   const baseOptions = commerceOrgAddUnitMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgAddUnitStatus201,
+    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
     ResponseErrorConfig<
       | CommerceOrgAddUnitStatus400
       | CommerceOrgAddUnitStatus401
@@ -104,7 +105,7 @@ export function useCommerceOrgAddUnit<TContext>(
   >;
 
   return useMutation<
-    CommerceOrgAddUnitStatus201,
+    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
     ResponseErrorConfig<
       | CommerceOrgAddUnitStatus400
       | CommerceOrgAddUnitStatus401
@@ -123,7 +124,7 @@ export function useCommerceOrgAddUnit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgAddUnitStatus201,
+    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
     ResponseErrorConfig<
       | CommerceOrgAddUnitStatus400
       | CommerceOrgAddUnitStatus401

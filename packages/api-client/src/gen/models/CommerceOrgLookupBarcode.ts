@@ -8,6 +8,12 @@ import type { BarcodeLookupPublic } from "./BarcodeLookupPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type CommerceOrgLookupBarcodePath = {
+  /**
+   * @minLength 4
+   * @maxLength 32
+   * @pattern ^[0-9A-Za-z.\-]{4,32}$
+   * @type string
+   */
   barcode: string;
 };
 

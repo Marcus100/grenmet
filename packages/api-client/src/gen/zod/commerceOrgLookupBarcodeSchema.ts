@@ -8,7 +8,11 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { barcodeLookupPublicSchema } from "./barcodeLookupPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const commerceOrgLookupBarcodePathBarcodeSchema = z.string();
+export const commerceOrgLookupBarcodePathBarcodeSchema = z
+  .string()
+  .min(4)
+  .max(32)
+  .regex(/^[0-9A-Za-z.\-]{4,32}$/);
 
 export const commerceOrgLookupBarcodeHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null()])
@@ -48,7 +52,11 @@ export const commerceOrgLookupBarcodeErrorSchema = z.union([
 ]);
 
 export const commerceOrgLookupBarcodePathSchema = z.object({
-  barcode: z.string(),
+  barcode: z
+    .string()
+    .min(4)
+    .max(32)
+    .regex(/^[0-9A-Za-z.\-]{4,32}$/),
 });
 
 export const commerceOrgLookupBarcodeHeadersSchema = z.object({

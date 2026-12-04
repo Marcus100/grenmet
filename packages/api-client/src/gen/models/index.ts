@@ -3729,6 +3729,7 @@ export type {
   CommerceOrgAddUnitPath,
   CommerceOrgAddUnitResponse,
   CommerceOrgAddUnitResponses,
+  CommerceOrgAddUnitStatus200,
   CommerceOrgAddUnitStatus201,
   CommerceOrgAddUnitStatus400,
   CommerceOrgAddUnitStatus401,
