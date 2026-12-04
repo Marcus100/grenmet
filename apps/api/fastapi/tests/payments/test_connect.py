@@ -17,6 +17,7 @@ from pydantic import SecretStr, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.organisations.models import MembershipRole, PlatformOrganisation
@@ -778,6 +779,38 @@ async def test_fee_above_the_platform_cap_is_refused(
     await _ready(async_client, org, user, connect_env)
     response = await _set_fee(async_client, org, 1001, superuser_token_headers_async)
     assert response.status_code == 422
+
+
+async def test_platform_fee_change_is_audited(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    connect_env: ConnectStub,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    org, user = await _org(db_async)
+    await _ready(async_client, org, user, connect_env)
+    response = await _set_fee(async_client, org, 250, superuser_token_headers_async)
+    assert response.status_code == 200
+    # Setting the same fee again changes nothing and writes no second entry.
+    again = await _set_fee(async_client, org, 250, superuser_token_headers_async)
+    assert again.status_code == 200
+    entries = (
+        (
+            await db_async.execute(
+                select(AuditEntry).where(
+                    AuditEntry.organisation_id == org.id,
+                    AuditEntry.action == "platform_fee_set",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry.entity_type == "payment_connected_account"
+    assert entry.actor_user_id is not None
+    assert entry.actor_user_id != user.id
 
 
 async def test_default_cap_is_zero_so_no_fee_can_be_set(
