@@ -8,6 +8,7 @@ from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.auth import app_connections
 from src.auth.models import (
     Role,
     RoleAssignmentScope,
@@ -318,6 +319,9 @@ async def review(
                     UserRoleLink.user_id == assignment.user_id,
                     UserRoleLink.role_id == assignment.role_id,
                 )
+            )
+            await app_connections.close_for_role(
+                session, user_id=assignment.user_id, role_id=assignment.role_id
             )
     await session.commit()
     logging.getLogger(__name__).info("access.review", extra={"actor_id": str(actor.id)})

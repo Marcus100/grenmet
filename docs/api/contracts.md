@@ -669,7 +669,10 @@ administrator approves. CMS cannot be joined (superuser grant). On
 `POST /auth/account/apps`, `AccountAppPublic` adds `can_join` and `pending`;
 `POST /auth/account/apps/{app}/join` returns `{joined, pending}`. Email
 verification never gates any of these. `OnboardingStatus` no longer reports an
-`email_verification` blocker.
+`email_verification` blocker. `AccountAppPublic` also carries `connected_at` and
+`source` (`sign_in`, `store`, `invite`, `account`, `backfill`) from the open
+connection record (ADR-0072, #2539); both are null when no connection is open. They
+are additive and do not change access.
 
 Self-service apps (Barrels Events first) sign people in on their own pages and keep
 their own host-only cookie. All routes are public and rate-limited:

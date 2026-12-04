@@ -253,6 +253,8 @@ async def test_admin_join_requests_access_and_waits_for_approval(
         "can_join": True,
         "pending": True,
         "can_leave": False,
+        "connected_at": None,
+        "source": None,
     }
 
     # An administrator approves (email still unverified); the handoff works.

@@ -90346,6 +90346,29 @@
           "can_leave": {
             "type": "boolean",
             "title": "Can Leave"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountAppPublicPropertiesSourceAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           }
         },
         "type": "object",
@@ -155406,6 +155429,16 @@
           "expectedRevision"
         ],
         "title": "ZoneUpdate"
+      },
+      "AccountAppPublicPropertiesSourceAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "sign_in",
+          "store",
+          "invite",
+          "account",
+          "backfill"
+        ]
       },
       "ActivityEntryPropertiesActorCapacityEnum": {
         "type": "string",

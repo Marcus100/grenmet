@@ -295,6 +295,38 @@ class UserRoleLink(Base):
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("role.id"), primary_key=True)
 
 
+class AppConnection(Base):
+    """A person's connection to one self-service app (ADR-0072 decision 1, #2539).
+
+    Written on Join, on the first sign-in to the app, and by the backfill; Leave
+    sets ``removed_at``. Access is still the ``app.<key>.access`` role link, so this
+    row only records when and how the app was connected. One open row per person and
+    app (partial unique index); closed rows stay as history.
+    """
+
+    __tablename__ = "app_connection"
+    __table_args__ = (
+        Index(
+            "uq_app_connection_open",
+            "user_id",
+            "app_key",
+            unique=True,
+            postgresql_where=text("removed_at IS NULL"),
+        ),
+        CheckConstraint(
+            "source IN ('sign_in', 'store', 'invite', 'account', 'backfill')",
+            name="ck_app_connection_source",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    app_key: Mapped[str] = mapped_column(String(64))
+    connected_at: Mapped[datetime] = mapped_column(default=utc_now)
+    removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    source: Mapped[str] = mapped_column(String(20))
+
+
 class RolePermissionLink(Base):
     __tablename__ = "role_permission"
 
