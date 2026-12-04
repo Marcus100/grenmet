@@ -16,6 +16,7 @@ route in these domains fails ``test_every_route_is_covered`` until it has a case
 or an allowlist entry. Never allowlist a route to make the matrix pass.
 """
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -47,8 +48,8 @@ from src.events import dependencies as events_deps
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.main import app
-from src.organisations.config import organisations_settings
 from src.organisations import service as org_service
+from src.organisations.config import organisations_settings
 from src.organisations.models import MembershipRole, OrganisationApp
 from src.rate_limit import limiter
 from src.rewards import gamification, social
@@ -79,13 +80,17 @@ APPS = ("bookings", "payments", "contacts", "rewards", "events", "webhooks")
 #: other domain is walked, so a new domain fails ``test_every_route_is_covered``
 #: until it has cases or an entry here (#2381). Shrink this; never grow it to pass.
 PENDING_DOMAINS: dict[str, str] = {
-    "auth": "next #2381 slice; the caller's own sessions and security records",
-    "cases": "next #2381 slice; programme-scoped case records",
-    "incidents": "next #2381 slice",
-    "opslog": "next #2381 slice",
-    "printix": "next #2381 slice",
-    "profile-images": "next #2381 slice; the parameter is a user id",
+    "auth": "#2381 next slice: the caller's own sessions and security records",
+    "cases": "#2381 next slice: programme-scoped case records",
+    "incidents": "#2381 next slice",
+    "opslog": "#2381 next slice",
+    "printix": "#2381 next slice",
+    "profile-images": "#2381 next slice: the parameter is a user id",
 }
+#: The pinned pending set: changing ``PENDING_DOMAINS`` needs an edit here as well.
+EXPECTED_PENDING = frozenset(
+    {"auth", "cases", "incidents", "opslog", "printix", "profile-images"}
+)
 
 Params = dict[str, str]
 Auth = Literal["org", "account", "events", "hr"]
@@ -124,6 +129,10 @@ class Case:
     auth: Auth = "org"
     #: False only where the owner's own call would reach the network.
     control: bool = True
+    #: False where A's own call is refused for a business reason (a state
+    #: conflict or rule), not for access: the control then only rules out
+    #: 401, 403, 404 and 5xx instead of requiring a 2xx.
+    control_ok: bool = True
 
 
 #: (method, path) of in-scope routes the matrix does not generate, and why.
@@ -626,7 +635,7 @@ async def commerce_product(w: World) -> Params:
 
 # --- the matrix ------------------------------------------------------------------------
 
-LATER = (utc_now().replace(microsecond=0) + timedelta(days=9)).isoformat()
+LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
 REASON = {"reason": "Matrix probe"}
 B = "/bookings/org/bookings/{booking_id}"
 P = "/bookings/org/providers/{provider_id}"
@@ -641,11 +650,23 @@ CASES: list[Case] = [
     Case("GET", B, bookings_booking),
     Case("POST", f"{B}/cancel", bookings_booking, REASON),
     Case("POST", f"{B}/complete", bookings_booking),
-    Case("POST", f"{B}/confirm", bookings_booking),
-    Case("POST", f"{B}/decline", bookings_booking, REASON),
-    Case("POST", f"{B}/deposit-received", bookings_booking, {"method": "cash"}),
-    Case("DELETE", f"{B}/deposit-received", bookings_booking),
-    Case("POST", f"{B}/manual-deposit", bookings_booking, {"method": "cash"}),
+    Case("POST", f"{B}/confirm", bookings_booking, control_ok=False),
+    Case("POST", f"{B}/decline", bookings_booking, REASON, control_ok=False),
+    Case(
+        "POST",
+        f"{B}/deposit-received",
+        bookings_booking,
+        {"method": "cash"},
+        control_ok=False,
+    ),
+    Case("DELETE", f"{B}/deposit-received", bookings_booking, control_ok=False),
+    Case(
+        "POST",
+        f"{B}/manual-deposit",
+        bookings_booking,
+        {"method": "cash"},
+        control_ok=False,
+    ),
     Case("POST", f"{B}/no-show", bookings_booking),
     Case("POST", f"{B}/reschedule", bookings_booking, {"starts_at": LATER}),
     Case("DELETE", "/bookings/org/closures/{closure_id}", bookings_closure),
@@ -725,7 +746,13 @@ CASES: list[Case] = [
     # events
     Case("GET", "/events/me/orders/{order_id}", events_order, auth="events"),
     Case("GET", "/events/me/tickets/{ticket_id}", events_ticket, auth="events"),
-    Case("POST", "/events/me/tickets/{ticket_id}/cancel", events_ticket, auth="events"),
+    Case(
+        "POST",
+        "/events/me/tickets/{ticket_id}/cancel",
+        events_ticket,
+        auth="events",
+        control_ok=False,
+    ),
     Case("GET", f"{EO}/events/{{listing_id}}/attendees", events_listing),
     Case(
         "POST",
@@ -747,6 +774,7 @@ CASES: list[Case] = [
         f"{EO}/orders/{{order_id}}/refunds",
         events_order,
         {"reason": "Matrix probe"},
+        control_ok=False,
     ),
     # hr
     Case(
@@ -763,6 +791,7 @@ CASES: list[Case] = [
         f"{PI}/refunds",
         payments_intent,
         {"amount_minor": 100, "reason": "Matrix probe"},
+        control_ok=False,
     ),
     Case(
         "POST",
@@ -774,6 +803,7 @@ CASES: list[Case] = [
             "refunded_on": date.today().isoformat(),
             "reason": "Matrix probe",
         },
+        control_ok=False,
     ),
     # rewards
     Case(
@@ -861,18 +891,17 @@ def _in_scope(path: str) -> bool:
     if not path.startswith(f"{API}/") or "{" not in path:
         return False
     segments = _segments(path.removeprefix(API))
-    return segments[0] not in PENDING_DOMAINS and any(
-        s in ZONES for s in segments[1:]
-    )
+    return segments[0] not in PENDING_DOMAINS and any(s in ZONES for s in segments[1:])
 
 
-def _routes() -> set[tuple[str, str]]:
+def _api_paths() -> set[tuple[str, str]]:
+    """Every (method, path) of the API, the path relative to the API prefix."""
     found = set()
     for context in iter_route_contexts(app.routes):
         path = context.path_format
         if not isinstance(context.original_route, APIRoute) or path is None:
             continue
-        if not _in_scope(path):
+        if not path.startswith(f"{API}/"):
             continue
         found.update(
             (method, path.removeprefix(API))
@@ -880,6 +909,10 @@ def _routes() -> set[tuple[str, str]]:
             if method not in {"HEAD", "OPTIONS"}
         )
     return found
+
+
+def _routes() -> set[tuple[str, str]]:
+    return {(m, p) for m, p in _api_paths() if _in_scope(API + p)}
 
 
 def test_every_route_is_covered() -> None:
@@ -897,16 +930,18 @@ def test_every_route_is_covered() -> None:
 
 
 def test_pending_domains_still_have_routes() -> None:
-    """A pending domain with no ``me``/``org`` route left is a stale entry."""
-    domains = set()
-    for context in iter_route_contexts(app.routes):
-        path = context.path_format
-        if isinstance(context.original_route, APIRoute) and path and "{" in path:
-            segments = _segments(path.removeprefix(API))
-            if segments and any(s in ZONES for s in segments[1:]):
-                domains.add(segments[0])
+    """The pending set is pinned, cites an issue, is live and has no cases."""
+    assert frozenset(PENDING_DOMAINS) == EXPECTED_PENDING
+    uncited = [d for d, why in PENDING_DOMAINS.items() if not re.search(r"#\d+", why)]
+    assert uncited == [], f"pending reasons must cite an issue (#N): {uncited}"
+    domains = {
+        _segments(path)[0]
+        for _, path in _api_paths()
+        if "{" in path and any(s in ZONES for s in _segments(path)[1:])
+    }
     assert sorted(set(PENDING_DOMAINS) - domains) == []
-    assert all(reason.strip() for reason in PENDING_DOMAINS.values())
+    cased = sorted({_segments(c.path)[0] for c in CASES} & set(PENDING_DOMAINS))
+    assert cased == [], f"pending domains that already have cases: {cased}"
 
 
 # --- the probe -------------------------------------------------------------------------
@@ -970,3 +1005,8 @@ async def test_another_tenant_is_refused(
             f"{case.path}: {own.status_code} {own.text[:300]}"
         )
         assert own.status_code < 500, own.text[:300]
+        if case.control_ok:
+            assert own.status_code < 300, (
+                f"control: A's own {case.method} {case.path} did not succeed: "
+                f"{own.status_code} {own.text[:300]}"
+            )
