@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-319 variables.
+321 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -38,6 +38,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ALLOW_PUBLIC_SIGNUP` | api: auth | no | no | `true` |
 | `API_BASE_URL` | api: settings | no | no | unset |
 | `API_V1_STR` | api: auth, settings | no | no | `"/api/v1"` |
+| `APP_OPEN_BATCH_SIZE` | api: subscriptions | no | no | `25` |
+| `APP_OPEN_SEND_SPACING_SECONDS` | api: subscriptions | no | no | `0.5` |
 | `AUTH_ALLOWED_RETURN_HOSTS` | web: auth | no | no | `""` |
 | `AUTH_API_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | `"http://localhost:8000"` |
 | `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | `"/api/v1"` |

@@ -349,8 +349,8 @@ async def test_the_list_name_survives_launch(
 
 
 def test_a_cap_of_three_is_the_sign_up_limit() -> None:
-    # The production limiter (not the per-test fake): three sign-up mails an hour.
-    assert service.APP_NOTICE_EMAIL_LIMIT._max == 3  # noqa: SLF001
+    # The production limit: three sign-up mails an hour.
+    assert service.APP_NOTICE_EMAIL_LIMIT_PER_HOUR == 3
 
 
 # ── Send-time re-check, erasure, pacing, audit, one chain (#2495 review) ──────

@@ -547,9 +547,10 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
 # Sign-ups one address may make across all coming-soon apps in an hour. Past the
 # cap the reply is unchanged, so the cap cannot be seen from outside. Each sign-up
 # sends a confirmation mail, so the cap is low (#2495).
+APP_NOTICE_EMAIL_LIMIT_PER_HOUR = 3
 APP_NOTICE_EMAIL_LIMIT = LoginLockout(
     redis_url=worker_settings.REDIS_URL,
-    max_attempts=3,
+    max_attempts=APP_NOTICE_EMAIL_LIMIT_PER_HOUR,
     lockout_seconds=3600,
     window_seconds=3600,
     prefix="appnoticeemail",

@@ -33,6 +33,7 @@ from src import outbox
 from src.auth import placeholders
 from src.email_config import email_settings
 from src.email_layout import CARD_TEMPLATE, Action, EmailCard, to_props
+from src.notifications import dispatch
 from src.notifications import service as notification_service
 from src.notifications.models import (
     EmailSuppression,
@@ -284,10 +285,10 @@ async def release_queued_mail(session: AsyncSession, row: ListSubscription) -> N
         )
     ).all()
     for mail in mails:
-        mail.status = OutboundEmailStatus.SKIPPED.value
-        mail.last_error = "Unsubscribed before sending"
-        mail.to_email = placeholders.placeholder_email(
-            placeholders.new_placeholder_token()
+        dispatch.drop_unsent(
+            mail,
+            reason="Unsubscribed before sending",
+            placeholder=placeholders.placeholder_email(
+                placeholders.new_placeholder_token()
+            ),
         )
-        mail.props = {}
-        mail.html = None

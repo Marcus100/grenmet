@@ -258,6 +258,17 @@ async def _render_outbound(row: OutboundEmail) -> tuple[str, str, str | None]:
     )
 
 
+def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> None:
+    """Settle a queued mail as skipped and clear what it holds: its address becomes
+    ``placeholder`` and its content goes. Used when the reason to send has gone (a
+    subscriber unsubscribed after queueing, #2495). The caller commits."""
+    mail.status = OutboundEmailStatus.SKIPPED.value
+    mail.last_error = reason
+    mail.to_email = placeholder
+    mail.props = {}
+    mail.html = None
+
+
 async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
     """A "now open" mail (#2495) whose subscriber unsubscribed or was erased since it
     was queued. Checked at send time, not at queue time."""
