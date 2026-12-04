@@ -233,7 +233,9 @@ export default async function PersonalInfoPage({
           />
           <SettingsRow description={values.username} title="Username" />
           <SettingsRow
-            description={user ? formatDate(user.created_at) : NOT_LOADED}
+            description={
+              user ? formatDate(user.created_at, "America/Grenada") : NOT_LOADED
+            }
             title="Member since"
           />
         </SettingsSection>

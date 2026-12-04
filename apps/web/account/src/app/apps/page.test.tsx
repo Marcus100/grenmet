@@ -47,7 +47,7 @@ vi.mock("@/components/settings-rows", () => ({
 
 import AppsPage from "./page";
 
-const SOURCE_AFTER_DATE = /2026 \w/u;
+const JOINED_PREFIX = /^Joined \d/u;
 const JOINED_DATE = /Joined \d/u;
 
 async function show(params: Record<string, string> = {}) {
@@ -252,8 +252,9 @@ describe("/apps", () => {
     expect(text("B")).toContain("Joined 5 November 2026 from the store");
     expect(text("C")).toContain("Joined 5 November 2026 by invitation");
     expect(text("D")).toContain("Joined 5 November 2026 from your account");
-    expect(text("E")).toContain("Joined 5 November 2026");
-    expect(text("E")).not.toMatch(SOURCE_AFTER_DATE);
+    expect(
+      within(screen.getByTestId("E")).getByText(JOINED_PREFIX).textContent
+    ).toBe("Joined 5 November 2026");
     expect(text("F")).not.toMatch(JOINED_DATE);
   });
 });

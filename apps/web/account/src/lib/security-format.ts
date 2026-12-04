@@ -1,9 +1,10 @@
 // Display helpers for the security pages (dates, relative times, password age).
 
+import { formatDate as formatLongDate } from "@/lib/format-date";
+
+/** "1 December 2026", read in the Grenada time zone like the rest of the app. */
 export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "long",
-  }).format(new Date(value));
+  return formatLongDate(value, "America/Grenada");
 }
 
 const RELATIVE_UNITS: ReadonlyArray<

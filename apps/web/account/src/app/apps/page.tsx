@@ -98,6 +98,7 @@ export default async function AppsPage({ searchParams }: PageProps) {
         {apps.map((app) => {
           const canLeave = app.joined && app.can_leave;
           const canJoin = !(app.joined || app.pending) && app.can_join;
+          const joined = joinedLine(app);
           return (
             <SettingsRow
               action={
@@ -113,10 +114,10 @@ export default async function AppsPage({ searchParams }: PageProps) {
                 ) : null
               }
               description={
-                joinedLine(app) ? (
+                joined ? (
                   <>
                     {describe(app)}
-                    <span className="block">{joinedLine(app)}</span>
+                    <span className="block">{joined}</span>
                   </>
                 ) : (
                   describe(app)
