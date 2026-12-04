@@ -12,23 +12,42 @@ from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 
 from src.commerce import schemas
-from src.commerce.constants import Currency
+from src.commerce.constants import DEFAULT_STANDARD_RATE_BP, Currency
 from src.commerce.exceptions import (
+    BarcodeNotFoundError,
+    BarcodeTakenError,
+    ClientIdReusedError,
     PriceEffectiveFromTakenError,
     ProductNameTakenError,
     ProductNotFoundError,
 )
-from src.commerce.models import Price, Product
+from src.commerce.models import OrganisationSettings, Price, Product, ProductUnit
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class VatSettings:
+    vat_registered: bool
+    standard_rate_bp: int
+    vat_registration_number: str | None
+
+
+#: What an organisation has before it saves its settings: VAT off, 15%.
+DEFAULT_VAT_SETTINGS = VatSettings(
+    vat_registered=False,
+    standard_rate_bp=DEFAULT_STANDARD_RATE_BP,
+    vat_registration_number=None,
+)
 
 
 @dataclass(frozen=True)
@@ -176,3 +195,233 @@ async def list_prices(
         .limit(page.limit)
     )
     return list(result.all()), int(total or 0)
+
+
+async def set_zero_rated(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    product_id: uuid.UUID,
+    zero_rated: bool,
+) -> ProductRow:
+    row = await get_product(
+        session, organisation_id=organisation_id, product_id=product_id
+    )
+    row.product.zero_rated = zero_rated
+    await session.flush()
+    return row
+
+
+async def set_favourite(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    product_id: uuid.UUID,
+    position: int | None,
+) -> ProductRow:
+    """Sets a favourite position, or clears it when ``position`` is ``None``."""
+    row = await get_product(
+        session, organisation_id=organisation_id, product_id=product_id
+    )
+    row.product.favourite_position = position
+    await session.flush()
+    return row
+
+
+async def list_favourites(
+    session: AsyncSession, *, organisation_id: str, page: PaginationParams
+) -> tuple[list[ProductRow], int]:
+    current = _current_price(organisation_id, utc_now())
+    favourite = (
+        Product.organisation_id == organisation_id,
+        Product.favourite_position.is_not(None),
+    )
+    total = await session.scalar(
+        select(func.count()).select_from(Product).where(*favourite)
+    )
+    result = await session.execute(
+        select(Product, current)
+        .outerjoin(current, current.product_id == Product.id)
+        .where(*favourite)
+        .order_by(Product.favourite_position, Product.name, Product.id)
+        .offset(page.skip)
+        .limit(page.limit)
+    )
+    rows = [ProductRow(product=p, current_price=c) for p, c in result.all()]
+    return rows, int(total or 0)
+
+
+def _same_unit(
+    unit: ProductUnit, product_id: uuid.UUID, payload: schemas.ProductUnitCreate
+) -> bool:
+    return (
+        unit.product_id == product_id
+        and unit.name == payload.name
+        and unit.units_per_unit == payload.units_per_unit
+        and unit.barcode == payload.barcode
+    )
+
+
+async def _barcode_taken(
+    session: AsyncSession, *, organisation_id: str, barcode: str
+) -> bool:
+    found = await session.scalar(
+        select(ProductUnit.id).where(
+            ProductUnit.organisation_id == organisation_id,
+            ProductUnit.barcode == barcode,
+        )
+    )
+    return found is not None
+
+
+async def create_unit(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    actor_id: uuid.UUID,
+    product_id: uuid.UUID,
+    payload: schemas.ProductUnitCreate,
+) -> tuple[ProductUnit, bool]:
+    """Adds a unit. Returns ``(unit, created)``; ``created`` is False on a repeat.
+
+    A repeat of the client ID with the same body returns the stored unit. A
+    different body, or an ID that belongs to another organisation, is refused
+    with ``id_reused`` without saying which.
+    """
+    await get_product(session, organisation_id=organisation_id, product_id=product_id)
+    existing = await session.scalar(
+        select(ProductUnit).where(
+            ProductUnit.id == payload.id,
+            ProductUnit.organisation_id == organisation_id,
+        )
+    )
+    if existing is not None:
+        if _same_unit(existing, product_id, payload):
+            return existing, False
+        raise ClientIdReusedError()
+    if payload.barcode is not None and await _barcode_taken(
+        session, organisation_id=organisation_id, barcode=payload.barcode
+    ):
+        raise BarcodeTakenError()
+    unit = ProductUnit(
+        id=payload.id,
+        organisation_id=organisation_id,
+        product_id=product_id,
+        name=payload.name,
+        units_per_unit=payload.units_per_unit,
+        barcode=payload.barcode,
+        created_by=actor_id,
+        created_at=utc_now(),
+    )
+    try:
+        async with session.begin_nested():
+            session.add(unit)
+            await session.flush()
+    except IntegrityError as exc:
+        # A barcode can be taken between the check and the insert; otherwise the
+        # clash is on the client ID, which belongs to another organisation.
+        if payload.barcode is not None and await _barcode_taken(
+            session, organisation_id=organisation_id, barcode=payload.barcode
+        ):
+            raise BarcodeTakenError() from exc
+        raise ClientIdReusedError() from exc
+    logger.info(
+        "Commerce unit added",
+        extra={"organisation_id": organisation_id, "user_id": str(actor_id)},
+    )
+    return unit, True
+
+
+async def list_units(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    product_id: uuid.UUID,
+    page: PaginationParams,
+) -> tuple[list[ProductUnit], int]:
+    await get_product(session, organisation_id=organisation_id, product_id=product_id)
+    scope = (
+        ProductUnit.organisation_id == organisation_id,
+        ProductUnit.product_id == product_id,
+    )
+    total = await session.scalar(
+        select(func.count()).select_from(ProductUnit).where(*scope)
+    )
+    result = await session.scalars(
+        select(ProductUnit)
+        .where(*scope)
+        .order_by(ProductUnit.units_per_unit, ProductUnit.name, ProductUnit.id)
+        .offset(page.skip)
+        .limit(page.limit)
+    )
+    return list(result.all()), int(total or 0)
+
+
+async def lookup_barcode(
+    session: AsyncSession, *, organisation_id: str, barcode: str
+) -> tuple[ProductRow, ProductUnit]:
+    """The product and unit that carry ``barcode`` in this organisation."""
+    current = _current_price(organisation_id, utc_now())
+    result = await session.execute(
+        select(ProductUnit, Product, current)
+        .join(Product, Product.id == ProductUnit.product_id)
+        .outerjoin(current, current.product_id == Product.id)
+        .where(
+            ProductUnit.organisation_id == organisation_id,
+            ProductUnit.barcode == barcode,
+            Product.organisation_id == organisation_id,
+        )
+    )
+    row = result.first()
+    if row is None:
+        raise BarcodeNotFoundError()
+    unit, product, price = row
+    return ProductRow(product=product, current_price=price), unit
+
+
+async def get_settings(session: AsyncSession, *, organisation_id: str) -> VatSettings:
+    row = await session.get(OrganisationSettings, organisation_id)
+    if row is None:
+        return DEFAULT_VAT_SETTINGS
+    return VatSettings(
+        vat_registered=row.vat_registered,
+        standard_rate_bp=row.standard_rate_bp,
+        vat_registration_number=row.vat_registration_number,
+    )
+
+
+async def update_settings(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    actor_id: uuid.UUID,
+    vat_registered: bool,
+    standard_rate_bp: int,
+    vat_registration_number: str | None,
+) -> VatSettings:
+    """Saves the organisation's settings (an upsert keyed by organisation)."""
+    now = utc_now()
+    values = {
+        "vat_registered": vat_registered,
+        "standard_rate_bp": standard_rate_bp,
+        "vat_registration_number": vat_registration_number,
+        "updated_at": now,
+        "updated_by": actor_id,
+    }
+    statement = pg_insert(OrganisationSettings).values(
+        organisation_id=organisation_id, **values
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=[OrganisationSettings.organisation_id],
+        set_={key: statement.excluded[key] for key in values},
+    )
+    await session.execute(statement)
+    logger.info(
+        "Commerce settings saved",
+        extra={"organisation_id": organisation_id, "user_id": str(actor_id)},
+    )
+    return VatSettings(
+        vat_registered=vat_registered,
+        standard_rate_bp=standard_rate_bp,
+        vat_registration_number=vat_registration_number,
+    )
