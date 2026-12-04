@@ -10,8 +10,8 @@ on:
   schedule:
     # Grenada is UTC-4 all year (no daylight saving). Production goes out from
     # 21:00 (docs/scrum.md, daily release train).
-    - cron: "0 13 * * *" # 09:00 America/Grenada, morning cut
-    - cron: "0 21 * * *" # 17:00 America/Grenada, evening cut for tonight's release
+    - cron: "17 13 * * *" # 09:17 America/Grenada, morning cut (off the :00 peak, which GitHub drops)
+    - cron: "17 21 * * *" # 17:17 America/Grenada, evening cut for tonight's release
   workflow_dispatch:
     inputs:
       dry_run:
