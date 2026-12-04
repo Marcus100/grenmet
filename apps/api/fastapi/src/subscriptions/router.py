@@ -363,5 +363,7 @@ async def _audit_app_open(
             "to_send": (None, counts.to_send),
             "already_sent": (None, counts.already_sent),
             "suppressed": (None, counts.suppressed),
+            "set_aside_suppressed": (None, counts.set_aside_suppressed),
+            "set_aside_deduped": (None, counts.set_aside_deduped),
         },
     )

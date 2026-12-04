@@ -577,3 +577,162 @@ async def test_a_second_call_while_queued_is_refused(
         )
     ).all()
     assert len(steps) == 1  # one chain, one send rate
+
+
+# ── Set-aside rows, honest counts, unsent-only scrubbing (#2495 review) ─────
+
+
+async def _run_pending_steps(db: AsyncSession) -> None:
+    """Run every queued send step, as the outbox drain would, until none is left."""
+    for _ in range(10):
+        db.expire_all()
+        steps = (
+            await db.scalars(
+                select(outbox.Outbox).where(
+                    outbox.Outbox.topic == app_open.REQUEST_TOPIC,
+                    outbox.Outbox.status == "pending",
+                )
+            )
+        ).all()
+        if not steps:
+            return
+        for step in steps:
+            await app_open.send_batch(
+                db,
+                outbox.OutboxMessage(
+                    id=step.id,
+                    organisation_id=None,
+                    topic=step.topic,
+                    payload=step.payload,
+                    dedupe_key=step.dedupe_key,
+                    attempts=0,
+                ),
+            )
+            step.status = "done"
+        await db.commit()
+    raise AssertionError("send steps did not finish")
+
+
+async def test_a_full_batch_of_set_aside_rows_does_not_stall_the_run(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(subscriptions_settings, "APP_OPEN_BATCH_SIZE", 2)
+    blocked = [await _seed(db_async, _address()) for _ in range(2)]
+    later_address = _address()
+    await _seed(db_async, later_address)
+    blocked_ids = {str(row.id) for row in blocked}
+    await db_async.commit()
+
+    original = notification_service.enqueue_email_once
+
+    async def refuse_the_first_two(**kwargs: Any) -> bool:
+        if kwargs["dedupe_key"].rsplit(":", 1)[1] in blocked_ids:
+            return False  # as if the mail were already queued under its key
+        return await original(**kwargs)
+
+    monkeypatch.setattr(
+        notification_service, "enqueue_email_once", refuse_the_first_two
+    )
+    await app_open.send_batch(
+        db_async, _message()
+    )  # the first step, as the request queues it
+    await db_async.commit()
+    await _run_pending_steps(db_async)
+
+    # The later row is still mailed: the two set-aside rows did not hold the run.
+    assert len(await _mails(db_async, later_address)) == 1
+    counts = await app_open.counts(db_async, APP)
+    assert counts.set_aside_deduped == 2
+    assert counts.already_sent == 1
+    assert counts.to_send == 0
+    assert counts.suppressed == 0
+
+
+async def test_a_row_suppressed_at_queue_time_is_set_aside_and_counted(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The count query says "not suppressed" but the address is suppressed when the
+    # mail is queued: the row is set aside as suppressed, never sent.
+    address = _address()
+    await _seed(db_async, address)
+    await db_async.commit()
+
+    async def suppressed(**_: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(notification_service, "is_suppressed", suppressed)
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    assert await _mails(db_async, address) == []
+    row = await _row(db_async, address)
+    assert row.set_aside == "suppressed"
+    assert row.notified_at is None
+    counts = await app_open.counts(db_async, APP)
+    assert (counts.set_aside_suppressed, counts.to_send) == (1, 0)
+
+
+async def test_suppression_is_matched_on_the_normalised_address(
+    db_async: AsyncSession,
+) -> None:
+    # A legacy plaintext row in another case than the suppression entry still counts
+    # as suppressed, as the send-time check (is_suppressed) would decide.
+    await _seed(db_async, "Reader.Case@Example.com")
+    await notification_service.suppress_email(
+        session=db_async,
+        email="reader.case@example.com",
+        reason=SuppressionReason.COMPLAINT,
+        source_event_id=None,
+    )
+    await db_async.commit()
+    counts = await app_open.counts(db_async, APP)
+    assert (counts.to_send, counts.suppressed) == (0, 1)
+
+
+async def test_drop_unsent_leaves_a_sent_mail_alone(db_async: AsyncSession) -> None:
+    address = _address()
+    mail = notification_service.enqueue_email(
+        session=db_async,
+        to_email=address,
+        subject="Hello",
+        transactional=False,
+        props={"unsubscribeLink": "https://example.invalid/u"},
+    )
+    mail.status = OutboundEmailStatus.SENT.value
+    await db_async.flush()
+
+    changed = dispatch.drop_unsent(
+        mail, reason="Unsubscribed before sending", placeholder="p@example.invalid"
+    )
+    assert changed is False
+    assert mail.status == OutboundEmailStatus.SENT.value
+    assert mail.to_email == address
+    assert mail.props == {"unsubscribeLink": "https://example.invalid/u"}
+
+
+async def test_a_failed_mail_with_a_retry_is_scrubbed_on_unsubscribe(
+    db_async: AsyncSession,
+) -> None:
+    from datetime import timedelta as _delta
+
+    address = _address()
+    row = await _seed(db_async, address)
+    row_id = row.id
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    mail = await _queued_mail(db_async, row_id)
+    mail.status = OutboundEmailStatus.FAILED.value
+    mail.next_retry_at = utc_now() + _delta(hours=1)
+    await db_async.commit()
+
+    listed = await db_async.get(ListSubscription, row_id)
+    assert listed is not None
+    await app_open.release_queued_mail(db_async, listed)
+    await db_async.commit()
+
+    mail = await _queued_mail(db_async, row_id)
+    assert mail.status == OutboundEmailStatus.SKIPPED.value
+    assert mail.to_email != address
+    assert mail.props == {}
+    assert mail.next_retry_at is None

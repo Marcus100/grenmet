@@ -53,5 +53,7 @@ class ListSubscription(Base):
     # Set once the "now open" mail for a launched app is queued for this row (#2495).
     # Claimed and set in the same transaction as the mail, so it is never mailed twice.
     notified_at: Mapped[datetime | None]
+    # Set aside by the "now open" run, not mailed: "suppressed" or "deduped" (#2495).
+    set_aside: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)

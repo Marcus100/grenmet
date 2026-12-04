@@ -57,6 +57,8 @@ class AppOpenCounts:
     to_send: int
     already_sent: int
     suppressed: int
+    set_aside_suppressed: int
+    set_aside_deduped: int
 
 
 def _mail_key(app_id: str, row_id: uuid.UUID) -> str:
@@ -66,10 +68,13 @@ def _mail_key(app_id: str, row_id: uuid.UUID) -> str:
 
 def _suppressed() -> Any:
     # New suppressions keep only the keyed hash; legacy rows the plaintext address.
+    # Plaintext is compared trimmed and lower-cased, as notification_service.
+    # normalise_email does for the address it checks at send time.
     return exists().where(
         or_(
             EmailSuppression.email_hash == ListSubscription.email_hash,
-            EmailSuppression.email == ListSubscription.email,
+            func.lower(func.trim(EmailSuppression.email))
+            == func.lower(func.trim(ListSubscription.email)),
         )
     )
 
@@ -90,18 +95,28 @@ def _naive(moment: datetime) -> datetime:
 async def counts(session: AsyncSession, app_id: str) -> AppOpenCounts:
     """What a run would do, read only. Nothing is claimed or queued."""
     suppressed = _suppressed()
+    unsent = (
+        ListSubscription.notified_at.is_(None),
+        ListSubscription.set_aside.is_(None),
+    )
     row = (
         await session.execute(
             select(
                 func.count(ListSubscription.id)
-                .filter(ListSubscription.notified_at.is_(None), ~suppressed)
+                .filter(*unsent, ~suppressed)
                 .label("to_send"),
                 func.count(ListSubscription.id)
                 .filter(ListSubscription.notified_at.is_not(None))
                 .label("already_sent"),
                 func.count(ListSubscription.id)
-                .filter(ListSubscription.notified_at.is_(None), suppressed)
+                .filter(*unsent, suppressed)
                 .label("suppressed"),
+                func.count(ListSubscription.id)
+                .filter(ListSubscription.set_aside == "suppressed")
+                .label("set_aside_suppressed"),
+                func.count(ListSubscription.id)
+                .filter(ListSubscription.set_aside == "deduped")
+                .label("set_aside_deduped"),
             ).where(*_confirmed_on(app_id))
         )
     ).one()
@@ -109,6 +124,8 @@ async def counts(session: AsyncSession, app_id: str) -> AppOpenCounts:
         to_send=int(row.to_send),
         already_sent=int(row.already_sent),
         suppressed=int(row.suppressed),
+        set_aside_suppressed=int(row.set_aside_suppressed),
+        set_aside_deduped=int(row.set_aside_deduped),
     )
 
 
@@ -157,6 +174,7 @@ def _claim_statement(app_id: str, limit: int) -> Any:
         .where(
             *_confirmed_on(app_id),
             ListSubscription.notified_at.is_(None),
+            ListSubscription.set_aside.is_(None),
             ~_suppressed(),
         )
         .order_by(ListSubscription.confirmed_at, ListSubscription.id)
@@ -202,6 +220,7 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
     queued = 0
     for index, row in enumerate(rows):
         if row.email is None:  # unreachable after the claim; narrows the type
+            row.set_aside = "no_address"
             continue
         created = await notification_service.enqueue_email_once(
             session=session,
@@ -215,13 +234,22 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
             run_at=_naive(base + index * spacing),
         )
         if created:
-            # Only mail that was really queued counts as sent (a suppressed or
-            # already-queued address is left unmarked).
             row.notified_at = now
             row.updated_at = now
             queued += 1
+            continue
+        # Not queued: set aside so the next claim moves on. Only a row whose mail is
+        # really queued counts as sent. Suppressed (checked again here, so the claim
+        # and the queue agree) or already queued under its key.
+        suppressed_now = await notification_service.is_suppressed(
+            session=session, email=row.email
+        )
+        row.set_aside = "suppressed" if suppressed_now else "deduped"
+        row.updated_at = now
     await session.flush()
-    if len(rows) == batch and queued:
+    # Every claimed row is now marked (sent or set aside), so claims always shrink and
+    # the chain ends on a short batch. A full batch always continues it.
+    if len(rows) == batch:
         end = _naive(base + len(rows) * spacing)
         await outbox.enqueue(
             session,
@@ -279,7 +307,11 @@ async def release_queued_mail(session: AsyncSession, row: ListSubscription) -> N
             select(OutboundEmail)
             .where(
                 OutboundEmail.dedupe_key == _mail_key(app_id, row.id),
-                OutboundEmail.status == OutboundEmailStatus.PENDING.value,
+                or_(
+                    OutboundEmail.status == OutboundEmailStatus.PENDING.value,
+                    (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
+                    & OutboundEmail.next_retry_at.is_not(None),
+                ),
             )
             .with_for_update()
         )
