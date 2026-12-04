@@ -1,4 +1,3 @@
-import { readPublicEnv } from "./public-env";
 import catalogue from "./service-catalogue.json";
 
 export type PublicApp =
@@ -33,8 +32,10 @@ const PUBLIC_APPS = new Set([
 export function configForOrigin(
   app: string,
   origin: string,
-  // The deployed release (NEXT_PUBLIC_RELEASE from /runtime-env.js, #2637).
-  runtimeRelease: string | undefined = readPublicEnv("NEXT_PUBLIC_RELEASE")
+  // The deployed release (NEXT_PUBLIC_RELEASE, #2637). Passed in by the caller:
+  // this file is also copied into the static barrels.gd build, which has no
+  // public-env module, so it must stay import-free apart from the catalogue.
+  runtimeRelease?: string
 ): AnalyticsConfig | null {
   const service = catalogue.services.find((entry) => entry.id === app);
   if (!(service?.publicAnalytics && PUBLIC_APPS.has(app))) return null;

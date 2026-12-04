@@ -895,17 +895,21 @@ Add credentials independently to **Settings → Environments → staging / produ
 credentials into staging.
 
 - PostHog (signed-in funnels on bookings, events and account, #2637):
-  `NEXT_PUBLIC_POSTHOG_KEY` (the `phc_` project key, public by design) and
-  `NEXT_PUBLIC_POSTHOG_HOST` (`https://us.i.posthog.com`), as **variables** of the
-  `production` environment only. `render-env.py` already copies both names into
-  the deploy env file and rejects a non-HTTPS host, and `docker-compose.deploy.yml`
-  passes them to the three apps at run time. **Not wired yet:** `deploy.yml` does
-  not pass either name to the render step, so a stored value has no effect until
-  the owner-merge change adds, next to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`:
-  `NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}` and
+  `NEXT_PUBLIC_POSTHOG_KEY` is a **secret** of the `production` environment (the
+  `phc_` project key; public by design, but it is already stored as a secret in
+  both environments, as `scripts/ci/environment-settings.json` records).
+  `NEXT_PUBLIC_POSTHOG_HOST` is an optional **variable** of `production`
+  (`https://us.i.posthog.com`, also the default). `render-env.py` already copies
+  both names into the deploy env file and rejects a non-HTTPS host, and
+  `docker-compose.deploy.yml` passes them to the three apps at run time; staging
+  hosts never send. **Not wired yet:** `deploy.yml` does not pass either name to
+  the render step, so a stored value has no effect until the owner-merge change
+  adds, next to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`:
+  `NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}` and
   `NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}`. No build argument
-  is needed. The public sites' consent-gated PostHog reads the service catalogue,
-  not these values.
+  is needed. When that lands, update the "Inert today" notes for the key in
+  `scripts/ci/environment-settings.json` (owner-merge). The public sites'
+  consent-gated PostHog reads the service catalogue, not these values.
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
@@ -1370,4 +1374,4 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 | `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
 | `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Inert. The gms image has a build argument for it, but no workflow passes a value |
-| `NEXT_PUBLIC_POSTHOG_KEY` | Inert. See the PostHog note under "GitHub environment secret names" |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Secret; inert until deploy.yml passes it (#2637). See the PostHog note under "GitHub environment secret names" |

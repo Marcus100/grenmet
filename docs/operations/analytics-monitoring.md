@@ -182,12 +182,12 @@ Names only; values never go in the repository.
 
 | Name | Where | Value |
 | --- | --- | --- |
-| `NEXT_PUBLIC_POSTHOG_KEY` | GitHub `production` environment variable | PostHog project API key (`phc_...`, public by design) |
-| `NEXT_PUBLIC_POSTHOG_HOST` | GitHub `production` environment variable | `https://us.i.posthog.com` |
+| `NEXT_PUBLIC_POSTHOG_KEY` | GitHub `production` environment **secret** (already exists there; check its value) | PostHog project API key (`phc_...`, public by design) |
+| `NEXT_PUBLIC_POSTHOG_HOST` | GitHub `production` environment variable (optional; US is the default) | `https://us.i.posthog.com` |
 
 Then one owner-merge change to `.github/workflows/deploy.yml`: pass both names in
 the env of the step that runs `scripts/production/render-env.py`, next to
-`NEXT_PUBLIC_TURNSTILE_SITE_KEY`. `render-env.py` itself needs no change: it
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` (key from `secrets.`, host from `vars.`). `render-env.py` itself needs no change: it
 already writes both names to the deploy env file and validates the host. Do not
 set them on staging; the code also refuses to send outside production hosts.
 After the next production deploy, `/runtime-env.js` on bookings, events and
