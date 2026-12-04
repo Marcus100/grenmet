@@ -30,16 +30,20 @@ export default async function AdminLayout({
   let mfaDetail: string | undefined;
   try {
     const response = await exchangeSessionForAccessToken(sessionToken);
-    await authApiFetch("/auth/staff/me", userPublicSchema, {
-      method: "GET",
-      accessToken: response.access_token,
-    });
+    // The photo lookup never rejects, so it runs beside the staff check
+    // without adding a round trip or changing how auth failures are handled.
+    const [, photo] = await Promise.all([
+      authApiFetch("/auth/staff/me", userPublicSchema, {
+        method: "GET",
+        accessToken: response.access_token,
+      }),
+      ownProfileImageUrl(response.user.id, response.access_token, {
+        fetchMyPhoto: authApiFetch,
+        report: reportError,
+      }),
+    ]);
     user = response.user;
-    avatar = await ownProfileImageUrl(
-      response.user.id,
-      response.access_token,
-      authApiFetch
-    );
+    avatar = photo;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.
     if (
