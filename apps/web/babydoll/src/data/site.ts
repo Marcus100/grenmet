@@ -5,14 +5,15 @@
 export const SITE_URL = "https://babydollbeautybar.com";
 export const BOOKING_URL = "https://babydollgnd.as.me";
 /**
- * The studio's page on the Barrels bookings site. Every Book button opens it
- * (since v1.2.0). If it is ever set to null, every Book button opens the
+ * Where every Book button goes. Temporarily the studio's Acuity scheduling
+ * page (owner, 4 Dec 2026); it goes back to the studio's page on the Barrels
+ * bookings site (https://bookings.barrels.gd/babydoll-beauty-bar) later. If it is ever set to null, every Book button opens the
  * Acuity page above instead. This site itself takes no bookings: it is static.
  * When you change it, also change the /book redirect in public/_redirects and
  * vercel.json, which point at the same address.
  */
 export const ONLINE_BOOKING_URL: string | null =
-  "https://bookings.barrels.gd/babydoll-beauty-bar";
+  "https://babydollgnd.as.me/schedule/2832ae3c";
 export const INSTAGRAM_DM_URL = "https://ig.me/m/babydoll.gnd";
 export const INSTAGRAM_HANDLE = "@babydoll.gnd";
 /** The studio's one business number: phone calls and WhatsApp both use it. */
