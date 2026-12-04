@@ -142,6 +142,13 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         logger.warning("Readiness check failed: a Turnstile secret is missing")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"detail": "Turnstile secret missing: " + "; ".join(missing)}
+    test_keys = turnstile.production_test_key_settings()
+    if test_keys:
+        logger.warning(
+            "Readiness check failed: a Turnstile test key is set in production"
+        )
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"detail": "Turnstile test key in production: " + "; ".join(test_keys)}
     try:
         versions = await session.execute(
             text("SELECT version_num FROM public.alembic_version")
