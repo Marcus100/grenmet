@@ -49,9 +49,11 @@ Every public site serves `robots.txt`, `sitemap.xml` and `llms.txt` (llmstxt.org
 the web apps feel like native apps without PWA features: no tap flash, no
 double-tap zoom wait on controls, no label selection on long-press, dialogs that
 do not scroll the page behind them, and no CSS motion for people who ask for
-reduced motion. Every Tailwind web app imports it right after Tailwind
-(`scripts/guardrails/app-feel.test.mjs` enforces this). Keep colours, spacing and
-type out of it.
+reduced motion, and on touch screens no iOS zoom into a field under 16 px (the
+one type rule: `input, select, textarea` get at least 16 px under
+`pointer: coarse`). Every Tailwind web app imports it right after Tailwind
+(`scripts/guardrails/app-feel.test.mjs` enforces this). Keep colours and spacing
+out of it, and any other type.
 
 ## Token rules
 

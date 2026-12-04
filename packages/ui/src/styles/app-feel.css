@@ -51,6 +51,21 @@
   }
 }
 
+/*
+ * iOS zooms the page into any field whose text is under 16 px. On touch
+ * screens a field's text is at least 16 px. This sits outside the layers on
+ * purpose: inside `@layer base` a field's own `text-sm` would win and iOS
+ * would still zoom. Each field's font-size becomes max(16px, 1em), so a field
+ * inside a 16 px parent stays 16 px even when it asks for a larger size.
+ */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* People who ask their device for less motion get none from CSS animation. */
 @media (prefers-reduced-motion: reduce) {
   *,

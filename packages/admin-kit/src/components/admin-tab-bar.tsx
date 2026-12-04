@@ -53,7 +53,7 @@ export function AdminTabBar({
   return (
     <nav
       aria-label="Main"
-      className="border-border bg-background fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="border-border bg-background fixed inset-x-0 bottom-0 z-30 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
       data-slot="admin-tab-bar"
     >
       <ul className="flex gap-1 px-2 py-1">
