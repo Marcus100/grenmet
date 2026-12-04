@@ -1046,6 +1046,7 @@ Totals: 787 paths and 953 operations.
 | Method | Path | Zone | Auth | Summary | Operation ID |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/v1/subscriptions` | — | no | Subscribe to a mailing list | `subscriptionsSubscribe` |
+| POST | `/api/v1/subscriptions/admin/app-open/{app_id}` | admin | yes | Send the now-open mail for a launched app | `subscriptionsSendAppOpen` |
 | POST | `/api/v1/subscriptions/admin/newsletter/test` | admin | yes | Send a test copy of the climate newsletter | `subscriptionsSendNewsletterTest` |
 | GET | `/api/v1/subscriptions/confirm` | — | no | Confirm a subscription | `subscriptionsConfirmSubscription` |
 | GET | `/api/v1/subscriptions/preferences` | — | no | List the mailing lists behind an emailed link | `subscriptionsGetPreferences` |

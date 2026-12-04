@@ -1,7 +1,7 @@
 import logging
 import uuid
 
-from sqlalchemy import exists, select
+from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import (
@@ -32,12 +32,9 @@ async def _active_assignments(
     return await active_assignments_of(session=session, user_ids=[user_id])
 
 
-async def active_assignments_of(
-    *, session: AsyncSession, user_ids: list[uuid.UUID]
-) -> list[UserRoleAssignment]:
-    """Live assignments of several accounts in one query (same gate as
-    ``_active_assignments``, which is the one-account form)."""
-    now = utc_now()
+def assignment_in_effect_clause() -> ColumnElement[bool]:
+    """SQL predicate: the employment and account gate for a role assignment.
+    Shared by ``active_assignments_of`` and the role-holder listing (#2335)."""
     from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
     from src.hr.models import EmploymentRecord, live_employment_clause
 
@@ -80,29 +77,41 @@ async def active_assignments_of(
             )
         )
     ) & active_holder
+    return (
+        (
+            UserRoleAssignment.role_id.in_(
+                select(Role.id).where(Role.name == STAFF_ROLE)
+            )
+            & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
+        )
+        | (
+            UserRoleAssignment.role_id.in_(
+                select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
+            )
+            & active_holder
+        )
+        | live_holder
+    ) & (
+        ~UserRoleAssignment.role_id.in_(
+            select(Role.id).where(Role.name.in_(DEPARTMENT_AUTHORITY_ROLES))
+        )
+        | live_appointment
+    )
+
+
+async def active_assignments_of(
+    *, session: AsyncSession, user_ids: list[uuid.UUID]
+) -> list[UserRoleAssignment]:
+    """Live assignments of several accounts in one query (same gate as
+    ``_active_assignments``, which is the one-account form)."""
+    now = utc_now()
     result = await session.execute(
         select(UserRoleAssignment).where(
             UserRoleAssignment.user_id.in_(user_ids),
-            (
-                UserRoleAssignment.role_id.in_(
-                    select(Role.id).where(Role.name == STAFF_ROLE)
-                )
-                & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
-            )
-            | (
-                UserRoleAssignment.role_id.in_(
-                    select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
-                )
-                & active_holder
-            )
-            | live_holder,
+            assignment_in_effect_clause(),
             UserRoleAssignment.effective_from <= now,
             UserRoleAssignment.effective_to.is_(None)
             | (UserRoleAssignment.effective_to > now),
-            ~UserRoleAssignment.role_id.in_(
-                select(Role.id).where(Role.name.in_(DEPARTMENT_AUTHORITY_ROLES))
-            )
-            | live_appointment,
         )
     )
     from src.auth.delegation import valid_delegated_assignments

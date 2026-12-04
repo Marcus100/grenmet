@@ -52491,6 +52491,96 @@
         ]
       }
     },
+    "/api/v1/subscriptions/admin/app-open/{app_id}": {
+      "post": {
+        "tags": [
+          "subscriptions",
+          "subscriptions"
+        ],
+        "summary": "Send the now-open mail for a launched app",
+        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
+        "operationId": "subscriptionsSendAppOpen",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "App Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppOpenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppOpenResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/push/vapid-public-key": {
       "get": {
         "tags": [
@@ -91194,6 +91284,57 @@
           "still_has_access"
         ],
         "title": "AppLeaveResult"
+      },
+      "AppOpenRequest": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "When true, only report the counts. Nothing is queued.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "AppOpenRequest",
+        "description": "Now open\" mail for a launched app. Defaults to a dry run (counts only)."
+      },
+      "AppOpenResult": {
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "title": "App Id"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "to_send": {
+            "type": "integer",
+            "title": "To Send"
+          },
+          "already_sent": {
+            "type": "integer",
+            "title": "Already Sent"
+          },
+          "suppressed": {
+            "type": "integer",
+            "title": "Suppressed"
+          },
+          "queued": {
+            "type": "boolean",
+            "title": "Queued"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_id",
+          "dry_run",
+          "to_send",
+          "already_sent",
+          "suppressed",
+          "queued"
+        ],
+        "title": "AppOpenResult"
       },
       "AppOptionPublic": {
         "properties": {
