@@ -87,7 +87,13 @@ export function PayPanel({
   const short = tendered === null || tendered < total;
 
   function complete() {
-    if (busy || locked || tendered === null || tendered < total) {
+    if (
+      busy ||
+      sale.checking ||
+      locked ||
+      tendered === null ||
+      tendered < total
+    ) {
       return;
     }
     onSubmit(tendered, cash);
@@ -150,7 +156,7 @@ export function PayPanel({
       ) : null}
       <button
         className={`${BUTTON} w-full`}
-        disabled={busy || short}
+        disabled={busy || sale.checking || short}
         onClick={complete}
         type="button"
       >

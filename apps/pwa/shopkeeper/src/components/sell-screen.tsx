@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
 import {
   addLine,
@@ -58,6 +58,7 @@ export function SellScreen({
   const [adding, setAdding] = useState<string | null>(null);
   const units = useRef(new Map<string, TillUnit[]>());
   const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const returnFocusTo = useRef<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly product: TillProduct;
     readonly units: TillUnit[];
@@ -65,9 +66,17 @@ export function SellScreen({
 
   /** Closes the picker and puts focus back on the product that was tapped. */
   function closePicker(productId: string) {
+    returnFocusTo.current = productId;
     setPicking(null);
-    tiles.current.get(productId)?.focus();
   }
+  // Focus goes back after the picker has left the page, in the same commit, never on a timer.
+  useLayoutEffect(() => {
+    const productId = returnFocusTo.current;
+    if (productId !== null) {
+      returnFocusTo.current = null;
+      tiles.current.get(productId)?.focus();
+    }
+  });
 
   async function addProduct(product: TillProduct) {
     setProblem(null);
@@ -342,7 +351,7 @@ function UnitPicker(props: {
   const unit = props.units.find((option) => option.id === chosen);
   const box = useRef<HTMLFieldSetElement>(null);
   // Opening the picker moves focus to it and brings it into view.
-  useEffect(() => {
+  useLayoutEffect(() => {
     box.current?.focus();
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, []);

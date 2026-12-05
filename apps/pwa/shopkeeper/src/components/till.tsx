@@ -87,6 +87,8 @@ export function Till({
     const outcome = await getSale(session, business.id, attempt.body.id);
     checking.current = false;
     if (slot.current === null) {
+      // The sale was forgotten while the check ran: the new sale may go ahead.
+      setSale((now) => ({ ...now, checking: false }));
       return;
     }
     if (outcome.kind === "ok") {
@@ -153,7 +155,8 @@ export function Till({
   /** Forgets the attempt after the server said it has no record of it. */
   function cancelSale() {
     slot.current = null;
-    setSale(IDLE_SALE);
+    // A check may still be on its way; Complete sale waits for it.
+    setSale({ ...IDLE_SALE, checking: checking.current });
     setPaying(false);
   }
 
