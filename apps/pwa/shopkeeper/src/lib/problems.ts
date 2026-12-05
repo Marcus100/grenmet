@@ -16,6 +16,8 @@ export type Problem =
   | { readonly kind: "not-found" }
   | { readonly kind: "refused" }
   | { readonly kind: "conflict" }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "no-unit" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -111,6 +113,9 @@ export function problemOf(
       default:
         break;
     }
+    if (error.status >= 500 && context === "till") {
+      return { kind: "unavailable" };
+    }
   }
   if (hasName(error, ["SessionEndedError"])) {
     return { kind: "session-ended" };
@@ -151,6 +156,10 @@ export function problemMessage(problem: Problem): string {
       return "The service refused this. Check the amounts and try again.";
     case "conflict":
       return "This sale was already changed. Open Today to see where it stands.";
+    case "unavailable":
+      return "Something went wrong. Try again.";
+    case "no-unit":
+      return "This product has no unit set up, so it cannot be sold here. Ask the owner.";
     case "session-ended":
       return "Your Shop Keeper session has ended. Sign in again.";
     case "no-signal":

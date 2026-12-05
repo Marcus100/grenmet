@@ -3,6 +3,9 @@
 
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
 
+/** The server's most lines in one sale. */
+export const MAX_SALE_LINES = 100;
+
 /** The server's per-line quantity ceiling. */
 export const MAX_QUANTITY = 10_000;
 
@@ -12,6 +15,7 @@ export type CartLine =
       readonly key: string;
       readonly productId: string;
       readonly unitId: string;
+      readonly unitName: string;
       readonly name: string;
       readonly unitPriceMinor: number;
       readonly zeroRated: boolean;

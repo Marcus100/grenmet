@@ -26,7 +26,7 @@ import type { ShopSession } from "@/lib/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const PRODUCT_PAGE_SIZE = 200;
-const MAX_PRODUCT_PAGES = 5;
+export const MAX_PRODUCT_PAGES = 5;
 const DAY_PAGE_SIZE = 100;
 
 /** A receipt, exactly as the API sends it. */
@@ -44,11 +44,14 @@ export interface TillProduct {
 export interface Catalogue {
   readonly favourites: TillProduct[];
   readonly products: TillProduct[];
+  /** The server holds more products than were loaded, so search cannot see them all. */
+  readonly truncated: boolean;
   readonly vat: VatRule;
 }
 
 export interface TillUnit {
   readonly id: string;
+  readonly name: string;
   readonly unitsPerUnit: number;
 }
 
@@ -109,6 +112,7 @@ export async function loadCatalogue(
     const favourites =
       commerceOrgListFavouritesResponseSchema.safeParse(favouritesData);
     const products: TillProduct[] = [];
+    let serverCount = 0;
     for (let page = 1; page <= MAX_PRODUCT_PAGES; page += 1) {
       const data = await session.call(
         async () =>
@@ -125,6 +129,7 @@ export async function loadCatalogue(
         throw invalidResponse();
       }
       products.push(...parsed.data.data.map(toProduct));
+      serverCount = parsed.data.count;
       if (
         products.length >= parsed.data.count ||
         parsed.data.data.length === 0
@@ -146,6 +151,7 @@ export async function loadCatalogue(
       value: {
         favourites: favourites.data.data.map(toProduct),
         products,
+        truncated: products.length < serverCount,
         vat: {
           registered: settings.data.vat_registered,
           standardRateBp: settings.data.standard_rate_bp,
@@ -157,32 +163,38 @@ export async function loadCatalogue(
   }
 }
 
-/** The smallest unit of a product: the one a till sale is made in. */
-export async function loadSmallestUnit(
+/** A product's units, smallest first: the cashier picks one to sell in. */
+export async function loadUnits(
   session: ShopSession,
   businessId: string,
   productId: string
-): Promise<Outcome<TillUnit>> {
+): Promise<Outcome<TillUnit[]>> {
   try {
     const data = await session.call(
       async () =>
         (
           await commerceOrgListUnits({
             path: { product_id: productId },
-            query: { page: 1, size: 1 },
+            query: { page: 1, size: 50 },
             headers: organisation(businessId),
             signal: signal(),
           })
         ).data
     );
     const parsed = commerceOrgListUnitsResponseSchema.safeParse(data);
-    const unit = parsed.success ? parsed.data.data[0] : undefined;
-    if (!unit) {
+    if (!parsed.success) {
       throw invalidResponse();
+    }
+    if (parsed.data.data.length === 0) {
+      return { ok: false, problem: { kind: "no-unit" } };
     }
     return {
       ok: true,
-      value: { id: unit.id, unitsPerUnit: unit.units_per_unit },
+      value: parsed.data.data.map((unit) => ({
+        id: unit.id,
+        name: unit.name,
+        unitsPerUnit: unit.units_per_unit,
+      })),
     };
   } catch (error) {
     return failed(error, "shopkeeper-units", "till");

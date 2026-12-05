@@ -2,6 +2,7 @@
 
 import { BUTTON_QUIET } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
+import { reportError } from "@/lib/report-error";
 import type { Receipt } from "@/lib/sales-api";
 
 const GRENADA_TIME = new Intl.DateTimeFormat("en-GB", {
@@ -65,8 +66,11 @@ export function ReceiptView({ businessName, receipt }: ReceiptViewProps) {
         title: `Receipt ${receipt.receipt_number}`,
         text: receiptText(receipt, businessName),
       });
-    } catch {
-      // Closing the share sheet rejects; there is nothing to report.
+    } catch (error) {
+      // Closing the share sheet rejects with AbortError; anything else is reported.
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        reportError(error, "shopkeeper-share");
+      }
     }
   }
 

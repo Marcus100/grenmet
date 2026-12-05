@@ -30,6 +30,7 @@ export function TodayScreen({
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [more, setMore] = useState(false);
+  const [pages, setPages] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +38,7 @@ export function TodayScreen({
     const outcome = await loadDay(session, businessId, 1);
     setLoading(false);
     if (outcome.ok) {
+      setPages(1);
       setDay(outcome.value);
     } else {
       setProblem(outcome.problem);
@@ -52,14 +54,15 @@ export function TodayScreen({
       return;
     }
     setMore(true);
-    const nextPage = Math.floor(day.sales.length / 100) + 1;
+    const nextPage = pages + 1;
     const outcome = await loadDay(session, businessId, nextPage);
     setMore(false);
     if (outcome.ok) {
-      setDay({
-        ...outcome.value,
-        sales: [...day.sales, ...outcome.value.sales],
-      });
+      // New sales shift the pages, so a row may come twice: keep each sale once.
+      const seen = new Set(day.sales.map((sale) => sale.id));
+      const fresh = outcome.value.sales.filter((sale) => !seen.has(sale.id));
+      setPages(nextPage);
+      setDay({ ...outcome.value, sales: [...day.sales, ...fresh] });
     } else {
       setProblem(outcome.problem);
     }

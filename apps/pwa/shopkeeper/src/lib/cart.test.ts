@@ -16,6 +16,7 @@ const MILK: CartLine = {
   key: "k1",
   productId: "p1",
   unitId: "u1",
+  unitName: "each",
   name: "Milk",
   unitPriceMinor: 1250,
   zeroRated: false,

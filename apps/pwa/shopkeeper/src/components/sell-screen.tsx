@@ -5,10 +5,12 @@ import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
 import {
   addLine,
   type Cart,
+  type CartLine,
   cartTotal,
   itemCount,
   lineTotal,
   MAX_QUANTITY,
+  MAX_SALE_LINES,
   overCeiling,
   setQuantity,
   toSaleBody,
@@ -23,7 +25,7 @@ import {
 import { type Problem, problemMessage } from "@/lib/problems";
 import {
   type Catalogue,
-  loadSmallestUnit,
+  loadUnits,
   type Receipt,
   recordSale,
   type TillProduct,
@@ -35,6 +37,10 @@ const SEARCH_RESULTS = 20;
 
 /** The sale in flight: its client id and what it contains. Owned by the till so it survives leaving this screen. */
 export interface SaleAttempt {
+  /** True once an answer was lost or the service failed: the sale may exist. */
+  ambiguous: boolean;
+  /** The cash typed, kept so the locked cash step reopens as it was. */
+  cashText: string;
   readonly id: string;
   readonly signature: string;
 }
@@ -50,17 +56,34 @@ interface SellScreenProps {
 }
 
 /** The words for a failed sale. A lost answer says what a second tap does. */
+function isAmbiguous(problem: Problem): boolean {
+  return problem.kind === "no-signal" || problem.kind === "unavailable";
+}
+
 function saleProblemMessage(problem: Problem): string {
-  if (problem.kind === "no-signal") {
-    return "No connection. The sale may already be recorded. Tap Complete sale again: it will not charge twice.";
+  if (isAmbiguous(problem)) {
+    return "The answer did not arrive. The sale may already be recorded. Tap Complete sale again: it will not charge twice.";
   }
   return problemMessage(problem);
 }
 
+/** A basket line's name; a catalogue line also names its unit. */
+function lineLabel(line: CartLine): string {
+  return line.kind === "unit"
+    ? `${line.name} (${line.unitName})`
+    : line.description;
+}
+
 /** What the cash step says under the field. */
-function cashWords(tendered: number | null, total: number): string {
+function cashWords(
+  tendered: number | null,
+  total: number,
+  cashText: string
+): string {
   if (tendered === null) {
-    return "Type the cash given, or tap an amount.";
+    return cashText.trim() === ""
+      ? "Type the cash given, or tap an amount."
+      : "Type an amount like 12.50.";
   }
   if (tendered < total) {
     return `Short by ${formatMoney(total - tendered)}.`;
@@ -79,11 +102,16 @@ export function SellScreen({
   session,
 }: SellScreenProps) {
   const [query, setQuery] = useState("");
-  const [paying, setPaying] = useState(false);
+  // A sale whose answer was lost stays on the cash step until it is settled.
+  const [paying, setPaying] = useState(attempt.current?.ambiguous === true);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const units = useRef(new Map<string, TillUnit>());
+  const units = useRef(new Map<string, TillUnit[]>());
+  const [picking, setPicking] = useState<{
+    readonly product: TillProduct;
+    readonly units: TillUnit[];
+  } | null>(null);
 
   async function addProduct(product: TillProduct) {
     setProblem(null);
@@ -94,32 +122,56 @@ export function SellScreen({
       );
       return;
     }
-    let unit = units.current.get(product.id);
-    if (!unit) {
+    let options = units.current.get(product.id);
+    if (!options) {
       setAdding(product.id);
-      const outcome = await loadSmallestUnit(session, businessId, product.id);
+      const outcome = await loadUnits(session, businessId, product.id);
       setAdding(null);
       if (!outcome.ok) {
         setProblem(outcome.problem);
         return;
       }
-      unit = outcome.value;
-      units.current.set(product.id, unit);
+      options = outcome.value;
+      units.current.set(product.id, options);
     }
-    const priceMinor = product.priceMinor;
-    onCart(
-      addLine(cartRef.current, {
-        kind: "unit",
-        key: crypto.randomUUID(),
-        productId: product.id,
-        unitId: unit.id,
-        name: product.name,
-        unitPriceMinor: priceMinor * unit.unitsPerUnit,
-        zeroRated: product.zeroRated,
-        quantity: 1,
-      })
-    );
+    const [only, ...others] = options;
+    if (only && others.length === 0) {
+      addUnit(product, only);
+      return;
+    }
+    // More than one unit: the cashier picks, smallest first and preselected.
+    setPicking({ product, units: options });
   }
+
+  function addUnit(product: TillProduct, unit: TillUnit) {
+    if (product.priceMinor === null) {
+      return;
+    }
+    tryAdd(cartRef.current, {
+      kind: "unit",
+      key: crypto.randomUUID(),
+      productId: product.id,
+      unitId: unit.id,
+      unitName: unit.name,
+      name: product.name,
+      unitPriceMinor: product.priceMinor * unit.unitsPerUnit,
+      zeroRated: product.zeroRated,
+      quantity: 1,
+    });
+  }
+
+  /** Adds a line unless the sale would pass the server's line limit. */
+  function tryAdd(base: Cart, line: CartLine) {
+    const next = addLine(base, line);
+    if (next.length > MAX_SALE_LINES) {
+      setNotice(
+        `One sale holds at most ${MAX_SALE_LINES} different items. Charge this one first.`
+      );
+      return;
+    }
+    onCart(next);
+  }
+
   // The newest basket, so two quick taps on a slow answer both count.
   const cartRef = useRef(cart);
   cartRef.current = cart;
@@ -139,12 +191,13 @@ export function SellScreen({
   }
 
   const search = query.trim().toLowerCase();
-  const shown =
+  const matches =
     search === ""
       ? catalogue.favourites
-      : catalogue.products
-          .filter((product) => product.name.toLowerCase().includes(search))
-          .slice(0, SEARCH_RESULTS);
+      : catalogue.products.filter((product) =>
+          product.name.toLowerCase().includes(search)
+        );
+  const shown = search === "" ? matches : matches.slice(0, SEARCH_RESULTS);
   const total = cartTotal(cart);
 
   return (
@@ -193,6 +246,29 @@ export function SellScreen({
             ))}
           </ul>
         )}
+        {search !== "" && matches.length > SEARCH_RESULTS ? (
+          <p className={NOTICE} role="status">
+            Showing {SEARCH_RESULTS} of {matches.length} matches. Type more to
+            narrow it down.
+          </p>
+        ) : null}
+        {search !== "" && catalogue.truncated ? (
+          <p className={NOTICE} role="status">
+            Only the first {catalogue.products.length} products are searchable.
+            Use a favourite or a custom amount for the rest.
+          </p>
+        ) : null}
+        {picking ? (
+          <UnitPicker
+            onAdd={(unit) => {
+              addUnit(picking.product, unit);
+              setPicking(null);
+            }}
+            onCancel={() => setPicking(null)}
+            product={picking.product}
+            units={picking.units}
+          />
+        ) : null}
         {notice ? (
           <p className={NOTICE} role="status">
             {notice}
@@ -206,17 +282,16 @@ export function SellScreen({
       </section>
 
       <CustomAmount
-        onAdd={(description, amountMinor) =>
-          onCart(
-            addLine(cart, {
-              kind: "custom",
-              key: crypto.randomUUID(),
-              description,
-              unitPriceMinor: amountMinor,
-              quantity: 1,
-            })
-          )
-        }
+        onAdd={(description, amountMinor) => {
+          setNotice(null);
+          tryAdd(cart, {
+            kind: "custom",
+            key: crypto.randomUUID(),
+            description,
+            unitPriceMinor: amountMinor,
+            quantity: 1,
+          });
+        }}
       />
 
       <section aria-labelledby="basket-title" className="flex flex-col gap-3">
@@ -236,7 +311,7 @@ export function SellScreen({
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="font-semibold break-words">
-                    {line.kind === "unit" ? line.name : line.description}
+                    {lineLabel(line)}
                   </span>
                   <span className="text-pwa-muted text-sm">
                     {formatMoney(lineTotal(line))}
@@ -244,7 +319,7 @@ export function SellScreen({
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <button
-                    aria-label="One fewer"
+                    aria-label={`One fewer ${lineLabel(line)}`}
                     className={`${BUTTON_QUIET} min-w-12 px-0`}
                     onClick={() =>
                       onCart(setQuantity(cart, line.key, line.quantity - 1))
@@ -257,7 +332,7 @@ export function SellScreen({
                     {line.quantity}
                   </span>
                   <button
-                    aria-label="One more"
+                    aria-label={`One more ${lineLabel(line)}`}
                     className={`${BUTTON_QUIET} min-w-12 px-0`}
                     disabled={line.quantity >= MAX_QUANTITY}
                     onClick={() =>
@@ -304,6 +379,61 @@ export function SellScreen({
         </div>
       </div>
     </div>
+  );
+}
+
+function UnitPicker(props: {
+  readonly onAdd: (unit: TillUnit) => void;
+  readonly onCancel: () => void;
+  readonly product: TillProduct;
+  readonly units: TillUnit[];
+}) {
+  const [chosen, setChosen] = useState(props.units[0]?.id ?? "");
+  const unit = props.units.find((option) => option.id === chosen);
+  const price = props.product.priceMinor ?? 0;
+  return (
+    <fieldset className="border-pwa-rule flex flex-col gap-2 rounded-lg border p-3">
+      <legend className="px-1 font-semibold">
+        Sell {props.product.name} as
+      </legend>
+      {props.units.map((option) => (
+        <label
+          className="border-pwa-rule flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3"
+          key={option.id}
+        >
+          <span className="flex items-center gap-3">
+            <input
+              checked={chosen === option.id}
+              name="unit"
+              onChange={() => setChosen(option.id)}
+              type="radio"
+              value={option.id}
+            />
+            <span>
+              {option.name}
+              <span className="text-pwa-muted text-sm">
+                {" "}
+                ({option.unitsPerUnit} per unit)
+              </span>
+            </span>
+          </span>
+          <span className="font-semibold">
+            {formatMoney(price * option.unitsPerUnit)}
+          </span>
+        </label>
+      ))}
+      <button
+        className={BUTTON}
+        disabled={!unit}
+        onClick={() => unit && props.onAdd(unit)}
+        type="button"
+      >
+        Add selected unit
+      </button>
+      <button className={BUTTON_QUIET} onClick={props.onCancel} type="button">
+        Cancel
+      </button>
+    </fieldset>
   );
 }
 
@@ -387,13 +517,16 @@ function PayPanel({
   vat,
 }: PayPanelProps) {
   const total = cartTotal(cart);
-  const [cash, setCash] = useState("");
+  const [cash, setCash] = useState(attempt.current?.cashText ?? "");
+  const [locked, setLocked] = useState(attempt.current?.ambiguous === true);
+  const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   // One tap at a time, whatever React has rendered yet.
   const sending = useRef(false);
-  // The attempt's id is reused while the sale (lines and cash) is the same, so a
-  // second tap after a lost answer cannot record a second sale.
+  // The attempt's id is reused while the sale (lines and cash) is the same. After
+  // a lost answer the cash and basket are locked, so a second tap can only re-send
+  // that same sale, never a different one.
 
   const tendered = parseAmountMinor(cash);
   const short = tendered === null || tendered < total;
@@ -406,10 +539,15 @@ function PayPanel({
     setBusy(true);
     setProblem(null);
     const signature = JSON.stringify(toSaleBody(cart, vat, "", tendered));
-    const current =
+    const current: SaleAttempt =
       attempt.current?.signature === signature
         ? attempt.current
-        : { id: crypto.randomUUID(), signature };
+        : {
+            id: crypto.randomUUID(),
+            signature,
+            ambiguous: false,
+            cashText: cash,
+          };
     attempt.current = current;
     const outcome = await recordSale(session, businessId, {
       cart,
@@ -424,7 +562,19 @@ function PayPanel({
       onSold(outcome.value);
       return;
     }
+    if (isAmbiguous(outcome.problem)) {
+      current.ambiguous = true;
+      setLocked(true);
+    }
     setProblem(outcome.problem);
+  }
+
+  function cancelSale() {
+    attempt.current = null;
+    setLocked(false);
+    setCancelling(false);
+    setProblem(null);
+    onBack();
   }
 
   return (
@@ -437,6 +587,7 @@ function PayPanel({
         <span className="text-pwa-muted text-sm">Cash given (XCD)</span>
         <input
           className={FIELD}
+          disabled={locked}
           inputMode="decimal"
           onChange={(event) => setCash(event.target.value)}
           value={cash}
@@ -447,6 +598,7 @@ function PayPanel({
           <li key={amount}>
             <button
               className={`${BUTTON_QUIET} w-full`}
+              disabled={locked}
               onClick={() => setCash((amount / 100).toFixed(2))}
               type="button"
             >
@@ -457,7 +609,7 @@ function PayPanel({
         ))}
       </ul>
       <p aria-live="polite" className={NOTICE} role="status">
-        {cashWords(tendered, total)}
+        {cashWords(tendered, total, cash)}
       </p>
       {problem ? (
         <p className={ALERT} role="alert">
@@ -472,14 +624,48 @@ function PayPanel({
       >
         {busy ? "Recording…" : "Complete sale"}
       </button>
-      <button
-        className={`${BUTTON_QUIET} w-full`}
-        disabled={busy}
-        onClick={onBack}
-        type="button"
-      >
-        Back to basket
-      </button>
+      {locked ? (
+        <div className="flex flex-col gap-3">
+          <p className={NOTICE}>
+            This sale may already be recorded, so the cash and basket are
+            locked. Tap Complete sale to finish it safely.
+          </p>
+          {cancelling ? (
+            <>
+              <p className={NOTICE}>
+                Open Today first and check whether this sale is there. If it is,
+                do not charge again.
+              </p>
+              <button
+                className={`${BUTTON_QUIET} w-full`}
+                disabled={busy}
+                onClick={cancelSale}
+                type="button"
+              >
+                Yes, cancel this sale
+              </button>
+            </>
+          ) : (
+            <button
+              className={`${BUTTON_QUIET} w-full`}
+              disabled={busy}
+              onClick={() => setCancelling(true)}
+              type="button"
+            >
+              Cancel this sale
+            </button>
+          )}
+        </div>
+      ) : (
+        <button
+          className={`${BUTTON_QUIET} w-full`}
+          disabled={busy}
+          onClick={onBack}
+          type="button"
+        >
+          Back to basket
+        </button>
+      )}
     </section>
   );
 }

@@ -27,11 +27,15 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
   loses neither. Calls are in `src/lib/sales-api.ts` (generated client, schema-checked).
   - **Sell** (`sell-screen.tsx`): favourites grid (`GET /commerce/org/favourites`), search
     over the business's products (loaded client side, up to 1,000), a custom amount, quantity
-    steppers, then a cash step (quick amounts, change, short-by). A product's smallest unit is
-    read once on first tap (`GET /products/{id}/units`); a product with no price cannot be
-    added (use a custom amount). The VAT rate comes from `GET /commerce/org/settings` and is
+    steppers, then a cash step (quick amounts, change, short-by). A product's units are read once on first tap
+    (`GET /products/{id}/units`): one unit adds straight to the basket, several open a unit picker
+    (smallest first, preselected; price = catalogue price x `units_per_unit`), and different units
+    of one product stay separate lines. A product with no price or no unit cannot be added (use a
+    custom amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
+    holds at most 100 lines. The VAT rate comes from `GET /commerce/org/settings` and is
     sent per line exactly as the server derives it (`vatRateBp`).
-  - **No double sale:** a sale has a client id (also sent as `Idempotency-Key`). One tap at a
+  - **No double sale:** after a lost answer or a 5xx the cash, quick amounts and basket lock (the sale
+    may exist) until it completes or the cashier cancels it ("check Today first"). a sale has a client id (also sent as `Idempotency-Key`). One tap at a
     time (a ref guard); after a lost answer the same id is re-sent while the basket and cash are
     unchanged, so a second tap returns the stored receipt. The attempt is kept in `Till` (not on
     the phone's storage), so a reload forgets it: after one, check Today before charging again.

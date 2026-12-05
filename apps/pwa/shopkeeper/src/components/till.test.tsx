@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -20,6 +21,13 @@ import {
 
 const ONE_VOIDED = /1 voided/u;
 const BREAD_TEXT = /Bread/u;
+const OPEN_TODAY_FIRST = /Open Today first/u;
+const AT_MOST_100 = /at most 100 different items/u;
+const SHOWING_20 = /Showing 20 of 25 matches/u;
+const SEARCHABLE = /products are searchable/u;
+const MILK_TILE = /^Milk 1L\s*XCD/u;
+const EACH_UNIT = /each/u;
+const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
 const CHARGE = /Charge/u;
 const EXACT = /Exact/u;
@@ -281,9 +289,12 @@ describe("selling", () => {
     await tap(CHARGE);
     fireEvent.click(await screen.findByRole("button", { name: EXACT }));
     const complete = screen.getByRole("button", { name: "Complete sale" });
-    fireEvent.click(complete);
-    fireEvent.click(complete);
-    fireEvent.click(complete);
+    // All three taps land before React re-renders, so only the ref guard stops them.
+    act(() => {
+      complete.click();
+      complete.click();
+      complete.click();
+    });
     release?.();
 
     await screen.findByText("Sale recorded.");
@@ -309,7 +320,7 @@ describe("selling", () => {
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "No connection. The sale may already be recorded."
+      "The sale may already be recorded."
     );
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
     await screen.findByText("Sale recorded.");
@@ -421,12 +432,16 @@ describe("selling", () => {
     routeFetch({ ...catalogueRoutes() });
     openTill();
     await tap(MILK_1L);
-    await tap("One more");
+    await tap("One more Milk 1L (each)");
     expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
       "XCD 25.00 (2 items)"
     );
-    fireEvent.click(screen.getByRole("button", { name: "One fewer" }));
-    fireEvent.click(screen.getByRole("button", { name: "One fewer" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "One fewer Milk 1L (each)" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "One fewer Milk 1L (each)" })
+    );
     expect(screen.getByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
     expect(screen.getByRole("button", { name: "Charge" })).toBeDisabled();
   });
@@ -716,5 +731,282 @@ describe("today", () => {
     expect(
       await screen.findByRole("button", { name: CHARGE_MILK })
     ).toBeVisible();
+  });
+});
+
+describe("after a lost answer", () => {
+  async function loseTheAnswer(status: "lost" | "server") {
+    let attempts = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        attempts += 1;
+        if (attempts === 1) {
+          if (status === "lost") {
+            throw new TypeError("Failed to fetch");
+          }
+          return json(503, { detail: "down" });
+        }
+        return json(200, receipt());
+      },
+    });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByRole("alert");
+    return spy;
+  }
+
+  async function salesIds(spy: ReturnType<typeof routeFetch>) {
+    return await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+        .map(([r]) =>
+          r
+            .clone()
+            .json()
+            .then((body) => body.id)
+        )
+    );
+  }
+
+  it("locks the cash, the quick amounts and Back until the sale is settled", async () => {
+    const spy = await loseTheAnswer("lost");
+    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+    expect(screen.getByRole("button", { name: EXACT })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Back to basket" })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const ids = await salesIds(spy);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it("treats a server failure like a lost answer", async () => {
+    const spy = await loseTheAnswer("server");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The sale may already be recorded."
+    );
+    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const ids = await salesIds(spy);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it("stays locked after a look at Today, and cancelling says to check Today first", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+      [DAY]: () => json(200, dayBody([], 0)),
+    });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByRole("alert");
+
+    await tap("Today");
+    await screen.findByText("No sales yet today.");
+    await tap("Sell");
+    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
+    expect(screen.getByLabelText("Cash given (XCD)")).toHaveValue("12.50");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this sale" }));
+    expect(screen.getByText(OPEN_TODAY_FIRST)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, cancel this sale" })
+    );
+    expect(
+      await screen.findByRole("button", { name: CHARGE_MILK })
+    ).toBeVisible();
+  });
+});
+
+describe("limits and notices", () => {
+  it("blocks the 101st different line with a message", async () => {
+    routeFetch({ ...catalogueRoutes() });
+    openTill();
+    await screen.findByText("Favourites");
+    for (let index = 1; index <= 101; index += 1) {
+      fireEvent.change(screen.getByLabelText("Price (XCD)"), {
+        target: { value: String(index) },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
+    }
+    expect(screen.getByText(AT_MOST_100)).toBeVisible();
+    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
+      "(100 items)"
+    );
+  });
+
+  it("lets the cashier pick a unit, smallest first, and sells that unit", async () => {
+    const SIX = "99999999-aaaa-4bbb-8ccc-dddddddddddd";
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [`GET /api/v1/commerce/org/products/${MILK_ID}/units`]: () =>
+        json(
+          200,
+          page([
+            {
+              id: MILK_UNIT,
+              product_id: MILK_ID,
+              name: "each",
+              units_per_unit: 1,
+              barcode: null,
+              created_at: "2026-12-01T00:00:00Z",
+            },
+            {
+              id: SIX,
+              product_id: MILK_ID,
+              name: "six-pack",
+              units_per_unit: 6,
+              barcode: null,
+              created_at: "2026-12-01T00:00:00Z",
+            },
+          ])
+        ),
+      [SALES]: () => json(201, receipt()),
+    });
+    openTill();
+    await tap(MILK_1L);
+    // The picker shows each unit with its price; the smallest is preselected.
+    const group = await screen.findByRole("group", {
+      name: "Sell Milk 1L as",
+    });
+    expect(within(group).getByRole("radio", { name: EACH_UNIT })).toBeChecked();
+    expect(within(group).getByText("XCD 75.00")).toBeVisible();
+    fireEvent.click(within(group).getByRole("radio", { name: SIX_PACK }));
+    fireEvent.click(
+      within(group).getByRole("button", { name: "Add selected unit" })
+    );
+    // A second tap on the same product reuses the cached units and asks again.
+    await tap(MILK_TILE);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add selected unit" })
+    );
+    expect(
+      countCalls(spy, `GET /api/v1/commerce/org/products/${MILK_ID}/units`)
+    ).toBe(1);
+    // Lines for different units of one product stay separate.
+    expect(screen.getByText("Milk 1L (six-pack)")).toBeVisible();
+    expect(screen.getByText("Milk 1L (each)")).toBeVisible();
+    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
+      "XCD 87.50"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: CHARGE }));
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    expect((await bodyOf(spy, SALES)).lines).toEqual([
+      {
+        product_unit_id: SIX,
+        quantity: 1,
+        unit_price_minor: 7500,
+        vat_rate_bp: 0,
+      },
+      {
+        product_unit_id: MILK_UNIT,
+        quantity: 1,
+        unit_price_minor: 1250,
+        vat_rate_bp: 0,
+      },
+    ]);
+  });
+
+  it("says plainly when a product has no unit", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [`GET /api/v1/commerce/org/products/${MILK_ID}/units`]: () =>
+        json(200, page([])),
+    });
+    openTill();
+    await tap(MILK_1L);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "no unit set up"
+    );
+  });
+
+  it("says when search results are cut off at 20", async () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      product(
+        `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        `Tin ${index}`,
+        100
+      )
+    );
+    routeFetch({
+      ...catalogueRoutes(),
+      [PRODUCTS]: () => json(200, page(many)),
+    });
+    openTill();
+    await screen.findByText("Favourites");
+    fireEvent.change(screen.getByLabelText("Search products"), {
+      target: { value: "tin" },
+    });
+    expect(screen.getByText(SHOWING_20)).toBeVisible();
+  });
+
+  it("says when the catalogue is larger than what search can see", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [PRODUCTS]: () => json(200, { ...page([MILK]), count: 5000 }),
+    });
+    openTill();
+    await screen.findByText("Favourites");
+    fireEvent.change(screen.getByLabelText("Search products"), {
+      target: { value: "milk" },
+    });
+    expect(screen.getByText(SEARCHABLE)).toBeVisible();
+  });
+
+  it("hints at the format when the cash is not an amount", async () => {
+    routeFetch({ ...catalogueRoutes() });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.change(await screen.findByLabelText("Cash given (XCD)"), {
+      target: { value: "twelve" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Type an amount like 12.50."
+    );
+  });
+
+  it("shows each sale once when Show more overlaps", async () => {
+    const first = receipt();
+    const second = receipt({
+      id: "dddddddd-eeee-4fff-8000-111111111111",
+      receipt_number: 8,
+    });
+    const third = receipt({
+      id: "eeeeeeee-ffff-4000-8111-222222222222",
+      receipt_number: 9,
+    });
+    let calls = 0;
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => {
+        calls += 1;
+        return json(200, {
+          ...dayBody(calls === 1 ? [first, second] : [second, third], 100),
+          count: 3,
+        });
+      },
+    });
+    openTill();
+    await tap("Today");
+    fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    await screen.findByText("Receipt 9");
+    expect(screen.getAllByText("Receipt 8")).toHaveLength(1);
   });
 });
