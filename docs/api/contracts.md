@@ -1321,7 +1321,7 @@ Some older auth endpoints still use `skip` and `limit`. New list endpoints shoul
 | Endpoint | Meaning | Expected response |
 | --- | --- | --- |
 | `GET /api/v1/utils/health-check/` | Liveness | JSON `true` |
-| `GET /api/v1/utils/ready/` | Database and Turnstile readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}` (or `{"detail":"Turnstile secret missing: ..."}` when an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`) |
+| `GET /api/v1/utils/ready/` | Database and Turnstile readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}` (or `{"detail":"Turnstile secret missing: ..."}` when an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`, or in production when `TURNSTILE_ENABLED` is not true or `TURNSTILE_SECRET_KEY` or `AUTH_TURNSTILE_SECRET_KEY` is unset, unless `TURNSTILE_EMERGENCY_OFF` is true) |
 
 Readiness returns the 503 as a response, not a raised exception, so expected not-ready probes are not reported to Sentry. Only database (SQLAlchemy and asyncpg, including connect-time errors), I/O, timeout and schema-revision failures map to 503; any other exception stays a reported 500 (including a failure to read the migration heads).
 

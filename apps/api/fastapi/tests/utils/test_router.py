@@ -111,3 +111,93 @@ async def test_ready_unexpected_exception_still_propagates(
         pytest.raises(ValueError, match="bug"),
     ):
         await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+
+
+_SECRET = "turnstile-test-secret-01"
+_AUTH_SECRET = "auth-turnstile-test-secret-01"
+
+
+def _production(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    enabled: bool = True,
+    secret: str | None = _SECRET,
+    auth_secret: str | None = _AUTH_SECRET,
+    emergency_off: bool = False,
+) -> None:
+    from src import turnstile
+
+    ts = turnstile.turnstile_settings
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(ts, "TURNSTILE_ENABLED", enabled)
+    monkeypatch.setattr(ts, "TURNSTILE_SECRET_KEY", secret)
+    monkeypatch.setattr(ts, "AUTH_TURNSTILE_SECRET_KEY", auth_secret)
+    monkeypatch.setattr(ts, "TURNSTILE_EMERGENCY_OFF", emergency_off)
+
+
+async def test_ready_production_with_bot_check_on_is_ok(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _production(monkeypatch)
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("enabled", "secret", "auth_secret", "reason"),
+    [
+        (False, _SECRET, _AUTH_SECRET, "production needs TURNSTILE_ENABLED=true"),
+        (True, None, _AUTH_SECRET, "production needs TURNSTILE_SECRET_KEY"),
+        (True, "  ", _AUTH_SECRET, "production needs TURNSTILE_SECRET_KEY"),
+        (True, _SECRET, None, "production needs AUTH_TURNSTILE_SECRET_KEY"),
+    ],
+)
+async def test_ready_production_without_bot_check_is_503(
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
+    secret: str | None,
+    auth_secret: str | None,
+    reason: str,
+) -> None:
+    _production(monkeypatch, enabled=enabled, secret=secret, auth_secret=auth_secret)
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert reason in detail
+    assert "test-secret-01" not in detail
+
+
+async def test_ready_production_emergency_off_is_ok(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _production(
+        monkeypatch, enabled=False, secret=None, auth_secret=None, emergency_off=True
+    )
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("environment", ["local", "staging"])
+async def test_ready_outside_production_needs_no_bot_check(
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+) -> None:
+    _production(monkeypatch, enabled=False, secret=None, auth_secret=None)
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+
+
+def test_emergency_off_warns_on_start(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from src import turnstile
+
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", False)
+    assert turnstile.warn_if_emergency_off() is False
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
+    with caplog.at_level("WARNING", logger="src.turnstile"):
+        assert turnstile.warn_if_emergency_off() is True
+    assert "TURNSTILE_EMERGENCY_OFF" in caplog.text
