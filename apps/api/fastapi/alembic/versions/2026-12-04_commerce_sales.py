@@ -9,7 +9,7 @@ refuses a void whose original is missing, is itself a void, or whose total is
 not the exact negative of the original's. No existing table changes.
 
 Revision ID: commercesales20261204
-Revises: appconnections20261204
+Revises: commercesalesbus20261204
 """
 
 import sqlalchemy as sa
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "commercesales20261204"
-down_revision = "appconnections20261204"
+down_revision = "commercesalesbus20261204"
 branch_labels = None
 depends_on = None
 

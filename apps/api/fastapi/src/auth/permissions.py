@@ -330,6 +330,11 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         binding="organisation",
     ),
     PermissionDef(
+        "commerce.vans.manage",
+        "Salesbus: set up van routes, start runs, record stop visits and read the end-of-day summary (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
         "commerce.settings.manage",
         "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)",
         binding="organisation",

@@ -651,6 +651,18 @@ pilot businesses.
   - the design lane spec `docs/design/shopkeeper.md`;
   - `src/commerce/AGENTS.md` and `apps/pwa/shopkeeper/AGENTS.md`.
 
+## Note: Salesbus MVP (4 Dec 2026, #2669)
+
+The Sprint 2 MVP builds a slice of phase 2 ahead of phase 1 finishing, and fits
+this record: routes, stops, runs and stop visits live in the `commerce` schema
+with `organisation_id` on every row, behind the organisation-bound key
+`commerce.vans.manage` (decision 2.2), in the `vans` sub-area (`commerce/salesbus/`).
+Two deliberate gaps, to be closed by the phase 2 work above: visits record what
+was delivered or sold and the cash collected but write no stock movement (the
+ledger is not built), and stops name an `org.contact` until trade customers and
+the wholesale credit book exist. The `salesbus` app session is not registered
+yet, so only account sessions reach these routes.
+
 ## Delegated decisions (agents, 21 Nov 2026)
 
 The owner accepts work into dev through the agents and approves only the merge

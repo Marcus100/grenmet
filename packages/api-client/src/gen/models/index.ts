@@ -3787,6 +3787,20 @@ export type {
   CommerceOrgCreateSaleStatus422,
 } from "./CommerceOrgCreateSale.js";
 export type {
+  CommerceOrgCreateSalesbusRouteBody,
+  CommerceOrgCreateSalesbusRouteHeaders,
+  CommerceOrgCreateSalesbusRouteOptions,
+  CommerceOrgCreateSalesbusRouteResponse,
+  CommerceOrgCreateSalesbusRouteResponses,
+  CommerceOrgCreateSalesbusRouteStatus201,
+  CommerceOrgCreateSalesbusRouteStatus400,
+  CommerceOrgCreateSalesbusRouteStatus401,
+  CommerceOrgCreateSalesbusRouteStatus403,
+  CommerceOrgCreateSalesbusRouteStatus404,
+  CommerceOrgCreateSalesbusRouteStatus409,
+  CommerceOrgCreateSalesbusRouteStatus422,
+} from "./CommerceOrgCreateSalesbusRoute.js";
+export type {
   CommerceOrgGetProductHeaders,
   CommerceOrgGetProductOptions,
   CommerceOrgGetProductPath,
@@ -3810,6 +3824,30 @@ export type {
   CommerceOrgGetSaleStatus404,
   CommerceOrgGetSaleStatus422,
 } from "./CommerceOrgGetSale.js";
+export type {
+  CommerceOrgGetSalesbusRunHeaders,
+  CommerceOrgGetSalesbusRunOptions,
+  CommerceOrgGetSalesbusRunPath,
+  CommerceOrgGetSalesbusRunResponse,
+  CommerceOrgGetSalesbusRunResponses,
+  CommerceOrgGetSalesbusRunStatus200,
+  CommerceOrgGetSalesbusRunStatus401,
+  CommerceOrgGetSalesbusRunStatus403,
+  CommerceOrgGetSalesbusRunStatus404,
+  CommerceOrgGetSalesbusRunStatus422,
+} from "./CommerceOrgGetSalesbusRun.js";
+export type {
+  CommerceOrgGetSalesbusRunSummaryHeaders,
+  CommerceOrgGetSalesbusRunSummaryOptions,
+  CommerceOrgGetSalesbusRunSummaryPath,
+  CommerceOrgGetSalesbusRunSummaryResponse,
+  CommerceOrgGetSalesbusRunSummaryResponses,
+  CommerceOrgGetSalesbusRunSummaryStatus200,
+  CommerceOrgGetSalesbusRunSummaryStatus401,
+  CommerceOrgGetSalesbusRunSummaryStatus403,
+  CommerceOrgGetSalesbusRunSummaryStatus404,
+  CommerceOrgGetSalesbusRunSummaryStatus422,
+} from "./CommerceOrgGetSalesbusRunSummary.js";
 export type {
   CommerceOrgGetSettingsHeaders,
   CommerceOrgGetSettingsOptions,
@@ -3871,6 +3909,42 @@ export type {
   CommerceOrgListSalesStatus422,
 } from "./CommerceOrgListSales.js";
 export type {
+  CommerceOrgListSalesbusRoutesHeaders,
+  CommerceOrgListSalesbusRoutesOptions,
+  CommerceOrgListSalesbusRoutesQuery,
+  CommerceOrgListSalesbusRoutesResponse,
+  CommerceOrgListSalesbusRoutesResponses,
+  CommerceOrgListSalesbusRoutesStatus200,
+  CommerceOrgListSalesbusRoutesStatus401,
+  CommerceOrgListSalesbusRoutesStatus403,
+  CommerceOrgListSalesbusRoutesStatus404,
+  CommerceOrgListSalesbusRoutesStatus422,
+} from "./CommerceOrgListSalesbusRoutes.js";
+export type {
+  CommerceOrgListSalesbusRunsHeaders,
+  CommerceOrgListSalesbusRunsOptions,
+  CommerceOrgListSalesbusRunsQuery,
+  CommerceOrgListSalesbusRunsResponse,
+  CommerceOrgListSalesbusRunsResponses,
+  CommerceOrgListSalesbusRunsStatus200,
+  CommerceOrgListSalesbusRunsStatus401,
+  CommerceOrgListSalesbusRunsStatus403,
+  CommerceOrgListSalesbusRunsStatus404,
+  CommerceOrgListSalesbusRunsStatus422,
+} from "./CommerceOrgListSalesbusRuns.js";
+export type {
+  CommerceOrgListSalesbusVisitsHeaders,
+  CommerceOrgListSalesbusVisitsOptions,
+  CommerceOrgListSalesbusVisitsPath,
+  CommerceOrgListSalesbusVisitsResponse,
+  CommerceOrgListSalesbusVisitsResponses,
+  CommerceOrgListSalesbusVisitsStatus200,
+  CommerceOrgListSalesbusVisitsStatus401,
+  CommerceOrgListSalesbusVisitsStatus403,
+  CommerceOrgListSalesbusVisitsStatus404,
+  CommerceOrgListSalesbusVisitsStatus422,
+} from "./CommerceOrgListSalesbusVisits.js";
+export type {
   CommerceOrgListUnitsHeaders,
   CommerceOrgListUnitsOptions,
   CommerceOrgListUnitsPath,
@@ -3895,6 +3969,22 @@ export type {
   CommerceOrgLookupBarcodeStatus404,
   CommerceOrgLookupBarcodeStatus422,
 } from "./CommerceOrgLookupBarcode.js";
+export type {
+  CommerceOrgRecordSalesbusVisitBody,
+  CommerceOrgRecordSalesbusVisitHeaders,
+  CommerceOrgRecordSalesbusVisitOptions,
+  CommerceOrgRecordSalesbusVisitPath,
+  CommerceOrgRecordSalesbusVisitResponse,
+  CommerceOrgRecordSalesbusVisitResponses,
+  CommerceOrgRecordSalesbusVisitStatus200,
+  CommerceOrgRecordSalesbusVisitStatus201,
+  CommerceOrgRecordSalesbusVisitStatus400,
+  CommerceOrgRecordSalesbusVisitStatus401,
+  CommerceOrgRecordSalesbusVisitStatus403,
+  CommerceOrgRecordSalesbusVisitStatus404,
+  CommerceOrgRecordSalesbusVisitStatus409,
+  CommerceOrgRecordSalesbusVisitStatus422,
+} from "./CommerceOrgRecordSalesbusVisit.js";
 export type {
   CommerceOrgRemoveFavouriteHeaders,
   CommerceOrgRemoveFavouriteOptions,
@@ -3932,6 +4022,21 @@ export type {
   CommerceOrgSetFavouriteStatus404,
   CommerceOrgSetFavouriteStatus422,
 } from "./CommerceOrgSetFavourite.js";
+export type {
+  CommerceOrgStartSalesbusRunBody,
+  CommerceOrgStartSalesbusRunHeaders,
+  CommerceOrgStartSalesbusRunOptions,
+  CommerceOrgStartSalesbusRunResponse,
+  CommerceOrgStartSalesbusRunResponses,
+  CommerceOrgStartSalesbusRunStatus200,
+  CommerceOrgStartSalesbusRunStatus201,
+  CommerceOrgStartSalesbusRunStatus400,
+  CommerceOrgStartSalesbusRunStatus401,
+  CommerceOrgStartSalesbusRunStatus403,
+  CommerceOrgStartSalesbusRunStatus404,
+  CommerceOrgStartSalesbusRunStatus409,
+  CommerceOrgStartSalesbusRunStatus422,
+} from "./CommerceOrgStartSalesbusRun.js";
 export type {
   CommerceOrgUpdateProductBody,
   CommerceOrgUpdateProductHeaders,
@@ -9797,6 +9902,8 @@ export type { PaginatedResponsePricePublic } from "./PaginatedResponsePricePubli
 export type { PaginatedResponseProductPublic } from "./PaginatedResponseProductPublic.js";
 export type { PaginatedResponseProductUnitPublic } from "./PaginatedResponseProductUnitPublic.js";
 export type { PaginatedResponseRolePublic } from "./PaginatedResponseRolePublic.js";
+export type { PaginatedResponseSalesbusRoutePublic } from "./PaginatedResponseSalesbusRoutePublic.js";
+export type { PaginatedResponseSalesbusRunPublic } from "./PaginatedResponseSalesbusRunPublic.js";
 export type { PaginatedResponseStaffEventRow } from "./PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./PaginatedResponseStaffOrganiserRow.js";
 export type { PaginatedResponseUserPublic } from "./PaginatedResponseUserPublic.js";
@@ -11502,6 +11609,18 @@ export { saleKind } from "./SaleKind.js";
 export type { SaleLineCreate } from "./SaleLineCreate.js";
 export type { SaleLinePublic } from "./SaleLinePublic.js";
 export type { SalePublic } from "./SalePublic.js";
+export type { SalesbusProductTotal } from "./SalesbusProductTotal.js";
+export type { SalesbusRouteCreate } from "./SalesbusRouteCreate.js";
+export type { SalesbusRoutePublic } from "./SalesbusRoutePublic.js";
+export type { SalesbusRunPublic } from "./SalesbusRunPublic.js";
+export type { SalesbusRunStart } from "./SalesbusRunStart.js";
+export type { SalesbusRunSummary } from "./SalesbusRunSummary.js";
+export type { SalesbusStopCreate } from "./SalesbusStopCreate.js";
+export type { SalesbusStopPublic } from "./SalesbusStopPublic.js";
+export type { SalesbusVisitCreate } from "./SalesbusVisitCreate.js";
+export type { SalesbusVisitLineCreate } from "./SalesbusVisitLineCreate.js";
+export type { SalesbusVisitLinePublic } from "./SalesbusVisitLinePublic.js";
+export type { SalesbusVisitPublic } from "./SalesbusVisitPublic.js";
 export type { SaleVoidCreate } from "./SaleVoidCreate.js";
 export type { ScopeKind } from "./ScopeKind.js";
 export { scopeKind } from "./ScopeKind.js";
@@ -12450,6 +12569,8 @@ export type { VerificationRejection } from "./VerificationRejection.js";
 export type { VerificationResend } from "./VerificationResend.js";
 export type { VerificationStatus } from "./VerificationStatus.js";
 export { verificationStatus } from "./VerificationStatus.js";
+export type { VisitOutcome } from "./VisitOutcome.js";
+export { visitOutcome } from "./VisitOutcome.js";
 export type { WeatherImage } from "./WeatherImage.js";
 export type { WebhookAdminDisable } from "./WebhookAdminDisable.js";
 export type { WebhookDeliveryList } from "./WebhookDeliveryList.js";
