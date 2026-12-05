@@ -1,10 +1,14 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import {
+  BROWSER_MISMATCH_DETAIL,
   classifyGoogleFailure,
+  DOMAIN_DETAIL,
+  EMAIL_MISMATCH_DETAIL,
   failureForOutcome,
   NO_ACCOUNT_DETAIL,
   parseGoogleFailure,
+  STATE_EXPIRED_DETAIL,
 } from "./google-failure";
 
 function apiError(status: number, data: unknown) {
@@ -39,13 +43,49 @@ describe("classifyGoogleFailure", () => {
     ).toBe("refused");
   });
 
-  it("keeps the other 403s out of the no-account case", () => {
+  it("matches the other sentences the API sends, word for word", () => {
+    expect(BROWSER_MISMATCH_DETAIL).toBe("Google sign-in browser mismatch");
+    expect(STATE_EXPIRED_DETAIL).toBe(
+      "Link expired or already used. Request a new link."
+    );
+    expect(DOMAIN_DETAIL).toBe(
+      "Use verified email/password; Google must manage this email domain."
+    );
+    expect(EMAIL_MISMATCH_DETAIL).toBe(
+      "Google email does not match this account. Verify the current email first."
+    );
+  });
+
+  it.each([
+    [403, DOMAIN_DETAIL, "domain"],
+    [403, EMAIL_MISMATCH_DETAIL, "mismatch"],
+    [400, BROWSER_MISMATCH_DETAIL, "expired"],
+    [400, STATE_EXPIRED_DETAIL, "expired"],
+  ])("classifies %i %s as %s", (status, detail, outcome) => {
+    expect(classifyGoogleFailure(apiError(status, { detail }))).toBe(outcome);
+  });
+
+  it("needs the matching status for each detail", () => {
+    expect(
+      classifyGoogleFailure(apiError(400, { detail: DOMAIN_DETAIL }))
+    ).toBe("refused");
+    expect(
+      classifyGoogleFailure(apiError(403, { detail: STATE_EXPIRED_DETAIL }))
+    ).toBe("refused");
+  });
+
+  it("keeps the sign-up rate limit 429 generic", () => {
     expect(
       classifyGoogleFailure(
-        apiError(403, {
-          detail:
-            "Google email does not match this account. Verify the current email first.",
-        })
+        apiError(429, { detail: "Too many sign-ups. Try again later." })
+      )
+    ).toBe("refused");
+  });
+
+  it("keeps other 400s generic", () => {
+    expect(
+      classifyGoogleFailure(
+        apiError(400, { detail: "Google sign-in failed. Start again." })
       )
     ).toBe("refused");
   });
@@ -73,6 +113,9 @@ describe("classifyGoogleFailure", () => {
 describe("failureForOutcome and parseGoogleFailure", () => {
   it("maps only the no-account outcome to the no-account page", () => {
     expect(failureForOutcome("no-account")).toBe("no-account");
+    expect(failureForOutcome("domain")).toBe("domain");
+    expect(failureForOutcome("mismatch")).toBe("mismatch");
+    expect(failureForOutcome("expired")).toBe("expired");
     expect(failureForOutcome("refused")).toBe("failed");
     expect(failureForOutcome("unexpected")).toBe("failed");
   });
@@ -80,6 +123,9 @@ describe("failureForOutcome and parseGoogleFailure", () => {
   it("accepts only the known reason values, otherwise the generic page", () => {
     expect(parseGoogleFailure("no-account")).toBe("no-account");
     expect(parseGoogleFailure("failed")).toBe("failed");
+    for (const reason of ["cancelled", "expired", "domain", "mismatch"]) {
+      expect(parseGoogleFailure(reason)).toBe(reason);
+    }
     expect(parseGoogleFailure("<script>")).toBe("failed");
     expect(parseGoogleFailure(null)).toBe("failed");
   });

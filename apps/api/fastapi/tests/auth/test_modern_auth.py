@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from pydantic import SecretStr
 
@@ -355,6 +356,10 @@ async def test_google_existing_account_is_not_widened_or_linked(
         {"sub": "existing-sub", "email": user.email, "hd": None},
     )
     assert response.status_code == 403
+    # Pinned: apps/web/auth/src/lib/google-failure.ts DOMAIN_DETAIL.
+    assert response.json()["detail"] == (
+        "Use verified email/password; Google must manage this email domain."
+    )
     assert await db_async.get(ExternalIdentity, ("existing-sub", "google")) is None
     assert len(await _users_with_email(db_async, user.email)) == 1
     await db_async.refresh(user)
@@ -444,6 +449,7 @@ async def test_google_signup_is_rate_limited_by_address(
         async_client, db_async, monkeypatch, {"sub": "limited-sub", "email": email}
     )
     assert response.status_code == 429
+    assert response.json()["detail"] == "Too many sign-ups. Try again later."
     assert await _users_with_email(db_async, email) == []
 
 
@@ -467,7 +473,48 @@ async def test_google_identity_cannot_be_linked_to_two_users(
         {"sub": "link-sub", "email": "someone-else@example.org"},
     )
     assert second.status_code == 403
+    # Pinned: apps/web/auth/src/lib/google-failure.ts EMAIL_MISMATCH_DETAIL.
+    assert second.json()["detail"] == (
+        "Google email does not match this account. Verify the current email first."
+    )
     assert await _users_with_email(db_async, "someone-else@example.org") == []
+
+
+@pytest.mark.asyncio
+async def test_google_browser_mismatch_returns_the_pinned_detail(
+    async_client, db_async, monkeypatch
+):
+    state = await modern.issue(
+        db_async,
+        "google",
+        data={"binding": "a" * 64, "nonce": "nonce", "verifier": "verifier"},
+    )
+    await db_async.commit()
+    monkeypatch.setattr(modern, "google_ready", lambda: None)
+    response = await async_client.post(
+        "/api/v1/auth/google/complete",
+        json={"state": state, "code": "code", "browser_binding": "b" * 64},
+    )
+    assert response.status_code == 400
+    # Pinned: apps/web/auth/src/lib/google-failure.ts BROWSER_MISMATCH_DETAIL.
+    assert response.json()["detail"] == "Google sign-in browser mismatch"
+
+
+@pytest.mark.asyncio
+async def test_google_spent_state_returns_the_pinned_detail(
+    async_client, db_async, monkeypatch
+):
+    _ = db_async
+    monkeypatch.setattr(modern, "google_ready", lambda: None)
+    response = await async_client.post(
+        "/api/v1/auth/google/complete",
+        json={"state": "u" * 43, "code": "code", "browser_binding": "a" * 64},
+    )
+    assert response.status_code == 400
+    # Pinned: apps/web/auth/src/lib/google-failure.ts STATE_EXPIRED_DETAIL.
+    assert response.json()["detail"] == (
+        "Link expired or already used. Request a new link."
+    )
 
 
 @pytest.mark.asyncio
@@ -585,6 +632,59 @@ async def test_security_status_reports_when_the_password_last_changed(db_async):
     )
     after = await modern.account_security(session=db_async, user=user)
     assert after.password_changed_at is not None
+
+
+def _mock_google(monkeypatch, handler):
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        modern.httpx,
+        "AsyncClient",
+        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
+    )
+    monkeypatch.setattr(modern.auth_settings, "GOOGLE_CLIENT_ID", "client-id-01")
+    monkeypatch.setattr(
+        modern.auth_settings, "GOOGLE_CLIENT_SECRET", SecretStr("secret-value-01")
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"error": "redirect_uri_mismatch"}, "redirect_uri_mismatch"),
+        ({"error": "invalid_client"}, "invalid_client"),
+        ({"error": "secret-value-01 leaked@example.com"}, "other"),
+        ({"error": 5}, "other"),
+    ],
+)
+async def test_google_token_exchange_failure_logs_only_status_and_enum(
+    monkeypatch, caplog, body, expected
+):
+    _mock_google(monkeypatch, lambda _r: httpx.Response(400, json=body))
+    with caplog.at_level("WARNING", logger=modern.logger.name):
+        with pytest.raises(httpx.HTTPStatusError):
+            await modern.google_claims("auth-code-01", "verifier-01")
+    assert [r.getMessage() for r in caplog.records] == [
+        f"Google token exchange failed: status=400 error={expected}"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_google_certificate_failure_logs_status_and_other_for_non_json(
+    monkeypatch, caplog
+):
+    def handler(request):
+        if request.url.path == "/token":
+            return httpx.Response(200, json={"id_token": "token-01"})
+        return httpx.Response(503, text="secret-value-01 <html>")
+
+    _mock_google(monkeypatch, handler)
+    with caplog.at_level("WARNING", logger=modern.logger.name):
+        with pytest.raises(httpx.HTTPStatusError):
+            await modern.google_claims("auth-code-01", "verifier-01")
+    assert [r.getMessage() for r in caplog.records] == [
+        "Google certificate fetch failed: status=503 error=other"
+    ]
 
 
 @pytest.mark.asyncio

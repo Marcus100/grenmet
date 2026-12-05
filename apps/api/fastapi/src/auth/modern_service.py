@@ -288,6 +288,41 @@ async def google_start(
     )
 
 
+GOOGLE_ERROR_ENUMS = frozenset(
+    {
+        "invalid_client",
+        "invalid_grant",
+        "invalid_request",
+        "invalid_scope",
+        "redirect_uri_mismatch",
+        "unauthorized_client",
+        "unsupported_grant_type",
+        "access_denied",
+    }
+)
+
+
+def _raise_for_google_status(response: httpx.Response, step: str) -> None:
+    """``raise_for_status`` that first logs the HTTP status and Google's error enum.
+
+    Only the status and an allowlisted ``error`` value are logged; never the code,
+    tokens, secrets, email or the response body.
+    """
+    if response.is_success:
+        return
+    try:
+        error = response.json().get("error")
+    except ValueError, AttributeError:
+        error = None
+    reason = (
+        error if isinstance(error, str) and error in GOOGLE_ERROR_ENUMS else "other"
+    )
+    logger.warning(
+        "Google %s failed: status=%s error=%s", step, response.status_code, reason
+    )
+    response.raise_for_status()
+
+
 async def google_claims(
     code: str, verifier: str, redirect_uri: str | None = None
 ) -> dict[str, Any]:
@@ -304,10 +339,10 @@ async def google_claims(
                 "code_verifier": verifier,
             },
         )
-        response.raise_for_status()
+        _raise_for_google_status(response, "token exchange")
         token = response.json()["id_token"]
         keys = await client.get("https://www.googleapis.com/oauth2/v3/certs")
-        keys.raise_for_status()
+        _raise_for_google_status(keys, "certificate fetch")
     header = jwt.get_unverified_header(token)
     key = next((k for k in keys.json()["keys"] if k["kid"] == header.get("kid")), None)
     if key is None:
