@@ -12,7 +12,7 @@ recorded in ``username_rename`` and the downgrade restores it. The earliest
 account keeps the name; the person can choose another on the account page.
 
 Revision ID: usernamechoice20261204
-Revises: appconnections20261204
+Revises: commercesales20261204
 """
 
 import sqlalchemy as sa
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "usernamechoice20261204"
-down_revision = "appconnections20261204"
+down_revision = "commercesales20261204"
 branch_labels = None
 depends_on = None
 

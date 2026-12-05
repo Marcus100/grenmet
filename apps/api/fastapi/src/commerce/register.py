@@ -10,7 +10,8 @@ DOMAIN = Domain(
     mounts=(
         Mount("commerce.org", "src.commerce.router:router"),
         Mount("commerce.me", "src.commerce.me_router:router"),
+        Mount("commerce.salesbus", "src.commerce.salesbus.router:router"),
     ),
     schemas=("commerce",),
-    model_modules=("src.commerce.models",),
+    model_modules=("src.commerce.models", "src.commerce.salesbus.models"),
 )

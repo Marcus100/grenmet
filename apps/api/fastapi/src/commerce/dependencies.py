@@ -18,6 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 
 from src.commerce.constants import (
     CATALOGUE_MANAGE_KEY,
+    SALES_VOID_KEY,
     SELL_KEY,
     SETTINGS_MANAGE_KEY,
     SHOPKEEPER_APP,
@@ -102,4 +103,7 @@ CommerceCatalogueManager = Annotated[
 ]
 CommerceSettingsManager = Annotated[
     OrgContext, Depends(require_commerce_permission(SETTINGS_MANAGE_KEY))
+]
+CommerceSaleVoider = Annotated[
+    OrgContext, Depends(require_commerce_permission(SALES_VOID_KEY))
 ]

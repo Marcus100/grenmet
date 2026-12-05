@@ -1434,10 +1434,35 @@ export {
   useCommerceOrgCreateProduct,
 } from "./useCommerceOrgCreateProduct.js";
 export {
+  commerceOrgCreateSaleMutationKey,
+  commerceOrgCreateSaleMutationOptions,
+  useCommerceOrgCreateSale,
+} from "./useCommerceOrgCreateSale.js";
+export {
+  commerceOrgCreateSalesbusRouteMutationKey,
+  commerceOrgCreateSalesbusRouteMutationOptions,
+  useCommerceOrgCreateSalesbusRoute,
+} from "./useCommerceOrgCreateSalesbusRoute.js";
+export {
   commerceOrgGetProductQueryKey,
   commerceOrgGetProductQueryOptions,
   useCommerceOrgGetProduct,
 } from "./useCommerceOrgGetProduct.js";
+export {
+  commerceOrgGetSaleQueryKey,
+  commerceOrgGetSaleQueryOptions,
+  useCommerceOrgGetSale,
+} from "./useCommerceOrgGetSale.js";
+export {
+  commerceOrgGetSalesbusRunQueryKey,
+  commerceOrgGetSalesbusRunQueryOptions,
+  useCommerceOrgGetSalesbusRun,
+} from "./useCommerceOrgGetSalesbusRun.js";
+export {
+  commerceOrgGetSalesbusRunSummaryQueryKey,
+  commerceOrgGetSalesbusRunSummaryQueryOptions,
+  useCommerceOrgGetSalesbusRunSummary,
+} from "./useCommerceOrgGetSalesbusRunSummary.js";
 export {
   commerceOrgGetSettingsQueryKey,
   commerceOrgGetSettingsQueryOptions,
@@ -1459,6 +1484,26 @@ export {
   useCommerceOrgListProducts,
 } from "./useCommerceOrgListProducts.js";
 export {
+  commerceOrgListSalesQueryKey,
+  commerceOrgListSalesQueryOptions,
+  useCommerceOrgListSales,
+} from "./useCommerceOrgListSales.js";
+export {
+  commerceOrgListSalesbusRoutesQueryKey,
+  commerceOrgListSalesbusRoutesQueryOptions,
+  useCommerceOrgListSalesbusRoutes,
+} from "./useCommerceOrgListSalesbusRoutes.js";
+export {
+  commerceOrgListSalesbusRunsQueryKey,
+  commerceOrgListSalesbusRunsQueryOptions,
+  useCommerceOrgListSalesbusRuns,
+} from "./useCommerceOrgListSalesbusRuns.js";
+export {
+  commerceOrgListSalesbusVisitsQueryKey,
+  commerceOrgListSalesbusVisitsQueryOptions,
+  useCommerceOrgListSalesbusVisits,
+} from "./useCommerceOrgListSalesbusVisits.js";
+export {
   commerceOrgListUnitsQueryKey,
   commerceOrgListUnitsQueryOptions,
   useCommerceOrgListUnits,
@@ -1468,6 +1513,11 @@ export {
   commerceOrgLookupBarcodeQueryOptions,
   useCommerceOrgLookupBarcode,
 } from "./useCommerceOrgLookupBarcode.js";
+export {
+  commerceOrgRecordSalesbusVisitMutationKey,
+  commerceOrgRecordSalesbusVisitMutationOptions,
+  useCommerceOrgRecordSalesbusVisit,
+} from "./useCommerceOrgRecordSalesbusVisit.js";
 export {
   commerceOrgRemoveFavouriteMutationKey,
   commerceOrgRemoveFavouriteMutationOptions,
@@ -1484,10 +1534,20 @@ export {
   useCommerceOrgSetFavourite,
 } from "./useCommerceOrgSetFavourite.js";
 export {
+  commerceOrgStartSalesbusRunMutationKey,
+  commerceOrgStartSalesbusRunMutationOptions,
+  useCommerceOrgStartSalesbusRun,
+} from "./useCommerceOrgStartSalesbusRun.js";
+export {
   commerceOrgUpdateProductMutationKey,
   commerceOrgUpdateProductMutationOptions,
   useCommerceOrgUpdateProduct,
 } from "./useCommerceOrgUpdateProduct.js";
+export {
+  commerceOrgVoidSaleMutationKey,
+  commerceOrgVoidSaleMutationOptions,
+  useCommerceOrgVoidSale,
+} from "./useCommerceOrgVoidSale.js";
 export {
   contactSendContactMessageMutationKey,
   contactSendContactMessageMutationOptions,
