@@ -215,9 +215,12 @@ def upgrade() -> None:
         unique=False,
         schema=SCHEMA,
     )
-    op.execute(APPEND_ONLY.format(table="sale"))
-    op.execute(APPEND_ONLY.format(table="sale_line"))
-    op.execute(VOID_MATCHES)
+    # Functions and triggers on the tables created above; nothing existing changes.
+    op.execute(APPEND_ONLY.format(table="sale"))  # migration-safety: no destructive ops
+    op.execute(
+        APPEND_ONLY.format(table="sale_line")
+    )  # migration-safety: no destructive ops
+    op.execute(VOID_MATCHES)  # migration-safety: no destructive ops
 
 
 def downgrade() -> None:
