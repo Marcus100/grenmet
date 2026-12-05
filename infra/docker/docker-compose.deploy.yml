@@ -379,7 +379,7 @@ services:
     mem_limit: 128m
     mem_reservation: 32m
     restart: always
-    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning
+    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
     healthcheck:
@@ -567,9 +567,9 @@ services:
     mem_limit: 512m
     restart: "no"
     environment: &cms-environment
-      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
-      # Shared with web-cms (384m limit), so the cap fits both.
-      NODE_OPTIONS: --max-old-space-size=256
+      # Heap cap at 75% of mem_limit so Node fails with a clear heap error, not a kernel kill.
+      # Migrations need more heap than the server; web-cms overrides this to 256.
+      NODE_OPTIONS: --max-old-space-size=384
       # Public settings read at run time (issue #1019): one image serves every environment.
       # Shared with web-cms through the cms-environment anchor.
       NEXT_PUBLIC_SITE_URL: https://cms.${BASE_DOMAIN}
@@ -606,7 +606,12 @@ services:
     mem_limit: 384m
     mem_reservation: 160m
     restart: always
-    environment: *cms-environment
+    environment:
+      <<: *cms-environment
+      # Heap cap below mem_limit (384m) so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=256
+      # Repeated from the anchor so the internal-API guardrail sees it on web-cms.
+      AUTH_API_URL: http://api:8000
     volumes:
       - cms-media:/app/media
     depends_on:
@@ -805,7 +810,7 @@ services:
   web-docs:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-docs:${WEB_TAG}
-    mem_limit: 128m
+    mem_limit: 160m
     mem_reservation: 16m
     restart: always
     healthcheck:
