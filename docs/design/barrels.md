@@ -65,10 +65,14 @@ No animation. Forms use plain fields with visible labels, inline messages tied
 to each field by `aria-describedby`, and a polite live region for the result.
 Optional analytics is consent-controlled: show a compact first-visit cookie
 card with Read more, Accept and Deny. Center it on desktop; keep it within the
-mobile viewport. On phones (below 640 px) it is one line of text and one row of
-two equal 44 px buttons near the bottom edge, and the page keeps room beneath
-its content while the card is open so nothing stays hidden behind it (#2636). Browser opt-out disables analytics without counting as an
-explicit saved choice. The footer keeps the author's personal site link.
+mobile viewport. On phones (below 640 px) it sits near the bottom edge: its
+text (one line, plus a short note when the browser has turned analytics off),
+then one row of two equal buttons at least 44 px tall. The page keeps room
+beneath its content while the card is open, sized for the card with that note,
+so nothing stays hidden behind it; Read more opens inside the card, which
+scrolls if it is taller than the screen (#2636). Browser opt-out disables
+analytics without counting as an explicit saved choice. The footer keeps the
+author's personal site link.
 
 **Notify me (#2495).** Each coming-soon card's "Notify me" link opens an inline
 form in the card: a visible "Email address" label, the Turnstile check (it
@@ -91,3 +95,11 @@ prints a warning.
 Source: `apps/web/barrels/` (`brand.css` for tokens, `style.css` for use). No
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
+
+**Phone header (#2695).** Below 36rem (576 px) the header is two tight rows of
+44 px targets: the lockup with Sign in at the top right, then Search apps, Work
+with us and Contact. Sign in stays last in the list and in the tab order.
+Below 22.5rem (360 px) the second row uses the 14 px body size so its three
+links share one row. From 36rem the header is the usual single row. Below
+640 px the page starts 16 px under the header (the desktop top padding is three
+heading lines) and the hero's eyebrow, heading and lead sit 12 px apart.

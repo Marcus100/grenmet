@@ -527,7 +527,7 @@ button:focus-visible {
   border: 0;
 }
 .privacy-actions button {
-  align-items: center;
+  /* Buttons are flex boxes (the shared button rule): centre the label. */
   justify-content: center;
   /* 44px: the smallest comfortable touch target. */
   min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
@@ -573,13 +573,74 @@ body:has(.privacy-open:not([hidden])) {
   background: transparent;
   border: thin solid currentColor;
 }
-/* Phones (#2636): the card is one line of text and one row of buttons, close
-   to the bottom edge, and the page keeps room beneath its content so nothing
-   stays hidden behind the card. The room goes when the card closes. */
+/* Phone header (#2695). Below 36rem the brand and the four links do not fit
+   one row, so the brand and Sign in share the first row and the other links
+   sit in one tight row beneath. Sign in keeps its place in the list (and in
+   the tab order) and is only drawn at the top right. From 36rem the header
+   is the usual single row. */
+@media not all and (min-width: 36rem) {
+  .site-header {
+    position: relative;
+    row-gap: 0;
+  }
+  .site-header .brand {
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+  }
+  .site-header nav {
+    flex-basis: 100%;
+  }
+  .site-header .nav-list {
+    gap: 0 var(--line-height-caption);
+  }
+  .site-header .nav-list a {
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-block: var(--font-size-micro);
+  }
+  .site-header .nav-list li:last-child {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  /* The rows touch, so the focus ring sits close to its link and stays off
+     the neighbouring row. */
+  .site-header a:focus-visible {
+    outline: medium solid var(--barrels-focus);
+    outline-offset: 2px;
+  }
+}
+/* The narrowest phones (below 22.5rem, 360px): the second row steps down one
+   size on the type scale so its three links still share one row. */
+@media not all and (min-width: 22.5rem) {
+  .site-header .nav-list li:not(:last-child) a {
+    font-size: var(--font-size-body);
+  }
+}
+/* Phones, below 640px (#2636, #2695). The page starts right under the header:
+   the desktop top padding left an empty band of three heading lines there.
+   The cookie card is one line of text and one row of buttons, close to the
+   bottom edge, and the page keeps room beneath its content while the card is
+   open so nothing stays hidden behind it. The room goes when the card
+   closes. */
 @media not all and (min-width: 640px) {
+  main {
+    padding-top: var(--line-height-caption);
+  }
+  /* The hero's lines sit one gap apart instead of a gap plus two margins. */
+  .hero {
+    gap: var(--font-size-caption);
+  }
+  .hero > .eyebrow,
+  .hero > h1,
+  .hero > .lead {
+    margin-block: 0;
+  }
   .privacy-card {
     bottom: calc(var(--line-height-caption) + env(safe-area-inset-bottom, 0px));
     padding: var(--line-height-caption);
+  }
+  /* The line shown when the browser has turned analytics off. */
+  .privacy-card > p {
+    margin: var(--font-size-caption) 0 0;
   }
   .privacy-card .privacy-actions {
     margin-top: var(--font-size-caption);
@@ -587,11 +648,13 @@ body:has(.privacy-open:not([hidden])) {
   .privacy-card .privacy-actions button {
     padding-block: var(--font-size-micro);
   }
+  /* Room for the card (about 116px, or 140px if its text wraps to a second
+     line), its gap from the edge and the bottom inset. */
   body:has(.privacy-card:not([hidden])) {
-    /* Card (about 116px) plus its gap from the edge, with the bottom inset. */
     padding-bottom: calc(
       var(--line-height-heading-lg) *
       4 +
+      var(--line-height-body-base) +
       env(safe-area-inset-bottom, 0px)
     );
   }
@@ -600,6 +663,25 @@ body:has(.privacy-open:not([hidden])) {
     scroll-padding-bottom: calc(
       var(--line-height-heading-lg) *
       4 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  /* With the analytics-off line showing, the card is up to three lines
+     taller. */
+  body:has(.privacy-card:not([hidden]) > p:not([hidden])) {
+    padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      6 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  html:has(.privacy-card:not([hidden]) > p:not([hidden])) {
+    scroll-padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      6 +
+      var(--line-height-body-base) +
       env(safe-area-inset-bottom, 0px)
     );
   }

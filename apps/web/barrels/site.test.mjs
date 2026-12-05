@@ -1961,76 +1961,311 @@ test("token gate: a token or a reset after a failure clears it", async () => {
   assert.equal(gate.failed, false);
 });
 
-// Cookie card on phones (#2636): the page reserves room beneath its content
-// while the card is open, and gives it back once the visitor has chosen.
-const PHONE_BLOCK =
-  /@media not all and \(min-width: 640px\) \{(?<rules>.*?)\n\}\n/su;
-const CARD_RESERVE =
-  /body:has\(\.privacy-card:not\(\[hidden\]\)\) \{[^}]*padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*4\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
-const CARD_SCROLL_PADDING =
-  /html:has\(\.privacy-card:not\(\[hidden\]\)\) \{[^}]*scroll-padding-bottom:/u;
-const CARD_PHONE_BOTTOM =
-  /\.privacy-card \{[^}]*bottom: calc\(var\(--line-height-caption\) \+ env\(safe-area-inset-bottom, 0px\)\);/u;
-const CARD_HIDDEN_RULE =
-  /\.privacy-card\[hidden\],\s*\.privacy-open\[hidden\] \{\s*display: none;/u;
-const TOUCH_TARGET =
-  /min-height: calc\(var\(--line-height-body-base\) \+ var\(--line-height-body-sm\)\);/u;
-const ACTIONS_RULE = /\n\.privacy-actions button \{[^}]*\}/u;
-const OPEN_RULE = /\n\.privacy-open \{\s*min-height[^}]*\}/u;
-const ACTIONS_GRID =
-  /\.privacy-actions \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/u;
-const PRIVACY_FOCUS =
-  /\.privacy-actions button:focus-visible,\s*\.privacy-details summary:focus-visible,\s*\.privacy-open:focus-visible \{\s*outline: medium solid var\(--barrels-focus\);/u;
-const CARD_MAX_HEIGHT = /\.privacy-card \{[^}]*max-height: calc\(\s*100dvh/u;
-const PX = /^(\d+)px$/u;
+// Phone layout (#2636, #2695). The checks below read the stylesheet as rules
+// and work out lengths from the token values, so a formatter rewrap or an
+// equivalent calc() does not fail them.
+const CSS_COMMENT = /\/\*.*?\*\//gsu;
+const TOKEN_VAR = /var\((--[\w-]+)\)/gu;
+const ENV_INSET = /env\([^()]*\)/gu;
+const PX_UNIT = /(\d)px/gu;
+const CALC_WORD = /calc/gu;
+const ARITHMETIC = /^[\d\s.+\-*/()]*$/u;
+const NUMBER_AT = /^\d+(\.\d+)?/u;
+const EQUAL_TRACKS = /^(repeat\(2,.+\)|(\S+) \2)$/u;
+const tidy = (text) => text.replace(WHITESPACE_RUN, " ").trim();
+
+// Splits CSS into its rules: [{ selector, body }], where an at-rule's body is
+// the text inside its braces.
+function cssRules(css) {
+  const text = css.replace(CSS_COMMENT, "");
+  const rules = [];
+  let start = 0;
+  let depth = 0;
+  let open = 0;
+  for (let index = 0; index < text.length; index++) {
+    if (text[index] === "{") {
+      if (depth === 0) open = index;
+      depth++;
+    } else if (text[index] === "}") {
+      depth--;
+      if (depth === 0) {
+        rules.push({
+          selector: tidy(text.slice(start, open)),
+          body: text.slice(open + 1, index),
+        });
+        start = index + 1;
+      }
+    }
+  }
+  return rules;
+}
+// Every declaration of the rules with exactly this selector, as one object.
+function declarations(rules, selector) {
+  const found = {};
+  for (const rule of rules) {
+    if (rule.selector !== tidy(selector)) continue;
+    for (const line of rule.body.split(";")) {
+      const colon = line.indexOf(":");
+      if (colon > 0)
+        found[line.slice(0, colon).trim()] = tidy(line.slice(colon + 1));
+    }
+  }
+  return found;
+}
+const mediaRules = (rules, query) =>
+  cssRules(
+    rules
+      .filter((rule) => rule.selector === `@media ${query}`)
+      .map((rule) => rule.body)
+      .join("\n")
+  );
+
+// A length in px: tokens become their values and the device insets count as 0.
+function pixels(value, tokens) {
+  assert.ok(value, "the declaration exists");
+  const source = value
+    .replace(TOKEN_VAR, (_, name) => {
+      const token = tokens.match(new RegExp(`${name}:\\s*([^;]+);`, "u"))?.[1];
+      assert.ok(token, `${name} is defined`);
+      return `(${token.trim()})`;
+    })
+    .replace(ENV_INSET, "0")
+    .replace(PX_UNIT, "$1")
+    .replace(CALC_WORD, "");
+  assert.match(source, ARITHMETIC, `"${value}" is plain arithmetic`);
+  let at = 0;
+  const skip = () => {
+    while (source[at] === " " || source[at] === "\n") at++;
+  };
+  const factor = () => {
+    skip();
+    if (source[at] === "(") {
+      at++;
+      const inner = sum();
+      skip();
+      at++;
+      return inner;
+    }
+    const digits = source.slice(at).match(NUMBER_AT)?.[0];
+    assert.ok(digits, `a number at ${at} in "${source}"`);
+    at += digits.length;
+    return Number(digits);
+  };
+  const product = () => {
+    let result = factor();
+    for (skip(); source[at] === "*" || source[at] === "/"; skip()) {
+      const divide = source[at] === "/";
+      at++;
+      const next = factor();
+      result = divide ? result / next : result * next;
+    }
+    return result;
+  };
+  function sum() {
+    let result = product();
+    for (skip(); source[at] === "+" || source[at] === "-"; skip()) {
+      const minus = source[at] === "-";
+      at++;
+      const next = product();
+      result = minus ? result - next : result + next;
+    }
+    return result;
+  }
+  return sum();
+}
+
+const PHONE = "not all and (min-width: 640px)";
+const PHONE_HEADER = "not all and (min-width: 36rem)";
+const CARD_OPEN = ".privacy-card:not([hidden])";
+const CARD_OPEN_WITH_NOTE = `${CARD_OPEN} > p:not([hidden])`;
+const TOUCH_TARGET_PX = 44;
 
 test("phones reserve room under the page only while the cookie card is open", () => {
-  const css = read("style.css");
-  const phone = css.match(PHONE_BLOCK)?.groups.rules;
-  assert.ok(phone, "phone-only block exists");
-  assert.match(phone, CARD_RESERVE, "body keeps room for the open card");
-  assert.match(phone, CARD_SCROLL_PADDING, "focus scrolls clear of the card");
-  assert.match(phone, CARD_PHONE_BOTTOM, "card clears the home indicator");
+  const rules = cssRules(read("style.css"));
+  const phone = mediaRules(rules, PHONE);
+  for (const open of [CARD_OPEN, CARD_OPEN_WITH_NOTE]) {
+    const body = declarations(phone, `body:has(${open})`);
+    assert.ok(
+      body["padding-bottom"]?.includes("env(safe-area-inset-bottom"),
+      `body keeps room, with the bottom inset, for ${open}`
+    );
+    assert.ok(
+      declarations(phone, `html:has(${open})`)["scroll-padding-bottom"],
+      `focus scrolls clear of ${open}`
+    );
+  }
+  assert.ok(
+    declarations(phone, ".privacy-card").bottom?.includes(
+      "env(safe-area-inset-bottom"
+    ),
+    "card clears the home indicator"
+  );
   // The reservation keys on the card not being hidden, and a hidden card is
   // not drawn, so closing the card gives the room back.
-  assert.match(css, CARD_HIDDEN_RULE);
+  assert.equal(
+    declarations(rules, ".privacy-card[hidden], .privacy-open[hidden]").display,
+    "none"
+  );
   assert.ok(
-    !css.replace(PHONE_BLOCK, "").includes("body:has(.privacy-card"),
+    !rules.some((rule) => rule.selector.includes(":has(.privacy-card")),
     "the reservation applies on phones only"
   );
 });
 
-test("the reserved room is taller than the compact card and its gap", () => {
+test("the reserved room covers the cookie card, also with a second line or the analytics-off note", () => {
   const tokens = read("tokens.css");
-  const px = (name) => {
-    const value = tokens.match(new RegExp(`${name}:\\s*([^;]+);`, "u"))?.[1];
-    const number = value?.trim().match(PX)?.[1];
-    assert.ok(number, `${name} is a pixel length`);
-    return Number(number);
-  };
-  const pad = px("--line-height-caption");
-  const text = px("--line-height-body-base");
-  const gap = px("--font-size-caption");
-  const button = text + px("--line-height-body-sm");
-  // Thin border top and bottom, padding, one text line, gap, button row.
-  const card = 2 + pad * 2 + text + gap + button;
-  const bottomOffset = pad;
-  const reserved = px("--line-height-heading-lg") * 4;
-  assert.ok(button >= 44, "buttons are at least 44px tall");
-  assert.ok(
-    reserved >= card + bottomOffset,
-    `reserved ${reserved}px covers card ${card}px plus ${bottomOffset}px`
+  const rules = cssRules(read("style.css"));
+  const phone = mediaRules(rules, PHONE);
+  const length = (found, property) => pixels(found[property], tokens);
+  const line = pixels("var(--line-height-body-base)", tokens);
+  const button = length(
+    declarations(rules, ".privacy-actions button"),
+    "min-height"
   );
-  assert.ok(card <= 120, `the phone card stays compact (${card}px)`);
+  const card = declarations(phone, ".privacy-card");
+  // Thin border top and bottom, padding, one text line, gap, button row.
+  const height =
+    2 +
+    length(card, "padding") * 2 +
+    line +
+    length(
+      declarations(phone, ".privacy-card .privacy-actions"),
+      "margin-top"
+    ) +
+    button;
+  const offset = length(card, "bottom");
+  const reserved = length(
+    declarations(phone, `body:has(${CARD_OPEN})`),
+    "padding-bottom"
+  );
+  assert.ok(height <= 120, `the phone card stays compact (${height}px)`);
+  assert.ok(
+    reserved >= height + line + offset,
+    `reserved ${reserved}px covers a two-line card ${height + line}px plus ${offset}px`
+  );
+  // The analytics-off note: its top margin and up to three lines of text.
+  const note = pixels(
+    declarations(phone, ".privacy-card > p").margin.split(" ")[0],
+    tokens
+  );
+  const withNote = length(
+    declarations(phone, `body:has(${CARD_OPEN_WITH_NOTE})`),
+    "padding-bottom"
+  );
+  assert.ok(
+    withNote >= height + note + line * 3 + offset,
+    `reserved ${withNote}px covers the card with its note`
+  );
+  for (const open of [CARD_OPEN, CARD_OPEN_WITH_NOTE])
+    assert.equal(
+      length(declarations(phone, `html:has(${open})`), "scroll-padding-bottom"),
+      length(declarations(phone, `body:has(${open})`), "padding-bottom"),
+      "focus scrolling keeps the same room"
+    );
 });
 
 test("cookie card buttons are 44px targets, equal in weight, with a focus ring", () => {
-  const css = read("style.css");
-  assert.match(css.match(ACTIONS_RULE)?.[0] ?? "", TOUCH_TARGET);
-  assert.match(css.match(OPEN_RULE)?.[0] ?? "", TOUCH_TARGET);
-  assert.match(css, ACTIONS_GRID, "Accept and Deny share the row equally");
-  assert.match(css, PRIVACY_FOCUS);
-  assert.match(css, CARD_MAX_HEIGHT, "an expanded card stays on screen");
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  for (const selector of [".privacy-actions button", ".privacy-open"])
+    assert.ok(
+      pixels(declarations(rules, selector)["min-height"], tokens) >=
+        TOUCH_TARGET_PX,
+      `${selector} is a 44px target`
+    );
+  assert.match(
+    declarations(rules, ".privacy-actions")["grid-template-columns"],
+    EQUAL_TRACKS,
+    "Accept and Deny share the row equally"
+  );
+  const focus = rules.find(
+    (rule) =>
+      rule.selector.includes(".privacy-details summary:focus-visible") &&
+      rule.selector.includes(".privacy-actions button:focus-visible") &&
+      rule.selector.includes(".privacy-open:focus-visible")
+  );
+  assert.ok(focus?.body.includes("var(--barrels-focus)"), "focus ring colour");
+  assert.ok(
+    declarations(rules, ".privacy-card")["max-height"]?.includes("100dvh"),
+    "an expanded card stays on screen"
+  );
+});
+
+// Phone header (#2695): brand and Sign in on the first row, the other links
+// in one row beneath, and no empty band before the page.
+const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
+
+test("phone header is two tight rows with Sign in drawn at the top right", () => {
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  const header = mediaRules(rules, PHONE_HEADER);
+  assert.equal(declarations(header, ".site-header").position, "relative");
+  assert.equal(
+    pixels(declarations(header, ".site-header")["row-gap"], tokens),
+    0,
+    "no gap between the two rows"
+  );
+  const signIn = declarations(header, ".site-header .nav-list li:last-child");
+  assert.deepEqual(
+    [signIn.position, signIn.top, signIn.right],
+    ["absolute", "0", "0"]
+  );
+  for (const selector of [".site-header .brand", ".site-header .nav-list a"])
+    assert.ok(
+      pixels(declarations(header, selector)["min-height"], tokens) >=
+        TOUCH_TARGET_PX,
+      `${selector} is a 44px target`
+    );
+  assert.ok(
+    declarations(header, ".site-header a:focus-visible")["outline-offset"],
+    "header links keep a focus ring that fits the tight rows"
+  );
+  // The rule relies on Sign in being the last link, on every page.
+  for (const page of PAGES) {
+    const names = [...read(page).match(SITE_HEADER)[0].matchAll(NAV_LINK)].map(
+      ([, name]) => name
+    );
+    assert.deepEqual(
+      names,
+      ["Search apps", "Work with us", "Contact", "Sign in"],
+      `${page} header links`
+    );
+  }
+  // From 36rem the usual single row applies: nothing else restyles the header.
+  assert.ok(
+    !rules.some((rule) => rule.selector.includes(".nav-list li:last-child")),
+    "the header change is phone-only"
+  );
+});
+
+test("phones drop the empty band under the header and the hero's doubled gaps", () => {
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  const phone = mediaRules(rules, PHONE);
+  const desktopTop = pixels(
+    declarations(rules, "main")["padding-block"],
+    tokens
+  );
+  const phoneTop = pixels(declarations(phone, "main")["padding-top"], tokens);
+  assert.ok(
+    phoneTop <= pixels("var(--line-height-body-base)", tokens),
+    `main starts ${phoneTop}px under the header on phones`
+  );
+  assert.ok(phoneTop < desktopTop, "desktop keeps its larger top padding");
+  assert.ok(
+    pixels(declarations(phone, ".hero").gap, tokens) <
+      pixels(declarations(rules, ".hero, .section").gap, tokens),
+    "the hero gap is tighter on phones"
+  );
+  assert.equal(
+    pixels(
+      declarations(phone, ".hero > .eyebrow, .hero > h1, .hero > .lead")[
+        "margin-block"
+      ],
+      tokens
+    ),
+    0
+  );
 });
 
 // Runs the built analytics module against a small stand-in page: the card is
@@ -2074,6 +2309,7 @@ test("cookie card opens on a first visit, closes on a choice and stays closed", 
       getItem: (key) => stored.get(key) ?? null,
       setItem: (key, value) => stored.set(key, value),
     },
+    navigator: {},
     window: {
       addEventListener(type, handler) {
         windowEvents[type] = handler;
@@ -2083,8 +2319,16 @@ test("cookie card opens on a first visit, closes on a choice and stays closed", 
       },
     },
   };
-  for (const [name, value] of Object.entries(page))
-    Object.defineProperty(globalThis, name, { value, configurable: true });
+  // Swap the page globals in, and put back exactly what was there before.
+  const originals = new Map();
+  for (const [name, value] of Object.entries(page)) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  }
   try {
     await import(new URL("./dist/analytics.mjs", import.meta.url).href);
     const card = ids["analytics-settings"];
@@ -2113,6 +2357,9 @@ test("cookie card opens on a first visit, closes on a choice and stays closed", 
       "accepted"
     );
   } finally {
-    for (const name of Object.keys(page)) delete globalThis[name];
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
   }
 });
