@@ -1,4 +1,6 @@
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
+import { isIos } from "@barrelsgd/pwa-kit/lib/install";
+import { INSTALL_APP_ID } from "@/lib/install-id";
 import type { PairingProblem } from "@/lib/scan-api";
 import { PAIRING_COPY } from "@/lib/scan-outcome";
 
@@ -7,8 +9,17 @@ const PAGE =
 const BUTTON =
   "bg-px-green text-px-ink focus-visible:outline-px-paper min-h-14 hover:opacity-90 w-full rounded-2xl text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] transition-transform duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100";
 
+const INSTALL_BENEFIT =
+  "Add the scanner to your home screen to open it in one tap.";
+
 /** Shown before any pairing: how a phone gets paired. */
 export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
+  // An installed iPhone or iPad app cannot be paired. Pairing is by opening
+  // the pairing link, which the camera opens in Safari; the Home Screen app
+  // keeps its own storage, always starts at "/", and has nowhere to type or
+  // paste a code. So the scanner never offers to install on iPhone or iPad.
+  // (The app runs in the browser only, so the phone can be asked here.)
+  const ios = isIos(navigator.userAgent, navigator.maxTouchPoints);
   return (
     <main className={PAGE}>
       <header className="flex flex-col gap-2">
@@ -43,7 +54,22 @@ export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
         </p>
       </section>
 
-      <InstallHint title="Install the scanner" />
+      {/*
+        The scanner's only install offer, for Android and desktop Chrome, and
+        it is here on purpose: before pairing, and never on the scanning
+        screen, where a card appearing mid-gate would move the controls. So
+        it shows from the first load, not after a scan.
+      */}
+      {ios ? null : (
+        <div className="mt-auto">
+          <InstallHint
+            appId={INSTALL_APP_ID}
+            benefit={INSTALL_BENEFIT}
+            fromFirstLoad
+            title="Install the scanner"
+          />
+        </div>
+      )}
     </main>
   );
 }

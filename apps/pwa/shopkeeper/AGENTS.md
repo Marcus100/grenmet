@@ -60,6 +60,10 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
     (Grenada day, voids subtract), the list, a receipt per row, and a void behind a
     confirmation (own client id, kept until it works).
   - Online only; no offline sales, camera barcode, printer or trust yet.
+- **Install hint** (`install-after-sale.tsx`, #2585): under the receipt of a sale just
+  recorded, below New sale. Mounting there marks the moment of value, so the kit's hint
+  shows only after the first completed sale; "Not now" snoozes 14 days, then 90. It reads
+  nothing from the sale and is no part of `submitSale`, `reconcile` or the stored attempt.
 - **Root** (`src/components/shop-app.tsx`): one screen at a time. The server
   render is a placeholder; the session is read only after mount.
 - Errors (`src/lib/problems.ts`) map to plain sentences. An unexpected error is
@@ -68,7 +72,10 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 
 ## Rules
 
-- **Storage: only `sessionStorage`.** Nothing in `localStorage`, IndexedDB, a
+- **Storage: only `sessionStorage`,** with one exception: the install hint's own record
+  (`pwa-kit.install.shopkeeper` in `localStorage`: a yes or no, two counts and two times;
+  written first when a sale completes, never at sign-in; a snooze must outlive the tab).
+  Nothing else in `localStorage`, and nothing in IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` proves a full
   sign-in writes nothing to `localStorage` or IndexedDB. Stock and device data (later
   slices) need their own decision before they are stored on the phone. The one selling exception is the
