@@ -101,9 +101,11 @@ for (const app of APPS) {
         cors?.split(ENV_LIST_SEPARATOR).includes(origin),
         `${origin} not in CORS`
       );
-      assert.ok(
-        deployment.includes(origin),
-        `${origin} not in docs/deployment.md`
+      const cells = projectRow(app, environment).split("|");
+      assert.equal(
+        cells[5].trim(),
+        origin,
+        "custom domain in docs/deployment.md"
       );
     }
     assert.ok(ports.includes(`\`${app.name}.barrels.gd\``));
@@ -123,10 +125,12 @@ for (const app of APPS) {
   test(`${app.name}: the runbook names each Pages project with its branch and API`, () => {
     for (const environment of ENVIRONMENTS) {
       const row = projectRow(app, environment);
-      assert.ok(row.includes(`\`${environment.branch}\``), row);
-      assert.ok(row.includes(`https://api.${environment.domain}`), row);
-      assert.ok(row.includes(`https://${app.name}.${environment.domain}`), row);
-      assert.ok(row.includes(`apps/pwa/${app.name}/out`), row);
+      // Project, branch, output directory, API address, custom domain, status.
+      const cells = row.split("|").map((cell) => cell.trim());
+      assert.equal(cells[2], `\`${environment.branch}\``, row);
+      assert.equal(cells[3], `\`apps/pwa/${app.name}/out\``, row);
+      assert.equal(cells[4], `\`https://api.${environment.domain}\``, row);
+      assert.equal(cells[5], `https://${app.name}.${environment.domain}`, row);
     }
   });
 

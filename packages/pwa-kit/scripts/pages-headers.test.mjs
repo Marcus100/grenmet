@@ -29,9 +29,12 @@ const HEADERS = [
 ].join("\n");
 
 const NO_ORIGIN = /no connect-src API origin/u;
-const NOT_CONNECTED = /NEXT_PUBLIC_API_URL must be the https origin/u;
-const WRONG_FOR_MAIN = /production branch \(main\) must build against/u;
-const WRONG_FOR_BRANCH = /must not build against the production API/u;
+const NOT_CONNECTED = /NEXT_PUBLIC_API_URL is not set/u;
+const WRONG_FOR_MAIN = /Branch main must build against exactly/u;
+const WRONG_FOR_STAGING = /Branch staging must build against exactly/u;
+const NOT_A_PAGES_BRANCH = /is not built on Pages/u;
+const TEMPLATE_MISMATCH = /public\/_headers allows/u;
+const SPACES = /\s+/u;
 const MISSING = /is missing; run the build first/u;
 
 /** A made-up app folder with a built `out/`. */
@@ -46,6 +49,19 @@ function app(headers = HEADERS) {
 }
 
 const built = (dir) => readFileSync(join(dir, "out/_headers"), "utf8");
+
+/** The sources of `connect-src` in a `_headers` text, as a list. */
+function connectSources(headers) {
+  const policy = headers
+    .split("\n")
+    .find((line) => line.trim().startsWith("Content-Security-Policy:"));
+  const directive = policy
+    .slice(policy.indexOf(":") + 1)
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.split(SPACES)[0] === "connect-src");
+  return directive.split(SPACES).slice(1);
+}
 
 test("only an https address gives an origin", () => {
   assert.equal(httpsOriginOf(`${STAGING}/api/v1`), STAGING);
@@ -64,12 +80,19 @@ test("only an https address gives an origin", () => {
 
 test("a staging build swaps the one API origin and nothing else", () => {
   const out = headersForApi(HEADERS, STAGING);
+  assert.deepEqual(connectSources(out), ["'self'", STAGING]);
+  assert.deepEqual(connectSources(HEADERS), ["'self'", PRODUCTION]);
   assert.equal(apiOriginIn(out), STAGING);
-  assert.equal(
-    out,
-    HEADERS.replace(`'self' ${PRODUCTION};`, `'self' ${STAGING};`)
-  );
-  assert.ok(out.startsWith("# A comment that mentions https://api.barrels.gd"));
+  // Every other line, the comment that names the production API included, is
+  // the same line as before.
+  const before = HEADERS.split("\n");
+  const after = out.split("\n");
+  assert.equal(after.length, before.length);
+  for (const [index, line] of after.entries()) {
+    if (!line.trim().startsWith("Content-Security-Policy:")) {
+      assert.equal(line, before[index]);
+    }
+  }
 });
 
 test("a production or local build leaves the file byte for byte", () => {
@@ -115,11 +138,58 @@ test("a Pages build needs an API and the one that matches its branch", () => {
   assert.equal(problem(PRODUCTION, "main"), null);
   assert.equal(problem(STAGING, "staging"), null);
   assert.match(problem(undefined, "main"), NOT_CONNECTED);
-  assert.match(problem("http://localhost:8000", "staging"), NOT_CONNECTED);
+  assert.match(problem("  ", "staging"), NOT_CONNECTED);
   assert.match(problem(STAGING, "main"), WRONG_FOR_MAIN);
-  assert.match(problem(PRODUCTION, "staging"), WRONG_FOR_BRANCH);
-  assert.match(problem(PRODUCTION, "dev"), WRONG_FOR_BRANCH);
-  assert.match(problem(PRODUCTION, undefined), WRONG_FOR_BRANCH);
+  assert.match(problem(PRODUCTION, "staging"), WRONG_FOR_STAGING);
+  assert.match(problem("http://localhost:8000", "staging"), WRONG_FOR_STAGING);
+  // Only main and staging are built on Pages at all.
+  assert.match(problem(STAGING, "dev"), NOT_A_PAGES_BRANCH);
+  assert.match(problem(PRODUCTION, undefined), NOT_A_PAGES_BRANCH);
+  assert.match(problem(PRODUCTION, "constructor"), NOT_A_PAGES_BRANCH);
+});
+
+test("on Pages the API address must match exactly, never roughly", () => {
+  const problem = (apiUrl, branch) =>
+    pagesBuildProblem({
+      apiUrl,
+      branch,
+      onPages: true,
+      productionOrigin: PRODUCTION,
+    });
+  for (const [value, branch, reason] of [
+    ["https://*", "main", WRONG_FOR_MAIN],
+    ["https://*", "staging", WRONG_FOR_STAGING],
+    ["https://api.barrels.gd.", "main", WRONG_FOR_MAIN],
+    ["https://api.staging.barrels.gd.", "staging", WRONG_FOR_STAGING],
+    ["https://api.barrels.gd; script-src *", "main", WRONG_FOR_MAIN],
+    [
+      "https://api.staging.barrels.gd;evil.example",
+      "staging",
+      WRONG_FOR_STAGING,
+    ],
+    ["https://api.staging.example.test", "staging", WRONG_FOR_STAGING],
+    [
+      "https://api.staging.barrels.gd.example.test",
+      "staging",
+      WRONG_FOR_STAGING,
+    ],
+    ["https://api.barrels.gd/", "main", WRONG_FOR_MAIN],
+    ["https://API.barrels.gd", "main", WRONG_FOR_MAIN],
+  ]) {
+    assert.match(problem(value, branch), reason, `${value} on ${branch}`);
+  }
+  // Surrounding spaces are not part of the value.
+  assert.equal(problem(` ${STAGING} `, "staging"), null);
+  // A template that allows another production API is refused too.
+  assert.match(
+    pagesBuildProblem({
+      apiUrl: PRODUCTION,
+      branch: "main",
+      onPages: true,
+      productionOrigin: "https://api.example.test",
+    }),
+    TEMPLATE_MISMATCH
+  );
 });
 
 test("the export is rewritten in place and the committed file is untouched", () => {
@@ -130,8 +200,7 @@ test("the export is rewritten in place and the committed file is untouched", () 
     NEXT_PUBLIC_API_URL: STAGING,
   });
   assert.equal(origin, STAGING);
-  assert.equal(apiOriginIn(built(dir)), STAGING);
-  assert.ok(!built(dir).includes(`'self' ${PRODUCTION}`));
+  assert.deepEqual(connectSources(built(dir)), ["'self'", STAGING]);
   assert.equal(readFileSync(join(dir, "public/_headers"), "utf8"), HEADERS);
 });
 
@@ -144,9 +213,21 @@ test("a refused build leaves out/_headers as the build wrote it", () => {
         CF_PAGES_BRANCH: "staging",
         NEXT_PUBLIC_API_URL: PRODUCTION,
       }),
-    WRONG_FOR_BRANCH
+    WRONG_FOR_STAGING
   );
   assert.equal(built(dir), HEADERS);
+  for (const value of ["https://*", `${STAGING}.`, `${STAGING};x`]) {
+    assert.throws(
+      () =>
+        finishExport(dir, {
+          CF_PAGES: "1",
+          CF_PAGES_BRANCH: "staging",
+          NEXT_PUBLIC_API_URL: value,
+        }),
+      WRONG_FOR_STAGING
+    );
+    assert.equal(built(dir), HEADERS);
+  }
 });
 
 test("a folder that was not built is refused", () => {
@@ -171,6 +252,6 @@ test("the command exits 1 with the reason, and 0 with the origin it allowed", ()
     NEXT_PUBLIC_API_URL: STAGING,
   });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.ok(ok.stdout.includes(STAGING));
-  assert.equal(apiOriginIn(built(dir)), STAGING);
+  assert.equal(ok.stdout.trim(), `out/_headers allows the API at ${STAGING}`);
+  assert.deepEqual(connectSources(built(dir)), ["'self'", STAGING]);
 });

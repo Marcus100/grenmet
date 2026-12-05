@@ -653,10 +653,11 @@ How a build gets its environment:
   and nothing else. The last build step, `pwa-kit-pages-headers`
   (`packages/pwa-kit/scripts/pages-headers.mjs`), rewrites that one origin in `out/_headers`
   from the same variable, so a staging build may call the staging API only.
-- **Wrong-environment guard.** On Pages (`CF_PAGES=1`) the same step fails the build when
-  the variable is missing or not https, when `main` is built against any API but
-  `https://api.barrels.gd`, and when any other branch is built against it. Local builds are
-  never refused.
+- **Wrong-environment guard.** On Pages (`CF_PAGES=1`) the same step passes two builds
+  only: branch `main` with exactly `https://api.barrels.gd`, and branch `staging` with
+  exactly `https://api.staging.barrels.gd`. The value is compared as text, so a wildcard
+  host, a trailing dot, a path or any other host fails the build, as does a missing value
+  or any other branch. Local builds are never refused.
 - **Caching.** `/_next/static/*` (content-named files) is `immutable` for a year, and
   `/manifest.webmanifest` is `no-cache`. The page keeps the Pages default
   (`max-age=0, must-revalidate`). Neither app has a service worker.
@@ -710,7 +711,9 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
 7. Production, after the change is on `main` and released: repeat steps 2 to 6 with project
    `barrels-<app>`, production branch `main`, `NEXT_PUBLIC_API_URL` =
    `https://api.barrels.gd`, custom domain `<app>.barrels.gd` (CNAME `<app>`), allowlist
-   host `<app>.barrels.gd`, and the production addresses in the checks.
+   host `<app>.barrels.gd`, and the production addresses in the checks. Before the first
+   deploy, confirm in the project's build settings that its production branch is `main`
+   and its preview branches are **None**.
 8. Record it: in the table above write `Live` in the Status cell, set `deployment` to
    `unverified` for that environment in the service catalogue, and update the
    [domain table](#canonical-app-domains) and the allowlist count below.

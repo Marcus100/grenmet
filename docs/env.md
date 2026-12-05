@@ -701,7 +701,7 @@ Static exports with no server and no secret. Each Pages project sets its values 
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Origin of the FastAPI service the app calls. Build time: Next.js writes it into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`src/env.ts`); anything else, or unset, means "not connected" and the app calls nothing. Production projects: `https://api.barrels.gd`; staging projects: `https://api.staging.barrels.gd`. The last build step (`pwa-kit-pages-headers`) writes the same origin into `connect-src` of `out/_headers` |
 | `NODE_VERSION` | `24` in every Pages project (the build step needs Node 24.2 or later and fails loudly on older Node) |
-| `CF_PAGES`, `CF_PAGES_BRANCH` | Set by Cloudflare Pages, never by hand. With `CF_PAGES=1` the build step refuses a missing or non-https `NEXT_PUBLIC_API_URL`, the `main` branch with any API but production, and any other branch with the production API |
+| `CF_PAGES`, `CF_PAGES_BRANCH` | Set by Cloudflare Pages, never by hand. With `CF_PAGES=1` the build step passes only branch `main` with exactly `https://api.barrels.gd` and branch `staging` with exactly `https://api.staging.barrels.gd`; a missing value, any other value (compared as text) and any other branch fail the build |
 
 ### Babydoll web (`apps/web/babydoll`, static)
 

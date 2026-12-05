@@ -9,12 +9,13 @@
 // nothing else. A production build is byte-identical to the committed file.
 //
 // On Cloudflare Pages (CF_PAGES=1) it also refuses a build that would go live
-// broken or pointed at the wrong environment:
-//   - no usable NEXT_PUBLIC_API_URL: the app would open "not connected";
-//   - the production branch (`main`) with any API but the one in
-//     `public/_headers`;
-//   - any other branch with the production API.
-// Local builds are never refused. No value here is a secret: the API origin is
+// broken or pointed at the wrong environment. Only two builds pass, and the
+// value must match character for character (no wildcard, trailing dot, path
+// or other host):
+//   - branch `main` with the production API;
+//   - branch `staging` with the staging API.
+// Any other branch, and a missing value, is refused. Local builds are never
+// refused. No value here is a secret: the API origin is
 // written into the browser bundle by the build anyway.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,6 +31,12 @@ if (typeof import.meta.main !== "boolean") {
 
 /** The branch every Pages production project builds. */
 export const PRODUCTION_BRANCH = "main";
+
+/** The one API origin each Pages branch may build against. */
+export const PAGES_API_ORIGINS = Object.freeze({
+  main: "https://api.barrels.gd",
+  staging: "https://api.staging.barrels.gd",
+});
 
 const CONNECT_SRC = /(connect-src 'self') (https:\/\/[^\s;]+)/u;
 
@@ -84,15 +91,22 @@ export function pagesBuildProblem({
   if (!onPages) {
     return null;
   }
-  const origin = httpsOriginOf(apiUrl);
-  if (origin === null) {
-    return "NEXT_PUBLIC_API_URL must be the https origin of the API. Set it in the Pages project's variables; without it the app opens as not connected.";
+  const branches = Object.keys(PAGES_API_ORIGINS);
+  if (!(typeof branch === "string" && branches.includes(branch))) {
+    return `Branch ${branch || "(unknown)"} is not built on Pages. Only ${branches.join(" and ")} are.`;
   }
-  if (branch === PRODUCTION_BRANCH && origin !== productionOrigin) {
-    return `The production branch (${PRODUCTION_BRANCH}) must build against ${productionOrigin}, not ${origin}.`;
+  const expected = PAGES_API_ORIGINS[branch];
+  if (PAGES_API_ORIGINS[PRODUCTION_BRANCH] !== productionOrigin) {
+    return `public/_headers allows ${productionOrigin}, but the production API is ${PAGES_API_ORIGINS[PRODUCTION_BRANCH]}.`;
   }
-  if (branch !== PRODUCTION_BRANCH && origin === productionOrigin) {
-    return `Branch ${branch || "(unknown)"} must not build against the production API ${productionOrigin}. Only ${PRODUCTION_BRANCH} may.`;
+  const value = apiUrl?.trim();
+  if (!value) {
+    return `NEXT_PUBLIC_API_URL is not set. Branch ${branch} must build against ${expected}; without it the app opens as not connected.`;
+  }
+  // Exact text, never a parsed or normalised form: a wildcard host, a trailing
+  // dot or a stray character must not reach the policy.
+  if (value !== expected) {
+    return `Branch ${branch} must build against exactly ${expected}. NEXT_PUBLIC_API_URL is ${JSON.stringify(value)}.`;
   }
   return null;
 }
