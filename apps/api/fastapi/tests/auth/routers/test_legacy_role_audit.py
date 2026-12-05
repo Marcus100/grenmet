@@ -239,3 +239,41 @@ async def test_legacy_create_and_update_roll_back_with_a_failed_entry(
     still = await db_async.get(Role, role_id)
     assert still is not None and still.description == "to be removed"
     assert await _entries(db_async, role_id) == []
+
+
+async def test_a_duplicate_name_on_legacy_create_is_409_without_an_entry(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    """Pinned (#2699): the unique violation is answered by the shared 409 handler."""
+    _, headers = await mfa_admin()
+    _, taken = await _new_role(db_async)
+
+    duplicate = await async_client.post(LEGACY, headers=headers, json={"name": taken})
+
+    assert duplicate.status_code == 409, duplicate.text
+    db_async.expire_all()
+    assert (
+        len(list(await db_async.scalars(select(Role).where(Role.name == taken)))) == 1
+    )
+    assert (
+        await db_async.scalar(
+            select(AuditEntry.id).where(AuditEntry.action == "role_create")
+        )
+    ) is None
+
+
+async def test_a_duplicate_name_on_legacy_update_is_409_without_an_entry(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
+) -> None:
+    _, headers = await mfa_admin()
+    _, taken = await _new_role(db_async)
+    role_id, name = await _new_role(db_async)
+
+    duplicate = await async_client.patch(
+        f"{LEGACY}/{role_id}", headers=headers, json={"name": taken}
+    )
+
+    assert duplicate.status_code == 409, duplicate.text
+    assert await _entries(db_async, role_id) == []
+    kept = await db_async.get(Role, role_id)
+    assert kept is not None and kept.name == name

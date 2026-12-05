@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth import eligibility
 from src.auth import service as auth_service
 from src.auth.models import (
@@ -111,6 +112,41 @@ async def _released(db: AsyncSession, user: User) -> bool:
     return not await _has_role(db, user) and not await _printix_sessions(db, user)
 
 
+Removal = tuple[uuid.UUID | None, str, dict[str, tuple[object, object]]]
+
+
+async def _role_removals(db: AsyncSession, org: PlatformOrganisation) -> list[Removal]:
+    """Each sign-in role removal on the organisation's record (#2699): the actor, the
+    person and the recorded change."""
+    rows = await db.scalars(
+        select(AuditEntry)
+        .where(
+            AuditEntry.entity_type == "platform_organisation",
+            AuditEntry.entity_id == org.id,
+            AuditEntry.record_type == "user_role",
+            AuditEntry.action == "printix_role_removed",
+        )
+        .order_by(AuditEntry.record_id)
+        .execution_options(populate_existing=True)
+    )
+    return [
+        (
+            row.actor_user_id,
+            row.record_id,
+            {c["field"]: (c["old"], c["new"]) for c in row.changes},
+        )
+        for row in rows
+    ]
+
+
+def _removal(actor_id: uuid.UUID | None, user: User) -> Removal:
+    return (
+        actor_id,
+        str(user.id),
+        {"role": ("printix-member", None), "target_user_id": (None, str(user.id))},
+    )
+
+
 # --- Members: removal -------------------------------------------------------------
 
 
@@ -130,6 +166,7 @@ async def test_removing_a_member_takes_the_role_and_ends_sessions(
     )
 
     assert await _released(db_async, user)
+    assert await _role_removals(db_async, org) == [_removal(owner.id, user)]
 
 
 async def test_the_barrels_admin_removal_takes_the_role(
@@ -144,6 +181,7 @@ async def test_the_barrels_admin_removal_takes_the_role(
     )
 
     assert await _released(db_async, user)
+    assert await _role_removals(db_async, org) == [_removal(admin.id, user)]
 
 
 async def test_removal_keeps_the_role_while_another_organisation_gives_access(
@@ -161,6 +199,7 @@ async def test_removal_keeps_the_role_while_another_organisation_gives_access(
     )
 
     assert await _has_role(db_async, user)
+    assert await _role_removals(db_async, org_a) == []
 
 
 async def test_removal_leaves_a_role_given_by_hand_alone(
@@ -217,6 +256,8 @@ async def test_removing_a_grantor_takes_the_role_of_whoever_their_grant_supporte
     )
 
     assert await _released(db_async, recipient)
+    # Recorded for the recipient; the removed manager never held the role.
+    assert await _role_removals(db_async, org) == [_removal(owner.id, recipient)]
 
 
 async def test_only_people_who_lost_access_are_touched(
@@ -315,6 +356,10 @@ async def test_deleting_a_grantors_account_takes_their_recipients_role(
     await db_async.commit()
 
     assert await _released(db_async, recipient)
+    # Recorded for the recipient only: not the deleted account, not the keeper.
+    assert [r[1:] for r in await _role_removals(db_async, org)] == [
+        _removal(None, recipient)[1:]
+    ]
     assert await _has_role(db_async, keeper)
     assert len(await _printix_sessions(db_async, keeper)) == 1
 
@@ -338,6 +383,7 @@ async def test_revoking_the_last_bundle_through_the_org_route_takes_the_role(
     )
 
     assert await _released(db_async, user)
+    assert await _role_removals(db_async, org) == [_removal(owner.id, user)]
 
 
 async def test_revoking_one_bundle_keeps_the_role_when_another_remains(
@@ -383,6 +429,7 @@ async def test_demoting_an_admin_takes_the_role(db_async: AsyncSession) -> None:
     )
 
     assert await _released(db_async, user)
+    assert await _role_removals(db_async, org) == [_removal(owner.id, user)]
 
 
 async def test_demoting_an_admin_who_keeps_a_bundle_keeps_the_role(
@@ -425,6 +472,9 @@ async def test_switching_printix_off_takes_the_role_of_its_holders(
 
     assert await _released(db_async, user)
     assert await _released(db_async, owner)
+    assert sorted(r[1:] for r in await _role_removals(db_async, org)) == sorted(
+        _removal(None, person)[1:] for person in (user, owner)
+    )
 
 
 async def test_switching_another_app_off_leaves_the_role(
