@@ -352,6 +352,20 @@ class HeldUsername(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class UsernameRename(Base):
+    """The original username of an account the migration renamed because it clashed with
+    another ignoring case (#2680). Kept so the rename can be reversed."""
+
+    __tablename__ = "username_rename"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    original_username: Mapped[str] = mapped_column(String(255))
+    renamed_to: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class RolePermissionLink(Base):
     __tablename__ = "role_permission"
 

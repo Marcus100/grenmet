@@ -306,7 +306,7 @@ async def test_administrator_created_password_survives_the_owners_code(
         session=db_async,
         user_create=UserCreate(
             email=admin_made,
-            username="adminmade",
+            username="madeby.ada",
             password="admin-set-password-1",
             first_name="Admin",
             last_name="Made",

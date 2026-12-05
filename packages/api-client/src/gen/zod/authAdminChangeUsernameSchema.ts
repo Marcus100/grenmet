@@ -7,6 +7,7 @@ import * as z from "zod";
 import { adminUsernameChangeSchema } from "./adminUsernameChangeSchema.js";
 import { adminUsernameResultSchema } from "./adminUsernameResultSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 
 export const authAdminChangeUsernamePathUserIdSchema = z.uuid();
 
@@ -32,6 +33,11 @@ export const authAdminChangeUsernameStatus422Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authAdminChangeUsernameStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const authAdminChangeUsernameResponseSchema =
   authAdminChangeUsernameStatus200Schema;
 
@@ -41,6 +47,7 @@ export const authAdminChangeUsernameErrorSchema = z.union([
   authAdminChangeUsernameStatus404Schema,
   authAdminChangeUsernameStatus409Schema,
   authAdminChangeUsernameStatus422Schema,
+  authAdminChangeUsernameStatus429Schema,
 ]);
 
 export const authAdminChangeUsernameBodySchema = adminUsernameChangeSchema;

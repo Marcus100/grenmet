@@ -177,7 +177,7 @@ async def _unique_username(session: AsyncSession, email: str) -> str:
         taken = await session.scalar(
             select(User.id).where(func.lower(User.username) == candidate)
         )
-        if taken is None:
+        if taken is None and not usernames.is_reserved(candidate):
             return candidate
     return f"member_{uuid.uuid4().hex[:12]}"
 

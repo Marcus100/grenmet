@@ -19,6 +19,7 @@ import type {
   AuthAdminChangeUsernameStatus404,
   AuthAdminChangeUsernameStatus409,
   AuthAdminChangeUsernameStatus422,
+  AuthAdminChangeUsernameStatus429,
 } from "../models/AuthAdminChangeUsername.js";
 
 export const authAdminChangeUsernameMutationKey = () =>
@@ -38,6 +39,7 @@ export function authAdminChangeUsernameMutationOptions<TContext = unknown>(
       | AuthAdminChangeUsernameStatus404
       | AuthAdminChangeUsernameStatus409
       | AuthAdminChangeUsernameStatus422
+      | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
     TContext
@@ -69,6 +71,7 @@ export function useAuthAdminChangeUsername<TContext>(
         | AuthAdminChangeUsernameStatus404
         | AuthAdminChangeUsernameStatus409
         | AuthAdminChangeUsernameStatus422
+        | AuthAdminChangeUsernameStatus429
       >,
       AuthAdminChangeUsernameOptions,
       TContext
@@ -93,6 +96,7 @@ export function useAuthAdminChangeUsername<TContext>(
       | AuthAdminChangeUsernameStatus404
       | AuthAdminChangeUsernameStatus409
       | AuthAdminChangeUsernameStatus422
+      | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
     TContext
@@ -106,6 +110,7 @@ export function useAuthAdminChangeUsername<TContext>(
       | AuthAdminChangeUsernameStatus404
       | AuthAdminChangeUsernameStatus409
       | AuthAdminChangeUsernameStatus422
+      | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
     TContext
@@ -124,6 +129,7 @@ export function useAuthAdminChangeUsername<TContext>(
       | AuthAdminChangeUsernameStatus404
       | AuthAdminChangeUsernameStatus409
       | AuthAdminChangeUsernameStatus422
+      | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
     TContext

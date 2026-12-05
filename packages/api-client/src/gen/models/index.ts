@@ -214,6 +214,7 @@ export type {
   AuthAdminChangeUsernameStatus404,
   AuthAdminChangeUsernameStatus409,
   AuthAdminChangeUsernameStatus422,
+  AuthAdminChangeUsernameStatus429,
 } from "./AuthAdminChangeUsername.js";
 export type {
   AuthAdminCreateRoleBody,

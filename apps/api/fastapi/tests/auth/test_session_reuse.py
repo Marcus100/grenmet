@@ -824,9 +824,7 @@ async def test_a_repeated_deferral_for_the_same_live_end_is_still_deduped(
     assert len(await queued_chain_ends(db_async)) == 1
 
 
-async def test_a_dead_row_does_not_block_a_new_deferral(
-    async_client, db_async, clock
-):
+async def test_a_dead_row_does_not_block_a_new_deferral(async_client, db_async, clock):
     user = await make_user(db_async)
     old = await start_session(db_async, user)
     successor = (await refresh(async_client, old)).json()["session_token"]
@@ -875,7 +873,5 @@ async def test_a_purged_base_row_does_not_swallow_the_next_deferral(
 
     await sessions._defer_chain_end(session=db_async, replayed_id=replayed.id)
 
-    pending = [
-        r for r in await queued_chain_ends(db_async) if r.status == "pending"
-    ]
+    pending = [r for r in await queued_chain_ends(db_async) if r.status == "pending"]
     assert [r.dedupe_key for r in pending] == [f"{base_key}:2"]

@@ -93,7 +93,7 @@ async def test_supervisor_cannot_update_other_department(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"sup_{random_lower_string()}",
+            username=f"sup_{random_lower_string()[:12]}",
             password="password123",
             first_name="Dept",
             last_name="Supervisor",
@@ -103,7 +103,7 @@ async def test_supervisor_cannot_update_other_department(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"emp_{random_lower_string()}",
+            username=f"emp_{random_lower_string()[:12]}",
             password="password123",
             first_name="Dept",
             last_name="Employee",
@@ -180,7 +180,7 @@ async def test_read_employment_admin(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"empread_{random_lower_string()}",
+            username=f"empread_{random_lower_string()[:12]}",
             password="password123",
             first_name="Read",
             last_name="Employment",

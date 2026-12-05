@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,8 +43,9 @@ SUGGESTION_COUNT = 5
 
 _FORMAT = re.compile(r"^[a-z][a-z0-9._]{2,29}$")
 
-#: Names nobody may choose. A name is also refused when it equals one of these once the
-#: dots and underscores are removed, so ``ad.min`` and ``sup_port`` do not slip past.
+#: Names nobody may choose, as the whole name or as one dot/underscore-separated
+#: part (``support.team``, ``barrels_support``). Digit and letter look-alikes are folded
+#: first (see ``_variants``).
 RESERVED: frozenset[str] = frozenset(
     {
         "abuse",
@@ -52,37 +54,49 @@ RESERVED: frozenset[str] = frozenset(
         "accounts",
         "admin",
         "administrator",
+        "airport",
         "anonymous",
         "api",
         "auth",
+        "babydoll",
         "barrels",
         "barrelsgd",
         "billing",
         "bookings",
+        "cms",
         "contact",
         "deleted",
+        "docs",
+        "elections",
         "events",
+        "finance",
         "gaa",
         "gms",
         "grenada",
         "help",
         "hostmaster",
+        "hr",
         "info",
         "login",
         "logout",
         "mail",
+        "mbia",
         "me",
         "moderator",
         "noreply",
         "null",
         "official",
         "owner",
+        "payroll",
         "postmaster",
+        "printix",
         "root",
         "security",
+        "signal",
         "signin",
         "signup",
         "staff",
+        "stripe",
         "superuser",
         "support",
         "system",
@@ -92,9 +106,42 @@ RESERVED: frozenset[str] = frozenset(
         "users",
         "webmaster",
         "weather",
+        "wipay",
         "www",
     }
 )
+
+#: Longer names that also may not start or end a username (``admin1``, ``sysadmin``,
+#: ``supportdesk``): the ones people use to pass for Barrels or its staff. Short words
+#: such as ``me`` or ``team`` are only refused whole or as a separated part, or
+#: ordinary names would be caught.
+IMPERSONATION: frozenset[str] = frozenset(
+    {
+        "admin",
+        "administrator",
+        "babydoll",
+        "barrels",
+        "barrelsgd",
+        "billing",
+        "elections",
+        "finance",
+        "hostmaster",
+        "moderator",
+        "official",
+        "payroll",
+        "postmaster",
+        "printix",
+        "security",
+        "stripe",
+        "superuser",
+        "support",
+        "webmaster",
+        "wipay",
+    }
+)
+
+_LOOK_ALIKES = str.maketrans({"0": "o", "3": "e", "5": "s"})
+_TRAILING_DIGITS = re.compile(r"\d+$")
 
 UsernameState = Literal["first", "fix", "locked"]
 
@@ -113,8 +160,28 @@ def normalise(raw: str) -> str:
     return raw.strip().lower()
 
 
+def _variants(text: str) -> set[str]:
+    """The name as written plus its look-alike readings: 0/o, 3/e, 5/s, 1 as l or i,
+    rn/m and vv/w."""
+    folded = text.translate(_LOOK_ALIKES)
+    found = {text}
+    for one in ("l", "i"):
+        found.add(folded.replace("1", one).replace("rn", "m").replace("vv", "w"))
+    return found
+
+
 def is_reserved(name: str) -> bool:
-    return name in RESERVED or name.replace(".", "").replace("_", "") in RESERVED
+    for variant in _variants(name):
+        compact = variant.replace(".", "").replace("_", "")
+        parts = {p for p in re.split(r"[._]", variant) if p}
+        parts |= {_TRAILING_DIGITS.sub("", p) for p in parts}
+        if compact in RESERVED or parts & RESERVED:
+            return True
+        if any(
+            compact.startswith(word) or compact.endswith(word) for word in IMPERSONATION
+        ):
+            return True
+    return False
 
 
 def is_well_formed(name: str) -> bool:
@@ -211,14 +278,20 @@ async def _hold_old_name(
     old_lower = old.lower()
     if old_lower == new_lower or placeholders.is_placeholder_username(old):
         return
+    held_until = now + timedelta(days=HOLD_DAYS)
+    # One statement, so two requests holding the same name cannot collide.
     await session.execute(
-        delete(HeldUsername).where(HeldUsername.username_lower == old_lower)
-    )
-    session.add(
-        HeldUsername(
+        pg_insert(HeldUsername)
+        .values(
+            id=uuid.uuid4(),
             username_lower=old_lower,
             user_id=user_id,
-            held_until=now + timedelta(days=HOLD_DAYS),
+            held_until=held_until,
+            created_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=["username_lower"],
+            set_={"user_id": user_id, "held_until": held_until, "created_at": now},
         )
     )
 
@@ -245,7 +318,7 @@ async def _audit(
         record_id=str(target_id),
         action=action,
         changes=changes,
-        sensitive=frozenset({"reason"}),
+        sensitive=frozenset({"username", "reason"}),
     )
 
 
@@ -259,10 +332,37 @@ async def _commit(session: AsyncSession, user: User) -> None:
     await session.refresh(user)
 
 
+async def _lock(session: AsyncSession, user: User) -> None:
+    """Lock the account row and re-read the fields the decision depends on, so two
+    requests for the same account are decided one after the other, not on stale state."""
+    await session.refresh(
+        user,
+        attribute_names=["username", "username_chosen_at", "username_change_count"],
+        with_for_update=True,
+    )
+
+
+async def require_creatable(
+    session: AsyncSession, raw: str, *, bootstrap: bool = False
+) -> str:
+    """Check a username for a new account (sign-up paths, staff create, activation) and
+    return the stored form. Same rules as a choice: format, reserved words, held names
+    and case-insensitive clashes. ``bootstrap`` (the first superuser seed only) skips
+    the format and reserved checks, never the held-name and clash checks."""
+    name = normalise(raw)
+    if placeholders.is_placeholder_username(name):
+        raise AppException("That username can't be used. Choose another.", 422)
+    if not bootstrap:
+        check_rules(name)
+    await _require_available(session, name, user_id=uuid.uuid4(), now=utc_now())
+    return name
+
+
 async def choose_own(*, session: AsyncSession, user: User, raw: str) -> User:
     """The person's own choice: the free first one, or the one fix inside 14 days."""
     name = normalise(raw)
     check_rules(name)
+    await _lock(session, user)
     now = utc_now()
     state = change_state(user, now=now)
     if state.state == "locked":
@@ -296,6 +396,7 @@ async def admin_change(
     check_rules(name)
     if placeholders.is_placeholder_username(user.username):
         raise AppException("That account has been deleted.", 409)
+    await _lock(session, user)
     now = utc_now()
     old = user.username
     if name == old:

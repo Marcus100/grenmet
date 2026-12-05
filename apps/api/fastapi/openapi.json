@@ -4080,11 +4080,29 @@
             }
           },
           "403": {
-            "description": "Missing user.username.change, or a fresh step-up is needed",
+            "description": "Missing user.username.change, a fresh step-up is needed, the target is a superuser and the caller is not, or it is the caller's own account",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many username changes; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminchangeusername"
                 }
               }
             }

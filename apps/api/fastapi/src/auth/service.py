@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
@@ -36,10 +37,11 @@ from src.auth.lockout import (
     reset_sign_in,
     sign_in_locked,
 )
-from src.auth.models import Session as AuthSession
 from src.auth.models import (
+    HeldUsername,
     User,
 )
+from src.auth.models import Session as AuthSession
 from src.auth.roles import (
     count_role_assignments_for_role,
     create_permission,
@@ -165,20 +167,36 @@ def create_user_sync(*, session: SQLAlchemySession, user_create: UserCreate) -> 
     return db_obj
 
 
-async def create_user(*, session: AsyncSession, user_create: UserCreate) -> User:
-    """Create a new user with hashed password."""
+async def create_user(
+    *, session: AsyncSession, user_create: UserCreate, bootstrap: bool = False
+) -> User:
+    """Create a new user with hashed password. The username follows the choice rules
+    (format, reserved, held, case-insensitive); only the first-superuser seed passes
+    ``bootstrap=True`` to skip format and reserved (#2680)."""
     placeholders.require_usable_identity(
         email=user_create.email, username=user_create.username
     )
+    username = await usernames.require_creatable(
+        session, user_create.username, bootstrap=bootstrap
+    )
     hashed_password = await get_password_hash_async(user_create.password)
     db_obj = User(
-        **user_create.model_dump(exclude={"password"}),
+        **{
+            **user_create.model_dump(exclude={"password"}),
+            "username": username,
+        },
         hashed_password=hashed_password,
     )
     if auth_settings.ENVIRONMENT != "local":
         db_obj.email_verification_required = True
     session.add(db_obj)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise AppException(
+            "An account already uses that username or email.", 409
+        ) from error
     await session.refresh(db_obj)
     logger.info(
         "User created", extra={"user_id": str(db_obj.id), "email": db_obj.email}
@@ -265,11 +283,16 @@ async def update_user_me(
     user_data = user_in.model_dump(
         exclude_unset=True, exclude={"current_password", "email_code"}
     )
-    # The username follows the choice rules (format, window, held names), not a plain
-    # field write (#2680). Checked first so a refused name changes nothing else.
+    # A username is never changed here (#2680): PUT /auth/users/me/username decides
+    # the choice, the 14-day fix and the lock. A save that echoes the current name is
+    # ignored, so it never spends the free choice or trips the lock.
     new_username = user_data.pop("username", None)
-    if new_username is not None:
-        usernames.check_rules(usernames.normalise(new_username))
+    if new_username is not None and (
+        usernames.normalise(new_username) != current_user.username.lower()
+    ):
+        raise AppException(
+            "Change your username with PUT /auth/users/me/username.", 400
+        )
     if changes_email:
         old_email = current_user.email
         await ensure_email_change_allowed(session=session, user=current_user)
@@ -285,8 +308,6 @@ async def update_user_me(
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
-    if new_username is not None:
-        await usernames.choose_own(session=session, user=current_user, raw=new_username)
     return current_user
 
 
@@ -644,6 +665,8 @@ async def delete_user(
     audit.set_actor(session, actor_id)
     # Outstanding activation/sign-in challenges must not outlive the account.
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user_id))
+    # The person's old usernames are no longer held for them (#2680).
+    await session.execute(delete(HeldUsername).where(HeldUsername.user_id == user_id))
     # The photo row is removed here (no cascade now); its stored files go after commit.
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None

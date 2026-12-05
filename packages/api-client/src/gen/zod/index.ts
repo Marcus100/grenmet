@@ -211,6 +211,7 @@ export {
   authAdminChangeUsernameStatus404Schema,
   authAdminChangeUsernameStatus409Schema,
   authAdminChangeUsernameStatus422Schema,
+  authAdminChangeUsernameStatus429Schema,
 } from "./authAdminChangeUsernameSchema.js";
 export {
   authAdminCreateRoleBodySchema,

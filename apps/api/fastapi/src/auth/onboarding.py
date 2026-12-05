@@ -9,7 +9,8 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
@@ -24,6 +25,7 @@ from src.auth import (
     sign_in_setup,
     superuser_mfa,
     totp,
+    usernames,
 )
 from src.auth.config import auth_settings
 from src.auth.models import Session as LoginSession
@@ -90,15 +92,11 @@ async def create_account(
 ) -> User:
     require_administrator(actor)
     placeholders.require_usable_identity(email=body.email, username=body.username)
-    if await session.scalar(
-        select(User.id).where(
-            (User.email == body.email)
-            | (func.lower(User.username) == body.username.strip().lower())
-        )
-    ):
+    username = await usernames.require_creatable(session, body.username)
+    if await session.scalar(select(User.id).where(User.email == body.email)):
         raise AppException("An account already uses that email or username", 409)
     user = User(
-        **body.model_dump(),
+        **{**body.model_dump(), "username": username},
         hashed_password=await get_password_hash_async(secrets.token_urlsafe(48)),
         password_setup_pending=True,
         email_verification_required=True,
@@ -107,7 +105,13 @@ async def create_account(
         is_superuser=False,
     )
     session.add(user)
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError as error:
+        await session.rollback()
+        raise AppException(
+            "An account already uses that email or username", 409
+        ) from error
     await record(session, actor.id, user.id, "created")
     await session.commit()
     await session.refresh(user)

@@ -6,6 +6,7 @@
 import type { AdminUsernameChange } from "./AdminUsernameChange.js";
 import type { AdminUsernameResult } from "./AdminUsernameResult.js";
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 
 export type AuthAdminChangeUsernamePath = {
   /**
@@ -48,6 +49,8 @@ export type AuthAdminChangeUsernameStatus409 = ApiError;
  */
 export type AuthAdminChangeUsernameStatus422 = ApiError;
 
+export type AuthAdminChangeUsernameStatus429 = ApiError | ErrorMessage;
+
 export type AuthAdminChangeUsernameBody = AdminUsernameChange;
 
 export type AuthAdminChangeUsernameOptions = {
@@ -64,6 +67,7 @@ export type AuthAdminChangeUsernameResponses = {
   "404": AuthAdminChangeUsernameStatus404;
   "409": AuthAdminChangeUsernameStatus409;
   "422": AuthAdminChangeUsernameStatus422;
+  "429": AuthAdminChangeUsernameStatus429;
 };
 
 /**

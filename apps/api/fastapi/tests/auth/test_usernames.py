@@ -324,31 +324,40 @@ async def test_a_person_can_go_back_to_their_own_held_name(
     assert back.json()["state"] == "locked"
 
 
-async def test_the_legacy_profile_route_follows_the_same_rules(
+async def test_the_legacy_profile_route_never_changes_a_username(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
+    user.username = "kezia.m"
+    await db_async.commit()
     me = "/api/v1/auth/users/me"
 
-    reserved = await async_client.patch(
-        me, headers=headers_for(user), json={"username": "admin"}
+    other = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "legacy.route"}
     )
-    assert reserved.status_code == 422, reserved.text
+    assert other.status_code == 400, other.text
+    assert "PUT /auth/users/me/username" in other.json()["detail"]
 
-    ok = await async_client.patch(
-        me, headers=headers_for(user), json={"username": "Legacy.Route"}
+    # A save that echoes the current name changes nothing and spends nothing.
+    echo = await async_client.patch(
+        me,
+        headers=headers_for(user),
+        json={"username": "Kezia.M", "first_name": "Kezia"},
     )
-    assert ok.status_code == 200, ok.text
-    assert ok.json()["username"] == "legacy.route"
+    assert echo.status_code == 200, echo.text
+    await db_async.refresh(user)
+    assert user.username == "kezia.m"
+    assert user.username_chosen_at is None
+    assert user.first_name == "Kezia"
 
-    again = await async_client.patch(
-        me, headers=headers_for(user), json={"username": "legacy.fix"}
+    # And it never trips the lock of a person whose name is locked.
+    assert (await _choose(async_client, user, "kezia.mi")).status_code == 200
+    assert (await _choose(async_client, user, "kezia.mit")).status_code == 200
+    assert (await _choose(async_client, user, "kezia.mitc")).status_code == 403
+    locked_echo = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "kezia.mit"}
     )
-    assert again.status_code == 200, again.text
-    third = await async_client.patch(
-        me, headers=headers_for(user), json={"username": "legacy.third"}
-    )
-    assert third.status_code == 403, third.text
+    assert locked_echo.status_code == 200, locked_echo.text
 
 
 # Support (admin) --------------------------------------------------------------
@@ -451,7 +460,7 @@ async def test_a_superuser_holds_the_key_too(
     changed = await async_client.patch(
         _admin_url(target),
         headers=headers_for(admin),
-        json={"username": "by.superuser", "reason": "Support request"},
+        json={"username": "by.boss.ada", "reason": "Support request"},
     )
 
     assert changed.status_code == 200, changed.text
@@ -515,13 +524,13 @@ async def test_nobody_can_change_or_read_another_persons_username(
         headers=headers_for(mallory),
         json={"username": "mallory.owns"},
     )
-    own = await _choose(async_client, mallory, "mallory.me")
+    own = await _choose(async_client, mallory, "mallory.x")
     anonymous = await async_client.put(ME, json={"username": "no.token"})
 
     assert by_admin_route.status_code == 403
     assert by_users_route.status_code == 403
     assert own.status_code == 200
-    assert own.json()["username"] == "mallory.me"
+    assert own.json()["username"] == "mallory.x"
     assert anonymous.status_code == 401
     victim = await db_async.get(User, victim_id)
     assert victim is not None
@@ -541,3 +550,316 @@ async def test_new_sign_ups_get_a_name_that_follows_the_rules(
     for email in ("Kezia.M@example.com", "1234@example.com", "admin@example.com"):
         name = await app_service._unique_username(db_async, email)
         usernames.check_rules(name)
+
+
+# Look-alikes and impersonation ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "admin1",
+        "adm1n",
+        "supp0rt",
+        "support.team",
+        "barrels_support",
+        "gms.admin",
+        "sysadmin",
+        "arnin.hr",
+        "paYroll",
+        "wipay.help",
+        "cms",
+        "staff",
+        "official.ada",
+        "5upport",
+        "adrnin",
+        "bookings_team",
+    ],
+)
+def test_impersonating_names_are_refused(name: str) -> None:
+    with pytest.raises(AppException) as refused:
+        usernames.check_rules(usernames.normalise(name))
+    assert refused.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "name", ["ada.lovelace", "teamwork", "kezia_m", "melissa", "rhonda.s", "mum"]
+)
+def test_ordinary_names_still_pass(name: str) -> None:
+    usernames.check_rules(name)
+
+
+# Every write goes through the rules --------------------------------------------
+
+
+async def test_the_staff_create_route_applies_the_rules(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await make_user(db_async, superuser=True)
+    other = await make_user(db_async)
+    other.username = "Taken.Name"
+    db_async.add(
+        HeldUsername(
+            username_lower="held.name",
+            user_id=other.id,
+            held_until=utc_now() + timedelta(days=3),
+        )
+    )
+    await db_async.commit()
+    base = {
+        "password": "a-long-enough-pass-1",
+        "first_name": "New",
+        "last_name": "Person",
+    }
+
+    async def create(username: str, email: str) -> httpx.Response:
+        return await async_client.post(
+            "/api/v1/auth/users",
+            headers=headers_for(admin),
+            json={**base, "username": username, "email": email},
+        )
+
+    assert (await create("support1", "a1@example.com")).status_code == 422
+    assert (await create("bad name", "a2@example.com")).status_code == 422
+    assert (await create("taken.name", "a3@example.com")).status_code == 409
+    assert (await create("held.name", "a4@example.com")).status_code == 409
+    ok = await create("New.Person", "a5@example.com")
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["username"] == "new.person"
+    again = await create("NEW.person", "a6@example.com")
+    assert again.status_code == 409
+
+
+async def test_a_unique_index_violation_on_create_is_a_409_not_a_500(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth import service
+    from src.auth.schemas import UserCreate
+
+    existing = await make_user(db_async)
+    existing.username = "race.name"
+    await db_async.commit()
+
+    async def skip_check(*_args: object, **_kwargs: object) -> str:
+        return "Race.Name".lower()
+
+    monkeypatch.setattr(usernames, "require_creatable", skip_check)
+    with pytest.raises(AppException) as clash:
+        await service.create_user(
+            session=db_async,
+            user_create=UserCreate(
+                email="race@example.com",
+                username="race.name",
+                password="a-long-enough-pass-1",
+                first_name="R",
+                last_name="N",
+            ),
+        )
+    assert clash.value.status_code == 409
+
+
+async def test_activation_create_applies_the_rules(db_async: AsyncSession) -> None:
+    from src.auth import onboarding
+    from src.auth.onboarding_schemas import ActivationAccountCreate
+
+    admin = await make_user(db_async, superuser=True)
+    for name, code in (("support.desk", 422), ("Fine.Name", None)):
+        body = ActivationAccountCreate(
+            email=f"{name}@example.com", username=name, first_name="A", last_name="B"
+        )
+        if code:
+            with pytest.raises(AppException) as refused:
+                await onboarding.create_account(db_async, admin, body)
+            assert refused.value.status_code == code
+        else:
+            created = await onboarding.create_account(db_async, admin, body)
+            assert created.username == "fine.name"
+    clash = ActivationAccountCreate(
+        email="other@example.com", username="FINE.name", first_name="A", last_name="B"
+    )
+    with pytest.raises(AppException) as taken:
+        await onboarding.create_account(db_async, admin, clash)
+    assert taken.value.status_code == 409
+
+
+async def test_account_deletion_releases_the_held_names(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.auth import service
+
+    user = await make_user(db_async)
+    user.username = "old.handle"
+    await db_async.commit()
+    assert (await _choose(async_client, user, "new.handle")).status_code == 200
+    assert await db_async.scalar(select(HeldUsername)) is not None
+
+    await service.delete_user(session=db_async, user=user)
+
+    assert await db_async.scalar(select(HeldUsername)) is None
+
+
+# Support route limits --------------------------------------------------------
+
+
+async def test_support_cannot_rename_a_superuser_or_itself(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    agent = await _support_agent(db_async)
+    boss = await make_user(db_async, superuser=True)
+    boss_name = boss.username
+
+    on_boss = await async_client.patch(
+        _admin_url(boss),
+        headers=headers_for(agent),
+        json={"username": "boss.renamed", "reason": "Not allowed to"},
+    )
+    on_self = await async_client.patch(
+        _admin_url(agent),
+        headers=headers_for(agent),
+        json={"username": "agent.renamed", "reason": "Not allowed to"},
+    )
+    by_boss = await async_client.patch(
+        _admin_url(agent),
+        headers=headers_for(boss),
+        json={"username": "agent.by.boss", "reason": "A superuser may"},
+    )
+
+    assert on_boss.status_code == 403, on_boss.text
+    assert on_self.status_code == 403, on_self.text
+    assert by_boss.status_code == 200, by_boss.text
+    await db_async.refresh(boss)
+    assert boss.username == boss_name
+
+
+async def test_audit_rows_mark_the_names_sensitive(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    assert (await _choose(async_client, user, "ada.l")).status_code == 200
+    entry = await db_async.scalar(
+        select(AuditEntry).where(AuditEntry.record_type == "username")
+    )
+    assert entry is not None
+    assert all(c["sensitive"] for c in entry.changes if c["field"] == "username")
+
+
+# Concurrency -------------------------------------------------------------------
+
+
+async def test_concurrent_choices_are_decided_one_at_a_time(
+    db_async: AsyncSession,
+) -> None:
+    import asyncio
+
+    from src.database import async_session_factory
+
+    user = await make_user(db_async)
+    user_id = user.id
+
+    async def attempt(name: str) -> str:
+        async with async_session_factory() as session:
+            person = await session.get(User, user_id)
+            assert person is not None
+            try:
+                await usernames.choose_own(session=session, user=person, raw=name)
+            except AppException as refused:
+                return str(refused.status_code)
+            return "ok"
+
+    results = await asyncio.gather(*(attempt(f"racer.{n}") for n in range(4)))
+
+    # The free choice and the one fix: two succeed, the rest are locked out.
+    assert sorted(results) == ["403", "403", "ok", "ok"]
+    await db_async.refresh(user)
+    assert user.username_change_count == 1
+
+
+async def test_concurrent_requests_for_one_name_give_one_winner(
+    db_async: AsyncSession,
+) -> None:
+    import asyncio
+
+    from src.database import async_session_factory
+
+    first, second = await make_user(db_async), await make_user(db_async)
+    ids = [first.id, second.id]
+
+    async def attempt(user_id: uuid.UUID) -> str:
+        async with async_session_factory() as session:
+            person = await session.get(User, user_id)
+            assert person is not None
+            try:
+                await usernames.choose_own(
+                    session=session, user=person, raw="contested.name"
+                )
+            except AppException as refused:
+                return str(refused.status_code)
+            return "ok"
+
+    results = await asyncio.gather(*(attempt(i) for i in ids))
+
+    assert sorted(results) == ["409", "ok"]
+
+
+async def test_a_case_only_change_does_not_touch_the_held_table(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.username = "Mixed.Case"
+    await db_async.commit()
+
+    saved = await _choose(async_client, user, "mixed.case")
+
+    assert saved.status_code == 200, saved.text
+    assert await db_async.scalar(select(HeldUsername)) is None
+
+
+# Migration ---------------------------------------------------------------------
+
+
+async def test_the_migration_records_and_restores_renamed_clashes(
+    db_async: AsyncSession,
+) -> None:
+    import importlib.util
+    from pathlib import Path
+
+    from sqlalchemy import text
+
+    path = Path(__file__).parents[2] / "alembic/versions/2026-12-04_username_choice.py"
+    spec = importlib.util.spec_from_file_location("username_choice_migration", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    early, late = await make_user(db_async), await make_user(db_async)
+    late_id = late.id
+    early.created_at = utc_now() - timedelta(days=2)
+    late.created_at = utc_now() - timedelta(days=1)
+    early.username = "Clash.Name"
+    await db_async.commit()
+    # DDL is transactional in PostgreSQL: the rollback at the end puts the index back.
+    await db_async.execute(text("DROP INDEX uq_user_username_lower"))
+    await db_async.execute(
+        text('UPDATE "user" SET username = :n WHERE id = :i'),
+        {"n": "clash.name", "i": late_id},
+    )
+
+    await db_async.execute(text(migration.RECORD_SQL))
+    await db_async.execute(text(migration.DEDUPE_SQL))
+
+    renamed = await db_async.scalar(
+        text('SELECT username FROM "user" WHERE id = :i'), {"i": late_id}
+    )
+    original = await db_async.scalar(
+        text("SELECT original_username FROM username_rename WHERE user_id = :i"),
+        {"i": late_id},
+    )
+    assert renamed == f"clash.name_{str(late_id).replace('-', '')[:8]}"
+    assert original == "clash.name"
+
+    await db_async.execute(text(migration.RESTORE_SQL))
+    restored = await db_async.scalar(
+        text('SELECT username FROM "user" WHERE id = :i'), {"i": late_id}
+    )
+    assert restored == "clash.name"
+    await db_async.rollback()
