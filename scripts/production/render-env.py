@@ -323,7 +323,8 @@ def bot_check(environment, values, deployment_environment):
     the second layer. TURNSTILE_EMERGENCY_OFF=true is the only way past it, for an
     emergency such as a Cloudflare widget fault; it does not switch any form's
     check off. Every production render is held to it: a deploy, a rollback deploy
-    and the database upgrade workflow. Staging has no requirement. Messages name settings, never values.
+    and the database upgrade workflow. Staging has no requirement. Messages name
+    settings, never values.
     """
     emergency_off = environment.get("TURNSTILE_EMERGENCY_OFF", "")
     if emergency_off not in {"", "true", "false"}:
