@@ -368,3 +368,44 @@ describe("no cookies and no storage", () => {
     expect(second.distinctIdForPageLoad()).not.toBe(a);
   });
 });
+
+describe("funnelSettings reads the production PostHog names (#2637)", () => {
+  it("uses NEXT_PUBLIC_POSTHOG_KEY and _HOST when the funnel names are unset", () => {
+    expect(
+      funnelSettings(
+        settingsFrom({
+          ...PRODUCTION,
+          NEXT_PUBLIC_POSTHOG_KEY: KEY,
+          NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com/",
+        }),
+        PRODUCTION_HOST
+      )
+    ).toEqual({ key: KEY, host: "https://eu.i.posthog.com" });
+  });
+
+  it("prefers the funnel names over the PostHog names", () => {
+    expect(
+      funnelSettings(
+        settingsFrom({
+          ...ON,
+          NEXT_PUBLIC_POSTHOG_KEY: "phc_otherproject456",
+          NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+        }),
+        PRODUCTION_HOST
+      )
+    ).toEqual({ key: KEY, host: "https://eu.i.posthog.com" });
+  });
+
+  it("stays off for a PostHog host outside the allow-list", () => {
+    expect(
+      funnelSettings(
+        settingsFrom({
+          ...PRODUCTION,
+          NEXT_PUBLIC_POSTHOG_KEY: KEY,
+          NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.example.test",
+        }),
+        PRODUCTION_HOST
+      )
+    ).toBeNull();
+  });
+});

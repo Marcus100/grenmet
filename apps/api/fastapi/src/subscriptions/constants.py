@@ -43,3 +43,5 @@ HURRICANE_MODE_FLAG = "newsletter-hurricane-mode"
 NEWSLETTER_PREFERENCES_PATH = "/climate/newsletter/preferences"
 # Staff permission for the test send (src/auth/permissions.py).
 NEWSLETTER_TEST_PERMISSION = "newsletter.send_test"
+# Admin console read of who signed up to each list (#2646, src/auth/permissions.py).
+SUBSCRIPTIONS_READ_PERMISSION = "subscriptions.read"

@@ -5,9 +5,13 @@ import test, { before } from "node:test";
 import { NOINDEX_ROBOTS } from "./build.mjs";
 import {
   awaitingToken,
+  CHECK_FAILED_TEXT,
+  createTokenGate,
   NOTIFY_SUCCESS,
   notifyResultText,
   notifyRoute,
+  STATUS_TEXT,
+  statusPageText,
   withToken,
 } from "./form-logic.mjs";
 
@@ -311,9 +315,51 @@ test("subscription status page maps the API result values", () => {
   const html = read("subscribe/status/index.html");
   assert.ok(html.includes('id="status-text"'));
   assert.ok(html.includes('content="noindex"'));
-  const forms = read("forms.mjs");
+  const logic = read("form-logic.mjs");
   for (const result of ["confirmed", "unsubscribed", "invalid"])
-    assert.ok(forms.includes(`${result}:`), `status text for ${result}`);
+    assert.ok(logic.includes(`${result}:`), `status text for ${result}`);
+  assert.ok(html.includes('id="status-eyebrow"'));
+  assert.ok(read("forms.mjs").includes('from "./app-names.mjs"'));
+});
+
+// #2645: a confirmed Notify me sign-up names the app from the catalogue.
+const NAMES = { automotive: "Automotive" };
+const statusFor = (query) =>
+  statusPageText(new URLSearchParams(query), NAMES);
+
+test("status page names the app for a confirmed Notify me sign-up", () => {
+  assert.deepEqual(statusFor("result=confirmed&list=app-open&app=automotive"), {
+    eyebrow: "Notify me",
+    text: "You're on the list for Automotive. We'll email you once, when it opens.",
+  });
+});
+
+test("status page keeps the newsletter wording for the newsletter", () => {
+  assert.deepEqual(statusFor("result=confirmed"), {
+    eyebrow: "Newsletter",
+    text: STATUS_TEXT.confirmed,
+  });
+  assert.equal(statusFor("result=bogus"), null);
+});
+
+test("status page never echoes an unknown app value", () => {
+  for (const query of [
+    "result=confirmed&list=app-open&app=%3Cb%3Eevil",
+    "result=confirmed&list=app-open&app=toString",
+    "result=confirmed&list=newsletter&app=automotive",
+  ]) {
+    const status = statusFor(query);
+    assert.equal(status.text, STATUS_TEXT.confirmed, query);
+    assert.equal(status.eyebrow, "Newsletter", query);
+  }
+});
+
+test("build writes catalogue app names for the status page", async () => {
+  const { APP_NAMES } = await import(
+    new URL("dist/app-names.mjs", import.meta.url).href
+  );
+  assert.equal(typeof APP_NAMES, "object");
+  assert.equal(APP_NAMES.automotive, "Automotive");
 });
 
 test("no third-party script is loaded by the forms or the status page", () => {
@@ -1832,4 +1878,86 @@ test("every legal and footer link on the built site points at a page or file tha
       assert.ok(found, `${page} links ${path}, which is not built`);
     }
   }
+});
+
+// #2644: a submit before the Turnstile token arrives waits for it, then sends.
+// Fake timers stand in for setTimeout so the 15 s wait runs instantly.
+const fakeTimers = () => {
+  const pending = new Map();
+  let next = 0;
+  return {
+    setTimer: (fn) => {
+      next += 1;
+      pending.set(next, fn);
+      return next;
+    },
+    clearTimer: (id) => pending.delete(id),
+    fire: () => {
+      for (const [id, fn] of pending) {
+        pending.delete(id);
+        fn();
+      }
+    },
+    get count() {
+      return pending.size;
+    },
+  };
+};
+
+test("token gate: a submit waits for the token, then sends with it", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  assert.equal(timers.count, 1);
+  gate.provide("turnstile-test-token-01");
+  assert.deepEqual(await waiting, { token: "turnstile-test-token-01" });
+  assert.equal(timers.count, 0, "the timeout is cleared");
+  assert.deepEqual(await gate.wait(), { token: "turnstile-test-token-01" });
+});
+
+test("token gate: no token within the wait times out", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  timers.fire();
+  assert.deepEqual(await waiting, { error: "timeout" });
+  gate.provide("turnstile-test-token-02");
+  assert.equal(gate.token, "turnstile-test-token-02");
+});
+
+test("token gate: a widget error ends the wait with a clear message", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  const waiting = gate.wait();
+  gate.fail();
+  assert.deepEqual(await waiting, { error: "widget" });
+  assert.equal(timers.count, 0);
+  assert.equal(gate.token, "");
+  assert.equal(
+    CHECK_FAILED_TEXT,
+    "We could not check this browser. Please try again, or use the newsletter link."
+  );
+  const forms = read("forms.mjs");
+  assert.ok(!forms.includes("Verification is still running"));
+  assert.ok(forms.includes("turnstile.wait()"));
+});
+
+test("token gate: a failure before submit fails the next wait at once", async () => {
+  const timers = fakeTimers();
+  const gate = createTokenGate(timers);
+  gate.fail();
+  assert.equal(gate.failed, true);
+  assert.deepEqual(await gate.wait(), { error: "widget" });
+  assert.equal(timers.count, 0, "no 15 s wait");
+});
+
+test("token gate: a token or a reset after a failure clears it", async () => {
+  const gate = createTokenGate(fakeTimers());
+  gate.fail();
+  gate.provide("turnstile-test-token-03");
+  assert.equal(gate.failed, false);
+  assert.deepEqual(await gate.wait(), { token: "turnstile-test-token-03" });
+  gate.fail();
+  gate.clear();
+  assert.equal(gate.failed, false);
 });

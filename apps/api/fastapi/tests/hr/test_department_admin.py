@@ -17,7 +17,7 @@ async def _superuser(db_async: AsyncSession):
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"da_{random_lower_string()}",
+            username=f"da_{random_lower_string()[:12]}",
             password="password123",
             first_name="Dept",
             last_name="Admin",
@@ -66,7 +66,7 @@ async def test_create_employment_record(db_async: AsyncSession) -> None:
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"emp_{random_lower_string()}",
+            username=f"emp_{random_lower_string()[:12]}",
             password="password123",
             first_name="New",
             last_name="Cadet",
@@ -120,7 +120,7 @@ async def test_create_employment_unknown_department_or_user(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"emp2_{random_lower_string()}",
+            username=f"emp2_{random_lower_string()[:12]}",
             password="password123",
             first_name="No",
             last_name="Dept",
@@ -154,7 +154,7 @@ async def test_get_employment_for_user(db_async: AsyncSession) -> None:
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"empget_{random_lower_string()}",
+            username=f"empget_{random_lower_string()[:12]}",
             password="password123",
             first_name="Read",
             last_name="Me",

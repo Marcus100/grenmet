@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, status
+from fastapi import APIRouter, Path, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,13 +17,17 @@ from src.openapi_responses import (
 )
 from src.organisations import sites
 from src.organisations.exceptions import PublicSiteNotFoundError
+from src.pagination import PaginatedResponse, PaginationDep
 from src.rate_limit import limiter
 from src.turnstile import require_turnstile
 
-from . import app_open, app_waitlist, newsletter, pages, service
-from .constants import NEWSLETTER_TEST_PERMISSION
+from . import admin_lists, app_open, app_waitlist, newsletter, pages, service
+from .constants import NEWSLETTER_TEST_PERMISSION, SUBSCRIPTIONS_READ_PERMISSION
 from .exceptions import AppOpenAlreadyQueuedError, AppOpenNotLaunchedError
 from .schemas import (
+    AdminListSubscriber,
+    AdminMailingList,
+    AdminMailingLists,
     AppOpenRequest,
     AppOpenResult,
     NewsletterTestAccepted,
@@ -366,4 +370,87 @@ async def _audit_app_open(
             "set_aside_suppressed": (None, counts.set_aside_suppressed),
             "set_aside_deduped": (None, counts.set_aside_deduped),
         },
+    )
+
+
+_LIST_KEY = Path(max_length=40, pattern=r"^[a-z0-9-]+$")
+
+
+@router.get(
+    "/admin/lists",
+    response_model=AdminMailingLists,
+    summary="List mailing lists with sign-up counts",
+    description=(
+        "Every mailing list (newsletter, Notify me per app, GMS alerts, site lists), "
+        "empty ones included, with how many addresses are pending, confirmed and "
+        "unsubscribed. Counts only, no addresses. Needs `subscriptions.read`."
+    ),
+    tags=["subscriptions"],
+    responses={**AUTHENTICATED},
+)
+async def admin_list_mailing_lists(
+    *, session: SessionDep, current_user: CurrentUser
+) -> AdminMailingLists:
+    require_permission(
+        current_user=current_user, permission_key=SUBSCRIPTIONS_READ_PERMISSION
+    )
+    return AdminMailingLists(lists=await admin_lists.list_lists(session))
+
+
+@router.get(
+    "/admin/lists/{list_key}",
+    response_model=AdminMailingList,
+    summary="Get one mailing list with its counts",
+    description="Counts only, no addresses. Needs `subscriptions.read`. 404 for an unknown list.",
+    tags=["subscriptions"],
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def admin_get_mailing_list(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    list_key: Annotated[str, _LIST_KEY],
+) -> AdminMailingList:
+    require_permission(
+        current_user=current_user, permission_key=SUBSCRIPTIONS_READ_PERMISSION
+    )
+    return await admin_lists.get_list(session, list_key)
+
+
+@router.get(
+    "/admin/lists/{list_key}/subscribers",
+    response_model=PaginatedResponse[AdminListSubscriber],
+    summary="List the sign-ups of one mailing list",
+    description=(
+        "Sign-ups of one list, newest first, paged in SQL. Without `status` only "
+        "pending and confirmed rows are returned. Unsubscribed rows never carry an "
+        "email. Needs `subscriptions.read`; every read is audited as "
+        "`mailing_list_read` (counts only). 404 for an unknown list."
+    ),
+    tags=["subscriptions"],
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def admin_list_mailing_list_subscribers(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    list_key: Annotated[str, _LIST_KEY],
+    subscriber_status: Annotated[
+        admin_lists.SubscriberStatus | None, Query(alias="status")
+    ] = None,
+) -> PaginatedResponse[AdminListSubscriber]:
+    require_permission(
+        current_user=current_user, permission_key=SUBSCRIPTIONS_READ_PERMISSION
+    )
+    subscribers, count = await admin_lists.list_subscribers(
+        session,
+        current_user.id,
+        list_key=list_key,
+        status=subscriber_status,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return PaginatedResponse(
+        data=subscribers, count=count, page=pagination.page, size=pagination.size
     )

@@ -54,9 +54,23 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function serve(profile: Response, photo: Response): void {
+const USERNAME_FIX = () =>
+  HttpResponse.json({
+    can_change: true,
+    change_allowed_until: "2026-12-20T08:00:00Z",
+    state: "fix",
+    suggestions: [],
+    username: "kezia",
+  });
+
+function serve(
+  profile: Response,
+  photo: Response,
+  username: Response = USERNAME_FIX()
+): void {
   server.use(
     http.get(`${API}/auth/users/me/profile`, () => profile),
+    http.get(`${API}/auth/users/me/username`, () => username),
     http.get(`${API}/profile-images/me`, () => photo)
   );
 }
@@ -105,7 +119,7 @@ describe("AccountHomePage", () => {
       screen.getByRole("heading", { level: 1, name: "kezia@example.com" })
     ).toBeInTheDocument();
     expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
-    expect(screen.getByText("1 of 4 done")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add your name" })).toHaveAttribute(
       "href",
       "/profile/name"
@@ -216,7 +230,7 @@ describe("AccountHomePage", () => {
 
     render(await AccountHomePage());
 
-    expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
+    expect(screen.getByText("4 of 5 done")).toBeInTheDocument();
     expect(
       screen.getByText("We could not check your photo just now.")
     ).toBeInTheDocument();
@@ -238,5 +252,26 @@ describe("AccountHomePage", () => {
       expect.anything(),
       "account-profile"
     );
+  });
+
+  it("keeps the checklist open until the username is chosen", async () => {
+    serve(
+      HttpResponse.json(COMPLETE),
+      PHOTO(),
+      HttpResponse.json({
+        can_change: true,
+        change_allowed_until: null,
+        state: "first",
+        suggestions: ["kezia.mitchell"],
+        username: "kezia-1a2b3c",
+      })
+    );
+
+    render(await AccountHomePage());
+
+    expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
+    expect(
+      screen.getByRole("link", { name: "Choose your username" })
+    ).toHaveAttribute("href", "/profile/username");
   });
 });

@@ -1,0 +1,118 @@
+# ADR-0073: Web front ends on Cloudflare; Docker only for essential services
+
+## Status
+
+Accepted 4 December 2026 by the owner. Amends ADR-0036 (hosting split): rule 2
+no longer puts every Next.js app that signs people in on the droplets. Leaves
+ADR-0054 (the CAP desk stays on its own host on the droplets) and ADR-0061
+(browser-only sign-in) unchanged; this ADR builds on ADR-0061.
+
+Owner decisions, 4 December 2026:
+
+- Do not upgrade the droplets.
+- "let us only use docker … for required stuff. overall, trying to reduce my
+  monthly bills."
+- Workers Paid ($5 a month) is approved.
+
+## Context
+
+Measured on 4 December 2026 with `docker stats`:
+
+| Group | Production | Staging |
+| --- | --- | --- |
+| 13 web app containers (`web-*` in `infra/docker/docker-compose.deploy.yml`) | about 1.2 GB | about 1.3 GB |
+| Essentials: api, worker, nhc-worker, db, redis, proxy, socket-proxy | about 0.95 GB | about 0.95 GB |
+| Droplet memory | 3.8 GB, about 1 GB free, swap in use | same |
+
+The web apps use more memory than the services that hold the data. Each new
+app adds another Node process to a droplet that is already swapping. The two
+ways out are a bigger droplet (rejected: it raises the bill) or moving the
+front ends off the droplets. The DNS and static sites are already on
+Cloudflare (ADR-0036 amendment, 27 Oct 2026).
+
+## Decision
+
+1. **Static sites go to Cloudflare Pages** (free tier).
+2. **Next.js apps go to Cloudflare Workers** through `@opennextjs/cloudflare`,
+   on the Workers Paid plan ($5 a month).
+3. **Docker on DigitalOcean is kept only for essential services:** api, worker,
+   nhc-worker, Postgres, Redis, Traefik (with its socket proxy), Payload CMS
+   (`web-cms`, `cms-migrate`) and the CAP desk (`web-cap`, ADR-0054). The CAP
+   desk is safety-critical; it may move later only by a separate decision.
+4. **Auth moves last**, after every other app is proven on Workers.
+5. Backend logic stays in FastAPI. A Worker may only validate, proxy to the API
+   or render, the same rule as Next.js route handlers today.
+
+### Phases
+
+| Phase | Scope | Exit check |
+| --- | --- | --- |
+| 0 | Memory limits (`mem_limit`/`deploy.resources`) and measurement on every container | Every service has a limit; a `docker stats` baseline is recorded in `docs/infrastructure.md` |
+| 1 | docs, signal and mbia to Pages (#2182) | Sites served from Pages; compose services disabled |
+| 2 | Events pilot on Workers | Events works on Next 16 through OpenNext; if the pilot fails, stop after phase 1 and record why |
+| 3 | gms (weather), gmsdash and gaa-admin | Same checks as the pilot |
+| 4 | account, admin and bookings | Same checks; admin keeps its Cloudflare Access rule |
+| 5 | auth | Sign-in, single sign-on handoff and step-up work from Workers |
+
+### How the apps work on Workers
+
+- **`runtime-env.js`:** today one image serves every environment and reads
+  public settings at run time (#1019). On Workers each environment is its own
+  Worker with its own `vars` in `wrangler.jsonc`; the `runtime-env.js` route
+  reads them from the Worker environment instead of `process.env` in the
+  container. Public values only; nothing secret goes into it.
+- **CSP and security headers:** each app's `src/proxy.ts` (Next.js middleware)
+  sets the CSP with a per-request nonce; OpenNext runs middleware on Workers,
+  so this carries over. Static headers for Pages sites go in `_headers`. The
+  pilot checks the headers with the existing header tests and a live `curl`.
+- **Sentry:** server-side reporting uses `@sentry/cloudflare` (or the Next.js
+  SDK's edge build where it works on OpenNext); the browser SDK is unchanged.
+  Releases keep the `SENTRY_RELEASE` naming. No personal data (ADR-0037).
+- **API calls:** server code calls the public API host
+  (`api.<domain>`) over HTTPS through Cloudflare, not the Docker network.
+  Calls that used internal hostnames move to the public host; secrets a Worker
+  needs (for example a server-to-server token) are Worker secrets set by the
+  owner, never committed.
+
+### Rollback
+
+Each moved app keeps its compose service for one release, disabled by a
+Compose profile (for example `profiles: ["legacy-web"]`). Rollback is: point
+the hostname back at the droplet (DNS or Custom Domain removal) and start the
+profile. After one clean release the service is removed in a follow-up PR.
+
+### Owner steps
+
+- Create the Cloudflare API token (Workers and Pages edit scope) and store it
+  as a GitHub Actions secret.
+- Add DNS records and Workers Custom Domains for each moved host.
+- Carry Cloudflare Access rules (admin, staging basic-auth equivalents) over to
+  the new hosts.
+- Approve adding `@opennextjs/cloudflare` and `wrangler` to the
+  `pnpm-workspace.yaml` catalog.
+- Owner-merge the `.github` workflow changes that deploy to Pages and Workers.
+
+## Cost
+
+Workers Paid: $5 a month for the account, covering all Workers. Pages stays on
+the free tier. No droplet upgrade.
+
+## Bill reduction
+
+The goal is a lower monthly bill, not only less swapping. Once phase 4 is done
+the droplets run only the essentials (about 1 GB measured). Follow-up question,
+filed as its own issue: can the staging droplet be downsized after phase 4,
+and what does that save against the $5 a month added here? Production is
+sized separately and not changed by this ADR.
+
+## Consequences
+
+- Droplet memory drops by roughly 1.2 GB on production and 1.3 GB on staging
+  once phase 4 is done, ending swap use without an upgrade.
+- Deploys for front ends no longer need an image build and a droplet rollout;
+  they need a Cloudflare deploy, which `.github` workflows must learn.
+- OpenNext adds a dependency on an adapter that may lag Next.js releases; the
+  phase 2 pilot is the gate, and a failure stops the move at phase 1.
+- Apps that sign in now run outside the droplets; sessions and data still live
+  in the API on the droplets (ADR-0061 principle).
+- The CAP desk and Payload CMS stay on Docker until a separate decision.

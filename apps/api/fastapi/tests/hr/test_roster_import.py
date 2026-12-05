@@ -19,7 +19,7 @@ async def test_roster_csv_validation_detects_invalid_shift(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"csv_{random_lower_string()}",
+            username=f"csv_{random_lower_string()[:12]}",
             password="password123",
             first_name="CSV",
             last_name="User",

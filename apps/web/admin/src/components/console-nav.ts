@@ -8,6 +8,7 @@ import {
   Flag,
   KeyRound,
   LayoutDashboard,
+  Mail,
   ScrollText,
   ShieldCheck,
   Store,
@@ -73,6 +74,12 @@ export const CONSOLE_NAV: readonly ConsoleNavGroup[] = [
         href: "/people",
         icon: UserRound,
         title: "People",
+      },
+      {
+        access: accessForPath("/mailing-lists"),
+        href: "/mailing-lists",
+        icon: Mail,
+        title: "Mailing lists",
       },
       {
         access: accessForPath("/roles"),

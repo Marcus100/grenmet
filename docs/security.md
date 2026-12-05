@@ -157,14 +157,21 @@ Changing the date rebuilds that layer (issue #1142).
 - `bump <YYYY-MM-DD> [alpine|debian|all]`: moves the dates forward, never back.
 - `plan <image>=<trivy.json> ...`: applies the exception policy, then lists the
   Dockerfiles that a bump fixes (blocked OS package findings) and the findings
-  that need a person (language packages).
+  that need a person (language packages). It also lists Debian version floors:
+  for each blocked package, the first fixed version Trivy reports.
+- `floors <plan.json>`: raises the `dpkg --compare-versions … ge` floors in the
+  API Dockerfile to those versions (never lowers one) and names packages that
+  have no floor line yet (issue #2622).
 - `targets tags <tag>...` or `targets digests "<repo@sha256:…>..."`: the
   registry images to scan, each with its exception scope, as a workflow matrix.
 
 `.github/workflows/image-scan-daily.yml` scans the `dev`, `staging` and
 `latest` tag of every release image daily from the registry
 (`scan-image` with `source: remote`). When only OS packages block, it bumps the
-patch date and opens a fix pull request into `dev`. It does this with the
+patch date, raises the version floors and opens a fix pull request into `dev`,
+or adds a commit to the open `agent/image-patch-*` pull request. It then
+comments on the open `factory-landed` issue so the owner's phone gets an alert
+(issue #2622). It does this with the
 GitHub App named by the repository variable `IMAGE_FIX_APP_ID`, whose private
 key is in the secret `IMAGE_FIX_APP_PRIVATE_KEY`. Without the App, or for
 language package findings, the job fails and lists what to fix.
@@ -173,21 +180,32 @@ digest that has become vulnerable since its build cannot reach staging.
 
 How the fix job limits the App:
 
-- The App is granted Contents and Pull requests write and nothing else. It must
+- The App is granted Contents, Pull requests and Issues write and nothing else
+  (Issues is only for the `factory-landed` alert comment). It must
   **not** have the Workflows permission (it could then rewrite workflow files),
   and it must **not** be a bypass actor on any ruleset, so its pull requests
   need the same checks and review as any other.
 - The workflow requests a token limited to those two permissions
-  (`permission-contents`, `permission-pull-requests`), whatever else the
+  (`permission-contents`, `permission-pull-requests`, `permission-issues`), whatever else the
   installation allows.
-- Scripts from the `dev` checkout (`image-patch-dates.mjs`,
-  `check-vulnerabilities.mjs`) run only in steps with no token. The token
-  exists in the last step only, which runs `git push` and `gh pr create` and no
-  repository script. Checkouts do not persist credentials.
+- The `fix` job holds no write token. It runs `image-patch-dates.mjs` and
+  `check-vulnerabilities.mjs` only from a pristine `dev` checkout, which edits
+  a second checkout through `IMAGE_PATCH_ROOT`; no script from a fix branch
+  ever runs. It hands over a patch artifact (release Dockerfiles only) and
+  outputs that the `publish` job validates against strict patterns.
+- The `publish` job runs `git` and `gh` only, sets `core.hooksPath=/dev/null`,
+  applies the patch, and creates the App token in its last steps. Checkouts do
+  not persist credentials. Scanner text in the pull request body sits in a
+  fenced block with backticks, tildes and angle brackets removed.
 - It bumps dates only when a `dev` image is blocked by OS packages. A blocked
   `staging` or `latest` tag with a clean `dev` is fixed by the next promotion
-  and opens no pull request. It opens none while an `agent/image-patch-*` pull
-  request is still open.
+  and opens no pull request. An open `agent/image-patch-*` pull request gets a
+  fast-forward commit instead of a second pull request only when it is from
+  this repository (not a fork), its author is the App named by the repository
+  variable `IMAGE_FIX_APP_SLUG`, and it changes release Dockerfiles only;
+  otherwise a fresh pull request is opened.
+- Floors are refused when the fixed version has another epoch than the
+  installed one or is not newer than it.
 - The scan jobs check out `main`, so exceptions come from
   `.github/security/vulnerability-exceptions.json` on `main`. An exception added
   on `dev` applies to this scan only after promotion, so the daily run can stay

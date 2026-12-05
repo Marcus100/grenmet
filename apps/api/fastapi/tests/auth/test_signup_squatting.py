@@ -7,6 +7,7 @@ set before the mailbox was proven, revokes every session and audits it.
 """
 
 import time
+from datetime import timedelta
 
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -306,7 +307,7 @@ async def test_administrator_created_password_survives_the_owners_code(
         session=db_async,
         user_create=UserCreate(
             email=admin_made,
-            username="adminmade",
+            username="madeby.ada",
             password="admin-set-password-1",
             first_name="Admin",
             last_name="Made",
@@ -397,3 +398,215 @@ async def test_delivery_failure_log_names_the_error_not_the_address(
     assert log.warning.called
     assert "leak.check@example.com" not in logged
     assert "ValueError" in logged
+
+
+# --- Google sign-in retires an unproven registration (#2513) ------------------
+
+_PATHS = (
+    ("/api/v1/auth/google/finish", "google-login"),
+    (f"{BASE}/apps/events/google/finish", "gl:events"),
+)
+
+
+async def _seed_squatter(db_async, *, email, username, totp=True):
+    from src.auth.models import Session as LoginSession
+    from src.auth.models import User
+    from src.auth.modern_models import ExternalIdentity
+    from src.organisations.models import ApiKey
+    from src.utils.datetime import utc_now
+    from tests.factories import make_user
+    from tests.organisations.support import make_org
+
+    user_id = await make_self_signup_user(
+        db_async,
+        email=email,
+        username=username,
+        password="squatter-password-here",
+        first_name="S",
+        last_name="Q",
+    )
+    user = await db_async.get(User, user_id)
+    if totp:
+        user.totp_enabled = True
+        user.totp_secret = "JBSWY3DPEHPK3PXP"
+        user.mfa_recovery_hashes = ["deadbeef"]
+    user.known_device_keys = ["Chrome on Linux"]
+    db_async.add(
+        ExternalIdentity(
+            subject=f"squatter-sub-{username}", provider="google", user_id=user_id
+        )
+    )
+    db_async.add(
+        LoginSession(
+            user_id=user_id,
+            session_token=f"squatter-token-{username}",
+            expires_at=utc_now() + timedelta(days=1),
+        )
+    )
+    owner = await make_user(db_async)
+    org = await make_org(db_async, f"Squat {username}", members=(), apps=())
+    _ = owner
+    db_async.add(
+        ApiKey(
+            id=f"key-{username}",
+            organisation_id=org.id,
+            name="squatter key",
+            key_prefix="sqk",
+            key_hash=f"hash-{username}",
+            scopes=[],
+            created_by_user_id=user_id,
+        )
+    )
+    await db_async.commit()
+    return user_id
+
+
+async def _google_finish(
+    async_client, db_async, monkeypatch, path, purpose, user_id, email
+):
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    await seed_permissions_and_roles_async(db_async)
+    monkeypatch.setattr(modern_service.auth_settings, "GOOGLE_CLIENT_ID", "x.apps")
+    monkeypatch.setattr(
+        modern_service.auth_settings, "EVENTS_GOOGLE_REDIRECT_URI", "https://e/cb"
+    )
+    token = await modern_service.issue(
+        db_async,
+        purpose,
+        user_id=user_id,
+        data={"subject": "victim-google-sub", "email": email},
+    )
+    await db_async.commit()
+    return await async_client.post(path, json={"challenge": token, "totp_code": ""})
+
+
+@pytest.mark.parametrize(("path", "purpose"), _PATHS)
+@pytest.mark.asyncio
+async def test_google_finish_retires_everything_a_squatter_held(
+    async_client, db_async, monkeypatch, path, purpose
+):
+    from src.auth.models import Session as LoginSession
+    from src.auth.models import User
+    from src.auth.modern_models import ExternalIdentity
+    from src.auth.utils import verify_password
+    from src.organisations.models import ApiKey
+
+    email = f"victim.google.{purpose.replace(':', '')}@example.com"
+    username = f"vg{purpose.replace(':', '').replace('-', '')}"
+    user_id = await _seed_squatter(db_async, email=email, username=username)
+    # The squatter's authenticator must not block the owner (ordering).
+    response = await _google_finish(
+        async_client, db_async, monkeypatch, path, purpose, user_id, email
+    )
+    assert response.status_code == 200, response.text
+    db_async.expire_all()
+    user = await db_async.get(User, user_id)
+    assert user.email_verified_at is not None
+    assert user.totp_enabled is False and user.totp_secret is None
+    assert user.mfa_recovery_hashes == []
+    assert user.known_device_keys == []
+    assert user.password_setup_pending is True
+    assert not verify_password("squatter-password-here", user.hashed_password)
+    old = (
+        (
+            await db_async.execute(
+                select(LoginSession).where(
+                    LoginSession.session_token == f"squatter-token-{username}"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert old == []
+    subjects = (
+        (
+            await db_async.execute(
+                select(ExternalIdentity.subject).where(
+                    ExternalIdentity.user_id == user_id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert subjects == ["victim-google-sub"]
+    key = await db_async.get(ApiKey, f"key-{username}")
+    assert key.revoked_at is not None
+
+
+@pytest.mark.parametrize(("path", "purpose"), _PATHS)
+@pytest.mark.asyncio
+async def test_google_finish_does_not_retire_an_admin_activated_account(
+    async_client, db_async, monkeypatch, path, purpose
+):
+    from src.auth.models import Session as LoginSession
+    from src.auth.models import User
+    from src.auth.utils import verify_password
+
+    email = f"activated.google.{purpose.replace(':', '')}@example.com"
+    username = f"ag{purpose.replace(':', '').replace('-', '')}"
+    user_id = await _seed_squatter(db_async, email=email, username=username, totp=False)
+    user = await db_async.get(User, user_id)
+    user.email_verification_required = False
+    db_async.add(
+        AuditEntry(
+            entity_type="account",
+            entity_id=str(user_id),
+            record_type="account_activation",
+            record_id=str(user_id),
+            action="activated",
+            changes=[],
+        )
+    )
+    await db_async.commit()
+    response = await _google_finish(
+        async_client, db_async, monkeypatch, path, purpose, user_id, email
+    )
+    assert response.status_code == 200, response.text
+    db_async.expire_all()
+    user = await db_async.get(User, user_id)
+    assert verify_password("squatter-password-here", user.hashed_password)
+    kept = (
+        (
+            await db_async.execute(
+                select(LoginSession).where(
+                    LoginSession.session_token == f"squatter-token-{username}"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(kept) == 1
+
+
+@pytest.mark.parametrize(("path", "purpose"), _PATHS)
+@pytest.mark.asyncio
+async def test_google_finish_refuses_an_identity_linked_to_another_user(
+    async_client, db_async, monkeypatch, path, purpose
+):
+    from src.auth.modern_models import ExternalIdentity
+    from tests.factories import make_user
+
+    other = await make_user(db_async)
+    db_async.add(
+        ExternalIdentity(
+            subject="victim-google-sub", provider="google", user_id=other.id
+        )
+    )
+    email = f"conflict.{purpose.replace(':', '')}@example.com"
+    user_id = await make_self_signup_user(
+        db_async,
+        email=email,
+        username=f"cf{purpose.replace(':', '').replace('-', '')}",
+        password="some-password-here-1",
+        first_name="C",
+        last_name="F",
+    )
+    await db_async.commit()
+    response = await _google_finish(
+        async_client, db_async, monkeypatch, path, purpose, user_id, email
+    )
+    assert response.status_code == 409

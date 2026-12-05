@@ -30,17 +30,20 @@ interface AvatarMenuProps {
  * (Light, Dark, System) and sign-out of this app.
  */
 export function AvatarMenu({ email, name, photoSrc }: AvatarMenuProps) {
+  const initials = initialsFor(name, email);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Your account menu"
+        // The name starts with the visible initials, so voice control ("click
+        // EW") reaches the menu (WCAG 2.5.3, #2633).
+        aria-label={`${initials}, your account menu`}
         className="focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         render={<button type="button" />}
       >
         <Avatar className="size-9">
           <AvatarImage alt="" src={photoSrc ?? undefined} />
           <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-            {initialsFor(name, email)}
+            {initials}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>

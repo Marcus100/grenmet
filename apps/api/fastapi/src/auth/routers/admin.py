@@ -7,11 +7,12 @@ step-up (``StepUpAdminUser``, ADR-0070 section 3); the people list admits ``user
 """
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from src.auth import admin_service, service
+from src.auth import admin_service, service, step_up, usernames
 from src.auth.admin_schemas import (
     AdminOrganisationOption,
     AdminPersonDetail,
@@ -21,17 +22,32 @@ from src.auth.admin_schemas import (
     AdminRolePublic,
     PersonStatus,
 )
+from src.auth.constants import ERROR_INSUFFICIENT_PRIVILEGES
+from src.auth.models import User
+from src.auth.policy import require_permission
 from src.auth.schemas import (
+    AdminUsernameChange,
+    AdminUsernameResult,
     RoleCreate,
     RoleUpdate,
     UserRoleAssignmentCreate,
     UserRoleAssignmentPublic,
     UserRoleAssignmentsPublic,
 )
-from src.dependencies import AdminUser, CurrentUser, SessionDep, StepUpAdminUser
+from src.dependencies import (
+    AdminUser,
+    CurrentUser,
+    RateLimitedAccountUser,
+    SessionDep,
+    StepUpAdminUser,
+    TokenDep,
+)
+from src.exceptions import AuthorizationError, NotFoundError
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED
+from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationDep
+from src.rate_limit import account_address, limiter
+from src.utils.datetime import utc_now
 
 router = APIRouter(prefix="/auth/admin", tags=["admin-roles"])
 
@@ -363,6 +379,74 @@ async def admin_read_person(
 ) -> Any:
     await admin_service.require_people_reader(session, current_user)
     return await admin_service.get_person(session, current_user, user_id)
+
+
+@router.patch(
+    "/people/{user_id}/username",
+    response_model=AdminUsernameResult,
+    summary="Change a person's username (support)",
+    description=(
+        "Barrels support changes a username once the person's own window has passed "
+        "(or any time they need it). Needs the `user.username.change` permission and "
+        "a fresh step-up sign-in. The new name follows the same rules as a self-serve "
+        "choice and is unique ignoring case; the old name is held for 90 days. A "
+        "reason (3 to 500 characters) is required and goes in the audit entry only."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Missing user.username.change, a fresh step-up is needed, the target is a superuser and the caller is not, or it is the caller's own account",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many username changes; try again later",
+        },
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Not found"},
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The name is taken or held, or unchanged",
+        },
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ApiError,
+            "description": "The name breaks the format or is reserved",
+        },
+    },
+)
+@limiter.limit("20/minute", key_func=account_address)
+async def admin_change_username(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedAccountUser,
+    token: TokenDep,
+    user_id: uuid.UUID,
+    body: AdminUsernameChange,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    require_permission(current_user=current_user, permission_key="user.username.change")
+    await step_up.require_step_up(session, current_user, token)
+    if user_id == current_user.id:
+        raise AuthorizationError("Change your own username on the account page.")
+    target = await session.get(User, user_id)
+    if target is None:
+        raise NotFoundError("Person not found")
+    if target.is_superuser and not current_user.is_superuser:
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    previous = target.username
+    changed = await usernames.admin_change(
+        session=session,
+        actor=current_user,
+        user=target,
+        raw=body.username,
+        reason=body.reason,
+    )
+    return AdminUsernameResult(
+        user_id=user_id,
+        username=changed.username,
+        previous_username=previous,
+        previous_held_until=utc_now() + timedelta(days=usernames.HOLD_DAYS),
+    )
 
 
 # Organisations ----------------------------------------------------------------

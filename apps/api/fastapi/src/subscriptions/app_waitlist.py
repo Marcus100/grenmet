@@ -75,6 +75,13 @@ def launched_name(list_key_value: str) -> str | None:
     return launched.name if launched is not None else None
 
 
+def app_id_for(list_key_value: str) -> str | None:
+    """The app id of a notify-me list, or None for any other list."""
+    if not list_key_value.startswith(LIST_KEY_PREFIX):
+        return None
+    return list_key_value[len(LIST_KEY_PREFIX) :] or None
+
+
 def is_coming_soon(app_id: str) -> bool:
     return app_id in COMING_SOON_APP_NAMES
 

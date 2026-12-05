@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -7,9 +13,13 @@ import { describe, it } from "node:test";
 import {
   bumpPatchDate,
   checkPatchDates,
+  compareDebianVersions,
+  firstFixedVersion,
+  floorFor,
   isValidDate,
   osFamily,
   planFixes,
+  raiseFloors,
   readPatchDate,
   releaseImages,
   run,
@@ -268,5 +278,177 @@ describe("scanTargets", () => {
     assert.throws(() => run(["targets", "digests"], { log, env }), {
       message: "No images to scan",
     });
+  });
+});
+
+const VERSION_FIELD = "$" + "{Version}";
+const floorLine = (pkg, version) =>
+  `    && dpkg --compare-versions "$(dpkg-query -W -f='${VERSION_FIELD}' ${pkg})" ge '${version}' \\`;
+const FLOORED = [
+  "ARG DEBIAN_PATCH_DATE=2026-11-25",
+  "RUN apt-get upgrade -y \\",
+  floorLine("libssl3t64", "3.5.7-1~deb13u3"),
+  floorLine("zlib1g", "1:1.3.dfsg+really1.3.1-1+deb13u1"),
+  "    && apt-get clean",
+  "",
+].join("\n");
+const INVALID_FLOOR = /Invalid floor/u;
+const RAISED_SSL = /libssl3t64\)" ge '3\.5\.10-1~deb13u1'/u;
+const KEPT_ZLIB = /zlib1g\)" ge '1:1\.3\.dfsg\+really1\.3\.1-1\+deb13u1'/u;
+
+describe("version floors (issue #2622)", () => {
+  it("orders versions the way dpkg does", () => {
+    assert.ok(compareDebianVersions("3.5.10-1~deb13u1", "3.5.9-1") > 0);
+    assert.ok(compareDebianVersions("3.5.10-1~deb13u1", "3.5.10-1") < 0);
+    assert.ok(compareDebianVersions("1.0~rc1", "1.0") < 0);
+    assert.ok(compareDebianVersions("1:1.0", "2.0") > 0);
+    assert.ok(compareDebianVersions("1.0a", "1.0+") < 0);
+    assert.equal(
+      compareDebianVersions("2.9.0-1~deb13u1", "2.9.0-1~deb13u1"),
+      0
+    );
+  });
+
+  it("takes the first well-formed fixed version only", () => {
+    assert.equal(
+      firstFixedVersion("3.5.10-1~deb13u1, 3.6.0-1"),
+      "3.5.10-1~deb13u1"
+    );
+    assert.equal(firstFixedVersion("1.0' && curl evil"), null);
+    assert.equal(firstFixedVersion(undefined), null);
+  });
+
+  it("turns Debian findings into one floor per package, highest fix wins", () => {
+    const finding = (pkg, fixed, target = "api (debian 13.1)") => ({
+      vulnerability: "CVE-1",
+      package: pkg,
+      installedVersion: "3.5.7-1~deb13u3",
+      fixedVersion: fixed,
+      target,
+    });
+    const plan = planFixes([
+      {
+        key: "api",
+        blocked: [
+          finding("libssl3t64", "3.5.10-1~deb13u1"),
+          finding("libssl3t64", "3.5.9-1~deb13u1"),
+          finding("openssl", "3.5.10-1~deb13u1"),
+        ],
+      },
+      {
+        key: "web-gms",
+        blocked: [finding("musl", "1.2.5-r1", "x (alpine 3.22.2)")],
+      },
+    ]);
+    assert.deepEqual(plan.floors, [
+      {
+        dockerfile: "apps/api/fastapi/Dockerfile.prod",
+        package: "libssl3t64",
+        version: "3.5.10-1~deb13u1",
+      },
+      {
+        dockerfile: "apps/api/fastapi/Dockerfile.prod",
+        package: "openssl",
+        version: "3.5.10-1~deb13u1",
+      },
+    ]);
+    assert.deepEqual(plan.bump, [
+      "apps/api/fastapi/Dockerfile.prod",
+      "apps/web/gms/Dockerfile",
+    ]);
+  });
+
+  it("raises an existing floor, never lowers one, and lists packages with none", () => {
+    const result = raiseFloors(FLOORED, [
+      { package: "libssl3t64", version: "3.5.10-1~deb13u1" },
+      { package: "zlib1g", version: "1.3" },
+      { package: "openssl", version: "3.5.10-1~deb13u1" },
+    ]);
+    assert.match(result.text, RAISED_SSL);
+    assert.match(result.text, KEPT_ZLIB);
+    assert.deepEqual(result.raised, [
+      "libssl3t64 3.5.7-1~deb13u3 -> 3.5.10-1~deb13u1",
+    ]);
+    assert.deepEqual(result.missing, ["openssl"]);
+    assert.throws(() =>
+      raiseFloors(FLOORED, [{ package: "x", version: "1' ; rm" }])
+    );
+  });
+
+  it("every floor line in the API Dockerfile is readable", () => {
+    const text = readFileSync(
+      new URL("apps/api/fastapi/Dockerfile.prod", ROOT),
+      "utf8"
+    );
+    const result = raiseFloors(text, [{ package: "libssl3t64", version: "0" }]);
+    assert.deepEqual(result.missing, []);
+    assert.equal(result.text, text);
+  });
+
+  it("refuses an absurd floor: other epoch, or not newer than installed", () => {
+    const base = { package: "libssl3t64", installedVersion: "3.5.9-1" };
+    assert.deepEqual(floorFor({ ...base, fixedVersion: "3.5.10-1" }), {
+      package: "libssl3t64",
+      version: "3.5.10-1",
+    });
+    assert.equal(floorFor({ ...base, fixedVersion: "9:3.5.10-1" }), null);
+    assert.equal(floorFor({ ...base, fixedVersion: "3.5.9-1" }), null);
+    assert.equal(floorFor({ ...base, fixedVersion: "3.5.8-1" }), null);
+    assert.equal(
+      floorFor({ ...base, installedVersion: undefined, fixedVersion: "3.6" }),
+      null
+    );
+  });
+
+  it("edits the Dockerfiles under IMAGE_PATCH_ROOT, not its own checkout", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "patch-root-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const api = "apps/api/fastapi/Dockerfile.prod";
+    mkdirSync(join(directory, "apps/api/fastapi"), { recursive: true });
+    writeFileSync(join(directory, api), FLOORED);
+    const plan = join(directory, "plan.json");
+    writeFileSync(
+      plan,
+      JSON.stringify({
+        floors: [
+          {
+            dockerfile: api,
+            package: "libssl3t64",
+            version: "3.5.10-1~deb13u1",
+          },
+        ],
+      })
+    );
+    const lines = [];
+    const env = { IMAGE_PATCH_ROOT: directory };
+    run(["floors", plan], { log: (line) => lines.push(line), env });
+    assert.match(readFileSync(join(directory, api), "utf8"), RAISED_SSL);
+    assert.deepEqual(lines, [
+      `raised ${api}: libssl3t64 3.5.7-1~deb13u3 -> 3.5.10-1~deb13u1`,
+    ]);
+    const own = readFileSync(new URL(api, ROOT), "utf8");
+    assert.ok(!own.includes("3.5.7-1~deb13u3"));
+    assert.throws(() =>
+      run(["floors", join(directory, "missing.json")], {
+        log: () => undefined,
+        env,
+      })
+    );
+  });
+
+  it("treats a backslash or other regex characters in a name as data", () => {
+    for (const name of ["libssl3t64\\", "lib.*", "a\\)"]) {
+      assert.throws(
+        () => raiseFloors(FLOORED, [{ package: name, version: "9" }]),
+        {
+          message: INVALID_FLOOR,
+        }
+      );
+    }
+    // A dot in a real name matches only itself, not any character.
+    const text = FLOORED.replace("zlib1g)", "libx.y)");
+    const result = raiseFloors(text, [{ package: "libxzy", version: "9" }]);
+    assert.deepEqual(result.missing, ["libxzy"]);
+    assert.equal(result.text, text);
   });
 });

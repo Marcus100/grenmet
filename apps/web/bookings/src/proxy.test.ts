@@ -228,3 +228,32 @@ describe("proxy: manage links that lead nowhere", () => {
     expect(linkExists).not.toHaveBeenCalled();
   });
 });
+
+describe("proxy: sign-in is never a client fetch (#2348)", () => {
+  it("answers a client fetch of sign-in with a plain page so Next loads it in full", async () => {
+    for (const [path, headers] of [
+      ["/signin?returnTo=%2Fstudio%2Fsignup", { rsc: "1" }],
+      ["/auth/start?returnTo=%2Fstudio%2Fsignup&_rsc=abc12", {}],
+      [
+        "/auth/start?returnTo=%2Fstudio",
+        { rsc: "1", "next-router-prefetch": "1" },
+      ],
+    ] as const) {
+      const response = await proxy(request(path, undefined, headers));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.headers.get("x-middleware-next")).toBeNull();
+    }
+  });
+
+  it("lets a full page load of sign-in through to the redirect", async () => {
+    const response = await proxy(request("/auth/start?returnTo=%2Fstudio"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("leaves client fetches of other pages to the routes", async () => {
+    const response = await proxy(request("/", undefined, { rsc: "1" }));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+});

@@ -13,7 +13,7 @@ async def test_create_user(db_async: AsyncSession) -> None:
     password = random_lower_string()
     user_in = UserCreate(
         email=email,
-        username=random_lower_string(),
+        username="u" + random_lower_string()[:12],
         password=password,
         first_name="Test",
         last_name="User",
@@ -31,7 +31,7 @@ async def test_check_if_user_is_active_inactive(db_async: AsyncSession) -> None:
     password = random_lower_string()
     user_in = UserCreate(
         email=email,
-        username=random_lower_string(),
+        username="u" + random_lower_string()[:12],
         password=password,
         first_name="Test",
         last_name="User",
@@ -47,7 +47,7 @@ async def test_check_if_user_is_superuser(db_async: AsyncSession) -> None:
     password = random_lower_string()
     user_in = UserCreate(
         email=email,
-        username=random_lower_string(),
+        username="u" + random_lower_string()[:12],
         password=password,
         first_name="Test",
         last_name="User",
@@ -63,7 +63,7 @@ async def test_update_user(db_async: AsyncSession) -> None:
     email = random_email()
     user_in = UserCreate(
         email=email,
-        username=random_lower_string(),
+        username="u" + random_lower_string()[:12],
         password=password,
         first_name="Test",
         last_name="User",

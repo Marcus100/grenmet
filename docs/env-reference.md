@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-322 variables.
+323 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -167,6 +167,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
 | `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
+| `GOOGLE_SIGNUP_REQUIRE_HD` | api: auth | no | no | `false` |
 | `HR_APP_URL` | api: auth | no | no | `"http://localhost:3016"` |
 | `HR_SESSION_COOKIE_NAME` | web: hr | no | no | `"hr_session"` |
 | `HR_SSO_CLIENT_SECRET` | api: auth; web: hr | yes | no | hidden (secret) |

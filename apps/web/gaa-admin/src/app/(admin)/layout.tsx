@@ -3,7 +3,7 @@ import { SessionUserProvider } from "@barrelsgd/auth";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getAuthConfig } from "@/lib/auth-config";
-import { profileImageUrl } from "@/lib/profile-image";
+import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
 import {
   authApiFetch,
@@ -26,14 +26,24 @@ export default async function AdminLayout({
   }
 
   let user: SessionUserPublic | undefined;
+  let avatar: string | undefined;
   let mfaDetail: string | undefined;
   try {
     const response = await exchangeSessionForAccessToken(sessionToken);
-    await authApiFetch("/auth/staff/me", userPublicSchema, {
-      method: "GET",
-      accessToken: response.access_token,
-    });
+    // The photo lookup never rejects, so it runs beside the staff check
+    // without adding a round trip or changing how auth failures are handled.
+    const [, photo] = await Promise.all([
+      authApiFetch("/auth/staff/me", userPublicSchema, {
+        method: "GET",
+        accessToken: response.access_token,
+      }),
+      ownProfileImageUrl(response.user.id, response.access_token, {
+        fetchMyPhoto: authApiFetch,
+        report: reportError,
+      }),
+    ]);
     user = response.user;
+    avatar = photo;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.
     if (
@@ -76,7 +86,7 @@ export default async function AdminLayout({
     <SessionUserProvider user={user}>
       <AppShell
         user={{
-          avatar: profileImageUrl(user.id),
+          avatar,
           email: user.email,
           name: user.full_name ?? user.email,
         }}

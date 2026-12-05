@@ -44,7 +44,7 @@ async def _user(db: AsyncSession) -> User:
         session=db,
         user_create=UserCreate(
             email=random_email(),
-            username=f"clock_{random_lower_string()}",
+            username=f"clock_{random_lower_string()[:12]}",
             password="password123",
             first_name="Clock",
             last_name="Tester",
