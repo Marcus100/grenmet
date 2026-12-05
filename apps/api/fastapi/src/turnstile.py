@@ -66,6 +66,9 @@ class TurnstileSettings(BaseSettings):
     # Events ticket claim only (#2349); verifies with TURNSTILE_SECRET_KEY and
     # pairs with the events app's NEXT_PUBLIC_TURNSTILE_SITE_KEY. False: no check.
     EVENTS_TURNSTILE_ENABLED: bool = False
+    # Production emergency override (#2665): true lets production report ready with
+    # the bot check off or a secret missing. Logged as a warning on every start.
+    TURNSTILE_EMERGENCY_OFF: bool = False
     # Comma-separated hostnames an Events claim token may have been solved on.
     EVENTS_TURNSTILE_HOSTNAMES: str = "events.barrels.gd,events.staging.barrels.gd"
 
@@ -100,6 +103,36 @@ def missing_secret_settings() -> list[str]:
     if turnstile_settings.EVENTS_TURNSTILE_ENABLED:
         reasons.append("EVENTS_TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY")
     return reasons
+
+
+def production_requirement_gaps(environment: str) -> list[str]:
+    """Readiness in production (#2665): one reason per bot-check requirement unmet.
+
+    Production must run with ``TURNSTILE_ENABLED`` true and both
+    ``TURNSTILE_SECRET_KEY`` and ``AUTH_TURNSTILE_SECRET_KEY`` set. Other
+    environments, and production with ``TURNSTILE_EMERGENCY_OFF`` true, have no
+    requirement. Names only, never values."""
+    if environment != "production" or turnstile_settings.TURNSTILE_EMERGENCY_OFF:
+        return []
+    reasons: list[str] = []
+    if not turnstile_settings.TURNSTILE_ENABLED:
+        reasons.append("production needs TURNSTILE_ENABLED=true")
+    if not (turnstile_settings.TURNSTILE_SECRET_KEY or "").strip():
+        reasons.append("production needs TURNSTILE_SECRET_KEY")
+    if not (turnstile_settings.AUTH_TURNSTILE_SECRET_KEY or "").strip():
+        reasons.append("production needs AUTH_TURNSTILE_SECRET_KEY")
+    return reasons
+
+
+def warn_if_emergency_off() -> bool:
+    """Startup: log a warning while the emergency override is on. True when logged."""
+    if not turnstile_settings.TURNSTILE_EMERGENCY_OFF:
+        return False
+    logger.warning(
+        "TURNSTILE_EMERGENCY_OFF is true: production readiness does not require the "
+        "Turnstile bot check. Turn it off as soon as the emergency is over."
+    )
+    return True
 
 
 class VerificationFailedError(AppException):

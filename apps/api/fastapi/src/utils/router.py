@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from src import turnstile
 from src.auth.dependencies import get_current_active_superuser
+from src.config import settings
 from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
 from src.models import Message, ReadinessUnavailable
@@ -136,6 +137,7 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     global _warned_schema_ahead
     # Config first: no database round trip, and the reason names the setting to set.
     missing = turnstile.missing_secret_settings()
+    missing += turnstile.production_requirement_gaps(settings.ENVIRONMENT)
     if missing:
         # A constant log line: the names go in the 503 body only, never the log (CodeQL
         # treats anything derived from the secret check as secret data).

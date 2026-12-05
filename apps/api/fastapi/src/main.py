@@ -23,7 +23,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
-from src import operational_metrics, rls
+from src import operational_metrics, rls, turnstile
 from src.almanac.router import router as almanac_router
 from src.audit.router import router as audit_router
 from src.auth import app_service, devices, modern_service
@@ -407,6 +407,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Startup
     # No store outside local work: every limit fails open. Error log and Sentry (#2342).
     report_missing_store(rate_limit_store_warning())
+    # Production may run without the bot check only by this override (#2665).
+    turnstile.warn_if_emergency_off()
     # The IWXXM schema loads in the background (about 8 s), so the first accept does not wait.
     preload_schema_in_background()
     if settings.DB_RLS_TENANT_CONTEXT_ENABLED:
