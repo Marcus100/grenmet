@@ -42,8 +42,20 @@ in `public/icons/` are placeholders until Printix supplies artwork.
 - Shared phone-app parts come from `packages/pwa-kit` (read its `AGENTS.md`):
   the barcode camera and reader, sounds (started on the tap that starts the
   camera; admitted plays the kit's success signal, refused its failure
-  signal), vibration where the phone allows it, wake lock, the install guide
-  and the bottom sheet. The kit's colours (`--color-pwa-*`) are mapped to the
+  signal), vibration where the phone allows it, wake lock, the install hint
+  and the bottom sheet. The install hint is on the pairing welcome screen
+  only, from the first load (`fromFirstLoad`), with "Not now" (#2585; it
+  keeps `pwa-kit.install.printix` in `localStorage`). Android and desktop
+  Chrome get one Install button once the browser has offered it, otherwise
+  nothing. **iPhone and iPad get no install card anywhere:** an installed
+  iOS app cannot be paired, because pairing is by opening the pairing link
+  (the camera opens it in Safari), the Home Screen app keeps its own
+  storage and starts at "/", and there is nowhere to type or paste a
+  pairing code. Do not offer installing on iOS until there is a typed or
+  pasted pairing code. **The scanning screen never shows an install card on
+  any phone:** nothing may appear or move at a live gate
+  (`gate-console.test.tsx` and `pairing-screens.test.tsx` hold both rules).
+  The kit's colours (`--color-pwa-*`) are mapped to the
   Printix palette in `src/styles/app.css`. A change to a kit part changes
   every phone app: run the kit's tests as well as this app's.
 - `src/lib/scan-gate.ts`: one ticket in view is submitted once.

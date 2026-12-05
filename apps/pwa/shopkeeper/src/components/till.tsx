@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { InstallAfterSale } from "@/components/install-after-sale";
 import { IDLE_SALE, PayPanel, type SaleState } from "@/components/pay-panel";
 import { ReceiptView } from "@/components/receipt-view";
 import { SellScreen } from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
-import { ALERT, BUTTON } from "@/components/ui";
+import { ALERT, BUTTON, NOTICE } from "@/components/ui";
 import { type Cart, toSaleBody } from "@/lib/cart";
 import { type Problem, problemMessage } from "@/lib/problems";
 import { saleSlot } from "@/lib/sale-attempt";
@@ -21,8 +22,17 @@ import type { BusinessChoice } from "@/lib/shop-api";
 
 type View =
   | { readonly name: "sell" }
-  | { readonly name: "receipt"; readonly receipt: Receipt }
+  | {
+      readonly name: "receipt";
+      /** The sale was changed after an earlier send, and a check found this receipt. */
+      readonly mayDiffer: boolean;
+      readonly receipt: Receipt;
+    }
   | { readonly name: "today" };
+
+/** Shown above a receipt found by a check after the cashier changed the sale. */
+export const RECEIPT_MAY_DIFFER =
+  "This is the sale the server recorded. It may not include your last change, so check the items and the cash.";
 
 interface TillProps {
   readonly business: BusinessChoice;
@@ -62,12 +72,14 @@ export function Till({
 
   /** Done: the sale is on the server, so show its receipt and forget the attempt. */
   const finish = useCallback(
-    (receipt: Receipt) => {
+    (receipt: Receipt, found: "sent" | "checked") => {
+      // A check after a changed retry may find the sale as it was first sent.
+      const mayDiffer = found === "checked" && slot.current?.edited === true;
       slot.current = null;
       setCart([]);
       setPaying(false);
       setSale(IDLE_SALE);
-      setView({ name: "receipt", receipt });
+      setView({ name: "receipt", receipt, mayDiffer });
     },
     [slot]
   );
@@ -92,7 +104,7 @@ export function Till({
       return;
     }
     if (outcome.kind === "ok") {
-      finish(outcome.receipt);
+      finish(outcome.receipt, "checked");
     } else if (outcome.kind === "http" && outcome.status === 404) {
       setSale({ ...IDLE_SALE, absent: true });
     } else if (outcome.kind === "unreadable") {
@@ -128,6 +140,8 @@ export function Till({
             ),
             cart,
             cashText,
+            // Changed under an id that was already sent: say so on the receipt.
+            ...(existing === null ? {} : { edited: true as const }),
           };
     // Written BEFORE the request leaves: from here the sale may exist.
     slot.current = attempt;
@@ -135,7 +149,7 @@ export function Till({
     const outcome = await recordSale(session, business.id, attempt.body);
     sending.current = false;
     if (outcome.kind === "ok") {
-      finish(outcome.receipt);
+      finish(outcome.receipt, "sent");
       return;
     }
     if (
@@ -238,6 +252,9 @@ export function Till({
           <p className="font-semibold" role="status">
             Sale recorded.
           </p>
+          {view.mayDiffer ? (
+            <p className={NOTICE}>{RECEIPT_MAY_DIFFER}</p>
+          ) : null}
           <ReceiptView businessName={business.name} receipt={view.receipt} />
           <button
             className={BUTTON}
@@ -246,6 +263,8 @@ export function Till({
           >
             New sale
           </button>
+          {/* Under the receipt and New sale, never beside Complete sale. */}
+          <InstallAfterSale />
         </div>
       ) : null}
 

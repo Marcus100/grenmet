@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from src import turnstile
 from src.auth.dependencies import get_current_active_superuser
+from src.config import settings
 from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
 from src.models import Message, ReadinessUnavailable
@@ -123,25 +124,42 @@ async def health_check() -> bool:
     summary="Readiness",
     # 200 also when the schema is ahead of this release (an older image during a
     # deploy or a rollback): migrations are additive, expand then contract.
-    description="Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.",
+    description="Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. While production runs with that requirement switched off, the 200 body also carries the string value `bot_check: emergency_off`.",
     responses={
         200: {"description": "Database reachable"},
         503: {
-            "description": "Database unreachable, schema out of date, or a Turnstile secret missing",
+            "description": "Database unreachable, schema out of date, or bot check configuration incomplete",
             "model": ReadinessUnavailable,
         },
     },
 )
 async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     global _warned_schema_ahead
-    # Config first: no database round trip, and the reason names the setting to set.
+    # Config first: no database round trip.
     missing = turnstile.missing_secret_settings()
+    missing += turnstile.production_requirement_gaps(settings.ENVIRONMENT)
     if missing:
-        # A constant log line: the names go in the 503 body only, never the log (CodeQL
-        # treats anything derived from the secret check as secret data).
-        logger.warning("Readiness check failed: a Turnstile secret is missing")
+        # The probe is anonymous, so the answer says nothing about which setting is
+        # wrong (#2665 review), and the log line is a constant (CodeQL treats anything
+        # derived from the secret check as secret data). The deploy render
+        # (scripts/production/render-env.py) names the setting to the operator.
+        logger.warning("Readiness check failed: bot check configuration incomplete")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"detail": "Turnstile secret missing: " + "; ".join(missing)}
+        return {"detail": "Not ready"}
+    if turnstile.production_test_key_settings():
+        # A Cloudflare test secret passes every token, so production never runs on
+        # one (#2635), emergency switch or not. Same generic answer and a constant
+        # log line: the setting is named only by the deploy render.
+        logger.warning(
+            "Readiness check failed: a Turnstile test key is set in production"
+        )
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"detail": "Not ready"}
+    ready_body = {"status": "ready"}
+    if turnstile.emergency_off_in_use(settings.ENVIRONMENT):
+        # A plain flag for monitoring: no setting name, no secret. A string, so the
+        # response stays the string-valued object it has always been.
+        ready_body["bot_check"] = "emergency_off"
     try:
         versions = await session.execute(
             text("SELECT version_num FROM public.alembic_version")
@@ -162,7 +180,7 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         # Empty datasets are valid; these reads verify required schema and permissions.
         await session.execute(text('SELECT id FROM "user" LIMIT 0'))
         await session.execute(text("SELECT id FROM hr.department LIMIT 0"))
-        return {"status": "ready"}
+        return ready_body
     except _NOT_READY_ERRORS as exc:
         logger.warning("Readiness check failed: %s", type(exc).__name__)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-323 variables.
+325 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
-| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin; pwa: shopkeeper | no | no | web docs: `"http://localhost:8000"`; web gaa-admin: `""`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin; pwa: salesbus, shopkeeper | no | no | web docs: `"http://localhost:8000"`; web gaa-admin: `""`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |
@@ -275,6 +275,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `REWARDS_LEADERBOARD_MIN_COHORT` | api: rewards | no | no | `10` |
 | `REWARDS_VELOCITY_MAX_EARNS` | api: rewards | no | no | `10` |
 | `REWARDS_VELOCITY_WINDOW_MINUTES` | api: rewards | no | no | `60` |
+| `SALESBUS_APP_URL` | api: auth | no | no | `"https://salesbus.barrels.gd"` |
 | `SECRET_KEY` | api: auth | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
@@ -316,6 +317,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
 | `TRUSTED_WEB_SECRET` | api: settings; web: auth, bookings, events, gms, mbia | yes | deploy (render-env.py) | hidden (secret) |
+| `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `VISITOR_IP_PROXY_HOPS` | api: settings; web: bookings, events, gms, mbia | no | no | `1` |

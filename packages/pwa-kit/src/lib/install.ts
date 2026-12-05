@@ -1,8 +1,10 @@
-export type InstallAdvice = "installed" | "prompt" | "ios-steps" | "menu";
+export type InstallAdvice = "installed" | "prompt" | "ios-steps" | "none";
 
 /**
- * How this phone installs the app. Android Chrome can show its own Install
- * prompt; iPhone has no prompt, so the steps are spelled out.
+ * How this phone installs the app. Chrome (Android and desktop) can show its
+ * own Install prompt; iPhone and iPad have no prompt, so the steps are spelled
+ * out. A browser that offers neither gets no advice: a button that does
+ * nothing is worse than no button.
  */
 export function installAdvice(state: {
   standalone: boolean;
@@ -15,7 +17,7 @@ export function installAdvice(state: {
   if (state.canPrompt) {
     return "prompt";
   }
-  return state.ios ? "ios-steps" : "menu";
+  return state.ios ? "ios-steps" : "none";
 }
 
 const IOS_DEVICE = /iphone|ipad|ipod/iu;

@@ -31,6 +31,7 @@ COPY apps/web/cms/package.json apps/web/cms/
 COPY apps/web/commit/package.json apps/web/commit/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
+COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/

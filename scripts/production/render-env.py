@@ -315,6 +315,56 @@ def require_distinct_secrets(values, environment):
         claim("PAYSLIP_HMAC_KEYS", item.partition(":")[2])
 
 
+def bot_check(environment, values, deployment_environment):
+    """Production must deploy with the Turnstile bot check fully configured (#2665).
+
+    The first of two layers: this render runs before any container is replaced, so
+    a refusal leaves the running release untouched. The API's readiness probe is
+    the second layer. TURNSTILE_EMERGENCY_OFF=true is the only way past it, for an
+    emergency such as a Cloudflare widget fault; it does not switch any form's
+    check off. Every production render is held to it: a deploy, a rollback deploy
+    and the database upgrade workflow. Staging has no requirement. Messages name
+    settings, never values.
+    """
+    emergency_off = environment.get("TURNSTILE_EMERGENCY_OFF", "")
+    if emergency_off not in {"", "true", "false"}:
+        raise ValueError("TURNSTILE_EMERGENCY_OFF must be true or false")
+    emergency_off = "true" if emergency_off == "true" else "false"
+    # The API reads TURNSTILE_ENABLED as a boolean. As with BILLING_STRIPE_LIVE_ENABLED,
+    # true/false in any case (and with stray spaces) is accepted and written back in
+    # lowercase, so "True" or a trailing space never refuses a routine deploy.
+    enabled = values.get("TURNSTILE_ENABLED", "")
+    word = enabled.strip().lower()
+    if word in {"", "true", "false"}:
+        enabled = word
+    elif deployment_environment == "production":
+        # Anything else ("1", "yes", a typo) is refused, switch or no switch: a
+        # typo would otherwise pass the render and stop the API in the container.
+        raise ValueError("TURNSTILE_ENABLED must be true or false")
+    # Staging keeps an unrecognised value as it was given (unchanged behaviour).
+    if deployment_environment == "production":
+        gaps = []
+        if enabled != "true":
+            gaps.append("TURNSTILE_ENABLED must be true")
+        for name in ("TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"):
+            if not values.get(name, "").strip():
+                gaps.append(f"{name} is required")
+        if gaps and emergency_off != "true":
+            raise ValueError(
+                "production needs the bot check: "
+                + "; ".join(gaps)
+                + " (emergency only: TURNSTILE_EMERGENCY_OFF=true)"
+            )
+        if emergency_off == "true":
+            print(
+                "::warning title=Bot check emergency switch on::TURNSTILE_EMERGENCY_OFF=true:"
+                " production deploys and reports ready without the bot check requirement."
+                " Remove the variable as soon as the emergency is over.",
+                file=sys.stderr,
+            )
+    return {"TURNSTILE_EMERGENCY_OFF": emergency_off, "TURNSTILE_ENABLED": enabled}
+
+
 def render(config, environment, notices=None):
     required = REQUIRED_SECRETS
     values = {}
@@ -486,6 +536,7 @@ def render(config, environment, notices=None):
     deployment_environment = config.get("ENVIRONMENT")
     if deployment_environment not in {"staging", "production"}:
         raise ValueError("ENVIRONMENT must be staging or production")
+    values.update(bot_check(environment, values, deployment_environment))
     storage, legacy_used = app_storage(environment, deployment_environment)
     values.update(storage)
     if legacy_used and notices is not None:
@@ -507,6 +558,14 @@ def render(config, environment, notices=None):
     ):
         raise ValueError("NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS must contain comma-separated domain names")
     values["NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS"] = ",".join(domains)
+    # Cloudflare's published Turnstile test keys (1x/2x/3x, zeros, two capital
+    # letters) pass or fail every token; staging runs on them, production never (#2635).
+    # TURNSTILE_EMERGENCY_OFF does not waive this: a test key is always refused.
+    # All four keys are in `values` (the optional-integration list above).
+    if deployment_environment == "production":
+        for key in ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY", "NEXT_PUBLIC_TURNSTILE_SITE_KEY", "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY"]:
+            if re.fullmatch(r"[123]x0+[A-Z]{2}", values[key].strip()):
+                raise ValueError(f"{key} is a Cloudflare Turnstile test key; production needs the real key")
     values["SENTRY_RELEASE"] = tag.removeprefix("sha-")
     values.update(TAG=f"{deployment_environment}-{tag}", WEB_TAG=f"{deployment_environment}-{tag}")
     for keys in [

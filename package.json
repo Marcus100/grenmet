@@ -33,6 +33,7 @@
     "dev:web:commit": "turbo run dev --filter=@barrelsgd/web-commit",
     "dev:pwa:printix": "turbo run dev --filter=@barrelsgd/pwa-printix",
     "dev:pwa:shopkeeper": "turbo run dev --filter=@barrelsgd/pwa-shopkeeper",
+    "dev:pwa:salesbus": "turbo run dev --filter=@barrelsgd/pwa-salesbus",
     "new:pwa": "node scripts/pwa/new-app.mjs",
     "dev:web:bookings": "turbo run dev --filter=@barrelsgd/web-bookings",
     "dev:web:account": "turbo run dev --filter=@barrelsgd/web-account",

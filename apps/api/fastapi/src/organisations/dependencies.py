@@ -130,12 +130,12 @@ def decode_bearer(credentials: HTTPAuthorizationCredentials) -> TokenPayload:
 async def resolve_org_caller(
     session: AsyncSession,
     credentials: HTTPAuthorizationCredentials | None,
-    allowed_app: str | None = None,
+    allowed_app: str | frozenset[str] | None = None,
 ) -> tuple[User, str | None]:
     """The signed-in user behind a bearer token, and the token's app (or ``None``).
 
     An account token (no ``app`` claim) resolves like ``AccountUser``. A token whose
-    ``app`` claim equals ``allowed_app`` resolves through ``user_for_app`` (active
+    ``app`` claim is ``allowed_app`` (or one of them, when a set) resolves through ``user_for_app`` (active
     account holding ``app.<key>.access``). Any app-scoped token whose app is not
     ``allowed_app`` is refused with 401, and so is every app-scoped token when
     ``allowed_app`` is ``None``. Membership, role and entitlement checks stay with
@@ -153,7 +153,8 @@ async def resolve_org_caller(
             session, uuid.UUID(payload.sub or ""), allow_unapproved=True
         )
         return user, None
-    if allowed_app is None or payload.app != allowed_app:
+    allowed = frozenset({allowed_app}) if isinstance(allowed_app, str) else allowed_app
+    if allowed is None or payload.app not in allowed:
         raise unauthorized("This sign-in is limited to another app")
     user = await user_for_app(session, credentials, payload.app)
     # get_authenticated_user does this for account tokens.

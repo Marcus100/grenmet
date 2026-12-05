@@ -8,7 +8,7 @@ import { type Problem, problemMessage } from "@/lib/problems";
 
 /** What the till knows about the sale being taken. Owned by the till, so it survives leaving this screen. */
 export interface SaleState {
-  /** The server has no record of the sale (a check answered 404): it may be edited, retried or cancelled. */
+  /** The server could not find the sale (a check answered 404): it may be edited, retried or cancelled. */
   readonly absent: boolean;
   readonly busy: boolean;
   /** A check is running. */
@@ -53,7 +53,7 @@ interface PayPanelProps {
   readonly cart: Cart;
   readonly initialCash: string;
   readonly onBack: () => void;
-  /** Forgets the sale (nothing was recorded) and returns to the basket. */
+  /** Forgets the sale (the server could not find it) and returns to the basket. */
   readonly onCancelSale: () => void;
   readonly onCheckAgain: () => void;
   /** The cashier checked Today: forget the sale and empty the basket. */
@@ -119,8 +119,8 @@ export function PayPanel({
       <p className="text-3xl font-semibold">{formatMoney(total)}</p>
       {absent ? (
         <p className={NOTICE} role="status">
-          The server has no record of this sale, so nothing was charged. You can
-          change it, try again or cancel it.
+          We can't find this sale on the server. You can change it, try again or
+          cancel it.
         </p>
       ) : null}
       <label className="flex flex-col gap-1">
@@ -152,6 +152,12 @@ export function PayPanel({
       {problem ? (
         <p className={ALERT} role="alert">
           {problemMessage(problem)}
+        </p>
+      ) : null}
+      {sale.checking ? (
+        <p className={NOTICE} role="status">
+          Still checking the last sale. You can complete this one when the check
+          is done.
         </p>
       ) : null}
       <button
@@ -218,6 +224,12 @@ function LockedPanel({
       <p className={NOTICE} role="status">
         {statusWords(sale)}
       </p>
+      {notice ? null : (
+        <p className="text-pwa-muted text-sm">
+          If you close the app before this is settled, look for the sale on
+          Today.
+        </p>
+      )}
       {problem && !checking && !busy ? (
         <p className={ALERT} role="alert">
           {problemMessage(problem)}

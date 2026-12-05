@@ -31,6 +31,11 @@ export interface SaleAttempt {
   /** The cash typed, kept so the locked cash step reopens as it was. */
   readonly cashText: string;
   /**
+   * True when the sale was changed after an earlier send under the same id. The
+   * server may then hold the earlier version, so its receipt says so. Display only.
+   */
+  readonly edited?: true;
+  /**
    * True once any send of this attempt may have left the phone. A stored attempt
    * is always sent: it is only ever written just before the request.
    */
@@ -94,6 +99,7 @@ export function parseAttempt(text: string): SaleAttempt | null {
     body: row.body as SaleBody,
     cashText: row.cashText,
     cart: row.cart,
+    ...(row.edited === true ? { edited: true as const } : {}),
   };
 }
 

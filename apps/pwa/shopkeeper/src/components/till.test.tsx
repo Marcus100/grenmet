@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
+import { installStateKey } from "@barrelsgd/pwa-kit/lib/install-state";
 import {
   act,
   cleanup,
@@ -9,7 +11,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Till } from "@/components/till";
+import { RECEIPT_MAY_DIFFER, Till } from "@/components/till";
+import { INSTALL_APP_ID } from "@/lib/install-id";
 import { parseLogin, ShopSession } from "@/lib/session";
 import {
   countCalls,
@@ -211,10 +214,14 @@ function bodyOf(spy: ReturnType<typeof routeFetch>, key: string) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  // A completed sale marks this browser for the install hint; start each test clean.
+  window.localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  // A browser install prompt left waiting by one test must not reach the next.
+  takeInstallPrompt();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -466,6 +473,96 @@ describe("selling", () => {
     expect(
       screen.queryByRole("button", { name: "Share receipt" })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("the install hint", () => {
+  const INSTALL_REGION = { name: "Install Shop Keeper" };
+
+  /** Chrome offers its install prompt. Returns the prompt, to count its calls. */
+  function browserOffersInstall() {
+    const prompt = vi.fn(async () => undefined);
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("beforeinstallprompt"), { prompt })
+      );
+    });
+    return prompt;
+  }
+
+  /** One carton of milk, paid with the exact cash, up to its receipt. */
+  async function sellMilk() {
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+  }
+
+  it("is nowhere while selling, before any sale is complete", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    browserOffersInstall();
+    openTill();
+
+    await tap(MILK_1L);
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    await tap(CHARGE);
+    await screen.findByRole("button", { name: "Complete sale" });
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    // Looking for the hint writes nothing: localStorage is still empty.
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("shows under the first receipt, where Complete sale no longer is", async () => {
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(201, receipt()),
+    });
+    const prompt = browserOffersInstall();
+    openTill();
+    await sellMilk();
+
+    const hint = await screen.findByRole("region", INSTALL_REGION);
+    expect(hint).toHaveTextContent(
+      "Add Shop Keeper to your home screen to open it in one tap."
+    );
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+    const buttons = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(buttons.indexOf("Install")).toBeGreaterThan(
+      buttons.indexOf("New sale")
+    );
+    // The one thing kept outside this tab: the hint's own small record.
+    expect(Object.keys(window.localStorage)).toEqual([
+      installStateKey(INSTALL_APP_ID),
+    ]);
+
+    fireEvent.click(within(hint).getByRole("button", { name: "Install" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    // The hint is beside the sale, not part of it: one sale was sent.
+    expect(countCalls(spy, SALES)).toBe(1);
+  });
+
+  it("stays away under the next receipt after Not now", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    browserOffersInstall();
+    openTill();
+    await sellMilk();
+
+    const hint = await screen.findByRole("region", INSTALL_REGION);
+    const notNow = within(hint).getByRole("button", { name: "Not now" });
+    notNow.focus();
+    fireEvent.click(notNow);
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    // The focus is handed to the control before the hint, not dropped.
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
+    // The receipt and its way on are untouched.
+    expect(screen.getByText("Receipt 7")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New sale" }));
+    await sellMilk();
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
   });
 });
 
@@ -926,7 +1023,11 @@ const CHECKING_VOID = /Checking whether this void went through/u;
 const NO_VOID_RECORD = /no record of this void/u;
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const GET_SALE = "GET /api/v1/commerce/org/sales/*";
-const NO_RECORD = /The server has no record of this sale/u;
+const NO_RECORD = /We can't find this sale on the server/u;
+const NOTHING_CHARGED = /nothing was charged/u;
+const STILL_CHECKING = /Still checking the last sale/u;
+const CLOSED_APP = /If you close the app before this is settled/u;
+const CHARGE_BREAD = /Charge XCD 4.00 \(1 items\)/u;
 const CHECKING = /Checking whether this sale was recorded/u;
 const TOO_MANY = /Too many tries/u;
 const START_NEW = "I have checked: start a new sale";
@@ -981,6 +1082,8 @@ describe("the server decides after a send may have left", () => {
     await pay();
 
     expect(await screen.findByText(TOO_MANY)).toBeVisible();
+    // The lock says where to look if the app is closed before it is settled.
+    expect(screen.getByText(CLOSED_APP)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
     expect(screen.queryByLabelText("Cash given (XCD)")).toBeNull();
     expect(
@@ -990,6 +1093,9 @@ describe("the server decides after a send may have left", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText(NO_RECORD)).toBeVisible();
+    // A 404 says the sale was not found, nothing more.
+    expect(screen.queryByText(NOTHING_CHARGED)).toBeNull();
+    expect(screen.queryByText(CLOSED_APP)).toBeNull();
   });
 
   it("shows the receipt when the check finds the sale", async () => {
@@ -1002,6 +1108,8 @@ describe("the server decides after a send may have left", () => {
     await pay();
     expect(await screen.findByText("Sale recorded.")).toBeVisible();
     expect(screen.getByText("Receipt 7")).toBeVisible();
+    // The sale was never changed, so the receipt carries no note.
+    expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
     expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Switch business" })
@@ -1057,6 +1165,93 @@ describe("the server decides after a send may have left", () => {
     );
     expect(bodies[1].id).toBe(bodies[0].id);
     expect(bodies[1].tendered_minor).toBe(2000);
+    // The server answered the changed send itself, so the receipt is that sale.
+    expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
+  });
+
+  it("shows the original receipt, with a note, when a changed retry is refused 409 and the check finds the sale", async () => {
+    let checks = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        // The first send is lost on the way back; the changed one meets the id in use.
+        return countCalls(spy, SALES) === 1
+          ? lost()
+          : json(409, { detail: "id_reused" });
+      },
+      [GET_SALE]: () => {
+        checks += 1;
+        return checks === 1
+          ? json(404, { detail: "none" })
+          : json(200, receipt());
+      },
+    });
+    openTill();
+    await pay();
+    await screen.findByText(NO_RECORD);
+
+    fireEvent.change(screen.getByLabelText("Cash given (XCD)"), {
+      target: { value: "20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    expect(screen.getByText("Receipt 7")).toBeVisible();
+    expect(screen.getByText(RECEIPT_MAY_DIFFER)).toBeVisible();
+    // The receipt is the server's: the cash of the first send, not the change.
+    expect(screen.getByText("XCD 50.00")).toBeVisible();
+    expect(checkCount(spy)).toBe(2);
+    const bodies = await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+        .map(([r]) => r.clone().json())
+    );
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1].id).toBe(bodies[0].id);
+    expect(bodies[1].tendered_minor).toBe(2000);
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
+
+    // The note belongs to that receipt only.
+    fireEvent.click(screen.getByRole("button", { name: "New sale" }));
+    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
+  });
+
+  it("keeps the note across a reload between the changed send and the check", async () => {
+    let found = false;
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => {
+        if (found) {
+          return json(200, receipt());
+        }
+        return json(404, { detail: "none" });
+      },
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByText(NO_RECORD);
+    fireEvent.change(screen.getByLabelText("Cash given (XCD)"), {
+      target: { value: "20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await waitFor(() =>
+      expect(
+        JSON.parse(window.sessionStorage.getItem(ATTEMPT_KEY) ?? "{}").body
+          ?.tendered_minor
+      ).toBe(2000)
+    );
+    await screen.findByText(NO_RECORD);
+    first.unmount();
+
+    found = true;
+    openTill();
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    expect(screen.getByText(RECEIPT_MAY_DIFFER)).toBeVisible();
   });
 
   it("stays locked after a reload when the check is refused with 401, then finds the sale", async () => {
@@ -1423,23 +1618,104 @@ describe("a void that may have left", () => {
     expect(ids[0]).toBe(ids[1]);
   });
 
-  it("explains a refused first void through the check, not through the status", async () => {
+  it.each([
+    [403, "Your role does not allow this. Ask the business owner."],
+    [409, "This sale was already changed. Open Today to see where it stands."],
+  ])(
+    "gives the reason for a void refused with %i once the check has answered",
+    async (status, reason) => {
+      let release: (() => void) | undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const spy = routeFetch({
+        ...catalogueRoutes(),
+        [DAY]: () => json(200, dayBody([receipt()], 2900)),
+        [VOID_PATH]: () => json(status, { detail: "no" }),
+        [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: async () => {
+          await gate;
+          return json(200, receipt());
+        },
+      });
+      openTill();
+      await startVoid();
+      // The status alone settles nothing: no reason is shown until the check answers.
+      expect(await screen.findByText(CHECKING_VOID)).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Void this sale" })
+      ).toBeNull();
+
+      release?.();
+      expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
+      expect(screen.getByRole("alert")).toHaveTextContent(reason);
+      expect(countCalls(spy, `GET /api/v1/commerce/org/sales/${SALE_ID}`)).toBe(
+        1
+      );
+      expect(window.sessionStorage.length).toBe(1);
+    }
+  );
+
+  it("gives no reason when the void was lost, not refused", async () => {
     routeFetch({
       ...catalogueRoutes(),
       [DAY]: () => json(200, dayBody([receipt()], 2900)),
-      [VOID_PATH]: () => json(403, { detail: "no" }),
+      [VOID_PATH]: lost,
       [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () => json(200, receipt()),
     });
     openTill();
     await startVoid();
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the reason through a failed check, and drops it when the void is found", async () => {
+    let check = 0;
+    let voided = false;
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], 2900)),
+      [VOID_PATH]: () => json(403, { detail: "no" }),
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () => {
+        check += 1;
+        if (check === 1) {
+          return json(503, { detail: "down" });
+        }
+        return json(
+          200,
+          receipt(
+            voided
+              ? { voided_by_sale_id: "cccccccc-dddd-4eee-8fff-000000000000" }
+              : {}
+          )
+        );
+      },
+    });
+    openTill();
+    await startVoid();
+    // The failed check speaks for itself; the refusal waits for an answer.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Your role does not allow this."
+    );
+
+    // A retry that the check then finds voided is done: back on Today, no reason left.
+    voided = true;
+    fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
+    fireEvent.click(screen.getByRole("button", { name: YES_VOID }));
+    expect(await screen.findByText("Takings today")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
 describe("a new sale while an old check is still on its way", () => {
-  it("keeps Complete sale off until the check has answered", async () => {
+  it("keeps Complete sale off, and says why, until the check has answered", async () => {
     let answer: ((response: Response) => void) | undefined;
-    routeFetch({
+    const spy = routeFetch({
       ...catalogueRoutes(),
       [SALES]: lost,
       [GET_SALE]: () =>
@@ -1458,9 +1734,12 @@ describe("a new sale while an old check is still on its way", () => {
     await tap(MILK_1L);
     await tap(CHARGE);
     fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    expect(
-      screen.getByRole("button", { name: "Complete sale" })
-    ).toBeDisabled();
+    const complete = screen.getByRole("button", { name: "Complete sale" });
+    expect(complete).toBeDisabled();
+    // The cashier is told why, and a tap sends nothing.
+    expect(screen.getByText(STILL_CHECKING)).toBeVisible();
+    fireEvent.click(complete);
+    expect(countCalls(spy, SALES)).toBe(1);
 
     await act(async () => {
       answer?.(json(404, { detail: "none" }));
@@ -1471,5 +1750,48 @@ describe("a new sale while an old check is still on its way", () => {
         screen.getByRole("button", { name: "Complete sale" })
       ).toBeEnabled()
     );
+    expect(screen.queryByText(STILL_CHECKING)).toBeNull();
+    // The 404 was about the earlier sale: this one is not marked as missing.
+    expect(screen.queryByText(NO_RECORD)).toBeNull();
+  });
+
+  it("leaves the new basket alone when the earlier sale's answer arrives late", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    openTill();
+    await pay();
+    await screen.findByText(CHECKING);
+    fireEvent.click(screen.getByRole("button", { name: START_NEW }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, start a new sale" })
+    );
+
+    // A different basket for the next customer.
+    await tap(BREAD_TILE);
+    await tap(CHARGE_BREAD);
+    expect(await screen.findByText(STILL_CHECKING)).toBeVisible();
+
+    // The earlier sale turns out to be recorded: that must not finish this one.
+    await act(async () => {
+      answer?.(json(200, receipt()));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.queryByText(STILL_CHECKING)).toBeNull());
+    expect(screen.queryByText("Sale recorded.")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Cash" })).toBeVisible();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to basket" }));
+    expect(
+      await screen.findByRole("button", { name: CHARGE_BREAD })
+    ).toBeVisible();
+    expect(screen.getByText("Bread (each)")).toBeVisible();
+    expect(countCalls(spy, SALES)).toBe(1);
   });
 });

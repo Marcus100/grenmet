@@ -313,3 +313,95 @@ async def test_a_timeout_is_unreachable(monkeypatch: pytest.MonkeyPatch) -> None
     _use(monkeypatch, slow)
     outcome = await turnstile._siteverify("tok", None, "s3cret")
     assert outcome is turnstile.TurnstileOutcome.UNREACHABLE
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1x0000000000000000000000000000000AA",
+        "2x0000000000000000000000000000000AA",
+        "3x0000000000000000000000000000000AA",
+        "1x00000000000000000000AA",
+        "1x00000000000000000000BB",
+        "2x00000000000000000000AB",
+        "3x00000000000000000000FF",
+    ],
+)
+def test_cloudflare_test_keys_are_recognised(value: str) -> None:
+    assert turnstile.is_test_key(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        " 1x0000000000000000000000000000000AA",
+        "1x00000000000000000000AA\n",
+        "\t3x00000000000000000000FF  ",
+    ],
+)
+def test_padded_test_keys_are_recognised(value: str) -> None:
+    """Whitespace is stripped first: padding must not hide a test key."""
+    assert turnstile.is_test_key(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        # The shape of a real Cloudflare key.
+        "0x4AAAAAAAturnstile-fixture",
+        "4x00000000000000000000AA",
+        # Cloudflare publishes the test keys in this exact case, so a lower-case
+        # form is not one of them.
+        "1x0000000000000000000000000000000aa",
+        "1X0000000000000000000000000000000AA",
+        # A test key inside a longer value is not a test key (fullmatch).
+        "key-1x0000000000000000000000000000000AA",
+    ],
+)
+def test_other_keys_are_not_test_keys(value: str | None) -> None:
+    assert not turnstile.is_test_key(value)
+
+
+@pytest.mark.parametrize("name", ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"])
+def test_test_secret_in_production_is_reported(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(
+        turnstile.turnstile_settings, name, "1x0000000000000000000000000000000AA"
+    )
+    assert turnstile.production_test_key_settings() == [
+        f"{name} is a Cloudflare test key"
+    ]
+
+
+def test_test_secret_outside_production_is_allowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        turnstile.turnstile_settings,
+        "TURNSTILE_SECRET_KEY",
+        "1x0000000000000000000000000000000AA",
+    )
+    assert turnstile.production_test_key_settings() == []
+
+
+def test_the_emergency_switch_does_not_waive_a_test_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
+    monkeypatch.setattr(turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(
+        turnstile.turnstile_settings,
+        "TURNSTILE_SECRET_KEY",
+        "1x0000000000000000000000000000000AA",
+    )
+    assert turnstile.production_test_key_settings() == [
+        "TURNSTILE_SECRET_KEY is a Cloudflare test key"
+    ]

@@ -31,6 +31,10 @@ const FORMATTED_VALUES = {
   // Staging-only Traefik basic auth: htpasswd bcrypt lines.
   STAGING_BASIC_AUTH_USERS: `reviewer:$2y$05$${"d".repeat(53)}`,
   ADMINER_BASIC_AUTH_USERS: `dba:$2y$05$${"e".repeat(53)}`,
+  // Production refuses to render without the bot check (#2665).
+  TURNSTILE_ENABLED: "true",
+  TURNSTILE_SECRET_KEY: "turnstile-test-secret-01",
+  AUTH_TURNSTILE_SECRET_KEY: "auth-turnstile-test-secret-01",
 };
 
 const baseEnvironment = Object.fromEntries(
