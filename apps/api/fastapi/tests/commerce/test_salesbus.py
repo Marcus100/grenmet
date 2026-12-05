@@ -321,3 +321,66 @@ async def test_salesbus_needs_the_vans_key(
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["recorded_by"] == str(driver.id)
+
+
+async def _big_case(
+    client: httpx.AsyncClient, owner: Any, org: Any
+) -> tuple[dict[str, Any], str]:
+    product = await create_product(client, owner, org, "Sugar grain")
+    unit = await client.post(
+        f"{PRODUCTS_URL}/{product['id']}/units",
+        headers=org_headers(owner, org, **{"Idempotency-Key": "big-unit"}),
+        json={
+            "id": str(uuid.uuid4()),
+            "name": "Million pack",
+            "units_per_unit": 1_000_000,
+        },
+    )
+    assert unit.status_code == 201, unit.text
+    return product, unit.json()["id"]
+
+
+async def test_a_line_over_the_base_unit_bound_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Huge Line Van")
+    route, run = await route_and_run(async_client, owner, org)
+    product, unit_id = await _big_case(async_client, owner, org)
+    line = {
+        "product_id": product["id"],
+        "unit_id": unit_id,
+        "quantity": 1001,
+        "unit_price_minor": 1,
+    }
+    resp = await _post_visit(
+        async_client, owner, org, run["id"], visit_body(route["stops"][0]["id"], [line])
+    )
+    assert resp.status_code == 422, resp.text
+    assert "base units" in resp.text
+
+
+async def test_summary_near_the_bound_does_not_overflow(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Near Bound Van")
+    route, run = await route_and_run(async_client, owner, org)
+    product, unit_id = await _big_case(async_client, owner, org)
+    line = {
+        "product_id": product["id"],
+        "unit_id": unit_id,
+        "quantity": 1000,
+        "unit_price_minor": 10_000_000_000,
+    }
+    for stop in route["stops"][:2]:
+        resp = await _post_visit(
+            async_client, owner, org, run["id"], visit_body(stop["id"], [line])
+        )
+        assert resp.status_code == 201, resp.text
+    resp = await async_client.get(
+        f"{RUNS_URL}/{run['id']}/summary", headers=org_headers(owner, org)
+    )
+    assert resp.status_code == 200, resp.text
+    summary = resp.json()
+    # Two lines of 10^9 base units each: past the 32-bit INTEGER range.
+    assert summary["products"][0]["base_quantity"] == 2_000_000_000
+    assert summary["sales_total_minor"] == 2 * 1000 * 10_000_000_000

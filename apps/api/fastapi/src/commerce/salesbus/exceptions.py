@@ -58,3 +58,12 @@ class ArrivalOutsideRunError(AppException):
             "arrived_at is too far from the run's date",
             status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
+
+
+class LineTooLargeError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "A line carries more than 1,000,000,000 base units "
+            "(quantity times units per unit)",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )

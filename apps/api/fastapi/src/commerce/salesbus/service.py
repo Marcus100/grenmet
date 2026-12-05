@@ -11,18 +11,23 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import BigInteger, cast, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.commerce.exceptions import ClientIdReusedError
 from src.commerce.models import Product, ProductUnit
 from src.commerce.salesbus import schemas
-from src.commerce.salesbus.constants import ARRIVAL_SLACK_HOURS, VisitOutcome
+from src.commerce.salesbus.constants import (
+    ARRIVAL_SLACK_HOURS,
+    MAX_LINE_BASE_QUANTITY,
+    VisitOutcome,
+)
 from src.commerce.salesbus.exceptions import (
     ArrivalOutsideRunError,
     ContactNotFoundError,
     LineItemNotFoundError,
+    LineTooLargeError,
     RouteNameTakenError,
     RouteNotFoundError,
     RunNotFoundError,
@@ -437,6 +442,9 @@ async def _resolve_lines(
         if unit is None or unit.product_id != line.product_id:
             raise LineItemNotFoundError()
         sizes.append(unit.units_per_unit)
+    for line, size in zip(lines, sizes, strict=True):
+        if line.quantity * size > MAX_LINE_BASE_QUANTITY:
+            raise LineTooLargeError()
     return sizes
 
 
@@ -616,8 +624,14 @@ async def run_summary(
             )
         )
     ).one()
-    line_amount = SalesbusVisitLine.quantity * SalesbusVisitLine.unit_price_minor
-    base_quantity = SalesbusVisitLine.quantity * SalesbusVisitLine.units_per_unit
+    line_amount = (
+        cast(SalesbusVisitLine.quantity, BigInteger)
+        * SalesbusVisitLine.unit_price_minor
+    )
+    # 64-bit before multiplying: two in-range 32-bit columns can overflow INTEGER.
+    base_quantity = (
+        cast(SalesbusVisitLine.quantity, BigInteger) * SalesbusVisitLine.units_per_unit
+    )
     product_rows = (
         await session.execute(
             select(

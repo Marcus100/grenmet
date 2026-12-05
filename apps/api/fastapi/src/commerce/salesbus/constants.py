@@ -11,6 +11,8 @@ STOP_LABEL_MAX_LENGTH = 120
 MAX_STOPS_PER_ROUTE = 200
 MAX_LINES_PER_VISIT = 200
 MAX_LINE_QUANTITY = 100_000
+#: Base units one line may carry (quantity x units per unit); keeps totals sane.
+MAX_LINE_BASE_QUANTITY = 1_000_000_000
 NOTE_MAX_LENGTH = 500
 SKIP_REASON_MAX_LENGTH = 200
 #: A visit's arrival may be at most this many hours before the run's local date
