@@ -5,6 +5,7 @@
 
 import {
   commerceOrgCreateSale,
+  commerceOrgGetSale,
   commerceOrgGetSettings,
   commerceOrgGetSettingsResponseSchema,
   commerceOrgListFavourites,
@@ -209,66 +210,113 @@ export async function loadUnits(
 }
 
 /**
- * What a sale attempt came to. Only an allow-listed HTTP refusal is "refused"
- * (nothing was recorded); everything else leaves the sale possibly recorded.
+ * What a call that may have changed the server came to. The caller never trusts a
+ * status to mean "nothing happened"; it checks the sale (`getSale`) instead.
  */
-export type SaleOutcome =
-  | { readonly kind: "recorded"; readonly receipt: Receipt }
-  | { readonly kind: "refused"; readonly problem: Problem }
-  /** 409: the id already exists on the server. */
-  | { readonly kind: "exists" }
-  /** A 2xx whose body failed the schema: the sale was recorded but cannot be shown. */
+export type SendOutcome =
+  | { readonly kind: "ok"; readonly receipt: Receipt }
+  /** A 2xx whose body failed the schema. */
   | { readonly kind: "unreadable" }
-  /** Transport error, timeout, 5xx, 408 and anything else after the request left. */
-  | { readonly kind: "unknown"; readonly problem: Problem };
+  /** The server answered with this status. */
+  | {
+      readonly kind: "http";
+      readonly problem: Problem;
+      readonly status: number;
+    }
+  /** Transport error, timeout or anything else after the request left. */
+  | { readonly kind: "lost"; readonly problem: Problem };
 
-/** HTTP statuses that mean the server refused the sale and recorded nothing. */
-const REFUSED_STATUSES = new Set([400, 401, 403, 404, 422, 429]);
-
-/** Records a cash sale from a stored body. The same body is safe to send again. */
-export async function recordSale(
+async function send(
   session: ShopSession,
-  businessId: string,
-  body: SaleBody
-): Promise<SaleOutcome> {
+  run: () => Promise<unknown>,
+  area: string
+): Promise<SendOutcome> {
   try {
-    const data = await session.call(
-      async () =>
-        (
-          await commerceOrgCreateSale({
-            body,
-            headers: {
-              ...organisation(businessId),
-              "Idempotency-Key": body.id,
-            },
-            signal: signal(),
-          })
-        ).data
-    );
+    const data = await session.call(run);
     const parsed = salePublicSchema.safeParse(data);
     return parsed.success
-      ? { kind: "recorded", receipt: parsed.data }
+      ? { kind: "ok", receipt: parsed.data }
       : { kind: "unreadable" };
   } catch (error) {
     if (isHttpError(error)) {
-      if (error.status === 409) {
-        return { kind: "exists" };
-      }
-      if (REFUSED_STATUSES.has(error.status)) {
-        return {
-          kind: "refused",
-          problem: problemOf(error, "shopkeeper-sale", "till"),
-        };
-      }
+      return {
+        kind: "http",
+        status: error.status,
+        problem: problemOf(error, area, "till"),
+      };
     }
     if (error instanceof Error && error.name === "SessionEndedError") {
-      return { kind: "refused", problem: { kind: "session-ended" } };
+      return { kind: "http", status: 401, problem: { kind: "session-ended" } };
     }
-    return {
-      kind: "unknown",
-      problem: problemOf(error, "shopkeeper-sale", "till"),
-    };
+    return { kind: "lost", problem: problemOf(error, area, "till") };
   }
+}
+
+/** Records a cash sale from a stored body. The same id is safe to send again. */
+export function recordSale(
+  session: ShopSession,
+  businessId: string,
+  body: SaleBody
+): Promise<SendOutcome> {
+  return send(
+    session,
+    async () =>
+      (
+        await commerceOrgCreateSale({
+          body,
+          headers: {
+            ...organisation(businessId),
+            "Idempotency-Key": body.id,
+          },
+          signal: signal(),
+        })
+      ).data,
+    "shopkeeper-sale"
+  );
+}
+
+/** Reads a sale by its client id: the server's own answer to "was it recorded?". */
+export function getSale(
+  session: ShopSession,
+  businessId: string,
+  saleId: string
+): Promise<SendOutcome> {
+  return send(
+    session,
+    async () =>
+      (
+        await commerceOrgGetSale({
+          path: { sale_id: saleId },
+          headers: organisation(businessId),
+          signal: signal(),
+        })
+      ).data,
+    "shopkeeper-sale-check"
+  );
+}
+
+/** Voids a sale. The same `voidId` is safe to send again. */
+export function voidSale(
+  session: ShopSession,
+  businessId: string,
+  input: { readonly saleId: string; readonly voidId: string }
+): Promise<SendOutcome> {
+  return send(
+    session,
+    async () =>
+      (
+        await commerceOrgVoidSale({
+          path: { sale_id: input.saleId },
+          body: { id: input.voidId },
+          headers: {
+            ...organisation(businessId),
+            "Idempotency-Key": input.voidId,
+          },
+          signal: signal(),
+        })
+      ).data,
+    "shopkeeper-void"
+  );
 }
 
 /** One Grenada day of sales (the server's "today" when no date is given). */
@@ -305,36 +353,5 @@ export async function loadDay(
     };
   } catch (error) {
     return failed(error, "shopkeeper-day", "till");
-  }
-}
-
-/** Voids a sale. The same `voidId` is safe to send again. */
-export async function voidSale(
-  session: ShopSession,
-  businessId: string,
-  input: { readonly saleId: string; readonly voidId: string }
-): Promise<Outcome<Receipt>> {
-  try {
-    const data = await session.call(
-      async () =>
-        (
-          await commerceOrgVoidSale({
-            path: { sale_id: input.saleId },
-            body: { id: input.voidId },
-            headers: {
-              ...organisation(businessId),
-              "Idempotency-Key": input.voidId,
-            },
-            signal: signal(),
-          })
-        ).data
-    );
-    const parsed = salePublicSchema.safeParse(data);
-    if (!parsed.success) {
-      throw invalidResponse();
-    }
-    return { ok: true, value: parsed.data };
-  } catch (error) {
-    return failed(error, "shopkeeper-void", "till");
   }
 }

@@ -14,12 +14,7 @@ import {
   overCeiling,
   setQuantity,
 } from "@/lib/cart";
-import {
-  formatMoney,
-  formatPrice,
-  parseAmountMinor,
-  quickTenders,
-} from "@/lib/money";
+import { formatMoney, formatPrice, parseAmountMinor } from "@/lib/money";
 import { type Problem, problemMessage } from "@/lib/problems";
 import {
   type Catalogue,
@@ -31,37 +26,14 @@ import type { ShopSession } from "@/lib/session";
 
 const SEARCH_RESULTS = 20;
 
-/** What the till knows about the sale being taken. Owned by the till, so it survives leaving this screen. */
-export interface SaleState {
-  /** True from the moment the sale is sent until a definite answer: the sale may exist. */
-  readonly ambiguous: boolean;
-  readonly busy: boolean;
-  /** The sale exists on the server but cannot be shown: the cashier checks Today, then confirms. */
-  readonly notice: "exists" | "recorded" | null;
-  readonly problem: Problem | null;
-}
-
 interface SellScreenProps {
   readonly businessId: string;
   readonly cart: Cart;
   readonly catalogue: Catalogue;
-  /** The cash typed on an earlier try of the sale in flight. */
-  readonly initialCash: string;
-  readonly onCancelSale: () => void;
   readonly onCart: (next: Cart) => void;
-  readonly onConfirmRecorded: () => void;
-  readonly onOpenToday: () => void;
-  readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
-  readonly sale: SaleState;
+  /** Takes the cashier to the cash step. */
+  readonly onCharge: () => void;
   readonly session: ShopSession;
-}
-
-/** The words for a failed sale. While it may exist, a second tap re-sends the same sale. */
-function saleProblemMessage(problem: Problem, mayExist: boolean): string {
-  if (mayExist) {
-    return "The answer did not arrive. The sale may already be recorded. Tap Complete sale again: it will not charge twice.";
-  }
-  return problemMessage(problem);
 }
 
 /** A basket line's name; a catalogue line also names its unit. */
@@ -71,40 +43,16 @@ function lineLabel(line: CartLine): string {
     : line.description;
 }
 
-/** What the cash step says under the field. */
-function cashWords(
-  tendered: number | null,
-  total: number,
-  cashText: string
-): string {
-  if (tendered === null) {
-    return cashText.trim() === ""
-      ? "Type the cash given, or tap an amount."
-      : "Type an amount like 12.50.";
-  }
-  if (tendered < total) {
-    return `Short by ${formatMoney(total - tendered)}.`;
-  }
-  return `Change ${formatMoney(tendered - total)}`;
-}
-
 /** The sell screen: pick, adjust, take cash. One sale is recorded once. */
 export function SellScreen({
   businessId,
   cart,
   catalogue,
-  initialCash,
-  onCancelSale,
-  onConfirmRecorded,
   onCart,
-  onOpenToday,
-  onSubmit,
-  sale,
+  onCharge,
   session,
 }: SellScreenProps) {
   const [query, setQuery] = useState("");
-  // A sale whose answer was lost stays on the cash step until it is settled.
-  const [paying, setPaying] = useState(sale.ambiguous);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -183,27 +131,6 @@ export function SellScreen({
   // The newest basket, so two quick taps on a slow answer both count.
   const cartRef = useRef(cart);
   cartRef.current = cart;
-
-  if (paying) {
-    return (
-      <PayPanel
-        cart={cart}
-        initialCash={initialCash}
-        onBack={() => setPaying(false)}
-        onCancelSale={() => {
-          onCancelSale();
-          setPaying(false);
-        }}
-        onConfirmRecorded={() => {
-          onConfirmRecorded();
-          setPaying(false);
-        }}
-        onOpenToday={onOpenToday}
-        onSubmit={onSubmit}
-        sale={sale}
-      />
-    );
-  }
 
   const search = query.trim().toLowerCase();
   const matches =
@@ -391,7 +318,7 @@ export function SellScreen({
             <button
               className={`${BUTTON} w-full`}
               disabled={cart.length === 0}
-              onClick={() => setPaying(true)}
+              onClick={onCharge}
               type="button"
             >
               {cart.length === 0
@@ -526,169 +453,5 @@ function CustomAmount(props: {
         Add to basket
       </button>
     </form>
-  );
-}
-
-interface PayPanelProps {
-  readonly cart: Cart;
-  readonly initialCash: string;
-  readonly onBack: () => void;
-  readonly onCancelSale: () => void;
-  readonly onConfirmRecorded: () => void;
-  readonly onOpenToday: () => void;
-  readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
-  readonly sale: SaleState;
-}
-
-/** Cash taken and change. A sale that may exist locks the cash until it is settled. */
-function PayPanel({
-  cart,
-  initialCash,
-  onBack,
-  onCancelSale,
-  onConfirmRecorded,
-  onOpenToday,
-  onSubmit,
-  sale,
-}: PayPanelProps) {
-  const total = cartTotal(cart);
-  const [cash, setCash] = useState(initialCash);
-  const [cancelling, setCancelling] = useState(false);
-  const { ambiguous: locked, busy, problem } = sale;
-
-  const tendered = parseAmountMinor(cash);
-  const short = tendered === null || tendered < total;
-
-  function complete() {
-    if (busy || tendered === null || tendered < total) {
-      return;
-    }
-    onSubmit(tendered, cash);
-  }
-
-  function cancelSale() {
-    setCancelling(false);
-    onCancelSale();
-  }
-
-  if (sale.notice) {
-    return (
-      <section aria-labelledby="pay-title" className="flex flex-col gap-4">
-        <h2 className="text-2xl font-semibold tracking-tight" id="pay-title">
-          Sale recorded
-        </h2>
-        <p className={NOTICE} role="status">
-          {sale.notice === "exists"
-            ? "This sale already exists. Check Today."
-            : "This sale was recorded. Check Today."}
-        </p>
-        <button
-          className={`${BUTTON} w-full`}
-          onClick={onOpenToday}
-          type="button"
-        >
-          Open Today
-        </button>
-        <button
-          className={`${BUTTON_QUIET} w-full`}
-          onClick={onConfirmRecorded}
-          type="button"
-        >
-          I have checked: start a new sale
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <section aria-labelledby="pay-title" className="flex flex-col gap-4">
-      <h2 className="text-2xl font-semibold tracking-tight" id="pay-title">
-        Cash
-      </h2>
-      <p className="text-3xl font-semibold">{formatMoney(total)}</p>
-      <label className="flex flex-col gap-1">
-        <span className="text-pwa-muted text-sm">Cash given (XCD)</span>
-        <input
-          className={FIELD}
-          disabled={locked}
-          inputMode="decimal"
-          onChange={(event) => setCash(event.target.value)}
-          value={cash}
-        />
-      </label>
-      <ul className="grid grid-cols-2 gap-2">
-        {quickTenders(total).map((amount) => (
-          <li key={amount}>
-            <button
-              className={`${BUTTON_QUIET} w-full`}
-              disabled={locked}
-              onClick={() => setCash((amount / 100).toFixed(2))}
-              type="button"
-            >
-              {amount === total ? "Exact " : ""}
-              {formatMoney(amount)}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p aria-live="polite" className={NOTICE} role="status">
-        {cashWords(tendered, total, cash)}
-      </p>
-      {problem ? (
-        <p className={ALERT} role="alert">
-          {saleProblemMessage(problem, locked)}
-        </p>
-      ) : null}
-      <button
-        className={`${BUTTON} w-full`}
-        disabled={busy || short}
-        onClick={complete}
-        type="button"
-      >
-        {busy ? "Recording…" : "Complete sale"}
-      </button>
-      {locked ? (
-        <div className="flex flex-col gap-3">
-          <p className={NOTICE}>
-            This sale may already be recorded, so the cash and basket are
-            locked. Tap Complete sale to finish it safely.
-          </p>
-          {cancelling ? (
-            <>
-              <p className={NOTICE}>
-                Open Today first and check whether this sale is there. If it is,
-                do not charge again.
-              </p>
-              <button
-                className={`${BUTTON_QUIET} w-full`}
-                disabled={busy}
-                onClick={cancelSale}
-                type="button"
-              >
-                Yes, cancel this sale
-              </button>
-            </>
-          ) : (
-            <button
-              className={`${BUTTON_QUIET} w-full`}
-              disabled={busy}
-              onClick={() => setCancelling(true)}
-              type="button"
-            >
-              Cancel this sale
-            </button>
-          )}
-        </div>
-      ) : (
-        <button
-          className={`${BUTTON_QUIET} w-full`}
-          disabled={busy}
-          onClick={onBack}
-          type="button"
-        >
-          Back to basket
-        </button>
-      )}
-    </section>
   );
 }

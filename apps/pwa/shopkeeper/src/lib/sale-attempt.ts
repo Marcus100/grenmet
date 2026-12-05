@@ -25,13 +25,16 @@ export function attemptKey(userId: string, businessId: string): string {
 export type SaleBody = ReturnType<typeof saleCreateSchema.parse>;
 
 export interface SaleAttempt {
-  /** True from the moment the sale is sent until a definite answer: the sale may exist. */
-  ambiguous: boolean;
-  /** The request body, built once and re-sent unchanged. */
+  /** The request body, built once; a retry after the server has no record keeps its id. */
   readonly body: SaleBody;
   readonly cart: Cart;
   /** The cash typed, kept so the locked cash step reopens as it was. */
   readonly cashText: string;
+  /**
+   * True once any send of this attempt may have left the phone. A stored attempt
+   * is always sent: it is only ever written just before the request.
+   */
+  readonly sent: boolean;
 }
 
 function whole(value: unknown, max: number): value is number {
@@ -77,7 +80,7 @@ export function parseAttempt(text: string): SaleAttempt | null {
   if (
     !body.success ||
     typeof row.cashText !== "string" ||
-    typeof row.ambiguous !== "boolean" ||
+    typeof row.sent !== "boolean" ||
     !Array.isArray(row.cart) ||
     row.cart.length < 1 ||
     row.cart.length > MAX_SALE_LINES ||
@@ -86,7 +89,7 @@ export function parseAttempt(text: string): SaleAttempt | null {
     return null;
   }
   return {
-    ambiguous: row.ambiguous,
+    sent: row.sent,
     // The stored object, not the parsed one: the resend must be byte-identical.
     body: row.body as SaleBody,
     cashText: row.cashText,
@@ -94,61 +97,104 @@ export function parseAttempt(text: string): SaleAttempt | null {
   };
 }
 
-/** One attempt, held in memory and mirrored to sessionStorage when it can be. */
-export class AttemptSlot {
+/** A value held in memory and mirrored to sessionStorage when it can be. */
+class Slot<T> {
   private readonly storage: SessionStorageLike | null;
   private readonly key: string | null;
-  private value: SaleAttempt | null = null;
+  private value: T | null = null;
 
   /** Without a user id nothing is written: the lock then lives in memory only. */
   constructor(
     storage: SessionStorageLike | null,
-    userId: string | null,
-    businessId: string
+    key: string | null,
+    parseValue: (text: string) => T | null
   ) {
     this.storage = storage;
-    this.key = userId === null ? null : attemptKey(userId, businessId);
-    if (this.key === null) {
+    this.key = key;
+    if (key === null) {
       return;
     }
     try {
-      const text = storage?.getItem(this.key);
-      this.value = text ? parseAttempt(text) : null;
+      const text = storage?.getItem(key);
+      this.value = text ? parseValue(text) : null;
       if (text && this.value === null) {
-        storage?.removeItem(this.key);
+        storage?.removeItem(key);
       }
     } catch {
       this.value = null;
       try {
-        storage?.removeItem(this.key);
+        storage?.removeItem(key);
       } catch {
         // Nothing more can be done; the unreadable value stays unused.
       }
     }
   }
 
-  get current(): SaleAttempt | null {
+  get current(): T | null {
     return this.value;
   }
 
-  set current(next: SaleAttempt | null) {
+  /** Sets the value and writes it. A failed write keeps the in-memory value. */
+  set current(next: T | null) {
     this.value = next;
-    this.save();
-  }
-
-  /** Writes the attempt again after a field changed. A failure keeps the in-memory lock. */
-  save(): void {
     if (this.key === null) {
       return;
     }
     try {
-      if (this.value === null) {
+      if (next === null) {
         this.storage?.removeItem(this.key);
       } else {
-        this.storage?.setItem(this.key, JSON.stringify(this.value));
+        this.storage?.setItem(this.key, JSON.stringify(next));
       }
     } catch (error) {
       reportError(error, "shopkeeper-storage");
     }
   }
+}
+
+export type AttemptSlot = Slot<SaleAttempt>;
+
+/** The sale attempt of this person at this business. */
+export function saleSlot(
+  storage: SessionStorageLike | null,
+  userId: string | null,
+  businessId: string
+): AttemptSlot {
+  return new Slot(
+    storage,
+    userId === null ? null : attemptKey(userId, businessId),
+    parseAttempt
+  );
+}
+
+/** A void that may have left the phone: the client id it was sent under. */
+export interface VoidAttempt {
+  readonly voidId: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+function parseVoid(text: string): VoidAttempt | null {
+  const value: unknown = JSON.parse(text);
+  const id =
+    typeof value === "object" && value !== null
+      ? (value as Record<string, unknown>).voidId
+      : null;
+  return typeof id === "string" && UUID.test(id) ? { voidId: id } : null;
+}
+
+/** The void attempt of this person for one sale. */
+export function voidSlot(
+  storage: SessionStorageLike | null,
+  userId: string | null,
+  businessId: string,
+  saleId: string
+): Slot<VoidAttempt> {
+  return new Slot(
+    storage,
+    userId === null
+      ? null
+      : `shopkeeper.void.${userId}.${businessId}.${saleId}`,
+    parseVoid
+  );
 }

@@ -21,16 +21,12 @@ import {
 
 const ONE_VOIDED = /1 voided/u;
 const BREAD_TEXT = /Bread/u;
-const OPEN_TODAY_FIRST = /Open Today first/u;
 const AT_MOST_100 = /at most 100 different items/u;
 const SHOWING_20 = /Showing 20 of 25 matches/u;
 const SEARCHABLE = /products are searchable/u;
 const MILK_TILE = /^Milk 1L\s*XCD/u;
-const SETTLE_FIRST = /Settle the sale in progress first/u;
 const BREAD_TILE = /^Bread\s*XCD/u;
 const BOX_UNIT = /box/u;
-const CHECK_TODAY = /Check Today/u;
-const MAY_BE_RECORDED = /may already be recorded/u;
 const EACH_UNIT = /each/u;
 const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
@@ -311,44 +307,6 @@ describe("selling", () => {
 
     await screen.findByText("Sale recorded.");
     expect(countCalls(spy, SALES)).toBe(1);
-  });
-
-  it("re-sends the same client id after a lost answer, never a new sale", async () => {
-    let attempts = 0;
-    const spy = routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        attempts += 1;
-        if (attempts === 1) {
-          throw new TypeError("Failed to fetch");
-        }
-        return json(200, receipt());
-      },
-    });
-    openTill();
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The sale may already be recorded."
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByText("Sale recorded.");
-
-    const ids = await Promise.all(
-      spy.mock.calls
-        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
-        .map(([r]) =>
-          r
-            .clone()
-            .json()
-            .then((body) => body.id)
-        )
-    );
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toBe(ids[1]);
   });
 
   it("keeps Complete sale off while the cash is short and says by how much", async () => {
@@ -688,23 +646,6 @@ describe("today", () => {
     expect(spy.mock.calls.some(([r]) => r.url.endsWith("/voids"))).toBe(false);
   });
 
-  it("says when the role may not void", async () => {
-    routeFetch({
-      ...catalogueRoutes(),
-      [DAY]: () => json(200, dayBody([receipt()], 2900)),
-      [`POST /api/v1/commerce/org/sales/${receipt().id}/voids`]: () =>
-        json(403, { detail: "no" }),
-    });
-    openTill();
-    await tap("Today");
-    fireEvent.click(await screen.findByRole("button", { name: RECEIPT_7 }));
-    fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
-    fireEvent.click(screen.getByRole("button", { name: YES_VOID }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Your role does not allow this."
-    );
-  });
-
   it("offers no void on a sale that is already voided or on a void", async () => {
     routeFetch({
       ...catalogueRoutes(),
@@ -740,103 +681,6 @@ describe("today", () => {
     await tap("Today");
     await screen.findByText("No sales yet today.");
     await tap("Sell");
-    expect(
-      await screen.findByRole("button", { name: CHARGE_MILK })
-    ).toBeVisible();
-  });
-});
-
-describe("after a lost answer", () => {
-  async function loseTheAnswer(status: "lost" | "server") {
-    let attempts = 0;
-    const spy = routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        attempts += 1;
-        if (attempts === 1) {
-          if (status === "lost") {
-            throw new TypeError("Failed to fetch");
-          }
-          return json(503, { detail: "down" });
-        }
-        return json(200, receipt());
-      },
-    });
-    openTill();
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByRole("alert");
-    return spy;
-  }
-
-  async function salesIds(spy: ReturnType<typeof routeFetch>) {
-    return await Promise.all(
-      spy.mock.calls
-        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
-        .map(([r]) =>
-          r
-            .clone()
-            .json()
-            .then((body) => body.id)
-        )
-    );
-  }
-
-  it("locks the cash, the quick amounts and Back until the sale is settled", async () => {
-    const spy = await loseTheAnswer("lost");
-    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
-    expect(screen.getByRole("button", { name: EXACT })).toBeDisabled();
-    expect(
-      screen.queryByRole("button", { name: "Back to basket" })
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByText("Sale recorded.");
-    const ids = await salesIds(spy);
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toBe(ids[1]);
-  });
-
-  it("treats a server failure like a lost answer", async () => {
-    const spy = await loseTheAnswer("server");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "The sale may already be recorded."
-    );
-    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByText("Sale recorded.");
-    const ids = await salesIds(spy);
-    expect(ids[0]).toBe(ids[1]);
-  });
-
-  it("stays locked after a look at Today, and cancelling says to check Today first", async () => {
-    routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
-      [DAY]: () => json(200, dayBody([], 0)),
-    });
-    openTill();
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByRole("alert");
-
-    await tap("Today");
-    await screen.findByText("No sales yet today.");
-    await tap("Sell");
-    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
-    expect(screen.getByLabelText("Cash given (XCD)")).toHaveValue("12.50");
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this sale" }));
-    expect(screen.getByText(OPEN_TODAY_FIRST)).toBeVisible();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Yes, cancel this sale" })
-    );
     expect(
       await screen.findByRole("button", { name: CHARGE_MILK })
     ).toBeVisible();
@@ -1023,165 +867,6 @@ describe("limits and notices", () => {
   });
 });
 
-describe("a sale that may exist survives leaving the screen", () => {
-  async function startSale() {
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-  }
-
-  async function ids(spy: ReturnType<typeof routeFetch>) {
-    return await Promise.all(
-      spy.mock.calls
-        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
-        .map(([r]) =>
-          r
-            .clone()
-            .json()
-            .then((body) => body.id)
-        )
-    );
-  }
-
-  it("opens locked, with the same id, after a tab switch while the request is in flight", async () => {
-    let lose: (() => void) | undefined;
-    let first = true;
-    const spy = routeFetch({
-      ...catalogueRoutes(),
-      [DAY]: () => json(200, dayBody([], 0)),
-      [SALES]: () => {
-        if (first) {
-          first = false;
-          return new Promise<Response>((_resolve, reject) => {
-            lose = () => reject(new TypeError("Failed to fetch"));
-          });
-        }
-        return json(200, receipt());
-      },
-    });
-    openTill();
-    await startSale();
-    await tap("Today");
-    await screen.findByText("No sales yet today.");
-    await tap("Sell");
-    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Back to basket" })).toBeNull();
-
-    // The answer is lost: the same locked sale is re-sent with the same id.
-    await act(async () => {
-      lose?.();
-      await Promise.resolve();
-    });
-    await screen.findByRole("alert");
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByText("Sale recorded.");
-    const sent = await ids(spy);
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toBe(sent[1]);
-  });
-
-  it("opens the receipt when the answer lands while on Today", async () => {
-    let answer: ((response: Response) => void) | undefined;
-    routeFetch({
-      ...catalogueRoutes(),
-      [DAY]: () => json(200, dayBody([], 0)),
-      [SALES]: () =>
-        new Promise<Response>((resolve) => {
-          answer = resolve;
-        }),
-    });
-    openTill();
-    await startSale();
-    await tap("Today");
-    await screen.findByText("No sales yet today.");
-    await act(async () => {
-      answer?.(json(201, receipt()));
-      await Promise.resolve();
-    });
-    expect(await screen.findByText("Sale recorded.")).toBeVisible();
-  });
-
-  it("blocks Switch business while a sale may exist", async () => {
-    routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
-    });
-    const { onSwitch } = openTill();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
-    await startSale();
-    await screen.findByRole("alert");
-    const switchButton = screen.getByRole("button", {
-      name: "Switch business",
-    });
-    expect(switchButton).toBeDisabled();
-    expect(screen.getByText(SETTLE_FIRST)).toBeVisible();
-    fireEvent.click(switchButton);
-    expect(onSwitch).not.toHaveBeenCalled();
-  });
-
-  it("restores the locked sale after a reload and retries with the same id", async () => {
-    let attempts = 0;
-    const spy = routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        attempts += 1;
-        if (attempts === 1) {
-          throw new TypeError("Failed to fetch");
-        }
-        return json(200, receipt());
-      },
-    });
-    const first = openTill();
-    await startSale();
-    await screen.findByRole("alert");
-    // Only this tab's sessionStorage holds it.
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
-    expect(window.localStorage.length).toBe(0);
-
-    // A reload: everything in memory is gone, a new till opens.
-    first.unmount();
-    openTill();
-    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
-    expect(screen.getByLabelText("Cash given (XCD)")).toHaveValue("12.50");
-    expect(screen.getByText("XCD 12.50", { selector: "p" })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByText("Sale recorded.");
-    const sent = await ids(spy);
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toBe(sent[1]);
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
-  });
-
-  it("forgets the sale when the cashier cancels it", async () => {
-    routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
-    });
-    openTill();
-    await startSale();
-    await screen.findByRole("alert");
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this sale" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Yes, cancel this sale" })
-    );
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
-    expect(
-      await screen.findByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
-  });
-});
-
 describe("the unit picker", () => {
   const BREAD_SIX = "12121212-3434-4565-8787-989898989898";
 
@@ -1235,139 +920,328 @@ describe("the unit picker", () => {
   });
 });
 
-describe("what counts as a definite refusal", () => {
-  async function pay() {
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-  }
+const CHECKING_VOID = /Checking whether this void went through/u;
+const NO_VOID_RECORD = /no record of this void/u;
+const REFRESH = "POST /api/v1/auth/sessions/refresh";
+const GET_SALE = "GET /api/v1/commerce/org/sales/*";
+const NO_RECORD = /The server has no record of this sale/u;
+const CHECKING = /Checking whether this sale was recorded/u;
+const TOO_MANY = /Too many tries/u;
+const START_NEW = "I have checked: start a new sale";
 
-  it("treats a 2xx with an unreadable body as recorded and asks for a check of Today", async () => {
+function lost(): never {
+  throw new TypeError("Failed to fetch");
+}
+
+async function pay() {
+  await tap(MILK_1L);
+  await tap(CHARGE);
+  fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+  fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+}
+
+/** How many times the app asked the server whether a sale exists. */
+function checkCount(spy: ReturnType<typeof routeFetch>): number {
+  return spy.mock.calls.filter(
+    ([r]) =>
+      r.method === "GET" &&
+      new URL(r.url).pathname.startsWith("/api/v1/commerce/org/sales/")
+  ).length;
+}
+
+async function saleIds(spy: ReturnType<typeof routeFetch>) {
+  return await Promise.all(
+    spy.mock.calls
+      .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+      .map(([r]) =>
+        r
+          .clone()
+          .json()
+          .then((body) => body.id)
+      )
+  );
+}
+
+describe("the server decides after a send may have left", () => {
+  it("stays locked when the check is refused with 429, then unlocks on a later answer", async () => {
+    let check = 0;
     routeFetch({
       ...catalogueRoutes(),
-      [DAY]: () => json(200, dayBody([], 0)),
-      [SALES]: () => json(201, { not: "a receipt" }),
-    });
-    openTill();
-    await pay();
-
-    expect(await screen.findByText(CHECK_TODAY)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Open Today" }));
-    await screen.findByText("No sales yet today.");
-    await tap("Sell");
-    // Still waiting for the cashier to confirm; the basket is not emptied yet.
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "I have checked: start a new sale",
-      })
-    );
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
-    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
-  });
-
-  it("keeps a sale locked after a 408 and re-sends the same id", async () => {
-    let attempts = 0;
-    const spy = routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => {
-        attempts += 1;
-        return attempts === 1
-          ? json(408, { detail: "timeout" })
-          : json(200, receipt());
+      [SALES]: lost,
+      [GET_SALE]: () => {
+        check += 1;
+        return check === 1
+          ? json(429, { detail: "slow" }, { "Retry-After": "7" })
+          : json(404, { detail: "none" });
       },
     });
     openTill();
     await pay();
-    expect(await screen.findByRole("alert")).toHaveTextContent(MAY_BE_RECORDED);
-    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+
+    expect(await screen.findByText(TOO_MANY)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+    expect(screen.queryByLabelText("Cash given (XCD)")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeDisabled();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText(NO_RECORD)).toBeVisible();
+  });
+
+  it("shows the receipt when the check finds the sale", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(200, receipt()),
+    });
+    openTill();
+    await pay();
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    expect(screen.getByText("Receipt 7")).toBeVisible();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
+  });
+
+  it("unlocks only when the check says 404, and then retries with the same id and body", async () => {
+    let posts = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        posts += 1;
+        return posts === 1 ? lost() : json(201, receipt());
+      },
+      [GET_SALE]: () => json(404, { detail: "none" }),
+    });
+    openTill();
+    await pay();
+    expect(await screen.findByText(NO_RECORD)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
     await screen.findByText("Sale recorded.");
-    const sent = await Promise.all(
-      spy.mock.calls
-        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
-        .map(([r]) =>
-          r
-            .clone()
-            .json()
-            .then((body) => body.id)
-        )
-    );
+
+    const sent = await saleIds(spy);
+    expect(sent).toHaveLength(2);
     expect(sent[0]).toBe(sent[1]);
   });
 
-  it("says the sale already exists after a 409 and offers Today", async () => {
-    routeFetch({
-      ...catalogueRoutes(),
-      [SALES]: () => json(409, { detail: "id_reused" }),
-    });
-    openTill();
-    await pay();
-    expect(
-      await screen.findByText("This sale already exists. Check Today.")
-    ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open Today" })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeDisabled();
-  });
-
-  it("re-sends the same body when the VAT setting changed in between", async () => {
-    let vatOn = true;
-    let attempts = 0;
+  it("lets the cashier change an unrecorded sale; the id stays", async () => {
+    let posts = 0;
     const spy = routeFetch({
       ...catalogueRoutes(),
-      [SETTINGS]: () =>
-        json(200, {
-          vat_registered: vatOn,
-          standard_rate_bp: 1500,
-          vat_registration_number: null,
-        }),
       [SALES]: () => {
-        attempts += 1;
-        if (attempts === 1) {
-          throw new TypeError("Failed to fetch");
-        }
-        return json(200, receipt());
+        posts += 1;
+        return posts === 1 ? lost() : json(201, receipt());
       },
+      [GET_SALE]: () => json(404, { detail: "none" }),
     });
-    const first = openTill();
-    await pay();
-    await screen.findByRole("alert");
-    first.unmount();
-    vatOn = false;
     openTill();
-    await screen.findByLabelText("Cash given (XCD)");
+    await pay();
+    await screen.findByText(NO_RECORD);
+    fireEvent.change(screen.getByLabelText("Cash given (XCD)"), {
+      target: { value: "20" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
     await screen.findByText("Sale recorded.");
     const bodies = await Promise.all(
       spy.mock.calls
         .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
-        .map(([r]) => r.clone().text())
+        .map(([r]) => r.clone().json())
     );
-    expect(bodies).toHaveLength(2);
-    expect(bodies[0]).toBe(bodies[1]);
-    expect(JSON.parse(bodies[1] ?? "{}").lines[0].vat_rate_bp).toBe(1500);
+    expect(bodies[1].id).toBe(bodies[0].id);
+    expect(bodies[1].tendered_minor).toBe(2000);
   });
 
-  it("tells the app a sale is pending, so sign-out waits", async () => {
+  it("stays locked after a reload when the check is refused with 401, then finds the sale", async () => {
+    let mode: "refuse" | "found" = "refuse";
     routeFetch({
       ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
+      [SALES]: lost,
+      [GET_SALE]: () =>
+        mode === "refuse" ? json(401, { detail: "no" }) : json(200, receipt()),
+      [REFRESH]: () => json(401, { detail: "no" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    first.unmount();
+
+    const second = openTill();
+    expect(
+      await screen.findByRole("button", { name: "Check again" })
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    second.unmount();
+
+    // Signed in again: the stored sale is checked and found.
+    mode = "found";
+    openTill();
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+  });
+
+  it("checks a stored sale on opening, after a reload", async () => {
+    let known = false;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () =>
+        known ? json(200, receipt()) : json(404, { detail: "none" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByText(NO_RECORD);
+    first.unmount();
+    known = true;
+    openTill();
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    expect(checkCount(spy)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reaches a confirmed way out when the catalogue is down and a sale is pending", async () => {
+    const first = (() => {
+      routeFetch({
+        ...catalogueRoutes(),
+        [SALES]: lost,
+        [GET_SALE]: () => json(503, { detail: "down" }),
+      });
+      return openTill();
+    })();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    first.unmount();
+    cleanup();
+
+    routeFetch({
+      ...catalogueRoutes(),
+      [FAVOURITES]: () => json(500, { detail: "down" }),
+      [GET_SALE]: () => json(503, { detail: "down" }),
+    });
+    openTill();
+    const out = await screen.findByRole("button", { name: START_NEW });
+    fireEvent.click(out);
+    // A confirmation comes first; nothing is forgotten yet.
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, start a new sale" })
+    );
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(await screen.findByRole("alert")).toBeVisible();
+  });
+
+  it("opens locked after a tab switch while the request is in flight", async () => {
+    let lose: (() => void) | undefined;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([], 0)),
+      [SALES]: () =>
+        new Promise<Response>((_resolve, reject) => {
+          lose = () => reject(new TypeError("Failed to fetch"));
+        }),
+      [GET_SALE]: () => json(200, receipt()),
+    });
+    openTill();
+    await pay();
+    await tap("Today");
+    await screen.findByText("No sales yet today.");
+    await tap("Sell");
+    expect(await screen.findByText(CHECKING)).toBeVisible();
+    expect(screen.queryByLabelText("Cash given (XCD)")).toBeNull();
+
+    await act(async () => {
+      lose?.();
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    expect(countCalls(spy, SALES)).toBe(1);
+  });
+
+  it("opens the receipt when the answer lands while on Today", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([], 0)),
+      [SALES]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    openTill();
+    await pay();
+    await tap("Today");
+    await screen.findByText("No sales yet today.");
+    await act(async () => {
+      answer?.(json(201, receipt()));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+  });
+
+  it("blocks Switch business and tells the app a sale is pending", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
     });
     const onPending = vi.fn();
-    openTill(onPending);
+    const { onSwitch } = openTill(onPending);
     await pay();
-    await screen.findByRole("alert");
+    await screen.findByRole("button", { name: "Check again" });
+    const button = screen.getByRole("button", { name: "Switch business" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onSwitch).not.toHaveBeenCalled();
     expect(onPending).toHaveBeenLastCalledWith(true);
+  });
+
+  it("asks the server again when the phone comes back online", async () => {
+    let up = false;
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => (up ? json(200, receipt()) : lost()),
+    });
+    openTill();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    up = true;
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+  });
+
+  it("treats a 409 and an unreadable 2xx as checks to make, not refusals", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(409, { detail: "id_reused" }),
+      [GET_SALE]: () => json(200, receipt()),
+    });
+    openTill();
+    await pay();
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+    cleanup();
+
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(201, { not: "a receipt" }),
+      [GET_SALE]: () => json(200, { still: "not a receipt" }),
+    });
+    openTill();
+    await pay();
+    expect(
+      await screen.findByText("This sale was recorded. Check Today.")
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: START_NEW }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, start a new sale" })
+    );
+    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
   });
 
   it("keeps the lock in memory when sessionStorage refuses a write", async () => {
@@ -1376,38 +1250,86 @@ describe("what counts as a definite refusal", () => {
     });
     routeFetch({
       ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
     });
     openTill();
     await pay();
-    await screen.findByRole("alert");
-    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+    await screen.findByRole("button", { name: "Check again" });
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Switch business" })
     ).toBeDisabled();
   });
-});
 
-describe("a stored sale", () => {
+  it.each([400, 422])(
+    "unlocks a first send refused with %i without asking the server",
+    async (status) => {
+      const spy = routeFetch({
+        ...catalogueRoutes(),
+        [SALES]: () => json(status, { detail: "bad" }),
+        [GET_SALE]: () => json(500, { detail: "must not be called" }),
+      });
+      openTill();
+      await pay();
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The service refused this."
+      );
+      expect(checkCount(spy)).toBe(0);
+      expect(
+        screen.getByRole("button", { name: "Complete sale" })
+      ).toBeEnabled();
+      expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    }
+  );
+
+  it.each([401, 403, 429])(
+    "keeps a first send refused with %i locked until the server answers",
+    async (status) => {
+      const spy = routeFetch({
+        ...catalogueRoutes(),
+        [SALES]: () => json(status, { detail: "no" }),
+        [GET_SALE]: () => json(status, { detail: "no" }),
+        [REFRESH]: () => json(401, { detail: "no" }),
+      });
+      openTill();
+      await pay();
+      expect(
+        await screen.findByRole("button", { name: "Check again" })
+      ).toBeVisible();
+      if (status !== 401) {
+        // A refused sign-in ends the session before the check can leave the phone.
+        expect(checkCount(spy)).toBeGreaterThanOrEqual(1);
+      }
+      expect(
+        screen.queryByRole("button", { name: "Complete sale" })
+      ).toBeNull();
+    }
+  );
+
+  it("unlocks a first send refused with 404 once the check also says 404", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(404, { detail: "unit" }),
+      [GET_SALE]: () => json(404, { detail: "none" }),
+    });
+    openTill();
+    await pay();
+    expect(await screen.findByText(NO_RECORD)).toBeVisible();
+  });
+
   it("is not restored for another person and is dropped when it is not valid", async () => {
     routeFetch({
       ...catalogueRoutes(),
-      [SALES]: () => {
-        throw new TypeError("Failed to fetch");
-      },
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
     });
     const first = openTill();
-    await tap(MILK_1L);
-    await tap(CHARGE);
-    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
-    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
-    await screen.findByRole("alert");
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
     const stored = window.sessionStorage.getItem(ATTEMPT_KEY) ?? "";
     first.unmount();
 
-    // Another person's key: this cashier sees nothing of it.
     window.sessionStorage.clear();
     window.sessionStorage.setItem(
       `shopkeeper.sale.00000000-0000-4000-8000-000000000000.${SHOP.id}`,
@@ -1420,12 +1342,94 @@ describe("a stored sale", () => {
     ).toBeEnabled();
     second.unmount();
 
-    // A stored sale that breaks the server's limits is removed, not restored.
     const broken = JSON.parse(stored);
     broken.body.lines[0].quantity = 0;
     window.sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(broken));
     openTill();
     expect(await screen.findByText("Favourites")).toBeVisible();
     expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+  });
+});
+
+describe("a void that may have left", () => {
+  const SALE_ID = receipt().id;
+  const VOID_PATH = `POST /api/v1/commerce/org/sales/${SALE_ID}/voids`;
+
+  async function startVoid() {
+    await tap("Today");
+    fireEvent.click(await screen.findByRole("button", { name: RECEIPT_7 }));
+    fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
+    fireEvent.click(screen.getByRole("button", { name: YES_VOID }));
+  }
+
+  it("treats a sale the check finds voided as done", async () => {
+    let voided = false;
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], voided ? 0 : 2900)),
+      [VOID_PATH]: lost,
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () => {
+        voided = true;
+        return json(
+          200,
+          receipt({ voided_by_sale_id: "cccccccc-dddd-4eee-8fff-000000000000" })
+        );
+      },
+    });
+    openTill();
+    await startVoid();
+    expect(await screen.findByText("Takings today")).toBeVisible();
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("stays locked while the check fails, then allows a retry with the same id once the sale is found unvoided", async () => {
+    let check = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], 2900)),
+      [VOID_PATH]: lost,
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () => {
+        check += 1;
+        return check === 1
+          ? json(503, { detail: "down" })
+          : json(200, receipt());
+      },
+    });
+    openTill();
+    await startVoid();
+    expect(
+      await screen.findByRole("button", { name: "Check again" })
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Void this sale" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
+    fireEvent.click(screen.getByRole("button", { name: YES_VOID }));
+    await screen.findByText(CHECKING_VOID);
+    const ids = await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.url.endsWith("/voids"))
+        .map(([r]) =>
+          r
+            .clone()
+            .json()
+            .then((body) => body.id)
+        )
+    );
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it("explains a refused first void through the check, not through the status", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], 2900)),
+      [VOID_PATH]: () => json(403, { detail: "no" }),
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () => json(200, receipt()),
+    });
+    openTill();
+    await startVoid();
+    expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
   });
 });

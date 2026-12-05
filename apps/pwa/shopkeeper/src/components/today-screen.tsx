@@ -5,13 +5,15 @@ import { formatSoldAt, ReceiptView } from "@/components/receipt-view";
 import { ALERT, BUTTON, BUTTON_QUIET, NOTICE } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { type Problem, problemMessage } from "@/lib/problems";
+import { voidSlot } from "@/lib/sale-attempt";
 import {
   type DaySales,
+  getSale,
   loadDay,
   type Receipt,
   voidSale,
 } from "@/lib/sales-api";
-import type { ShopSession } from "@/lib/session";
+import { browserSessionStorage, type ShopSession } from "@/lib/session";
 
 interface TodayScreenProps {
   readonly businessId: string;
@@ -180,7 +182,28 @@ interface SaleDetailProps {
   readonly session: ShopSession;
 }
 
-/** A receipt from today, with a confirmed void. The void keeps one id until it works. */
+interface VoidState {
+  /** The server has no record of the void: it may be tried again or forgotten. */
+  readonly absent: boolean;
+  readonly busy: boolean;
+  readonly checking: boolean;
+  /** A void may have reached the server and it has not said whether it recorded it. */
+  readonly locked: boolean;
+  readonly problem: Problem | null;
+}
+
+const IDLE_VOID: VoidState = {
+  absent: false,
+  busy: false,
+  checking: false,
+  locked: false,
+  problem: null,
+};
+
+/**
+ * A receipt from today, with a confirmed void. Once a void may have left the phone
+ * it keeps its id and the server decides: the original sale says whether it was voided.
+ */
 function SaleDetail({
   businessId,
   businessName,
@@ -190,32 +213,105 @@ function SaleDetail({
   session,
 }: SaleDetailProps) {
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const voidId = useRef<string | null>(null);
-  const sending = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  const [slot] = useState(() =>
+    voidSlot(browserSessionStorage(), session.userId(), businessId, receipt.id)
+  );
+  const [state, setState] = useState<VoidState>(() =>
+    slot.current ? { ...IDLE_VOID, locked: true, checking: true } : IDLE_VOID
+  );
+  const working = useRef(false);
+  // The parent passes a new function each render; the checks must not re-run for that.
+  const finished = useRef(onVoided);
+  finished.current = onVoided;
   const voidable =
     receipt.kind === "sale" && receipt.voided_by_sale_id === null;
 
-  async function confirmVoid() {
-    if (sending.current) {
+  const reconcile = useCallback(async () => {
+    if (!slot.current || working.current) {
       return;
     }
-    sending.current = true;
-    setBusy(true);
-    setProblem(null);
-    voidId.current ??= crypto.randomUUID();
+    working.current = true;
+    setState((now) => ({
+      ...now,
+      locked: true,
+      checking: true,
+      problem: null,
+    }));
+    const outcome = await getSale(session, businessId, receipt.id);
+    working.current = false;
+    if (slot.current === null) {
+      return;
+    }
+    if (outcome.kind === "ok" && outcome.receipt.voided_by_sale_id !== null) {
+      slot.current = null;
+      finished.current();
+    } else if (outcome.kind === "ok") {
+      setState({ ...IDLE_VOID, absent: true });
+    } else if (outcome.kind === "http" && outcome.status === 404) {
+      slot.current = null;
+      setState({ ...IDLE_VOID, problem: { kind: "not-found" } });
+    } else {
+      setState({
+        ...IDLE_VOID,
+        locked: true,
+        problem:
+          outcome.kind === "unreadable" ? { kind: "failed" } : outcome.problem,
+      });
+    }
+  }, [slot, session, businessId, receipt.id]);
+
+  useEffect(() => {
+    if (slot.current) {
+      void reconcile();
+    }
+    const again = () => {
+      if (slot.current) {
+        void reconcile();
+      }
+    };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [slot, reconcile]);
+
+  async function confirmVoid() {
+    if (working.current) {
+      return;
+    }
+    working.current = true;
+    setConfirming(false);
+    const existing = slot.current;
+    // Written BEFORE the request leaves: from here the void may exist.
+    slot.current = { voidId: existing?.voidId ?? crypto.randomUUID() };
+    setState({ ...IDLE_VOID, locked: true, busy: true });
     const outcome = await voidSale(session, businessId, {
       saleId: receipt.id,
-      voidId: voidId.current,
+      voidId: slot.current.voidId,
     });
-    sending.current = false;
-    setBusy(false);
-    if (outcome.ok) {
-      onVoided();
+    working.current = false;
+    if (outcome.kind === "ok") {
+      slot.current = null;
+      finished.current();
       return;
     }
-    setProblem(outcome.problem);
+    if (
+      existing === null &&
+      outcome.kind === "http" &&
+      (outcome.status === 400 || outcome.status === 422)
+    ) {
+      slot.current = null;
+      setState({ ...IDLE_VOID, problem: outcome.problem });
+      return;
+    }
+    setState({ ...IDLE_VOID, locked: true });
+    await reconcile();
+  }
+
+  function forget() {
+    slot.current = null;
+    setLeaving(false);
+    setConfirming(false);
+    setState(IDLE_VOID);
   }
 
   return (
@@ -228,12 +324,59 @@ function SaleDetail({
         Back to today
       </button>
       <ReceiptView businessName={businessName} receipt={receipt} />
-      {problem ? (
+      {state.locked ? (
+        <div className="flex flex-col gap-3">
+          <p className={NOTICE} role="status">
+            {state.checking || state.busy
+              ? "Checking whether this void went through…"
+              : "This void may already be recorded. Check again before doing anything else."}
+          </p>
+          {state.problem && !state.checking && !state.busy ? (
+            <p className={ALERT} role="alert">
+              {problemMessage(state.problem)}
+            </p>
+          ) : null}
+          <button
+            className={BUTTON}
+            disabled={state.checking || state.busy}
+            onClick={() => void reconcile()}
+            type="button"
+          >
+            Check again
+          </button>
+          {leaving ? (
+            <>
+              <p className={NOTICE}>
+                Only do this once you have looked at the sale and know whether
+                it is voided.
+              </p>
+              <button className={BUTTON_QUIET} onClick={forget} type="button">
+                Yes, forget this void
+              </button>
+            </>
+          ) : (
+            <button
+              className={BUTTON_QUIET}
+              onClick={() => setLeaving(true)}
+              type="button"
+            >
+              I have checked: forget this void
+            </button>
+          )}
+        </div>
+      ) : null}
+      {state.problem && !state.locked ? (
         <p className={ALERT} role="alert">
-          {problemMessage(problem)}
+          {problemMessage(state.problem)}
         </p>
       ) : null}
-      {voidable && !confirming ? (
+      {state.absent ? (
+        <p className={NOTICE} role="status">
+          The server has no record of this void, so the sale is still on the
+          books.
+        </p>
+      ) : null}
+      {voidable && !state.locked && !confirming ? (
         <button
           className={BUTTON_QUIET}
           onClick={() => setConfirming(true)}
@@ -242,7 +385,7 @@ function SaleDetail({
           Void this sale
         </button>
       ) : null}
-      {voidable && confirming ? (
+      {voidable && !state.locked && confirming ? (
         <fieldset aria-label="Confirm void" className="flex flex-col gap-3">
           <p className={NOTICE}>
             Void receipt {receipt.receipt_number} for{" "}
@@ -251,15 +394,13 @@ function SaleDetail({
           </p>
           <button
             className={BUTTON}
-            disabled={busy}
             onClick={() => void confirmVoid()}
             type="button"
           >
-            {busy ? "Voiding…" : "Yes, void the sale"}
+            Yes, void the sale
           </button>
           <button
             className={BUTTON_QUIET}
-            disabled={busy}
             onClick={() => setConfirming(false)}
             type="button"
           >

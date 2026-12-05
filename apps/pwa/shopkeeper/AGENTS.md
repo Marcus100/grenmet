@@ -34,20 +34,23 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
     custom amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
     holds at most 100 lines. The VAT rate comes from `GET /commerce/org/settings` and is
     sent per line exactly as the server derives it (`vatRateBp`).
-  - **No double sale:** a sale has a client id (also sent as `Idempotency-Key`), one send at a time
-    (a ref guard in `Till`, which owns the send so a tab switch cannot lose its answer; a success
-    that lands on Today opens the receipt). The attempt (the exact request body with its id, prices
-    and VAT rates, the basket, the cash text, an `ambiguous` flag; `src/lib/sale-attempt.ts`) is marked
-    possibly-recorded BEFORE the request leaves and re-sent byte-identical, whatever settings change.
-    Only an allow-list of real refusals (400, 401, 403, 404, 422, 429) clears it. Everything else
-    stays locked: transport errors, timeouts, 5xx, 408, 425, 3xx; a 409 ("already exists") and a 2xx
-    whose body fails the schema ("This sale was recorded. Check Today.") offer Open Today and clear the
-    basket only after the cashier confirms. The attempt lives in this tab's `sessionStorage` under
-    `shopkeeper.sale.<user id>.<business id>`, validated on restore with the generated `saleCreateSchema`
-    plus basket limits (invalid: key removed). A tab switch, a reload or a lost write to storage keeps
-    the same locked cash step (cash, quick amounts and basket locked, Complete sale re-sends the same
-    body; "Cancel this sale" asks the cashier to check Today first). While an attempt may exist,
-    **Switch business** and **Sign out** are disabled with a "settle the sale first" note.
+  - **No double sale: the server is the source of truth.** A sale has a client id (also sent as
+    `Idempotency-Key`), one send or check at a time (a ref guard in `Till`, which owns the work so a tab
+    switch cannot lose an answer; a success that lands on Today opens the receipt). The attempt (exact
+    request body, basket, cash text, `sent`; `src/lib/sale-attempt.ts`) is written to this tab's
+    `sessionStorage` BEFORE the first request leaves, under `shopkeeper.sale.<user id>.<business id>`
+    (validated on restore with the generated `saleCreateSchema` plus basket limits; invalid: key removed).
+    From then on **no status code unlocks the till**. After any send that may have left (or on opening
+    with a stored attempt, or when the phone comes back online, or on "Check again") the till asks
+    `GET /commerce/org/sales/{id}`: 200 shows that receipt and forgets the attempt; 404 means the server
+    has no record, and only then may the cashier edit, retry (same id, same body when nothing changed) or
+    cancel; anything else (no signal, 5xx, 401, 403, 429, ended session, unreadable body) stays locked
+    with "Checking whether this sale was recorded…" and a Check again button. The only direct unlock is a
+    brand-new attempt whose first send is refused 400 or 422. The panel is independent of the catalogue,
+    so a pending sale is shown even when products fail to load, and "I have checked: start a new sale"
+    (behind a confirmation) is always reachable. Switch business and Sign out are disabled while a sale
+    may exist. Voids work the same way (`today-screen.tsx`, `shopkeeper.void.<user>.<business>.<sale>`):
+    the check reads the original sale's `voided_by_sale_id`.
   - **Receipt** (`receipt-view.tsx`): shows the server's receipt as sent; "Share receipt" uses
     the system share sheet only where `navigator.share` exists.
   - **Today** (`today-screen.tsx`): net takings and counts from `GET /commerce/org/sales`
