@@ -9,7 +9,9 @@ A place is a member of a Redis sorted set (``printix:exports:in-flight:<user id>
 scored with the time it stops counting: the time cap plus a margin. ``ScansExport``
 gives the place back when the response ends, however it ends; the score covers a
 process that died first. Like the per-minute limit, the cap is off when the limiter
-is off and lets the download through when Redis does not answer.
+is off. When Redis is not configured or does not answer, the places are counted in
+this process instead (``_local``, same cap and same expiry), so an outage does not
+lift the cap; with several API processes each then counts its own.
 """
 
 import asyncio
@@ -39,8 +41,14 @@ logger = logging.getLogger(__name__)
 EXPORTS_IN_FLIGHT = 2
 #: A place outlives the time cap by this long before it stops counting on its own.
 PLACE_MARGIN_SECONDS = 60
+#: A failed give-back is tried once more after this pause.
+GIVE_BACK_RETRY_SECONDS = 0.2
+_LOCAL_PLACE = "local:"
 _client: Redis | None = None
 _now = time.time
+#: Places counted in this process while Redis is unreachable: user -> place -> the
+#: time it stops counting.
+_local: dict[uuid.UUID, dict[str, float]] = {}
 
 
 def _key(user_id: uuid.UUID) -> str:
@@ -61,19 +69,49 @@ def _redis() -> Redis | None:
     return _client
 
 
+def _refuse() -> AppException:
+    return AppException(
+        "Too many downloads at once; wait for one to finish",
+        status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+
+
+def _take_local(user_id: uuid.UUID, now: float, keep: int) -> str:
+    """Count the place in this process. No await, so it cannot interleave."""
+    places = {
+        place: until for place, until in _local.get(user_id, {}).items() if until > now
+    }
+    if len(places) >= EXPORTS_IN_FLIGHT:
+        _local[user_id] = places
+        raise _refuse()
+    place = f"{_LOCAL_PLACE}{uuid.uuid4().hex}"
+    places[place] = now + keep
+    _local[user_id] = places
+    return place
+
+
+def _give_back_local(user_id: uuid.UUID, place: str) -> None:
+    places = _local.get(user_id)
+    if places is None:
+        return
+    places.pop(place, None)
+    if not places:
+        del _local[user_id]
+
+
 async def take(user_id: uuid.UUID) -> str | None:
     """Take a place for one download, or refuse with 429 when the organiser already
-    has ``EXPORTS_IN_FLIGHT`` open. ``None`` means the download is not counted (the
-    limiter is off, or Redis is not configured or did not answer)."""
+    has ``EXPORTS_IN_FLIGHT`` open. ``None`` means the limiter is off and the
+    download is not counted. Whoever takes a place gives it back (``give_back``)."""
     if not limiter.enabled:
         return None
-    client = _redis()
-    if client is None:
-        return None
-    key = _key(user_id)
-    place = uuid.uuid4().hex
     now = _now()
     keep = math.ceil(analytics.EXPORT_MAX_SECONDS + PLACE_MARGIN_SECONDS)
+    client = _redis()
+    if client is None:
+        return _take_local(user_id, now, keep)
+    key = _key(user_id)
+    place = uuid.uuid4().hex
     try:
         async with client.pipeline(transaction=True) as pipe:
             pipe.zremrangebyscore(key, "-inf", now)
@@ -82,26 +120,40 @@ async def take(user_id: uuid.UUID) -> str | None:
             pipe.expire(key, keep)
             _, _, open_now, _ = await pipe.execute()
     except RedisError, OSError, TimeoutError:
-        logger.warning("Printix export counter unavailable; allowing the download")
-        return None
+        logger.warning(
+            "Printix export counter unavailable; counting downloads in this process"
+        )
+        return _take_local(user_id, now, keep)
     if int(open_now) > EXPORTS_IN_FLIGHT:
         await give_back(user_id, place)
-        raise AppException(
-            "Too many downloads at once; wait for one to finish",
-            status.HTTP_429_TOO_MANY_REQUESTS,
-        )
+        raise _refuse()
     return place
 
 
 async def give_back(user_id: uuid.UUID, place: str | None) -> None:
-    """Free a place. Best effort: a place that cannot be freed expires by its score."""
-    client = _redis()
-    if place is None or client is None:
+    """Free a place, also when the caller is being cancelled. Best effort: a Redis
+    failure is tried once more, and a place that still cannot be freed stops
+    counting by its score."""
+    if place is None:
         return
-    try:
-        await client.zrem(_key(user_id), place)
-    except RedisError, OSError, TimeoutError:
-        logger.warning("Printix export counter unavailable; the place will expire")
+    if place.startswith(_LOCAL_PLACE):
+        _give_back_local(user_id, place)
+        return
+    client = _redis()
+    if client is None:
+        return
+    with anyio.CancelScope(shield=True):
+        for last_try in (False, True):
+            try:
+                await client.zrem(_key(user_id), place)
+            except RedisError, OSError, TimeoutError:
+                if not last_try:
+                    await asyncio.sleep(GIVE_BACK_RETRY_SECONDS)
+                continue
+            return
+        logger.warning(
+            "Printix export counter unavailable; a download's place will expire"
+        )
 
 
 class ScansExport(StreamingResponse):
@@ -110,18 +162,19 @@ class ScansExport(StreamingResponse):
     ``stream_scans_csv`` checks the cap before each batch, which ends the file
     cleanly for a client that is reading. It cannot act while a client has stopped
     reading, because it is then waiting to hand over a piece. This response puts the
-    same cap around the whole send, so a stalled download ends too: the connection
-    is closed where it stands, with no end line."""
+    same cap around the whole send, so a stalled download ends too."""
 
     def __init__(
         self,
         content: AsyncIterable[str],
         *,
+        event_id: uuid.UUID,
         user_id: uuid.UUID,
         place: str | None,
         **kwargs: Any,
     ) -> None:
         super().__init__(content, **kwargs)
+        self._event_id = event_id
         self._user_id = user_id
         self._place = place
 
@@ -130,8 +183,15 @@ class ScansExport(StreamingResponse):
             async with asyncio.timeout(analytics.EXPORT_MAX_SECONDS):
                 await super().stream_response(send)
         except TimeoutError:
-            logger.warning("printix scans export ended at the time limit mid-send")
+            # By design the response is left unfinished: the client is not taking
+            # data, so nothing more can be sent, and the server drops the
+            # connection (uvicorn logs "ASGI callable returned without completing
+            # response" for it). The file has no end line, so it reads as cut short.
+            logger.warning(
+                "printix scans export cut at the time limit: event=%s; "
+                "the connection is dropped",
+                self._event_id,
+            )
         finally:
             # Also when the request was cancelled (the client went away).
-            with anyio.CancelScope(shield=True):
-                await give_back(self._user_id, self._place)
+            await give_back(self._user_id, self._place)

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.main import app
+from src.printix.export_slots import ScansExport
 
 SPEC = app.openapi()
 PATHS = list(SPEC["paths"])
@@ -208,7 +209,10 @@ def test_application_code_raises_typed_app_exceptions() -> None:
 
 #: Response classes whose body is sent over time, not from memory in one piece.
 STREAMED_BODIES = (StreamingResponse, FileResponse)
-STREAMED_BODY_NAMES = {body.__name__ for body in STREAMED_BODIES}
+#: ``ScansExport`` is a ``StreamingResponse`` of its own (the Printix scans export).
+STREAMED_BODY_NAMES = {body.__name__ for body in STREAMED_BODIES} | {
+    ScansExport.__name__
+}
 RELEASE = "release_before_streaming"
 
 #: Routes that read from the session while the body is sent, so they keep it for

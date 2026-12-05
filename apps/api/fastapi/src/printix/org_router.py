@@ -216,17 +216,24 @@ async def export_org_scans_endpoint(
     organiser = context.user.id
     # The export reads its batches on sessions of its own (#2700).
     await release_before_streaming(session)
-    return export_slots.ScansExport(
-        analytics.stream_scans_csv(scans_of),
-        user_id=organiser,
-        place=await export_slots.take(organiser),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'attachment; filename="{filename}"',
-        },
-    )
+    place = await export_slots.take(organiser)
+    try:
+        return export_slots.ScansExport(
+            analytics.stream_scans_csv(scans_of),
+            event_id=scans_of,
+            user_id=organiser,
+            place=place,
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+    except BaseException:
+        # Nothing will send this download, so its place is free again at once.
+        await export_slots.give_back(organiser, place)
+        raise
 
 
 @router.get(

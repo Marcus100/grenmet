@@ -7,6 +7,7 @@ while it is read: ``GOLDEN`` was captured from that implementation.
 """
 
 import asyncio
+import logging
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -15,6 +16,7 @@ from typing import Any
 import httpx
 import pytest
 from fakeredis import FakeAsyncRedis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import async_engine
@@ -445,9 +447,11 @@ async def test_a_reader_that_stops_reading_is_cut_off_at_the_time_cap(
     world: dict[str, Any],
     slots: FakeAsyncRedis,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The cap holds for a client that never takes the next piece: the response
-    ends there, without the end line, with no connection and no place kept."""
+    ends there, without the end line, with no connection and no place kept, and
+    the log says which event's export was cut."""
     await _plain_log(db_async, world["ev_a"], 3)
     monkeypatch.setattr(analytics_module, "EXPORT_MAX_SECONDS", 0.3)
     headers = await _headers(db_async, world["org_a"])
@@ -464,6 +468,11 @@ async def test_a_reader_that_stops_reading_is_cut_off_at_the_time_cap(
     assert stalled.sent.status == 200
     assert stalled.sent.body == HEADER.encode()
     assert await _in_flight(slots) == 0
+    cut = [record.getMessage() for record in caplog.records if "cut" in record.msg]
+    assert cut == [
+        f"printix scans export cut at the time limit: event={world['ev_a'].id}; "
+        "the connection is dropped"
+    ]
 
 
 async def test_a_place_left_by_a_crashed_process_expires(
@@ -487,21 +496,125 @@ async def test_a_place_left_by_a_crashed_process_expires(
     assert await _in_flight(slots) == 1
 
 
-async def test_downloads_go_ahead_when_the_counter_is_unreachable(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    world: dict[str, Any],
-    monkeypatch: pytest.MonkeyPatch,
+async def test_the_cap_is_kept_in_this_process_when_the_counter_is_unreachable(
+    db_async: AsyncSession, world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As with the per-minute limit: a Redis outage does not stop the gate's export."""
+    """A Redis outage does not stop the gate's export, and does not lift the cap:
+    the places are then counted in this process."""
     await _plain_log(db_async, world["ev_a"], 3)
     monkeypatch.setattr(export_slots, "_redis", lambda: FakeAsyncRedis(connected=False))
+    monkeypatch.setattr(export_slots, "_local", {})
     monkeypatch.setattr(limiter, "enabled", True)
     headers = await _headers(db_async, world["org_a"])
-
-    statuses = [
-        (await async_client.get(_path(world["ev_a"]), headers=headers)).status_code
-        for _ in range(3)
+    await db_async.close()
+    first, second = _Reader(), _Reader()
+    downloads = [
+        _download(world["ev_a"], headers, first),
+        _download(world["ev_a"], headers, second),
     ]
+    await asyncio.wait_for(first.reading.wait(), 10)
+    await asyncio.wait_for(second.reading.wait(), 10)
 
-    assert statuses == [200, 200, 200]
+    third = await get(_path(world["ev_a"]), headers, lambda: 0)
+    assert third.status == 429
+    assert third.body.startswith(b'{"detail"')
+
+    first.go_on.set()
+    assert (await asyncio.wait_for(downloads[0], 10)).status == 200
+    assert (await get(_path(world["ev_a"]), headers, lambda: 0)).status == 200
+    second.go_on.set()
+    await asyncio.wait_for(downloads[1], 10)
+    assert export_slots._local == {}
+
+
+async def test_a_place_kept_in_this_process_expires(
+    db_async: AsyncSession, world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(export_slots, "_redis", lambda: None)
+    monkeypatch.setattr(export_slots, "_local", {})
+    monkeypatch.setattr(limiter, "enabled", True)
+    user = await _organiser(db_async, world["org_a"], "printix-organiser")
+    await export_slots.take(user.id)
+    await export_slots.take(user.id)
+    with pytest.raises(AppException) as refused:
+        await export_slots.take(user.id)
+    assert refused.value.status_code == 429
+
+    later = time.time() + analytics_module.EXPORT_MAX_SECONDS + 61
+    monkeypatch.setattr(export_slots, "_now", lambda: later)
+    assert await export_slots.take(user.id) is not None
+    assert len(export_slots._local[user.id]) == 1
+
+
+async def test_a_place_is_given_back_when_the_response_cannot_be_built(
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    slots: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Anything that fails between taking the place and returning the response
+    frees the place at once, not after the time cap."""
+    headers = await _headers(db_async, world["org_a"])
+    await db_async.close()
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("the response could not be built")
+
+    monkeypatch.setattr(export_slots, "ScansExport", broken)
+
+    with pytest.raises(RuntimeError, match="could not be built"):
+        await get(_path(world["ev_a"]), headers, lambda: 0)
+
+    assert await _in_flight(slots) == 0
+
+
+class _FailsToRemove(FakeAsyncRedis):
+    """A store whose first ``failures`` removals fail as a Redis blip does."""
+
+    failures = 1
+    removals = 0
+
+    async def zrem(self, *args: Any, **kwargs: Any) -> Any:
+        self.removals += 1
+        if self.removals <= self.failures:
+            raise RedisConnectionError("blip")
+        return await super().zrem(*args, **kwargs)
+
+
+async def test_giving_a_place_back_is_tried_again_after_a_blip(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _FailsToRemove()
+    monkeypatch.setattr(export_slots, "_redis", lambda: store)
+    monkeypatch.setattr(limiter, "enabled", True)
+    monkeypatch.setattr(export_slots, "GIVE_BACK_RETRY_SECONDS", 0)
+    user_id = uuid.uuid4()
+    place = await export_slots.take(user_id)
+    assert await _in_flight(store) == 1
+
+    with caplog.at_level(logging.WARNING):
+        await export_slots.give_back(user_id, place)
+
+    assert store.removals == 2
+    assert await _in_flight(store) == 0
+    assert caplog.records == []
+
+
+async def test_a_place_that_cannot_be_given_back_is_logged_without_the_user(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _FailsToRemove()
+    store.failures = 2
+    monkeypatch.setattr(export_slots, "_redis", lambda: store)
+    monkeypatch.setattr(limiter, "enabled", True)
+    monkeypatch.setattr(export_slots, "GIVE_BACK_RETRY_SECONDS", 0)
+    user_id = uuid.uuid4()
+    place = await export_slots.take(user_id)
+
+    with caplog.at_level(logging.WARNING):
+        await export_slots.give_back(user_id, place)
+
+    assert store.removals == 2
+    assert await _in_flight(store) == 1
+    assert "will expire" in caplog.text
+    assert str(user_id) not in caplog.text
