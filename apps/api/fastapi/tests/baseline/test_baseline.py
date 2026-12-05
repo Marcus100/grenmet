@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from src.auth.models import Role, User, UserRoleAssignment
@@ -189,6 +189,13 @@ async def test_seed_rejects_conflicting_existing_employment_before_writes(db_asy
     assert not (await db_async.execute(select(StaffCredential))).scalars().all()
 
 
+def seed_profile(profile, apply):
+    with Session(engine) as session:
+        result = seed_baseline(session, profile, apply=apply)
+        session.commit() if apply else session.rollback()
+        return result
+
+
 @pytest.mark.asyncio
 async def test_roster_usernames_are_stored_trimmed(db_async):
     # The database refuses a username with outer whitespace (#2693), so the seed
@@ -198,16 +205,50 @@ async def test_roster_usernames_are_stored_trimmed(db_async):
     for person in profile["people"]:
         person["username"] = f"  {person['username']}\t"
 
-    def apply():
-        with Session(engine) as session:
-            result = seed_baseline(session, profile, apply=True)
-            session.commit()
-            return result
+    result = await run_in_threadpool(seed_profile, profile, True)
 
-    assert (await run_in_threadpool(apply))["status"] == "initialised"
+    assert result["status"] == "initialised"
     rows = (await db_async.execute(select(User.username, User.email))).all()
     names = {row.username for row in rows}
     assert "ewhint" in names
     assert all(name == name.strip() for name in names)
     assert "ewhint@weather.gd" in {row.email for row in rows}
+    assert len((await db_async.execute(select(StaffCredential))).scalars().all()) == 21
+
+
+@pytest.mark.asyncio
+async def test_an_existing_account_in_other_letter_case_is_not_a_conflict(db_async):
+    # An account from before the username rules can hold capitals. The seed stores
+    # lower-case names (#2693) and must still recognise that account as its own.
+    await seed_permissions_and_roles_async(db_async)
+    profile = json.loads(PROFILE.read_text())
+    person = next(p for p in profile["people"] if p["username"] != "ewhint")
+    lower = person["username"]
+    legacy = lower.capitalize()
+    assert legacy != lower
+    person["username"] = legacy
+    existing = User(
+        username=legacy,
+        email=f"{legacy}@weather.gd",
+        first_name="Existing",
+        last_name="Person",
+        hashed_password="unused",
+    )
+    db_async.add(existing)
+    await db_async.commit()
+    existing_id = existing.id
+
+    preview = await run_in_threadpool(seed_profile, profile, False)
+    applied = await run_in_threadpool(seed_profile, profile, True)
+
+    assert preview["status"] == "preview"
+    assert applied["status"] == "initialised"
+    same_name = (
+        await db_async.execute(
+            select(User.id, User.username).where(func.lower(User.username) == lower)
+        )
+    ).all()
+    # Still one account, under the name it had: nothing was duplicated or renamed.
+    assert [tuple(row) for row in same_name] == [(existing_id, legacy)]
+    assert await db_async.get(StaffCredential, existing_id) is not None
     assert len((await db_async.execute(select(StaffCredential))).scalars().all()) == 21

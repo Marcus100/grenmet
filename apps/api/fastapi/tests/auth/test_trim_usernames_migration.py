@@ -7,6 +7,7 @@ account from before #2680 could have, run the upgrade and look at the result.
 """
 
 import os
+import re
 import sys
 import uuid
 from collections.abc import AsyncIterator
@@ -24,7 +25,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import models, placeholders
+from src.auth import models, placeholders, usernames
 from src.auth.models import HeldUsername, User, UsernameRename
 from src.config import settings
 from src.database import engine
@@ -39,7 +40,9 @@ IDEOGRAPHIC_SPACE = chr(0x3000)
 COUNT_COLUMNS = (
     "accounts_trimmed",
     "accounts_given_a_suffix",
+    "suffixed_accounts_that_had_chosen_a_name",
     "placeholders_with_outer_whitespace",
+    "names_that_would_still_clash",
     "held_names_with_outer_whitespace",
     "held_names_removed_as_duplicates",
 )
@@ -191,6 +194,24 @@ def test_the_models_declare_the_same_checks() -> None:
     )
 
 
+def test_the_check_names_are_what_the_naming_convention_gives() -> None:
+    # The migration names its constraints by hand; a model that produced another
+    # name would make the two drift apart.
+    migration = _migration()
+
+    def names(model: type[User] | type[HeldUsername]) -> set[str]:
+        table = model.__table__
+        assert isinstance(table, Table)
+        return {
+            str(constraint.name)
+            for constraint in table.constraints
+            if isinstance(constraint, CheckConstraint)
+        }
+
+    assert migration.USER_CHECK in names(User)
+    assert migration.HELD_CHECK in names(HeldUsername)
+
+
 @pytest.mark.usefixtures("test_database")
 def test_the_migrated_database_has_both_checks_validated() -> None:
     migration = _migration()
@@ -277,7 +298,10 @@ def test_names_are_trimmed_and_a_clash_keeps_the_older_account(
     assert _count(rehearsal) == {
         "accounts_trimmed": 7,
         "accounts_given_a_suffix": 6,
+        # ``chosen_newer``: the owner sees this number before the release.
+        "suffixed_accounts_that_had_chosen_a_name": 1,
         "placeholders_with_outer_whitespace": 0,
+        "names_that_would_still_clash": 0,
         "held_names_with_outer_whitespace": 0,
         "held_names_removed_as_duplicates": 0,
     }
@@ -332,8 +356,8 @@ def test_names_are_trimmed_and_a_clash_keeps_the_older_account(
 def test_the_count_runs_as_plain_sql_and_names_nobody(rehearsal: Rehearsal) -> None:
     connection, migration, ids = rehearsal
     _name(connection, ids[0], " bob")
-    _name(connection, ids[1], "Alice", days_old=5)
-    _name(connection, ids[2], "alice ", days_old=4)
+    _name(connection, ids[1], " Alice", days_old=5)
+    _name(connection, ids[2], "alice", days_old=4, chosen=True)
     _hold(connection, "ivy ", ids[3], days=10)
     statement = str(
         migration.COUNT.compile(
@@ -342,16 +366,18 @@ def test_the_count_runs_as_plain_sql_and_names_nobody(rehearsal: Rehearsal) -> N
     )
 
     # What the owner pastes into psql: no parameters, one row of numbers.
-    rows = connection.exec_driver_sql(statement).all()
+    result = connection.exec_driver_sql(statement)
 
-    assert rows == [(1, 1, 0, 1, 0)]
+    assert tuple(result.keys()) == COUNT_COLUMNS
+    # Two trimmed, one suffixed, and that one had chosen its name.
+    assert result.all() == [(2, 1, 1, 0, 0, 1, 0)]
     assert "%" not in statement
     assert all(ord(char) < 128 for char in statement)
     for word in ("INSERT", "UPDATE", "DELETE", "ALTER", "LOCK"):
         assert word not in statement.upper().split()
 
 
-def test_a_placeholder_with_outer_whitespace_stops_the_upgrade(
+def test_a_placeholder_with_outer_whitespace_stops_the_upgrade_and_says_why(
     rehearsal: Rehearsal,
 ) -> None:
     connection, migration, ids = rehearsal
@@ -359,14 +385,122 @@ def test_a_placeholder_with_outer_whitespace_stops_the_upgrade(
     assert placeholders.is_placeholder_username(odd)
     _name(connection, ids[0], odd)
     _name(connection, ids[1], " bob")
+    _hold(connection, "ivy ", ids[1], days=10)
     assert _count(rehearsal)["placeholders_with_outer_whitespace"] == 1
 
-    with pytest.raises(IntegrityError), connection.begin_nested():
+    with pytest.raises(RuntimeError) as stopped, connection.begin_nested():
         migration.upgrade()
 
-    # Nothing was changed: the placeholder form is never written.
+    message = str(stopped.value)
+    assert message.startswith("#2693: 1 placeholder username(s)")
+    assert "Nothing was changed" in message
+    # A count, never a name.
+    assert "0123456789abcdef" not in message
+    assert "bob" not in message
+    # Everything is as it was, and the constraints were not added.
     assert _names(connection, ids[:2]) == {ids[0]: odd, ids[1]: " bob"}
     assert _renames(connection) == {}
+    assert _held(connection) == {("ivy ", ids[1])}
+    with connection.begin_nested() as savepoint:
+        _name(connection, ids[2], "carol ")
+        savepoint.rollback()
+
+
+def test_a_suffix_that_equals_an_existing_name_stops_the_upgrade_and_says_why(
+    rehearsal: Rehearsal,
+) -> None:
+    connection, migration, ids = rehearsal
+    older, newer, taken = ids[0], ids[1], ids[2]
+    _name(connection, older, "Alice", days_old=5)
+    _name(connection, newer, "alice ", days_old=4)
+    # The name the newer account would get, in other letter case.
+    _name(connection, taken, f"ALICE_{_suffix(newer)}")
+    before = _names(connection, ids)
+    assert _count(rehearsal)["names_that_would_still_clash"] == 1
+
+    with pytest.raises(RuntimeError) as stopped, connection.begin_nested():
+        migration.upgrade()
+
+    message = str(stopped.value)
+    assert message.startswith("#2693: 1 username(s) would still equal")
+    assert "lower(username)" in message
+    assert "Nothing was changed" in message
+    assert "alice" not in message.lower()
+    assert _names(connection, ids) == before
+    assert _renames(connection) == {}
+    with connection.begin_nested() as savepoint:
+        _name(connection, ids[3], "carol ")
+        savepoint.rollback()
+
+
+def test_the_log_rows_of_deleted_accounts_are_removed(rehearsal: Rehearsal) -> None:
+    connection, migration, ids = rehearsal
+    deleted, living = ids[0], ids[1]
+    _name(
+        connection,
+        deleted,
+        placeholders.placeholder_username(placeholders.new_placeholder_token()),
+    )
+    _name(connection, living, "frank_1a2b3c4d")
+    # Both were renamed by #2680; one account was deleted before deletion removed
+    # its row.
+    for user_id, original, renamed_to in (
+        (deleted, "Gone.Person", "Gone.Person_0a1b2c3d"),
+        (living, "Frank", "frank_1a2b3c4d"),
+    ):
+        connection.execute(
+            insert(UsernameRename).values(
+                user_id=user_id,
+                original_username=original,
+                renamed_to=renamed_to,
+                created_at=datetime(2026, 12, 4),
+            )
+        )
+
+    migration.upgrade()
+
+    assert _renames(connection) == {living: ("Frank", "frank_1a2b3c4d")}
+
+
+def test_long_and_oddly_started_names_get_a_suffix_that_fits(
+    rehearsal: Rehearsal,
+) -> None:
+    connection, migration, ids = rehearsal
+    long_older, long_newer, digit_older, digit_newer, long_lone, blank = ids[:6]
+    stem = "L" + "o" * 253
+    _name(connection, long_older, stem, days_old=5)
+    _name(connection, long_newer, f"{stem.lower()} ", days_old=4)
+    _name(connection, digit_older, "9lives", days_old=5)
+    _name(connection, digit_newer, " 9Lives", days_old=4, chosen=True)
+    # Longer than the 30 characters a chosen name may have, and no clash.
+    _name(connection, long_lone, f" {'x' * 40}\t")
+    _name(connection, blank, " \t ")
+
+    migration.upgrade()
+
+    names = _names(connection, ids)
+    assert names[long_older] == stem
+    assert names[long_newer] == f"{stem.lower()[:240]}_{_suffix(long_newer)}"
+    assert names[digit_older] == "9lives"
+    assert names[digit_newer] == f"9Lives_{_suffix(digit_newer)}"
+    assert names[long_lone] == "x" * 40
+    assert names[blank] == f"member_{_suffix(blank)}"
+    suffixed = [names[long_newer], names[digit_newer], names[blank]]
+    for name in suffixed:
+        assert re.fullmatch(r".+_[0-9a-f]{8}", name)
+        # The column is varchar(255).
+        assert len(name) <= 255
+        assert name == name.strip()
+    # The fallback is a name the rules accept; the others are legacy names and stay
+    # "not yet chosen", so each person picks a real one.
+    assert usernames.is_well_formed(names[blank])
+    chosen = {
+        row.id: row.username_chosen_at
+        for row in connection.execute(
+            select(User.id, User.username_chosen_at).where(User.id.in_(ids[:6]))
+        )
+    }
+    assert all(chosen[user_id] is None for user_id in (long_newer, digit_newer, blank))
 
 
 # Held names ------------------------------------------------------------------------

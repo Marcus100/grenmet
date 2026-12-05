@@ -16,7 +16,8 @@ What happens to each kind of row, in one transaction, with both tables locked:
   other one gets the #2680 suffix from its own id (``alice_1a2b3c4d``) and
   ``username_chosen_at`` goes back to null, so the person has a free choice on the
   account page. This can rename an account whose name had no whitespace, when an
-  older account's trimmed name equals it.
+  older account's trimmed name equals it, and that account may have chosen its
+  name: ``COUNT`` shows how many (``suffixed_accounts_that_had_chosen_a_name``).
 * A name that is only whitespace becomes ``member_1a2b3c4d`` (the sign-up fallback
   form), also "not yet chosen".
 * Every changed account gets a ``username_rename`` row (original name, new name), as
@@ -24,9 +25,9 @@ What happens to each kind of row, in one transaction, with both tables locked:
   first original name and gets the new ``renamed_to``.
 * An anonymised placeholder (``deleted-...``, by the application's own test: trimmed,
   lower-cased, starts with the prefix) is never read into the clash rule and never
-  written. Account deletion writes placeholders without whitespace. If a
-  placeholder-form name with outer whitespace exists, the validation at the end fails
-  and the whole revision rolls back: ``COUNT`` shows that number before a release.
+  written. Account deletion writes placeholders without whitespace.
+* A ``username_rename`` row of an anonymised account is deleted: account deletion
+  removes that row from now on, and this clears the rows of earlier deletions.
 * ``held_username.username_lower`` with outer whitespace: trimmed. If two held rows
   become the same name, the one held longest (``held_until``, then the earliest
   ``created_at``, then ``id``) stays and the other is deleted: the name stays
@@ -34,6 +35,14 @@ What happens to each kind of row, in one transaction, with both tables locked:
 * ``deleted_username_hold`` is not touched: its hashes are of trimmed names already.
 
 Then a CHECK on each table (``username = btrim(username, <whitespace>)``).
+
+Two states stop the revision before it writes anything, with a ``RuntimeError`` that
+gives a count and no names. ``COUNT`` shows both before a release; both must be 0:
+
+* a placeholder-form name with outer whitespace (it may not be rewritten, and the
+  CHECK would refuse it);
+* a name that would still equal another account's, ignoring case, after the trim
+  and the suffix (the unique index on ``lower(username)`` would refuse it).
 
 Internal whitespace is not rewritten: such a name is not well formed and counts as
 not yet chosen.
@@ -99,6 +108,7 @@ RANKED = (
     sa.select(
         ACCOUNT.c.id,
         ACCOUNT.c.username,
+        ACCOUNT.c.username_chosen_at,
         TRIMMED.label("trimmed"),
         sa.func.substr(
             sa.func.replace(sa.cast(ACCOUNT.c.id, sa.Text), "-", ""),
@@ -130,6 +140,7 @@ PLAN = sa.select(
         else_=RANKED.c.trimmed,
     ).label("new_name"),
     sa.or_(RANKED.c.trimmed == "", RANKED.c.place > 1).label("renamed"),
+    RANKED.c.username_chosen_at.is_not(None).label("had_chosen"),
 ).subquery("plan")
 #: Held rows in the order they are kept when two become the same name.
 HELD_RANKED = sa.select(
@@ -142,8 +153,31 @@ HELD_RANKED = sa.select(
     .label("place"),
 ).subquery("held_ranked")
 
-#: Read-only. Run it on staging and production before the release: it returns five
-#: numbers and no names. ``placeholders_with_outer_whitespace`` must be 0. The pull
+#: Placeholder-form names with outer whitespace. Must be 0: ``upgrade`` stops on them.
+UNTRIMMED_PLACEHOLDERS = (
+    sa.select(sa.func.count())
+    .select_from(ACCOUNT)
+    .where(ACCOUNT.c.username != TRIMMED, PLACEHOLDER)
+)
+#: Every account's name as it will be stored, lower-cased: the plan's new names and the
+#: placeholders, which keep theirs.
+FINAL_NAMES = sa.union_all(
+    sa.select(sa.func.lower(PLAN.c.new_name).label("name")),
+    sa.select(sa.func.lower(ACCOUNT.c.username).label("name")).where(PLACEHOLDER),
+).subquery("final_names")
+#: Names two or more accounts would share, ignoring case, after the trim and the
+#: suffix (a suffix that equals an existing name). Must be 0: ``upgrade`` stops on them.
+REMAINING_CLASHES = sa.select(sa.func.count()).select_from(
+    sa.select(FINAL_NAMES.c.name)
+    .group_by(FINAL_NAMES.c.name)
+    .having(sa.func.count() > 1)
+    .subquery("shared")
+)
+
+#: Read-only. Run it on staging and production before the release: it returns seven
+#: numbers and no names. ``placeholders_with_outer_whitespace`` and
+#: ``names_that_would_still_clash`` must be 0. ``suffixed_accounts_that_had_chosen_a_name``
+#: is how many people who chose a name would lose it to an older account. The pull
 #: request carries it as plain SQL (compiled with literal values by the test).
 COUNT = sa.select(
     sa.select(sa.func.count())
@@ -157,10 +191,14 @@ COUNT = sa.select(
     .scalar_subquery()
     .label("accounts_given_a_suffix"),
     sa.select(sa.func.count())
-    .select_from(ACCOUNT)
-    .where(ACCOUNT.c.username != TRIMMED, PLACEHOLDER)
+    .select_from(PLAN)
+    .where(PLAN.c.renamed, PLAN.c.had_chosen)
     .scalar_subquery()
-    .label("placeholders_with_outer_whitespace"),
+    .label("suffixed_accounts_that_had_chosen_a_name"),
+    UNTRIMMED_PLACEHOLDERS.scalar_subquery().label(
+        "placeholders_with_outer_whitespace"
+    ),
+    REMAINING_CLASHES.scalar_subquery().label("names_that_would_still_clash"),
     sa.select(sa.func.count())
     .select_from(HELD)
     .where(HELD.c.username_lower != HELD_TRIMMED)
@@ -181,6 +219,32 @@ def upgrade() -> None:
     op.execute(
         # migration-safety: two small tables, held for a few statements; adding the constraints needs this lock anyway.
         'LOCK TABLE "user", held_username IN ACCESS EXCLUSIVE MODE'
+    )
+    # Stop before anything is written, with a count and no names, rather than let the
+    # CHECK or the unique index fail later with a raw error.
+    bind = op.get_bind()
+    placeholders = bind.scalar(UNTRIMMED_PLACEHOLDERS)
+    if placeholders:
+        raise RuntimeError(
+            f"#2693: {placeholders} placeholder username(s) (deleted-...) start or "
+            "end with whitespace. This migration never rewrites a placeholder and "
+            "the new CHECK constraint would refuse them. Nothing was changed. "
+            "Decide what each of those accounts should be called, then run it again."
+        )
+    clashes = bind.scalar(REMAINING_CLASHES)
+    if clashes:
+        raise RuntimeError(
+            f"#2693: {clashes} username(s) would still equal another account's "
+            "name, ignoring case, after the trim and the suffix: the unique index "
+            "on lower(username) would refuse them. Nothing was changed. Rename one "
+            "account of each pair, then run it again."
+        )
+    # An anonymised account stays named by its row in the rename log; account
+    # deletion removes that row from now on, and this clears earlier deletions.
+    op.execute(
+        sa.delete(RENAME).where(
+            RENAME.c.user_id.in_(sa.select(ACCOUNT.c.id).where(PLACEHOLDER))
+        )
     )
     changed = sa.select(
         PLAN.c.id,
@@ -219,7 +283,7 @@ def upgrade() -> None:
         .where(HELD.c.username_lower != HELD_TRIMMED)
     )
     # Added NOT VALID, then validated: the scan reads two small tables this
-    # transaction already holds, and a row it refuses rolls everything back.
+    # transaction already holds. The checks above mean it finds nothing to refuse.
     op.create_check_constraint(
         op.f(USER_CHECK),
         "user",
