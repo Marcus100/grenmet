@@ -742,6 +742,29 @@ async def test_account_deletion_removes_the_rows_that_name_the_account(
     assert await db_async.scalar(mine) is None
 
 
+async def test_account_deletion_removes_the_migration_log_of_an_old_name(
+    db_async: AsyncSession,
+) -> None:
+    # The migrations (#2680, #2693) keep the original name of an account they renamed.
+    from src.auth import service
+    from src.auth.models import UsernameRename
+
+    user, other = await make_user(db_async), await make_user(db_async)
+    user_id, other_id = user.id, other.id
+    for account_id in (user_id, other_id):
+        db_async.add(
+            UsernameRename(
+                user_id=account_id, original_username="Old.Name", renamed_to="old.name"
+            )
+        )
+    await db_async.commit()
+
+    await service.delete_user(session=db_async, user=user)
+
+    left = set(await db_async.scalars(select(UsernameRename.user_id)))
+    assert left == {other_id}
+
+
 # Support route limits --------------------------------------------------------
 
 
@@ -929,3 +952,188 @@ async def test_sign_up_names_skip_held_names(
     name = await app_service._unique_username(db_async, "kezia@example.com")
 
     assert name == "kezia_bbbbbb"
+
+
+# No outer whitespace (#2693) -----------------------------------------------------
+# The migration itself: tests/auth/test_trim_usernames_migration.py.
+
+NO_BREAK_SPACE = chr(0xA0)
+
+
+async def test_a_name_equal_after_trim_and_case_fold_is_refused_everywhere(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await make_user(db_async)
+    owner.username = "Alice.M"
+    db_async.add(
+        HeldUsername(
+            username_lower="held.name",
+            user_id=owner.id,
+            held_until=utc_now() + timedelta(days=3),
+        )
+    )
+    await db_async.commit()
+    asker, agent = await make_user(db_async), await _support_agent(db_async)
+    asker_id, agent_id, asker_name = asker.id, agent.id, asker.username
+    attempts = ("  ALICE.m\t", f"alice.m{NO_BREAK_SPACE}", "\n Held.Name ")
+
+    for attempt in attempts:
+        chosen = await _choose(async_client, asker, attempt)
+        assert chosen.status_code == 409, chosen.text
+        assert chosen.json()["detail"] == usernames.UNAVAILABLE_MESSAGE
+    for attempt in attempts:
+        with pytest.raises(AppException) as created:
+            await usernames.require_creatable(db_async, attempt)
+        person = await db_async.get(User, asker_id)
+        actor = await db_async.get(User, agent_id)
+        assert person is not None
+        assert actor is not None
+        with pytest.raises(AppException) as changed:
+            await usernames.admin_change(
+                session=db_async,
+                actor=actor,
+                user=person,
+                raw=attempt,
+                reason="asked for it",
+            )
+        # Lets go of the account row lock the refused change took.
+        await db_async.rollback()
+        for refusal in (created, changed):
+            assert refusal.value.status_code == 409
+            assert refusal.value.message == usernames.UNAVAILABLE_MESSAGE
+    unchanged = await db_async.get(User, asker_id)
+    assert unchanged is not None
+    assert unchanged.username == asker_name
+
+
+@pytest.mark.parametrize(
+    "name", ["alice ", " alice", "alice\t", f"alice{NO_BREAK_SPACE}", "\nalice"]
+)
+async def test_the_database_refuses_a_name_with_outer_whitespace(
+    db_async: AsyncSession, name: str
+) -> None:
+    user = await make_user(db_async)
+    user_id = user.id
+    user.username = name
+    with pytest.raises(IntegrityError, match="username_trimmed"):
+        await db_async.commit()
+    await db_async.rollback()
+    db_async.add(
+        HeldUsername(
+            username_lower=name,
+            user_id=user_id,
+            held_until=utc_now() + timedelta(days=3),
+        )
+    )
+    with pytest.raises(IntegrityError, match="held_username_trimmed"):
+        await db_async.commit()
+    await db_async.rollback()
+
+
+async def test_every_choice_is_stored_trimmed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, target = await make_user(db_async), await make_user(db_async)
+    agent = await _support_agent(db_async)
+
+    own = await _choose(async_client, user, f"  Mine.Now{NO_BREAK_SPACE}")
+    await usernames.admin_change(
+        session=db_async,
+        actor=agent,
+        user=target,
+        raw="\tTheirs.Now ",
+        reason="asked for it",
+    )
+    created = await usernames.require_creatable(db_async, " New.One\n")
+
+    assert own.status_code == 200, own.text
+    assert own.json()["username"] == "mine.now"
+    await db_async.refresh(target)
+    assert target.username == "theirs.now"
+    assert created == "new.one"
+
+
+async def test_a_held_name_is_stored_trimmed(db_async: AsyncSession) -> None:
+    user = await make_user(db_async)
+    user_id = user.id
+
+    # ``old`` is whatever the account row holds; the held row gets the stored form.
+    await usernames._hold_old_name(
+        db_async, user_id=user_id, old=" Old.Name\t", new=" new.name ", now=utc_now()
+    )
+    await db_async.commit()
+
+    held = set(
+        await db_async.scalars(
+            select(HeldUsername.username_lower).where(HeldUsername.user_id == user_id)
+        )
+    )
+    assert held == {"old.name"}
+
+
+async def test_a_rename_replaces_another_accounts_leftover_hold_on_the_old_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    # After the #2693 trim an older account can have the name a newer account still
+    # holds (the newer one took the look-alike and renamed away). The hold is written
+    # by name, so when the owner moves on, its hold replaces the leftover row.
+    owner, squatter = await make_user(db_async), await make_user(db_async)
+    owner_id, squatter_id = owner.id, squatter.id
+    owner.username = "alice"
+    leftover_until = utc_now() + timedelta(days=10)
+    db_async.add(
+        HeldUsername(
+            username_lower="alice", user_id=squatter_id, held_until=leftover_until
+        )
+    )
+    await db_async.commit()
+
+    # While the owner has the name, the holder cannot take it back.
+    refused = await _choose(async_client, squatter, "alice")
+    moved = await _choose(async_client, owner, "alice.again")
+
+    assert refused.status_code == 409, refused.text
+    assert moved.status_code == 200, moved.text
+    rows = (
+        await db_async.execute(
+            select(HeldUsername.user_id, HeldUsername.held_until).where(
+                HeldUsername.username_lower == "alice"
+            )
+        )
+    ).all()
+    assert len(rows) == 1
+    assert rows[0].user_id == owner_id
+    assert rows[0].held_until > leftover_until + timedelta(days=70)
+    # The name is the owner's to take back, and nobody else's.
+    assert (await _choose(async_client, squatter, "alice")).status_code == 409
+
+
+async def test_the_sync_create_path_stores_the_trimmed_name(
+    db_async: AsyncSession,
+) -> None:
+    from fastapi.concurrency import run_in_threadpool
+    from sqlalchemy.orm import Session
+
+    from src.auth import service
+    from src.auth.schemas import UserCreate
+    from src.database import engine
+
+    def create() -> str:
+        with Session(engine) as session:
+            created = service.create_user_sync(
+                session=session,
+                user_create=UserCreate(
+                    email="sync.seed@example.com",
+                    username=f"  Sync.Seed{NO_BREAK_SPACE}",
+                    password="a-long-enough-pass-1",
+                    first_name="Sync",
+                    last_name="Seed",
+                ),
+            )
+            return created.username
+
+    assert await run_in_threadpool(create) == "sync.seed"
+    stored = await db_async.scalar(
+        select(User.username).where(User.email == "sync.seed@example.com")
+    )
+    assert stored == "sync.seed"

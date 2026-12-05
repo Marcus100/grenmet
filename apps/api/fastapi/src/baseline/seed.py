@@ -3,9 +3,10 @@
 import secrets
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from src.auth import usernames
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
 from src.baseline.department import GMS_DEPARTMENT_IDS
@@ -20,6 +21,24 @@ from src.hr.workflow.models import (
 KEY = "gaa-gms-production-v1"
 
 
+def _by_username(session: Session, username: str) -> User | None:
+    """The account with this username ignoring case (``username`` is lower-case)."""
+    return (
+        session.execute(select(User).where(func.lower(User.username) == username))
+        .scalars()
+        .first()
+    )
+
+
+def _by_email(session: Session, email: str) -> User | None:
+    """The account with this address ignoring case (``email`` is lower-case)."""
+    return (
+        session.execute(select(User).where(func.lower(User.email) == email))
+        .scalars()
+        .first()
+    )
+
+
 def seed_baseline(
     session: Session, profile: dict[str, Any], *, apply: bool = False
 ) -> dict[str, Any]:
@@ -27,7 +46,14 @@ def seed_baseline(
         session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
     if session.get(BaselineStep, KEY):
         return {"status": "already_initialised", "changes": []}
-    people = profile["people"]
+    # The stored form of a username (#2693): trimmed and lower-cased, as every other
+    # create path stores it. The database refuses outer whitespace. An account from
+    # before the username rules can hold capitals, so existing rows are found and
+    # compared ignoring case: the roster's own account is never a "conflict".
+    people = [
+        {**person, "username": usernames.normalise(person["username"])}
+        for person in profile["people"]
+    ]
     if len({p["username"] for p in people}) != len(people):
         raise ValueError("Duplicate roster usernames")
     grade_specs = {g["code"]: g for g in profile["grades"]}
@@ -52,18 +78,12 @@ def seed_baseline(
     ]
     for person in people:
         email = f"{person['username']}@weather.gd"
-        existing_email = (
-            session.execute(select(User).where(User.email == email)).scalars().first()
-        )
-        existing_name = (
-            session.execute(select(User).where(User.username == person["username"]))
-            .scalars()
-            .first()
-        )
-        if existing_name and existing_name.email != email:
+        existing_email = _by_email(session, email)
+        existing_name = _by_username(session, person["username"])
+        if existing_name and existing_name.email.lower() != email:
             raise ValueError(f"Username conflict: {person['username']}")
         if existing_email and (
-            existing_email.username != person["username"]
+            existing_email.username.lower() != person["username"]
             or existing_email.is_superuser != (person["username"] == "ewhint")
         ):
             raise ValueError(f"Account conflict requires review: {person['username']}")
@@ -89,11 +109,7 @@ def seed_baseline(
         ):
             raise ValueError(f"Grade conflict requires review: {gid}")
     for person in people:
-        user = (
-            session.execute(select(User).where(User.username == person["username"]))
-            .scalars()
-            .first()
-        )
+        user = _by_username(session, person["username"])
         if user is None or session.get(StaffCredential, user.id) is not None:
             continue
         employment = (
@@ -148,15 +164,9 @@ def seed_baseline(
     session.flush()
     for person in people:
         email = f"{person['username']}@weather.gd"
-        user = (
-            session.execute(select(User).where(User.email == email)).scalars().first()
-        )
+        user = _by_email(session, email)
         if user is None:
-            if (
-                session.execute(select(User).where(User.username == person["username"]))
-                .scalars()
-                .first()
-            ):
+            if _by_username(session, person["username"]):
                 raise ValueError(f"Username conflict: {person['username']}")
             names = person["full_name"].split()
             user = User(
@@ -173,7 +183,7 @@ def seed_baseline(
             )
             session.add(user)
             session.flush()
-        elif user.username != person["username"] or user.is_superuser != (
+        elif user.username.lower() != person["username"] or user.is_superuser != (
             person["username"] == "ewhint"
         ):
             raise ValueError(f"Account conflict requires review: {person['username']}")

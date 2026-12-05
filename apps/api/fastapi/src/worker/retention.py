@@ -25,19 +25,34 @@ Periods (docs/security.md, Data retention):
 * ``deleted_username_hold`` and ``held_username`` rows past ``held_until`` (90 days
   after an account deletion or a username change, #2685): deleted. They stopped
   blocking the name at ``held_until``; this only removes the leftover row.
+* ``username_rename`` rows of anonymised accounts (#2693): deleted. Account deletion
+  removes the row; this catches one a deletion left behind.
 
 Idempotent (a second run finds nothing past the cutoff), batched so no single
 statement holds a long lock, and logs counts only, never personal data.
 """
 
 import logging
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, delete, func, inspect, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    delete,
+    func,
+    inspect,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import DeletedUsernameHold, HeldUsername
+from src.auth import placeholders
+from src.auth.models import DeletedUsernameHold, HeldUsername, User, UsernameRename
+from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.bookings.models import Booking
 from src.contact.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
@@ -76,6 +91,7 @@ class PurgeResult:
     notification_occurrences: int = 0
     outbound_emails: int = 0
     username_holds: int = 0
+    username_renames: int = 0
 
     @property
     def total(self) -> int:
@@ -90,6 +106,7 @@ class PurgeResult:
             + self.notification_occurrences
             + self.outbound_emails
             + self.username_holds
+            + self.username_renames
         )
 
 
@@ -103,6 +120,17 @@ def months_before(moment: datetime, months: int) -> datetime:
         month - 1
     ]
     return moment.replace(year=year, month=month, day=min(moment.day, last_day))
+
+
+def _anonymised_ids() -> Select[tuple[uuid.UUID]]:
+    """Accounts that account deletion anonymised (``auth.service.is_anonymised``)."""
+    prefix = placeholders.PLACEHOLDER_PREFIX
+    return select(User.id).where(
+        User.is_active.is_(False),
+        User.hashed_password == ANONYMISED_PASSWORD_MARKER,
+        func.lower(User.email).like(f"{prefix}%@{placeholders.PLACEHOLDER_DOMAIN}"),
+        func.lower(User.username).like(f"{prefix}%"),
+    )
 
 
 async def _delete_batched(
@@ -240,6 +268,12 @@ async def purge_expired(
             session, DeletedUsernameHold, DeletedUsernameHold.held_until <= now
         )
         + await _delete_batched(session, HeldUsername, HeldUsername.held_until <= now),
+        # A migration's log of an earlier username names its account (#2693). Account
+        # deletion removes the row; this catches one a deletion left behind, for
+        # example by the previous release while a deploy rolled.
+        username_renames=await _delete_batched(
+            session, UsernameRename, UsernameRename.user_id.in_(_anonymised_ids())
+        ),
     )
     logger.info(
         "Retention purge finished",
@@ -254,6 +288,7 @@ async def purge_expired(
             "notification_occurrences": result.notification_occurrences,
             "outbound_emails": result.outbound_emails,
             "username_holds": result.username_holds,
+            "username_renames": result.username_renames,
         },
     )
     return result

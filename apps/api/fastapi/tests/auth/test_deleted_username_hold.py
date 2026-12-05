@@ -365,6 +365,32 @@ async def test_the_purge_removes_only_expired_holds(db_async: AsyncSession) -> N
     assert "new.rename" in left
 
 
+async def test_the_purge_removes_a_rename_row_a_deletion_left_behind(
+    db_async: AsyncSession,
+) -> None:
+    # The previous release's deletion did not remove the migration's log row (#2693);
+    # a replayed deletion returns early, so the daily purge is what clears it.
+    from src.auth.models import UsernameRename
+
+    gone, living = await _named(db_async, "gone.person"), await make_user(db_async)
+    gone_id, living_id = gone.id, living.id
+    await _delete(db_async, gone)
+    for account_id in (gone_id, living_id):
+        db_async.add(
+            UsernameRename(
+                user_id=account_id, original_username="Old.Name", renamed_to="old.name"
+            )
+        )
+    await db_async.commit()
+
+    result = await retention.purge_expired(session=db_async)
+
+    assert result.username_renames == 1
+    assert result.total >= 1
+    left = set(await db_async.scalars(select(UsernameRename.user_id)))
+    assert left == {living_id}
+
+
 # Concurrency ----------------------------------------------------------------------
 
 
@@ -545,18 +571,20 @@ async def test_a_rename_that_waited_for_the_deletion_is_refused(
 async def test_two_names_that_hash_alike_do_not_break_the_deletion(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    # A name from before the format rule can end in a space. Choosing the trimmed
-    # form holds the old one, so the account then has two names with one hash.
-    user = await _named(db_async, "alice ")
+    # A name from before the format rule can hold capitals (outer spaces are trimmed
+    # and refused by the database since #2693). With a held row for the same name in
+    # lower case, the account has two names with one hash.
+    user = await _named(db_async, "Alice")
     user_id = user.id
-    assert (await _choose(async_client, user, "alice")).status_code == 200
-    held = set(
-        await db_async.scalars(
-            select(HeldUsername.username_lower).where(HeldUsername.user_id == user_id)
+    db_async.add(
+        HeldUsername(
+            username_lower="alice",
+            user_id=user_id,
+            held_until=utc_now() + timedelta(days=5),
         )
     )
-    assert held == {"alice "}
-    assert hash_username("alice ") == hash_username("alice")
+    await db_async.commit()
+    assert hash_username("Alice") == hash_username("alice")
     reloaded = await db_async.get(User, user_id)
     assert reloaded is not None
 

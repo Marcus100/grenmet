@@ -5,6 +5,9 @@ Rules (owner decision, 4 Dec 2026):
 * 3 to 30 characters: lower-case letters, digits, dots and underscores; the first is a
   letter; no two dots in a row. Input is trimmed and lower-cased before it is checked.
 * Unique ignoring case (a unique index on ``lower(username)`` is the last word).
+* A stored name, and a held one, never starts or ends with whitespace (#2693): every
+  write path stores the ``normalise`` form and a CHECK constraint refuses anything
+  else. Otherwise a stored ``"alice "`` would not stop someone else choosing ``alice``.
 * Reserved words are refused, and so is the ``deleted-`` placeholder form.
 * The first choice is free. One self-serve change is allowed within 14 days of the
   first choice; after that only an administrator holding ``user.username.change``
@@ -317,13 +320,13 @@ async def _hold_old_name(
 ) -> None:
     """Hold ``old`` for 90 days (not when only the case changed) and release the
     person's own earlier hold on ``new``."""
-    new_lower = new.lower()
+    new_lower = normalise(new)
     await session.execute(
         delete(HeldUsername).where(
             HeldUsername.user_id == user_id, HeldUsername.username_lower == new_lower
         )
     )
-    old_lower = old.lower()
+    old_lower = normalise(old)
     if old_lower == new_lower or placeholders.is_placeholder_username(old):
         return
     held_until = now + timedelta(days=HOLD_DAYS)
