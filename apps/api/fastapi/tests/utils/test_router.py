@@ -235,7 +235,7 @@ async def test_ready_production_emergency_off_is_ok_and_flagged(
     response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 200
     # A plain flag: no setting name and no secret in the answer.
-    assert response.json() == {"status": "ready", "bot_check_emergency_off": True}
+    assert response.json() == {"status": "ready", "bot_check": "emergency_off"}
     for name in _SETTING_NAMES:
         assert name not in response.text
 
@@ -325,26 +325,31 @@ def test_the_exact_word_true_switches_the_requirement_off(
     assert _load_emergency_off(monkeypatch, "true") is True
 
 
+def _report(environment: str, emergency_off: bool, monkeypatch: pytest.MonkeyPatch):
+    """Run the start-up alert; returns (result, capture mock)."""
+    from src import turnstile
+
+    monkeypatch.setattr(
+        turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", emergency_off
+    )
+    with patch("src.turnstile.sentry_sdk.capture_message") as capture:
+        return turnstile.report_emergency_off(environment), capture
+
+
 def test_emergency_off_is_reported_as_an_error_on_start(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     from src import turnstile
 
-    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", False)
-    with (
-        patch("src.turnstile.sentry_sdk.capture_message") as capture,
-        caplog.at_level("WARNING", logger="src.turnstile"),
-    ):
-        assert turnstile.report_emergency_off() is False
+    with caplog.at_level("WARNING", logger="src.turnstile"):
+        reported, capture = _report("production", False, monkeypatch)
+    assert reported is False
     capture.assert_not_called()
     assert caplog.records == []
 
-    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
-    with (
-        patch("src.turnstile.sentry_sdk.capture_message") as capture,
-        caplog.at_level("WARNING", logger="src.turnstile"),
-    ):
-        assert turnstile.report_emergency_off() is True
+    with caplog.at_level("WARNING", logger="src.turnstile"):
+        reported, capture = _report("production", True, monkeypatch)
+    assert reported is True
     # Error level, so Sentry reports it; one fingerprint keeps it on one issue.
     assert [record.levelname for record in caplog.records] == ["ERROR"]
     assert caplog.records[0].getMessage() == turnstile.EMERGENCY_OFF_MESSAGE
@@ -354,3 +359,56 @@ def test_emergency_off_is_reported_as_an_error_on_start(
     assert capture.call_args.kwargs["fingerprint"] == ["bot-check-emergency-off"]
     for name in _SETTING_NAMES:
         assert name not in turnstile.EMERGENCY_OFF_MESSAGE
+
+
+@pytest.mark.parametrize("environment", ["local", "staging"])
+def test_emergency_off_is_not_reported_outside_production(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    environment: str,
+) -> None:
+    """The switch does nothing there, so no production-worded Sentry error."""
+    with caplog.at_level("WARNING", logger="src.turnstile"):
+        reported, capture = _report(environment, True, monkeypatch)
+    assert reported is False
+    capture.assert_not_called()
+    assert caplog.records == []
+
+
+def test_a_failing_alert_never_stops_start_up(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from src import turnstile
+
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
+    with (
+        patch(
+            "src.turnstile.sentry_sdk.capture_message",
+            side_effect=RuntimeError("sentry is down"),
+        ),
+        caplog.at_level("WARNING", logger="src.turnstile"),
+    ):
+        # No exception reaches the caller (the API lifespan).
+        assert turnstile.report_emergency_off("production") is True
+    messages = [record.getMessage() for record in caplog.records]
+    assert turnstile.EMERGENCY_OFF_MESSAGE in messages
+    assert "The bot check emergency switch alert failed" in messages
+
+
+def test_lifespan_calls_the_guarded_alert_with_the_running_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Start-up goes through the guarded alert, so a failing alert cannot stop it."""
+    import inspect
+
+    from src import main, turnstile
+
+    source = inspect.getsource(main.lifespan)
+    assert "turnstile.report_emergency_off(settings.ENVIRONMENT)" in source
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
+    with patch(
+        "src.turnstile.sentry_sdk.capture_message",
+        side_effect=RuntimeError("sentry is down"),
+    ):
+        assert turnstile.report_emergency_off(settings.ENVIRONMENT) is True

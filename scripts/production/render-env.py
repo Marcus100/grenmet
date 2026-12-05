@@ -322,17 +322,28 @@ def bot_check(environment, values, deployment_environment):
     a refusal leaves the running release untouched. The API's readiness probe is
     the second layer. TURNSTILE_EMERGENCY_OFF=true is the only way past it, for an
     emergency such as a Cloudflare widget fault; it does not switch any form's
-    check off. Staging has no requirement. Messages name settings, never values.
+    check off. Every production render is held to it: a deploy, a rollback deploy
+    and the database upgrade workflow. Staging has no requirement. Messages name settings, never values.
     """
     emergency_off = environment.get("TURNSTILE_EMERGENCY_OFF", "")
     if emergency_off not in {"", "true", "false"}:
         raise ValueError("TURNSTILE_EMERGENCY_OFF must be true or false")
     emergency_off = "true" if emergency_off == "true" else "false"
+    # The API reads TURNSTILE_ENABLED as a boolean. As with BILLING_STRIPE_LIVE_ENABLED,
+    # true/false in any case (and with stray spaces) is accepted and written back in
+    # lowercase, so "True" or a trailing space never refuses a routine deploy.
+    enabled = values.get("TURNSTILE_ENABLED", "")
+    word = enabled.strip().lower()
+    if word in {"", "true", "false"}:
+        enabled = word
+    elif deployment_environment == "production":
+        # Anything else ("1", "yes", a typo) is refused, switch or no switch: a
+        # typo would otherwise pass the render and stop the API in the container.
+        raise ValueError("TURNSTILE_ENABLED must be true or false")
+    # Staging keeps an unrecognised value as it was given (unchanged behaviour).
     if deployment_environment == "production":
         gaps = []
-        # The API reads the switch as a boolean; only the plain word is accepted
-        # here so that a typo cannot pass the render and then fail in the container.
-        if values.get("TURNSTILE_ENABLED", "") != "true":
+        if enabled != "true":
             gaps.append("TURNSTILE_ENABLED must be true")
         for name in ("TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"):
             if not values.get(name, "").strip():
@@ -350,7 +361,7 @@ def bot_check(environment, values, deployment_environment):
                 " Remove the variable as soon as the emergency is over.",
                 file=sys.stderr,
             )
-    return {"TURNSTILE_EMERGENCY_OFF": emergency_off}
+    return {"TURNSTILE_EMERGENCY_OFF": emergency_off, "TURNSTILE_ENABLED": enabled}
 
 
 def render(config, environment, notices=None):

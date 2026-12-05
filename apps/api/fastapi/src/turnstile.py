@@ -70,8 +70,8 @@ class TurnstileSettings(BaseSettings):
     EVENTS_TURNSTILE_ENABLED: bool = False
     # Production emergency switch (#2665): exactly ``true`` lets production deploy
     # and report ready with the bot check off or a secret missing. It changes nothing
-    # else: forms stay checked while TURNSTILE_ENABLED is true. Logged as an error
-    # on every start while it is on.
+    # else: forms stay checked while TURNSTILE_ENABLED is true. Production logs an
+    # error on every start while it is on.
     TURNSTILE_EMERGENCY_OFF: bool = False
     # Comma-separated hostnames an Events claim token may have been solved on.
     EVENTS_TURNSTILE_HOSTNAMES: str = "events.barrels.gd,events.staging.barrels.gd"
@@ -153,21 +153,29 @@ EMERGENCY_OFF_MESSAGE = (
 )
 
 
-def report_emergency_off() -> bool:
-    """Startup: alert while the emergency switch is on. True when reported.
+def report_emergency_off(environment: str) -> bool:
+    """Startup: alert while production runs with the emergency switch on.
 
-    An error log line (operators) and a Sentry event with one fingerprint, so
-    every start while the switch is on lands on the same Sentry issue. The
-    message is a constant: no setting value and nothing derived from a secret."""
-    if not turnstile_settings.TURNSTILE_EMERGENCY_OFF:
+    True when the switch is in use. An error log line (operators) and a Sentry
+    event with one fingerprint, so every start while the switch is on lands on
+    the same Sentry issue. The message is a constant: no setting value and
+    nothing derived from a secret. Outside production the switch does nothing,
+    so nothing is reported there.
+
+    The alert must never stop the API starting: a failure inside it (a logging
+    handler, the Sentry client) is logged and start-up carries on."""
+    if not emergency_off_in_use(environment):
         return False
-    logger.error(EMERGENCY_OFF_MESSAGE)
-    sentry_sdk.capture_message(
-        EMERGENCY_OFF_MESSAGE,
-        level="error",
-        tags={"bot_check": "emergency-off"},
-        fingerprint=["bot-check-emergency-off"],
-    )
+    try:
+        logger.error(EMERGENCY_OFF_MESSAGE)
+        sentry_sdk.capture_message(
+            EMERGENCY_OFF_MESSAGE,
+            level="error",
+            tags={"bot_check": "emergency-off"},
+            fingerprint=["bot-check-emergency-off"],
+        )
+    except Exception:
+        logger.exception("The bot check emergency switch alert failed")
     return True
 
 

@@ -407,8 +407,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Startup
     # No store outside local work: every limit fails open. Error log and Sentry (#2342).
     report_missing_store(rate_limit_store_warning())
-    # Production may run without the bot check only by this switch (#2665). Error log and Sentry.
-    turnstile.report_emergency_off()
+    # Production may run without the bot check only by this switch (#2665). Error log
+    # and Sentry, production only; the alert itself can never stop start-up.
+    turnstile.report_emergency_off(settings.ENVIRONMENT)
     # The IWXXM schema loads in the background (about 8 s), so the first accept does not wait.
     preload_schema_in_background()
     if settings.DB_RLS_TENANT_CONTEXT_ENABLED:

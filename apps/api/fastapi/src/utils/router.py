@@ -124,16 +124,16 @@ async def health_check() -> bool:
     summary="Readiness",
     # 200 also when the schema is ahead of this release (an older image during a
     # deploy or a rollback): migrations are additive, expand then contract.
-    description="Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. The 200 body carries `bot_check_emergency_off: true` only while production runs with that requirement switched off.",
+    description="Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.",
     responses={
         200: {"description": "Database reachable"},
         503: {
-            "description": "Database unreachable, schema out of date, or bot check configuration incomplete",
+            "description": "Database unreachable, schema out of date, or a Turnstile secret missing",
             "model": ReadinessUnavailable,
         },
     },
 )
-async def ready(session: SessionDep, response: Response) -> dict[str, str | bool]:
+async def ready(session: SessionDep, response: Response) -> dict[str, str]:
     global _warned_schema_ahead
     # Config first: no database round trip.
     missing = turnstile.missing_secret_settings()
@@ -146,10 +146,11 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str | bool
         logger.warning("Readiness check failed: bot check configuration incomplete")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"detail": "Not ready"}
-    ready_body: dict[str, str | bool] = {"status": "ready"}
+    ready_body = {"status": "ready"}
     if turnstile.emergency_off_in_use(settings.ENVIRONMENT):
-        # A plain flag for monitoring: no setting name, no secret.
-        ready_body["bot_check_emergency_off"] = True
+        # A plain flag for monitoring: no setting name, no secret. A string, so the
+        # response stays the string-valued object it has always been.
+        ready_body["bot_check"] = "emergency_off"
     try:
         versions = await session.execute(
             text("SELECT version_num FROM public.alembic_version")

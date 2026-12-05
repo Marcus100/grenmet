@@ -84,7 +84,7 @@ FastAPI exposes two implemented probes:
 | Probe | URL | Expected response | Meaning |
 | --- | --- | --- | --- |
 | Liveness | `/api/v1/utils/health-check/` | JSON `true` | Process is running |
-| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres and the bot check is configured (required in production, #2665). `"bot_check_emergency_off":true` in the answer means production runs with that requirement switched off |
+| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres and the bot check is configured (required in production, #2665). `"bot_check":"emergency_off"` in the answer means production runs with that requirement switched off |
 
 Environment URLs:
 
@@ -106,6 +106,8 @@ Start with the smallest failing boundary:
 4. Logs: inspect `prestart`, `api`, `proxy`, `db`, then the specific web service.
 5. Database: verify `db` is healthy and the target database exists.
 6. Recent deploy: compare the failing service image tag with the last successful workflow run.
+
+Emergency, bot check: a production deploy is refused unless the bot check is fully configured (#2665). The same requirement applies to a rollback deploy and to the database upgrade workflow, because each renders the production environment again. `TURNSTILE_EMERGENCY_OFF=true` (GitHub production variable) is the way past it; it does not switch any form's check off, and it must be removed afterwards (`docs/env.md`).
 
 Useful commands on a server (confirm names with `docker ps -a`):
 

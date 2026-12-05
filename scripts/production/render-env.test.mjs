@@ -1702,15 +1702,67 @@ test("production renders with the bot check on and both secrets, without a warni
   assert.equal(result.stderr.includes(EMERGENCY_WARNING), false);
 });
 
+test("production accepts true in any case or spacing and writes it back as true", () => {
+  for (const value of ["true", "True", "TRUE", " true ", "true\t", " True"]) {
+    const { result, output } = renderFor("production", {
+      TURNSTILE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, `${JSON.stringify(value)} ${result.stderr}`);
+    assert.equal(
+      GENERATED_LINE(output, "TURNSTILE_ENABLED"),
+      'TURNSTILE_ENABLED="true"',
+      JSON.stringify(value)
+    );
+  }
+});
+
+test("production refuses a bot check switch that is not a true or false word", () => {
+  // Same rule as BILLING_STRIPE_LIVE_ENABLED: 1, yes and on are not accepted.
+  for (const value of ["1", "0", "yes", "on", "ture", "t rue", "DO-NOT-ECHO"]) {
+    for (const off of [undefined, "true"]) {
+      const { result, output } = renderFor("production", {
+        TURNSTILE_ENABLED: value,
+        TURNSTILE_EMERGENCY_OFF: off,
+      });
+      assert.notEqual(result.status, 0, `${value} ${String(off)}`);
+      assert.equal(output, "");
+      assert.ok(
+        result.stderr.includes("TURNSTILE_ENABLED must be true or false"),
+        result.stderr
+      );
+      assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+    }
+  }
+});
+
+test("staging normalises a true or false word and keeps any other value as given", () => {
+  for (const [value, expected] of [
+    ["True", "true"],
+    [" false ", "false"],
+    ["", ""],
+    ["1", "1"],
+  ]) {
+    const { result, output } = renderFor("staging", {
+      TURNSTILE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "TURNSTILE_ENABLED"),
+      `TURNSTILE_ENABLED="${expected}"`,
+      JSON.stringify(value)
+    );
+  }
+});
+
 test("production refuses to render without the bot check, naming every gap and no value", () => {
   for (const [change, gaps] of [
     [{ TURNSTILE_ENABLED: undefined }, ["TURNSTILE_ENABLED must be true"]],
     [{ TURNSTILE_ENABLED: "" }, ["TURNSTILE_ENABLED must be true"]],
     [{ TURNSTILE_ENABLED: "false" }, ["TURNSTILE_ENABLED must be true"]],
-    // The plain word only: a typo must not pass the render and fail in the container.
-    [{ TURNSTILE_ENABLED: "ture" }, ["TURNSTILE_ENABLED must be true"]],
-    [{ TURNSTILE_ENABLED: "True" }, ["TURNSTILE_ENABLED must be true"]],
-    [{ TURNSTILE_ENABLED: "1" }, ["TURNSTILE_ENABLED must be true"]],
+    // A recognised word that is not true is still a gap, in any case or spacing.
+    [{ TURNSTILE_ENABLED: "False" }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: " false " }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: "   " }, ["TURNSTILE_ENABLED must be true"]],
     [{ TURNSTILE_SECRET_KEY: undefined }, ["TURNSTILE_SECRET_KEY is required"]],
     [{ TURNSTILE_SECRET_KEY: "   " }, ["TURNSTILE_SECRET_KEY is required"]],
     [
