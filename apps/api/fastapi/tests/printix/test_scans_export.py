@@ -6,18 +6,24 @@ the same as the earlier single-cursor export for a scan log that does not change
 while it is read: ``GOLDEN`` was captured from that implementation.
 """
 
+import asyncio
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from fakeredis import FakeAsyncRedis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import async_engine
+from src.exceptions import AppException
 from src.printix import analytics as analytics_module
+from src.printix import export_slots
 from src.printix.models import PrintixEvent, PrintixPairing, PrintixScanLog
-from tests.test_stream_releases_session import get, watch
+from src.rate_limit import limiter
+from tests.test_stream_releases_session import Sent, get, watch
 
 from .org_support import ORG, _org_header, _organiser, _sign_in
 from .support import make_pairing, make_ticket
@@ -341,3 +347,161 @@ async def test_an_export_inside_the_time_cap_is_complete(
 
     assert len(_times(response.text)) == 7
     assert response.text.endswith("# end,7 rows\r\n")
+
+
+# --- Downloads in flight and a reader that stops reading ----------------------------
+
+
+@pytest.fixture
+def slots(monkeypatch: pytest.MonkeyPatch) -> FakeAsyncRedis:
+    """The in-flight counter on a private store, with the organiser limits switched on."""
+    store = FakeAsyncRedis()
+    monkeypatch.setattr(export_slots, "_redis", lambda: store)
+    monkeypatch.setattr(limiter, "enabled", True)
+    return store
+
+
+class _Reader:
+    """A client that takes the header row and then waits before reading on."""
+
+    def __init__(self) -> None:
+        self.reading = asyncio.Event()
+        self.go_on = asyncio.Event()
+        self.sent: Sent | None = None
+
+    async def __call__(self, sent: Sent) -> None:
+        self.sent = sent
+        self.reading.set()
+        await self.go_on.wait()
+
+
+def _download(
+    event: PrintixEvent, headers: dict[str, str], reader: _Reader
+) -> asyncio.Task[Sent]:
+    return asyncio.create_task(get(_path(event), headers, lambda: 0, reader=reader))
+
+
+async def _in_flight(store: FakeAsyncRedis) -> int:
+    keys = await store.keys("printix:exports:in-flight:*")
+    return sum([await store.zcard(key) for key in keys])
+
+
+async def test_a_third_download_at_once_is_refused_until_one_finishes(
+    db_async: AsyncSession, world: dict[str, Any], slots: FakeAsyncRedis
+) -> None:
+    await _plain_log(db_async, world["ev_a"], 3)
+    headers = await _headers(db_async, world["org_a"])
+    colleague = await _headers(db_async, world["org_a"])
+    await db_async.close()
+    first, second = _Reader(), _Reader()
+    downloads = [
+        _download(world["ev_a"], headers, first),
+        _download(world["ev_a"], headers, second),
+    ]
+    await asyncio.wait_for(first.reading.wait(), 10)
+    await asyncio.wait_for(second.reading.wait(), 10)
+
+    with watch(async_engine) as main:
+        third = await get(_path(world["ev_a"]), headers, lambda: main.now)
+    # A whole error response in the shape of the rate limit's, with nothing held.
+    assert third.status == 429
+    assert third.body.startswith(b'{"detail"')
+    assert b"time,gate" not in third.body
+    assert set(third.held_during_body) == {0}
+    # The cap is per organiser: a colleague is not held up.
+    assert (await get(_path(world["ev_a"]), colleague, lambda: 0)).status == 200
+
+    first.go_on.set()
+    assert (await asyncio.wait_for(downloads[0], 10)).body.endswith(b"# end,3 rows\r\n")
+    again = await get(_path(world["ev_a"]), headers, lambda: 0)
+    assert again.status == 200
+    second.go_on.set()
+    await asyncio.wait_for(downloads[1], 10)
+    assert await _in_flight(slots) == 0
+
+
+async def test_a_cancelled_download_gives_its_place_back(
+    db_async: AsyncSession, world: dict[str, Any], slots: FakeAsyncRedis
+) -> None:
+    await _plain_log(db_async, world["ev_a"], 3)
+    headers = await _headers(db_async, world["org_a"])
+    await db_async.close()
+    readers = [_Reader(), _Reader()]
+    downloads = [_download(world["ev_a"], headers, reader) for reader in readers]
+    for reader in readers:
+        await asyncio.wait_for(reader.reading.wait(), 10)
+    assert await _in_flight(slots) == 2
+
+    for download in downloads:
+        download.cancel()
+    await asyncio.gather(*downloads, return_exceptions=True)
+
+    assert await _in_flight(slots) == 0
+    assert (await get(_path(world["ev_a"]), headers, lambda: 0)).status == 200
+
+
+async def test_a_reader_that_stops_reading_is_cut_off_at_the_time_cap(
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    slots: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cap holds for a client that never takes the next piece: the response
+    ends there, without the end line, with no connection and no place kept."""
+    await _plain_log(db_async, world["ev_a"], 3)
+    monkeypatch.setattr(analytics_module, "EXPORT_MAX_SECONDS", 0.3)
+    headers = await _headers(db_async, world["org_a"])
+    await db_async.close()
+    stalled = _Reader()
+
+    with watch(async_engine) as main:
+        await asyncio.wait_for(
+            get(_path(world["ev_a"]), headers, lambda: main.now, reader=stalled), 10
+        )
+        assert main.now == 0
+
+    assert stalled.sent is not None
+    assert stalled.sent.status == 200
+    assert stalled.sent.body == HEADER.encode()
+    assert await _in_flight(slots) == 0
+
+
+async def test_a_place_left_by_a_crashed_process_expires(
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    slots: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A place is kept for the time cap and a margin, then no longer counts."""
+    user = await _organiser(db_async, world["org_a"], "printix-organiser")
+    await export_slots.take(user.id)
+    await export_slots.take(user.id)
+    with pytest.raises(AppException) as refused:
+        await export_slots.take(user.id)
+    assert refused.value.status_code == 429
+    assert await _in_flight(slots) == 2
+
+    later = time.time() + analytics_module.EXPORT_MAX_SECONDS + 61
+    monkeypatch.setattr(export_slots, "_now", lambda: later)
+    assert await export_slots.take(user.id) is not None
+    assert await _in_flight(slots) == 1
+
+
+async def test_downloads_go_ahead_when_the_counter_is_unreachable(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As with the per-minute limit: a Redis outage does not stop the gate's export."""
+    await _plain_log(db_async, world["ev_a"], 3)
+    monkeypatch.setattr(export_slots, "_redis", lambda: FakeAsyncRedis(connected=False))
+    monkeypatch.setattr(limiter, "enabled", True)
+    headers = await _headers(db_async, world["org_a"])
+
+    statuses = [
+        (await async_client.get(_path(world["ev_a"]), headers=headers)).status_code
+        for _ in range(3)
+    ]
+
+    assert statuses == [200, 200, 200]

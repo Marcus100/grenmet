@@ -7,7 +7,13 @@ body is sent; the count comes from the pool's own checkout and checkin events.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable, Iterator, MutableMapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Iterator,
+    MutableMapping,
+)
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -69,8 +75,17 @@ class Sent:
     held_during_body: list[int] = field(default_factory=list)
 
 
-async def get(path: str, headers: dict[str, str], held: Callable[[], int]) -> Sent:
-    """GET ``path`` from the application and read ``held`` as each body piece is sent."""
+async def get(
+    path: str,
+    headers: dict[str, str],
+    held: Callable[[], int],
+    *,
+    reader: Callable[[Sent], Awaitable[None]] | None = None,
+) -> Sent:
+    """GET ``path`` from the application and read ``held`` as each body piece is sent.
+
+    ``reader`` stands for the client taking a piece: it is awaited after each piece
+    is recorded, so a test can make the client slow or stop it reading."""
     sent = Sent()
     requested = False
 
@@ -89,6 +104,8 @@ async def get(path: str, headers: dict[str, str], held: Callable[[], int]) -> Se
         elif message["type"] == "http.response.body":
             sent.held_during_body.append(held())
             sent.body += message.get("body", b"")
+            if reader is not None:
+                await reader(sent)
 
     scope = {
         "type": "http",

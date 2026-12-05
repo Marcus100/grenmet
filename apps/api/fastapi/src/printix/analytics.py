@@ -69,8 +69,10 @@ REFUSAL_REASONS: tuple[
 #: One download holds at most this many scans, and the database may spend this long on it.
 EXPORT_MAX_ROWS = 200_000
 EXPORT_TIMEOUT_MS = 60_000
-#: One download may take this long in all, however slowly the client reads. Checked
-#: before each batch; a file that passes it is cut short (no end line).
+#: One download may take this long in all. ``stream_scans_csv`` checks it before each
+#: batch and ``export_slots.ScansExport`` holds the whole send to it, so it also ends
+#: a download whose client has stopped reading. A file that passes it is cut short
+#: (no end line).
 EXPORT_MAX_SECONDS = 600
 #: The last line of a complete export: "# end,<rows> rows". The organiser screen checks it, then saves the file without it.
 END_MARKER_PREFIX = "# end,"

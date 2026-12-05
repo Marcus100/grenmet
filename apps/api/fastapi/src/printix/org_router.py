@@ -27,7 +27,7 @@ from src.organisations import grants as organisation_grants
 from src.pagination import MAX_PAGE, PaginationDep
 from src.streaming import release_before_streaming
 
-from . import analytics, constants, service
+from . import analytics, constants, export_slots, service
 from .constants import PrintixTicketStatus
 from .dependencies import (
     PrintixOrgEventExporter,
@@ -213,10 +213,13 @@ async def export_org_scans_endpoint(
     await analytics.prepare_export(session, event.id)
     scans_of = event.id
     filename = analytics.export_filename(event.id, event.event_date)
+    organiser = context.user.id
     # The export reads its batches on sessions of its own (#2700).
     await release_before_streaming(session)
-    return StreamingResponse(
+    return export_slots.ScansExport(
         analytics.stream_scans_csv(scans_of),
+        user_id=organiser,
+        place=await export_slots.take(organiser),
         media_type="text/csv; charset=utf-8",
         headers={
             "Cache-Control": "no-store",
