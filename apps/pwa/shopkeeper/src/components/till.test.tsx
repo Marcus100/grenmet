@@ -902,7 +902,7 @@ describe("the unit picker", () => {
     const milkPicker = await screen.findByRole("group", {
       name: "Sell Milk 1L as",
     });
-    expect(milkPicker).toHaveFocus();
+    await waitFor(() => expect(milkPicker).toHaveFocus());
     // Pick the larger unit, then tap another product without adding.
     fireEvent.click(within(milkPicker).getByRole("radio", { name: BOX_UNIT }));
     await tap(BREAD_TILE);
@@ -916,7 +916,9 @@ describe("the unit picker", () => {
     fireEvent.click(
       within(breadPicker).getByRole("button", { name: "Cancel" })
     );
-    expect(screen.getByRole("button", { name: BREAD_TILE })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: BREAD_TILE })).toHaveFocus()
+    );
   });
 });
 
@@ -1431,5 +1433,43 @@ describe("a void that may have left", () => {
     openTill();
     await startVoid();
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
+  });
+});
+
+describe("a new sale while an old check is still on its way", () => {
+  it("keeps Complete sale off until the check has answered", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    openTill();
+    await pay();
+    await screen.findByText(CHECKING);
+    fireEvent.click(screen.getByRole("button", { name: START_NEW }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, start a new sale" })
+    );
+
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    expect(
+      screen.getByRole("button", { name: "Complete sale" })
+    ).toBeDisabled();
+
+    await act(async () => {
+      answer?.(json(404, { detail: "none" }));
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Complete sale" })
+      ).toBeEnabled()
+    );
   });
 });
