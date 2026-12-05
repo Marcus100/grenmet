@@ -434,7 +434,15 @@ async def google_complete(
             403,
         )
     # A new account was already checked against the sign-up domain rule.
-    if not created and domain != "gmail.com" and claims.get("hd") != domain:
+    # A linked identity is trusted without the hd rule; only an unlinked match by
+    # address needs it.
+    linked = identity is not None and identity.user_id == user.id
+    if (
+        not created
+        and not linked
+        and domain != "gmail.com"
+        and claims.get("hd") != domain
+    ):
         raise AppException(
             "Use verified email/password; Google must manage this email domain.", 403
         )
@@ -455,6 +463,11 @@ async def google_finish(
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data["email"]:
         raise AppException("Account unavailable", 403)
+    # Google proved the mailbox: undo what an unproven registration was given
+    # (password, authenticator, devices, sessions, identities), as an email code does.
+    from src.auth import app_service
+
+    await app_service._retire_unverified_password(session, user)
     if user.totp_enabled:
         if await factor_lockout.is_locked(str(user.id)):
             raise AppException(

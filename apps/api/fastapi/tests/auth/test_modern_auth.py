@@ -267,15 +267,15 @@ async def test_google_new_email_creates_one_account_and_one_linked_identity(
     identity = await db_async.get(ExternalIdentity, ("new-google-sub", "google"))
     assert identity is not None and identity.user_id == user_id
 
-    # The same Google account arriving again creates nothing. The existing-account
-    # domain rule is unchanged: a non-gmail address still needs Google's hd claim.
+    # The same Google account arriving again creates nothing. A
+    # linked identity signs in without the hd claim.
     again = await _google_complete(
         async_client,
         db_async,
         monkeypatch,
         {"sub": "new-google-sub", "email": email},
     )
-    assert again.status_code == 403
+    assert again.status_code == 200
     assert len(await _users_with_email(db_async, email)) == 1
     managed = await _google_complete(
         async_client,
@@ -585,3 +585,67 @@ async def test_security_status_reports_when_the_password_last_changed(db_async):
     )
     after = await modern.account_security(session=db_async, user=user)
     assert after.password_changed_at is not None
+
+
+@pytest.mark.asyncio
+async def test_google_sign_in_retires_an_attackers_unverified_registration(
+    async_client, db_async, monkeypatch
+):
+    from sqlalchemy import select
+
+    from src.auth.models import Session as LoginSession
+    from src.auth.models import User
+    from src.auth.utils import get_password_hash
+
+    attacker = User(
+        email="victim-mailbox@gmail.com",
+        username="pre-hijack",
+        first_name="A",
+        last_name="B",
+        hashed_password=get_password_hash("Attacker-password-123!"),
+        registration_pending=True,
+        email_verified_at=None,
+    )
+    db_async.add(attacker)
+    await db_async.commit()
+    attacker_id = attacker.id
+    db_async.add(
+        LoginSession(
+            user_id=attacker_id,
+            session_token="attacker-session-token-01",
+            expires_at=modern.utc_now() + modern.timedelta(days=1),
+        )
+    )
+    await db_async.commit()
+    complete = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "victim-sub", "email": "victim-mailbox@gmail.com"},
+    )
+    assert complete.status_code == 200
+    finish = await async_client.post(
+        "/api/v1/auth/google/finish",
+        json={"challenge": complete.json()["challenge"], "totp_code": ""},
+    )
+    assert finish.status_code == 200
+    db_async.expire_all()
+    user = await db_async.get(User, attacker_id)
+    assert user.email_verified_at is not None
+    assert user.password_setup_pending is True
+    from src.auth.utils import verify_password
+
+    assert not verify_password("Attacker-password-123!", user.hashed_password)
+    old = (
+        (
+            await db_async.execute(
+                select(LoginSession).where(
+                    LoginSession.user_id == attacker_id,
+                    LoginSession.session_token == "attacker-session-token-01",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert old == []
