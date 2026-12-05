@@ -1,22 +1,25 @@
-"""Cross-user and cross-organisation access matrix (issue #2344).
+"""Cross-user and cross-organisation access matrix (issues #2344, #2381).
 
-Every ``me`` and ``org`` zone route (ADR-0025) with a path parameter in the
-domains below is either a generated case or listed in ``ALLOWED`` with a reason.
-A generated case creates a record that belongs to user or organisation A, then:
+Every ``me`` and ``org`` zone route (ADR-0025) with a path parameter, in every
+domain the application mounts, is either a generated case or listed in ``ALLOWED``
+with a reason. The domains are read from the routes, not from a list, so a new
+domain is walked from its first route. A generated case creates a record that
+belongs to user or organisation A, then:
 
 - calls the route as B (another person, or the owner of organisation B acting for
   B): the answer must be 403 or 404, never a success;
 - for ``org`` routes, calls it as B naming A's organisation in the header (B is not
   a member): again 403 or 404;
+- for the domains in ``STATE_TABLES``, reads the domain's tables before and after
+  B's calls: a refused request must leave every row as it was;
 - calls it as A (the control): the answer must not be 401, 403 or 404, so the
   record exists and the request is well formed, and B's refusal is meaningful.
 
 B is called first, so a write that A's control makes cannot hide a leak. A new
-route in these domains fails ``test_every_route_is_covered`` until it has a case
-or an allowlist entry. Never allowlist a route to make the matrix pass.
+route fails ``test_every_route_is_covered`` until it has a case or an allowlist
+entry. Never allowlist a route to make the matrix pass.
 """
 
-import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -27,12 +30,15 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
+from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User, UserImage
+from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.bookings import external_calendar
 from src.bookings.models import (
     AvailabilityException,
     BookingExceptionKind,
@@ -44,13 +50,22 @@ from src.bookings.models import (
 from src.commerce.constants import APP_KEY as COMMERCE_APP
 from src.config import settings
 from src.contacts import service as contacts_service
+from src.database import async_session_factory
 from src.events import dependencies as events_deps
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.main import app
 from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
-from src.organisations.models import MembershipRole, OrganisationApp
+from src.organisations.models import (
+    MembershipGrant,
+    MembershipRole,
+    OrganisationApp,
+    PlatformOrganisation,
+    new_grant_id,
+)
+from src.orm import Base
+from src.profile_images import service as photo_service
 from src.rate_limit import limiter
 from src.rewards import gamification, social
 from src.rewards import service as rewards_service
@@ -58,16 +73,26 @@ from src.rewards.config import rewards_settings
 from src.rewards.models_gamification import CheckIn, Trail
 from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
+from src.storage import service as storage
+from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
 from tests.bookings.test_bookings_api import _booking, _configure
 from tests.events import conftest as events_conftest
 from tests.events.support import OVERRIDDEN, SessionFactory
 from tests.events.test_paid_orders import _order, _shop, _tickets, make_user
-from tests.factories import assign_role, make_role_with_permission
+from tests.factories import (
+    assign_role,
+    make_department,
+    make_employee,
+    make_role_with_permission,
+)
 from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
+from tests.printix import org_support as printix_support
+from tests.printix.support import make_event, make_pairing, make_ticket
+from tests.profile_images.test_profile_images import FakeStore, _jpeg
 
 events_db = events_conftest.events_db
 
@@ -75,25 +100,42 @@ API = settings.API_V1_STR
 ZONES = ("me", "org")
 REFUSED = {403, 404}
 #: Entitlements both organisations hold, so B is refused for the record, not the app.
-APPS = ("bookings", "payments", "contacts", "rewards", "events", "webhooks")
-#: Domains with ``me``/``org`` routes the matrix does not walk yet, and why. Every
-#: other domain is walked, so a new domain fails ``test_every_route_is_covered``
-#: until it has cases or an entry here (#2381). Shrink this; never grow it to pass.
-PENDING_DOMAINS: dict[str, str] = {
-    "auth": "#2381 next slice: the caller's own sessions and security records",
-    "cases": "#2381 next slice: programme-scoped case records",
-    "incidents": "#2381 next slice",
-    "opslog": "#2381 next slice",
-    "printix": "#2381 next slice",
-    "profile-images": "#2381 next slice: the parameter is a user id",
-}
-#: The pinned pending set: changing ``PENDING_DOMAINS`` needs an edit here as well.
-EXPECTED_PENDING = frozenset(
-    {"auth", "cases", "incidents", "opslog", "printix", "profile-images"}
+APPS = (
+    "bookings",
+    "payments",
+    "contacts",
+    "rewards",
+    "events",
+    "webhooks",
+    "printix",
+    "opslog",
+    "incidents",
+    "safety",
 )
+#: Domains with ``me``/``org`` routes the matrix does not walk, and why. Empty since
+#: #2381: every domain is walked, so a new domain fails ``test_every_route_is_covered``
+#: until it has cases. An entry here needs an issue number and an edit to the pinned
+#: set in ``test_no_domain_is_exempt``. Never add one to make the matrix pass.
+PENDING_DOMAINS: dict[str, str] = {}
+
+
+def _tables(schema: str) -> tuple[Table, ...]:
+    return tuple(t for t in Base.metadata.tables.values() if t.schema == schema)
+
+
+#: Tables a refused request must leave exactly as they were, by domain (the first
+#: path segment). Every row is read before and after B's calls.
+STATE_TABLES: dict[str, tuple[Table, ...]] = {
+    "auth": (Base.metadata.tables[LoginSession.__tablename__],),
+    "cases": _tables("cases"),
+    "incidents": _tables("incidents"),
+    "opslog": _tables("opslog"),
+    "printix": _tables("printix"),
+    "profile-images": (Base.metadata.tables[UserImage.__tablename__],),
+}
 
 Params = dict[str, str]
-Auth = Literal["org", "account", "events", "hr"]
+Auth = Literal["org", "account", "events", "hr", "app-org"]
 
 
 @dataclass
@@ -127,16 +169,39 @@ class Case:
     make: Factory
     body: dict[str, Any] | Callable[[Params], dict[str, Any]] | None = None
     auth: Auth = "org"
-    #: False only where the owner's own call would reach the network.
-    control: bool = True
     #: False where A's own call is refused for a business reason (a state
     #: conflict or rule), not for access: the control then only rules out
     #: 401, 403, 404 and 5xx instead of requiring a 2xx.
     control_ok: bool = True
+    #: What B sends acting for its own organisation, where the body must name a
+    #: record B may use (its own upload, its own member) to reach the ownership
+    #: check on A's record instead of failing validation first.
+    other_body: Callable[[Params], dict[str, Any]] | None = None
+    #: A multipart upload sent instead of a JSON body.
+    files: dict[str, tuple[str, bytes, str]] | None = None
+    #: The exact status A's control answers, where success is not a 2xx (a
+    #: redirect to the stored image).
+    control_status: int | None = None
 
+
+PROGRAMME = (
+    "the parameter is the programme (a product name such as safety), not a record; "
+    "the route reads or writes only the header organisation's own "
+)
 
 #: (method, path) of in-scope routes the matrix does not generate, and why.
 ALLOWED: dict[tuple[str, str], str] = {
+    (
+        "GET",
+        "/auth/apps/{app}/me",
+    ): "the parameter is an app name, not a record; the answer is the caller's own "
+    "identity in that app",
+    ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
+    ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
+    ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
+    ("POST", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
+    ("GET", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
+    ("PUT", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
     (
         "GET",
         "/bookings/me/businesses/{slug}/choices",
@@ -205,6 +270,9 @@ def _headers(tenant: Tenant, auth: Auth, org_id: str | None = None) -> dict[str,
         return headers_for(tenant.owner, org_id or tenant.org_id) | key
     if auth in {"events", "hr"}:
         return tenant.app_headers | key
+    if auth == "app-org":
+        organisation = {"X-Barrels-Organisation": org_id or tenant.org_id}
+        return tenant.app_headers | organisation | key
     return headers_for(tenant.person) | key
 
 
@@ -280,6 +348,30 @@ async def bookings_feed(w: World) -> Params:
     w.db.add(row)
     await w.db.commit()
     return {"feed_id": str(row.id)}
+
+
+EMPTY_CALENDAR = (
+    b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//matrix//EN\r\nEND:VCALENDAR\r\n"
+)
+
+
+async def bookings_feed_offline(w: World) -> Params:
+    """A feed whose refresh is answered here: the host resolves to a public address
+    and the read returns an empty calendar, so A's control never reaches the network."""
+
+    async def resolve(_: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(200, content=EMPTY_CALENDAR)
+    )
+    w.monkeypatch.setattr(ssrf, "resolve_host", resolve)
+    w.monkeypatch.setattr(
+        external_calendar,
+        "client",
+        lambda: httpx.AsyncClient(transport=transport, trust_env=False),
+    )
+    return await bookings_feed(w)
 
 
 async def bookings_photo(w: World) -> Params:
@@ -701,6 +793,314 @@ async def commerce_sale(w: World) -> Params:
     return {"sale_id": sale.json()["id"]}
 
 
+# --- factories for the domains added in #2381 ------------------------------------------
+
+
+async def _made(
+    w: World, path: str, body: dict[str, Any] | None = None, *, by: User | None = None
+) -> dict[str, Any]:
+    """POST as A's owner (or ``by``, a member of A) and return the record made."""
+    response = await w.client.post(
+        f"{API}{path}",
+        headers=headers_for(by or w.a.owner, w.a.org_id),
+        json=body,
+    )
+    assert response.status_code in {200, 201}, response.text
+    made: dict[str, Any] = response.json()
+    return made
+
+
+async def _member_with(w: World, tenant: Tenant, role_key: str) -> User:
+    """A new member of the tenant's organisation holding the bundle ``role_key``."""
+    user = await make_user(w.db)
+    membership = await org_service.add_member(
+        w.db,
+        organisation_id=tenant.org_id,
+        user_id=user.id,
+        role=MembershipRole.MEMBER,
+    )
+    w.db.add(
+        MembershipGrant(
+            id=new_grant_id(),
+            membership_id=membership.id,
+            organisation_id=tenant.org_id,
+            role_key=role_key,
+            granted_at=utc_now(),
+        )
+    )
+    await w.db.commit()
+    return user
+
+
+async def _upload(w: World, tenant: Tenant, app_key: str, purpose: str) -> str:
+    """A finished photo upload of the tenant's organisation."""
+    upload_id = uuid.uuid4()
+    now = utc_now()
+    w.db.add(
+        OrgUpload(
+            id=upload_id,
+            organisation_id=tenant.org_id,
+            app=app_key,
+            purpose=purpose,
+            object_key=f"org/{tenant.org_id}/{app_key}/{purpose}/{upload_id}.jpg",
+            content_type="image/jpeg",
+            size_bytes=1000,
+            status=UploadStatus.COMPLETE.value,
+            created_by_user_id=tenant.owner.id,
+            created_at=now,
+            expires_at=now + timedelta(minutes=15),
+        )
+    )
+    await w.db.commit()
+    return str(upload_id)
+
+
+async def _photos(w: World, app_key: str, purpose: str) -> Params:
+    """One finished upload each: B sends its own, so it is refused for A's record."""
+    return {
+        "file_id": await _upload(w, w.a, app_key, purpose),
+        "b_file_id": await _upload(w, w.b, app_key, purpose),
+    }
+
+
+async def printix_event(w: World) -> Params:
+    """An open event of A with a valid ticket, a void ticket and a gate pairing. Each
+    tenant's caller is an organiser of its own organisation, signed in to the Printix
+    app with an authenticator, so B is refused for the record and nothing else."""
+    _totp_keys(w)
+    for tenant in (w.a, w.b):
+        organisation = await w.db.get(PlatformOrganisation, tenant.org_id)
+        assert organisation is not None
+        organiser = await printix_support._organiser(
+            w.db, organisation, "printix-organiser"
+        )
+        tenant.app_headers = await printix_support._sign_in(w.db, organiser)
+    event = await make_event(w.db, name="Matrix gala")
+    event.organisation_id = w.a.org_id
+    await w.db.commit()
+    ticket = await make_ticket(w.db, event, "001", "MATRIX-BARCODE-0001")
+    void = await make_ticket(w.db, event, "002", "MATRIX-BARCODE-0002", status="void")
+    pairing, _ = await make_pairing(w.db, event)
+    await w.db.commit()
+    return {
+        "event_id": str(event.id),
+        "ticket_id": str(ticket.id),
+        "void_ticket_id": str(void.id),
+        "pairing_id": str(pairing.id),
+    }
+
+
+async def printix_void_ticket(w: World) -> Params:
+    params = await printix_event(w)
+    return {**params, "ticket_id": params["void_ticket_id"]}
+
+
+async def profile_photo(w: World) -> Params:
+    """A's person has a photo, belongs to A's organisation and works in a department
+    A's owner administers for HR. B's owner holds the same HR key over another
+    department, so B is refused for the person, not for a missing key."""
+    w.monkeypatch.setattr(photo_service, "RECONCILE_DELAY_SECONDS", 0)
+    w.monkeypatch.setattr(storage, "storage_service", FakeStore())
+    uploaded = await w.client.put(
+        f"{API}/profile-images/me",
+        content=_jpeg(),
+        headers={**headers_for(w.a.person), "content-type": "image/jpeg"},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    await _org_member(w)
+    home = await make_department(w.db)
+    elsewhere = await make_department(w.db)
+    person = await w.db.get(User, w.a.person.id)
+    assert person is not None
+    await make_employee(w.db, user=person, department_id=home.id)
+    role, _ = await make_role_with_permission(w.db, "hr.employment.manage")
+    for tenant, department in ((w.a, home), (w.b, elsewhere)):
+        owner = await w.db.get(User, tenant.owner.id)
+        assert owner is not None
+        await assign_role(
+            w.db,
+            user=owner,
+            role=role,
+            scope=RoleAssignmentScope.DEPARTMENT,
+            department_id=department.id,
+        )
+    return {"user_id": str(w.a.person.id)}
+
+
+async def auth_session(w: World) -> Params:
+    """A live session of A's person."""
+    person = await w.db.get(User, w.a.person.id)
+    assert person is not None
+    row, _ = await auth_service.create_session(
+        session=w.db, user=person, app_name=None, enforce_approval=False
+    )
+    await w.db.commit()
+    return {"session_id": str(row.id)}
+
+
+async def opslog_entry(w: World) -> Params:
+    """A log of A with a category and one entry in it."""
+    log_id = (await _made(w, "/opslog/org/logs", {"name": "Matrix log"}))["id"]
+    category = await _made(
+        w, f"/opslog/org/logs/{log_id}/categories", {"name": "Airside"}
+    )
+    entry = await _made(
+        w,
+        f"/opslog/org/logs/{log_id}/entries",
+        {"text": "Runway inspection complete", "category_id": category["id"]},
+    )
+    return {
+        "log_id": log_id,
+        "category_id": category["id"],
+        "entry_id": entry["id"],
+        **await _photos(w, "opslog", "opslog-photo"),
+    }
+
+
+async def incidents_draft(w: World) -> Params:
+    """A category of A with one checklist item, and a draft incident in it."""
+    category_id = (
+        await _made(w, "/incidents/org/categories", {"name": "Matrix spill"})
+    )["id"]
+    item = await _made(
+        w,
+        f"/incidents/org/categories/{category_id}/checklist-items",
+        {"label": "Fire service called", "required": False},
+    )
+    incident = await _made(
+        w,
+        "/incidents/org/incidents",
+        {"title": "Fuel spill at stand 3", "category_id": category_id},
+    )
+    return {
+        "category_id": category_id,
+        "item_id": item["id"],
+        "incident_id": incident["id"],
+    }
+
+
+async def incidents_open(w: World) -> Params:
+    """An open incident of A with its checklist copied in and one person recorded."""
+    params = await incidents_draft(w)
+    base = f"/incidents/org/incidents/{params['incident_id']}"
+    opened = await _made(w, f"{base}/open")
+    party = await _made(
+        w, f"{base}/parties", {"kind": "witness", "name": "Matrix witness"}
+    )
+    return {
+        **params,
+        "check_id": opened["checks"][0]["id"],
+        "party_id": party["id"],
+        **await _photos(w, "incidents", "incident-photo"),
+    }
+
+
+async def incidents_closed(w: World) -> Params:
+    params = await incidents_open(w)
+    await _made(w, f"/incidents/org/incidents/{params['incident_id']}/close")
+    return params
+
+
+SAFETY = "/cases/org/safety"
+
+
+async def _safety_case(w: World, *statuses: str) -> tuple[str, User]:
+    """A safety case of A, reported by a safety officer of A and moved through
+    ``statuses``. The officer does the earlier steps, so A's owner (the control) is
+    never refused by the rule that a second person decides."""
+    officer = await _member_with(w, w.a, "safety-officer")
+    case_id: str = (
+        await _made(
+            w, f"{SAFETY}/cases", {"title": "Loose pavement on taxiway B"}, by=officer
+        )
+    )["id"]
+    for status in statuses:
+        await _made(
+            w, f"{SAFETY}/cases/{case_id}/status", {"status": status}, by=officer
+        )
+    return case_id, officer
+
+
+async def cases_reported(w: World) -> Params:
+    case_id, _ = await _safety_case(w)
+    return {"programme": "safety", "case_id": case_id}
+
+
+async def cases_assessed(w: World) -> Params:
+    """A case under assessment with a tolerable residual risk (by the officer) and
+    one corrective action owned by the officer."""
+    case_id, officer = await _safety_case(w, "assessing")
+    base = f"{SAFETY}/cases/{case_id}"
+    assessment = await _made(
+        w,
+        f"{base}/risk-assessments",
+        {"kind": "residual", "likelihood": 3, "severity": "C"},
+        by=officer,
+    )
+    action = await _made(
+        w,
+        f"{base}/actions",
+        {
+            "title": "Repair pavement",
+            "owner_user_id": str(officer.id),
+            "due_date": DUE,
+        },
+    )
+    return {
+        "programme": "safety",
+        "case_id": case_id,
+        "assessment_id": assessment["id"],
+        "action_id": action["id"],
+        "member_id": str(officer.id),
+        "b_member_id": str(w.b.owner.id),
+    }
+
+
+async def cases_investigating(w: World) -> Params:
+    """A case under investigation with nothing written yet."""
+    case_id, _ = await _safety_case(w, "assessing", "investigating")
+    return {"programme": "safety", "case_id": case_id}
+
+
+async def _drafted(w: World) -> tuple[str, User]:
+    case_id, officer = await _safety_case(w, "assessing", "investigating")
+    written = await w.client.patch(
+        f"{API}{SAFETY}/cases/{case_id}/investigation",
+        headers=headers_for(officer, w.a.org_id),
+        json={
+            "what_happened": "Fuel spilled while refuelling",
+            "why_steps": [
+                {"question": "Why did fuel spill?", "answer": "The hose overflowed"}
+            ],
+            "root_cause": "No rule that a fueller stays with the hose",
+        },
+    )
+    assert written.status_code == 200, written.text
+    return case_id, officer
+
+
+async def cases_drafted(w: World) -> Params:
+    """A complete draft investigation, written by the officer."""
+    case_id, _ = await _drafted(w)
+    return {"programme": "safety", "case_id": case_id}
+
+
+async def cases_submitted(w: World) -> Params:
+    """An investigation the officer wrote and submitted, waiting for a decision."""
+    case_id, officer = await _drafted(w)
+    await _made(w, f"{SAFETY}/cases/{case_id}/investigation/submit", by=officer)
+    return {"programme": "safety", "case_id": case_id}
+
+
+async def cases_factor(w: World) -> Params:
+    factor = await _made(
+        w,
+        f"{SAFETY}/contributing-factors",
+        {"category": "training", "name": "Matrix factor"},
+    )
+    return {"programme": "safety", "factor_id": factor["id"]}
+
+
 # --- the matrix ------------------------------------------------------------------------
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
@@ -714,6 +1114,13 @@ WE = "/webhooks-out/org/endpoints/{endpoint_id}"
 CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
+PE = "/printix/org/events/{event_id}"
+IN = "/incidents/org/incidents/{incident_id}"
+OE = "/opslog/org/entries/{entry_id}"
+OL = "/opslog/org/logs/{log_id}"
+SC = "/cases/org/{programme}/cases/{case_id}"
+DUE = (date.today() + timedelta(days=30)).isoformat()
+PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
     # bookings
@@ -761,8 +1168,7 @@ CASES: list[Case] = [
     Case(
         "POST",
         "/bookings/org/external-calendars/{feed_id}/refresh",
-        bookings_feed,
-        control=False,
+        bookings_feed_offline,
     ),
     Case("DELETE", "/bookings/org/gallery/{photo_id}", bookings_photo),
     Case("PATCH", P, bookings_provider, {"name": "Taken over"}),
@@ -968,6 +1374,186 @@ CASES: list[Case] = [
             "skip_reason": "Matrix probe",
         },
     ),
+    # printix (organisers signed in to the Printix app)
+    Case("GET", f"{PE}/analytics", printix_event, auth="app-org"),
+    Case("POST", f"{PE}/close", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/pairings", printix_event, auth="app-org"),
+    Case("POST", f"{PE}/pairings", printix_event, {"gate": "Gate 2"}, auth="app-org"),
+    Case("GET", f"{PE}/scans", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/scans/export", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/summary", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/tickets", printix_event, auth="app-org"),
+    Case(
+        "POST",
+        f"{PE}/tickets/import",
+        printix_event,
+        auth="app-org",
+        files={"file": ("tickets.csv", PRINTER_LIST, "text/csv")},
+    ),
+    Case(
+        "POST",
+        "/printix/org/pairings/{pairing_id}/revoke",
+        printix_event,
+        auth="app-org",
+    ),
+    Case(
+        "POST",
+        "/printix/org/tickets/{ticket_id}/unvoid",
+        printix_void_ticket,
+        auth="app-org",
+    ),
+    Case(
+        "POST", "/printix/org/tickets/{ticket_id}/void", printix_event, auth="app-org"
+    ),
+    # profile_images
+    Case("GET", "/profile-images/org/{user_id}", profile_photo, control_status=307),
+    Case("DELETE", "/profile-images/org/{user_id}", profile_photo),
+    # auth
+    Case(
+        "DELETE",
+        "/auth/users/me/security/sessions/{session_id}",
+        auth_session,
+        auth="account",
+    ),
+    # incidents
+    Case(
+        "PATCH",
+        "/incidents/org/categories/{category_id}",
+        incidents_draft,
+        {"name": "Taken over"},
+    ),
+    Case(
+        "POST",
+        "/incidents/org/categories/{category_id}/checklist-items",
+        incidents_draft,
+        {"label": "Taken over"},
+    ),
+    Case(
+        "PATCH",
+        "/incidents/org/checklist-items/{item_id}",
+        incidents_draft,
+        {"label": "Taken over"},
+    ),
+    Case("GET", IN, incidents_open),
+    Case("PATCH", IN, incidents_open, {"title": "Taken over"}),
+    Case(
+        "POST",
+        f"{IN}/attachments",
+        incidents_open,
+        lambda p: {"file_id": p["file_id"]},
+        other_body=lambda p: {"file_id": p["b_file_id"]},
+    ),
+    Case("PATCH", f"{IN}/checks/{{check_id}}", incidents_open, {"done": True}),
+    Case("POST", f"{IN}/close", incidents_open),
+    Case("POST", f"{IN}/damage", incidents_open, {"description": "Matrix probe"}),
+    Case("POST", f"{IN}/notes", incidents_open, {"text": "Matrix probe"}),
+    Case("POST", f"{IN}/open", incidents_draft),
+    Case(
+        "POST",
+        f"{IN}/parties",
+        incidents_open,
+        {"kind": "involved", "name": "Matrix person"},
+    ),
+    Case(
+        "PATCH",
+        f"{IN}/parties/{{party_id}}",
+        incidents_open,
+        {"name": "Taken over"},
+    ),
+    Case("POST", f"{IN}/reopen", incidents_closed, REASON),
+    Case("POST", f"{IN}/resources", incidents_open, {"name": "Matrix tender"}),
+    Case("POST", f"{IN}/timeline", incidents_open, {"text": "Matrix probe"}),
+    Case(
+        "PUT",
+        f"{IN}/weather",
+        incidents_open,
+        # A typed report, so the route never looks one up.
+        {"station": "TGPY", "report": "TGPY 261400Z 09012KT CAVOK 30/24 Q1013"},
+    ),
+    # opslog
+    Case(
+        "PATCH",
+        "/opslog/org/categories/{category_id}",
+        opslog_entry,
+        {"name": "Taken over"},
+    ),
+    Case("GET", OE, opslog_entry),
+    Case("PATCH", OE, opslog_entry, {"text": "Taken over"}),
+    Case(
+        "POST",
+        f"{OE}/attachments",
+        opslog_entry,
+        lambda p: {"file_id": p["file_id"]},
+        other_body=lambda p: {"file_id": p["b_file_id"]},
+    ),
+    Case("POST", f"{OE}/comments", opslog_entry, {"text": "Matrix probe"}),
+    Case("PATCH", OL, opslog_entry, {"description": "Taken over"}),
+    Case("GET", f"{OL}/categories", opslog_entry),
+    Case("POST", f"{OL}/categories", opslog_entry, {"name": "Taken over"}),
+    Case("GET", f"{OL}/entries", opslog_entry),
+    Case("POST", f"{OL}/entries", opslog_entry, {"text": "Matrix probe"}),
+    Case("GET", f"{OL}/summary-subscription", opslog_entry),
+    Case("PUT", f"{OL}/summary-subscription", opslog_entry, {"subscribed": True}),
+    # cases (the safety programme)
+    Case("GET", SC, cases_reported),
+    Case("PATCH", SC, cases_reported, {"title": "Taken over"}),
+    Case(
+        "POST",
+        f"{SC}/actions",
+        cases_assessed,
+        lambda p: {
+            "title": "Taken over",
+            "owner_user_id": p["member_id"],
+            "due_date": DUE,
+        },
+        other_body=lambda p: {
+            "title": "Taken over",
+            "owner_user_id": p["b_member_id"],
+            "due_date": DUE,
+        },
+    ),
+    Case(
+        "PATCH",
+        f"{SC}/actions/{{action_id}}",
+        cases_assessed,
+        {"progress_note": "Taken over"},
+    ),
+    Case(
+        "POST",
+        f"{SC}/actions/{{action_id}}/status",
+        cases_assessed,
+        {"status": "done"},
+    ),
+    Case("GET", f"{SC}/investigation", cases_drafted),
+    Case(
+        "PATCH",
+        f"{SC}/investigation",
+        cases_drafted,
+        {"unsafe_acts": "Taken over"},
+    ),
+    Case("POST", f"{SC}/investigation/approve", cases_submitted),
+    Case("POST", f"{SC}/investigation/return", cases_submitted, REASON),
+    Case("POST", f"{SC}/investigation/submit", cases_drafted),
+    Case("POST", f"{SC}/investigation/waiver", cases_investigating, REASON),
+    Case(
+        "POST",
+        f"{SC}/risk-assessments",
+        cases_assessed,
+        {"kind": "initial", "likelihood": 4, "severity": "B"},
+    ),
+    Case(
+        "POST",
+        f"{SC}/risk-assessments/{{assessment_id}}/acceptance",
+        cases_assessed,
+        {"note": "Repaired; inspections doubled for a month"},
+    ),
+    Case("POST", f"{SC}/status", cases_reported, {"status": "assessing"}),
+    Case(
+        "PATCH",
+        "/cases/org/{programme}/contributing-factors/{factor_id}",
+        cases_factor,
+        {"name": "Taken over"},
+    ),
 ]
 
 
@@ -1021,10 +1607,12 @@ def test_every_route_is_covered() -> None:
     assert all(reason.strip() for reason in ALLOWED.values())
 
 
-def test_pending_domains_still_have_routes() -> None:
-    """The pending set is pinned, cites an issue, is live and has no cases."""
-    assert frozenset(PENDING_DOMAINS) == EXPECTED_PENDING
-    uncited = [d for d, why in PENDING_DOMAINS.items() if not re.search(r"#\d+", why)]
+def test_no_domain_is_exempt() -> None:
+    """No domain is left out of the walk (#2381). The pinned set here changes only
+    together with ``PENDING_DOMAINS``; an exempt domain cites an issue, still has
+    routes and has no cases. Every domain found has a case or an allowance."""
+    assert frozenset(PENDING_DOMAINS) == frozenset()
+    uncited = [d for d, why in PENDING_DOMAINS.items() if "#" not in why]
     assert uncited == [], f"pending reasons must cite an issue (#N): {uncited}"
     domains = {
         _segments(path)[0]
@@ -1032,8 +1620,12 @@ def test_pending_domains_still_have_routes() -> None:
         if "{" in path and any(s in ZONES for s in _segments(path)[1:])
     }
     assert sorted(set(PENDING_DOMAINS) - domains) == []
-    cased = sorted({_segments(c.path)[0] for c in CASES} & set(PENDING_DOMAINS))
-    assert cased == [], f"pending domains that already have cases: {cased}"
+    cased = {_segments(c.path)[0] for c in CASES}
+    assert sorted(cased & set(PENDING_DOMAINS)) == []
+    allowed = {_segments(path)[0] for _, path in ALLOWED}
+    assert sorted(domains - cased - allowed) == []
+    assert sorted(set(STATE_TABLES) - cased) == []
+    assert all(STATE_TABLES.values()), "a domain's state tables were not found"
 
 
 # --- the probe -------------------------------------------------------------------------
@@ -1053,6 +1645,18 @@ def _url(case: Case, params: Params) -> str:
 
 def _body(case: Case, params: Params) -> dict[str, Any] | None:
     return case.body(params) if callable(case.body) else case.body
+
+
+async def _state(case: Case) -> dict[str, list[str]]:
+    """Every row of the case's domain tables, read on a connection of its own."""
+    tables = STATE_TABLES.get(_segments(case.path)[0], ())
+    async with async_session_factory() as session:
+        return {
+            table.fullname: sorted(
+                repr(tuple(row)) for row in await session.execute(select(table))
+            )
+            for table in tables
+        }
 
 
 @pytest.mark.parametrize(
@@ -1075,30 +1679,41 @@ async def test_another_tenant_is_refused(
     )
     params = await case.make(world)
     url, body = _url(case, params), _body(case, params)
+    own_body = case.other_body(params) if case.other_body else body
 
-    probes = [("as B", _headers(world.b, case.auth))]
-    if case.auth == "org":
-        probes.append(("as B naming A", _headers(world.b, "org", world.a.org_id)))
-    for label, headers in probes:
+    before = await _state(case)
+    probes = [("as B", _headers(world.b, case.auth), own_body)]
+    if case.auth in {"org", "app-org"}:
+        naming_a = _headers(world.b, case.auth, world.a.org_id)
+        probes.append(("as B naming A", naming_a, body))
+    for label, headers, sent in probes:
         response = await async_client.request(
-            case.method, url, headers=headers, json=body
+            case.method, url, headers=headers, json=sent, files=case.files
         )
         assert response.status_code in REFUSED, (
             f"LEAK? {case.method} {case.path} {label}: "
             f"{response.status_code} {response.text[:300]}"
         )
+    assert await _state(case) == before, (
+        f"LEAK? a refused {case.method} {case.path} changed stored rows"
+    )
 
-    if case.control:
-        own = await async_client.request(
-            case.method, url, headers=_headers(world.a, case.auth), json=body
+    own = await async_client.request(
+        case.method,
+        url,
+        headers=_headers(world.a, case.auth),
+        json=body,
+        files=case.files,
+    )
+    assert own.status_code not in {401, 403, 404}, (
+        f"control: A cannot reach its own record through {case.method} "
+        f"{case.path}: {own.status_code} {own.text[:300]}"
+    )
+    assert own.status_code < 500, own.text[:300]
+    if case.control_status is not None:
+        assert own.status_code == case.control_status, own.text[:300]
+    elif case.control_ok:
+        assert own.status_code < 300, (
+            f"control: A's own {case.method} {case.path} did not succeed: "
+            f"{own.status_code} {own.text[:300]}"
         )
-        assert own.status_code not in {401, 403, 404}, (
-            f"control: A cannot reach its own record through {case.method} "
-            f"{case.path}: {own.status_code} {own.text[:300]}"
-        )
-        assert own.status_code < 500, own.text[:300]
-        if case.control_ok:
-            assert own.status_code < 300, (
-                f"control: A's own {case.method} {case.path} did not succeed: "
-                f"{own.status_code} {own.text[:300]}"
-            )
