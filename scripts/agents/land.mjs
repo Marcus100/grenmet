@@ -235,13 +235,23 @@ function bucketOf(check) {
   return SKIPPED_STATES.has(state) ? "skipping" : "pending";
 }
 
-/** Check counts by state, and the names that fail or still run. */
+/**
+ * Check counts by state, and the names that fail or still run. A cancelled
+ * run counts as failing unless the same check of the same workflow also has
+ * a run that was not cancelled: a new push or label event cancels the run
+ * before it and starts another, and only the newer one says anything.
+ */
 export function summariseChecks(checks) {
   const counts = Object.fromEntries(BUCKETS.map((bucket) => [bucket, 0]));
   const names = { cancel: [], fail: [], pending: [] };
+  const key = (check) => `${check.workflow ?? ""}\n${check.name}`;
+  const rerun = new Set(
+    checks.filter((check) => bucketOf(check) !== "cancel").map(key)
+  );
   for (const check of checks) {
     const bucket = bucketOf(check);
     counts[bucket]++;
+    if (bucket === "cancel" && rerun.has(key(check))) continue;
     if (bucket in names) names[bucket].push(clean(check.name));
   }
   const unique = (list) => [...new Set(list)].sort();
@@ -299,7 +309,7 @@ function reviewProblem(review, head) {
   if (review.staleHeads.length > 0)
     return `stale Security review line: it names ${review.staleHeads.join(", ")} but the head is ${head}; review this head, then run attest`;
   if (review.lines > 0)
-    return `the Security review line is malformed; it must read, alone on its line: ${example}`;
+    return `no valid Security review line for this head (${review.lines} such line(s) in the body, none names it in the accepted form); it must read, alone on its line: ${example}`;
   return `no Security review line for this head; after a clean review run attest to add: ${example}`;
 }
 

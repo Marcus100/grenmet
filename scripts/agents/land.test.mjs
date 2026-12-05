@@ -43,6 +43,8 @@ const BLOCKED_BASE = /^BLOCKED: the base is 'main', not 'dev'/mu;
 const BLOCKED_STALE =
   /^BLOCKED: stale Security review line: it names b{40} but the head is a{40}/mu;
 const BLOCKED_NO_LINE = /^BLOCKED: no Security review line for this head/mu;
+const BLOCKED_INVALID =
+  /^BLOCKED: no valid Security review line for this head \(1 such line\(s\) in the body/mu;
 const BLOCKED_CONFLICT = /^BLOCKED: merge conflicts with dev$/mu;
 const BLOCKED_DRAFT = /BLOCKED: the PR is a draft/u;
 const BLOCKED_LABEL = /^BLOCKED: no risk:\* label/mu;
@@ -439,6 +441,38 @@ test("check buckets fall back to the state when gh gives no bucket", () => {
   });
   assert.deepEqual(summary.failing, ["b", "e"]);
   assert.deepEqual(summary.pending, ["c"]);
+});
+
+test("a cancelled run is failing unless the same check ran again", () => {
+  const rerun = summariseChecks([
+    check("CI Success", "cancel"),
+    check("CI Success", "pass"),
+    check("Build Web Apps", "pass"),
+  ]);
+  assert.deepEqual(rerun.failing, []);
+  assert.equal(rerun.counts.cancel, 1);
+  const alone = summariseChecks([
+    check("CI Success", "cancel"),
+    { ...check("CI Success", "pass"), workflow: "Other" },
+  ]);
+  assert.deepEqual(alone.failing, ["CI Success"]);
+  const { exitCode, text } = land(["7"], {
+    checks: [check("CI Success", "cancel"), check("Build Web Apps", "pass")],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, BLOCKED_FAILING);
+});
+
+test("a line that names no head is reported as not valid, with the form", () => {
+  const { exitCode, text } = land(["7"], {
+    files: [HIGH_RISK],
+    pr: pull({
+      body: "Security review: pending",
+      labels: [{ name: "risk:high" }],
+    }),
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, BLOCKED_INVALID);
 });
 
 test("the review line rule stays in step with the staging gate and the hook", () => {
