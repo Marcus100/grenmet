@@ -3790,6 +3790,22 @@ export {
   commerceOrgCreateProductStatus422Schema,
 } from "./commerceOrgCreateProductSchema.js";
 export {
+  commerceOrgCreateSaleBodySchema,
+  commerceOrgCreateSaleErrorSchema,
+  commerceOrgCreateSaleHeaderIdempotencyKeySchema,
+  commerceOrgCreateSaleHeadersSchema,
+  commerceOrgCreateSaleHeaderXBarrelsOrganisationSchema,
+  commerceOrgCreateSaleResponseSchema,
+  commerceOrgCreateSaleStatus200Schema,
+  commerceOrgCreateSaleStatus201Schema,
+  commerceOrgCreateSaleStatus400Schema,
+  commerceOrgCreateSaleStatus401Schema,
+  commerceOrgCreateSaleStatus403Schema,
+  commerceOrgCreateSaleStatus404Schema,
+  commerceOrgCreateSaleStatus409Schema,
+  commerceOrgCreateSaleStatus422Schema,
+} from "./commerceOrgCreateSaleSchema.js";
+export {
   commerceOrgCreateSalesbusRouteBodySchema,
   commerceOrgCreateSalesbusRouteErrorSchema,
   commerceOrgCreateSalesbusRouteHeaderIdempotencyKeySchema,
@@ -3817,6 +3833,19 @@ export {
   commerceOrgGetProductStatus404Schema,
   commerceOrgGetProductStatus422Schema,
 } from "./commerceOrgGetProductSchema.js";
+export {
+  commerceOrgGetSaleErrorSchema,
+  commerceOrgGetSaleHeadersSchema,
+  commerceOrgGetSaleHeaderXBarrelsOrganisationSchema,
+  commerceOrgGetSalePathSaleIdSchema,
+  commerceOrgGetSalePathSchema,
+  commerceOrgGetSaleResponseSchema,
+  commerceOrgGetSaleStatus200Schema,
+  commerceOrgGetSaleStatus401Schema,
+  commerceOrgGetSaleStatus403Schema,
+  commerceOrgGetSaleStatus404Schema,
+  commerceOrgGetSaleStatus422Schema,
+} from "./commerceOrgGetSaleSchema.js";
 export {
   commerceOrgGetSalesbusRunErrorSchema,
   commerceOrgGetSalesbusRunHeadersSchema,
@@ -3941,6 +3970,21 @@ export {
   commerceOrgListSalesbusVisitsStatus422Schema,
 } from "./commerceOrgListSalesbusVisitsSchema.js";
 export {
+  commerceOrgListSalesErrorSchema,
+  commerceOrgListSalesHeadersSchema,
+  commerceOrgListSalesHeaderXBarrelsOrganisationSchema,
+  commerceOrgListSalesQueryDateSchema,
+  commerceOrgListSalesQueryPageSchema,
+  commerceOrgListSalesQuerySchema,
+  commerceOrgListSalesQuerySizeSchema,
+  commerceOrgListSalesResponseSchema,
+  commerceOrgListSalesStatus200Schema,
+  commerceOrgListSalesStatus400Schema,
+  commerceOrgListSalesStatus401Schema,
+  commerceOrgListSalesStatus403Schema,
+  commerceOrgListSalesStatus422Schema,
+} from "./commerceOrgListSalesSchema.js";
+export {
   commerceOrgListUnitsErrorSchema,
   commerceOrgListUnitsHeadersSchema,
   commerceOrgListUnitsHeaderXBarrelsOrganisationSchema,
@@ -4054,6 +4098,24 @@ export {
   commerceOrgUpdateProductStatus404Schema,
   commerceOrgUpdateProductStatus422Schema,
 } from "./commerceOrgUpdateProductSchema.js";
+export {
+  commerceOrgVoidSaleBodySchema,
+  commerceOrgVoidSaleErrorSchema,
+  commerceOrgVoidSaleHeaderIdempotencyKeySchema,
+  commerceOrgVoidSaleHeadersSchema,
+  commerceOrgVoidSaleHeaderXBarrelsOrganisationSchema,
+  commerceOrgVoidSalePathSaleIdSchema,
+  commerceOrgVoidSalePathSchema,
+  commerceOrgVoidSaleResponseSchema,
+  commerceOrgVoidSaleStatus200Schema,
+  commerceOrgVoidSaleStatus201Schema,
+  commerceOrgVoidSaleStatus400Schema,
+  commerceOrgVoidSaleStatus401Schema,
+  commerceOrgVoidSaleStatus403Schema,
+  commerceOrgVoidSaleStatus404Schema,
+  commerceOrgVoidSaleStatus409Schema,
+  commerceOrgVoidSaleStatus422Schema,
+} from "./commerceOrgVoidSaleSchema.js";
 export { connectFeePublicSchema } from "./connectFeePublicSchema.js";
 export { connectionCreateSchema } from "./connectionCreateSchema.js";
 export { connectionPublicPropertiesStateEnumSchema } from "./connectionPublicPropertiesStateEnumSchema.js";
@@ -11623,6 +11685,12 @@ export { runFinishSchema } from "./runFinishSchema.js";
 export { runInputPropertiesSourceEnumSchema } from "./runInputPropertiesSourceEnumSchema.js";
 export { runInputSchema } from "./runInputSchema.js";
 export { runResultSchema } from "./runResultSchema.js";
+export { saleCreateSchema } from "./saleCreateSchema.js";
+export { saleDayPublicSchema } from "./saleDayPublicSchema.js";
+export { saleKindSchema } from "./saleKindSchema.js";
+export { saleLineCreateSchema } from "./saleLineCreateSchema.js";
+export { saleLinePublicSchema } from "./saleLinePublicSchema.js";
+export { salePublicSchema } from "./salePublicSchema.js";
 export { salesbusProductTotalSchema } from "./salesbusProductTotalSchema.js";
 export { salesbusRouteCreateSchema } from "./salesbusRouteCreateSchema.js";
 export { salesbusRoutePublicSchema } from "./salesbusRoutePublicSchema.js";
@@ -11635,6 +11703,7 @@ export { salesbusVisitCreateSchema } from "./salesbusVisitCreateSchema.js";
 export { salesbusVisitLineCreateSchema } from "./salesbusVisitLineCreateSchema.js";
 export { salesbusVisitLinePublicSchema } from "./salesbusVisitLinePublicSchema.js";
 export { salesbusVisitPublicSchema } from "./salesbusVisitPublicSchema.js";
+export { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
 export { scopeKindSchema } from "./scopeKindSchema.js";
 export { sectionCreateSchema } from "./sectionCreateSchema.js";
 export { sectionUpdateSchema } from "./sectionUpdateSchema.js";

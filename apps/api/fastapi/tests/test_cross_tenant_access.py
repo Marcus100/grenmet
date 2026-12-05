@@ -672,6 +672,35 @@ async def salesbus_run(w: World) -> Params:
     return {"run_id": run_id, "stop_id": stops[1]}
 
 
+async def commerce_sale(w: World) -> Params:
+    """A cash sale of A (one custom line); both tenants hold Commerce."""
+    for tenant in (w.a, w.b):
+        w.db.add(
+            OrganisationApp(
+                organisation_id=tenant.org_id, app_key=COMMERCE_APP, enabled=True
+            )
+        )
+    await w.db.commit()
+    sale = await w.client.post(
+        f"{API}/commerce/org/sales",
+        headers=_headers(w.a, "org"),
+        json={
+            "id": str(uuid.uuid4()),
+            "lines": [
+                {
+                    "description": "Matrix item",
+                    "quantity": 1,
+                    "unit_price_minor": 250,
+                    "vat_rate_bp": 0,
+                }
+            ],
+            "tendered_minor": 250,
+        },
+    )
+    assert sale.status_code == 201, sale.text
+    return {"sale_id": sale.json()["id"]}
+
+
 # --- the matrix ------------------------------------------------------------------------
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
@@ -684,6 +713,7 @@ PI = "/payments/org/intents/{intent_id}"
 WE = "/webhooks-out/org/endpoints/{endpoint_id}"
 CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
+CS = "/commerce/org/sales/{sale_id}"
 
 CASES: list[Case] = [
     # bookings
@@ -915,6 +945,13 @@ CASES: list[Case] = [
             "units_per_unit": 6,
             "barcode": None,
         },
+    ),
+    Case("GET", CS, commerce_sale),
+    Case(
+        "POST",
+        f"{CS}/voids",
+        commerce_sale,
+        lambda _: {"id": str(uuid.uuid4()), "reason": "Matrix probe"},
     ),
     Case("GET", SR, salesbus_run),
     Case("GET", f"{SR}/summary", salesbus_run),

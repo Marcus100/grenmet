@@ -15,12 +15,18 @@
   - `GET /barcodes/{barcode}` (product and unit in this organisation);
   - `GET`/`PUT /settings`.
 - Keys (organisation-bound, ADR-0044):
-  - `commerce.sell`: reads of products, favourites, units, barcodes and settings.
+  - `commerce.sell`: reads of products, favourites, units, barcodes and settings; recording and reading sales.
+  - `commerce.sales.void`: voiding a sale.
   - `commerce.catalogue.manage`: product, price, unit and favourite writes.
   - `commerce.settings.manage`: saving settings.
   - Owners and admins hold them implicitly. No role bundle grants them yet.
 - Access uses `grants.has_org_permission` (`dependencies.py`), which also requires the `commerce` entitlement row. `commerce` is not in `entitlements.PRODUCTS` (ADR-0029). Only a direct `org.organisation_app` row enables an organisation today.
-- Writes that create something require `Idempotency-Key` (ADR-0026). Units also take a client ID.
+- Writes that create something require `Idempotency-Key` (ADR-0026). Units, sales and voids also take a client ID.
+- **Sales (online MVP, #2667; full design #2517):** `sales.py`. Tables `sale` (client-ID key, per-organisation `receipt_number` from `receipt_counter`, kind `sale`/`void`, totals, cash tendered and change, `request_hash`) and `sale_line` (product unit or custom amount, quantity, unit price charged, VAT rate). Routes: `POST /sales`, `GET /sales?date=` (one Grenada day, net total, voids subtract), `GET /sales/{sale_id}`, `POST /sales/{sale_id}/voids`. Selling needs `commerce.sell`; voiding needs `commerce.sales.void`. No stock movement yet (TODO #2515).
+  - Prices: the till may override the catalogue price (MVP); each unit line also stores `catalogue_price_minor` at sale time, so an override is visible. Custom amounts carry the till's price.
+  - VAT is always server-derived: 0 unless VAT registered, 0 for a zero-rated product, else the standard rate (custom amounts too). A line whose `vat_rate_bp` differs is 400.
+  - Ceiling: a sale total, a line total and the cash given are at most 1,000,000,000 minor units (10 million XCD, `MAX_SALE_AMOUNT_MINOR`).
+  - Voids: a reversal sale with negated lines, `created_by` = who voided, optional `void_reason`. A sale voids once; a void cannot be voided. Trigger `sale_void_matches` refuses a void that is not the exact negative of a sale of the same organisation. A void is dated when it is made (it counts on that day's total); this is an accounting choice the owner can change.
 - **Shop Keeper app sessions (slice 9):** `get_commerce_org_context` (`dependencies.py`)
   admits an account session, or a `shopkeeper` app session (`app.shopkeeper.access`). An app
   session also needs the organisation entitled to `shopkeeper` (`org.organisation_app`), or it is
@@ -28,7 +34,7 @@
 - `GET /api/v1/commerce/me/organisations` (`me_router.py`, `commerceListMyOrganisations`): the
   caller's own active memberships in active organisations entitled to commerce, with the role.
   An app session sees only organisations also entitled to `shopkeeper`. Names no other organisation.
-- VAT: `vat.py` is pure integer arithmetic. Line VAT is round(price x rate / (1 + rate)), half up. Receipts show none unless registered and not zero-rated. Receipts do not exist yet (#2517).
+- VAT: `vat.py` is pure integer arithmetic. Line VAT is round(price x rate / (1 + rate)), half up. Receipts show none unless registered and not zero-rated. Sale lines store the VAT shown on the receipt.
 
 ## Salesbus MVP (#2669)
 - Own files in `salesbus/` (models, schemas, service, router, constants); mount `commerce.salesbus`, prefix `/commerce/org/salesbus`. Tables `commerce.salesbus_route`, `_route_stop`, `_run`, `_visit`, `_visit_line`, all with `organisation_id`.
@@ -41,7 +47,8 @@
 ## Invariants
 - Every query filters on `organisation_id` in SQL. Another organisation's object is 404, never 403. A client ID that exists in another organisation is `id_reused` (409), with the same message as a different body; a composite key would close that (accepted risk, PR #2532).
 - Unit insert maps only the named constraints: the client-ID primary key to `id_reused`, the barcode constraint to barcode-taken, and a missing product to 404. Any other error propagates.
-- `price` is append-only: trigger `price_append_only` refuses UPDATE, and refuses DELETE unless the organisation is gone (erasure cascade).
+- `price`, `sale` and `sale_line` are append-only: triggers `price_append_only`, `sale_append_only` and `sale_line_append_only` refuse UPDATE, and refuse DELETE unless the organisation is gone (erasure cascade).
+- A sale total is the sum of its lines (`quantity x unit_price_minor`, checked in the database) and the cash given must cover it. A repeat of a sale client ID with a different body is `id_reused`.
 - `effective_from` is within 1 year back or 5 years ahead (422). A second price at the same instant is 409.
 - `price.created_by` has no foreign key, so user erasure never updates a price.
 - Money: integer minor units, 0 to 10^10, XCD. Strict wire types.
@@ -49,11 +56,11 @@
 - No superuser bypass. Services flush; routers commit.
 
 ## Not built yet (ADR-0063 section 7)
-Stock ledger, till sessions, sales and receipts, credit, devices, links and trade documents, support grants, `shopkeeper` app registration, role bundles for commerce.
+Stock ledger, till sessions, offline sales and cash-up, credit, devices, links and trade documents, support grants, `shopkeeper` app registration, role bundles for commerce.
 
 ## Decisions for the owner (allowed today)
 - VAT registration can be saved without a registration number.
 - Duplicate favourite positions are allowed (the grid breaks ties by name).
 
 ## Tests
-`tests/commerce/`: routes and price rules (`test_catalogue_routes.py`), units and barcodes (`test_units_barcodes.py`), favourites and settings (`test_favourites_and_settings.py`), key enforcement (`test_permissions.py`), VAT arithmetic and property tests (`test_vat.py`), tenancy inventory and a cross-organisation case per `/commerce/org` operation (`test_tenancy.py`; add a row to `OPERATIONS` for each new route), trigger and erasure cascade (`test_price_append_only.py`), the picker and app-session rules (`test_shop_session.py`).
+`tests/commerce/`: routes and price rules (`test_catalogue_routes.py`), units and barcodes (`test_units_barcodes.py`), favourites and settings (`test_favourites_and_settings.py`), key enforcement (`test_permissions.py`), VAT arithmetic and property tests (`test_vat.py`), tenancy inventory and a cross-organisation case per `/commerce/org` operation (`test_tenancy.py`; add a row to `OPERATIONS` for each new route), trigger and erasure cascade (`test_price_append_only.py`), the picker and app-session rules (`test_shop_session.py`), sales, voids and day totals (`test_sales.py`).

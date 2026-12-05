@@ -321,7 +321,7 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # admins through the implicit bundle; no role bundle grants them yet.
     PermissionDef(
         "commerce.sell",
-        "Read the organisation's products and prices at the till (organisation-bound, ADR-0063)",
+        "Read the organisation's products and prices and record sales at the till (organisation-bound, ADR-0063)",
         binding="organisation",
     ),
     PermissionDef(
@@ -337,6 +337,11 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef(
         "commerce.settings.manage",
         "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.sales.void",
+        "Void a sale at the till by recording its reversal (organisation-bound, ADR-0063)",
         binding="organisation",
     ),
     # Printix organiser access (ADR-0060 amendment). The app key lets a person sign

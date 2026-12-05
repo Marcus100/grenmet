@@ -3772,6 +3772,21 @@ export type {
   CommerceOrgCreateProductStatus422,
 } from "./CommerceOrgCreateProduct.js";
 export type {
+  CommerceOrgCreateSaleBody,
+  CommerceOrgCreateSaleHeaders,
+  CommerceOrgCreateSaleOptions,
+  CommerceOrgCreateSaleResponse,
+  CommerceOrgCreateSaleResponses,
+  CommerceOrgCreateSaleStatus200,
+  CommerceOrgCreateSaleStatus201,
+  CommerceOrgCreateSaleStatus400,
+  CommerceOrgCreateSaleStatus401,
+  CommerceOrgCreateSaleStatus403,
+  CommerceOrgCreateSaleStatus404,
+  CommerceOrgCreateSaleStatus409,
+  CommerceOrgCreateSaleStatus422,
+} from "./CommerceOrgCreateSale.js";
+export type {
   CommerceOrgCreateSalesbusRouteBody,
   CommerceOrgCreateSalesbusRouteHeaders,
   CommerceOrgCreateSalesbusRouteOptions,
@@ -3797,6 +3812,18 @@ export type {
   CommerceOrgGetProductStatus404,
   CommerceOrgGetProductStatus422,
 } from "./CommerceOrgGetProduct.js";
+export type {
+  CommerceOrgGetSaleHeaders,
+  CommerceOrgGetSaleOptions,
+  CommerceOrgGetSalePath,
+  CommerceOrgGetSaleResponse,
+  CommerceOrgGetSaleResponses,
+  CommerceOrgGetSaleStatus200,
+  CommerceOrgGetSaleStatus401,
+  CommerceOrgGetSaleStatus403,
+  CommerceOrgGetSaleStatus404,
+  CommerceOrgGetSaleStatus422,
+} from "./CommerceOrgGetSale.js";
 export type {
   CommerceOrgGetSalesbusRunHeaders,
   CommerceOrgGetSalesbusRunOptions,
@@ -3869,6 +3896,18 @@ export type {
   CommerceOrgListProductsStatus404,
   CommerceOrgListProductsStatus422,
 } from "./CommerceOrgListProducts.js";
+export type {
+  CommerceOrgListSalesHeaders,
+  CommerceOrgListSalesOptions,
+  CommerceOrgListSalesQuery,
+  CommerceOrgListSalesResponse,
+  CommerceOrgListSalesResponses,
+  CommerceOrgListSalesStatus200,
+  CommerceOrgListSalesStatus400,
+  CommerceOrgListSalesStatus401,
+  CommerceOrgListSalesStatus403,
+  CommerceOrgListSalesStatus422,
+} from "./CommerceOrgListSales.js";
 export type {
   CommerceOrgListSalesbusRoutesHeaders,
   CommerceOrgListSalesbusRoutesOptions,
@@ -4011,6 +4050,22 @@ export type {
   CommerceOrgUpdateProductStatus404,
   CommerceOrgUpdateProductStatus422,
 } from "./CommerceOrgUpdateProduct.js";
+export type {
+  CommerceOrgVoidSaleBody,
+  CommerceOrgVoidSaleHeaders,
+  CommerceOrgVoidSaleOptions,
+  CommerceOrgVoidSalePath,
+  CommerceOrgVoidSaleResponse,
+  CommerceOrgVoidSaleResponses,
+  CommerceOrgVoidSaleStatus200,
+  CommerceOrgVoidSaleStatus201,
+  CommerceOrgVoidSaleStatus400,
+  CommerceOrgVoidSaleStatus401,
+  CommerceOrgVoidSaleStatus403,
+  CommerceOrgVoidSaleStatus404,
+  CommerceOrgVoidSaleStatus409,
+  CommerceOrgVoidSaleStatus422,
+} from "./CommerceOrgVoidSale.js";
 export type { ConnectFeePublic } from "./ConnectFeePublic.js";
 export type { ConnectionCreate } from "./ConnectionCreate.js";
 export type { ConnectionPublic } from "./ConnectionPublic.js";
@@ -11547,6 +11602,13 @@ export type { RunInput } from "./RunInput.js";
 export type { RunInputPropertiesSourceEnum } from "./RunInputPropertiesSourceEnum.js";
 export { runInputPropertiesSourceEnum } from "./RunInputPropertiesSourceEnum.js";
 export type { RunResult } from "./RunResult.js";
+export type { SaleCreate } from "./SaleCreate.js";
+export type { SaleDayPublic } from "./SaleDayPublic.js";
+export type { SaleKind } from "./SaleKind.js";
+export { saleKind } from "./SaleKind.js";
+export type { SaleLineCreate } from "./SaleLineCreate.js";
+export type { SaleLinePublic } from "./SaleLinePublic.js";
+export type { SalePublic } from "./SalePublic.js";
 export type { SalesbusProductTotal } from "./SalesbusProductTotal.js";
 export type { SalesbusRouteCreate } from "./SalesbusRouteCreate.js";
 export type { SalesbusRoutePublic } from "./SalesbusRoutePublic.js";
@@ -11559,6 +11621,7 @@ export type { SalesbusVisitCreate } from "./SalesbusVisitCreate.js";
 export type { SalesbusVisitLineCreate } from "./SalesbusVisitLineCreate.js";
 export type { SalesbusVisitLinePublic } from "./SalesbusVisitLinePublic.js";
 export type { SalesbusVisitPublic } from "./SalesbusVisitPublic.js";
+export type { SaleVoidCreate } from "./SaleVoidCreate.js";
 export type { ScopeKind } from "./ScopeKind.js";
 export { scopeKind } from "./ScopeKind.js";
 export type { SectionCreate } from "./SectionCreate.js";

@@ -34,6 +34,10 @@ BARCODE = "{barcode}"
 VICTIM_BARCODE = "5000112637922"
 VICTIM_UNIT_ID = "0b6f7a52-6a0e-4b8e-9f63-2f0c5e7d1a11"
 BARCODE_PATH = f"{ORG_PREFIX}/barcodes/{BARCODE}"
+SALE_ID = "{sale_id}"
+VICTIM_SALE_PATH = f"{ORG_PREFIX}/sales/{SALE_ID}"
+HARNESS_SALE_ID = "5d0c8e1a-3b7f-4c2e-9a61-7e4f2b9c0d22"
+HARNESS_VOID_ID = "8a2f6c4e-1d3b-4f5a-b7c9-0e1d2f3a4b55"
 
 #: Every /commerce/org and /commerce/me operation -> a valid body for writes (None for
 #: reads). Adding a route without a row here fails test_every_org_operation_is_covered.
@@ -59,6 +63,21 @@ OPERATIONS: dict[tuple[str, str], dict[str, Any] | None] = {
     ("get", f"{ORG_PREFIX}/favourites"): None,
     ("get", f"{ORG_PREFIX}/settings"): None,
     ("put", f"{ORG_PREFIX}/settings"): {"vat_registered": False},
+    ("get", f"{ORG_PREFIX}/sales"): None,
+    ("post", f"{ORG_PREFIX}/sales"): {
+        "id": HARNESS_SALE_ID,
+        "lines": [
+            {
+                "description": "Harness item",
+                "quantity": 1,
+                "unit_price_minor": 100,
+                "vat_rate_bp": 0,
+            }
+        ],
+        "tendered_minor": 100,
+    },
+    ("get", VICTIM_SALE_PATH): None,
+    ("post", f"{VICTIM_SALE_PATH}/voids"): {"id": HARNESS_VOID_ID},
 }
 ORG_OPERATIONS = {
     key: body for key, body in OPERATIONS.items() if key[1].startswith(ORG_PREFIX)
@@ -66,8 +85,12 @@ ORG_OPERATIONS = {
 
 
 def _url(path: str, product: dict[str, Any]) -> str:
-    """Fill the victim's product id and barcode into an operation path."""
-    return path.replace(PRODUCT_ID, product["id"]).replace(BARCODE, VICTIM_BARCODE)
+    """Fill the victim's product id, barcode and sale id into an operation path."""
+    return (
+        path.replace(PRODUCT_ID, product["id"])
+        .replace(BARCODE, VICTIM_BARCODE)
+        .replace(SALE_ID, product["sale_id"])
+    )
 
 
 def test_every_commerce_table_carries_organisation_id() -> None:
@@ -111,12 +134,35 @@ async def _victim_product(
         },
     )
     assert unit.status_code == 201, unit.text
-    return victim_user, victim_org, product
+    sale = await async_client.post(
+        f"{ORG_PREFIX}/sales",
+        headers=org_headers(
+            victim_user, victim_org, **{"Idempotency-Key": "victim-sale"}
+        ),
+        json={
+            "id": str(uuid.uuid4()),
+            "lines": [
+                {
+                    "product_unit_id": unit.json()["id"],
+                    "quantity": 2,
+                    "unit_price_minor": 350,
+                    "vat_rate_bp": 0,
+                }
+            ],
+            "tendered_minor": 1000,
+        },
+    )
+    assert sale.status_code == 201, sale.text
+    return victim_user, victim_org, {**product, "sale_id": sale.json()["id"]}
 
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [key for key in OPERATIONS if PRODUCT_ID in key[1] or BARCODE in key[1]],
+    [
+        key
+        for key in OPERATIONS
+        if PRODUCT_ID in key[1] or BARCODE in key[1] or SALE_ID in key[1]
+    ],
 )
 async def test_other_organisations_product_answers_404(
     method: str,
