@@ -3,9 +3,11 @@
 Port **3043** (local dev only). Static export (`output: "export"`, written
 to `out/`), a Barrels product (ADR-0063). Built on the shared phone-app kit
 `packages/pwa-kit`: read `packages/pwa-kit/AGENTS.md` before changing a
-shared part. Planned public address: `https://shopkeeper.barrels.gd` (not yet
-deployed: the Pages project, DNS record and redirect allowlist entry are owner
-steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
+shared part. Public address: `https://shopkeeper.barrels.gd`, staging
+`https://shopkeeper.staging.barrels.gd` (ADR-0073: Cloudflare Pages, one project
+per environment). Ready, not live: the Pages projects, custom domains and
+redirect allowlist entries are owner steps (`docs/deployment.md`, "Shop Keeper
+and Salesbus (Cloudflare Pages)"). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 `docs/adr/0063-shopkeeper-salesbus-commerce-core.md`.
 
 ## What exists (slice 9, #2522; till screens #2668)
@@ -81,9 +83,15 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 - Calls use `@barrelsgd/api-client` only. Responses must pass the generated Zod
   schema, or the answer is a failure, never data.
 - Colours: `--color-pwa-*` names in `src/styles/app.css` only. Never `--gm-*`.
-- `public/_headers` lists the production API origin in `connect-src`. A staging
-  build needs that origin rewritten (as the Printix build does, `csp-headers.ts`)
-  before it is deployed; not built yet.
+- `public/_headers` allows the production API origin in `connect-src` and nothing
+  else. The build ends with `pwa-kit-pages-headers` (pwa-kit), which rewrites that
+  one origin in `out/_headers` from `NEXT_PUBLIC_API_URL`, so a staging build calls
+  the staging API. On Pages it refuses a build with no API, or with the wrong one
+  for its branch. Never write a staging origin into `public/_headers`.
+- Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
+  and there is no service worker (see Storage). The app has one address: any other
+  is the export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not
+  add `public/_redirects`. `src/pages-files.test.ts` checks all of this.
 - Controls at least 44 px tall; inputs at 16 px or more.
 - Tests: `pnpm --filter @barrelsgd/pwa-shopkeeper test`. Type check:
   `pnpm --filter @barrelsgd/pwa-shopkeeper type-check`. Dev: `pnpm dev:pwa:shopkeeper`

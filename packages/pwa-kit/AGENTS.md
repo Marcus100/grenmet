@@ -35,6 +35,12 @@ Traveler, mostly for GAA and later for other companies.
 - `scripts/copy-zxing-wasm.mjs` (bin `pwa-kit-copy-zxing`): copies the barcode
   reader's WebAssembly file into the calling app's `public/zxing/`. An app that
   scans runs it before its dev server and build.
+- `scripts/pages-headers.mjs` (bin `pwa-kit-pages-headers`): the last build step of
+  a Next.js app on Cloudflare Pages. It writes the build's `NEXT_PUBLIC_API_URL`
+  into `connect-src` of `out/_headers`, and on Pages refuses a build with no API or
+  with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
+  (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
+  `src/headers/csp-headers.ts`.
 
 ## Colours
 

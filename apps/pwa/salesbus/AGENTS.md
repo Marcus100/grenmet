@@ -3,9 +3,11 @@
 Port **3030** (local dev only). Static export (`output: "export"`, written
 to `out/`), a Barrels product (ADR-0063, ADR-0073: a Cloudflare Pages PWA, not a
 Docker container). Built on the shared phone-app kit `packages/pwa-kit`: read
-`packages/pwa-kit/AGENTS.md` before changing a shared part. Planned public
-address: `https://salesbus.barrels.gd` (staging `salesbus.staging.barrels.gd`;
-the Pages project, DNS record and redirect allowlist entry are owner steps).
+`packages/pwa-kit/AGENTS.md` before changing a shared part. Public address:
+`https://salesbus.barrels.gd`, staging `https://salesbus.staging.barrels.gd`
+(one Pages project per environment). Ready, not live: the Pages projects, custom
+domains and redirect allowlist entries are owner steps (`docs/deployment.md`,
+"Shop Keeper and Salesbus (Cloudflare Pages)").
 Lane spec: `docs/design/salesbus.md` (Plain brand, van-driver ergonomics).
 API: `apps/api/fastapi/src/commerce/AGENTS.md` ("Salesbus MVP").
 
@@ -42,8 +44,15 @@ API: `apps/api/fastapi/src/commerce/AGENTS.md` ("Salesbus MVP").
 - Calls use `@barrelsgd/api-client` only; a response must pass the generated Zod
   schema or it is a failure, never data.
 - Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
-- `public/_headers` lists the production API origin in `connect-src`; a staging
-  build needs it rewritten before it is deployed (not built yet).
+- `public/_headers` allows the production API origin in `connect-src` and nothing
+  else. The build ends with `pwa-kit-pages-headers` (pwa-kit), which rewrites that
+  one origin in `out/_headers` from `NEXT_PUBLIC_API_URL`, so a staging build calls
+  the staging API. On Pages it refuses a build with no API, or with the wrong one
+  for its branch. Never write a staging origin into `public/_headers`.
+- Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
+  and there is no service worker. The app has one address: any other is the
+  export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not add
+  `public/_redirects`. `src/pages-files.test.ts` checks all of this.
 - Stop screens use 56 px controls; nothing is smaller than 44 px; inputs 16 px+.
 - Tests: `pnpm --filter @barrelsgd/pwa-salesbus test`; type check
   `pnpm --filter @barrelsgd/pwa-salesbus type-check`. Dev: `pnpm dev:pwa:salesbus`
