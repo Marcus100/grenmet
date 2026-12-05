@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from pydantic import SecretStr
 
@@ -329,3 +330,56 @@ async def test_security_status_reports_when_the_password_last_changed(db_async):
     )
     after = await modern.account_security(session=db_async, user=user)
     assert after.password_changed_at is not None
+
+
+def _mock_google(monkeypatch, handler):
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        modern.httpx,
+        "AsyncClient",
+        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
+    )
+    monkeypatch.setattr(modern.auth_settings, "GOOGLE_CLIENT_ID", "client-id-01")
+    monkeypatch.setattr(
+        modern.auth_settings, "GOOGLE_CLIENT_SECRET", SecretStr("secret-value-01")
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"error": "redirect_uri_mismatch"}, "redirect_uri_mismatch"),
+        ({"error": "invalid_client"}, "invalid_client"),
+        ({"error": "secret-value-01 leaked@example.com"}, "other"),
+        ({"error": 5}, "other"),
+    ],
+)
+async def test_google_token_exchange_failure_logs_only_status_and_enum(
+    monkeypatch, caplog, body, expected
+):
+    _mock_google(monkeypatch, lambda _r: httpx.Response(400, json=body))
+    with caplog.at_level("WARNING", logger=modern.logger.name):
+        with pytest.raises(httpx.HTTPStatusError):
+            await modern.google_claims("auth-code-01", "verifier-01")
+    assert [r.getMessage() for r in caplog.records] == [
+        f"Google token exchange failed: status=400 error={expected}"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_google_certificate_failure_logs_status_and_other_for_non_json(
+    monkeypatch, caplog
+):
+    def handler(request):
+        if request.url.path == "/token":
+            return httpx.Response(200, json={"id_token": "token-01"})
+        return httpx.Response(503, text="secret-value-01 <html>")
+
+    _mock_google(monkeypatch, handler)
+    with caplog.at_level("WARNING", logger=modern.logger.name):
+        with pytest.raises(httpx.HTTPStatusError):
+            await modern.google_claims("auth-code-01", "verifier-01")
+    assert [r.getMessage() for r in caplog.records] == [
+        "Google certificate fetch failed: status=503 error=other"
+    ]

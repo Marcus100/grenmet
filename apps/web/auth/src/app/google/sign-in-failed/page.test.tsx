@@ -16,6 +16,7 @@ const ACTION_LABELS = [
   "Create an account with email",
   "Sign in with email",
   "Try Google again",
+  "Start Google sign-in again",
 ];
 
 /** The action buttons in order, leaving out the shell's header and support links. */
@@ -65,6 +66,41 @@ describe("Google sign-in failed page", () => {
       screen.getByRole("link", { name: "Try Google again" })
     ).toHaveAttribute("href", "/google/start");
   });
+
+  it.each([
+    [
+      "cancelled",
+      "You cancelled Google sign-in",
+      "You cancelled Google sign-in. Nothing changed.",
+      ["Start Google sign-in again", "Sign in with email"],
+    ],
+    [
+      "expired",
+      "That Google sign-in expired",
+      "That Google sign-in expired, or started in another browser. Start again from this browser.",
+      ["Start Google sign-in again", "Sign in with email"],
+    ],
+    [
+      "domain",
+      "Google can't confirm your organisation",
+      "Google can't confirm that this email belongs to your organisation. Sign in with your email instead.",
+      ["Sign in with email"],
+    ],
+    [
+      "mismatch",
+      "That Google email doesn't match",
+      "That Google email doesn't match your Barrels account.",
+      ["Sign in with email"],
+    ],
+  ])(
+    "explains %s in plain text with the right first button",
+    async (reason, title, body, labels) => {
+      await renderReason(reason);
+      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getByText(body)).toBeInTheDocument();
+      expect(actionLabels()).toEqual(labels);
+    }
+  );
 
   it("falls back to the generic page for an unknown or repeated reason", async () => {
     await renderReason(["<img src=x>", "no-account"]);

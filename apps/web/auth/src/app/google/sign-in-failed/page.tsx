@@ -42,7 +42,29 @@ const GOOGLE: Action = {
   variant: "outline",
 };
 
+const START_AGAIN: Action = {
+  href: "/google/start",
+  label: "Start Google sign-in again",
+  variant: "default",
+};
+
 const COPY: Record<GoogleSignInFailure, { title: string; body: string }> = {
+  cancelled: {
+    title: "You cancelled Google sign-in",
+    body: "You cancelled Google sign-in. Nothing changed.",
+  },
+  expired: {
+    title: "That Google sign-in expired",
+    body: "That Google sign-in expired, or started in another browser. Start again from this browser.",
+  },
+  domain: {
+    title: "Google can't confirm your organisation",
+    body: "Google can't confirm that this email belongs to your organisation. Sign in with your email instead.",
+  },
+  mismatch: {
+    title: "That Google email doesn't match",
+    body: "That Google email doesn't match your Barrels account.",
+  },
   "no-account": {
     title: "No active Barrels account matches that Google email",
     body: "Google sign-in only works for an active Barrels account. Create one with your email, or sign in with your email if you already have one.",
@@ -55,6 +77,10 @@ const COPY: Record<GoogleSignInFailure, { title: string; body: string }> = {
 
 /** The next step comes first: create for a new email, try Google again otherwise. */
 const ACTIONS: Record<GoogleSignInFailure, readonly Action[]> = {
+  cancelled: [START_AGAIN, { ...SIGN_IN, variant: "outline" }],
+  expired: [START_AGAIN, { ...SIGN_IN, variant: "outline" }],
+  domain: [{ ...SIGN_IN, variant: "default" }],
+  mismatch: [{ ...SIGN_IN, variant: "default" }],
   "no-account": [{ ...CREATE, variant: "default" }, SIGN_IN, GOOGLE],
   failed: [
     { ...GOOGLE, variant: "default" },
