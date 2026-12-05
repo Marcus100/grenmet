@@ -56,16 +56,12 @@ RESERVED: frozenset[str] = frozenset(
         "anonymous",
         "api",
         "auth",
-        "babydoll",
         "bookings",
         "cms",
         "contact",
         "deleted",
         "docs",
-        "elections",
         "events",
-        "gaa",
-        "gms",
         "grenada",
         "help",
         "hr",
@@ -77,7 +73,6 @@ RESERVED: frozenset[str] = frozenset(
         "me",
         "null",
         "owner",
-        "printix",
         "root",
         "signal",
         "signin",
@@ -86,7 +81,6 @@ RESERVED: frozenset[str] = frozenset(
         "undefined",
         "user",
         "users",
-        "weather",
         "www",
     }
 )
@@ -96,6 +90,13 @@ RESERVED: frozenset[str] = frozenset(
 #: ``gms.admin``, ``admin1``).
 STAFF_WORDS: frozenset[str] = frozenset(
     {
+        "babydoll",
+        "elections",
+        "gaa",
+        "gms",
+        "printix",
+        "supportdesk",
+        "weather",
         "admin",
         "administrator",
         "barrels",
@@ -125,6 +126,10 @@ STAFF_WORDS: frozenset[str] = frozenset(
 #: ``billing`` are not here: ``supporter`` and ``billingsley`` are ordinary names.
 IMPERSONATION: frozenset[str] = frozenset(
     {
+        "babydoll",
+        "gaa",
+        "gms",
+        "printix",
         "admin",
         "administrator",
         "barrels",
@@ -159,20 +164,27 @@ def normalise(raw: str) -> str:
 
 def _variants(text: str) -> set[str]:
     """The name as written plus its look-alike readings: 0/o, 3/e, 5/s, 1 as l or i,
-    rn/m and vv/w."""
+    l as i, rn/m and vv/w."""
     folded = text.translate(_LOOK_ALIKES)
+    as_l = folded.replace("1", "l")
     found = {text}
-    for one in ("l", "i"):
-        found.add(folded.replace("1", one).replace("rn", "m").replace("vv", "w"))
+    for reading in (as_l, folded.replace("1", "i"), as_l.replace("l", "i")):
+        found.add(reading.replace("rn", "m").replace("vv", "w"))
     return found
 
 
 def is_reserved(name: str) -> bool:
     for variant in _variants(name):
         compact = variant.replace(".", "").replace("_", "")
+        bare = _TRAILING_DIGITS.sub("", compact)
         parts = {p for p in re.split(r"[._]", variant) if p}
         parts |= {_TRAILING_DIGITS.sub("", p) for p in parts}
-        if compact in RESERVED or compact in STAFF_WORDS or parts & STAFF_WORDS:
+        if (
+            compact in RESERVED
+            or bare in RESERVED
+            or compact in STAFF_WORDS
+            or parts & STAFF_WORDS
+        ):
             return True
         if any(
             compact.startswith(word) or compact.endswith(word) for word in IMPERSONATION
