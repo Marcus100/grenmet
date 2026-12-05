@@ -42,6 +42,21 @@ Each stack includes:
 - `proxy`: Traefik v3, terminating HTTPS and routing by host.
 - `adminer`: present in staging only in the current compose files.
 
+### Memory baseline and limits
+
+Every deploy service has a `mem_limit` (issue #2657, ADR-0073 phase 0); the reasoning is in the comment block at the top of `infra/docker/docker-compose.deploy.yml`, and `scripts/guardrails/compose-memory-limits.test.mjs` keeps it. Each host has 3.8 GB RAM and 2 GB swap. `docker stats` baseline, 4 Dec 2026, in MiB:
+
+| Service | Production | Staging | Limit |
+| --- | --- | --- | --- |
+| api | 327 | 359 | 1g |
+| worker | 233 | 226 | 768m |
+| nhc-worker | 213 | 96 | 640m |
+| db | 106 | 105 | 768m |
+| proxy | 52 | 57 | 256m |
+| redis | 26 | 26 | 128m |
+| traefik-socket-proxy | 3 | 3 | 64m |
+| web apps (13) | about 1,200 together | about 1,300 together | 128m to 384m each |
+
 ## Deployments
 
 A push to `staging` runs `pipeline-staging.yml`: CI, applicable image builds, and

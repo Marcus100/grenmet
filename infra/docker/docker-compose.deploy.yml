@@ -25,16 +25,34 @@ x-logging: &bounded-logging
     max-size: "10m"
     max-file: "3"
 
+# Memory limits (#2657, ADR-0073 phase 0). Each host has 3.8 GB RAM + 2 GB swap.
+# Measured docker stats 4 Dec 2026 (prod / staging, MiB): api 327/359, worker
+# 233/226, nhc-worker 213/96, db 106/105, proxy 52/57, redis 26/26,
+# socket-proxy 3/3, web apps 13-153 (about 1.2-1.3 GB together).
+# - mem_limit is a per-container ceiling, about 2-2.5x the measured peak for web
+#   apps and about 3x for api and the workers, which spike on PDFs and imports.
+#   db is 768m (never below 512m) and keeps oom_score_adj -900.
+# - Limits add up to about 7.2 GB, above RAM + swap on purpose: they cap one
+#   runaway container, they are not reservations, and all services never peak
+#   together. The mem_reservation values (soft floors used under pressure) add
+#   up to about 2.4 GB, which fits in RAM.
+# - Node web apps get NODE_OPTIONS=--max-old-space-size at about 60-70% of
+#   their limit, so V8 collects garbage harder and fails with a heap error
+#   before the kernel kills the container.
+# Re-measure after a release that changes memory use and update both columns.
+
 services:
   # ── Database ────────────────────────────────────────────────────────────────
   db:
     logging: *bounded-logging
     image: ${CORE_POSTGRES_IMAGE:?Set the reviewed immutable PostgreSQL 18 image (17 until the volume switch)}
+    mem_limit: 768m
+    mem_reservation: 256m
     ports:
       - "${CORE_PRIVATE_IP:?Set the core host private IP}:5432:5432"
     restart: always
-    # About 20 containers share one 4 GB host and none has a memory limit yet
-    # (audit 28 Nov 2026): if the kernel must kill something, never the database.
+    # Every service now has a memory limit (#2657), but the host can still run
+    # short: if the kernel must kill something, never the database.
     oom_score_adj: -900
     # Postgres needs time for a fast shutdown (a checkpoint) after SIGTERM; Docker's
     # default 10 s can end in SIGKILL and a crash recovery on the next start. 60 s
@@ -84,6 +102,7 @@ services:
   prestart:
     logging: *bounded-logging
     image: ${REGISTRY}/${IMAGE_NAME}:${TAG}
+    mem_limit: 768m
     restart: "no"
     command: bash scripts/prestart.sh
     healthcheck:
@@ -123,6 +142,8 @@ services:
   api:
     logging: *bounded-logging
     image: ${REGISTRY}/${IMAGE_NAME}:${TAG}
+    mem_limit: 1g
+    mem_reservation: 384m
     restart: always
     # uvicorn drains in-flight requests for 15 s (Dockerfile.prod), then the
     # lifespan closes six database engines; leave room for both before SIGKILL.
@@ -352,6 +373,8 @@ services:
   redis:
     logging: *bounded-logging
     image: ${CORE_REDIS_IMAGE:?Set the reviewed immutable Redis 7 image}
+    mem_limit: 128m
+    mem_reservation: 32m
     restart: always
     command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning
     volumes:
@@ -367,6 +390,8 @@ services:
   worker:
     logging: *bounded-logging
     image: ${REGISTRY}/${IMAGE_NAME}:${TAG}
+    mem_limit: 768m
+    mem_reservation: 256m
     restart: always
     depends_on:
       prestart:
@@ -480,6 +505,8 @@ services:
   nhc-worker:
     logging: *bounded-logging
     image: ${REGISTRY}/${IMAGE_NAME}:${TAG}
+    mem_limit: 640m
+    mem_reservation: 128m
     restart: always
     depends_on:
       prestart:
@@ -534,8 +561,12 @@ services:
   cms-migrate:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-cms-migrate:${WEB_TAG}
+    mem_limit: 512m
     restart: "no"
     environment: &cms-environment
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      # Shared with web-cms (384m limit), so the cap fits both.
+      NODE_OPTIONS: --max-old-space-size=256
       # Public settings read at run time (issue #1019): one image serves every environment.
       # Shared with web-cms through the cms-environment anchor.
       NEXT_PUBLIC_SITE_URL: https://cms.${BASE_DOMAIN}
@@ -569,6 +600,8 @@ services:
   web-cms:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-cms:${WEB_TAG}
+    mem_limit: 384m
+    mem_reservation: 160m
     restart: always
     environment: *cms-environment
     volumes:
@@ -601,6 +634,8 @@ services:
   web-auth:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-auth:${WEB_TAG}
+    mem_limit: 320m
+    mem_reservation: 128m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -610,6 +645,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=192
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://auth.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -660,6 +697,8 @@ services:
   web-admin:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-admin:${WEB_TAG}
+    mem_limit: 256m
+    mem_reservation: 112m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3012/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -669,6 +708,8 @@ services:
       start_period: 30s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=160
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://admin.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -702,6 +743,8 @@ services:
   web-gmsadmin:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-gaa-admin:${WEB_TAG}
+    mem_limit: 384m
+    mem_reservation: 128m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -713,6 +756,8 @@ services:
       start_period: 120s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=256
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://gms.${BASE_DOMAIN}
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
@@ -757,6 +802,8 @@ services:
   web-docs:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-docs:${WEB_TAG}
+    mem_limit: 128m
+    mem_reservation: 16m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -766,6 +813,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=64
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://docs.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -792,6 +841,8 @@ services:
   web-gms:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-gms:${WEB_TAG}
+    mem_limit: 320m
+    mem_reservation: 144m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -801,6 +852,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=192
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://weather.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -835,6 +888,8 @@ services:
   web-signal:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-signal:${WEB_TAG}
+    mem_limit: 256m
+    mem_reservation: 96m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -844,6 +899,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=160
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://signal.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -869,6 +926,8 @@ services:
   web-mbia:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-mbia:${WEB_TAG}
+    mem_limit: 256m
+    mem_reservation: 96m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -878,6 +937,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=160
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://mbia.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -909,6 +970,8 @@ services:
   web-events:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-events:${WEB_TAG}
+    mem_limit: 256m
+    mem_reservation: 112m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3009/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -918,6 +981,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=160
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://events.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -951,6 +1016,8 @@ services:
   web-cap:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-cap:${WEB_TAG}
+    mem_limit: 192m
+    mem_reservation: 64m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -960,6 +1027,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=112
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://cap.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -992,6 +1061,8 @@ services:
   web-gmsdash:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-gmsdash:${WEB_TAG}
+    mem_limit: 192m
+    mem_reservation: 64m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3013/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -1001,6 +1072,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=112
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://gmsdash.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -1029,6 +1102,8 @@ services:
   web-bookings:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-bookings:${WEB_TAG}
+    mem_limit: 256m
+    mem_reservation: 112m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3015/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -1038,6 +1113,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=160
       # Public settings read at run time (issue #1019): one image serves every environment.
       NEXT_PUBLIC_SITE_URL: https://bookings.${BASE_DOMAIN}
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
@@ -1085,6 +1162,8 @@ services:
   web-account:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-account:${WEB_TAG}
+    mem_limit: 320m
+    mem_reservation: 128m
     restart: always
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3018/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -1094,6 +1173,8 @@ services:
       start_period: 20s
       start_interval: 2s
     environment:
+      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=192
       # Public settings read at run time: one image serves every environment.
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
@@ -1129,6 +1210,7 @@ services:
   adminer:
     logging: *bounded-logging
     image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
+    mem_limit: 128m
     restart: always
     profiles: ["staging"]
     environment:
@@ -1156,6 +1238,8 @@ services:
   traefik-socket-proxy:
     logging: *bounded-logging
     image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    mem_limit: 64m
+    mem_reservation: 8m
     restart: always
     environment:
       CONTAINERS: 1
@@ -1180,6 +1264,8 @@ services:
   proxy:
     logging: *bounded-logging
     image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    mem_limit: 256m
+    mem_reservation: 64m
     restart: always
     depends_on:
       - traefik-socket-proxy
