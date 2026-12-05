@@ -65,7 +65,9 @@ No animation. Forms use plain fields with visible labels, inline messages tied
 to each field by `aria-describedby`, and a polite live region for the result.
 Optional analytics is consent-controlled: show a compact first-visit cookie
 card with Read more, Accept and Deny. Center it on desktop; keep it within the
-mobile viewport. Browser opt-out disables analytics without counting as an
+mobile viewport. On phones (below 640 px) it is one line of text and one row of
+two equal 44 px buttons near the bottom edge, and the page keeps room beneath
+its content while the card is open so nothing stays hidden behind it (#2636). Browser opt-out disables analytics without counting as an
 explicit saved choice. The footer keeps the author's personal site link.
 
 **Notify me (#2495).** Each coming-soon card's "Notify me" link opens an inline

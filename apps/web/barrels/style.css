@@ -475,7 +475,17 @@ button:focus-visible {
 .privacy-card {
   right: calc(var(--line-height-body-base) + env(safe-area-inset-right, 0px));
   max-width: calc(var(--line-height-heading-lg) * 12);
+  /* Read more can make the card tall: it scrolls inside the screen instead
+     of running off the top. */
+  max-height: calc(
+    100dvh -
+    var(--line-height-body-base) *
+    2 -
+    env(safe-area-inset-top, 0px) -
+    env(safe-area-inset-bottom, 0px)
+  );
   padding: var(--line-height-body-base);
+  overflow-y: auto;
   color: var(--barrels-ink);
   background: var(--barrels-ground);
   border: thin solid var(--barrels-line);
@@ -504,7 +514,8 @@ button:focus-visible {
 }
 .privacy-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, ...) lets both buttons shrink to the card on a 320px phone. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--line-height-caption);
   margin-top: var(--line-height-body-base);
 }
@@ -516,7 +527,12 @@ button:focus-visible {
   border: 0;
 }
 .privacy-actions button {
+  align-items: center;
+  justify-content: center;
+  /* 44px: the smallest comfortable touch target. */
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
   padding-block: var(--line-height-caption);
+  padding-inline: var(--font-size-caption);
   color: var(--barrels-ground);
   background: var(--barrels-ink);
   border-radius: var(--line-height-heading-lg);
@@ -526,6 +542,7 @@ button:focus-visible {
   opacity: 0.5;
 }
 .privacy-open {
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
   padding: var(--font-size-caption) var(--line-height-body-base);
   font-size: var(--font-size-caption);
   border: thin solid var(--barrels-field-line);
@@ -536,6 +553,7 @@ button:focus-visible {
   background: var(--barrels-line);
 }
 .privacy-actions button:focus-visible,
+.privacy-details summary:focus-visible,
 .privacy-open:focus-visible {
   outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
@@ -554,6 +572,37 @@ body:has(.privacy-open:not([hidden])) {
   color: var(--barrels-ink);
   background: transparent;
   border: thin solid currentColor;
+}
+/* Phones (#2636): the card is one line of text and one row of buttons, close
+   to the bottom edge, and the page keeps room beneath its content so nothing
+   stays hidden behind the card. The room goes when the card closes. */
+@media not all and (min-width: 640px) {
+  .privacy-card {
+    bottom: calc(var(--line-height-caption) + env(safe-area-inset-bottom, 0px));
+    padding: var(--line-height-caption);
+  }
+  .privacy-card .privacy-actions {
+    margin-top: var(--font-size-caption);
+  }
+  .privacy-card .privacy-actions button {
+    padding-block: var(--font-size-micro);
+  }
+  body:has(.privacy-card:not([hidden])) {
+    /* Card (about 116px) plus its gap from the edge, with the bottom inset. */
+    padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      4 +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  /* Keyboard focus scrolls to a place the card does not cover. */
+  html:has(.privacy-card:not([hidden])) {
+    scroll-padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      4 +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
 }
 @media (min-width: 640px) {
   .privacy-card {

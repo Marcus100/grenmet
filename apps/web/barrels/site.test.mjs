@@ -324,8 +324,7 @@ test("subscription status page maps the API result values", () => {
 
 // #2645: a confirmed Notify me sign-up names the app from the catalogue.
 const NAMES = { automotive: "Automotive" };
-const statusFor = (query) =>
-  statusPageText(new URLSearchParams(query), NAMES);
+const statusFor = (query) => statusPageText(new URLSearchParams(query), NAMES);
 
 test("status page names the app for a confirmed Notify me sign-up", () => {
   assert.deepEqual(statusFor("result=confirmed&list=app-open&app=automotive"), {
@@ -1960,4 +1959,160 @@ test("token gate: a token or a reset after a failure clears it", async () => {
   gate.fail();
   gate.clear();
   assert.equal(gate.failed, false);
+});
+
+// Cookie card on phones (#2636): the page reserves room beneath its content
+// while the card is open, and gives it back once the visitor has chosen.
+const PHONE_BLOCK =
+  /@media not all and \(min-width: 640px\) \{(?<rules>.*?)\n\}\n/su;
+const CARD_RESERVE =
+  /body:has\(\.privacy-card:not\(\[hidden\]\)\) \{[^}]*padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*4\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+const CARD_SCROLL_PADDING =
+  /html:has\(\.privacy-card:not\(\[hidden\]\)\) \{[^}]*scroll-padding-bottom:/u;
+const CARD_PHONE_BOTTOM =
+  /\.privacy-card \{[^}]*bottom: calc\(var\(--line-height-caption\) \+ env\(safe-area-inset-bottom, 0px\)\);/u;
+const CARD_HIDDEN_RULE =
+  /\.privacy-card\[hidden\],\s*\.privacy-open\[hidden\] \{\s*display: none;/u;
+const TOUCH_TARGET =
+  /min-height: calc\(var\(--line-height-body-base\) \+ var\(--line-height-body-sm\)\);/u;
+const ACTIONS_RULE = /\n\.privacy-actions button \{[^}]*\}/u;
+const OPEN_RULE = /\n\.privacy-open \{\s*min-height[^}]*\}/u;
+const ACTIONS_GRID =
+  /\.privacy-actions \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/u;
+const PRIVACY_FOCUS =
+  /\.privacy-actions button:focus-visible,\s*\.privacy-details summary:focus-visible,\s*\.privacy-open:focus-visible \{\s*outline: medium solid var\(--barrels-focus\);/u;
+const CARD_MAX_HEIGHT = /\.privacy-card \{[^}]*max-height: calc\(\s*100dvh/u;
+const PX = /^(\d+)px$/u;
+
+test("phones reserve room under the page only while the cookie card is open", () => {
+  const css = read("style.css");
+  const phone = css.match(PHONE_BLOCK)?.groups.rules;
+  assert.ok(phone, "phone-only block exists");
+  assert.match(phone, CARD_RESERVE, "body keeps room for the open card");
+  assert.match(phone, CARD_SCROLL_PADDING, "focus scrolls clear of the card");
+  assert.match(phone, CARD_PHONE_BOTTOM, "card clears the home indicator");
+  // The reservation keys on the card not being hidden, and a hidden card is
+  // not drawn, so closing the card gives the room back.
+  assert.match(css, CARD_HIDDEN_RULE);
+  assert.ok(
+    !css.replace(PHONE_BLOCK, "").includes("body:has(.privacy-card"),
+    "the reservation applies on phones only"
+  );
+});
+
+test("the reserved room is taller than the compact card and its gap", () => {
+  const tokens = read("tokens.css");
+  const px = (name) => {
+    const value = tokens.match(new RegExp(`${name}:\\s*([^;]+);`, "u"))?.[1];
+    const number = value?.trim().match(PX)?.[1];
+    assert.ok(number, `${name} is a pixel length`);
+    return Number(number);
+  };
+  const pad = px("--line-height-caption");
+  const text = px("--line-height-body-base");
+  const gap = px("--font-size-caption");
+  const button = text + px("--line-height-body-sm");
+  // Thin border top and bottom, padding, one text line, gap, button row.
+  const card = 2 + pad * 2 + text + gap + button;
+  const bottomOffset = pad;
+  const reserved = px("--line-height-heading-lg") * 4;
+  assert.ok(button >= 44, "buttons are at least 44px tall");
+  assert.ok(
+    reserved >= card + bottomOffset,
+    `reserved ${reserved}px covers card ${card}px plus ${bottomOffset}px`
+  );
+  assert.ok(card <= 120, `the phone card stays compact (${card}px)`);
+});
+
+test("cookie card buttons are 44px targets, equal in weight, with a focus ring", () => {
+  const css = read("style.css");
+  assert.match(css.match(ACTIONS_RULE)?.[0] ?? "", TOUCH_TARGET);
+  assert.match(css.match(OPEN_RULE)?.[0] ?? "", TOUCH_TARGET);
+  assert.match(css, ACTIONS_GRID, "Accept and Deny share the row equally");
+  assert.match(css, PRIVACY_FOCUS);
+  assert.match(css, CARD_MAX_HEIGHT, "an expanded card stays on screen");
+});
+
+// Runs the built analytics module against a small stand-in page: the card is
+// open on a first visit, and a choice closes it and is remembered.
+test("cookie card opens on a first visit, closes on a choice and stays closed", async () => {
+  const element = () => ({
+    hidden: true,
+    disabled: false,
+    textContent: "",
+    listeners: {},
+    addEventListener(type, handler) {
+      this.listeners[type] = handler;
+    },
+    remove() {
+      /* Nothing to detach in the stand-in page. */
+    },
+  });
+  const ids = {
+    "analytics-settings": element(),
+    "analytics-open": element(),
+    "analytics-description": element(),
+    "analytics-accept": element(),
+    "analytics-decline": element(),
+  };
+  const stored = new Map();
+  const windowEvents = {};
+  const page = {
+    document: {
+      cookie: "",
+      createElement: element,
+      head: {
+        append() {
+          /* The stand-in page loads no script. */
+        },
+      },
+      getElementById: (id) => ids[id] ?? null,
+      querySelector: () => null,
+    },
+    location: { origin: "https://barrels.gd" },
+    localStorage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+    },
+    window: {
+      addEventListener(type, handler) {
+        windowEvents[type] = handler;
+      },
+      setInterval() {
+        return 0;
+      },
+    },
+  };
+  for (const [name, value] of Object.entries(page))
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+  try {
+    await import(new URL("./dist/analytics.mjs", import.meta.url).href);
+    const card = ids["analytics-settings"];
+    const button = ids["analytics-open"];
+    assert.equal(card.hidden, false, "card is open on a first visit");
+    assert.equal(button.hidden, true, "Privacy button waits behind the card");
+
+    ids["analytics-decline"].listeners.click();
+    assert.equal(card.hidden, true, "card closes after Deny");
+    assert.equal(button.hidden, false, "Privacy button takes its place");
+    const saved = JSON.parse(stored.get("barrels-analytics-consent-v1"));
+    assert.equal(saved.value, "declined");
+    assert.ok(saved.expires > Date.now(), "the choice is kept");
+
+    // A later check (tab focus) keeps the card closed.
+    windowEvents.focus();
+    assert.equal(card.hidden, true, "card stays closed once chosen");
+
+    // The visitor can reopen it and accept just as easily.
+    button.listeners.click();
+    assert.equal(card.hidden, false, "Privacy reopens the card");
+    ids["analytics-accept"].listeners.click();
+    assert.equal(card.hidden, true, "card closes after Accept");
+    assert.equal(
+      JSON.parse(stored.get("barrels-analytics-consent-v1")).value,
+      "accepted"
+    );
+  } finally {
+    for (const name of Object.keys(page)) delete globalThis[name];
+  }
 });
