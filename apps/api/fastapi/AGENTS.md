@@ -354,11 +354,11 @@ database.
 | `time.sleep(...)` inside `async def` | Use `await asyncio.sleep(...)` |
 | `from jose import jwt` | `import jwt` (PyJWT) |
 | Inline `Depends(fn)` in route signature | Define a named `Annotated` alias in `dependencies.py` |
-| Route returning a DB model without `response_model` set | Always set `response_model` to a `Public` schema — internal DB fields leak otherwise |
+| Route returning a DB model without `response_model` | Set a `Public` `response_model`, or internal DB fields leak |
 | Catching `Exception` around route logic | Catch the specific class; let global handlers run |
 | Adding domain config to global `Settings` | Create a domain `BaseSettings` subclass |
-| New test using sync `TestClient` | Use `async_client` fixture |
 | Mocking `AsyncSession` in tests | Use `db_async` fixture (real DB) + `dependency_overrides` for auth |
+| Streaming a body or file with a session open | `release_before_streaming` first (`src/streaming.py`) |
 
 ## OpenAPI contract conventions
 

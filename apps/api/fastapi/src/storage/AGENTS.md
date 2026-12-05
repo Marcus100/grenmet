@@ -4,6 +4,7 @@
 
 - `service.py`: boto3 is synchronous. Presigned-URL generation is local and safe in async code; network calls (`put_object`, `delete_object`) must be wrapped in `run_in_threadpool`.
 - `router.py`: authenticated access to private weather image objects without cross-domain table access.
+- `router.py` sends file bodies (`/wxwatch/images/…` in local mode, `/wxwatch/assets/{id}`): both call `release_before_streaming` (`src/streaming.py`) on the sign-in session and the archive session before the body (#2599). Tests: `tests/test_stream_releases_session.py`.
 - Settings in `config.py` (`StorageConfig`). Never make buckets public or return raw bucket URLs for private objects.
 - Tests: `tests/storage/test_storage_service.py`.
 - Related: `docs/operations/storage-delivery.md`.
