@@ -9,7 +9,15 @@ Rules (owner decision, 4 Dec 2026):
 * The first choice is free. One self-serve change is allowed within 14 days of the
   first choice; after that only an administrator holding ``user.username.change``
   can change it, through an audited route.
-* An old name is held for 90 days so nobody else can take it.
+* An old name is held for 90 days so nobody else can take it (``held_username``,
+  deleted with the account).
+
+Invariants: ``choose_own`` and ``admin_change`` lock the account row and re-read the
+state; ``require_creatable`` guards every create path (only the first-superuser seed
+passes ``bootstrap=True``); the support route (``user.username.change`` plus step-up)
+refuses the caller's own account and a superuser unless the caller is one; audit rows
+mark the names sensitive; ``update_user`` and ``PATCH /auth/users/me`` refuse a rename.
+Tests: ``tests/auth/test_usernames.py``.
 
 Accounts that exist already, and every new sign-up, have ``username_chosen_at`` null:
 they keep their name and have one free choice. The server decides; the web app only
@@ -143,7 +151,7 @@ IMPERSONATION: frozenset[str] = frozenset(
 )
 
 _LOOK_ALIKES = str.maketrans({"0": "o", "3": "e", "5": "s"})
-_TRAILING_DIGITS = re.compile(r"\d+$")
+_DIGITS = "0123456789"
 
 UsernameState = Literal["first", "fix", "locked"]
 
@@ -176,9 +184,9 @@ def _variants(text: str) -> set[str]:
 def is_reserved(name: str) -> bool:
     for variant in _variants(name):
         compact = variant.replace(".", "").replace("_", "")
-        bare = _TRAILING_DIGITS.sub("", compact)
+        bare = compact.rstrip(_DIGITS)
         parts = {p for p in re.split(r"[._]", variant) if p}
-        parts |= {_TRAILING_DIGITS.sub("", p) for p in parts}
+        parts |= {p.rstrip(_DIGITS) for p in parts}
         if (
             compact in RESERVED
             or bare in RESERVED
