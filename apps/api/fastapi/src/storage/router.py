@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
 from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import (
@@ -22,6 +23,7 @@ from src.storage.exceptions import (
     InvalidImagePathError,
     ObjectStorageNotConfiguredError,
 )
+from src.streaming import release_before_streaming
 from src.wxwatch import assets
 from src.wxwatch.config import wxwatch_settings
 from src.wxwatch.dependencies import ImageSession
@@ -63,7 +65,10 @@ def _is_safe_image_path(path: str) -> bool:
 )
 @limiter.limit(IMAGE_LINK_LIMIT, key_func=account_address, scope="weather-image-link")
 async def weather_image(
-    request: Request, storage_path: str, _current_user: ImageViewer
+    request: Request,
+    storage_path: str,
+    _current_user: ImageViewer,
+    session: SessionDep,
 ) -> Response:
     """Issue a short-lived download redirect scoped to the environment's wxwatch prefix.
 
@@ -71,6 +76,9 @@ async def weather_image(
     600 a minute per account (429 after that).
     """
     _ = request
+    # Sign-in was this request's only database work; a local file can take a
+    # while to download, so its connection goes back to the pool first (#2599).
+    await release_before_streaming(session)
     if not _is_safe_image_path(storage_path) or any(
         part in {"", ".", ".."} for part in storage_path.split("/")
     ):
@@ -111,7 +119,14 @@ async def weather_image(
     },
 )
 async def archive_asset(
-    asset_id: UUID, _user: BrowserUser, session: ImageSession
+    asset_id: UUID,
+    _user: BrowserUser,
+    image_session: ImageSession,
+    session: SessionDep,
 ) -> Response:
     """Deliver verified bytes by stable asset ID; storage locations stay private."""
-    return await assets.deliver(session, asset_id)
+    asset = await assets.find(image_session, asset_id)
+    # Both connections (sign-in and the archive) are back in their pools before
+    # the file is checked and streamed (#2599).
+    await release_before_streaming(session, image_session)
+    return await assets.deliver(asset)

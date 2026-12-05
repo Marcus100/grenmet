@@ -12,6 +12,7 @@ Separate PostgreSQL database with its own Alembic history (`alembic.ini`, `migra
 - Ingestion is **worker-only**: bearer token `INGEST_TOKEN` (≥32 chars) compared with `hmac.compare_digest`, per-source expiring leases, idempotency keys. The Scrapy collector (`scripts/scrapy-wxwatch`) submits through this API; it has no database credentials.
 - `GET /api/v1/wxwatch/ready` is anonymous and returns only 204/503.
 - Image bytes are served through authenticated storage routes, never public bucket URLs.
+- `assets.find` does all the database work of a delivery and `assets.deliver` takes no session, so the route releases its connections between the two (#2599); `public_router.image` releases after its lookup.
 - The only anonymous imagery is `public_router.py` (`GET /wxwatch/public/latest`, `/wxwatch/public/images/{id}`): GOES (`goes19`, NOAA/NESDIS public domain) rows only, by id, with CDN cache headers; bytes come from the local archive or a 60 s signed redirect. Never add another source there without an owner decision.
 
 - NHC reads and durable operator requests live in `nhc_router.py`/`nhc_service.py`; only the dedicated NHC worker collects/imports. Meteorological times remain separate from retrieval/check times. Source editions and assets are immutable; failed pulls retain previous successful data.
