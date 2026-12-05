@@ -26,6 +26,8 @@ from tests.organisations.support import headers_for, make_org
 
 ORG_PREFIX = "/api/v1/commerce/org"
 ME_PREFIX = "/api/v1/commerce/me"
+#: Salesbus keeps its own inventory and harness in ``test_salesbus_tenancy.py``.
+SALESBUS_PREFIX = f"{ORG_PREFIX}/salesbus"
 PRODUCT_ID = "{product_id}"
 VICTIM_PRODUCT_PATH = f"{ORG_PREFIX}/products/{PRODUCT_ID}"
 BARCODE = "{barcode}"
@@ -81,6 +83,7 @@ def test_every_org_operation_is_covered() -> None:
         (method, path)
         for path, item in spec["paths"].items()
         if path.startswith((ORG_PREFIX, ME_PREFIX))
+        and not path.startswith(SALESBUS_PREFIX)
         for method in item
         if method in {"get", "post", "put", "patch", "delete"}
     }

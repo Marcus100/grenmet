@@ -67,7 +67,7 @@ const COPY: Record<GoogleSignInFailure, { title: string; body: string }> = {
   },
   "no-account": {
     title: "No active Barrels account matches that Google email",
-    body: "Google sign-in only works for an active Barrels account. Create one with your email, or sign in with your email if you already have one.",
+    body: "A new Google email creates an account on the spot, so this one is switched off or cannot be used. Sign in with your email if you already have an account, or create one with your email.",
   },
   failed: {
     title: "Google sign-in did not complete",

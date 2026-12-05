@@ -1,32 +1,34 @@
 import { ResponseError } from "@barrelsgd/api-client";
 
 /**
- * The detail the API sends with its 403 when no Barrels account matches the
- * Google identity or email. Copied from `google_complete` in
+ * The detail the API sends with its 403 when no active Barrels account is available
+ * for the Google email (switched off, erased, suppressed, or not allowed to be created). Copied from `google_complete` in
  * `apps/api/fastapi/src/auth/modern_service.py`. The API has no error code for
  * this case, so the stable text is the only way to tell it apart from the other
  * 403s (email mismatch, domain not managed by Google).
  *
  * Both sides pin the same sentence: the API test
- * `test_google_without_matching_account_returns_the_pinned_detail` in
+ * `test_google_inactive_account_is_refused_with_the_pinned_detail` in
  * `apps/api/fastapi/tests/auth/test_modern_auth.py` asserts the API still sends
  * it. If the wording changes, change both in the same PR.
  */
 export const NO_ACCOUNT_DETAIL =
-  "Ask your administrator to activate your staff account first.";
+  "No active Barrels account is available for that Google email.";
 
 /**
  * The other API details the callback tells apart, copied from `google_complete`
  * and `consume` in `apps/api/fastapi/src/auth/modern_service.py`. Like
  * `NO_ACCOUNT_DETAIL`, each is matched by status plus its exact text. The API
  * has no error codes, so a reworded detail falls back to the generic `failed`
- * page, which is safe. API-side pin tests are still to be added (the API is out of
- * scope for #2676): `test_google_browser_mismatch_returns_the_pinned_detail`,
- * `test_google_spent_state_returns_the_pinned_detail` (the spent-link sentence is
- * already asserted in `tests/auth/test_link_reuse.py`),
- * `test_google_unmanaged_domain_returns_the_pinned_detail` and
- * `test_google_email_mismatch_returns_the_pinned_detail`, all in
- * `apps/api/fastapi/tests/auth/test_modern_auth.py`.
+ * page, which is safe. The API tests pin them in
+ * `apps/api/fastapi/tests/auth/test_modern_auth.py`:
+ * `test_google_browser_mismatch_returns_the_pinned_detail`,
+ * `test_google_spent_state_returns_the_pinned_detail`,
+ * `test_google_existing_account_is_not_widened_or_linked` (domain) and
+ * `test_google_identity_cannot_be_linked_to_two_users` (email mismatch).
+ * The 429 "Too many sign-ups. Try again later." is pinned by
+ * `test_google_signup_is_rate_limited_by_address`; it has no reason of its own and
+ * shows the generic `failed` page.
  * Change both sides in the same PR.
  */
 /** 400: the browser that finished Google is not the one that started it. */

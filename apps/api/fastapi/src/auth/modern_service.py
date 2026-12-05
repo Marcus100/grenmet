@@ -12,7 +12,8 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
@@ -26,6 +27,7 @@ from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.lockout import (
     factor_lockout,
+    google_signup_ip_limit,
     normalised_address,
     password_setup_ip_limit,
     password_setup_send_limit,
@@ -53,6 +55,13 @@ from src.rate_limit import mail_limit_address, request_ip
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
+
+#: The refusal for a Google email with no usable Barrels account. The web callback
+#: pins this exact sentence (apps/web/auth/src/lib/google-failure.ts); change both
+#: together.
+NO_GOOGLE_ACCOUNT_DETAIL = (
+    "No active Barrels account is available for that Google email."
+)
 
 
 def digest(value: str) -> str:
@@ -350,6 +359,79 @@ async def google_claims(
     return claims
 
 
+async def _address_is_erased(session: AsyncSession, email: str) -> bool:
+    """True when a contact with this address was erased (the hash tombstone stays)."""
+    from src.contacts.models import Contact
+    from src.utils.email_hash import hash_email
+
+    return (
+        await session.scalar(
+            select(Contact.id)
+            .where(
+                Contact.email_hash == hash_email(email),
+                Contact.erased_at.is_not(None),
+            )
+            .limit(1)
+        )
+    ) is not None
+
+
+async def _create_google_member(
+    request: Request, session: AsyncSession, claims: dict[str, Any]
+) -> User:
+    """Create the account for a verified Google email that matches nobody (#2513).
+
+    Same account as an email sign-up (``app_service._create_member``), with the
+    email marked verified because Google verified it. Never links to an existing
+    user: any row with this address, in any letter case, refuses instead. The
+    Google identity is linked to this new user only, at ``google_finish``.
+    """
+    from src.audit import service as audit
+    from src.auth import app_service
+    from src.notifications import service as notifications
+
+    email = str(claims["email"]).strip().lower()
+    domain = email.rsplit("@", 1)[-1]
+    if auth_settings.GOOGLE_SIGNUP_REQUIRE_HD and (
+        domain != "gmail.com" and claims.get("hd") != domain
+    ):
+        raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
+    taken = await session.scalar(
+        select(User.id).where(func.lower(User.email) == email).limit(1)
+    )
+    if (
+        taken is not None
+        or await notifications.is_suppressed(session=session, email=email)
+        or await _address_is_erased(session, email)
+    ):
+        raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
+    if not await google_signup_ip_limit.allow(mail_limit_address(request)):
+        raise AppException("Too many sign-ups. Try again later.", 429)
+    try:
+        user = await app_service._create_member(
+            session,
+            email=email,
+            first_name=claims.get("given_name"),
+            last_name=claims.get("family_name"),
+        )
+    except IntegrityError as exc:
+        await session.rollback()
+        raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403) from exc
+    user.email_verified_at = utc_now()
+    session.add(user)
+    audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type="account_creation",
+        record_id=str(user.id),
+        action="google_sign_up",
+        changes={"method": (None, "google")},
+    )
+    return user
+
+
 async def google_complete(
     request: Request, session: SessionDep, body: GoogleComplete
 ) -> GoogleChallengePublic:
@@ -374,17 +456,28 @@ async def google_complete(
         if identity
         else await service.get_user_by_email(session=session, email=claims["email"])
     )
+    created = False
+    if user is None and identity is None:
+        user = await _create_google_member(request, session, claims)
+        created = True
     if not user or not user.is_active:
-        raise AppException(
-            "Ask your administrator to activate your staff account first.", 403
-        )
+        raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
     domain = claims["email"].rsplit("@", 1)[-1].lower()
     if claims["email"].lower() != user.email.lower():
         raise AppException(
             "Google email does not match this account. Verify the current email first.",
             403,
         )
-    if domain != "gmail.com" and claims.get("hd") != domain:
+    # A new account was already checked against the sign-up domain rule.
+    # A linked identity is trusted without the hd rule; only an unlinked match by
+    # address needs it.
+    linked = identity is not None and identity.user_id == user.id
+    if (
+        not created
+        and not linked
+        and domain != "gmail.com"
+        and claims.get("hd") != domain
+    ):
         raise AppException(
             "Use verified email/password; Google must manage this email domain.", 403
         )
@@ -405,6 +498,11 @@ async def google_finish(
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data["email"]:
         raise AppException("Account unavailable", 403)
+    # Google proved the mailbox: undo what an unproven registration was given
+    # (password, authenticator, devices, sessions, identities), as an email code does.
+    from src.auth import app_service
+
+    await app_service._retire_unverified_password(session, user)
     if user.totp_enabled:
         if await factor_lockout.is_locked(str(user.id)):
             raise AppException(
