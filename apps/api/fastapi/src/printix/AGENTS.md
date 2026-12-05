@@ -285,13 +285,13 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `GET /org/events/{id}/analytics` (arrivals per five minutes, entry rate over ten minutes, busiest
   five and fifteen minutes, per gate and per phone, refusals by reason, offline, totals, no-show
   rate), `GET /org/events/{id}/scans` (newest first, `size` at most 100) and
-  `GET /org/events/{id}/scans/export` (CSV stream, its own `exports` bucket of 6 a minute).
+  `GET /org/events/{id}/scans/export` (CSV stream, its own `exports` bucket of 6 a minute, 2 at once).
   Another organisation's event is 404 before any query runs.
-  The export has a 60 s statement timeout, refuses events over 200,000 scans (413) and ends with
-  `# end,<rows> rows`; the screen treats a file without it as cut short and saves the file without that line (plain CSV). The scans page reads each
+  The export has a 60 s statement timeout, a 600 s cap, refuses over 200,000 scans (413), ends with
+  `# end,<rows> rows`; the screen treats a file without it as cut short and saves it without that line (plain CSV). The scans page reads each
   gate phone's newest rows from `scan_log_pairing_id_happened_at_idx` (migration
   `printixscanlogorder20261118`) through a lateral subquery.
-- **Rules:** aggregates are SQL (four queries for analytics, one pass for the CSV with `yield_per`).
+- **Rules:** aggregates are SQL (four queries for analytics, CSV in keyset batches).
   Buckets use `date_bin` on the Grenada clock; a gate phone's last scan is the phone's own time
   for an offline scan. Arrivals count `ticket.admitted_at` (the truth); gates and refusals count
   `scan_log`. The arrivals list is zero-filled and cut to the latest 288 periods. A scan shows
