@@ -565,7 +565,6 @@ async def test_new_sign_ups_get_a_name_that_follows_the_rules(
         "barrels_support",
         "gms.admin",
         "sysadmin",
-        "arnin.hr",
         "paYroll",
         "wipay.help",
         "cms",
@@ -573,7 +572,6 @@ async def test_new_sign_ups_get_a_name_that_follows_the_rules(
         "official.ada",
         "5upport",
         "adrnin",
-        "bookings_team",
     ],
 )
 def test_impersonating_names_are_refused(name: str) -> None:
@@ -583,7 +581,30 @@ def test_impersonating_names_are_refused(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["ada.lovelace", "teamwork", "kezia_m", "melissa", "rhonda.s", "mum"]
+    "name",
+    [
+        "ada.lovelace",
+        "teamwork",
+        "kezia_m",
+        "melissa",
+        "rhonda.s",
+        "mum",
+        "mallory.me",
+        "tom_help",
+        "sam.info",
+        "ann.hr",
+        "joe.mail",
+        "kim.owner",
+        "carl.root",
+        "mark.auth",
+        "rose.grenada",
+        "mel.gaa",
+        "stefan.user",
+        "billingsley",
+        "supporter",
+        "tomsecurity",
+        "bookings_team",
+    ],
 )
 def test_ordinary_names_still_pass(name: str) -> None:
     usernames.check_rules(name)
@@ -863,3 +884,25 @@ async def test_the_migration_records_and_restores_renamed_clashes(
     )
     assert restored == "clash.name"
     await db_async.rollback()
+
+
+async def test_sign_up_names_skip_held_names(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth import app_service
+
+    holder = await make_user(db_async)
+    db_async.add(
+        HeldUsername(
+            username_lower="kezia_aaaaaa",
+            user_id=holder.id,
+            held_until=utc_now() + timedelta(days=5),
+        )
+    )
+    await db_async.commit()
+    suffixes = iter(["aaaaaa", "bbbbbb"])
+    monkeypatch.setattr(app_service.secrets, "token_hex", lambda _n: next(suffixes))
+
+    name = await app_service._unique_username(db_async, "kezia@example.com")
+
+    assert name == "kezia_bbbbbb"

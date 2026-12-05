@@ -43,25 +43,20 @@ SUGGESTION_COUNT = 5
 
 _FORMAT = re.compile(r"^[a-z][a-z0-9._]{2,29}$")
 
-#: Names nobody may choose, as the whole name or as one dot/underscore-separated
-#: part (``support.team``, ``barrels_support``). Digit and letter look-alikes are folded
-#: first (see ``_variants``).
+#: Generic words nobody may choose as the whole name (``me``, ``info``, ``root``).
+#: Only the whole name is refused, so ordinary names such as ``mallory.me``,
+#: ``tom_help`` or ``ann.hr`` stay available. Look-alikes are folded first.
 RESERVED: frozenset[str] = frozenset(
     {
         "abuse",
         "access",
         "account",
         "accounts",
-        "admin",
-        "administrator",
         "airport",
         "anonymous",
         "api",
         "auth",
         "babydoll",
-        "barrels",
-        "barrelsgd",
-        "billing",
         "bookings",
         "cms",
         "contact",
@@ -69,12 +64,10 @@ RESERVED: frozenset[str] = frozenset(
         "docs",
         "elections",
         "events",
-        "finance",
         "gaa",
         "gms",
         "grenada",
         "help",
-        "hostmaster",
         "hr",
         "info",
         "login",
@@ -82,61 +75,65 @@ RESERVED: frozenset[str] = frozenset(
         "mail",
         "mbia",
         "me",
-        "moderator",
-        "noreply",
         "null",
-        "official",
         "owner",
-        "payroll",
-        "postmaster",
         "printix",
         "root",
-        "security",
         "signal",
         "signin",
         "signup",
+        "team",
+        "undefined",
+        "user",
+        "users",
+        "weather",
+        "www",
+    }
+)
+
+#: Words that pass for staff or the platform. Refused whole and as a dot/underscore
+#: part, with trailing digits ignored (``support.team``, ``barrels_support``,
+#: ``gms.admin``, ``admin1``).
+STAFF_WORDS: frozenset[str] = frozenset(
+    {
+        "admin",
+        "administrator",
+        "barrels",
+        "barrelsgd",
+        "billing",
+        "finance",
+        "helpdesk",
+        "hostmaster",
+        "moderator",
+        "noreply",
+        "official",
+        "payroll",
+        "postmaster",
+        "security",
         "staff",
         "stripe",
         "superuser",
         "support",
         "system",
-        "team",
-        "undefined",
-        "user",
-        "users",
         "webmaster",
-        "weather",
         "wipay",
-        "www",
     }
 )
 
-#: Longer names that also may not start or end a username (``admin1``, ``sysadmin``,
-#: ``supportdesk``): the ones people use to pass for Barrels or its staff. Short words
-#: such as ``me`` or ``team`` are only refused whole or as a separated part, or
-#: ordinary names would be caught.
+#: The long, distinctive subset that may not start or end a name either
+#: (``sysadmin``, ``admin_joe``, ``barrelsfan``). Words like ``support`` or
+#: ``billing`` are not here: ``supporter`` and ``billingsley`` are ordinary names.
 IMPERSONATION: frozenset[str] = frozenset(
     {
         "admin",
         "administrator",
-        "babydoll",
         "barrels",
         "barrelsgd",
-        "billing",
-        "elections",
-        "finance",
         "hostmaster",
         "moderator",
-        "official",
-        "payroll",
         "postmaster",
-        "printix",
-        "security",
-        "stripe",
         "superuser",
-        "support",
         "webmaster",
-        "wipay",
     }
 )
 
@@ -175,7 +172,7 @@ def is_reserved(name: str) -> bool:
         compact = variant.replace(".", "").replace("_", "")
         parts = {p for p in re.split(r"[._]", variant) if p}
         parts |= {_TRAILING_DIGITS.sub("", p) for p in parts}
-        if compact in RESERVED or parts & RESERVED:
+        if compact in RESERVED or compact in STAFF_WORDS or parts & STAFF_WORDS:
             return True
         if any(
             compact.startswith(word) or compact.endswith(word) for word in IMPERSONATION

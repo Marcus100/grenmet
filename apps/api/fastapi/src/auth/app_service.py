@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -174,10 +174,10 @@ async def _unique_username(session: AsyncSession, email: str) -> str:
         base = "member"
     for _ in range(5):
         candidate = f"{base}_{secrets.token_hex(3)}"
-        taken = await session.scalar(
-            select(User.id).where(func.lower(User.username) == candidate)
+        unavailable = await usernames.unavailable_names(
+            session, {candidate}, user_id=uuid.uuid4(), now=utc_now()
         )
-        if taken is None and not usernames.is_reserved(candidate):
+        if not unavailable and not usernames.is_reserved(candidate):
             return candidate
     return f"member_{uuid.uuid4().hex[:12]}"
 
