@@ -14,7 +14,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 | Secret validation | FastAPI rejects weak/default deployment secrets for non-local environments in `apps/api/fastapi/src/config.py`. |
 | HTTPS | Traefik terminates TLS with Let's Encrypt on ports 80/443 and redirects HTTP to HTTPS. |
 | Dashboard protection | The Traefik dashboard has no public route: it is served on an internal entrypoint published on `127.0.0.1:8080` only (SSH tunnel) and still asks for `USERNAME`/`HASHED_PASSWORD`. Staging Adminer uses its own `ADMINER_BASIC_AUTH_USERS`. |
-| CORS | FastAPI only enables CORS when `BACKEND_CORS_ORIGINS` or `FRONTEND_HOST` is configured. Allowed methods and headers are explicit. |
+| CORS | FastAPI only enables CORS when `BACKEND_CORS_ORIGINS` or `FRONTEND_HOST` is configured. Allowed methods and headers are explicit (`cors_options` in `src/main.py`): `Authorization`, `Content-Type`, `X-Barrels-Organisation` and `Idempotency-Key`. Origins are exact, per environment, never a pattern (`tests/test_browser_app_cors.py`). |
 | Browser session | Web sessions use an opaque token in an `httpOnly`, `SameSite=Lax` cookie. `secure` is enabled when `NODE_ENV=production`. |
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
 | Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
