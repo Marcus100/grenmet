@@ -618,3 +618,65 @@ async def test_a_place_that_cannot_be_given_back_is_logged_without_the_user(
     assert await _in_flight(store) == 1
     assert "will expire" in caplog.text
     assert str(user_id) not in caplog.text
+
+
+class _HangsAfterTransaction(FakeAsyncRedis):
+    """A store that runs the transaction and then never delivers the reply."""
+
+    ran: asyncio.Event
+
+    def pipeline(self, *args: Any, **kwargs: Any) -> Any:
+        pipe: Any = super().pipeline(*args, **kwargs)
+        run = pipe.execute
+
+        async def execute(*inner: Any, **options: Any) -> Any:
+            await run(*inner, **options)
+            self.ran.set()
+            await asyncio.Event().wait()
+
+        pipe.execute = execute
+        return pipe
+
+
+async def test_a_place_taken_as_the_request_is_cancelled_is_given_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Redis may have stored the place when the request is cancelled before the
+    reply is read; the place is then removed, not left to expire."""
+    store = _HangsAfterTransaction()
+    store.ran = asyncio.Event()
+    monkeypatch.setattr(export_slots, "_redis", lambda: store)
+    monkeypatch.setattr(limiter, "enabled", True)
+    taking = asyncio.create_task(export_slots.take(uuid.uuid4()))
+    await asyncio.wait_for(store.ran.wait(), 10)
+    assert await _in_flight(store) == 1
+
+    taking.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await taking
+
+    assert await _in_flight(store) == 0
+
+
+async def test_a_last_batch_that_ends_past_the_time_cap_gets_no_end_line(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Past the cap there is no end line, also when the batch that overran was the
+    last one and every row is in the file."""
+    await _plain_log(db_async, world["ev_a"], 3)
+    monkeypatch.setattr(analytics_module, "EXPORT_BATCH", 2)
+    monkeypatch.setattr(analytics_module, "EXPORT_MAX_SECONDS", 25)
+    # The start, then a reading before each of the two batches: 0, 10, 20. The
+    # reading after the last batch is 30, past the cap.
+    readings = iter(range(0, 1000, 10))
+    monkeypatch.setattr(analytics_module, "_clock", lambda: float(next(readings)))
+    headers = await _headers(db_async, world["org_a"])
+
+    response = await async_client.get(_path(world["ev_a"]), headers=headers)
+
+    assert response.status_code == 200
+    assert _times(response.text) == ["18:00", "18:01", "18:02"]
+    assert analytics_module.END_MARKER_PREFIX not in response.text

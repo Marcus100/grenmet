@@ -517,7 +517,10 @@ async def stream_scans_csv(event_id: uuid.UUID) -> AsyncIterator[str]:
     started = _clock()
     written = 0
     after: tuple[datetime, uuid.UUID] | None = None
+    complete = False
     while True:
+        # Read before every batch and once more before the end line, so a file
+        # that took longer than the cap never ends with it.
         if _clock() - started >= EXPORT_MAX_SECONDS:
             logger.warning(
                 "printix scans export cut short at the time limit: event=%s rows=%s",
@@ -525,6 +528,8 @@ async def stream_scans_csv(event_id: uuid.UUID) -> AsyncIterator[str]:
                 written,
             )
             return
+        if complete:
+            break
         room = EXPORT_MAX_ROWS - written
         # One row more than the cap allows shows that the log has outgrown it.
         limit = min(EXPORT_BATCH, room + 1)
@@ -555,6 +560,5 @@ async def stream_scans_csv(event_id: uuid.UUID) -> AsyncIterator[str]:
                 written,
             )
             return
-        if len(rows) < limit:
-            break
+        complete = len(rows) < limit
     yield end_marker(written)

@@ -124,6 +124,11 @@ async def take(user_id: uuid.UUID) -> str | None:
             "Printix export counter unavailable; counting downloads in this process"
         )
         return _take_local(user_id, now, keep)
+    except BaseException:
+        # Cancelled, perhaps after Redis stored the place and before its reply
+        # was read: nothing else knows this place, so remove it here.
+        await give_back(user_id, place)
+        raise
     if int(open_now) > EXPORTS_IN_FLIGHT:
         await give_back(user_id, place)
         raise _refuse()
