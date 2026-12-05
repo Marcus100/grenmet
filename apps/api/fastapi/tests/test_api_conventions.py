@@ -5,8 +5,17 @@ allowlist to make a new route pass; change the route instead.
 """
 
 import ast
+import inspect
 import re
+import textwrap
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from pathlib import Path
+from typing import Any, get_args, get_origin, get_type_hints
+
+from fastapi.dependencies.models import Dependant
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.main import app
@@ -170,4 +179,306 @@ def test_application_code_raises_typed_app_exceptions() -> None:
     assert found == RAW_HTTP_EXCEPTION_ALLOWED, (
         "Raise a typed AppException (src/exceptions.py) instead of HTTPException: "
         f"{found}"
+    )
+
+
+# --- Streamed bodies do not hold a database session (#2599) -------------------
+#
+# A session from a ``yield`` dependency closes only after the whole response is
+# sent, so a route that streams a body or sends a file must give every session
+# of the request back first: ``await release_before_streaming(...)`` from
+# ``src/streaming.py``, naming each session, after its database work.
+#
+# What this guard checks, by reading each route function: every session the
+# request opens is a parameter of the route, is passed to
+# ``release_before_streaming``, and is not named again on a later line.
+#
+# What it does not see (review these by hand; the behaviour tests in
+# ``tests/test_stream_releases_session.py`` cover the converted routes):
+# - a session reached another way: inside a context object, opened by hand
+#   with a session factory, or from a dependency with caching switched off;
+# - a helper that keeps a session it was given earlier and reads from it during
+#   the body, and helpers two calls away from the route that build the body;
+# - order across branches and loops: only line order is compared, so a release
+#   in one branch does not excuse a use further down in another, and a use
+#   higher up inside a loop is not noticed;
+# - sub-applications mounted on the app (only its own API routes are walked);
+# - a large ``Response`` built in memory: it is not streamed, but its session is
+#   still held while a slow client reads it.
+
+#: Response classes whose body is sent over time, not from memory in one piece.
+STREAMED_BODIES = (StreamingResponse, FileResponse)
+STREAMED_BODY_NAMES = {body.__name__ for body in STREAMED_BODIES}
+RELEASE = "release_before_streaming"
+
+#: Routes that read from the session while the body is sent, so they keep it for
+#: the whole download. Each entry says why, what bounds the time it is held and
+#: what does not. Never add a route here to make it pass: finish the database
+#: work, release, then stream.
+SESSION_HELD_WHILE_STREAMING = {
+    ("GET", "/api/v1/printix/org/events/{event_id}/scans/export"): (
+        "reads the scans in batches as it writes the CSV. Each fetch is limited "
+        "by the 60 s statement timeout and a client that stalls is cut off by "
+        "the 300 s idle-in-transaction timeout, but a slow, steady client is not "
+        "bounded: it holds the connection for its whole download (at most "
+        "200,000 rows, six downloads a minute). #2700 converts it to short-lived "
+        "batches; remove this entry then"
+    ),
+}
+
+_SRC = Path(__file__).resolve().parents[1] / "src"
+
+
+def _called(node: ast.AST) -> set[str]:
+    """Names of everything called inside ``node`` (``f()`` and ``module.f()`` alike)."""
+    names = set()
+    for call in ast.walk(node):
+        if isinstance(call, ast.Call):
+            if isinstance(call.func, ast.Name):
+                names.add(call.func.id)
+            elif isinstance(call.func, ast.Attribute):
+                names.add(call.func.attr)
+    return names
+
+
+def _functions(tree: ast.AST) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield node
+
+
+def _takes_session(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    arguments = function.args
+    return any(
+        argument.annotation is not None
+        and "Session" in ast.unparse(argument.annotation)
+        for argument in (
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+        )
+    )
+
+
+def _body_builders() -> dict[tuple[str, str], bool]:
+    """Every function in ``src`` that builds a streamed body: (file, name) -> takes a session."""
+    found = {}
+    for path in sorted(_SRC.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for function in _functions(tree):
+            if _called(function) & STREAMED_BODY_NAMES:
+                key = (path.relative_to(_SRC.parent).as_posix(), function.name)
+                found[key] = _takes_session(function)
+    return found
+
+
+def _endpoint(route: RouteContext) -> Callable[..., Any]:
+    assert route.endpoint is not None
+    endpoint: Callable[..., Any] = inspect.unwrap(route.endpoint)
+    return endpoint
+
+
+def _endpoint_key(route: RouteContext) -> tuple[str, str]:
+    endpoint = _endpoint(route)
+    file = Path(inspect.getfile(endpoint)).resolve()
+    return file.relative_to(_SRC.parent).as_posix(), endpoint.__name__
+
+
+def _endpoint_tree(route: RouteContext) -> ast.AST:
+    return ast.parse(textwrap.dedent(inspect.getsource(_endpoint(route))))
+
+
+def _api_routes() -> list[RouteContext]:
+    """Every API route of the application whose function lives in ``src``."""
+    return [
+        route
+        for route in iter_route_contexts(app.routes)
+        if isinstance(route.original_route, APIRoute)
+        and route.endpoint is not None
+        and Path(inspect.getfile(_endpoint(route))).resolve().is_relative_to(_SRC)
+    ]
+
+
+def _sends_streamed_body(route: RouteContext, builder_names: set[str]) -> bool:
+    endpoint = _endpoint(route)
+    declared = route.response_class
+    return (
+        (isinstance(declared, type) and issubclass(declared, STREAMED_BODIES))
+        or route.is_sse_stream
+        or route.is_json_stream
+        or inspect.isasyncgenfunction(endpoint)
+        or inspect.isgeneratorfunction(endpoint)
+        or bool(_called(_endpoint_tree(route)) & (STREAMED_BODY_NAMES | builder_names))
+    )
+
+
+def _opens_session(call: Callable[..., Any] | None) -> bool:
+    """True for a ``yield`` dependency that hands out a database session."""
+    if call is None or not inspect.isasyncgenfunction(inspect.unwrap(call)):
+        return False
+    returns = get_type_hints(inspect.unwrap(call)).get("return")
+    return get_origin(returns) in {AsyncGenerator, AsyncIterator} and any(
+        isinstance(yielded, type) and issubclass(yielded, AsyncSession)
+        for yielded in get_args(returns)[:1]
+    )
+
+
+def _session_dependencies(dependant: Dependant) -> Iterator[Dependant]:
+    for dependency in dependant.dependencies:
+        if _opens_session(dependency.call):
+            yield dependency
+        yield from _session_dependencies(dependency)
+
+
+def _is_release(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    function = node.func
+    called = (
+        function.id
+        if isinstance(function, ast.Name)
+        else function.attr
+        if isinstance(function, ast.Attribute)
+        else None
+    )
+    return called == RELEASE
+
+
+def _releases(tree: ast.AST) -> dict[str, tuple[int, int]]:
+    """Each name passed to ``release_before_streaming`` and where its last such call ends."""
+    ends: dict[str, tuple[int, int]] = {}
+    for call in ast.walk(tree):
+        if not _is_release(call):
+            continue
+        assert isinstance(call, ast.Call)
+        end = (call.end_lineno or call.lineno, call.end_col_offset or 0)
+        for argument in call.args:
+            if isinstance(argument, ast.Name):
+                ends[argument.id] = max(end, ends.get(argument.id, end))
+    return ends
+
+
+def _used_after_release(tree: ast.AST, names: set[str]) -> dict[str, int]:
+    """Session names read again after their last release: name -> first such line.
+
+    A statement on a released session takes a new connection and keeps it for
+    the body, which is the thing the release was for."""
+    ends = _releases(tree)
+    late: dict[str, int] = {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Name)
+            and node.id in names
+            and node.id in ends
+            and (node.lineno, node.col_offset) > ends[node.id]
+        ):
+            late[node.id] = min(node.lineno, late.get(node.id, node.lineno))
+    return late
+
+
+def _session_problem(route: RouteContext) -> str | None:
+    """Why this streaming route still holds a session during its body, or None."""
+    opened = {
+        dependency.call
+        for dependency in _session_dependencies(route.dependant)
+        if dependency.call is not None
+    }
+    if not opened:
+        return None
+    #: The route's own session parameters. FastAPI gives one request the same
+    #: session wherever a dependency asks for it (unless caching is off).
+    own = {
+        dependency.call: dependency.name
+        for dependency in route.dependant.dependencies
+        if dependency.call in opened and dependency.use_cache and dependency.name
+    }
+    hidden = sorted(call.__name__ for call in opened - set(own))
+    if hidden:
+        return (
+            f"a dependency opens a session the route cannot close ({hidden}): "
+            "declare it as a parameter and release it"
+        )
+    tree = _endpoint_tree(route)
+    names = set(own.values())
+    unreleased = sorted(names - set(_releases(tree)))
+    if unreleased:
+        return f"does not pass {unreleased} to {RELEASE}() before the body"
+    late = _used_after_release(tree, names)
+    if late:
+        return (
+            f"uses {sorted(late)} after {RELEASE}(), which takes a new connection "
+            "for the body: move the release below the last database call"
+        )
+    return None
+
+
+def _streaming_route_problems() -> dict[tuple[str, str], str]:
+    builder_names = {name for _, name in _body_builders()}
+    problems = {}
+    for route in _api_routes():
+        if not _sends_streamed_body(route, builder_names):
+            continue
+        problem = _session_problem(route)
+        if problem is not None:
+            for method in sorted((route.methods or set()) - {"HEAD", "OPTIONS"}):
+                problems[(method, route.path_format or "")] = problem
+    return problems
+
+
+def test_streaming_guard_sees_the_known_streaming_routes() -> None:
+    """The detector below is only worth something if it finds these."""
+    builder_names = {name for _, name in _body_builders()}
+    found = {
+        route.path_format
+        for route in _api_routes()
+        if _sends_streamed_body(route, builder_names)
+    }
+    assert {
+        "/api/v1/wxwatch/assets/{asset_id}",
+        "/api/v1/wxwatch/images/{storage_path}",
+        "/api/v1/wxwatch/public/images/{image_id}",
+        "/api/v1/printix/org/events/{event_id}/scans/export",
+    } <= found
+
+
+def test_streamed_bodies_release_their_database_sessions_first() -> None:
+    """Each route with a streamed body passes every session it opens to
+    ``release_before_streaming`` and does not name one again on a later line.
+
+    This reads the route function only. It does not follow a session into
+    helpers or context objects, does not understand branches or loops (line
+    order only), and sees neither mounted sub-applications nor large in-memory
+    ``Response`` bodies; the list is at the top of this section."""
+    problems = {
+        route: problem
+        for route, problem in _streaming_route_problems().items()
+        if route not in SESSION_HELD_WHILE_STREAMING
+    }
+    assert problems == {}, (
+        "A streamed or file response keeps its database connection until the "
+        "client has the whole body. Finish the database work, then "
+        f"`await {RELEASE}(<every session>)` (src/streaming.py) before returning "
+        f"the response: {problems}"
+    )
+
+
+def test_streaming_session_allowlist_only_shrinks() -> None:
+    stale = set(SESSION_HELD_WHILE_STREAMING) - set(_streaming_route_problems())
+    assert stale == set(), (
+        f"Remove converted routes from SESSION_HELD_WHILE_STREAMING: {stale}"
+    )
+
+
+def test_helpers_that_build_a_streamed_body_take_no_session() -> None:
+    """A helper builds the response after the database work, from plain values,
+    so the route can release its sessions between the two steps."""
+    endpoints = {_endpoint_key(route) for route in _api_routes()}
+    offenders = sorted(
+        f"{file}::{name}"
+        for (file, name), takes_session in _body_builders().items()
+        if takes_session and (file, name) not in endpoints
+    )
+    assert offenders == [], (
+        "Split the database read from the response: read first, let the route "
+        f"call {RELEASE}(), then build the body without a session: {offenders}"
     )

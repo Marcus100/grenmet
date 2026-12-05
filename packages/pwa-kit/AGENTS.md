@@ -12,7 +12,9 @@ Traveler, mostly for GAA and later for other companies.
   - `feedback.ts`: success and failure sounds (Web Audio, unlocked by a tap)
     and vibration where the phone allows it (not iPhone).
   - `wake-lock.ts`: keeps the screen on while the app is in use.
-  - `install.ts`: which install advice a phone gets.
+  - `install.ts`, `install-state.ts`, `install-prompt.ts`: which install
+    advice a phone gets, when the hint may show, and Chrome's held prompt
+    (see "Install hint" below).
   - `barcode-reader.ts`, `zxing-library.ts`: the phone's own barcode reader
     where it reads every wanted format (Android), otherwise the bundled
     WebAssembly reader (iPhone).
@@ -23,8 +25,8 @@ Traveler, mostly for GAA and later for other companies.
     `src/lib/report-error.ts`.
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
-  - `install-hint.tsx`: Chrome's Install button, or the steps on iPhone and
-    other browsers; nothing once installed.
+  - `install-hint.tsx`: the offer to install, shown only after the app has
+    been useful (see "Install hint" below).
   - `sheet.tsx`: the draggable bottom sheet (Vaul). Contents are created
     afresh on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
@@ -41,6 +43,41 @@ Traveler, mostly for GAA and later for other companies.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
+
+## Install hint
+
+Owner decision, 4 Dec 2026 (#2585): apps offer installing only after a moment
+of value, never on first load and never blocking.
+
+- The app calls `markInstallValue(appId)` at its moment (first sale, first
+  admitted ticket) and renders `<InstallHint appId title benefit />` in the
+  page, below the screen's main action. `afterVisits={3}` adds "from the
+  third visit" for an app with no such moment (openings within
+  `INSTALL_VISIT_GAP_MINUTES`, 30, are one visit).
+- `fromFirstLoad` shows it with no moment of value. Only for an app whose
+  one safe place to offer installing is before it is set up (the Printix
+  scanner's pairing screen). Every other app leaves it out; the default
+  never shows on a first load.
+- "Not now" snoozes: `INSTALL_FIRST_SNOOZE_DAYS` (14) the first time,
+  `INSTALL_REPEAT_SNOOZE_DAYS` (90) every time after. Cancel in Chrome's own
+  prompt counts as a "Not now". A snooze with more than 90 days plus
+  `INSTALL_CLOCK_MARGIN_DAYS` (7) left was set under a wrong clock and
+  counts as over; inside that it is kept. A "Not now" in another tab hides
+  the hint here too (`storage` event).
+- State is one `localStorage` key per app, `pwa-kit.install.<appId>`: a yes
+  or no, two counts and two times, nothing personal. Every read and write is
+  in try/catch. A browser that refuses storage never sees the hint (it could
+  not remember a "Not now").
+- Chrome (Android, desktop): one Install button on the held
+  `beforeinstallprompt` event, used once. `install-prompt.ts` listens from
+  first import because the event fires long before the hint may show. No
+  event, no hint. iPhone and iPad: the two steps with pictures. Installed
+  (`display-mode: standalone` or `navigator.standalone`): nothing.
+- It is a labelled region in the page: no overlay, no focus trap, no fixed
+  position. It never takes focus; when it closes with the focus on one of
+  its buttons, the focus goes to the nearest shown control before it, if
+  there is one.
+  Tests control `Date` only; no timers or sleeps.
 
 ## Colours
 

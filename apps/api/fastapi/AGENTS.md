@@ -244,7 +244,7 @@ payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
 
 ## Testing
 
-**Prefer async for new tests.** Use `async_client` and `db_async` fixtures from `conftest.py`.
+**Prefer async for new tests.** Use `async_client` and `db_async` from `conftest.py`, never a sync `TestClient` or the legacy sync `client` and `db` fixtures.
 
 ```python
 @pytest.mark.asyncio
@@ -269,7 +269,6 @@ async def test_create_leave_request(
   separate-database domain without its database). It found the unbounded
   `page` overflow fixed in `src/pagination.py`; bound every numeric query
   parameter (`le=`) so input never reaches PostgreSQL out of range.
-- The sync `client` and `db` fixtures are legacy — don't add new tests that use them.
 - Claude Code cloud session? `scripts/agents/cloud-bootstrap.sh` (a SessionStart hook) has already started Postgres and Redis on `localhost`, synced `fast-back` and `gms-ingest`, and exported `POSTGRES_SERVER`, `REDIS_URL` and `WXPRODUCTS_DATABASE_URL`, so `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest …` works as is. Run it by hand if a session started without it. Sync both packages (`--package fast-back --package gms-ingest`) or the NHC tests fail with `No module named 'gms_ingest'`.
 - Format only the files you own (`ruff format <files>`, `pnpm exec ultracite fix <files>`); a bare `ruff format src alembic` rewrites unrelated migrations.
 - Anything the default seed creates (`init_db_async`, for example the public sites `barrels` and `signal`) exists only after the `db_async` fixture runs. A test that posts to the API without `db_async` sees an empty database; add `@pytest.mark.usefixtures("db_async")`.
@@ -354,11 +353,11 @@ database.
 | `time.sleep(...)` inside `async def` | Use `await asyncio.sleep(...)` |
 | `from jose import jwt` | `import jwt` (PyJWT) |
 | Inline `Depends(fn)` in route signature | Define a named `Annotated` alias in `dependencies.py` |
-| Route returning a DB model without `response_model` set | Always set `response_model` to a `Public` schema — internal DB fields leak otherwise |
+| Route returning a DB model without `response_model` | Set a `Public` `response_model`, or internal DB fields leak |
 | Catching `Exception` around route logic | Catch the specific class; let global handlers run |
 | Adding domain config to global `Settings` | Create a domain `BaseSettings` subclass |
-| New test using sync `TestClient` | Use `async_client` fixture |
 | Mocking `AsyncSession` in tests | Use `db_async` fixture (real DB) + `dependency_overrides` for auth |
+| Streaming a body or file with a session open | `release_before_streaming` first (`src/streaming.py`) |
 
 ## OpenAPI contract conventions
 

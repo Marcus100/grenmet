@@ -590,6 +590,11 @@ test("the upgrade workflow passes every secret render-env.py requires, and the v
     "CORE_PRIVATE_IP",
   ])
     assert.ok(WORKFLOW.includes(`${name}: \${{ vars.${name} }}`), name);
+  // A production render is refused without the bot check (#2665).
+  for (const name of ["TURNSTILE_ENABLED", "TURNSTILE_EMERGENCY_OFF"])
+    assert.ok(WORKFLOW.includes(`${name}: \${{ vars.${name} }}`), name);
+  for (const name of ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"])
+    assert.ok(WORKFLOW.includes(`${name}: \${{ secrets.${name} }}`), name);
   assert.doesNotMatch(WORKFLOW, SHELL_PGDATA_VOLUME);
   assert.ok(WORKFLOW.includes("clear-marker) mode=(--clear-marker) ;;"));
   assert.ok(

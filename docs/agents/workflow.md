@@ -163,6 +163,8 @@ Every PR, in this order:
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
 
+`node scripts/agents/land.mjs <num> --gate` reads steps 0 to 3 for one PR: a verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) from the head, CI and the `Security review:` line, then the review gate's result on a `Gate:` line. `--merge` runs that gate itself and merges, pinned to the head, only when the verdict is `READY` and the gate passes or fails solely on the two exceptions this page states (the advisory cross-family record; agent-rules files reported as exit 3). `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`).
+
 ### Review layers
 
 Each layer checks something the others miss, and every result lives on GitHub,

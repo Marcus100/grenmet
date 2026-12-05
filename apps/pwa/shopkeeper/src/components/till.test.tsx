@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
+import { installStateKey } from "@barrelsgd/pwa-kit/lib/install-state";
 import {
   act,
   cleanup,
@@ -10,6 +12,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RECEIPT_MAY_DIFFER, Till } from "@/components/till";
+import { INSTALL_APP_ID } from "@/lib/install-id";
 import { parseLogin, ShopSession } from "@/lib/session";
 import {
   countCalls,
@@ -211,10 +214,14 @@ function bodyOf(spy: ReturnType<typeof routeFetch>, key: string) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  // A completed sale marks this browser for the install hint; start each test clean.
+  window.localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  // A browser install prompt left waiting by one test must not reach the next.
+  takeInstallPrompt();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -466,6 +473,96 @@ describe("selling", () => {
     expect(
       screen.queryByRole("button", { name: "Share receipt" })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("the install hint", () => {
+  const INSTALL_REGION = { name: "Install Shop Keeper" };
+
+  /** Chrome offers its install prompt. Returns the prompt, to count its calls. */
+  function browserOffersInstall() {
+    const prompt = vi.fn(async () => undefined);
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("beforeinstallprompt"), { prompt })
+      );
+    });
+    return prompt;
+  }
+
+  /** One carton of milk, paid with the exact cash, up to its receipt. */
+  async function sellMilk() {
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+  }
+
+  it("is nowhere while selling, before any sale is complete", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    browserOffersInstall();
+    openTill();
+
+    await tap(MILK_1L);
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    await tap(CHARGE);
+    await screen.findByRole("button", { name: "Complete sale" });
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    // Looking for the hint writes nothing: localStorage is still empty.
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("shows under the first receipt, where Complete sale no longer is", async () => {
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(201, receipt()),
+    });
+    const prompt = browserOffersInstall();
+    openTill();
+    await sellMilk();
+
+    const hint = await screen.findByRole("region", INSTALL_REGION);
+    expect(hint).toHaveTextContent(
+      "Add Shop Keeper to your home screen to open it in one tap."
+    );
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+    const buttons = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(buttons.indexOf("Install")).toBeGreaterThan(
+      buttons.indexOf("New sale")
+    );
+    // The one thing kept outside this tab: the hint's own small record.
+    expect(Object.keys(window.localStorage)).toEqual([
+      installStateKey(INSTALL_APP_ID),
+    ]);
+
+    fireEvent.click(within(hint).getByRole("button", { name: "Install" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    // The hint is beside the sale, not part of it: one sale was sent.
+    expect(countCalls(spy, SALES)).toBe(1);
+  });
+
+  it("stays away under the next receipt after Not now", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    browserOffersInstall();
+    openTill();
+    await sellMilk();
+
+    const hint = await screen.findByRole("region", INSTALL_REGION);
+    const notNow = within(hint).getByRole("button", { name: "Not now" });
+    notNow.focus();
+    fireEvent.click(notNow);
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    // The focus is handed to the control before the hint, not dropped.
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
+    // The receipt and its way on are untouched.
+    expect(screen.getByText("Receipt 7")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New sale" }));
+    await sellMilk();
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
   });
 });
 

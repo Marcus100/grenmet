@@ -280,6 +280,11 @@ services:
       TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       AUTH_TURNSTILE_SECRET_KEY: ${AUTH_TURNSTILE_SECRET_KEY:-}
+      # Production emergency switch (#2665). Off unless the GitHub environment
+      # variable TURNSTILE_EMERGENCY_OFF is true (render-env.py): production then
+      # deploys and reports ready without the bot check requirement. It does not
+      # switch any form's check off.
+      TURNSTILE_EMERGENCY_OFF: ${TURNSTILE_EMERGENCY_OFF:-false}
       # Events ticket claim bot check (#2349). Off unless the GitHub environment
       # variable EVENTS_TURNSTILE_ENABLED is true (render-env.py); it uses
       # TURNSTILE_SECRET_KEY and needs web-events' NEXT_PUBLIC_TURNSTILE_SITE_KEY.

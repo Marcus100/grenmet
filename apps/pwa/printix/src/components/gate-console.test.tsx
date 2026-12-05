@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GateConsole } from "@/components/gate-console";
+import { INSTALL_APP_ID } from "@/lib/install-id";
 import { type ScanAnswer, submitScan } from "@/lib/scan-api";
 import { API_ORIGIN, OFFLINE_LIST, SECRET, SUMMARY } from "@/test/fixtures";
 
@@ -24,6 +26,11 @@ vi.mock("@/lib/scan-api", async (importOriginal) => {
   };
 });
 
+import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
+import {
+  installStateKey,
+  markInstallValue,
+} from "@barrelsgd/pwa-kit/lib/install-state";
 import Dexie from "dexie";
 import {
   readOfflineList,
@@ -81,6 +88,8 @@ const listMock = vi.mocked(readOfflineList);
 const sendMock = vi.mocked(sendOfflineAdmissions);
 
 beforeEach(async () => {
+  // The install tests below mark this browser; start each test clean.
+  localStorage.clear();
   await Dexie.delete("printix-offline");
   submitMock.mockReset();
   readMock.mockReset();
@@ -92,6 +101,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  // A browser install prompt left waiting by one test must not reach the next.
+  takeInstallPrompt();
   vi.restoreAllMocks();
 });
 
@@ -240,6 +251,102 @@ describe("checking a ticket", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unpair this phone" }));
     await waitFor(() => expect(onUnpair).toHaveBeenCalledTimes(1));
   });
+});
+
+describe("install hint", () => {
+  // The scanning screen works a live gate: nothing may appear on it or move
+  // its controls. The scanner's install offer lives on the pairing screen only
+  // (pairing-screens.test.tsx).
+  const INSTALL_CARD = { name: "Install the scanner", hidden: true };
+  const IPHONE =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
+  const IPAD =
+    "Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
+  /** Chrome offers its install prompt, as it does on Android and desktop. */
+  function onAndroidWithInstallReady() {
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("beforeinstallprompt"), {
+          prompt: vi.fn(async () => undefined),
+        })
+      );
+    });
+  }
+
+  function onIphone() {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+  }
+
+  function onIpad() {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPAD);
+  }
+
+  function noInstallCard() {
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Install", hidden: true })
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Not now", hidden: true })
+    ).toBeNull();
+  }
+
+  it.each([
+    [
+      "Android, with the browser's install prompt ready",
+      onAndroidWithInstallReady,
+    ],
+    ["iPhone", onIphone],
+    ["iPad", onIpad],
+  ])(
+    "shows no install card at the gate on %s, before, during or after an admitted ticket",
+    async (_name, platform) => {
+      platform();
+      answerWith({
+        kind: "checked",
+        result: { outcome: "admitted", printed_number: "042" },
+      });
+      renderConsole();
+      await screen.findByRole("heading", { name: SUMMARY.event.name });
+      noInstallCard();
+
+      checkTyped("042");
+      await screen.findByRole("heading", { name: "Admitted" });
+      // While the verdict is open.
+      noInstallCard();
+
+      await waitFor(
+        () =>
+          expect(
+            screen.queryByRole("heading", { name: "Admitted" })
+          ).toBeNull(),
+        { timeout: 3000 }
+      );
+      noInstallCard();
+      // Admitting a ticket leaves the install hint's record alone.
+      expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
+    }
+  );
+
+  it.each([
+    [
+      "Android, with the browser's install prompt ready",
+      onAndroidWithInstallReady,
+    ],
+    ["iPhone", onIphone],
+    ["iPad", onIpad],
+  ])(
+    "shows no install card at the gate on %s, even in a browser already marked for the hint",
+    async (_name, platform) => {
+      markInstallValue(INSTALL_APP_ID);
+      platform();
+      renderConsole();
+      await screen.findByRole("heading", { name: SUMMARY.event.name });
+      noInstallCard();
+    }
+  );
 });
 
 describe("offline", () => {
