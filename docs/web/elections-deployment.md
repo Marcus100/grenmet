@@ -13,7 +13,7 @@ legacy host until the exit plan removes it ([exit plan](../operations/vercel-exi
 
 | Setting | Value |
 | --- | --- |
-| Repository | `Marcus100/grenmet` |
+| Repository | `barrelsgd/grenmet` |
 | Root directory | repository root |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-elections...' && pnpm --filter '@barrelsgd/web-elections^...' run --if-present build && pnpm --filter @barrelsgd/web-elections build` |
 | Build output directory | `apps/web/elections/out` |
@@ -34,7 +34,7 @@ date and needs no rebuild schedule. See `src/lib/browser-today.ts`.
 
 | Setting | Value |
 | --- | --- |
-| Repository | `Marcus100/grenmet` |
+| Repository | `barrelsgd/grenmet` |
 | Project name | `elections-grenada` |
 | Root directory | `apps/web/elections` |
 | Framework | Next.js |

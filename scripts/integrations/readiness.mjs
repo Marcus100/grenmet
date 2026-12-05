@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { analyticsStatus } from "./analytics-status.mjs";
 
-const REPOSITORY = "Marcus100/grenmet";
+const REPOSITORY = "barrelsgd/grenmet";
 const ENVIRONMENTS = new Set(["staging", "production"]);
 const CORE_SECRETS = [
   "POSTGRES_USER",

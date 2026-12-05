@@ -223,7 +223,7 @@ export function run(
     },
   });
   const repository =
-    values.repo ?? env.GITHUB_REPOSITORY ?? "Marcus100/grenmet";
+    values.repo ?? env.GITHUB_REPOSITORY ?? "barrelsgd/grenmet";
   if (!REPOSITORY.test(repository)) {
     throw new Error(`Invalid repository: ${repository}`);
   }

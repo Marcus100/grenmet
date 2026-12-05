@@ -89,10 +89,10 @@ holds `weather.gd`, send them this item. See
 
 - **2FA:** **Settings → Password and authentication**. Add a passkey and an
   authenticator app; download recovery codes.
-- **Enforce:** if `Marcus100` is an organization, **Organization settings →
-  Authentication security → Require two-factor authentication**. **Unverified:**
-  whether it is an organization or a personal account; personal accounts have no
-  enforcement setting, only your own 2FA.
+- **Enforce:** the repository lives in the `barrelsgd` organization, so use
+  **Organization settings → Authentication security → Require two-factor
+  authentication** there. Personal accounts have no enforcement setting, only
+  your own 2FA.
 - **Review:** **Settings → Applications** and **Settings → Developer settings →
   Personal access tokens**; delete anything unused.
 - **Token:** Claude Code cloud sessions already reach GitHub through their own

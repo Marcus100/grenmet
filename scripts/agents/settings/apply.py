@@ -56,7 +56,7 @@ CODEX_HOOK = HOME / ".codex" / "hooks" / "require-heavy.mjs"
 PROTECTED = ("dev", "staging", "main")
 
 AUTO_MODE_ALLOW = (
-    "In the Marcus100/grenmet repository and its worktrees (~/grenmet, "
+    "In the barrelsgd/grenmet repository and its worktrees (~/grenmet, "
     "~/worktrees/grenmet/*, ~/grenmet/.claude/worktrees/*): committing, pushing an "
     "agent task branch (feat/*, fix/*, docs/*, chore/*, test/*, perf/*, refactor/*, "
     "ci/*, codex/* and similar task prefixes) to origin including follow-up pushes, "

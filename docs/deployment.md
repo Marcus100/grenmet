@@ -75,8 +75,8 @@ Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 GitHub environment secrets. The workflow deletes that file during cleanup;
 containers still receive their configured runtime secrets.
 
-FastAPI publishes as `ghcr.io/marcus100/grenmet:<tag>`. Web apps use
-`ghcr.io/marcus100/barrelsgd-<app>:<tag>`; see the
+FastAPI publishes as `ghcr.io/barrelsgd/grenmet:<tag>`. Web apps use
+`ghcr.io/barrelsgd/barrelsgd-<app>:<tag>`; see the
 [image inventory](web/deployment.md#docker-images).
 
 ---
@@ -298,7 +298,7 @@ curl -o actions-runner-linux-x64-2.x.x.tar.gz -L https://github.com/actions/runn
 tar xzf ./actions-runner-linux-x64-2.x.x.tar.gz
 
 # Configure — when prompted for labels, enter the environment name exactly
-./config.sh --url https://github.com/Marcus100/grenmet --token YOUR_TOKEN_FROM_GITHUB
+./config.sh --url https://github.com/barrelsgd/grenmet --token YOUR_TOKEN_FROM_GITHUB
 # When asked: "Enter any additional labels (comma separated)"
 # → type:  staging        (for the staging server)
 # → type:  production     (for the production server)

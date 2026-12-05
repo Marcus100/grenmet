@@ -202,7 +202,7 @@ jobs:
     services:
       postgres:
         # Pinned so the mirror (docs/operations/ci-base-images.md) can copy this exact digest.
-        image: ghcr.io/marcus100/base/postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
+        image: ghcr.io/barrelsgd/base/postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: changethis

@@ -27,7 +27,7 @@ import {
 } from "./image-patch-dates.mjs";
 
 const ROOT = new URL("../../", import.meta.url);
-const CONTEXT = { owner: "Marcus100", repository: "Marcus100/grenmet" };
+const CONTEXT = { owner: "barrelsgd", repository: "barrelsgd/grenmet" };
 const MISSING_CONTEXT =
   /GITHUB_REPOSITORY_OWNER and GITHUB_REPOSITORY must be set/u;
 const DIGEST = `sha256:${"ab".repeat(32)}`;
@@ -170,7 +170,7 @@ describe("scanTargets", () => {
     assert.equal(targets.length, releaseImages().size * 2);
     assert.deepEqual(targets[0], {
       key: "api",
-      ref: "ghcr.io/marcus100/grenmet:dev",
+      ref: "ghcr.io/barrelsgd/grenmet:dev",
       scope: "apps/api/fastapi/Dockerfile.prod#runtime",
       name: "api-dev",
     });
@@ -179,7 +179,7 @@ describe("scanTargets", () => {
     );
     assert.equal(
       migrate.ref,
-      "ghcr.io/marcus100/barrelsgd-web-cms-migrate:latest"
+      "ghcr.io/barrelsgd/barrelsgd-web-cms-migrate:latest"
     );
     assert.equal(migrate.scope, "apps/web/cms/Dockerfile#migrate");
     assert.equal(
@@ -191,17 +191,17 @@ describe("scanTargets", () => {
   it("maps promoted digests back to their image", () => {
     const targets = scanTargets({
       ...CONTEXT,
-      digests: `ghcr.io/marcus100/barrelsgd-web-gms@${DIGEST} ghcr.io/marcus100/grenmet@${DIGEST}`,
+      digests: `ghcr.io/barrelsgd/barrelsgd-web-gms@${DIGEST} ghcr.io/barrelsgd/grenmet@${DIGEST}`,
     });
     assert.deepEqual(
       targets.map((item) => [item.key, item.ref, item.name]),
       [
         [
           "web-gms",
-          `ghcr.io/marcus100/barrelsgd-web-gms@${DIGEST}`,
+          `ghcr.io/barrelsgd/barrelsgd-web-gms@${DIGEST}`,
           "web-gms-abababababab",
         ],
-        ["api", `ghcr.io/marcus100/grenmet@${DIGEST}`, "api-abababababab"],
+        ["api", `ghcr.io/barrelsgd/grenmet@${DIGEST}`, "api-abababababab"],
       ]
     );
   });
@@ -214,7 +214,7 @@ describe("scanTargets", () => {
     assert.throws(() =>
       scanTargets({
         ...CONTEXT,
-        digests: "ghcr.io/marcus100/grenmet@sha256:short",
+        digests: "ghcr.io/barrelsgd/grenmet@sha256:short",
       })
     );
     assert.throws(() => scanTargets({ ...CONTEXT, tags: ["bad tag"] }), {
@@ -273,7 +273,7 @@ describe("scanTargets", () => {
     assert.equal(run(["targets", "tags", "staging"], { log, env }), 0);
     assert.equal(
       JSON.parse(lines[0])[0].ref,
-      "ghcr.io/marcus100/grenmet:staging"
+      "ghcr.io/barrelsgd/grenmet:staging"
     );
     assert.throws(() => run(["targets", "digests"], { log, env }), {
       message: "No images to scan",
