@@ -52581,6 +52581,270 @@
         }
       }
     },
+    "/api/v1/subscriptions/admin/lists": {
+      "get": {
+        "tags": [
+          "subscriptions",
+          "subscriptions"
+        ],
+        "summary": "List mailing lists with sign-up counts",
+        "description": "Every mailing list (newsletter, Notify me per app, GMS alerts, site lists), empty ones included, with how many addresses are pending, confirmed and unsubscribed. Counts only, no addresses. Needs `subscriptions.read`.",
+        "operationId": "subscriptionsAdminListMailingLists",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailingLists"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/subscriptions/admin/lists/{list_key}": {
+      "get": {
+        "tags": [
+          "subscriptions",
+          "subscriptions"
+        ],
+        "summary": "Get one mailing list with its counts",
+        "description": "Counts only, no addresses. Needs `subscriptions.read`. 404 for an unknown list.",
+        "operationId": "subscriptionsAdminGetMailingList",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "List Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailingList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscriptions/admin/lists/{list_key}/subscribers": {
+      "get": {
+        "tags": [
+          "subscriptions",
+          "subscriptions"
+        ],
+        "summary": "List the sign-ups of one mailing list",
+        "description": "Sign-ups of one list, newest first, paged in SQL. Without `status` only pending and confirmed rows are returned. Unsubscribed rows never carry an email. Needs `subscriptions.read`; every read is audited as `mailing_list_read` (counts only). 404 for an unknown list.",
+        "operationId": "subscriptionsAdminListMailingListSubscribers",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "List Key"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AdminListSubscriberPropertiesStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminListSubscriber_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/push/vapid-public-key": {
       "get": {
         "tags": [
@@ -90968,6 +91232,119 @@
         "title": "AdminActivation",
         "description": "The operator vouches for the exact address they saw on the account."
       },
+      "AdminListSubscriber": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminListSubscriberPropertiesStatusEnum"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "unsubscribed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unsubscribed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "status",
+          "requested_at",
+          "confirmed_at",
+          "unsubscribed_at"
+        ],
+        "title": "AdminListSubscriber",
+        "description": "One sign-up on a list. ``email`` is null once the address unsubscribed."
+      },
+      "AdminMailingList": {
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "title": "List Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "confirmed": {
+            "type": "integer",
+            "title": "Confirmed"
+          },
+          "unsubscribed": {
+            "type": "integer",
+            "title": "Unsubscribed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "list_key",
+          "name",
+          "pending",
+          "confirmed",
+          "unsubscribed"
+        ],
+        "title": "AdminMailingList",
+        "description": "One mailing list with how many addresses are in each state (admin zone)."
+      },
+      "AdminMailingLists": {
+        "properties": {
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/AdminMailingList"
+            },
+            "type": "array",
+            "title": "Lists"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lists"
+        ],
+        "title": "AdminMailingLists"
+      },
       "AdminOrganisationOption": {
         "properties": {
           "id": {
@@ -127080,6 +127457,42 @@
         ],
         "title": "PageFeedbackCreate"
       },
+      "PaginatedResponse_AdminListSubscriber_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminListSubscriber"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[AdminListSubscriber]"
+      },
       "PaginatedResponse_AdminOrganisationOption_": {
         "properties": {
           "data": {
@@ -155447,6 +155860,14 @@
           "staff"
         ],
         "default": "member"
+      },
+      "AdminListSubscriberPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "confirmed",
+          "unsubscribed"
+        ]
       },
       "AdminPersonDetailPropertiesStatusEnum": {
         "type": "string",

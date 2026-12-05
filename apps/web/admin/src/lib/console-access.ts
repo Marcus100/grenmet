@@ -34,6 +34,7 @@ const SECTION_ACCESS: readonly (readonly [string, SectionAccess])[] = [
   ["/bookings/listings", "bookings.listing.approve"],
   ["/audit", "audit.entries.read"],
   ["/people", "user.read.all"],
+  ["/mailing-lists", "subscriptions.read"],
   ["/roles", "superuser"],
   ["/invoices", "billing.manage"],
   ["/receivables", "billing.manage"],
