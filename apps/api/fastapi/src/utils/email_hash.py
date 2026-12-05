@@ -83,6 +83,18 @@ def hash_account_id(account_id: object, *, pepper: str | None = None) -> str:
     return hmac.new(key, f"account:{account_id}".encode(), hashlib.sha256).hexdigest()
 
 
+def hash_username(username: str, *, pepper: str | None = None) -> str:
+    """Keyed hash of a username, trimmed and lower-cased as a username claim is
+    (``usernames.normalise``), kept for 90 days after its account is deleted so the
+    name can be refused without storing it (#2685). Same key and
+    HMAC-SHA256 as ``hash_email``, over a prefixed input so the spaces cannot collide.
+    Keyed because usernames are short and guessable: a copy of the database alone
+    cannot be checked against a list of names."""
+    key = get_pepper(pepper).encode()
+    message = f"username:{username.strip().lower()}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
 def hash_email_variant(email: str, *, pepper: str | None = None) -> str:
     """``hash_email`` over the variant form: same key, same scheme, coarser input."""
     return hash_email(normalise_email_variant(email), pepper=pepper)

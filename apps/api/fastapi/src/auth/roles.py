@@ -147,7 +147,10 @@ async def ensure_role_deletable(session: AsyncSession, role_id: uuid.UUID) -> No
 
 
 async def delete_role(*, session: AsyncSession, db_role: Role) -> None:
-    """Delete a role. Refuses while any plain link or assignment still holds it."""
+    """Delete a role. Refuses while any plain link or assignment still holds it.
+
+    Writes no audit entry: routes delete through ``admin_service.delete_role``.
+    """
     await ensure_role_deletable(session, db_role.id)
     # Clear the role_permission link rows explicitly — the FK has no cascade.
     await session.refresh(db_role, attribute_names=["permissions"])
