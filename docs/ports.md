@@ -166,7 +166,7 @@ The table above is what Compose routes today. `scripts/ci/check-ports.mjs`
 fails when its hostnames disagree with the ``Host(`<label>.${BASE_DOMAIN}`)``
 rules in `infra/docker/docker-compose.deploy.yml`.
 
-Any other `*.barrels.gd` or `*.staging.barrels.gd` name (`hr`, `salesbus`,
+Any other `*.barrels.gd` or `*.staging.barrels.gd` name (`hr`,
 `janitor`, `developers`, the retired names, unknown names) no longer reaches
 Traefik: since 30 Nov 2026 the Cloudflare "Unbuilt and unknown hosts" redirect
 rule answers it with a 302 to `https://barrels.gd/` at the edge, except
@@ -228,9 +228,9 @@ the Status says so.
   products stay on `barrels.gd`: no per-sector domains.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
-  owner exception; `sales` stays retired. The host moves out of the retired
-  table when the app is built. Until then `salesbus.barrels.gd` and its
-  staging host redirect to the homepage at the Cloudflare edge (302; #1657).
+  owner exception; `sales` stays retired. The host is out of the retired
+  table now that the app is built. Until the Pages project, DNS record and
+  allowlist entry exist, `salesbus.barrels.gd` and its staging host redirect to the homepage at the Cloudflare edge (302; #1657).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -271,7 +271,7 @@ Old CORS lists in `infra/docker/.env.*.example` still name some of them.
 | `gmsadmin.*` | `gms.*` (Met office staff portal) | Retired |
 | `gaa-admin.*` | `gms.*` | Retired |
 | `wxwatch.*`, `wxproducts.*` | modules inside gaa-admin | Retired |
-| `salesbus.*`, `sales.*` | modules inside gaa-admin; ADR-0063 brings `salesbus` back for the Salesbus app (port 3030) when it is built; `sales` stays retired | Retired |
+| `sales.*` | module inside gaa-admin; ADR-0063 brought `salesbus` back as its own app (port 3030), `sales` stays retired | Retired |
 | `hurricane.*` | docs (redirect-only during the rename) | Retired |
 | `spice.*` | retired Spice weather app | Retired |
 | `proxy.*` | retired Hono weather-data proxy (port 4000 range) | Retired |
@@ -302,9 +302,9 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
-- **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, salesbus, sales, hurricane, spice, proxy, grenmet.
+- **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.
 
 ## APIs
