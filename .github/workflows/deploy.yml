@@ -128,6 +128,9 @@ jobs:
           BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
           # Turnstile on the Events ticket claim (#2349). Unset is off.
           EVENTS_TURNSTILE_ENABLED: ${{ vars.EVENTS_TURNSTILE_ENABLED }}
+          # Production emergency switch (#2665): true lets production deploy and report
+          # ready without the bot check requirement. Unset is off; remove it afterwards.
+          TURNSTILE_EMERGENCY_OFF: ${{ vars.TURNSTILE_EMERGENCY_OFF }}
           TELEMETRY_WORKER_HEARTBEAT_URL: ${{ secrets.WORKER_HEARTBEAT_URL }}
           # Cloudflare proxy edge (docs/operations/cloudflare-proxy.md). Unset is off.
           CLOUDFLARE_PROXY_ENABLED: ${{ vars.CLOUDFLARE_PROXY_ENABLED }}

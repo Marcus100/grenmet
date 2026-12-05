@@ -269,12 +269,15 @@ async def test_turnstile_secret_is_required_when_its_switch_is_on(
     if not expected_reasons:
         assert body == {"status": "ready"}
         return
-    assert set(body) == {"detail"}
+    # The probe is anonymous: the answer names no setting (#2665 review).
+    assert body == {"detail": "Not ready"}
+    # The reasons stay available to the code: names only, never a secret value,
+    # and no other switch than the ones that are on.
+    reasons = "; ".join(turnstile.missing_secret_settings())
     for reason in expected_reasons:
-        assert reason in body["detail"]
-    # Names only: no secret value, and no other switch than the ones that are on.
-    assert "auth-value-not-to-leak" not in body["detail"]
-    assert "TURNSTILE_SECRET_KEY" in body["detail"]
+        assert reason in reasons
+    assert "auth-value-not-to-leak" not in reasons
+    assert "TURNSTILE_SECRET_KEY" in reasons
 
 
 @pytest.mark.asyncio
@@ -288,7 +291,10 @@ async def test_a_blank_turnstile_secret_counts_as_missing(
     response = Response()
     body = await ready(db_async, response)
     assert response.status_code == 503, body
-    assert "TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY" in body["detail"]
+    assert body == {"detail": "Not ready"}
+    assert turnstile.missing_secret_settings() == [
+        "TURNSTILE_ENABLED needs TURNSTILE_SECRET_KEY"
+    ]
 
 
 @pytest.mark.asyncio
