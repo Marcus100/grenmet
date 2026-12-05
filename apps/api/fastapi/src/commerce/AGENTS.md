@@ -42,6 +42,7 @@
 - A stop names an `org.contact` of the same organisation or is free text (`label` always kept). One run per route per Grenada date (`POST /runs` again returns it, 200). One visit per stop per run (409).
 - Visits: client `id`; same body (SHA-256 of the canonical body plus run) returns the stored visit (200), different body or an ID used elsewhere is `id_reused`. Arrival must be within 12 hours of the run's local date (422). Lines copy `units_per_unit` from the unit.
 - `GET /runs/{id}/summary` is computed in SQL from the visits; `sales_total_minor` equals the sum of every line. No stock movement yet (ledger is not built).
+- App session (#2670): the `salesbus` app (`auth/apps.py`, email code, 12 h cap, role `salesbus-member`, key `app.salesbus.access`) is admitted by `get_commerce_org_context` and `/commerce/me/organisations` next to `shopkeeper` (`COMMERCE_APPS`), for organisations entitled to that app; Salesbus routes refuse a `shopkeeper` token (401). Tests: `test_salesbus_session.py`. The app is `apps/pwa/salesbus`.
 - Tests: `test_salesbus.py`, `test_salesbus_tenancy.py` (own `OPERATIONS` inventory; `test_tenancy.py` skips the Salesbus prefix).
 
 ## Invariants

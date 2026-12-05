@@ -13,7 +13,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from src import idempotency
-from src.commerce.constants import Currency
+from src.auth.app_dependencies import unauthorized
+from src.commerce.constants import SALESBUS_APP, Currency
 from src.commerce.dependencies import require_commerce_permission
 from src.commerce.salesbus import schemas, service
 from src.commerce.salesbus.constants import VANS_MANAGE_KEY, VisitOutcome
@@ -25,9 +26,19 @@ from src.pagination import PaginatedResponse, PaginationDep
 
 router = APIRouter(prefix="/commerce/org/salesbus", tags=["commerce"])
 
-VanManager = Annotated[
-    OrgContext, Depends(require_commerce_permission(VANS_MANAGE_KEY))
-]
+_vans_manager = require_commerce_permission(VANS_MANAGE_KEY)
+
+
+async def _van_manager(
+    org: Annotated[OrgContext, Depends(_vans_manager)],
+) -> OrgContext:
+    """Account sessions and Salesbus app sessions only: a Shop Keeper token is refused."""
+    if org.session_app is not None and org.session_app != SALESBUS_APP:
+        raise unauthorized("This sign-in is limited to another app")
+    return org
+
+
+VanManager = Annotated[OrgContext, Depends(_van_manager)]
 
 READ_ERRORS = {**AUTHENTICATED, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}

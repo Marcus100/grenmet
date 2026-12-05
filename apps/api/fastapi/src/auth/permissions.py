@@ -352,6 +352,7 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # in to the Printix app; the two organisation keys are held per organisation.
     PermissionDef("app.printix.access", "Sign in to Printix"),
     PermissionDef("app.shopkeeper.access", "Sign in to Shop Keeper"),
+    PermissionDef("app.salesbus.access", "Sign in to Salesbus"),
     PermissionDef(
         "printix.events.manage",
         "Printix: set up events, import tickets, void and restore tickets, close events and read them",
@@ -1006,6 +1007,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "shopkeeper-member": (
         "Shop Keeper app member: sign in to Shop Keeper; business roles are separate",
         ("app.shopkeeper.access",),
+    ),
+    # Salesbus app access (ADR-0063, #2670). Not self-service: a Barrels admin grants it.
+    "salesbus-member": (
+        "Salesbus app member: sign in to Salesbus; business roles are separate",
+        ("app.salesbus.access",),
     ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",

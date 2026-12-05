@@ -10,6 +10,11 @@ APP_KEY = "commerce"
 #: The till app (ADR-0063). Its session may call the commerce routes, but only for an
 #: organisation entitled to this app as well as to commerce (``dependencies.py``).
 SHOPKEEPER_APP = "shopkeeper"
+#: The van-sales app (ADR-0063, #2670). Its session may call the commerce routes the
+#: same way, for an organisation entitled to this app, and the Salesbus routes only.
+SALESBUS_APP = "salesbus"
+#: Every app whose session the commerce routes admit.
+COMMERCE_APPS = frozenset({SHOPKEEPER_APP, SALESBUS_APP})
 
 SELL_KEY = "commerce.sell"
 CATALOGUE_MANAGE_KEY = "commerce.catalogue.manage"

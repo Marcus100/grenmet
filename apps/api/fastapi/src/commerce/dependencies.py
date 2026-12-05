@@ -18,10 +18,10 @@ from fastapi.security import HTTPAuthorizationCredentials
 
 from src.commerce.constants import (
     CATALOGUE_MANAGE_KEY,
+    COMMERCE_APPS,
     SALES_VOID_KEY,
     SELL_KEY,
     SETTINGS_MANAGE_KEY,
-    SHOPKEEPER_APP,
 )
 from src.dependencies import SessionDep, TokenDep
 from src.organisations import grants, service
@@ -46,20 +46,20 @@ async def get_commerce_org_context(
             alias=ORGANISATION_HEADER,
             description=(
                 "Id of the organisation the request acts for. The caller must be "
-                "an active member, signed in with an account or the Shop Keeper app."
+                "an active member, signed in with an account, Shop Keeper or Salesbus."
             ),
         ),
     ] = None,
 ) -> AsyncGenerator[OrgContext]:
-    """``get_org_context`` that also admits a Shop Keeper app session (ADR-0063).
+    """``get_org_context`` that also admits a Shop Keeper or Salesbus app session (ADR-0063).
 
-    An app session is refused unless the organisation is entitled to the Shop Keeper
+    An app session is refused unless the organisation is entitled to that
     app as well as to commerce (checked after membership, so outsiders learn nothing).
     Any other app's token stays 401 (``resolve_org_caller``). Account sessions behave
     as before.
     """
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    user, token_app = await resolve_org_caller(session, credentials, SHOPKEEPER_APP)
+    user, token_app = await resolve_org_caller(session, credentials, COMMERCE_APPS)
     context = await resolve_org_context(session, user, organisation)
     if token_app is not None:
         await service.require_app_enabled(
