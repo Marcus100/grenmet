@@ -22,6 +22,9 @@ Periods (docs/security.md, Data retention):
   frees its ``dedupe_key``; every key in use is bound to one event, day or job
   (``cap-alert:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
   ``cap-job-failed:<job>:<address>``), none of which is queued again 90 days on.
+* ``deleted_username_hold`` and ``held_username`` rows past ``held_until`` (90 days
+  after an account deletion or a username change, #2685): deleted. They stopped
+  blocking the name at ``held_until``; this only removes the leftover row.
 
 Idempotent (a second run finds nothing past the cutoff), batched so no single
 statement holds a long lock, and logs counts only, never personal data.
@@ -34,6 +37,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import ColumnElement, and_, delete, func, inspect, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import DeletedUsernameHold, HeldUsername
 from src.bookings.models import Booking
 from src.contact.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
@@ -71,6 +75,7 @@ class PurgeResult:
     booking_tokens: int = 0
     notification_occurrences: int = 0
     outbound_emails: int = 0
+    username_holds: int = 0
 
     @property
     def total(self) -> int:
@@ -84,6 +89,7 @@ class PurgeResult:
             + self.booking_tokens
             + self.notification_occurrences
             + self.outbound_emails
+            + self.username_holds
         )
 
 
@@ -107,7 +113,12 @@ async def _delete_batched(
     total = 0
     while True:
         ids = select(primary_key).where(*conditions).limit(BATCH_SIZE)
-        result = await session.execute(delete(model).where(primary_key.in_(ids)))
+        # The conditions are repeated on the DELETE: if another transaction changes a
+        # picked row while this statement waits for it (a hold renewed, #2685),
+        # PostgreSQL re-checks them against the new values and leaves the row.
+        result = await session.execute(
+            delete(model).where(primary_key.in_(ids), *conditions)
+        )
         await session.commit()
         count = int(getattr(result, "rowcount", 0) or 0)
         total += count
@@ -225,6 +236,10 @@ async def purge_expired(
             outbound_email_is_final(),
             OutboundEmail.created_at < mail_cutoff,
         ),
+        username_holds=await _delete_batched(
+            session, DeletedUsernameHold, DeletedUsernameHold.held_until <= now
+        )
+        + await _delete_batched(session, HeldUsername, HeldUsername.held_until <= now),
     )
     logger.info(
         "Retention purge finished",
@@ -238,6 +253,7 @@ async def purge_expired(
             "booking_tokens": result.booking_tokens,
             "notification_occurrences": result.notification_occurrences,
             "outbound_emails": result.outbound_emails,
+            "username_holds": result.username_holds,
         },
     )
     return result

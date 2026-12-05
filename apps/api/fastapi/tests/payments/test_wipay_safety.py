@@ -505,6 +505,8 @@ async def test_the_test_checkout_returns_to_the_studio_settings_page(
 ) -> None:
     """No Stripe fallback URLs are set: the builder for the test checkout is the return."""
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    # Outside local, creating an account hashes the username with the pepper (#2685).
+    monkeypatch.setattr(settings, "EMAIL_HASH_PEPPER", "test-pepper")
     org, admin, headers = await _org_with_wipay(db_async, async_client)
     created = await async_client.post(
         f"{API}/org/merchant-accounts/wipay/test-checkout", headers=headers
