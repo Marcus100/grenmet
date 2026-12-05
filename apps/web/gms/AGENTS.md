@@ -276,7 +276,7 @@ src/app/
 ## Key dependencies (unique to this app)
 
 - `lucide-react` — icons (migrated off `@heroicons/react`)
-- `motion` — drawer and page transitions; honour reduced motion via `MotionProvider`. Warning surfaces use plain CSS, not motion.
+- `motion` — still a dependency, but nothing imports it: the phone menu fades with CSS (`gm-menu-sheet` in `globals.css`, off under `prefers-reduced-motion`) and `NavDrawer` unmounts on `animationend`. Do not import `motion/react` in anything the root layout renders: it adds the library to every page. Warning surfaces use plain CSS too.
 
 ## Special conventions
 

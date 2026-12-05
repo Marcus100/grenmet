@@ -6,7 +6,6 @@ import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { Barlow_Condensed, Noto_Sans } from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
-import { MotionProvider } from "@/components/motion-provider";
 import { UnitsBootScript } from "@/components/units-boot-script";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { fetchGreenStatus } from "@/lib/green-status";
@@ -71,17 +70,15 @@ export default function RootLayout({
             themeMode={THEME_DEFAULTS.theme_mode}
             themePreset={PREFERENCE_DEFAULTS.theme_preset}
           >
-            <MotionProvider>
-              <Header alerts={alerts} green={green} />
-              <main
-                className="flex-1 outline-none"
-                id={MAIN_CONTENT_ID}
-                tabIndex={-1}
-              >
-                {children}
-              </main>
-              <Footer />
-            </MotionProvider>
+            <Header alerts={alerts} green={green} />
+            <main
+              className="flex-1 outline-none"
+              id={MAIN_CONTENT_ID}
+              tabIndex={-1}
+            >
+              {children}
+            </main>
+            <Footer />
           </PreferencesStoreProvider>
         </PostHogProvider>
       </body>
