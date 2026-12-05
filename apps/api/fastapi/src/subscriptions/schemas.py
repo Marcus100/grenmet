@@ -1,10 +1,9 @@
 import uuid
-from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import EmailStr, Field, StringConstraints
 
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 
 class SubscribeRequest(BaseModel):
@@ -101,6 +100,6 @@ class AdminListSubscriber(BaseModel):
     id: uuid.UUID
     email: str | None
     status: Literal["pending", "confirmed", "unsubscribed"]
-    requested_at: datetime
-    confirmed_at: datetime | None
-    unsubscribed_at: datetime | None
+    requested_at: UtcDateTime
+    confirmed_at: UtcDateTime | None
+    unsubscribed_at: UtcDateTime | None
