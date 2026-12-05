@@ -299,7 +299,7 @@ UNIT_BARCODE_CONSTRAINT = "product_unit_organisation_id_key"
 UNIT_PRODUCT_CONSTRAINT = "product_unit_product_id_fkey"
 
 
-def _constraint_name(exc: IntegrityError) -> str | None:
+def constraint_name(exc: IntegrityError) -> str | None:
     """The violated constraint, from the driver's error (asyncpg ``constraint_name``)."""
     cause = exc.orig.__cause__ if exc.orig is not None else None
     name = getattr(cause, "constraint_name", None)
@@ -384,7 +384,7 @@ async def create_unit(
             session.add(unit)
             await session.flush()
     except IntegrityError as exc:
-        constraint = _constraint_name(exc)
+        constraint = constraint_name(exc)
         if constraint == UNIT_ID_CONSTRAINT:
             # The client ID is the global primary key: it exists, somewhere.
             raise ClientIdReusedError() from exc

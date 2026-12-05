@@ -1,14 +1,11 @@
-// The Shop Keeper calls: sign-in by emailed code, the person's businesses and the
-// slice 0 product list. Every answer must match the generated schema before a
-// screen shows it. The organisation is named in X-Barrels-Organisation.
+// The Shop Keeper calls: sign-in by emailed code and the person's businesses.
+// Every answer must match the generated schema before a screen shows it. The organisation is named in X-Barrels-Organisation.
 
 import {
   authAppEmailCodeStart,
   authAppEmailCodeVerify,
   commerceListMyOrganisations,
   commerceListMyOrganisationsResponseSchema,
-  commerceOrgListProducts,
-  commerceOrgListProductsResponseSchema,
 } from "@barrelsgd/api-client";
 import { failed, invalidResponse, type Outcome } from "@/lib/problems";
 import { parseLogin, type ShopSession } from "@/lib/session";
@@ -17,20 +14,11 @@ import { parseLogin, type ShopSession } from "@/lib/session";
 export const SHOP_APP = "shopkeeper";
 
 const REQUEST_TIMEOUT_MS = 15_000;
-/** The first page of products; the till list pages arrive with the selling slice. */
-const PRODUCT_PAGE_SIZE = 50;
 
 export interface BusinessChoice {
   readonly id: string;
   readonly name: string;
   readonly role: "owner" | "admin" | "member";
-}
-
-export interface ProductChoice {
-  readonly currency: string | null;
-  readonly currentPriceMinor: number | null;
-  readonly id: string;
-  readonly name: string;
 }
 
 /** Asks for a 6-digit code by email. The reply is the same for every address. */
@@ -96,37 +84,5 @@ export async function listBusinesses(
     };
   } catch (error) {
     return failed(error, "shopkeeper-businesses");
-  }
-}
-
-/** The business's products, each with the price in force now. Read only. */
-export async function listProducts(
-  session: ShopSession,
-  businessId: string
-): Promise<Outcome<ProductChoice[]>> {
-  try {
-    const data = await session.call(async () => {
-      const response = await commerceOrgListProducts({
-        query: { page: 1, size: PRODUCT_PAGE_SIZE },
-        headers: { "X-Barrels-Organisation": businessId },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      return response.data;
-    });
-    const parsed = commerceOrgListProductsResponseSchema.safeParse(data);
-    if (!parsed.success) {
-      throw invalidResponse();
-    }
-    return {
-      ok: true,
-      value: parsed.data.data.map((product) => ({
-        id: product.id,
-        name: product.name,
-        currentPriceMinor: product.current_price?.amount_minor ?? null,
-        currency: product.current_price?.currency ?? null,
-      })),
-    };
-  } catch (error) {
-    return failed(error, "shopkeeper-products");
   }
 }

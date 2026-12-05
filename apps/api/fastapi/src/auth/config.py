@@ -46,6 +46,10 @@ class AuthConfig(BaseSettings):
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: SecretStr = SecretStr("")
     GOOGLE_REDIRECT_URI: str = ""
+    # Sign-up with Google (#2513). Off: a verified Google email on any domain may
+    # create a new account. On: a non-gmail address also needs Google's `hd` claim
+    # to equal its domain, as it does for an existing account.
+    GOOGLE_SIGNUP_REQUIRE_HD: bool = False
     AUTH_FRONTEND_URL: str = "http://localhost:3000"
     ALLOW_PUBLIC_SIGNUP: bool = True
     # Refuse a new password found in a known breach (src/auth/breached_passwords.py,

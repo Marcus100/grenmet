@@ -32,7 +32,7 @@ async def _superuser(db_async: AsyncSession) -> User:
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"hol_{random_lower_string()}",
+            username=f"hol_{random_lower_string()[:12]}",
             password="password123",
             first_name="Holiday",
             last_name="Admin",

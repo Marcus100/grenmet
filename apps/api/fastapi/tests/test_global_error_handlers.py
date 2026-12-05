@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.exceptions import _integrity_details
 from src.main import app
 from tests.factories import make_user
@@ -155,7 +156,17 @@ async def test_real_unique_violation_is_409(
     email = f"dup-{uuid.uuid4()}@example.com"
     await make_user(db_async, email=email)
     with pytest.raises(IntegrityError) as caught:
-        await make_user(db_async, email=email)
+        # Straight to the table: make_user answers a clash with its own 409 (#2680).
+        db_async.add(
+            User(
+                email=email,
+                username=f"dup_{uuid.uuid4().hex[:12]}",
+                first_name="Dup",
+                last_name="User",
+                hashed_password="not-a-real-hash",
+            )
+        )
+        await db_async.flush()
     await db_async.rollback()
     _REAL_ERRORS.append(caught.value)
     assert _integrity_details(caught.value)[0] == "23505"

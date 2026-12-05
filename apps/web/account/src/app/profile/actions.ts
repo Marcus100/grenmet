@@ -1,8 +1,10 @@
 "use server";
 
+import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
+import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
 import {
   apiFieldErrors,
   isRateLimited,
@@ -15,6 +17,7 @@ import {
   readField,
   SIGN_IN_AGAIN,
   TOO_MANY_CHANGES,
+  type UsernameFormState,
 } from "@/lib/profile-form";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -133,4 +136,71 @@ export async function savePhoneAction(
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
   );
+}
+
+const USERNAME_LIMIT = 64;
+const USERNAME_LOCKED =
+  "Your username can't be changed any more. Contact Barrels support if you need it changed.";
+
+/** True when the API says the name is locked, not that the sign-in ended. */
+async function isUsernameLocked(accessToken: string): Promise<boolean> {
+  try {
+    return (await getMyUsernameStatus(accessToken)).state === "locked";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Save the person's own username. The API is the judge of the format, reserved
+ * words, clashes and the change limit; its sentences for a refused name (422, 409)
+ * are shown beside the field. Nothing the person typed is reported.
+ */
+export async function saveUsernameAction(
+  _previous: UsernameFormState,
+  formData: FormData
+): Promise<UsernameFormState> {
+  const values = { username: readField(formData, "username").toLowerCase() };
+  if (!values.username || values.username.length > USERNAME_LIMIT) {
+    return {
+      fieldErrors: { username: "Enter a username." },
+      formError: null,
+      values,
+    };
+  }
+
+  const session = await requireSession("/profile/username");
+  try {
+    await setMyUsername(session.accessToken, { username: values.username });
+  } catch (error) {
+    if (
+      isAuthApiError(error) &&
+      (error.status === 422 || error.status === 409)
+    ) {
+      return {
+        fieldErrors: { username: error.detail },
+        formError: null,
+        values,
+      };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      const locked = await isUsernameLocked(session.accessToken);
+      return {
+        fieldErrors: {},
+        formError: locked ? USERNAME_LOCKED : SIGN_IN_AGAIN,
+        values,
+      };
+    }
+    reportError(error, "account-profile-username");
+    return {
+      fieldErrors: {},
+      formError: "Your username could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  redirect("/profile?saved=username");
 }

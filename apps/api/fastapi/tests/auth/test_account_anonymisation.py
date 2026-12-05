@@ -248,7 +248,7 @@ async def test_sign_up_never_takes_a_placeholder_username(
 ) -> None:
     """A local part of exactly "deleted" would make the reserved username form."""
     username = await app_service._unique_username(db_async, "deleted@example.org")
-    assert username.startswith("member-")
+    assert username.startswith("member_")
     assert not placeholders.is_placeholder_username(username)
 
 
@@ -775,7 +775,7 @@ async def test_the_placeholder_email_and_username_are_refused_on_every_write(
             session=db_async,
             user_create=UserCreate(
                 email=reserved_email,
-                username="fresh-member",
+                username="fresh.member",
                 password="password123",
                 first_name="Ada",
                 last_name="Lovelace",
@@ -795,13 +795,13 @@ async def test_a_legitimate_address_and_username_are_not_refused(
         current_user=user,
         user_in=UserUpdateMe(
             email="ada.new@example.org",
-            username="ada-new",
+            username=user.username,
             current_password="password123",
         ),
     )
 
     assert updated.email == "ada.new@example.org"
-    assert updated.username == "ada-new"
+    assert updated.username == user.username
 
 
 async def test_a_pending_redemption_cannot_be_confirmed_once_the_account_is_deactivated(

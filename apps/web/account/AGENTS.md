@@ -56,6 +56,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 src/app/
   page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, "Finish your profile" only while a step is left (#2476), then the card groups (every row links to its page; a row without `href` would show "Coming soon"). Nothing is filled in here; `LegacyHomeAnchor` sends the old `/#profile-photo` and `/#appearance` links on
   profile/page.tsx             ← Personal info (#2476): photo upload/replace/remove (`#profile-photo`), then Details rows (name, email, phone, username, member since) with their edit links, the staff request or note; `?saved=` line after a save; each read on its own (`loading.tsx`)
+  profile/username/page.tsx    ← Choose your username (#2680): warning before the first save, suggestions from the API, the one 14-day fix; the API decides the state (`first`/`fix`/`locked`) and the web app only mirrors it; `saveUsernameAction`
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`, then `/profile?saved=…`
   appearance/page.tsx          ← Appearance (#2476): the theme choice (`ThemeChoice`); a "Data & privacy" row beside notification preferences
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)

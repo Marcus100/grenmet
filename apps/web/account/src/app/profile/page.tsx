@@ -17,8 +17,9 @@ import {
   PROFILE_PHOTO_ANCHOR,
 } from "@/lib/account-sections";
 import { getMyUser } from "@/lib/account-user-api";
+import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { formatDate } from "@/lib/format-date";
-import { fullName } from "@/lib/profile-checklist";
+import { fullName, type UsernameState } from "@/lib/profile-checklist";
 import { SAVED_NOTICES } from "@/lib/profile-form";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { reportError } from "@/lib/report-error";
@@ -47,6 +48,7 @@ interface PersonalInfoReads {
   photoUnavailable: boolean;
   profile: AccountProfilePublic | null;
   user: UserPublic | null;
+  usernameState: UsernameState | null;
 }
 
 /**
@@ -56,11 +58,13 @@ interface PersonalInfoReads {
 async function readPersonalInfo(
   accessToken: string
 ): Promise<PersonalInfoReads> {
-  const [profileRead, photoRead, userRead] = await Promise.allSettled([
-    getMyProfile(accessToken),
-    getMyProfilePhotoOnce(accessToken),
-    getMyUser(accessToken),
-  ]);
+  const [profileRead, photoRead, userRead, usernameRead] =
+    await Promise.allSettled([
+      getMyProfile(accessToken),
+      getMyProfilePhotoOnce(accessToken),
+      getMyUser(accessToken),
+      getMyUsernameStatus(accessToken),
+    ]);
 
   if (profileRead.status === "rejected") {
     reportError(profileRead.reason, "account-personal-info-profile");
@@ -71,12 +75,17 @@ async function readPersonalInfo(
   if (userRead.status === "rejected") {
     reportError(userRead.reason, "account-personal-info-user");
   }
+  if (usernameRead.status === "rejected") {
+    reportError(usernameRead.reason, "account-personal-info-username");
+  }
 
   return {
     photo: photoRead.status === "fulfilled" ? photoRead.value : null,
     photoUnavailable: photoRead.status === "rejected",
     profile: profileRead.status === "fulfilled" ? profileRead.value : null,
     user: userRead.status === "fulfilled" ? userRead.value : null,
+    usernameState:
+      usernameRead.status === "fulfilled" ? usernameRead.value.state : null,
   };
 }
 
@@ -156,9 +165,8 @@ export default async function PersonalInfoPage({
 }: PersonalInfoPageProps = {}) {
   const session = await requireSession(PERSONAL_INFO_HREF);
   const notice = savedNotice((await searchParams)?.saved);
-  const { photo, photoUnavailable, profile, user } = await readPersonalInfo(
-    session.accessToken
-  );
+  const { photo, photoUnavailable, profile, user, usernameState } =
+    await readPersonalInfo(session.accessToken);
 
   // A name the sign-up made up is not shown as the person's name.
   let name = session.name;
@@ -231,7 +239,19 @@ export default async function PersonalInfoPage({
             description={values.phone}
             title="Phone number"
           />
-          <SettingsRow description={values.username} title="Username" />
+          <SettingsRow
+            action={
+              usernameState && usernameState !== "locked" ? (
+                <EditLink href="/profile/username">
+                  {usernameState === "first"
+                    ? "Choose your username"
+                    : "Change username"}
+                </EditLink>
+              ) : null
+            }
+            description={values.username}
+            title="Username"
+          />
           <SettingsRow
             description={
               user ? formatDate(user.created_at, "America/Grenada") : NOT_LOADED

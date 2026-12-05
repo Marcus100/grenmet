@@ -22,7 +22,7 @@ async def _superuser(db_async: AsyncSession):
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"dept_{random_lower_string()}",
+            username=f"dept_{random_lower_string()[:12]}",
             password="password123",
             first_name="Dept",
             last_name="Admin",
@@ -36,7 +36,7 @@ async def _member(db_async: AsyncSession, first: str, last: str):
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"m_{random_lower_string()}",
+            username=f"m_{random_lower_string()[:12]}",
             password="password123",
             first_name=first,
             last_name=last,

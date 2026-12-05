@@ -142,7 +142,7 @@ async def test_workflow_transition_submit_to_approve(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"wf_{random_lower_string()}",
+            username=f"wf_{random_lower_string()[:12]}",
             password="password123",
             first_name="Workflow",
             last_name="Owner",
