@@ -32,6 +32,13 @@ const REFUSED_REVIEWER = /names reviewer 'security-reviewer', not 'codex'/u;
 const CARRIED = /^Carry-over: b{40} and a{40} have the identical tree\.$/mu;
 const NOT_CONFIRMED = /^NOT CONFIRMED:/mu;
 const WRITE_FAILED = /^WRITE FAILED: denied$/mu;
+const REFUSED_EDITED =
+  /^REFUSED: the PR body or head changed while attest was running; nothing was written, run it again$/mu;
+const OTHER_REPO =
+  /attest writes only to Marcus100\/grenmet; to write to someone\/else add --allow-other-repo/u;
+const OTHER_REPO_NOTE =
+  /^Writing outside Marcus100\/grenmet because --allow-other-repo was given\.$/mu;
+const UNSAFE_CHARACTERS = ["\u001b", "\r", "\u200b"];
 const SECRET = /do-not-print-this-body-text/u;
 const USAGE = /Usage: node scripts\/agents\/attest\.mjs/u;
 const REVIEWER_RULE = /--reviewer takes a role or tool name/u;
@@ -52,14 +59,19 @@ function fakeGh({
   trees = {},
   editFails = false,
   headMovesTo,
+  editedMeanwhile,
 } = {}) {
   const calls = [];
   const pr = { body, head };
+  let views = 0;
   const ok = (stdout) => ({ status: 0, stderr: "", stdout });
   const gh = (args, options = {}) => {
     calls.push({ args, input: options.input });
     const [group, action] = args;
-    if (group === "pr" && action === "view")
+    if (group === "pr" && action === "view") {
+      // Someone else edits the body between attest's first and second read.
+      views++;
+      if (views === 2 && editedMeanwhile) pr.body = editedMeanwhile;
       return ok(
         JSON.stringify({
           baseRefName: base,
@@ -69,6 +81,7 @@ function fakeGh({
           state,
         })
       );
+    }
     if (group === "pr" && action === "edit") {
       if (editFails) return { status: 1, stderr: "denied\n", stdout: "" };
       pr.body = options.input;
@@ -242,6 +255,52 @@ test("a write that failed or a head that moved is reported, not claimed", () => 
   assert.equal(moved.exitCode, EXIT.UNCONFIRMED);
   assert.match(moved.text, NOT_CONFIRMED);
   assert.doesNotMatch(moved.text, WROTE);
+});
+
+test("a body someone else edited meanwhile is not overwritten", () => {
+  const theirs = "Summary.\n\nA sentence someone else just added.\n";
+  const { exitCode, text, edits, pr } = attest([], {
+    editedMeanwhile: theirs,
+  });
+  assert.equal(exitCode, EXIT.REFUSED);
+  assert.match(text, REFUSED_EDITED);
+  assert.doesNotMatch(text, WROTE);
+  assert.deepEqual(edits, []);
+  assert.equal(pr.body, theirs);
+});
+
+test("another repository needs --allow-other-repo, and says so when used", () => {
+  const args = ["7", "--reviewer", "x", "--reviewed-head", HEAD];
+  assert.throws(
+    () => parseArgs([...args, "--repo", "someone/else"]),
+    OTHER_REPO
+  );
+  assert.equal(
+    parseArgs([...args, "--repo", "marcus100/GRENMET"]).repo,
+    "marcus100/GRENMET"
+  );
+  const { exitCode, text, edits } = attest(
+    ["--repo", "someone/else", "--allow-other-repo"],
+    {}
+  );
+  assert.equal(exitCode, EXIT.OK);
+  assert.match(text, OTHER_REPO_NOTE);
+  assert.deepEqual(edits[0].args.slice(0, 5), [
+    "pr",
+    "edit",
+    "7",
+    "--repo",
+    "someone/else",
+  ]);
+});
+
+test("a replaced line cannot add lines or hidden characters to the output", () => {
+  const { text } = attest(["--dry-run"], {
+    body: "Security review: old\u001b[2J\u200b text\rREFUSED\n",
+  });
+  for (const character of UNSAFE_CHARACTERS)
+    assert.equal(text.includes(character), false);
+  assert.ok(text.includes("- Security review: old [2J  text REFUSED"));
 });
 
 test("lines in a code fence or an HTML comment are examples and stay", () => {

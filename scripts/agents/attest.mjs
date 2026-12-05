@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/agents/attest.mjs <pr> --reviewer <name>
 //          --reviewed-head <40-char sha> [--carry-over] [--dry-run]
-//          [--repo owner/name]
+//          [--repo owner/name --allow-other-repo]
 //
 // It replaces every existing `Security review:` line in the PR body with
 //   Security review: no open findings (<reviewer>, <sha>)
@@ -18,6 +18,10 @@
 // same. A push that changes any file needs a new review; there is no
 // path-based exception.
 //
+// The body is read again immediately before the write; if anyone changed it
+// (or the head moved) since the first read, nothing is written. It writes
+// only to Marcus100/grenmet unless --allow-other-repo is given with --repo.
+//
 // It never invents a review: it runs no review and reads no findings. It
 // writes only the reviewer and head the caller states, and says so.
 //
@@ -26,7 +30,13 @@
 
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { clean, DEFAULT_REPO, defaultGh, reviewLineState } from "./land.mjs";
+import {
+  clean,
+  DEFAULT_REPO,
+  defaultGh,
+  quotedLines,
+  reviewLineState,
+} from "./land.mjs";
 
 export const EXIT = { OK: 0, REFUSED: 1, UNCONFIRMED: 5, USAGE: 2 };
 // The review line is for merges into dev; staging and main are the owner's.
@@ -41,25 +51,30 @@ const REVIEWER = /^[A-Za-z0-9][\w.-]{0,63}$/u;
 const REVIEW_LINE_START = /^[ \t]*security review:/iu;
 const LINE_WITH_ENDING = /[^\n]*\n|[^\n]+$/gu;
 const LINE_ENDING = /\r?\n$/u;
-const FENCE = /^[ \t]*(`{3,}|~{3,})/u;
 const VALUE_FLAGS = new Map([
   ["--repo", "repo"],
   ["--reviewed-head", "reviewedHead"],
   ["--reviewer", "reviewer"],
 ]);
 const SWITCHES = new Map([
+  ["--allow-other-repo", "allowOtherRepo"],
   ["--carry-over", "carryOver"],
   ["--dry-run", "dryRun"],
 ]);
 const USAGE =
-  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--carry-over] [--dry-run] [--repo owner/name]";
+  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--carry-over] [--dry-run] [--repo owner/name --allow-other-repo]";
 
 export function reviewLine(reviewer, sha) {
   return `Security review: no open findings (${reviewer}, ${sha})`;
 }
 
 export function parseArgs(argv) {
-  const options = { carryOver: false, dryRun: false, repo: DEFAULT_REPO };
+  const options = {
+    allowOtherRepo: false,
+    carryOver: false,
+    dryRun: false,
+    repo: DEFAULT_REPO,
+  };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (VALUE_FLAGS.has(arg)) options[VALUE_FLAGS.get(arg)] = argv[++index];
@@ -78,39 +93,14 @@ export function parseArgs(argv) {
     throw new Error("--reviewed-head takes the full 40-character sha");
   if (!REPO_SLUG.test(options.repo ?? ""))
     throw new Error("--repo takes owner/name");
+  if (
+    options.repo.toLowerCase() !== DEFAULT_REPO.toLowerCase() &&
+    !options.allowOtherRepo
+  )
+    throw new Error(
+      `attest writes only to ${DEFAULT_REPO}; to write to ${options.repo} add --allow-other-repo`
+    );
   return { ...options, reviewedHead: options.reviewedHead.toLowerCase() };
-}
-
-/**
- * Which lines sit inside a fenced code block or an HTML comment. Those are
- * examples or hidden text, not the PR's statement, so they are left alone.
- */
-function quotedLines(lines) {
-  const quoted = [];
-  let fence = null;
-  let comment = false;
-  for (const line of lines) {
-    const wasQuoted = fence !== null || comment;
-    if (fence === null && !comment) {
-      const opener = FENCE.exec(line)?.[1];
-      if (opener) fence = opener[0];
-      else comment = opensComment(line);
-    } else if (fence === null) {
-      comment = !line.includes("-->") || opensComment(afterClose(line));
-    } else if (FENCE.exec(line)?.[1].startsWith(fence)) {
-      fence = null;
-    }
-    quoted.push(wasQuoted || fence !== null);
-  }
-  return quoted;
-}
-
-const afterClose = (line) => line.slice(line.indexOf("-->") + 3);
-
-/** True when the line leaves an HTML comment open at its end. */
-function opensComment(line) {
-  const start = line.lastIndexOf("<!--");
-  return start !== -1 && !line.slice(start).includes("-->");
 }
 
 /**
@@ -215,6 +205,20 @@ const disclaimer = (options) =>
 
 function write(options, pull, next, gh) {
   const target = [String(options.number), "--repo", options.repo];
+  // Someone else may have edited the body since it was read; writing now
+  // would silently undo their edit.
+  const now = readPull(gh, options.number, options.repo);
+  if (
+    String(now.body ?? "") !== String(pull.body ?? "") ||
+    String(now.headRefOid).toLowerCase() !== pull.headRefOid
+  )
+    return {
+      exitCode: EXIT.REFUSED,
+      lines: [
+        "REFUSED: the PR body or head changed while attest was running; nothing was written, run it again",
+        `  live head now: ${clean(now.headRefOid)}`,
+      ],
+    };
   const edit = gh(["pr", "edit", ...target, "--body-file", "-"], {
     input: next,
   });
@@ -253,6 +257,10 @@ export function run(argv, { gh = defaultGh, log = console.log } = {}) {
   if (head !== options.reviewedHead)
     out.push(
       `Carry-over: ${options.reviewedHead} and ${head} have the identical tree.`
+    );
+  if (options.repo.toLowerCase() !== DEFAULT_REPO.toLowerCase())
+    out.push(
+      `Writing outside ${DEFAULT_REPO} because --allow-other-repo was given.`
     );
   out.push(disclaimer(options));
   if (next === String(pull.body ?? "")) {

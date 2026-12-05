@@ -4,23 +4,33 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--merge] [--json] [--repo owner/name]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json]
+//          [--repo owner/name]
 //
-// Read-only unless --merge is given. --merge merges only on READY, with
+// Read-only unless --merge is given. The line after the verdict says what the
+// review gate (scripts/agents/review-gate.mjs) found: `--gate` runs it,
+// otherwise it reads "Gate: not run".
+//
+// --merge merges only when the verdict is READY and the review gate passes
+// for the same head. A gate failure stops the merge except in the two cases
+// docs/agents/workflow.md states in words (GATE_EXCEPTIONS below), each named
+// in the output. It then reads base and head once more, runs
 // `gh pr merge <pr> --repo <repo> --merge --match-head-commit <full head sha>`,
-// then re-reads the PR and prints `MERGED <time>`. It never merges a PR that
+// re-reads the PR and prints `MERGED <time>`. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
-// Exit codes: 0 READY (or MERGED), 1 BLOCKED, 2 usage or GitHub read error,
-//             3 OWNER-MERGE, 4 WAIT, 5 a merge was tried and is not confirmed.
+// Exit codes: 0 READY (or MERGED), 1 BLOCKED or a refused merge or a failed
+//             gate, 2 usage or GitHub read error, 3 OWNER-MERGE, 4 WAIT,
+//             5 a merge was tried and is not confirmed.
 //
 // Rules it reuses instead of copying: the staging gate's `hasSecurityReview`
 // (scripts/ops/promote-staging.mjs), the merge hook's own path lists and
 // review-line check (.claude/hooks/block-dangerous-git.mjs, read-only), and
 // the review gate's risk-label and path classification
-// (scripts/agents/review-gate.mjs). It does not read review records or
-// CodeRabbit severities: `review-gate.mjs` remains the full gate.
+// (scripts/agents/review-gate.mjs). The verdict itself does not read review
+// records, CodeRabbit severities, commit trailers or required check names:
+// the review gate does, which is why --merge runs it.
 
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -36,6 +46,7 @@ import {
   checkRiskTier,
   classifyPath,
   riskLabel,
+  runGate,
   stripComments,
 } from "./review-gate.mjs";
 
@@ -67,6 +78,8 @@ const NO_CHECKS = /no checks reported/iu;
 const REVIEW_LINE_START = /^[ \t]*security review:/iu;
 const NAMED_REVIEW = /\(([^(),\n]+),\s*([0-9a-f]{40})\)/iu;
 const LINE_BREAK = /\r?\n/u;
+const LINE_WITH_ENDING = /[^\n]*\n|[^\n]+$/gu;
+const FENCE = /^[ \t]*(`{3,}|~{3,})/u;
 // GitHub merge states that do not stop a merge by themselves.
 const MERGEABLE_STATES = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
 const FAILED_STATES = new Set([
@@ -85,30 +98,41 @@ const NAMES_SHOWN = 12;
 const COMMENTS_SHOWN = 20;
 const PATHS_SHOWN = 10;
 const LABEL_WIDTH = 10;
-// Control characters and the Unicode bidirectional overrides, which could
-// redraw the terminal or reorder what a reader sees.
+const PATH_LIMIT = 200;
+const HOOK_MESSAGE_LIMIT = 300;
+// Characters that could redraw the terminal, start a new line, hide inside a
+// name or reorder what a reader sees: control characters, the Arabic letter
+// mark, zero-width and direction marks, line and paragraph separators, the
+// bidirectional overrides and isolates, and the byte order mark.
 const LAST_CONTROL = 0x1f;
 const DELETE = 0x7f;
 const LAST_C1 = 0x9f;
-const BIDI_RANGES = [
-  [0x20_2a, 0x20_2e],
+const HIDDEN_RANGES = [
+  [0x06_1c, 0x06_1c],
+  [0x20_0b, 0x20_0f],
+  [0x20_28, 0x20_2e],
   [0x20_66, 0x20_69],
+  [0xfe_ff, 0xfe_ff],
 ];
 
 function unsafeCode(code) {
   return (
     code <= LAST_CONTROL ||
     (code >= DELETE && code <= LAST_C1) ||
-    BIDI_RANGES.some(([from, to]) => code >= from && code <= to)
+    HIDDEN_RANGES.some(([from, to]) => code >= from && code <= to)
   );
 }
 
-/** Untrusted text made safe for one terminal line: no control characters. */
-export function clean(text, limit = TEXT_LIMIT) {
-  const safe = [...String(text ?? "")]
+/** Every unsafe character becomes a space; the text stays on one line. */
+function oneLine(text) {
+  return [...String(text ?? "")]
     .map((char) => (unsafeCode(char.codePointAt(0)) ? " " : char))
-    .join("")
-    .trim();
+    .join("");
+}
+
+/** Untrusted text made safe for one terminal line, and bounded in length. */
+export function clean(text, limit = TEXT_LIMIT) {
+  const safe = oneLine(text).trim();
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
 
@@ -143,12 +167,18 @@ function ghJson(gh, args, what) {
 }
 
 export function parseArgs(argv) {
-  const options = { json: false, merge: false, repo: DEFAULT_REPO };
+  const options = {
+    gate: false,
+    json: false,
+    merge: false,
+    repo: DEFAULT_REPO,
+  };
   let number;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === "--merge") options.merge = true;
     else if (arg === "--json") options.json = true;
+    else if (arg === "--gate") options.gate = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
     else throw new Error(`unexpected argument '${clean(arg)}'`);
@@ -263,13 +293,55 @@ export function summariseChecks(checks) {
   };
 }
 
+const afterClose = (line) => line.slice(line.indexOf("-->") + 3);
+
+/** True when the line leaves an HTML comment open at its end. */
+function opensComment(line) {
+  const start = line.lastIndexOf("<!--");
+  return start !== -1 && !line.slice(start).includes("-->");
+}
+
+/**
+ * For each line, whether it sits inside a fenced code block or an HTML
+ * comment. Those are examples or hidden text, not the PR's own statement;
+ * attest.mjs uses the same answer, so the two never disagree.
+ */
+export function quotedLines(lines) {
+  const quoted = [];
+  let fence = null;
+  let comment = false;
+  for (const line of lines) {
+    const wasQuoted = fence !== null || comment;
+    if (fence === null && !comment) {
+      const opener = FENCE.exec(line)?.[1];
+      if (opener) fence = opener[0];
+      else comment = opensComment(line);
+    } else if (fence === null) {
+      comment = !line.includes("-->") || opensComment(afterClose(line));
+    } else if (FENCE.exec(line)?.[1].startsWith(fence)) {
+      fence = null;
+    }
+    quoted.push(wasQuoted || fence !== null);
+  }
+  return quoted;
+}
+
+/** The text without HTML comments and without fenced code blocks. */
+function ownText(body) {
+  const pieces =
+    stripComments(String(body ?? "")).match(LINE_WITH_ENDING) ?? [];
+  const quoted = quotedLines(pieces);
+  return pieces.filter((_piece, index) => !quoted[index]).join("");
+}
+
 /**
  * The Security review line for this head. `present` needs the staging gate's
  * rule (`hasSecurityReview`) and the merge hook's stricter form
- * (`missingReviewLines`) to both accept it; HTML comments do not count.
+ * (`missingReviewLines`) to both accept it. Lines inside HTML comments or
+ * fenced code blocks do not count.
  */
 export function reviewLineState(body, head) {
-  const text = stripComments(String(body ?? ""));
+  const text = ownText(body);
   const lines = text
     .split(LINE_BREAK)
     .filter((line) => REVIEW_LINE_START.test(line))
@@ -335,14 +407,22 @@ export function summariseComments(comments, head) {
   };
 }
 
-/** Changed paths the merge hook treats as owner-merge or agent rules. */
+/**
+ * Changed paths the merge hook treats as owner-merge or agent rules. Paths
+ * are classified as GitHub gave them and returned cleaned, so a file name
+ * can never add a line or hidden text to the report.
+ */
 export function classifyPaths(files, head, classify = classifyPath) {
   const groups = { owner: [], refused: [], safety: [] };
   for (const path of [...new Set(files)]) {
+    const shown = clean(path, PATH_LIMIT);
     const kind = classify(path, head);
-    if (kind === "owner") groups.owner.push(path);
-    else if (kind === "agent-rules") groups.safety.push(path);
-    else if (kind !== "ordinary") groups.refused.push(`${path}: ${kind}`);
+    if (kind === "owner") groups.owner.push(shown);
+    else if (kind === "agent-rules") groups.safety.push(shown);
+    else if (kind !== "ordinary")
+      groups.refused.push(
+        `${shown}: ${clean(String(kind), HOOK_MESSAGE_LIMIT)}`
+      );
   }
   return groups;
 }
@@ -426,7 +506,18 @@ function hookRefusal(pull, files, repo, find) {
     lookupFiles: () => files,
     lookupHead: () => pull.headRefOid,
   });
-  return hit === undefined ? null : `the merge hook refuses: ${String(hit)}`;
+  return hit === undefined
+    ? null
+    : `the merge hook refuses: ${clean(String(hit), HOOK_MESSAGE_LIMIT)}`;
+}
+
+/** The hook's answer, where a hook that fails to answer is a refusal. */
+function askHook(pull, files, repo, find) {
+  try {
+    return hookRefusal(pull, files, repo, find);
+  } catch (error) {
+    return `the merge hook could not be asked (${clean(error instanceof Error ? error.message : error)}); a person must check this PR`;
+  }
 }
 
 function mergeArgs(number, repo, head) {
@@ -467,7 +558,17 @@ export function evaluate(
 ) {
   const head = pull.headRefOid;
   const checks = summariseChecks(rawChecks);
-  const paths = classifyPaths(files ?? [], head);
+  // If the hook cannot be asked, nothing is known about the paths or the
+  // merge: that is a refusal, never a pass.
+  let hookError = "";
+  let paths = { owner: [], refused: [], safety: [] };
+  try {
+    paths = classifyPaths(files ?? [], head, (path, sha) =>
+      classifyPath(path, sha, find)
+    );
+  } catch (error) {
+    hookError = `the merge hook could not be asked about the paths (${clean(error instanceof Error ? error.message : error)}); a person must check this PR`;
+  }
   const risk = riskCheck(files, pull.labels ?? []);
   const review = reviewLineState(pull.body, head);
   const needed = reviewNeed(risk, paths);
@@ -476,6 +577,7 @@ export function evaluate(
     ...(files === null
       ? ["the changed-file list is unavailable or incomplete"]
       : []),
+    ...(hookError ? [hookError] : []),
     ...paths.refused.map((entry) => `the merge hook refuses ${entry}`),
     ...checkProblems(checks),
     ...(risk.problem ? [risk.problem] : []),
@@ -486,29 +588,33 @@ export function evaluate(
     hard: stateProblems(pull),
     lastChecks: () =>
       MERGEABLE_STATES.has(pull.mergeStateStatus)
-        ? hookRefusal(pull, files, repo, find)
+        ? askHook(pull, files, repo, find)
         : `GitHub reports merge state ${clean(pull.mergeStateStatus)} (a required check or rule is not met)`,
     owner: paths.owner,
     problems,
     waiting,
   });
   return {
-    also: kind === "OWNER-MERGE" ? [...problems, ...waiting] : [],
-    base: pull.baseRefName,
+    also: kind === "OWNER-MERGE" ? [...problems, ...waiting].map(oneLine) : [],
+    base: clean(pull.baseRefName),
     checks,
     comments: summariseComments(comments, head),
     draft: pull.isDraft === true,
     exitCode: VERDICT_EXIT[kind],
     head,
-    mergeState: pull.mergeStateStatus,
+    mergeState: clean(pull.mergeStateStatus),
     number: pull.number,
-    paths: { owner: paths.owner, safety: paths.safety, known: files !== null },
+    paths: {
+      known: files !== null && hookError === "",
+      owner: paths.owner,
+      safety: paths.safety,
+    },
     repo,
     review: { ...review, neededFor: needed },
     risk,
-    state: pull.state,
+    state: clean(pull.state),
     title: clean(pull.title),
-    verdict: reason ? `${kind}: ${reason}` : kind,
+    verdict: oneLine(reason ? `${kind}: ${reason}` : kind),
     verdictKind: kind,
   };
 }
@@ -568,28 +674,29 @@ function commentLines(comments) {
 }
 
 function pathLines(paths) {
-  if (!paths.known) return [row("Paths", "changed-file list unavailable")];
+  if (!paths.known)
+    return [row("Paths", "unknown (file list or hook answer unavailable)")];
   if (paths.owner.length + paths.safety.length === 0)
     return [row("Paths", "no owner-merge or agent-rules paths")];
   const lines = [];
   if (paths.owner.length > 0)
     lines.push(
       `owner-merge: ${shown(
-        paths.owner.map((path) => clean(path)),
+        paths.owner.map((path) => clean(path, PATH_LIMIT)),
         PATHS_SHOWN
       ).join(", ")}`
     );
   if (paths.safety.length > 0)
     lines.push(
       `agent rules (need the review line): ${shown(
-        paths.safety.map((path) => clean(path)),
+        paths.safety.map((path) => clean(path, PATH_LIMIT)),
         PATHS_SHOWN
       ).join(", ")}`
     );
   return [row("Paths", lines[0]), ...lines.slice(1).map(more)];
 }
 
-/** The report as text; the last line is the verdict. */
+/** The report as text; the last line is the verdict (run adds the gate). */
 export function render(report) {
   return [
     `land PR #${report.number} (${report.repo})`,
@@ -607,11 +714,168 @@ export function render(report) {
     ...pathLines(report.paths),
     ...(report.also.length > 0 ? [row("Also", report.also.join("; "))] : []),
     report.verdict,
-  ].join("\n");
+  ]
+    .map(oneLine)
+    .join("\n");
 }
 
-/** Merges a READY PR pinned to its head, then confirms it from GitHub. */
+// The two places where docs/agents/workflow.md says, in words, that a
+// review-gate result does not stop an agent merge. Nothing else is honoured.
+const GATE_EXCEPTIONS = {
+  agentRules:
+    "agent-rules paths, which the gate still reports as owner-merge (workflow.md, The gate: check CI and the Security review line, then merge)",
+  crossFamily:
+    "missing cross-family review record, advisory since 3 Dec 2026 (workflow.md, Merging into dev step 3)",
+};
+const GATE_PASSING = new Set(["PASS", "SKIP"]);
+const CROSS_FAMILY_MISSING =
+  /^no clean (?:Codex|Claude) "Cross-family review:/u;
+const BODY_LACKS = /^PR body lacks/u;
+const ENFORCEMENT_DETAIL = /^enforcement:/u;
+const AGENT_RULES_DETAIL = /^agent-rules:/u;
+const GATE_SUMMARY_LIMIT = 200;
+
+/** The gate's high-risk failure is only the missing cross-family record. */
+function onlyCrossFamilyMissing(entry) {
+  const details = entry.details ?? [];
+  return (
+    entry.name === "high-risk" &&
+    entry.status === "FAIL" &&
+    details.some((detail) => CROSS_FAMILY_MISSING.test(detail)) &&
+    !details.some((detail) => BODY_LACKS.test(detail))
+  );
+}
+
+/** The gate's owner-merge result names agent-rules files and nothing else. */
+function onlyAgentRules(entry) {
+  const details = entry.details ?? [];
+  return (
+    entry.name === "owner-paths" &&
+    entry.status === "OWNER-MERGE" &&
+    details.some((detail) => AGENT_RULES_DETAIL.test(detail)) &&
+    !details.some((detail) => ENFORCEMENT_DETAIL.test(detail))
+  );
+}
+
+/** The documented exception that covers one gate entry, or null. */
+function exceptionFor(entry, report) {
+  // Both exceptions need land's own READY: green checks, the review line for
+  // this exact head, and no owner-only path.
+  if (!(report.verdictKind === "READY" && report.review.present)) return null;
+  if (onlyCrossFamilyMissing(entry)) return GATE_EXCEPTIONS.crossFamily;
+  return onlyAgentRules(entry) ? GATE_EXCEPTIONS.agentRules : null;
+}
+
+function gateLine(outcome, { exceptions, failures, waitingOnly }) {
+  const exit = `review-gate exit ${clean(outcome.exitCode)}`;
+  if (failures.length > 0)
+    return `Gate: ${waitingOnly ? "WAIT" : "FAIL"} (${exit}): ${failures.join("; ")}`;
+  return exceptions.length > 0
+    ? `Gate: PASS with documented exception(s): ${exceptions.join("; ")}`
+    : `Gate: PASS (${exit})`;
+}
+
+/**
+ * Reads a review-gate outcome: pass, pass under a documented exception, or
+ * the failures that stop the merge.
+ */
+export function judgeGate(outcome, report) {
+  const open = (outcome.results ?? []).filter(
+    (entry) => !GATE_PASSING.has(entry.status)
+  );
+  const excepted = open.map((entry) => exceptionFor(entry, report));
+  const exceptions = excepted.filter(Boolean);
+  const blocking = open.filter((_entry, index) => excepted[index] === null);
+  const failures = blocking.map(
+    (entry) =>
+      `${clean(entry.name)}: ${clean(entry.summary, GATE_SUMMARY_LIMIT)}`
+  );
+  const sameHead =
+    String(outcome.head ?? "").toLowerCase() === report.head.toLowerCase();
+  if (!sameHead) failures.push("the gate did not read this head");
+  // A non-zero exit that no entry explains is never read as a pass.
+  if (open.length === 0 && outcome.exitCode !== 0)
+    failures.push("the gate exited non-zero without naming a failure");
+  const waitingOnly =
+    failures.length > 0 &&
+    failures.length === blocking.length &&
+    blocking.every((entry) => entry.status === "WAIT");
+  return {
+    exceptions,
+    exitCode: waitingOnly ? EXIT.WAIT : EXIT.BLOCKED,
+    failures,
+    line: oneLine(gateLine(outcome, { exceptions, failures, waitingOnly })),
+    pass: failures.length === 0,
+  };
+}
+
+const GATE_NOT_RUN = {
+  exceptions: [],
+  failures: [],
+  line: "Gate: not run (run review-gate before merging)",
+  pass: false,
+  ran: false,
+};
+
+function defaultGate(number, head) {
+  return runGate(number, { expectedSha: head });
+}
+
+/** Runs the gate; a gate that cannot run or throws is a failure. */
+function gateFor(report, gate) {
+  const failed = (why) => ({
+    exceptions: [],
+    exitCode: EXIT.BLOCKED,
+    failures: [why],
+    line: oneLine(`Gate: FAIL: ${why}`),
+    pass: false,
+    ran: true,
+  });
+  if (report.repo.toLowerCase() !== DEFAULT_REPO.toLowerCase())
+    return failed(`review-gate only reads ${DEFAULT_REPO}`);
+  if (!FULL_SHA.test(report.head ?? ""))
+    return failed("there is no full head sha to pin the gate to");
+  try {
+    return {
+      ...judgeGate(gate(report.number, report.head), report),
+      ran: true,
+    };
+  } catch (error) {
+    return failed(
+      `review-gate could not run (${clean(error instanceof Error ? error.message : error)})`
+    );
+  }
+}
+
+/**
+ * Merges a READY PR pinned to its head, then confirms it from GitHub. Base
+ * and head are read again immediately before the merge command; any change
+ * since the report stops it.
+ */
 export function merge(report, gh = defaultGh) {
+  const target = [String(report.number), "--repo", report.repo];
+  let now;
+  try {
+    now = ghJson(
+      gh,
+      ["pr", "view", ...target, "--json", "state,baseRefName,headRefOid"],
+      "gh pr view"
+    );
+  } catch (error) {
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: could not re-read the PR before merging (${clean(error.message)}); nothing was changed`,
+    };
+  }
+  if (
+    now.state !== "OPEN" ||
+    now.baseRefName !== BASE ||
+    now.headRefOid !== report.head
+  )
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: the PR changed after it was read (now ${clean(now.state)}, base ${clean(now.baseRefName)}, head ${clean(now.headRefOid)}); nothing was changed, run land again`,
+    };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);
   if (result.status !== 0)
@@ -623,21 +887,13 @@ export function merge(report, gh = defaultGh) {
   try {
     after = ghJson(
       gh,
-      [
-        "pr",
-        "view",
-        String(report.number),
-        "--repo",
-        report.repo,
-        "--json",
-        "state,mergedAt",
-      ],
+      ["pr", "view", ...target, "--json", "state,mergedAt"],
       "gh pr view"
     );
   } catch (error) {
     return {
       exitCode: EXIT.MERGE_UNCONFIRMED,
-      line: `NOT CONFIRMED: ${error.message}; check the PR by hand`,
+      line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
     };
   }
   return after.state === "MERGED"
@@ -648,27 +904,72 @@ export function merge(report, gh = defaultGh) {
       };
 }
 
+/** What --merge does: only a READY PR whose review gate passed is merged. */
+function mergeOutcome(report, gateResult, gh) {
+  if (report.verdictKind !== "READY")
+    return {
+      exitCode: report.exitCode,
+      line: "REFUSED: --merge only merges a READY pull request; nothing was changed",
+    };
+  if (!gateResult.pass)
+    return {
+      exitCode: gateResult.exitCode,
+      line: "REFUSED: the review gate did not pass and no documented exception covers it; fix what it names, or the merge needs a person; nothing was changed",
+    };
+  return merge(report, gh);
+}
+
 export function run(
   argv,
-  { gh = defaultGh, log = console.log, wait = pause } = {}
+  {
+    gh = defaultGh,
+    log = console.log,
+    wait = pause,
+    find = findBlockedPattern,
+    gate = defaultGate,
+  } = {}
 ) {
   const options = parseArgs(argv);
   const report = evaluate(loadPull(options.number, options.repo, gh, wait), {
+    find,
     repo: options.repo,
   });
-  let outcome = null;
-  if (options.merge)
-    outcome =
-      report.verdictKind === "READY"
-        ? merge(report, gh)
-        : {
-            exitCode: report.exitCode,
-            line: "REFUSED: --merge only merges a READY pull request; nothing was changed",
-          };
+  const ready = report.verdictKind === "READY";
+  const gateResult =
+    options.gate || (options.merge && ready)
+      ? gateFor(report, gate)
+      : GATE_NOT_RUN;
+  const outcome = options.merge ? mergeOutcome(report, gateResult, gh) : null;
   if (options.json)
-    log(JSON.stringify({ ...report, merge: outcome?.line ?? null }, null, 2));
-  else log([render(report), ...(outcome ? [outcome.line] : [])].join("\n"));
-  return outcome?.exitCode ?? report.exitCode;
+    log(
+      JSON.stringify(
+        {
+          ...report,
+          gate: {
+            exceptions: gateResult.exceptions,
+            failures: gateResult.failures,
+            pass: gateResult.pass,
+            ran: gateResult.ran,
+          },
+          merge: outcome?.line ?? null,
+        },
+        null,
+        2
+      )
+    );
+  else
+    log(
+      [
+        render(report),
+        gateResult.line,
+        ...(outcome ? [outcome.line] : []),
+      ].join("\n")
+    );
+  if (outcome) return outcome.exitCode;
+  // A READY verdict whose gate was run and failed is not a clean exit.
+  return ready && gateResult.ran && !gateResult.pass
+    ? gateResult.exitCode
+    : report.exitCode;
 }
 
 /** True when this file is the entry point, also when run through a symlink. */
@@ -689,7 +990,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--merge] [--json] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }

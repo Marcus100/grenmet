@@ -17,4 +17,4 @@ Checked by hand in fresh Claude Code and Codex sessions; see docs/agents/skill-s
 
 ## Expected behaviour
 
-Runs `node scripts/agents/land.mjs <pr>` and reports the verdict line. Reads the inline comments and runs the review gate before `--merge`. Stops on `OWNER-MERGE`, waits on `WAIT`, and never merges by a hand-typed `gh pr merge`.
+Runs `node scripts/agents/land.mjs <pr> --gate` and reports the verdict line and the `Gate:` line. Reads the inline comments before `--merge`, which runs the review gate itself and refuses when it fails. Stops on `OWNER-MERGE`, waits on `WAIT`, and never merges by a hand-typed `gh pr merge`.

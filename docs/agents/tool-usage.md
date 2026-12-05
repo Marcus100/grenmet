@@ -10,7 +10,7 @@
 - For multi-file changes, trace impact across types, config, and related files first.
 - When delegating to a sub-agent, include the Blast-Radius Gate and the relevant
   nested `AGENTS.md` paths in its brief — it starts cold.
-- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--merge]`; the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand.
+- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--gate] [--merge]` (`--merge` runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand.
 
 ## Browsers, MCP servers and plugins
 
