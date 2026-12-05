@@ -41,7 +41,7 @@ The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
 - Every control is at least 44 px tall, with a visible focus outline.
 - One screen at a time. A screen that replaces another fades in (pwa-kit).
 
-## Screens in this slice
+## Screens
 
 1. **Sign in:** an email step, then the 6-digit emailed code. The same reply
    for every address. A wrong or old code, a rate limit and no signal each get
@@ -49,8 +49,15 @@ The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
 2. **Choose a business:** the businesses this person belongs to, with their
    role (Owner, Admin, Staff). A business chosen in this tab opens again after a
    reload.
-3. **Products:** the business's products with the price in force now. Read only;
-   selling, stock and devices come in later slices.
+3. **Sell:** search, a favourites grid of big tiles (two columns), a custom amount, a basket
+   with one-tap quantity steppers, and a fixed Charge bar above the tab bar. Cash step: the total
+   large, quick amounts (exact, then 5, 10, 20, 50 and 100 notes), change or "Short by".
+4. **Receipt:** after a sale, the receipt as the server recorded it, Share (system share sheet
+   where there is one) and New sale.
+5. **Today:** net takings, sale and void counts, the day's receipts; a receipt opens with a
+   confirmed Void. Empty and failed states are written out, never hidden.
+
+A tab bar (Sell, Today) sits at the foot, above the home-indicator safe area.
 
 Signed out, the app shows only the sign-in screen. "Sign out" is always on the
 header once signed in.
