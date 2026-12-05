@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ReceiptView } from "@/components/receipt-view";
-import { type SaleAttempt, SellScreen } from "@/components/sell-screen";
+import {
+  isAmbiguous,
+  type SaleState,
+  SellScreen,
+} from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
 import { ALERT, BUTTON } from "@/components/ui";
-import type { Cart } from "@/lib/cart";
+import { type Cart, toSaleBody } from "@/lib/cart";
 import { type Problem, problemMessage } from "@/lib/problems";
-import { type Catalogue, loadCatalogue, type Receipt } from "@/lib/sales-api";
-import type { ShopSession } from "@/lib/session";
+import { AttemptSlot } from "@/lib/sale-attempt";
+import {
+  type Catalogue,
+  loadCatalogue,
+  type Receipt,
+  recordSale,
+} from "@/lib/sales-api";
+import { browserSessionStorage, type ShopSession } from "@/lib/session";
 import type { BusinessChoice } from "@/lib/shop-api";
 
 type View =
@@ -29,9 +39,70 @@ interface TillProps {
 export function Till({ business, onSwitchBusiness, session }: TillProps) {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [cart, setCart] = useState<Cart>([]);
+  // A sale that may already exist is restored from this tab's sessionStorage, so
+  // switching business or reloading cannot mint a second id for it.
+  const [slot] = useState(
+    () => new AttemptSlot(browserSessionStorage(), business.id)
+  );
+  const [cart, setCart] = useState<Cart>(() =>
+    slot.current?.ambiguous ? slot.current.cart : []
+  );
   const [view, setView] = useState<View>({ name: "sell" });
-  const attempt = useRef<SaleAttempt | null>(null);
+  const [sale, setSale] = useState<SaleState>(() => ({
+    ambiguous: slot.current?.ambiguous === true,
+    busy: false,
+    problem: null,
+  }));
+  // One send at a time, whatever React has rendered yet. The send lives here, not in
+  // the cash screen, so a tab switch cannot lose its answer.
+  const sending = useRef(false);
+
+  async function submitSale(tenderedMinor: number, cashText: string) {
+    if (sending.current || !catalogue) {
+      return;
+    }
+    sending.current = true;
+    const { vat } = catalogue;
+    // An attempt left by a lost answer keeps its id (the cash and basket are locked,
+    // and the server refuses a different body under the same id).
+    const attempt = slot.current ?? {
+      id: crypto.randomUUID(),
+      signature: JSON.stringify(toSaleBody(cart, vat, "", tenderedMinor)),
+      ambiguous: true,
+      cashText,
+      cart,
+    };
+    // Marked as possibly recorded BEFORE the request leaves, until a definite answer.
+    attempt.ambiguous = true;
+    slot.current = attempt;
+    setSale({ ambiguous: true, busy: true, problem: null });
+    const outcome = await recordSale(session, business.id, {
+      cart: attempt.cart,
+      saleId: attempt.id,
+      tenderedMinor,
+      vat,
+    });
+    sending.current = false;
+    if (outcome.ok) {
+      slot.current = null;
+      setCart([]);
+      setSale({ ambiguous: false, busy: false, problem: null });
+      setView({ name: "receipt", receipt: outcome.value });
+      return;
+    }
+    if (isAmbiguous(outcome.problem)) {
+      setSale({ ambiguous: true, busy: false, problem: outcome.problem });
+      return;
+    }
+    // A definite refusal: nothing was recorded, so the next try is a new sale.
+    slot.current = null;
+    setSale({ ambiguous: false, busy: false, problem: outcome.problem });
+  }
+
+  function cancelSale() {
+    slot.current = null;
+    setSale({ ambiguous: false, busy: false, problem: null });
+  }
 
   const load = useCallback(async () => {
     setProblem(null);
@@ -56,12 +127,19 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
         <p className="text-pwa-muted text-sm">Business</p>
         <p className="text-lg font-semibold break-words">{business.name}</p>
         <button
-          className="text-pwa-accent min-h-11 self-start font-semibold"
+          className="text-pwa-accent min-h-11 self-start font-semibold disabled:opacity-60"
+          disabled={sale.ambiguous}
           onClick={onSwitchBusiness}
           type="button"
         >
           Switch business
         </button>
+        {sale.ambiguous ? (
+          <p className="text-pwa-muted text-sm">
+            Settle the sale in progress first: finish it or cancel it on the
+            Sell tab.
+          </p>
+        ) : null}
       </div>
 
       {view.name === "today" ? (
@@ -105,15 +183,14 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
       ) : null}
       {view.name === "sell" && catalogue ? (
         <SellScreen
-          attempt={attempt}
           businessId={business.id}
           cart={cart}
           catalogue={catalogue}
+          initialCash={slot.current?.cashText ?? ""}
+          onCancelSale={cancelSale}
           onCart={setCart}
-          onSold={(receipt) => {
-            setCart([]);
-            setView({ name: "receipt", receipt });
-          }}
+          onSubmit={(tendered, cashText) => void submitSale(tendered, cashText)}
+          sale={sale}
           session={session}
         />
       ) : null}

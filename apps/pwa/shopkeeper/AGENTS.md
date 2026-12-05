@@ -34,11 +34,16 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
     custom amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
     holds at most 100 lines. The VAT rate comes from `GET /commerce/org/settings` and is
     sent per line exactly as the server derives it (`vatRateBp`).
-  - **No double sale:** after a lost answer or a 5xx the cash, quick amounts and basket lock (the sale
-    may exist) until it completes or the cashier cancels it ("check Today first"). a sale has a client id (also sent as `Idempotency-Key`). One tap at a
-    time (a ref guard); after a lost answer the same id is re-sent while the basket and cash are
-    unchanged, so a second tap returns the stored receipt. The attempt is kept in `Till` (not on
-    the phone's storage), so a reload forgets it: after one, check Today before charging again.
+  - **No double sale:** a sale has a client id (also sent as `Idempotency-Key`), one send at a time
+    (a ref guard in `Till`, which owns the send so a tab switch cannot lose its answer; a success
+    that lands on Today opens the receipt). The attempt (id, basket, cash, `ambiguous` flag,
+    `src/lib/sale-attempt.ts`) is marked possibly-recorded BEFORE the request leaves and cleared only
+    on a definite answer (success, or a 4xx refusal). It is kept in this tab's `sessionStorage` under
+    `shopkeeper.sale.<business id>`, so a tab switch, **Switch business** or a full reload restores
+    the same locked cash step (cash, quick amounts and basket locked, Complete sale re-sends the
+    same id; "Cancel this sale" asks the cashier to check Today first). While an attempt is
+    possibly-recorded, Switch business is disabled with a "settle the sale first" note. Sign-out does
+    not clear it (the sale may exist): the next sign-in to that business in this tab finds it.
   - **Receipt** (`receipt-view.tsx`): shows the server's receipt as sent; "Share receipt" uses
     the system share sheet only where `navigator.share` exists.
   - **Today** (`today-screen.tsx`): net takings and counts from `GET /commerce/org/sales`
@@ -55,8 +60,9 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 
 - **Storage: only `sessionStorage`.** Nothing in `localStorage`, IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` proves a full
-  sign-in writes nothing to `localStorage` or IndexedDB. Selling, stock and device
-  data (later slices) need their own decision before they are stored on the phone.
+  sign-in writes nothing to `localStorage` or IndexedDB. Stock and device data (later
+  slices) need their own decision before they are stored on the phone. The one selling exception is the
+  possibly-recorded sale above (tab-only `sessionStorage`).
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

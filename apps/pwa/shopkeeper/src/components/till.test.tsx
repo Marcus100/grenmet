@@ -26,6 +26,9 @@ const AT_MOST_100 = /at most 100 different items/u;
 const SHOWING_20 = /Showing 20 of 25 matches/u;
 const SEARCHABLE = /products are searchable/u;
 const MILK_TILE = /^Milk 1L\s*XCD/u;
+const SETTLE_FIRST = /Settle the sale in progress first/u;
+const BREAD_TILE = /^Bread\s*XCD/u;
+const BOX_UNIT = /box/u;
 const EACH_UNIT = /each/u;
 const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
@@ -182,10 +185,10 @@ function openTill() {
   const session = new ShopSession({ origin: ORIGIN, storage: null });
   session.adopt(parseLogin(loginBody({})));
   const onSwitch = vi.fn();
-  render(
+  const view = render(
     <Till business={SHOP} onSwitchBusiness={onSwitch} session={session} />
   );
-  return { onSwitch };
+  return { onSwitch, unmount: view.unmount };
 }
 
 async function tap(name: string | RegExp) {
@@ -1008,5 +1011,223 @@ describe("limits and notices", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
     await screen.findByText("Receipt 9");
     expect(screen.getAllByText("Receipt 8")).toHaveLength(1);
+  });
+});
+
+describe("a sale that may exist survives leaving the screen", () => {
+  async function startSale() {
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+  }
+
+  async function ids(spy: ReturnType<typeof routeFetch>) {
+    return await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+        .map(([r]) =>
+          r
+            .clone()
+            .json()
+            .then((body) => body.id)
+        )
+    );
+  }
+
+  it("opens locked, with the same id, after a tab switch while the request is in flight", async () => {
+    let lose: (() => void) | undefined;
+    let first = true;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([], 0)),
+      [SALES]: () => {
+        if (first) {
+          first = false;
+          return new Promise<Response>((_resolve, reject) => {
+            lose = () => reject(new TypeError("Failed to fetch"));
+          });
+        }
+        return json(200, receipt());
+      },
+    });
+    openTill();
+    await startSale();
+    await tap("Today");
+    await screen.findByText("No sales yet today.");
+    await tap("Sell");
+    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Back to basket" })).toBeNull();
+
+    // The answer is lost: the same locked sale is re-sent with the same id.
+    await act(async () => {
+      lose?.();
+      await Promise.resolve();
+    });
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const sent = await ids(spy);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(sent[1]);
+  });
+
+  it("opens the receipt when the answer lands while on Today", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([], 0)),
+      [SALES]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    openTill();
+    await startSale();
+    await tap("Today");
+    await screen.findByText("No sales yet today.");
+    await act(async () => {
+      answer?.(json(201, receipt()));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Sale recorded.")).toBeVisible();
+  });
+
+  it("blocks Switch business while a sale may exist", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const { onSwitch } = openTill();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
+    await startSale();
+    await screen.findByRole("alert");
+    const switchButton = screen.getByRole("button", {
+      name: "Switch business",
+    });
+    expect(switchButton).toBeDisabled();
+    expect(screen.getByText(SETTLE_FIRST)).toBeVisible();
+    fireEvent.click(switchButton);
+    expect(onSwitch).not.toHaveBeenCalled();
+  });
+
+  it("restores the locked sale after a reload and retries with the same id", async () => {
+    let attempts = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new TypeError("Failed to fetch");
+        }
+        return json(200, receipt());
+      },
+    });
+    const first = openTill();
+    await startSale();
+    await screen.findByRole("alert");
+    // Only this tab's sessionStorage holds it.
+    expect(
+      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
+    ).not.toBeNull();
+    expect(window.localStorage.length).toBe(0);
+
+    // A reload: everything in memory is gone, a new till opens.
+    first.unmount();
+    openTill();
+    expect(await screen.findByLabelText("Cash given (XCD)")).toBeDisabled();
+    expect(screen.getByLabelText("Cash given (XCD)")).toHaveValue("12.50");
+    expect(screen.getByText("XCD 12.50", { selector: "p" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const sent = await ids(spy);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(sent[1]);
+    expect(
+      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
+    ).toBeNull();
+  });
+
+  it("forgets the sale when the cashier cancels it", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    openTill();
+    await startSale();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this sale" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yes, cancel this sale" })
+    );
+    expect(
+      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
+    ).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
+  });
+});
+
+describe("the unit picker", () => {
+  const BREAD_SIX = "12121212-3434-4565-8787-989898989898";
+
+  function twoUnits(productId: string, eachId: string, otherId: string) {
+    return json(
+      200,
+      page(
+        [
+          [eachId, "each", 1],
+          [otherId, "box", 6],
+        ].map(([id, name, per]) => ({
+          id,
+          product_id: productId,
+          name,
+          units_per_unit: per,
+          barcode: null,
+          created_at: "2026-12-01T00:00:00Z",
+        }))
+      )
+    );
+  }
+
+  it("starts each product on its smallest unit, takes focus, and gives it back", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [`GET /api/v1/commerce/org/products/${MILK_ID}/units`]: () =>
+        twoUnits(MILK_ID, MILK_UNIT, "99999999-aaaa-4bbb-8ccc-dddddddddddd"),
+      [`GET /api/v1/commerce/org/products/${BREAD_ID}/units`]: () =>
+        twoUnits(BREAD_ID, BREAD_UNIT, BREAD_SIX),
+    });
+    openTill();
+    await tap(MILK_TILE);
+    const milkPicker = await screen.findByRole("group", {
+      name: "Sell Milk 1L as",
+    });
+    expect(milkPicker).toHaveFocus();
+    // Pick the larger unit, then tap another product without adding.
+    fireEvent.click(within(milkPicker).getByRole("radio", { name: BOX_UNIT }));
+    await tap(BREAD_TILE);
+    const breadPicker = await screen.findByRole("group", {
+      name: "Sell Bread as",
+    });
+    expect(
+      within(breadPicker).getByRole("radio", { name: EACH_UNIT })
+    ).toBeChecked();
+
+    fireEvent.click(
+      within(breadPicker).getByRole("button", { name: "Cancel" })
+    );
+    expect(screen.getByRole("button", { name: BREAD_TILE })).toHaveFocus();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
 import {
   addLine,
@@ -13,8 +13,6 @@ import {
   MAX_SALE_LINES,
   overCeiling,
   setQuantity,
-  toSaleBody,
-  type VatRule,
 } from "@/lib/cart";
 import {
   formatMoney,
@@ -26,8 +24,6 @@ import { type Problem, problemMessage } from "@/lib/problems";
 import {
   type Catalogue,
   loadUnits,
-  type Receipt,
-  recordSale,
   type TillProduct,
   type TillUnit,
 } from "@/lib/sales-api";
@@ -35,28 +31,29 @@ import type { ShopSession } from "@/lib/session";
 
 const SEARCH_RESULTS = 20;
 
-/** The sale in flight: its client id and what it contains. Owned by the till so it survives leaving this screen. */
-export interface SaleAttempt {
-  /** True once an answer was lost or the service failed: the sale may exist. */
-  ambiguous: boolean;
-  /** The cash typed, kept so the locked cash step reopens as it was. */
-  cashText: string;
-  readonly id: string;
-  readonly signature: string;
+/** What the till knows about the sale being taken. Owned by the till, so it survives leaving this screen. */
+export interface SaleState {
+  /** True from the moment the sale is sent until a definite answer: the sale may exist. */
+  readonly ambiguous: boolean;
+  readonly busy: boolean;
+  readonly problem: Problem | null;
 }
 
 interface SellScreenProps {
-  readonly attempt: RefObject<SaleAttempt | null>;
   readonly businessId: string;
   readonly cart: Cart;
   readonly catalogue: Catalogue;
+  /** The cash typed on an earlier try of the sale in flight. */
+  readonly initialCash: string;
+  readonly onCancelSale: () => void;
   readonly onCart: (next: Cart) => void;
-  readonly onSold: (receipt: Receipt) => void;
+  readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
+  readonly sale: SaleState;
   readonly session: ShopSession;
 }
 
 /** The words for a failed sale. A lost answer says what a second tap does. */
-function isAmbiguous(problem: Problem): boolean {
+export function isAmbiguous(problem: Problem): boolean {
   return problem.kind === "no-signal" || problem.kind === "unavailable";
 }
 
@@ -93,25 +90,34 @@ function cashWords(
 
 /** The sell screen: pick, adjust, take cash. One sale is recorded once. */
 export function SellScreen({
-  attempt,
   businessId,
   cart,
   catalogue,
+  initialCash,
+  onCancelSale,
   onCart,
-  onSold,
+  onSubmit,
+  sale,
   session,
 }: SellScreenProps) {
   const [query, setQuery] = useState("");
   // A sale whose answer was lost stays on the cash step until it is settled.
-  const [paying, setPaying] = useState(attempt.current?.ambiguous === true);
+  const [paying, setPaying] = useState(sale.ambiguous);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const units = useRef(new Map<string, TillUnit[]>());
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
   const [picking, setPicking] = useState<{
     readonly product: TillProduct;
     readonly units: TillUnit[];
   } | null>(null);
+
+  /** Closes the picker and puts focus back on the product that was tapped. */
+  function closePicker(productId: string) {
+    setPicking(null);
+    tiles.current.get(productId)?.focus();
+  }
 
   async function addProduct(product: TillProduct) {
     setProblem(null);
@@ -179,13 +185,15 @@ export function SellScreen({
   if (paying) {
     return (
       <PayPanel
-        attempt={attempt}
-        businessId={businessId}
         cart={cart}
+        initialCash={initialCash}
         onBack={() => setPaying(false)}
-        onSold={onSold}
-        session={session}
-        vat={catalogue.vat}
+        onCancelSale={() => {
+          onCancelSale();
+          setPaying(false);
+        }}
+        onSubmit={onSubmit}
+        sale={sale}
       />
     );
   }
@@ -233,6 +241,13 @@ export function SellScreen({
                   className="border-pwa-rule bg-pwa-surface flex min-h-20 w-full flex-col items-start justify-between gap-1 rounded-lg border p-3 text-left disabled:opacity-60"
                   disabled={adding === product.id}
                   onClick={() => void addProduct(product)}
+                  ref={(element) => {
+                    if (element) {
+                      tiles.current.set(product.id, element);
+                    } else {
+                      tiles.current.delete(product.id);
+                    }
+                  }}
                   type="button"
                 >
                   <span className="font-semibold break-words">
@@ -260,11 +275,12 @@ export function SellScreen({
         ) : null}
         {picking ? (
           <UnitPicker
+            key={picking.product.id}
             onAdd={(unit) => {
               addUnit(picking.product, unit);
-              setPicking(null);
+              closePicker(picking.product.id);
             }}
-            onCancel={() => setPicking(null)}
+            onCancel={() => closePicker(picking.product.id)}
             product={picking.product}
             units={picking.units}
           />
@@ -390,9 +406,19 @@ function UnitPicker(props: {
 }) {
   const [chosen, setChosen] = useState(props.units[0]?.id ?? "");
   const unit = props.units.find((option) => option.id === chosen);
+  const box = useRef<HTMLFieldSetElement>(null);
+  // Opening the picker moves focus to it and brings it into view.
+  useEffect(() => {
+    box.current?.focus();
+    box.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   const price = props.product.priceMinor ?? 0;
   return (
-    <fieldset className="border-pwa-rule flex flex-col gap-2 rounded-lg border p-3">
+    <fieldset
+      className="border-pwa-rule flex flex-col gap-2 rounded-lg border p-3"
+      ref={box}
+      tabIndex={-1}
+    >
       <legend className="px-1 font-semibold">
         Sell {props.product.name} as
       </legend>
@@ -497,84 +523,41 @@ function CustomAmount(props: {
 }
 
 interface PayPanelProps {
-  readonly attempt: RefObject<SaleAttempt | null>;
-  readonly businessId: string;
   readonly cart: Cart;
+  readonly initialCash: string;
   readonly onBack: () => void;
-  readonly onSold: (receipt: Receipt) => void;
-  readonly session: ShopSession;
-  readonly vat: VatRule;
+  readonly onCancelSale: () => void;
+  readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
+  readonly sale: SaleState;
 }
 
-/** Cash taken and change. A retry of the same sale re-sends the same id. */
+/** Cash taken and change. A sale that may exist locks the cash until it is settled. */
 function PayPanel({
-  attempt,
-  businessId,
   cart,
+  initialCash,
   onBack,
-  onSold,
-  session,
-  vat,
+  onCancelSale,
+  onSubmit,
+  sale,
 }: PayPanelProps) {
   const total = cartTotal(cart);
-  const [cash, setCash] = useState(attempt.current?.cashText ?? "");
-  const [locked, setLocked] = useState(attempt.current?.ambiguous === true);
+  const [cash, setCash] = useState(initialCash);
   const [cancelling, setCancelling] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  // One tap at a time, whatever React has rendered yet.
-  const sending = useRef(false);
-  // The attempt's id is reused while the sale (lines and cash) is the same. After
-  // a lost answer the cash and basket are locked, so a second tap can only re-send
-  // that same sale, never a different one.
+  const { ambiguous: locked, busy, problem } = sale;
 
   const tendered = parseAmountMinor(cash);
   const short = tendered === null || tendered < total;
 
-  async function complete() {
-    if (sending.current || tendered === null || tendered < total) {
+  function complete() {
+    if (busy || tendered === null || tendered < total) {
       return;
     }
-    sending.current = true;
-    setBusy(true);
-    setProblem(null);
-    const signature = JSON.stringify(toSaleBody(cart, vat, "", tendered));
-    const current: SaleAttempt =
-      attempt.current?.signature === signature
-        ? attempt.current
-        : {
-            id: crypto.randomUUID(),
-            signature,
-            ambiguous: false,
-            cashText: cash,
-          };
-    attempt.current = current;
-    const outcome = await recordSale(session, businessId, {
-      cart,
-      saleId: current.id,
-      tenderedMinor: tendered,
-      vat,
-    });
-    sending.current = false;
-    setBusy(false);
-    if (outcome.ok) {
-      attempt.current = null;
-      onSold(outcome.value);
-      return;
-    }
-    if (isAmbiguous(outcome.problem)) {
-      current.ambiguous = true;
-      setLocked(true);
-    }
-    setProblem(outcome.problem);
+    onSubmit(tendered, cash);
   }
 
   function cancelSale() {
-    attempt.current = null;
-    setLocked(false);
     setCancelling(false);
-    setProblem(null);
-    onBack();
+    onCancelSale();
   }
 
   return (
@@ -619,7 +602,7 @@ function PayPanel({
       <button
         className={`${BUTTON} w-full`}
         disabled={busy || short}
-        onClick={() => void complete()}
+        onClick={complete}
         type="button"
       >
         {busy ? "Recording…" : "Complete sale"}
