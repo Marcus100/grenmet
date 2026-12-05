@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { InstallAfterSale } from "@/components/install-after-sale";
 import { IDLE_SALE, PayPanel, type SaleState } from "@/components/pay-panel";
 import { ReceiptView } from "@/components/receipt-view";
 import { SellScreen } from "@/components/sell-screen";
@@ -262,6 +263,8 @@ export function Till({
           >
             New sale
           </button>
+          {/* Under the receipt and New sale, never beside Complete sale. */}
+          <InstallAfterSale />
         </div>
       ) : null}
 
