@@ -28,7 +28,7 @@ import { GET } from "./route";
 
 // The sentence the API sends. The API test pins it on the API side.
 const NO_ACCOUNT_DETAIL =
-  "Ask your administrator to activate your staff account first.";
+  "No active Barrels account is available for that Google email.";
 
 const CALLBACK = "http://0.0.0.0:3000/google/callback?code=code&state=state";
 

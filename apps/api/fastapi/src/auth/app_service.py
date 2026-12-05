@@ -750,6 +750,9 @@ async def google_finish(
     user = await session.get(User, challenge.user_id)
     if user is None or not user.is_active or user.email != challenge.data["email"]:
         raise AppException("Account unavailable", 403)
+    # Google proved the mailbox: retire what an unproven registration was given
+    # before any authenticator is demanded, as an email code does.
+    await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
     _require_app_authenticator(app, user)
     identity = await session.get(
