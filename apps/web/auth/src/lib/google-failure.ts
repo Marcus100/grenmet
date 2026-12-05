@@ -1,8 +1,8 @@
 import { ResponseError } from "@barrelsgd/api-client";
 
 /**
- * The detail the API sends with its 403 when no Barrels account matches the
- * Google identity or email. Copied from `google_complete` in
+ * The detail the API sends with its 403 when no active Barrels account is available
+ * for the Google email (switched off, erased, suppressed, or not allowed to be created). Copied from `google_complete` in
  * `apps/api/fastapi/src/auth/modern_service.py`. The API has no error code for
  * this case, so the stable text is the only way to tell it apart from the other
  * 403s (email mismatch, domain not managed by Google).
@@ -13,7 +13,7 @@ import { ResponseError } from "@barrelsgd/api-client";
  * it. If the wording changes, change both in the same PR.
  */
 export const NO_ACCOUNT_DETAIL =
-  "Ask your administrator to activate your staff account first.";
+  "No active Barrels account is available for that Google email.";
 
 /** The page the callback sends the browser to. The query value is a fixed enum. */
 export type GoogleSignInFailure = "no-account" | "failed";

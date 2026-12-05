@@ -181,13 +181,10 @@ async def test_linked_google_identity_cannot_verify_changed_email(
 # The web callback (apps/web/auth/src/lib/google-failure.ts, NO_ACCOUNT_DETAIL)
 # matches this exact sentence to show the "no account" page. If this text changes,
 # change the web constant in the same PR.
-NO_ACCOUNT_DETAIL = "Ask your administrator to activate your staff account first."
+NO_ACCOUNT_DETAIL = "No active Barrels account is available for that Google email."
 
 
-@pytest.mark.asyncio
-async def test_google_without_matching_account_returns_the_pinned_detail(
-    async_client, db_async, monkeypatch
-):
+async def _google_complete(async_client, db_async, monkeypatch, claims_in):
     state = await modern.issue(
         db_async,
         "google",
@@ -197,21 +194,280 @@ async def test_google_without_matching_account_returns_the_pinned_detail(
     monkeypatch.setattr(modern, "google_ready", lambda: None)
 
     async def claims(*_args):
-        return {
-            "sub": "unknown-google-subject",
-            "email": "nobody@example.com",
-            "hd": "example.com",
-            "email_verified": True,
-            "nonce": "nonce",
-        }
+        return {"hd": None, "email_verified": True, "nonce": "nonce", **claims_in}
 
     monkeypatch.setattr(modern, "google_claims", claims)
-    response = await async_client.post(
+    return await async_client.post(
         "/api/v1/auth/google/complete",
         json={"state": state, "code": "code", "browser_binding": "a" * 64},
     )
+
+
+async def _users_with_email(db_async, email):
+    from sqlalchemy import func, select
+
+    from src.auth.models import User
+
+    return list(
+        (
+            await db_async.execute(
+                select(User).where(func.lower(User.email) == email.lower())
+            )
+        ).scalars()
+    )
+
+
+@pytest.mark.asyncio
+async def test_google_new_email_creates_one_account_and_one_linked_identity(
+    async_client, db_async, monkeypatch
+):
+    from sqlalchemy import select
+
+    from src.audit.models import AuditEntry
+    from src.auth.modern_models import ExternalIdentity
+
+    email = "brand-new-google@newdomain.example.org"
+    response = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "new-google-sub", "email": email, "given_name": "Ana"},
+    )
+    assert response.status_code == 200
+    assert response.json()["requires_totp"] is False
+    db_async.expire_all()
+    users = await _users_with_email(db_async, email)
+    assert len(users) == 1
+    user = users[0]
+    user_id = user.id
+    assert user.is_active
+    assert user.email_verified_at is not None
+    assert user.registration_pending is True
+    assert user.first_name == "Ana"
+    audit_rows = (
+        (
+            await db_async.execute(
+                select(AuditEntry).where(
+                    AuditEntry.entity_id == str(user.id),
+                    AuditEntry.action == "google_sign_up",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(audit_rows) == 1
+    # The identity is linked when the sign-in is finished.
+    finish = await async_client.post(
+        "/api/v1/auth/google/finish",
+        json={"challenge": response.json()["challenge"], "totp_code": ""},
+    )
+    assert finish.status_code == 200
+    db_async.expire_all()
+    identity = await db_async.get(ExternalIdentity, ("new-google-sub", "google"))
+    assert identity is not None and identity.user_id == user_id
+
+    # The same Google account arriving again creates nothing. The existing-account
+    # domain rule is unchanged: a non-gmail address still needs Google's hd claim.
+    again = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "new-google-sub", "email": email},
+    )
+    assert again.status_code == 403
+    assert len(await _users_with_email(db_async, email)) == 1
+    managed = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "new-google-sub", "email": email, "hd": "newdomain.example.org"},
+    )
+    assert managed.status_code == 200
+    assert len(await _users_with_email(db_async, email)) == 1
+
+
+@pytest.mark.asyncio
+async def test_google_unverified_email_is_refused_and_creates_nothing(
+    async_client, db_async, monkeypatch
+):
+    email = "unverified-google@example.org"
+    response = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "unverified-sub", "email": email, "email_verified": False},
+    )
+    assert response.status_code == 400
+    assert await _users_with_email(db_async, email) == []
+
+
+@pytest.mark.asyncio
+async def test_google_inactive_account_is_refused_with_the_pinned_detail(
+    async_client, db_async, monkeypatch
+):
+    from src.auth.models import User
+    from src.auth.utils import get_password_hash
+
+    user = User(
+        email="inactive-google@example.org",
+        username="inactive-google",
+        first_name="In",
+        last_name="Active",
+        hashed_password=get_password_hash("Initial-password-123!"),
+        is_active=False,
+    )
+    db_async.add(user)
+    await db_async.commit()
+    response = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "inactive-sub", "email": "Inactive-Google@example.org", "hd": None},
+    )
     assert response.status_code == 403
     assert response.json()["detail"] == NO_ACCOUNT_DETAIL
+    assert len(await _users_with_email(db_async, user.email)) == 1
+
+
+@pytest.mark.asyncio
+async def test_google_existing_account_is_not_widened_or_linked(
+    async_client, db_async, monkeypatch
+):
+    from src.auth.models import User
+    from src.auth.modern_models import ExternalIdentity
+    from src.auth.utils import get_password_hash
+
+    user = User(
+        email="existing-google@example.org",
+        username="existing-google",
+        first_name="Ex",
+        last_name="Isting",
+        hashed_password=get_password_hash("Initial-password-123!"),
+    )
+    db_async.add(user)
+    await db_async.commit()
+    # Non-gmail without a matching hd: refused for an existing account, as before.
+    response = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "existing-sub", "email": user.email, "hd": None},
+    )
+    assert response.status_code == 403
+    assert await db_async.get(ExternalIdentity, ("existing-sub", "google")) is None
+    assert len(await _users_with_email(db_async, user.email)) == 1
+    await db_async.refresh(user)
+    assert user.email_verified_at is None
+
+
+@pytest.mark.asyncio
+async def test_google_suppressed_email_is_refused(async_client, db_async, monkeypatch):
+    from src.notifications.models import EmailSuppression, SuppressionReason
+    from src.utils.email_hash import hash_email
+
+    email = "suppressed-google@example.org"
+    db_async.add(
+        EmailSuppression(
+            email_hash=hash_email(email), reason=SuppressionReason.COMPLAINT.value
+        )
+    )
+    await db_async.commit()
+    response = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "supp-sub", "email": email}
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == NO_ACCOUNT_DETAIL
+    assert await _users_with_email(db_async, email) == []
+
+
+@pytest.mark.asyncio
+async def test_google_erased_contact_email_is_refused(
+    async_client, db_async, monkeypatch
+):
+    from src.contacts import service as contacts_service
+    from src.organisations.models import MembershipRole
+    from tests.factories import make_user
+    from tests.organisations.support import make_org
+
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Erasure shop",
+        members=((owner, MembershipRole.OWNER),),
+        apps=("contacts",),
+    )
+    email = "erased-google@example.org"
+    contact = await contacts_service.upsert_contact(
+        db_async, org.id, email=email, name="Gone", phone=None, source="bookings"
+    )
+    await contacts_service.erase_contact(db_async, contact)
+    await db_async.commit()
+    response = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "erased-sub", "email": email}
+    )
+    assert response.status_code == 403
+    assert await _users_with_email(db_async, email) == []
+
+
+@pytest.mark.asyncio
+async def test_google_signup_can_require_hd_for_non_gmail(
+    async_client, db_async, monkeypatch
+):
+    monkeypatch.setattr(modern.auth_settings, "GOOGLE_SIGNUP_REQUIRE_HD", True)
+    email = "needs-hd@example.org"
+    refused = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "hd-sub", "email": email}
+    )
+    assert refused.status_code == 403
+    assert await _users_with_email(db_async, email) == []
+    allowed = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "hd-sub", "email": email, "hd": "example.org"},
+    )
+    assert allowed.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_google_signup_is_rate_limited_by_address(
+    async_client, db_async, monkeypatch
+):
+    class Closed:
+        async def allow(self, _identifier: str) -> bool:
+            return False
+
+    monkeypatch.setattr(modern, "google_signup_ip_limit", Closed())
+    email = "limited-google@example.org"
+    response = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "limited-sub", "email": email}
+    )
+    assert response.status_code == 429
+    assert await _users_with_email(db_async, email) == []
+
+
+@pytest.mark.asyncio
+async def test_google_identity_cannot_be_linked_to_two_users(
+    async_client, db_async, monkeypatch
+):
+    email = "link-once@example.org"
+    first = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "link-sub", "email": email}
+    )
+    await async_client.post(
+        "/api/v1/auth/google/finish",
+        json={"challenge": first.json()["challenge"], "totp_code": ""},
+    )
+    # A different mailbox on the same Google subject signs in as the first user.
+    second = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "link-sub", "email": "someone-else@example.org"},
+    )
+    assert second.status_code == 403
+    assert await _users_with_email(db_async, "someone-else@example.org") == []
 
 
 @pytest.mark.asyncio

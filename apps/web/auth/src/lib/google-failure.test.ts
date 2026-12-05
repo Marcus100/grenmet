@@ -20,7 +20,7 @@ function apiError(status: number, data: unknown) {
 // The literal sentence the API sends. The API test
 // test_google_without_matching_account_returns_the_pinned_detail pins it on its side.
 const API_NO_ACCOUNT_SENTENCE =
-  "Ask your administrator to activate your staff account first.";
+  "No active Barrels account is available for that Google email.";
 
 describe("classifyGoogleFailure", () => {
   it("matches the sentence the API sends, word for word", () => {
