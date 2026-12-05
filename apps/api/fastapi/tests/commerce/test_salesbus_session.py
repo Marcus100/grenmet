@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.auth.utils import create_access_token
 from src.commerce.constants import APP_KEY
+from src.main import app
 from src.organisations import role_bundles
 from src.organisations import service as org_service
 from src.organisations.models import (
@@ -153,16 +154,21 @@ def _fill(path: str) -> str:
 
 
 def _van_operations() -> list[tuple[str, str, dict | None]]:
+    """Every Salesbus operation in the real OpenAPI document, so a new van route is
+    covered by the shopkeeper-401 assertion without editing this file. Path
+    parameters are filled with a zero id; a write sends an empty body, because the
+    app check runs before the body is validated."""
     base = f"{ORG}/salesbus"
-    return [
-        ("get", f"{base}/routes", None),
-        ("post", f"{base}/routes", {"name": "X", "stops": [{"label": "A"}]}),
-        ("get", f"{base}/runs", None),
-        ("post", f"{base}/runs", {"route_id": ZERO}),
-        ("get", f"{base}/runs/{ZERO}", None),
-        ("get", f"{base}/runs/{ZERO}/visits", None),
-        ("get", f"{base}/runs/{ZERO}/summary", None),
-    ]
+    found = []
+    for path, item in app.openapi()["paths"].items():
+        if not path.startswith(base):
+            continue
+        for method in item:
+            if method in {"get", "post", "put", "patch", "delete"}:
+                filled = path.replace("{run_id}", ZERO).replace("{route_id}", ZERO)
+                found.append((method, filled, {} if method != "get" else None))
+    assert len(found) >= 7
+    return found
 
 
 async def _call(client, method, path, headers, body):
