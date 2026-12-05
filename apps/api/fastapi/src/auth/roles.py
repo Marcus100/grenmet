@@ -162,16 +162,25 @@ async def delete_role(*, session: AsyncSession, db_role: Role) -> None:
 
 
 # Permission management
-async def create_permission(
-    *, session: AsyncSession, permission_in: PermissionCreate
-) -> Permission:
-    """Create a new permission."""
+def new_permission(permission_in: PermissionCreate) -> Permission:
+    """An unsaved permission; the key defaults to ``<entity>.<action>``."""
     permission_data = permission_in.model_dump()
     if not permission_data.get("key"):
         permission_data["key"] = (
             f"{permission_in.entity}.{permission_in.action}".strip().lower()
         )
-    db_permission = Permission(**permission_data)
+    return Permission(**permission_data)
+
+
+async def create_permission(
+    *, session: AsyncSession, permission_in: PermissionCreate
+) -> Permission:
+    """Create a new permission.
+
+    Writes no audit entry: the route creates through
+    ``admin_service.create_permission`` (#2699).
+    """
+    db_permission = new_permission(permission_in)
     session.add(db_permission)
     await session.commit()
     await session.refresh(db_permission)

@@ -52,8 +52,13 @@ from src.auth.policy import (
     assignment_in_effect_clause,
     require_permission,
 )
-from src.auth.roles import ensure_role_deletable
-from src.auth.schemas import RoleCreate, RoleUpdate, UserRoleAssignmentCreate
+from src.auth.roles import ensure_role_deletable, new_permission
+from src.auth.schemas import (
+    PermissionCreate,
+    RoleCreate,
+    RoleUpdate,
+    UserRoleAssignmentCreate,
+)
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
@@ -212,7 +217,11 @@ async def create_role(
 async def update_role(
     session: AsyncSession, actor: User, role_id: uuid.UUID, role_in: RoleUpdate
 ) -> None:
-    role = await session.get(Role, role_id)
+    # Row lock and a fresh read: the old values in the entry are the stored ones, and
+    # an edit queued behind a delete of the same role answers 404 (#2699).
+    role = await session.get(
+        Role, role_id, with_for_update=True, populate_existing=True
+    )
     if role is None:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     changes: dict[str, tuple[object, object]] = {}
@@ -230,7 +239,15 @@ async def update_role(
 
 
 async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) -> None:
-    role = await session.get(Role, role_id, options=[selectinload(Role.permissions)])
+    # Row lock and a fresh read, held to the commit: a concurrent ``update_role``
+    # waits, so the entry records the name and description that were deleted (#2699).
+    role = await session.get(
+        Role,
+        role_id,
+        options=[selectinload(Role.permissions)],
+        with_for_update=True,
+        populate_existing=True,
+    )
     if role is None:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     await ensure_role_deletable(session, role_id)
@@ -253,6 +270,32 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
         changes=removed,
     )
     await session.commit()
+
+
+# Permission catalogue ---------------------------------------------------------
+
+
+async def create_permission(
+    session: AsyncSession, actor: User, permission_in: PermissionCreate
+) -> uuid.UUID:
+    """Define a permission key and record it, in one transaction (#2699). The key is
+    attached to no role here."""
+    permission = new_permission(permission_in)
+    session.add(permission)
+    await session.flush()
+    await _audit(
+        session,
+        actor,
+        action="permission_create",
+        entity_id=str(permission.id),
+        changes={
+            field: (None, getattr(permission, field))
+            for field in ("key", "description", "action", "entity", "access")
+        },
+    )
+    permission_id = permission.id
+    await session.commit()
+    return permission_id
 
 
 # Plain role links -------------------------------------------------------------
