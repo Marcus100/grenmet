@@ -98,17 +98,21 @@ focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
 **Phone header (#2695).** Below 36rem (576 px) the header is two tight rows of
 44 px targets: the lockup with Sign in at the top right, then Search apps, Work
-with us and Contact. Sign in stays last in the list and in the tab order.
-Below 22.5rem (360 px) the second row uses the 14 px body size so its three
-links share one row. From 36rem the header is the usual single row. Below
-640 px the page starts 16 px under the header (the desktop top padding is three
-heading lines) and the hero's eyebrow, heading and lead sit 12 px apart.
+with us and Contact. A conscious choice: Sign in is drawn at the top right but
+stays last in the list and in the tab order, after the three links. The lockup
+keeps room for it (4.25rem), and with enlarged text the word drops under the
+mark instead of running under Sign in. Below 22.5rem (360 px) the second row
+uses the 14 px body size so its three links share one row. From 36rem the
+header is the usual single row. Below 640 px the page starts 16 px under the
+header (the desktop top padding is three heading lines) and the hero's eyebrow,
+heading and lead sit 12 px apart.
 
 **Phone store page (#2695).** Below 640 px sections sit one 32 px step apart
 (72 px from 640 px), and the featured card is a compact row at the app-row
 padding (16 px): the app tile on the left, the app's name and summary on the
-right, then the action, 44 px tall, on its own line. The headline ("Know before
-you step outside") is not drawn on phones; it stays in the page for screen
-readers. With the cookie card open, a 390 by 844 px screen shows the page
-heading and the whole featured card. From 640 px the featured card is the full
-card: tile, name, headline, summary, action.
+right, then the action, 44 px tall, on its own line. A conscious choice: the
+headline ("Know before you step outside") is visually hidden below 640 px to
+fit the compact row and stays in the page for screen readers (the owner has
+been told and can reverse it). With the cookie card open, a 390 by 844 px
+screen shows the page heading and the whole featured card. From 640 px the
+featured card is the full card: tile, name, headline, summary, action.

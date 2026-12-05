@@ -583,8 +583,14 @@ body:has(.privacy-open:not([hidden])) {
     position: relative;
     row-gap: 0;
   }
+  /* Sign in is out of the flow, so the brand keeps its room: the width of
+     "Sign in" plus the gap, in rem so it grows with the text. If enlarged
+     text still needs more, the word drops under the mark, not under Sign in. */
   .site-header .brand {
+    flex-wrap: wrap;
+    min-width: 0;
     min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-inline-end: 4.25rem;
   }
   .site-header nav {
     flex-basis: 100%;

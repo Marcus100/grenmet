@@ -2013,6 +2013,17 @@ function declarations(rules, selector) {
   }
   return found;
 }
+// Every rule in the sheet with the media query it sits in ("" at the top
+// level), so a "phones only" check also sees the other media blocks.
+const flatRules = (rules) =>
+  rules.flatMap((rule) =>
+    rule.selector.startsWith("@media ")
+      ? cssRules(rule.body).map((inner) => ({
+          ...inner,
+          media: rule.selector.slice("@media ".length),
+        }))
+      : [{ ...rule, media: "" }]
+  );
 const mediaRules = (rules, query) =>
   cssRules(
     rules
@@ -2077,6 +2088,9 @@ function pixels(value, tokens) {
 
 const PHONE = "not all and (min-width: 640px)";
 const PHONE_HEADER = "not all and (min-width: 36rem)";
+const PHONE_NARROW = "not all and (min-width: 22.5rem)";
+const MEDIA_REM = /min-width: ([\d.]+)rem/u;
+const REM_LENGTH = /^([\d.]+)rem$/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const CARD_OPEN_WITH_NOTE = `${CARD_OPEN} > p:not([hidden])`;
 const TOUCH_TARGET_PX = 44;
@@ -2108,7 +2122,10 @@ test("phones reserve room under the page only while the cookie card is open", ()
     "none"
   );
   assert.ok(
-    !rules.some((rule) => rule.selector.includes(":has(.privacy-card")),
+    !flatRules(rules).some(
+      (rule) =>
+        rule.media !== PHONE && rule.selector.includes(":has(.privacy-card")
+    ),
     "the reservation applies on phones only"
   );
 });
@@ -2156,6 +2173,11 @@ test("the reserved room covers the cookie card, also with a second line or the a
   assert.ok(
     withNote >= height + note + line * 3 + offset,
     `reserved ${withNote}px covers the card with its note`
+  );
+  // Both at once: a second line of main text and a two-line note.
+  assert.ok(
+    withNote >= height + line + note + line * 2 + offset,
+    `reserved ${withNote}px covers a two-line card with its note`
   );
   for (const open of [CARD_OPEN, CARD_OPEN_WITH_NOTE])
     assert.equal(
@@ -2217,6 +2239,14 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
         TOUCH_TARGET_PX,
       `${selector} is a 44px target`
     );
+  // Sign in is out of the flow, so the brand keeps its room: a rem length
+  // (it grows with the text) of at least "Sign in" plus the gap, about 67px.
+  // With less room than that the word wraps under the mark.
+  const brand = declarations(header, ".site-header .brand");
+  const reserve = Number(brand["padding-inline-end"]?.match(REM_LENGTH)?.[1]);
+  assert.ok(reserve >= 4, `the brand reserves ${reserve}rem for Sign in`);
+  assert.equal(brand["flex-wrap"], "wrap");
+  assert.equal(brand["min-width"], "0");
   assert.ok(
     declarations(header, ".site-header a:focus-visible")["outline-offset"],
     "header links keep a focus ring that fits the tight rows"
@@ -2232,10 +2262,50 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
       `${page} header links`
     );
   }
-  // From 36rem the usual single row applies: nothing else restyles the header.
+  // From 36rem the usual single row applies: nothing else moves Sign in or
+  // pads the brand.
+  const elsewhere = flatRules(rules).filter(
+    (rule) => rule.media !== PHONE_HEADER
+  );
   assert.ok(
-    !rules.some((rule) => rule.selector.includes(".nav-list li:last-child")),
+    !elsewhere.some(
+      (rule) =>
+        rule.selector.includes(".nav-list li:last-child") ||
+        (rule.selector.includes(".brand") &&
+          rule.body.includes("padding-inline-end"))
+    ),
     "the header change is phone-only"
+  );
+});
+
+test("the narrowest phones step the second header row down to the 14px body size", () => {
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  const links = declarations(
+    mediaRules(rules, PHONE_NARROW),
+    ".site-header .nav-list li:not(:last-child) a"
+  );
+  // Only the size changes, and Sign in (the last link) is left out.
+  assert.deepEqual(Object.keys(links), ["font-size"]);
+  const size = pixels(links["font-size"], tokens);
+  assert.equal(size, pixels("var(--font-size-body)", tokens));
+  assert.ok(
+    size >= 14 && size < pixels("var(--font-size-body-base)", tokens),
+    `${size}px is one step under the body size and no smaller than 14px`
+  );
+  const rem = (query) => Number(query.match(MEDIA_REM)[1]);
+  assert.ok(
+    rem(PHONE_NARROW) < rem(PHONE_HEADER),
+    "the step applies only inside the phone header range"
+  );
+  assert.ok(
+    !flatRules(rules).some(
+      (rule) =>
+        rule.media !== PHONE_NARROW &&
+        rule.selector.includes(".nav-list") &&
+        "font-size" in declarations([rule], rule.selector)
+    ),
+    "header links keep their size everywhere else"
   );
 });
 
@@ -2329,6 +2399,15 @@ test("the featured card is a compact row on phones and unchanged from 640px", ()
   assert.equal(headline.position, "absolute");
   assert.ok(!("display" in headline), "the headline is not removed");
   assert.ok(!("font-size" in headline), "the headline keeps its size");
+  assert.ok(
+    !flatRules(rules).some(
+      (rule) =>
+        rule.media !== PHONE &&
+        rule.selector.includes(".featured-card") &&
+        rule.body.includes("clip-path")
+    ),
+    "the headline is drawn from 640px"
+  );
   // Same content and link in the page at every width.
   const featured = read("index.html").match(FEATURED_CARD)?.[0];
   assert.equal(featured.match(HEADLINE_TAG)?.[1], FEATURED.headline);
