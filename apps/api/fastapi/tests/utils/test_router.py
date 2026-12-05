@@ -412,3 +412,79 @@ def test_lifespan_calls_the_guarded_alert_with_the_running_environment(
         side_effect=RuntimeError("sentry is down"),
     ):
         assert turnstile.report_emergency_off(settings.ENVIRONMENT) is True
+
+
+_TEST_SECRET = "1x0000000000000000000000000000000AA"
+
+
+@pytest.mark.parametrize("name", ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"])
+@pytest.mark.parametrize("emergency_off", [False, True])
+@pytest.mark.parametrize(
+    "value",
+    [_TEST_SECRET, f"  {_TEST_SECRET}\t", "2x0000000000000000000000000000000AA"],
+    ids=["test-key", "padded-test-key", "always-fails-test-key"],
+)
+async def test_ready_test_turnstile_secret_in_production_is_a_generic_503(
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    emergency_off: bool,
+    value: str,
+) -> None:
+    """Production never runs on a Cloudflare test secret: it passes every token.
+
+    The emergency switch does not waive this, and surrounding whitespace is
+    stripped before the comparison, so a padded test key is refused too."""
+    from src import turnstile
+
+    _production(monkeypatch, emergency_off=emergency_off)
+    monkeypatch.setattr(turnstile.turnstile_settings, name, value)
+    assert turnstile.production_test_key_settings() == [
+        f"{name} is a Cloudflare test key"
+    ]
+    with caplog.at_level("WARNING", logger="src.utils.router"):
+        response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 503
+    # Anonymous probe: the generic answer, and neither the setting nor the key
+    # in the answer or the log.
+    assert response.json() == {"detail": "Not ready"}
+    assert "a Turnstile test key is set in production" in caplog.text
+    for text in (response.text, caplog.text):
+        assert name not in text
+        assert value.strip() not in text
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        # The shape of a real Cloudflare key.
+        "0x4AAAAAAAturnstile-fixture-01",
+        # Cloudflare's test keys are published in this exact case. A lower-case
+        # form is not one of them (Cloudflare would not accept it as a test key),
+        # so it is treated as any other value and not refused here.
+        "1x0000000000000000000000000000000aa",
+    ],
+    ids=["real-shaped-key", "lowercase-is-not-a-test-key"],
+)
+async def test_ready_production_accepts_keys_that_are_not_test_keys(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    from src import turnstile
+
+    _production(monkeypatch, secret=value, auth_secret=value)
+    assert turnstile.production_test_key_settings() == []
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+
+
+async def test_ready_staging_runs_on_test_keys(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staging uses the Cloudflare test keys on purpose."""
+    _production(monkeypatch, secret=_TEST_SECRET, auth_secret=_TEST_SECRET)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}

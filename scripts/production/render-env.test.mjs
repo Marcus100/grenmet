@@ -2394,3 +2394,69 @@ test("the CAP desk cutover refuses anything but true or false, without echoing i
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
   }
 });
+
+const TURNSTILE_TEST_KEYS = {
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  AUTH_TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA",
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
+  NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY: "3x00000000000000000000FF",
+};
+
+test("Cloudflare Turnstile test keys are refused in production, each of the four, with or without padding", () => {
+  for (const [key, value] of Object.entries(TURNSTILE_TEST_KEYS)) {
+    // Padding is stripped before the comparison, so a padded test key is refused too.
+    for (const given of [value, `  ${value} `]) {
+      const { result, output } = renderFor("production", { [key]: given });
+      assert.notEqual(result.status, 0, `${key} ${JSON.stringify(given)}`);
+      assert.equal(output, "");
+      assert.ok(
+        result.stderr.includes(
+          `${key} is a Cloudflare Turnstile test key; production needs the real key`
+        ),
+        result.stderr
+      );
+      assert.equal(result.stderr.includes(value), false);
+    }
+  }
+});
+
+test("the emergency switch never lets a Turnstile test key into production", () => {
+  for (const [key, value] of Object.entries(TURNSTILE_TEST_KEYS)) {
+    const { result, output } = renderFor("production", {
+      [key]: value,
+      TURNSTILE_EMERGENCY_OFF: "true",
+    });
+    assert.notEqual(result.status, 0, key);
+    assert.equal(output, "");
+    assert.ok(
+      result.stderr.includes(`${key} is a Cloudflare Turnstile test key`),
+      result.stderr
+    );
+    assert.equal(result.stderr.includes(value), false);
+  }
+});
+
+test("production accepts keys that are not Cloudflare test keys", () => {
+  for (const value of [
+    // The shape of a real Cloudflare key.
+    "0x4AAAAAAAturnstile-fixture-01",
+    // The test keys are published in this exact case; a lower-case form is not
+    // one of them, so it is treated as any other value.
+    "1x0000000000000000000000000000000aa",
+    // Not a test key prefix.
+    "4x00000000000000000000AA",
+  ]) {
+    for (const key of Object.keys(TURNSTILE_TEST_KEYS)) {
+      const { result, output } = renderFor("production", { [key]: value });
+      assert.equal(result.status, 0, `${key} ${value} ${result.stderr}`);
+      assert.equal(GENERATED_LINE(output, key), `${key}="${value}"`);
+    }
+  }
+});
+
+test("staging renders with all four Cloudflare Turnstile test keys", () => {
+  const { result, output } = renderFor("staging", TURNSTILE_TEST_KEYS);
+  assert.equal(result.status, 0, result.stderr);
+  for (const [key, value] of Object.entries(TURNSTILE_TEST_KEYS))
+    assert.equal(GENERATED_LINE(output, key), `${key}="${value}"`);
+});

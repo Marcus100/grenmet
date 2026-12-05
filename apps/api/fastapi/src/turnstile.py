@@ -33,6 +33,7 @@ no hostname is refused too.
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
@@ -44,6 +45,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src import provider_health
+from src.config import settings
 from src.exceptions import AppException
 from src.rate_limit import visitor_ip
 
@@ -177,6 +179,34 @@ def report_emergency_off(environment: str) -> bool:
     except Exception:
         logger.exception("The bot check emergency switch alert failed")
     return True
+
+
+# Cloudflare's published Turnstile test keys (dummy site keys and secrets that
+# always pass, always fail or report a reused token): 1x, 2x or 3x, zeros, then
+# two capital letters, e.g. 1x0000000000000000000000000000000AA (#2635).
+_TEST_KEY = re.compile(r"[123]x0+[A-Z]{2}")
+
+
+def is_test_key(value: str | None) -> bool:
+    """True when ``value`` is one of Cloudflare's published Turnstile test keys."""
+    return bool(_TEST_KEY.fullmatch((value or "").strip()))
+
+
+def production_test_key_settings() -> list[str]:
+    """Readiness: names of Turnstile secrets set to a Cloudflare test key in production.
+
+    Staging runs on the test keys on purpose; production never may, because a
+    test secret accepts every token and so turns the bot check off. The
+    emergency switch (``TURNSTILE_EMERGENCY_OFF``) does not waive this: a test
+    key in production is always refused. Names only, never values; readiness
+    uses them to decide and puts them in neither its answer nor its log."""
+    if settings.ENVIRONMENT != "production":
+        return []
+    return [
+        f"{name} is a Cloudflare test key"
+        for name in ("TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY")
+        if is_test_key(getattr(turnstile_settings, name))
+    ]
 
 
 class VerificationFailedError(AppException):

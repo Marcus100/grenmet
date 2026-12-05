@@ -146,6 +146,15 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         logger.warning("Readiness check failed: bot check configuration incomplete")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"detail": "Not ready"}
+    if turnstile.production_test_key_settings():
+        # A Cloudflare test secret passes every token, so production never runs on
+        # one (#2635), emergency switch or not. Same generic answer and a constant
+        # log line: the setting is named only by the deploy render.
+        logger.warning(
+            "Readiness check failed: a Turnstile test key is set in production"
+        )
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"detail": "Not ready"}
     ready_body = {"status": "ready"}
     if turnstile.emergency_off_in_use(settings.ENVIRONMENT):
         # A plain flag for monitoring: no setting name, no secret. A string, so the
