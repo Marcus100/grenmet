@@ -9,8 +9,10 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.commerce.salesbus.models import SalesbusVisit
 from src.contacts.models import Contact
 from src.main import app
 from tests.commerce.salesbus_support import (
@@ -204,3 +206,24 @@ async def test_a_stop_contact_from_another_organisation_is_404(
         json={"name": "Probe", "stops": [{"label": "X", "contact_id": contact.id}]},
     )
     assert resp.status_code == 404, resp.text
+
+
+async def test_a_visit_posted_into_another_organisations_run_writes_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    victim_user, victim_org, ids = await _victim(async_client, db_async)
+    attacker, attacker_org = await entitled_org(db_async, "Writer Distributor")
+    body = visit_body(ids[STOP_ID], [])
+    url = f"{RUNS_URL}/{ids[RUN_ID]}/visits"
+    for headers in (
+        org_headers(attacker, attacker_org),
+        headers_for(attacker, victim_org.id),
+    ):
+        resp = await async_client.post(url, headers=headers, json=body)
+        assert resp.status_code == 404, resp.text
+    stored = await db_async.scalar(
+        select(func.count()).where(SalesbusVisit.id == uuid.UUID(body["id"]))
+    )
+    assert stored == 0
+    visits = await async_client.get(url, headers=org_headers(victim_user, victim_org))
+    assert len(visits.json()) == 1
